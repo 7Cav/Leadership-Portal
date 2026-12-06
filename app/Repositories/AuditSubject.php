@@ -21,6 +21,8 @@ use App\Models\Loa;
 use App\Models\PlatoonTrainingTopic;
 use App\Models\PortalRoleGrant;
 use App\Models\ReportEditRequest;
+use App\Models\RoadmapEpic;
+use App\Models\RoadmapItem;
 use App\Models\RollcallSignature;
 use App\Models\SectionPractice;
 use App\Models\SectionPracticeSlot;
@@ -98,6 +100,8 @@ final class AuditSubject
         CounselingRecord::class => ['type' => 'Type', 'kind' => 'For', 'counseled_on' => 'Dated'],
         ChangelogEntry::class => ['date' => 'Date', 'body' => 'Text', 'major' => 'Major', 'technical' => 'Technical'],
         ChangelogState::class => ['technical_enabled' => 'Technical entries'],
+        RoadmapItem::class => ['title' => 'Title', 'month' => 'Month', 'status' => 'Status', 'epic_id' => 'Epic', 'issue_number' => 'Issue'],
+        RoadmapEpic::class => ['title' => 'Title', 'starts_month' => 'Starts', 'issue_number' => 'Issue'],
         UnitGuidon::class => ['format' => 'Format', 'primary_color' => 'Primary color', 'secondary_color' => 'Secondary color', 'top_left_text' => 'Top text', 'bottom_right_text' => 'Bottom text', 'large_text' => 'Large text'],
         Template::class => ['name' => 'Name', 'enabled' => 'Switched on'],
         TrainingPlan::class => ['status' => 'Status'],
@@ -196,6 +200,8 @@ final class AuditSubject
             $target instanceof ChangelogEntry => 'Changelog entry '.($target->date !== null ? WeekLabel::date($target->date).' ' : '')
                 .'"'.Str::limit(ChangelogEntry::plainText((string) $target->body), 60).'"',
             $target instanceof ChangelogState => 'Changelog settings',
+            $target instanceof RoadmapItem => 'Roadmap topic "'.Str::limit((string) $target->title, 60).'"',
+            $target instanceof RoadmapEpic => 'Roadmap epic "'.Str::limit((string) $target->title, 60).'"',
             $target instanceof UnitGuidon => 'Guidon of '.$unit($rel($target, 'unit')),
             $target instanceof TemplateVersion => self::template($rel($target, 'template'), $unit).', version '.$target->version,
             $target instanceof Template => self::template($target, $unit),
