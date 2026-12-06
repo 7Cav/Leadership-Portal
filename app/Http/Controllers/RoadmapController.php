@@ -21,9 +21,9 @@ use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * The roadmap board at /roadmap: open to everyone signed in. A column of Topics (suggestions and work not scheduled yet),
- * then one column per month. Anyone suggests a topic; Admins drag topics into months, set their status, and group them
- * in epics that start in a month ({@see RoadmapAccess}). Nobody writes it in the tutorial, whose practice copy would lose
+ * The roadmap board at /roadmap, for Admins, the roadmap editors and S6 HQ ({@see RoadmapAccess}); everyone else gets a
+ * 403. A column of Topics (work not planned in a month yet), then one column per month. S6 HQ adds topics; the editors
+ * drag them into months, set their status, and group them in epics that start in a month. Nobody writes it in the tutorial, whose practice copy would lose
  * every change on exit. Every write is audited (AD-16) and on the audited-writes throttle.
  */
 class RoadmapController extends Controller
@@ -43,6 +43,7 @@ class RoadmapController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
+        abort_unless($this->access->mayView($user), 403, 'Only Admins, the roadmap editors and S6 HQ may open the roadmap.');
         $items = $this->roadmap->items();
         $epics = $this->roadmap->epics();
         $manager = $this->mayManage($user);

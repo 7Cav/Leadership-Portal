@@ -3,39 +3,73 @@
 namespace App\Authorization;
 
 use App\Models\RoadmapItem;
-use App\Models\RoadmapStatus;
 use App\Models\User;
+use App\Repositories\TrooperRepository;
 
 /**
- * Who may write the roadmap board. Everyone signed in reads it.
+ * Who may see and write the roadmap board.
  *
- * - Anyone may add a topic, signed in as themselves: never while someone acts as them ({@see RealActor}), and never
- *   during a view-as preview (AD-9).
- * - An Admin, the same way, schedules topics (drags them between months and within one), adds straight into a month,
- *   sets a topic's status, edits or removes any topic, and writes the epics.
- * - Whoever suggested a topic may still edit or remove it while it is an unscheduled idea. Once an Admin has taken it
- *   up, it is the Admins'.
+ * - Editors (`portal.roadmap_editors`, usernames compared without case) do everything: add topics straight into any
+ *   month, drag them, set their status, edit or remove any topic, and write the epics.
+ * - S6 HQ (a serving trooper whose synced billet is one of `portal.roadmap_contributor_billets`) may add a topic. It
+ *   lands in Topics as an idea, for an editor to plan.
+ * - Admins see the board, and so does anyone who may add to it. Everyone else gets a 403.
+ *
+ * Every write needs the person signed in as themselves: never while someone acts as them ({@see RealActor}), and never
+ * during a view-as preview (AD-9).
  */
 class RoadmapAccess
 {
     public function __construct(
         private readonly RealActor $real,
         private readonly ScopeResolver $scope,
+        private readonly TrooperRepository $troopers,
     ) {}
+
+    public function isEditor(User $user): bool
+    {
+        $editors = array_map(fn ($name) => mb_strtolower(trim((string) $name)), (array) config('portal.roadmap_editors', []));
+
+        return in_array(mb_strtolower($user->username), $editors, true);
+    }
+
+    /** Whether `$user` serves on an S6 HQ billet. */
+    public function isContributor(User $user): bool
+    {
+        if ($user->cav_id === null) {
+            return false;
+        }
+        $billets = array_map(fn ($title) => mb_strtolower(trim((string) $title)), (array) config('portal.roadmap_contributor_billets', []));
+        $trooper = $this->troopers->byCavId([(int) $user->cav_id])->get((int) $user->cav_id);
+
+        return $trooper !== null
+            && ($trooper->status?->isServing() ?? false)
+            && in_array(mb_strtolower(trim((string) $trooper->billet)), $billets, true);
+    }
+
+    public function mayView(User $user): bool
+    {
+        return $this->scope->isAdmin($user) || $this->isEditor($user) || $this->isContributor($user);
+    }
 
     public function mayAdd(User $user): bool
     {
-        return $this->real->get() === null && $this->scope->activeViewAs($user) === null;
+        return $this->signedInAsSelf($user) && ($this->isEditor($user) || $this->isContributor($user));
     }
 
     public function mayManage(User $user): bool
     {
-        return $this->mayAdd($user) && $this->scope->isAdmin($user);
+        return $this->signedInAsSelf($user) && $this->isEditor($user);
     }
 
+    /** Edit or remove `$item`: the editors only, whoever added it. */
     public function mayChange(User $user, RoadmapItem $item): bool
     {
-        return $this->mayManage($user)
-            || ($this->mayAdd($user) && $item->created_by === $user->id && $item->month === null && $item->status === RoadmapStatus::Idea);
+        return $this->mayManage($user);
+    }
+
+    private function signedInAsSelf(User $user): bool
+    {
+        return $this->real->get() === null && $this->scope->activeViewAs($user) === null;
     }
 }

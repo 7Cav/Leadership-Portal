@@ -13,12 +13,11 @@ import EmptyState from '@/components/EmptyState.vue';
 import ReasonDialog from '@/components/ReasonDialog.vue';
 import { onHttpException } from '@/lib/httpError';
 
-// The roadmap board: a Topics column (suggestions and work not planned yet), then one column per month. Above the
-// columns, each epic runs as a bar from the month it starts to the last month one of its topics is planned in; a click
-// shows only that epic's topics. Anyone suggests a topic. Admins drag topics between and within columns, set their
-// status, and write the epics; the move also works from a topic's dialog, for touch screens and keyboards. Whoever
-// suggested a topic may edit or remove it while it is still an unplanned idea. The server enforces every rule;
-// `canChange` only hides the controls.
+// The roadmap board: a Topics column (work not planned in a month yet), then one column per month. Above the columns,
+// each epic runs as a bar from the month it starts to the last month one of its topics is planned in; a click shows only
+// that epic's topics. S6 HQ adds topics. The roadmap editors drag topics between and within columns, set their status,
+// edit them and write the epics; the move also works from a topic's dialog, for touch screens and keyboards. Admins
+// read along. The server enforces every rule; `canAdd`, `canManage` and `canChange` only hide the controls.
 const props = defineProps({
     months: { type: Array, required: true },
     currentMonth: { type: String, required: true },
@@ -136,7 +135,7 @@ function moveTo(item, month, index, options = {}) {
     });
 }
 
-// ── Topic dialog: suggest, read, edit, move, remove ──
+// ── Topic dialog: add, read, edit, move, remove ──
 const topicOpen = ref(false);
 const editing = ref(null);
 const topicForm = useForm({ title: '', details: '', epic_id: null, issue_number: null, status: null, month: null });
@@ -178,7 +177,7 @@ function saveTopic() {
             ...options,
             onSuccess: () => {
                 topicOpen.value = false;
-                toast.success(props.canManage ? 'Topic added' : 'Thanks, your topic is on the board');
+                toast.success('Topic added');
             },
         });
 
@@ -199,7 +198,7 @@ function saveTopic() {
 const removeOpen = ref(false);
 const removing = ref(false);
 const removeError = ref(null);
-// An Admin removing someone else's suggestion gives a reason for the record, if they like.
+// An editor removing a topic someone else added gives a reason for the record, if they like.
 const removeAsksReason = computed(() => editing.value !== null && !editing.value.mine);
 
 function removeTopic(reason) {
@@ -270,7 +269,7 @@ function removeEpic() {
             </div>
             <div class="flex gap-2">
                 <Button v-if="canManage" size="sm" variant="outline" data-testid="roadmap-new-epic" @click="openEpic()"><PhPlus aria-hidden="true" />New epic</Button>
-                <Button v-if="canAdd" size="sm" data-testid="roadmap-suggest" @click="openSuggest()"><PhPlus aria-hidden="true" />Suggest a topic</Button>
+                <Button v-if="canAdd" size="sm" data-testid="roadmap-suggest" @click="openSuggest()"><PhPlus aria-hidden="true" />Add a topic</Button>
             </div>
         </div>
 
@@ -396,7 +395,7 @@ function removeEpic() {
                             v-if="column.cards.length === 0 && !(drop && drop.month === column.month)"
                             class="grid flex-1 place-items-center px-4 text-center text-xs text-muted-foreground/70"
                         >
-                            {{ column.month === null ? 'Suggestions land here.' : '' }}
+                            {{ column.month === null ? 'New topics land here.' : '' }}
                         </li>
                     </ol>
 
@@ -414,16 +413,16 @@ function removeEpic() {
         </div>
 
         <EmptyState v-if="items.length === 0" :icon="PhKanban" title="The roadmap is empty" class="py-6">
-            Topics show here as soon as someone suggests one.
+            Topics show here as soon as one is added.
         </EmptyState>
     </div>
 
     <Dialog v-model:open="topicOpen">
         <DialogContent class="sm:max-w-lg" data-testid="roadmap-topic-dialog">
             <DialogHeader>
-                <DialogTitle>{{ editing === null ? 'Suggest a topic' : readOnly ? editing.title : 'Edit topic' }}</DialogTitle>
+                <DialogTitle>{{ editing === null ? 'Add a topic' : readOnly ? editing.title : 'Edit topic' }}</DialogTitle>
                 <DialogDescription v-if="editing === null && !canManage">
-                    A feature the portal should have. It goes to Topics, where the Admins plan it in.
+                    A feature the portal should have. It goes to Topics, where the roadmap editors plan it in.
                 </DialogDescription>
             </DialogHeader>
 
@@ -443,7 +442,7 @@ function removeEpic() {
                         class="tabular-nums underline underline-offset-2"
                         >Issue #{{ editing.issueNumber }}</a
                     >
-                    <span v-if="editing.author">Suggested by {{ editing.author }}</span>
+                    <span v-if="editing.author">Added by {{ editing.author }}</span>
                 </p>
             </div>
 
@@ -486,7 +485,7 @@ function removeEpic() {
                         </div>
                     </template>
                 </div>
-                <p v-if="editing?.author" class="text-xs text-muted-foreground">Suggested by {{ editing.author }}</p>
+                <p v-if="editing?.author" class="text-xs text-muted-foreground">Added by {{ editing.author }}</p>
 
                 <DialogFooter class="gap-2 sm:justify-between">
                     <Button v-if="editing" type="button" variant="ghost" class="text-destructive" data-testid="roadmap-remove" @click="removeOpen = true">
@@ -494,7 +493,7 @@ function removeEpic() {
                     </Button>
                     <span v-else />
                     <Button type="submit" :disabled="topicForm.processing || topicForm.title.trim() === ''" data-testid="roadmap-save">
-                        {{ editing === null ? (canManage ? 'Add topic' : 'Suggest') : 'Save' }}
+                        {{ editing === null ? 'Add topic' : 'Save' }}
                     </Button>
                 </DialogFooter>
             </form>

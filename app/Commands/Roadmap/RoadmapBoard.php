@@ -17,7 +17,7 @@ use InvalidArgumentException;
  * {@see RoadmapAccess} before anything is written, so someone acted as, or a view-as preview, is refused whatever the
  * caller forgot to gate.
  *
- * Anyone's topic lands in Topics as an idea, whatever they send. An Admin may add one straight into a month and give it
+ * S6 HQ's topic lands in Topics as an idea, whatever they send. An editor may add one straight into a month and give it
  * a status. A scheduled topic is never an idea: scheduling one makes it planned.
  */
 class RoadmapBoard
@@ -31,7 +31,7 @@ class RoadmapBoard
     public function addTopic(User $actor, string $title, ?string $details, ?int $epicId = null, ?int $issueNumber = null, ?string $month = null, ?RoadmapStatus $status = null): RoadmapItem
     {
         if (! $this->access->mayAdd($actor)) {
-            throw new AuthorizationException('Only someone signed in as themselves may suggest a roadmap topic.');
+            throw new AuthorizationException('Only the roadmap editors and S6 HQ, signed in as themselves, may add a roadmap topic.');
         }
         [$title, $details] = $this->clean($title, $details);
         $epicId = $this->epic($epicId);
@@ -51,7 +51,7 @@ class RoadmapBoard
         );
     }
 
-    /** Edit a topic's text, epic and issue, and for an Admin its status (null keeps it). */
+    /** Edit a topic's text, epic, issue and status (null keeps the status). */
     public function updateTopic(User $actor, RoadmapItem $item, string $title, ?string $details, ?int $epicId, ?int $issueNumber, ?RoadmapStatus $status = null): RoadmapItem
     {
         $this->authorizeChange($actor, $item);
@@ -69,7 +69,7 @@ class RoadmapBoard
     }
 
     /**
-     * Put a topic in a month's column (null for Topics) at `$index`, as an Admin drags it. Moving it nowhere new writes
+     * Put a topic in a month's column (null for Topics) at `$index`, as an editor drags it. Moving it nowhere new writes
      * nothing.
      */
     public function moveTopic(User $actor, RoadmapItem $item, ?string $month, int $index): RoadmapItem
@@ -156,14 +156,14 @@ class RoadmapBoard
     private function authorizeManage(User $actor): void
     {
         if (! $this->access->mayManage($actor)) {
-            throw new AuthorizationException('Only an Admin, signed in as themselves, may change the roadmap.');
+            throw new AuthorizationException('Only the roadmap editors, signed in as themselves, may change the roadmap.');
         }
     }
 
     private function authorizeChange(User $actor, RoadmapItem $item): void
     {
         if (! $this->access->mayChange($actor, $item)) {
-            throw new AuthorizationException('Only an Admin, or whoever suggested it while it is still an idea, may change this topic.');
+            throw new AuthorizationException('Only the roadmap editors, signed in as themselves, may change a topic.');
         }
     }
 
