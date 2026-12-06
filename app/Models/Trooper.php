@@ -37,6 +37,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * `departed_at` is when the sync saw them leave every serving roster, cleared when they come back (2026-10-29): a
  * past week's rollcall keeps a trooper who left after it opened. Null for one who left before it was recorded.
+ * `returned_at` is when the sync last saw a departed trooper come back to a serving roster (06DEC26), so the ICS page
+ * knows a re-enlistment. Null for one who never left, or came back before it was recorded.
  */
 #[Fillable(['cav_id', 'username', 'forum_user_id', 'rank', 'rank_short', 'rank_image_url', 'billet', 'mos', 'tis', 'tig', 'status', 'cav_position_id'])]
 class Trooper extends Model
@@ -89,6 +91,7 @@ class Trooper extends Model
             'tig' => 'date',
             'status' => TrooperStatus::class,
             'departed_at' => 'immutable_datetime',
+            'returned_at' => 'immutable_datetime',
             'cav_position_id' => 'integer',
             'forum_user_id' => 'integer',
             'placement_source' => PlacementSource::class,

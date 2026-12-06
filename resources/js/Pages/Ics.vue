@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref } from "vue";
-import { Head, router, usePage } from "@inertiajs/vue3";
+import { ref } from "vue";
+import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import {
     PhArrowSquareOut,
     PhCheck,
@@ -11,29 +11,24 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
     NativeSelect,
     NativeSelectOption,
 } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import EmptyState from "@/components/EmptyState.vue";
 import { copyText } from "@/lib/clipboard";
 import { forumDate } from "@/lib/forumDate";
 import { onHttpException } from "@/lib/httpError";
 
-// The ICS page (B/2-7 feedback, CPT Swanson 29OCT26): the message a section sends a trooper who has just joined it, and
+// The ICS page (B/2-7 feedback, CPT Swanson 29OCT26): the message a section sends a trooper who has just arrived, and
 // who in the section was sent it. The portal never sends it: "Copy message" puts the trooper's filled-in message on the
 // clipboard and "Open forum PM" opens the forum's own new conversation to them with the title filled in. The leader
 // pastes and sends it there, then marks the trooper sent here. Every change is audited on the server.
+//
+// The messages are templates in three kinds (06DEC26): for a new trooper, a re-enlistment and an incoming transfer,
+// written under Settings > Templates > ICS. Each trooper gets the kind that matches how they arrived, and the section's
+// leaders pick which template of each kind the section uses here, as they pick the roll call's on the roll call.
 const props = defineProps({
     // The sections in the viewer's scope, for the picker: `[{ id, designation, name, platoon }]`.
     sections: { type: Array, required: true },
@@ -43,21 +38,20 @@ const props = defineProps({
     title: { type: String, default: "" },
     // Whether the viewer may mark troopers of this section sent (its leaders and those above it, never a preview).
     canMark: { type: Boolean, default: false },
-    // `{ body, from: { unitId, designation, own, updatedAt, updatedBy } | null }`: the message this section uses and
-    // where it comes from, null for the portal's starting text.
-    message: { type: Object, default: null },
-    // The units on the section's chain the viewer may save a message on, the section first: `[{ unitId, designation, name, body }]`.
-    editable: { type: Array, default: () => [] },
-    // `[{ id, displayName, username, joinedAt, isNew, sent: { at, by } | null, message }]`, who still needs it first.
+    // Whether the viewer may pick the section's templates (the same rule).
+    canPick: { type: Boolean, default: false },
+    // One per ICS kind: `{ type, label, name, source, version, body, count, picker: { options, picked }, edit }`.
+    messages: { type: Array, default: () => [] },
+    // Where the section's own ICS templates are written.
+    sectionTemplates: { type: String, default: "" },
+    // `[{ id, displayName, username, type, joinedAt, from, signal, isNew, sent: { at, by } | null, message }]`, who still
+    // needs it first.
     troopers: { type: Array, default: () => [] },
     counts: {
         type: Object,
         default: () => ({ total: 0, sent: 0, newWaiting: 0 }),
     },
-    // The codes a message may use, `{ code: what it prints }`, and the portal's starting text.
-    codes: { type: Object, required: true },
-    starter: { type: String, required: true },
-    // A trooper who joined this many days ago or less is new.
+    // A trooper who arrived this many days ago or less is new.
     newDays: { type: Number, default: 30 },
 });
 
@@ -111,84 +105,65 @@ function mark(trooper, sent) {
     );
 }
 
-const fromText = computed(() => {
-    const from = props.message?.from;
-    if (!from)
-        return "The portal's starting text. Write your own so every new trooper gets what your section needs them to know.";
-    if (from.own)
-        return `This section's own message${from.updatedBy ? `, last saved by ${from.updatedBy}` : ""}${from.updatedAt ? ` on ${forumDate(from.updatedAt)}` : ""}.`;
+// Why the section uses the template it does, as the roll call says it.
+const SOURCES = {
+    picked: "picked for this section",
+    company: "the company default",
+    default: "the regiment default",
+};
+const sourceText = (message) =>
+    message.name
+        ? `${message.name}, ${SOURCES[message.source] ?? "in use"}${message.version ? `, version ${message.version}` : ""}`
+        : "The portal's starting text";
 
-    return `The message of ${from.designation}, used by every section under it that has none of its own.`;
-});
-
-// The editor: which unit to save on, and its text.
-const editing = ref(false);
-const editUnitId = ref(null);
-const body = ref("");
-const bodyError = ref(null);
-const saving = ref(false);
-const editUnit = computed(
-    () =>
-        props.editable.find(
-            (unit) => unit.unitId === Number(editUnitId.value),
-        ) ?? null,
-);
-
-function openEditor() {
-    const first = props.editable[0];
-    editUnitId.value = first?.unitId ?? null;
-    body.value = first?.body ?? props.message?.body ?? props.starter;
-    bodyError.value = null;
-    editing.value = true;
-}
-
-function switchUnit() {
-    body.value = editUnit.value?.body ?? props.message?.body ?? props.starter;
-    bodyError.value = null;
-}
-
-const textarea = ref(null);
-function insertCode(code) {
-    const el = textarea.value?.$el ?? textarea.value;
-    const token = `{{${code}}}`;
-    if (el && typeof el.selectionStart === "number") {
-        const start = el.selectionStart;
-        const end = el.selectionEnd;
-        body.value = body.value.slice(0, start) + token + body.value.slice(end);
-        requestAnimationFrame(() => {
-            el.focus();
-            el.setSelectionRange(start + token.length, start + token.length);
-        });
-    } else {
-        body.value += token;
-    }
-}
-
-function save(remove = false) {
-    saving.value = true;
-    bodyError.value = null;
-    router.put(
-        `/ics/templates/${editUnitId.value}`,
-        remove ? { remove: true } : { body: body.value },
+// Picking another template of a kind for the section, or going back to the company's (an empty value).
+const picking = ref(null);
+function pick(message, event) {
+    const value = event.target.value;
+    picking.value = message.type;
+    error.value = null;
+    router.post(
+        `/ics/${props.section.id}/templates`,
+        {
+            type: message.type,
+            template_id: value === "" ? null : Number(value),
+        },
         {
             preserveScroll: true,
-            onSuccess: () => (editing.value = false),
             onError: (errors) =>
-                (bodyError.value =
-                    errors.body ?? Object.values(errors)[0] ?? null),
+                (error.value =
+                    errors.template ?? Object.values(errors)[0] ?? null),
             onHttpException: onHttpException(
-                "The message was not saved",
-                (text) => (bodyError.value = text),
+                "The template was not picked",
+                (text) => (error.value = text),
             ),
-            onFinish: () => (saving.value = false),
+            onFinish: () => (picking.value = null),
         },
     );
 }
 
-const joinedText = (trooper) =>
-    trooper.joinedAt
-        ? `Joined ${forumDate(trooper.joinedAt)}`
-        : "Joined before the portal";
+// How the trooper arrived, the date, and for a transfer where from: "Re-enlisted 03DEC26", "Transferred in 02DEC26
+// from 2/2/B/1-7", "Joined 01DEC26". `signal` says what the portal read it from, shown on hover.
+const ARRIVED = {
+    ics_reenlistment: "Re-enlisted",
+    ics_transfer: "Transferred in",
+    ics_new_trooper: "Joined",
+};
+const SIGNALS = {
+    returned: "The roster sync saw them come back to the Cav after leaving it.",
+    moved: "The placement history has them in another unit just before this section.",
+    placed: "Their first placement the portal knows of.",
+};
+function joinedText(trooper) {
+    const verb = ARRIVED[trooper.type] ?? "Joined";
+    if (!trooper.joinedAt) return "Joined before the portal";
+
+    return `${verb} ${forumDate(trooper.joinedAt)}${trooper.type === "ics_transfer" && trooper.from ? ` from ${trooper.from}` : ""}`;
+}
+const signalText = (trooper) => SIGNALS[trooper.signal] ?? "";
+const kindLabel = (trooper) =>
+    props.messages.find((message) => message.type === trooper.type)?.label ??
+    "";
 </script>
 
 <template>
@@ -236,32 +211,123 @@ const joinedText = (trooper) =>
         />
 
         <template v-else>
-            <Card class="space-y-3 p-4" data-testid="ics-message">
+            <Card class="space-y-3 p-4" data-testid="ics-messages">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 class="text-sm font-semibold">Message</h2>
-                        <p
-                            class="text-xs text-muted-foreground"
-                            data-testid="ics-message-from"
-                        >
-                            {{ fromText }}
+                        <h2 class="text-sm font-semibold">Messages</h2>
+                        <p class="text-xs text-muted-foreground">
+                            Each trooper gets the message for how they arrived.
+                            Write them under Settings, Templates, ICS.
                         </p>
                     </div>
                     <Button
-                        v-if="editable.length"
+                        v-if="canPick && sectionTemplates"
+                        as-child
                         size="sm"
                         variant="outline"
-                        data-testid="ics-edit"
-                        @click="openEditor"
                     >
-                        <PhPencilSimple aria-hidden="true" />Edit message
+                        <Link
+                            :href="sectionTemplates"
+                            data-testid="ics-section-templates"
+                            ><PhPencilSimple aria-hidden="true" />This section's
+                            own templates</Link
+                        >
                     </Button>
                 </div>
-                <pre
-                    class="max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-sans text-[13px] whitespace-pre-wrap wrap-anywhere"
-                    data-testid="ics-message-body"
-                    >{{ message?.body }}</pre
-                >
+                <ul class="divide-y rounded-md border">
+                    <li
+                        v-for="message in messages"
+                        :key="message.type"
+                        class="space-y-2 px-3 py-2.5"
+                        :data-testid="`ics-message-${message.type}`"
+                    >
+                        <div
+                            class="flex flex-wrap items-center gap-x-3 gap-y-1.5"
+                        >
+                            <p class="text-sm font-medium">
+                                {{ message.label }}
+                            </p>
+                            <Badge variant="outline" class="tabular-nums">{{
+                                message.count === 1
+                                    ? "1 trooper"
+                                    : `${message.count} troopers`
+                            }}</Badge>
+                            <p
+                                class="text-xs text-muted-foreground"
+                                data-testid="ics-message-from"
+                            >
+                                {{ sourceText(message) }}
+                            </p>
+                            <div
+                                class="ml-auto flex flex-wrap items-center gap-1.5"
+                            >
+                                <template
+                                    v-if="
+                                        canPick &&
+                                        message.picker?.options?.length
+                                    "
+                                >
+                                    <Label
+                                        :for="`ics-pick-${message.type}`"
+                                        class="sr-only"
+                                        >Template for {{ message.label }}</Label
+                                    >
+                                    <NativeSelect
+                                        :id="`ics-pick-${message.type}`"
+                                        :model-value="
+                                            String(message.picker.picked ?? '')
+                                        "
+                                        :disabled="picking !== null"
+                                        :data-testid="`ics-pick-${message.type}`"
+                                        @change="pick(message, $event)"
+                                    >
+                                        <NativeSelectOption value=""
+                                            >The company's
+                                            choice</NativeSelectOption
+                                        >
+                                        <NativeSelectOption
+                                            v-for="option in message.picker
+                                                .options"
+                                            :key="option.id"
+                                            :value="String(option.id)"
+                                        >
+                                            {{ option.name
+                                            }}{{
+                                                option.isSection
+                                                    ? " (this section's)"
+                                                    : ""
+                                            }}
+                                        </NativeSelectOption>
+                                    </NativeSelect>
+                                </template>
+                                <Button
+                                    v-if="message.edit"
+                                    as-child
+                                    size="sm"
+                                    variant="ghost"
+                                >
+                                    <Link
+                                        :href="message.edit"
+                                        :data-testid="`ics-edit-${message.type}`"
+                                        >Open in Templates</Link
+                                    >
+                                </Button>
+                            </div>
+                        </div>
+                        <details class="group">
+                            <summary
+                                class="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
+                            >
+                                Show the message
+                            </summary>
+                            <pre
+                                class="mt-2 max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-sans text-[13px] whitespace-pre-wrap wrap-anywhere"
+                                :data-testid="`ics-message-body-${message.type}`"
+                                >{{ message.body }}</pre
+                            >
+                        </details>
+                    </li>
+                </ul>
             </Card>
 
             <Card class="p-0" data-testid="ics-troopers">
@@ -312,11 +378,17 @@ const joinedText = (trooper) =>
                             <p class="text-sm font-medium">
                                 {{ trooper.displayName }}
                             </p>
-                            <p class="text-xs text-muted-foreground">
+                            <p
+                                class="text-xs text-muted-foreground"
+                                :title="signalText(trooper)"
+                                data-testid="ics-joined"
+                            >
                                 {{ joinedText(trooper)
                                 }}<template v-if="trooper.isNew">
                                     · new in the last
                                     {{ newDays }} days</template
+                                ><template v-if="kindLabel(trooper)">
+                                    · {{ kindLabel(trooper) }} message</template
                                 >
                             </p>
                         </div>
@@ -387,101 +459,5 @@ const joinedText = (trooper) =>
                 </ul>
             </Card>
         </template>
-
-        <Dialog v-model:open="editing">
-            <DialogContent class="sm:max-w-2xl">
-                <DialogHeader>
-                    <DialogTitle>Edit the ICS message</DialogTitle>
-                    <DialogDescription>
-                        Write it once. The codes are filled in for each trooper.
-                        A section uses its own message, else the nearest unit
-                        above it that has one.
-                    </DialogDescription>
-                </DialogHeader>
-                <div class="space-y-3">
-                    <div v-if="editable.length > 1" class="space-y-1">
-                        <Label for="ics-unit">Save it for</Label>
-                        <NativeSelect
-                            id="ics-unit"
-                            v-model="editUnitId"
-                            data-testid="ics-unit"
-                            @change="switchUnit"
-                        >
-                            <NativeSelectOption
-                                v-for="unit in editable"
-                                :key="unit.unitId"
-                                :value="unit.unitId"
-                            >
-                                {{ unit.designation
-                                }}{{
-                                    unit.unitId === section?.id
-                                        ? " (this section)"
-                                        : " (every section under it without its own)"
-                                }}
-                            </NativeSelectOption>
-                        </NativeSelect>
-                    </div>
-                    <Textarea
-                        ref="textarea"
-                        v-model="body"
-                        rows="12"
-                        class="font-mono text-[13px]"
-                        aria-label="ICS message"
-                        data-testid="ics-body"
-                    />
-                    <div>
-                        <p class="mb-1 text-xs text-muted-foreground">
-                            Insert a code:
-                        </p>
-                        <div class="flex flex-wrap gap-1.5">
-                            <Button
-                                v-for="(meaning, code) in codes"
-                                :key="code"
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                :title="meaning"
-                                :data-testid="`ics-code-${code}`"
-                                @click="insertCode(code)"
-                            >
-                                {{ `\{\{${code}\}\}` }}
-                            </Button>
-                        </div>
-                    </div>
-                    <p
-                        v-if="bodyError"
-                        role="alert"
-                        class="text-sm text-destructive"
-                        data-testid="ics-body-error"
-                    >
-                        {{ bodyError }}
-                    </p>
-                </div>
-                <DialogFooter class="gap-2">
-                    <Button
-                        v-if="editUnit?.body"
-                        variant="ghost"
-                        class="mr-auto text-destructive"
-                        :disabled="saving"
-                        data-testid="ics-remove"
-                        @click="save(true)"
-                    >
-                        Remove {{ editUnit.designation }}'s own message
-                    </Button>
-                    <Button
-                        variant="outline"
-                        :disabled="saving"
-                        @click="editing = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        :disabled="saving"
-                        data-testid="ics-save"
-                        @click="save()"
-                        >Save</Button
-                    >
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
     </div>
 </template>

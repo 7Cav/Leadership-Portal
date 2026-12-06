@@ -166,9 +166,18 @@ const LABELS = {
 /** The names that have a short label, so a test can hold them to the lists. */
 export const LABELLED = Object.keys(LABELS);
 
+// The ICS message's codes the roll call has not (06DEC26, `lib/icsTemplate.js`), so the editor's chips and picker name
+// them too. The ones both share (`display_name`, `unit` ...) keep the roll call's label.
+const ICS_LABELS = { sender: 'Sender', from_unit: 'Came from' };
+
+/** The ICS codes with a label of their own. */
+export const ICS_LABELLED = Object.keys(ICS_LABELS);
+
 /** The short name of a code, as the visual editor's chip and the code picker show it; the name itself if it has none. */
 export function codeLabel(name) {
-    return Object.hasOwn(LABELS, name) ? LABELS[name] : name;
+    if (Object.hasOwn(LABELS, name)) return LABELS[name];
+
+    return Object.hasOwn(ICS_LABELS, name) ? ICS_LABELS[name] : name;
 }
 
 /**

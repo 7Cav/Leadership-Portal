@@ -1,6 +1,6 @@
 ---
 title: Send the ICS to new troopers
-summary: Keep your section's welcome message in the portal, fill it in for each new trooper, and track who has had it.
+summary: Send each new, returning or transferring trooper the right welcome message, filled in for them, and track who has had it.
 section: your-troopers
 order: 8
 updated: 2026-12-06
@@ -14,7 +14,12 @@ page: /ics
 
 1. Choose **ICS** in the sidebar.
 2. It opens on your own section. Leaders of a platoon or above pick a section at the top.
-3. New troopers who have not had the ICS are listed first. A trooper counts as new for 30 days after they were placed in the section. A trooper placed before the portal tracked placements shows **Joined before the portal**.
+3. New troopers who have not had the ICS are listed first. A trooper counts as new for 30 days after they arrived in the section. A trooper placed before the portal tracked placements shows **Joined before the portal**.
+4. Each row says how the trooper arrived, and they get the message for it:
+   - **Re-enlisted** and the date: they left the Cav and came back. The portal knows this from 06DEC26 on.
+   - **Transferred in** and the date, with the unit they came from: they moved here from another unit.
+   - **Joined** and the date: anyone else.
+   Hover over the line to see what the portal read it from.
 
 ## Send it
 
@@ -24,17 +29,25 @@ page: /ics
 
 > [!good-to-know] The portal never sends anything itself. The message goes out only when you send the forum PM.
 
-## Write the message
+## Choose the messages
 
-1. Choose **Edit message**.
-2. Pick the unit the message is for. A section's own message is used for that section only. A platoon's or company's message is used by every section under it that has no message of its own. With none at all, the portal's starter text is used.
-3. Write the message in BBCode, the same as on the forum. The buttons under the box add a code that is filled in for each trooper:
+The section has three messages: one for a new trooper, one for a re-enlistment and one for an incoming transfer. The **Messages** box shows which template the section uses for each, and why: picked for this section, the company default, or the regiment default.
+
+1. To use another one, choose it in the list beside that kind. **The company's choice** goes back to the company default.
+2. Choose **Show the message** to read it, and **Open in Templates** to see or edit it there.
+
+## Write the messages
+
+1. Go to **Settings**, **Templates**, then the **ICS** tab, and choose **New trooper**, **Re-enlistment** or **Incoming transfer**. Or choose **This section's own templates** on the ICS page.
+2. It works like the roll call templates: a company keeps its own and picks a company default, a section can keep its own, and every save is a new version you can roll back. See [Roll call templates](/docs/admin/rollcall-templates) for the steps.
+3. Write the message as you would on the forum. **Insert code** adds a code that is filled in for each trooper:
    - `{{display_name}}`: rank and name, such as SPC Doe.J
    - `{{name}}`: the username, such as Doe.J
    - `{{rank}}` and `{{rank_short}}`: the full and the short rank
    - `{{unit}}` and `{{unit_name}}`: the section's designation and its name
    - `{{nickname}}`: the section's nickname
    - `{{sender}}`: your own rank and name
-4. Choose **Save**. To go back to the message above your unit, choose **Remove** with your unit's name (such as **Remove 1/1/B/2-7's own message**).
+   - `{{from_unit}}`: where a trooper who transferred in came from, empty for anyone else
+4. The preview shows the message filled in for a sample trooper.
 
-> [!good-to-know] Section Leaders and Assistant Section Leaders write their section's message. Platoon and company leaders can write one for their whole platoon or company. Every save, removal and mark is recorded in the audit log.
+> [!good-to-know] A section's own ICS templates are written by its SL and ASL and everyone above them. A company's are written by its command. Only Admins edit the regiment defaults. Every save, pick and mark is recorded in the audit log.

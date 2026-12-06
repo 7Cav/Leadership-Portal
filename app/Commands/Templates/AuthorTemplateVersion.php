@@ -2,11 +2,13 @@
 
 namespace App\Commands\Templates;
 
+use App\Models\ArtifactType;
 use App\Models\Template;
 use App\Models\TemplateVersion;
 use App\Models\User;
 use App\Repositories\TemplateUnchangedException;
 use App\Repositories\TemplateVersionRepository;
+use App\Rollcall\IcsMessage;
 use App\Rollcall\TemplateSyntax;
 use App\Support\Audit\ActingFor;
 use App\Support\Audit\AuditEnvelope;
@@ -44,7 +46,7 @@ class AuthorTemplateVersion
             throw $this->authority->refusal($template);
         }
 
-        self::checkBody($body);
+        self::checkBody($body, $template->artifact_type);
 
         $active = $template->activeVersion;
 
@@ -69,14 +71,23 @@ class AuthorTemplateVersion
     }
 
     /**
-     * The body rules every saved template meets (Story 3.10).
+     * The body rules every saved template meets (Story 3.10). An ICS template is held to the ICS message's own rules
+     * instead ({@see IcsMessage::problem()}): its fixed codes and its length.
      *
      * @throws InvalidTemplateException when the body is empty, too long or not a well-formed template.
      */
-    public static function checkBody(string $body): void
+    public static function checkBody(string $body, ArtifactType $type = ArtifactType::RollcallBbcode): void
     {
         if (trim($body) === '') {
             throw InvalidTemplateException::emptyBody();
+        }
+
+        if ($type->isIcs()) {
+            if (($problem = IcsMessage::problem($body)) !== null) {
+                throw InvalidTemplateException::badSyntax($problem);
+            }
+
+            return;
         }
 
         if (mb_strlen($body) > self::MAX_BODY_LENGTH) {

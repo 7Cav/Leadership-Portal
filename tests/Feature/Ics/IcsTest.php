@@ -1,21 +1,30 @@
 <?php
 
+use App\Models\ArtifactType;
 use App\Models\AuditLogEntry;
 use App\Models\IcsRecord;
-use App\Models\IcsTemplate;
 use App\Models\PlacementSource;
+use App\Models\Template;
 use App\Models\Trooper;
 use App\Models\TrooperPlacement;
+use App\Models\TrooperStatus;
+use App\Models\UnitTemplateChoice;
 use App\Models\UnitType;
 use App\Models\User;
+use App\Repositories\TemplateVersionRepository;
+use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Rollcall\IcsMessage;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // B/2-7 feedback (CPT Swanson, 29OCT26): a standard ICS message a section sends a trooper who has just joined, and
 // tracking of who was sent it. The portal never sends it: the leader sends it on the forum and marks the trooper sent.
-// Who may change it: the section's leaders and those above it (write scope); every change is audited.
+// 06DEC26: the messages are templates like the roll call's, in three kinds (new trooper, re-enlistment, incoming
+// transfer), and each trooper gets the kind that matches how they arrived. Every change is audited.
 
 beforeEach(function () {
     CarbonImmutable::setTestNow('2026-12-06 12:00:00');
@@ -52,38 +61,61 @@ describe('the page', function () {
             ->where('section.id', $this->section->id)
             ->where('canMark', true)
             ->where('title', 'ICS: 1/1/B/2-7')
-            ->where('message.from', null)
-            ->where('message.body', IcsMessage::STARTER)
+            ->where('messages', fn ($messages) => collect($messages)->pluck('type')->all() === ['ics_new_trooper', 'ics_reenlistment', 'ics_transfer'])
+            ->where('messages.0.name', 'Regiment default')
+            ->where('messages.0.source', 'default')
+            ->where('messages.0.body', IcsMessage::STARTER)
+            ->where('messages.1.body', IcsMessage::REENLISTMENT_STARTER)
+            ->where('messages.2.body', IcsMessage::TRANSFER_STARTER)
+            ->where('messages.0.count', 2)
+            ->where('canPick', true)
             ->where('counts', ['total' => 2, 'sent' => 0, 'newWaiting' => 1])
             ->where('troopers.0.id', $this->newbie->id)
             ->where('troopers.0.isNew', true)
             ->where('troopers.0.joinedAt', '2026-12-01T06:00:00+00:00')
+            ->where('troopers.0.type', 'ics_new_trooper')
+            ->where('troopers.0.signal', 'placed')
             ->where('troopers.0.message', fn (string $text) => str_starts_with($text, "Hello PVT Reyes.M,\n\nWelcome to 1st Section (1/1/B/2-7)!") && str_ends_with($text, 'SGT Vasquez.R'))
             ->where('troopers.1.id', $this->veteran->id)
             ->where('troopers.1.isNew', false)
             ->where('troopers.1.joinedAt', null));
     });
 
-    it('uses the nearest message above the section, and the section\'s own once it has one', function () {
-        IcsTemplate::query()->create(['unit_id' => $this->company->id, 'body' => 'Company says hi {{name}} of {{nickname}}']);
+    it("uses the company default, then the section's pick, and the pick's template opens in Templates", function () {
+        $templates = app(TemplateVersionRepository::class);
+        $company = $templates->createTemplate($this->company->id, ArtifactType::IcsNewTrooper, 'Bravo ICS', 'Company says hi {{name}} of {{nickname}}', $this->co->id);
 
         icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page
-            ->where('message.from.designation', 'B/2-7')
-            ->where('message.from.own', false)
+            ->where('messages.0.name', 'Bravo ICS')
+            ->where('messages.0.source', 'company')
+            ->where('messages.0.edit', route('settings.templates', ['type' => 'ics_new_trooper', 'company' => $this->company->id, 'template' => $company->id]))
+            ->where('messages.1.source', 'default')
             ->where('troopers.0.message', 'Company says hi Reyes.M of Raiders'));
 
-        IcsTemplate::query()->create(['unit_id' => $this->section->id, 'body' => 'Section says hi {{display_name}}']);
+        $own = $templates->createTemplate($this->section->id, ArtifactType::IcsNewTrooper, 'Hammer ICS', 'Section says hi {{display_name}}', $this->sl->id);
+        $this->actingAs($this->sl)->from('/ics')->post("/ics/{$this->section->id}/templates", ['type' => 'ics_new_trooper', 'template_id' => $own->id])->assertRedirect('/ics');
 
         icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page
-            ->where('message.from.own', true)
+            ->where('messages.0.source', 'picked')
+            ->where('messages.0.picker.picked', $own->id)
             ->where('troopers.0.message', 'Section says hi PVT Reyes.M'));
+        expect(AuditLogEntry::query()->where('action', 'template.picked')->count())->toBe(1);
+
+        // Back to the company's.
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/templates", ['type' => 'ics_new_trooper', 'template_id' => null])->assertRedirect();
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page->where('messages.0.source', 'company'));
     });
 
-    it('offers each unit on the chain the viewer may write: the section leader their section, the CO the company too', function () {
-        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page->where('editable', fn ($units) => collect($units)->pluck('unitId')->all() === [$this->section->id]));
+    it("refuses a pick by another section's leader, of a template the section may not use, or of a kind that is no ICS", function () {
+        $other = app(TemplateVersionRepository::class)->createTemplate($this->other->id, ArtifactType::IcsNewTrooper, 'Theirs', 'Hi', $this->otherSl->id);
+        $rollcall = app(TemplateVersionRepository::class)->regimentDefault(ArtifactType::RollcallBbcode);
 
-        icsPage($this, $this->co, $this->section->id)->assertInertia(fn (Assert $page) => $page
-            ->where('editable', fn ($units) => collect($units)->pluck('unitId')->all() === [$this->section->id, $this->platoon->id, $this->company->id]));
+        $this->actingAs($this->otherSl)->post("/ics/{$this->section->id}/templates", ['type' => 'ics_new_trooper', 'template_id' => null])->assertForbidden();
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/templates", ['type' => 'ics_new_trooper', 'template_id' => $other->id])->assertSessionHasErrors('template');
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/templates", ['type' => 'ics_new_trooper', 'template_id' => $rollcall->id])->assertSessionHasErrors('template');
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/templates", ['type' => 'rollcall_bbcode', 'template_id' => $rollcall->id])->assertSessionHasErrors('type');
+
+        expect(UnitTemplateChoice::query()->where('unit_id', $this->section->id)->count())->toBe(0);
     });
 
     it('answers 404 for a section outside the viewer\'s scope', function () {
@@ -144,36 +176,141 @@ describe('marking a trooper sent', function () {
     });
 });
 
-describe('saving the message', function () {
-    it('saves the section\'s own message, audited, and an unchanged save logs nothing', function () {
-        $this->actingAs($this->sl)->from('/ics')->put("/ics/templates/{$this->section->id}", ['body' => "Hi {{display_name}}\r\n\n"])->assertRedirect('/ics');
-        $this->actingAs($this->sl)->put("/ics/templates/{$this->section->id}", ['body' => 'Hi {{display_name}}'])->assertRedirect();
+describe('how a trooper arrived', function () {
+    it('sends a re-enlisted trooper the re-enlistment message and a transfer the transfer message, saying where from', function () {
+        $returner = Trooper::factory()->create(['username' => 'Back.A', 'rank_short' => 'SPC', 'primary_section_id' => $this->section->id, 'returned_at' => '2026-12-03 08:00:00']);
+        TrooperPlacement::query()->create(['trooper_id' => $returner->id, 'unit_id' => $this->other->id, 'placed_from' => '2026-01-01 00:00:00', 'placed_until' => '2026-05-01 00:00:00', 'source' => PlacementSource::Sync->value]);
+        TrooperPlacement::query()->create(['trooper_id' => $returner->id, 'unit_id' => $this->section->id, 'placed_from' => '2026-12-03 09:00:00', 'source' => PlacementSource::Sync->value]);
+        $mover = Trooper::factory()->create(['username' => 'Moved.B', 'rank_short' => 'PFC', 'primary_section_id' => $this->section->id]);
+        TrooperPlacement::query()->create(['trooper_id' => $mover->id, 'unit_id' => $this->other->id, 'placed_from' => '2026-10-01 00:00:00', 'placed_until' => '2026-12-02 10:00:00', 'source' => PlacementSource::Sync->value]);
+        TrooperPlacement::query()->create(['trooper_id' => $mover->id, 'unit_id' => $this->section->id, 'placed_from' => '2026-12-02 10:00:00', 'source' => PlacementSource::Sync->value]);
 
-        expect(IcsTemplate::query()->sole()->body)->toBe('Hi {{display_name}}')
-            ->and(AuditLogEntry::query()->where('action', 'ics.template_saved')->sole()->details['subject'])->toBe('ICS message of 1/1/B/2-7');
+        $rows = fn ($page) => collect($page->toArray()['props']['troopers'])->keyBy('id');
+
+        icsPage($this, $this->sl)->assertInertia(function (Assert $page) use ($rows, $returner, $mover) {
+            $byId = $rows($page);
+            expect($byId[$returner->id])->toMatchArray(['type' => 'ics_reenlistment', 'signal' => 'returned', 'joinedAt' => '2026-12-03T08:00:00+00:00', 'from' => null, 'isNew' => true])
+                ->and($byId[$returner->id]['message'])->toStartWith('Welcome back, SPC Back.A!')
+                ->and($byId[$mover->id])->toMatchArray(['type' => 'ics_transfer', 'signal' => 'moved', 'joinedAt' => '2026-12-02T10:00:00+00:00', 'from' => '2/1/B/2-7'])
+                ->and($byId[$mover->id]['message'])->toContain('Welcome to 1st Section (1/1/B/2-7) from 2/1/B/2-7!')
+                ->and($byId[$this->newbie->id]['type'])->toBe('ics_new_trooper');
+
+            return $page->where('messages.1.count', 1)->where('messages.2.count', 1);
+        });
     });
 
-    it('lets the CO write one for the whole company, and the section leader not', function () {
-        $this->actingAs($this->co)->put("/ics/templates/{$this->company->id}", ['body' => 'Welcome to Bravo'])->assertRedirect();
-        $this->actingAs($this->sl)->put("/ics/templates/{$this->company->id}", ['body' => 'Mine now'])->assertForbidden();
+    it('reads a return long before the move here as a transfer, and out and straight back as no transfer', function () {
+        $this->newbie->forceFill(['returned_at' => '2026-03-01 00:00:00'])->save();
+        TrooperPlacement::query()->where('trooper_id', $this->newbie->id)->delete();
+        TrooperPlacement::query()->create(['trooper_id' => $this->newbie->id, 'unit_id' => $this->other->id, 'placed_from' => '2026-03-01 00:00:00', 'placed_until' => '2026-12-01 06:00:00', 'source' => PlacementSource::Sync->value]);
+        TrooperPlacement::query()->create(['trooper_id' => $this->newbie->id, 'unit_id' => $this->section->id, 'placed_from' => '2026-12-01 06:00:00', 'source' => PlacementSource::Sync->value]);
+        $bounced = Trooper::factory()->create(['primary_section_id' => $this->section->id]);
+        TrooperPlacement::query()->create(['trooper_id' => $bounced->id, 'unit_id' => $this->section->id, 'placed_from' => '2026-11-01 00:00:00', 'placed_until' => '2026-11-20 00:00:00', 'source' => PlacementSource::Sync->value]);
+        TrooperPlacement::query()->create(['trooper_id' => $bounced->id, 'unit_id' => $this->section->id, 'placed_from' => '2026-11-21 00:00:00', 'source' => PlacementSource::Sync->value]);
 
-        expect(IcsTemplate::query()->sole()->body)->toBe('Welcome to Bravo');
+        icsPage($this, $this->sl)->assertInertia(function (Assert $page) use ($bounced) {
+            $byId = collect($page->toArray()['props']['troopers'])->keyBy('id');
+            expect($byId[$this->newbie->id]['type'])->toBe('ics_transfer')
+                ->and($byId[$bounced->id]['type'])->toBe('ics_new_trooper');
+
+            return $page;
+        });
     });
 
-    it('refuses an empty message and an unknown code, naming the codes it knows', function () {
-        $this->actingAs($this->sl)->put("/ics/templates/{$this->section->id}", ['body' => '   '])->assertSessionHasErrors('body');
-        $this->actingAs($this->sl)->put("/ics/templates/{$this->section->id}", ['body' => 'Hi {{nmae}}'])
-            ->assertSessionHasErrors(['body' => 'There is no code {{nmae}}. Use one of: {{display_name}}, {{name}}, {{rank}}, {{rank_short}}, {{unit}}, {{unit_name}}, {{nickname}}, {{sender}}.']);
+    it('stamps a return when the roster sync sees a departed trooper serving again, and not for a move between serving standings', function () {
+        $troopers = app(TrooperRepository::class);
+        $row = fn (Trooper $trooper, TrooperStatus $status) => ['cav_id' => $trooper->cav_id, 'rank' => null, 'mos' => null, 'tis' => null, 'tig' => null, 'status' => $status->value];
+        $troopers->markDepartedExcept([$this->veteran->cav_id]);
 
-        expect(IcsTemplate::query()->count())->toBe(0);
+        CarbonImmutable::setTestNow('2026-12-06 13:00:00');
+        $troopers->upsertActive([$row($this->newbie, TrooperStatus::Combat), $row($this->veteran, TrooperStatus::Eloa)]);
+
+        expect($this->newbie->refresh()->returned_at?->toIso8601String())->toBe('2026-12-06T13:00:00+00:00')
+            ->and($this->newbie->departed_at)->toBeNull()
+            ->and($this->veteran->refresh()->returned_at)->toBeNull();
+    });
+});
+
+describe('the ICS templates', function () {
+    it('opens on its own tab with the codes, the starter of the kind and only templates of that kind', function () {
+        $this->actingAs($this->co)->get('/settings/templates?type=ics_transfer')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Settings/Templates')
+            ->where('artifactType.value', 'ics_transfer')
+            ->where('artifactType.kind', 'ics')
+            ->where('codes', IcsMessage::CODES)
+            ->where('starter', IcsMessage::TRANSFER_STARTER)
+            ->where('maxBodyLength', IcsMessage::MAX_LENGTH)
+            ->where('previewSections', [])
+            ->has('templates', 1)
+            ->where('templates.0.isRegimentDefault', true)
+            ->where('active.body', IcsMessage::TRANSFER_STARTER));
+
+        $this->actingAs($this->co)->get('/settings/templates?type=nope')->assertNotFound();
+        $this->actingAs($this->co)->get('/settings/templates')->assertInertia(fn (Assert $page) => $page
+            ->where('artifactType.kind', 'rollcall')
+            ->where('templates', fn ($templates) => collect($templates)->every(fn ($template) => ! str_contains((string) $template['name'], 'ICS'))));
     });
 
-    it('removes the section\'s own message so it uses the one above it again, audited', function () {
-        IcsTemplate::query()->create(['unit_id' => $this->section->id, 'body' => 'Own']);
+    it('lets the CO add the company its own ICS of a kind, audited, and back on that tab', function () {
+        $this->actingAs($this->co)->post('/settings/templates/new', [
+            'company_id' => $this->company->id, 'type' => 'ics_reenlistment', 'name' => 'Bravo welcome back', 'body' => 'Welcome back {{display_name}}', 'reason' => 'Our own',
+        ])->assertRedirect()->assertRedirectContains('type=ics_reenlistment');
 
-        $this->actingAs($this->sl)->put("/ics/templates/{$this->section->id}", ['remove' => true])->assertRedirect();
+        $template = Template::query()->where('name', 'Bravo welcome back')->sole();
+        expect($template->artifact_type)->toBe(ArtifactType::IcsReenlistment)
+            ->and(AuditLogEntry::query()->where('action', 'template.created')->sole()->details['subject'])->toBe('Template "Bravo welcome back" of B/2-7 (ICS for a re-enlistment)');
 
-        expect(IcsTemplate::query()->count())->toBe(0)
-            ->and(AuditLogEntry::query()->where('action', 'ics.template_removed')->count())->toBe(1);
+        // It is the company default of its kind only: the roll call and the other ICS kinds are as they were.
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page
+            ->where('messages.0.source', 'default')
+            ->where('messages.1.name', 'Bravo welcome back')
+            ->where('messages.1.source', 'company'));
+    });
+
+    it("refuses a code the ICS has not, in the words the editor uses, and a section leader writing the company's", function () {
+        $this->actingAs($this->co)->post('/settings/templates/new', [
+            'company_id' => $this->company->id, 'type' => 'ics_new_trooper', 'name' => 'Bad', 'body' => 'Hi {{week}}', 'reason' => 'x',
+        ])->assertSessionHasErrors(['body' => 'There is no code {{week}}. Use one of: {{display_name}}, {{name}}, {{rank}}, {{rank_short}}, {{unit}}, {{unit_name}}, {{nickname}}, {{sender}}, {{from_unit}}.']);
+
+        $this->actingAs($this->sl)->post('/settings/templates/new', [
+            'company_id' => $this->company->id, 'type' => 'ics_new_trooper', 'name' => 'Mine', 'body' => 'Hi', 'reason' => 'x',
+        ])->assertForbidden();
+
+        // The section's own is the section leader's to write.
+        $this->actingAs($this->sl)->post('/settings/templates/new', [
+            'section_id' => $this->section->id, 'type' => 'ics_new_trooper', 'name' => 'Hammer', 'body' => 'Hi {{display_name}}', 'reason' => 'x',
+        ])->assertRedirectContains('section='.$this->section->id);
+
+        expect(Template::query()->whereIn('name', ['Bad', 'Mine'])->count())->toBe(0)
+            ->and(Template::query()->where('name', 'Hammer')->sole()->artifact_type)->toBe(ArtifactType::IcsNewTrooper);
+    });
+
+    it('moves a message saved on the old ICS page into the templates, and drops the old table', function () {
+        Schema::create('ics_templates', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('unit_id');
+            $table->text('body');
+            $table->foreignId('updated_by')->nullable();
+            $table->timestamps();
+        });
+        DB::table('ics_templates')->insert([
+            ['unit_id' => $this->section->id, 'body' => 'Section {{name}}', 'updated_by' => $this->sl->id, 'created_at' => now(), 'updated_at' => now()],
+            ['unit_id' => $this->platoon->id, 'body' => 'Platoon {{name}}', 'updated_by' => $this->co->id, 'created_at' => now(), 'updated_at' => now()],
+            ['unit_id' => $this->battalion->id, 'body' => 'Battalion {{name}}', 'updated_by' => $this->co->id, 'created_at' => now(), 'updated_at' => now()],
+            ['unit_id' => $this->regiment->id, 'body' => 'Regiment {{name}}', 'updated_by' => $this->co->id, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        (require database_path('migrations/2026_12_07_100100_move_ics_messages_into_templates.php'))->up();
+
+        $templates = app(TemplateVersionRepository::class);
+        expect(Schema::hasTable('ics_templates'))->toBeFalse()
+            ->and($templates->regimentDefault(ArtifactType::IcsNewTrooper)->activeVersion->body)->toBe('Regiment {{name}}')
+            ->and($templates->templatesOf($this->company->id, ArtifactType::IcsNewTrooper)->sole()->activeVersion->body)->toBe('Battalion {{name}}')
+            ->and($templates->choiceFor($this->section->id, ArtifactType::IcsNewTrooper)->template->activeVersion->body)->toBe('Section {{name}}')
+            // The platoon's went to its other section, which had none nearer; the section with its own kept that.
+            ->and($templates->choiceFor($this->other->id, ArtifactType::IcsNewTrooper)->template->activeVersion->body)->toBe('Platoon {{name}}');
+
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page->where('troopers.0.message', 'Section Reyes.M'));
+        icsPage($this, $this->otherSl)->assertInertia(fn (Assert $page) => $page->where('messages.0.source', 'picked')->where('messages.0.name', 'Platoon ICS'));
     });
 });

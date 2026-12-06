@@ -14,7 +14,6 @@ use App\Models\Game;
 use App\Models\GamePlayerDismissal;
 use App\Models\GameServer;
 use App\Models\IcsRecord;
-use App\Models\IcsTemplate;
 use App\Models\PlatoonTrainingTopic;
 use App\Models\PortalRoleGrant;
 use App\Models\PracticeCapturePlayer;
@@ -78,7 +77,6 @@ class Eloquent implements AuditLogRepository
         'TrainingPlan' => [TrainingPlan::class, ['unit']],
         'UnitGuidon' => [UnitGuidon::class, ['unit']],
         'UnitPatch' => [UnitPatch::class, ['unit']],
-        'IcsTemplate' => [IcsTemplate::class, ['unit']],
         'IcsRecord' => [IcsRecord::class, ['trooper', 'unit']],
         // A user is linked through their trooper, matched on `cav_id` (see {@see withTroopers()}).
         'User' => [User::class, []],
@@ -345,7 +343,6 @@ class Eloquent implements AuditLogRepository
             ->orWhere($about('TrainingPlan', TrainingPlan::query()->whereIn('unit_id', $units())))
             ->orWhere($about('UnitGuidon', UnitGuidon::query()->whereIn('unit_id', $units())))
             ->orWhere($about('UnitPatch', UnitPatch::query()->whereIn('unit_id', $units())))
-            ->orWhere($about('IcsTemplate', IcsTemplate::query()->whereIn('unit_id', $units())))
             ->orWhere($about('IcsRecord', IcsRecord::query()->whereIn('unit_id', $units())))
             // A user (a view-as target, a changed Admin flag) is about the unit their trooper is placed in.
             ->orWhere($about('User', User::query()->whereIn('cav_id', Trooper::query()->select('cav_id')->whereNotNull('cav_id')->whereIn('primary_section_id', $units()))))

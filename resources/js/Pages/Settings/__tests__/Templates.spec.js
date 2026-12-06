@@ -1182,3 +1182,91 @@ describe("Settings/Templates: a section's own templates", () => {
         expect(page().find('[data-testid="template-policy"]').exists()).toBe(false);
     });
 });
+
+// 06DEC26: the ICS messages are templates too, on their own tab, in three kinds, with the ICS codes.
+describe('the ICS tab', () => {
+    const TYPES = [
+        { value: 'rollcall_bbcode', short: 'Roll call', label: 'Roll call BBCode' },
+        { value: 'ics_new_trooper', short: 'New trooper', label: 'ICS for a new trooper' },
+        { value: 'ics_reenlistment', short: 'Re-enlistment', label: 'ICS for a re-enlistment' },
+        { value: 'ics_transfer', short: 'Incoming transfer', label: 'ICS for an incoming transfer' },
+    ];
+    const CODES = { display_name: 'Short rank and username', unit: "The section's callsign", sender: 'You, the leader sending it', from_unit: 'Where a trooper who transferred in came from' };
+    const ICS_BODY = 'Hello {{display_name}}, welcome to {{unit}} from {{from_unit}}.\n{{sender}}';
+    const ics = (overrides = {}) =>
+        page({
+            artifactType: { value: 'ics_transfer', label: 'ICS for an incoming transfer', short: 'Incoming transfer', kind: 'ics' },
+            types: TYPES,
+            codes: CODES,
+            active: { ...VERSION_2, body: ICS_BODY },
+            history: [{ ...VERSION_2, body: ICS_BODY, isActive: true }],
+            starter: 'Hello {{display_name}}',
+            maxBodyLength: 10000,
+            ...overrides,
+        });
+
+    it('shows the roll call and ICS tabs, the three ICS kinds, and the kind open', () => {
+        const wrapper = ics();
+
+        expect(wrapper.get('[data-testid="template-tab-ics"]').attributes('aria-current')).toBe('page');
+        expect(wrapper.get('[data-testid="template-tab-rollcall"]').attributes('aria-current')).toBeUndefined();
+        expect(wrapper.findAll('[data-testid="ics-kinds"] button').map((button) => button.text())).toEqual(['New trooper', 'Re-enlistment', 'Incoming transfer']);
+        expect(wrapper.get('[data-testid="ics-kind-ics_transfer"]').attributes('aria-pressed')).toBe('true');
+        expect(wrapper.get('[data-testid="ics-intro"]').text()).toContain('a new trooper, a re-enlistment and an incoming transfer');
+    });
+
+    it('opens another kind, or the roll call, for the same company', async () => {
+        const wrapper = ics();
+
+        await wrapper.get('[data-testid="ics-kind-ics_reenlistment"]').trigger('click');
+        expect(routerGet).toHaveBeenLastCalledWith('/settings/templates', { type: 'ics_reenlistment', company: 1 }, expect.anything());
+
+        await wrapper.get('[data-testid="template-tab-rollcall"]').trigger('click');
+        expect(routerGet).toHaveBeenLastCalledWith('/settings/templates', { company: 1 }, expect.anything());
+    });
+
+    it('keeps the kind when another template is opened', async () => {
+        await ics().get('[data-testid="open-template-5"]').trigger('click');
+
+        expect(routerGet).toHaveBeenLastCalledWith('/settings/templates', { type: 'ics_transfer', company: 1, template: 5 }, expect.anything());
+    });
+
+    it('lists the ICS codes, offers them in the editor, and previews the message for a sample trooper', async () => {
+        const wrapper = ics();
+
+        expect(wrapper.findAll('[data-testid^="legend-entry-"]').map((entry) => entry.attributes('data-testid'))).toEqual([
+            'legend-entry-display_name',
+            'legend-entry-unit',
+            'legend-entry-sender',
+            'legend-entry-from_unit',
+        ]);
+        expect(wrapper.find('[data-testid="tool-table"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="tool-image-rc"]').exists()).toBe(false);
+
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(wrapper.get('[data-testid="template-preview-note"]').text()).toContain('a sample trooper');
+        expect(wrapper.get('[data-testid="template-preview-post"]').text()).toContain('Hello PVT Reyes.M, welcome to 1/1/A/1-7 from 2/2/B/1-7.');
+    });
+
+    it('marks a code the ICS message does not have, in the server words', async () => {
+        const wrapper = ics();
+        formState.body = 'Hi {{week}}';
+        await nextTick();
+
+        expect(wrapper.get('[data-testid="template-problem-message"]').text()).toBe(
+            'There is no code {{week}}. Use one of: {{display_name}}, {{unit}}, {{sender}}, {{from_unit}}.',
+        );
+    });
+
+    it('adds a new template of the kind open', async () => {
+        const wrapper = ics();
+        await wrapper.get('[data-testid="new-template"]').trigger('click');
+        createState.name = 'Ours';
+        createState.reason = 'why';
+        await nextTick();
+        await field('create-confirm').click();
+
+        expect(createState.type).toBe('ics_transfer');
+        expect(createPost).toHaveBeenCalledWith('/settings/templates/new', expect.anything());
+    });
+});

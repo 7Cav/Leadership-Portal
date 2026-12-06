@@ -492,7 +492,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // sent. Scope is checked in the controller (read) and in each Command's handler (write); every write is audited.
     Route::get('/ics', [IcsController::class, 'index'])->name('ics');
     Route::post('/ics/{section}/troopers/{trooper}', [IcsController::class, 'mark'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.mark');
-    Route::put('/ics/templates/{unit}', [IcsController::class, 'template'])->middleware('throttle:audited-writes')->name('ics.template');
+    Route::post('/ics/{section}/templates', [IcsController::class, 'pick'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.pick');
 
     // Manual leave-sync trigger (Story 4.2): the same queued job the scheduler runs. Admin gate in the controller (AD-6).
     // Throttled per Admin by the `loa-sync` limiter, like the roster trigger.

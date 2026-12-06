@@ -65,8 +65,15 @@ class Eloquent implements TrooperRepository
 
             // When they left every serving roster, for a past week's rollcall (2026-10-29): set as the status leaves
             // the serving ones, cleared when it returns. A trooper first seen already departed has no known date.
+            // A trooper whose status comes back to a serving one from one that is not re-enlisted (06DEC26): when, for the
+            // ICS page to send them the re-enlistment message.
             if (! $trooper->wasRecentlyCreated && $trooper->wasChanged('status')) {
-                $trooper->forceFill(['departed_at' => $trooper->status->isServing() ? null : ($trooper->departed_at ?? CarbonImmutable::now())])->save();
+                $before = TrooperStatus::tryFrom((string) ($trooper->getPrevious()['status'] ?? ''));
+                $returned = $trooper->status->isServing() && $before !== null && ! $before->isServing();
+                $trooper->forceFill([
+                    'departed_at' => $trooper->status->isServing() ? null : ($trooper->departed_at ?? CarbonImmutable::now()),
+                    ...($returned ? ['returned_at' => CarbonImmutable::now()] : []),
+                ])->save();
             }
 
             if ($trooper->wasRecentlyCreated) {

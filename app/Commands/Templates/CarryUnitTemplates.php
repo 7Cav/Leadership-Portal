@@ -3,6 +3,7 @@
 namespace App\Commands\Templates;
 
 use App\Commands\Units\MoveUnit;
+use App\Models\ArtifactType;
 use App\Models\Template;
 use App\Models\Unit;
 use App\Models\UnitType;
@@ -53,11 +54,11 @@ class CarryUnitTemplates
     ) {}
 
     /**
-     * The unit's company before it moves, and the company template each of its sections renders from, keyed by section
-     * id. A section on the regiment default is left out: that one is everyone's. So is a section on a template of its
-     * own: that one moves with it.
+     * The unit's company before it moves, and the company template each of its sections renders from, of each kind, as
+     * section id and template pairs. A section on the regiment default is left out: that one is everyone's. So is a
+     * section on a template of its own: that one moves with it.
      *
-     * @return array{0: ?Unit, 1: array<int, Template>}
+     * @return array{0: ?Unit, 1: list<array{0: int, 1: Template}>}
      */
     public function usedBy(Unit $unit): array
     {
@@ -69,11 +70,14 @@ class CarryUnitTemplates
 
         $used = [];
 
+        // Every kind: the roll call's, and the three ICS messages (06DEC26), each carried the same way.
         foreach ($this->sectionsOf($unit) as $section) {
-            $template = $this->resolver->forUnit($section)->template;
+            foreach (ArtifactType::cases() as $type) {
+                $template = $this->resolver->forUnit($section, $type)->template;
 
-            if ($template !== null && $template->company_id !== null) {
-                $used[$section->id] = $template;
+                if ($template !== null && $template->company_id !== null) {
+                    $used[] = [$section->id, $template];
+                }
             }
         }
 
@@ -85,7 +89,7 @@ class CarryUnitTemplates
      * another company, and record what it kept. Nothing happens for a move within one company, or for a unit that was
      * or is now under none.
      *
-     * @param  array<int, Template>  $used  from {@see usedBy()}
+     * @param  list<array{0: int, 1: Template}>  $used  from {@see usedBy()}: a section's id and a company template it renders from
      */
     public function afterMove(User $actor, Unit $unit, ?Unit $from, array $used): void
     {
@@ -105,7 +109,7 @@ class CarryUnitTemplates
                 $picks = [];
                 $who = [$actor->id, $this->acting->adminActingAs($actor->id), $this->acting->billetOf($actor->id)];
 
-                foreach ($used as $sectionId => $template) {
+                foreach ($used as [$sectionId, $template]) {
                     $copies[$template->id] ??= $this->versions->copyTemplate($template, $to->id, $this->copyName($template, $from), true, ...$who);
 
                     $section = $this->units->find($sectionId);

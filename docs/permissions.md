@@ -192,6 +192,7 @@ set by hand.
 | Company templates: add, edit (new version), roll back, switch on or off for sections, make the company default | All | All | No | Own companies | Own company | No | If acting lead of the company or above | No | No | No | No |
 | A section's own templates: add, edit (new version), roll back | All | All | No | Own sections | Own sections | Own sections | If acting lead of the section or above | Own section | No | No | No |
 | Regiment default template: edit, roll back | Yes | No | No | No | No | No | No | No | No | No | No |
+| ICS templates (Templates page, ICS tab): the same rules as the roll call's three rows above, for each of the three ICS kinds | All | All | No | As above | As above | As above | As above | As above | No | No | No |
 
 "Own company" is `commandsUnit()` on the company: its Commander, Executive Officer and First Sergeant, plus the
 battalion and regiment command above. "Own section" is `commandsUnit()` on the section: its Section Leader and
@@ -308,7 +309,7 @@ an add". Admins delete any empty unit as before. Act as may undo what the person
 | Set what counts for accountability on a company, platoon or section (roster Admin tab) | Any | Any | No | HQ staff of its battalion | No | No | No | No | No | No | No |
 | Set a battalion's practice presence minimum (roster page) (14) | Any battalion | HQ staff | HQ staff | HQ staff | No | No | No | No | HQ staff | No | No |
 | Upload or remove a unit's patch (roster Admin tab) | Any | Own | Own | Own | Own | Own | If acting lead of the unit or above | Own | No | No | No |
-| Save or remove a unit's ICS message; mark a trooper sent the ICS | Any | Own | Own | Own | Own | Own | Own | Own | No | No | No |
+| Pick the section's ICS template of each kind (ICS page); mark a trooper sent the ICS | Any | Own | Own | Own | Own | Own | Own | Own | No | No | No |
 | View as a unit | Any | Own | Own | Own | Own | Own | Own | Own | No | Granted units | Switch target |
 | View as a person | Yes | No | No | No | No | No | No | No | No | No | Switch target |
 

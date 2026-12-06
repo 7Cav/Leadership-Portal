@@ -81,6 +81,41 @@ class Eloquent implements TrooperPlacementRepository
             ->all();
     }
 
+    public function arrivalsIn(int $unitId, array $trooperIds): array
+    {
+        $since = $this->placedSinceIn($unitId, $trooperIds);
+
+        if ($since === []) {
+            return [];
+        }
+
+        $before = TrooperPlacement::query()
+            ->with('unit')
+            ->whereIn('trooper_id', array_keys($since))
+            ->whereNotNull('placed_until')
+            ->orderBy('placed_until')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('trooper_id');
+
+        $arrivals = [];
+
+        foreach ($since as $trooperId => $from) {
+            // The last placement that closed by the time this one opened; a placement before the history began opened
+            // before every closed one.
+            $previous = $from === null ? null : ($before->get($trooperId) ?? collect())
+                ->filter(fn (TrooperPlacement $row) => $row->placed_until->lessThanOrEqualTo($from))
+                ->last();
+
+            $arrivals[$trooperId] = [
+                'since' => $from,
+                'from' => $previous !== null && (int) $previous->unit_id !== $unitId ? $previous->unit : null,
+            ];
+        }
+
+        return $arrivals;
+    }
+
     public function historiesChangedSince(CarbonInterface $since): Collection
     {
         $since = CarbonImmutable::instance($since)->utc();

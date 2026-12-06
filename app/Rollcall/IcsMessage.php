@@ -2,13 +2,16 @@
 
 namespace App\Rollcall;
 
+use App\Models\ArtifactType;
 use App\Models\Trooper;
 use App\Models\Unit;
 
 /**
- * The ICS message (B/2-7 feedback, 29OCT26): the text a section sends a trooper who has just joined it. A unit's leaders
- * write it once with codes such as `{{display_name}}`, and the ICS page fills them in for each trooper. The portal never
- * sends it: the leader copies it into a forum conversation and marks the trooper sent.
+ * The ICS message (B/2-7 feedback, 29OCT26): the text a section sends a trooper who has just joined it. It is a template
+ * like the roll call's (Settings > Templates > ICS, 06DEC26), in three kinds: for a new trooper, a re-enlistment and an
+ * incoming transfer ({@see ArtifactType::ics()}). Leaders write it once with codes such as `{{display_name}}`, and the ICS
+ * page fills them in for each trooper. The portal never sends it: the leader copies it into a forum conversation and
+ * marks the trooper sent.
  *
  * The codes are a small fixed set, checked when a template is saved ({@see problem()}). Each value is made inert the
  * way the roll call's are (`bbcode.js` `inert()`), so a name can never open or close a BBCode tag.
@@ -27,12 +30,33 @@ final class IcsMessage
         'unit_name' => "The section's name, such as 2nd Section",
         'nickname' => "The section's nickname, its own or its platoon's, such as Jaegers. Empty when neither has one",
         'sender' => 'You, the leader sending it, such as SGT Vasquez.R',
+        'from_unit' => 'Where a trooper who transferred in came from, such as 1/1/A/1-7. Empty for anyone else',
     ];
 
-    /** The text a section starts from while no unit above it has written its own. */
+    /** The text a section starts from for a new trooper while nobody has written their own. */
     public const STARTER = "Hello {{display_name}},\n\nWelcome to {{unit_name}} ({{unit}})! This is your ICS from your section staff.\n\n"
         ."[Write what every new trooper in your section should know: when section practice is, who to ask, and what to do first.]\n\n"
         .'{{sender}}';
+
+    /** The starting text for a trooper who re-enlisted. */
+    public const REENLISTMENT_STARTER = "Welcome back, {{display_name}}!\n\nGood to have you in the Cav again, now with {{unit_name}} ({{unit}}). This is your ICS from your section staff.\n\n"
+        ."[Write what a returning trooper should know: what changed since they left, when section practice is, and who to ask.]\n\n"
+        .'{{sender}}';
+
+    /** The starting text for a trooper who transferred in. */
+    public const TRANSFER_STARTER = "Hello {{display_name}},\n\nWelcome to {{unit_name}} ({{unit}}) from {{from_unit}}! This is your ICS from your new section staff.\n\n"
+        ."[Write what a trooper moving in should know: when section practice is, how this section runs, and who to ask.]\n\n"
+        .'{{sender}}';
+
+    /** The starting text of an ICS kind. */
+    public static function starter(ArtifactType $type): string
+    {
+        return match ($type) {
+            ArtifactType::IcsReenlistment => self::REENLISTMENT_STARTER,
+            ArtifactType::IcsTransfer => self::TRANSFER_STARTER,
+            default => self::STARTER,
+        };
+    }
 
     private const CODE = '/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/';
 
@@ -65,8 +89,9 @@ final class IcsMessage
      * it does not know is left as written.
      *
      * @param  ?Unit  $platoon  the section's parent, for the nickname when the section has none of its own.
+     * @param  ?string  $fromUnit  where a trooper who transferred in came from, for `{{from_unit}}`.
      */
-    public static function render(string $body, Trooper $trooper, Unit $section, ?Unit $platoon, string $sender): string
+    public static function render(string $body, Trooper $trooper, Unit $section, ?Unit $platoon, string $sender, ?string $fromUnit = null): string
     {
         $values = [
             'display_name' => $trooper->display_name,
@@ -77,6 +102,7 @@ final class IcsMessage
             'unit_name' => $section->name,
             'nickname' => (string) ($section->label ?? $platoon?->label ?? ''),
             'sender' => $sender,
+            'from_unit' => (string) $fromUnit,
         ];
 
         return preg_replace_callback(self::CODE, fn (array $match) => array_key_exists($match[1], $values) ? self::inert($values[$match[1]]) : $match[0], $body);

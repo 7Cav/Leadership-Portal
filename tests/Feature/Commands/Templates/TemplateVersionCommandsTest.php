@@ -95,7 +95,7 @@ describe('the regiment default', function () {
 
         $old = $this->default->activeVersion;
         expect(fn () => $this->activate->handle($this->{$who}, $old, 'why'))->toThrow(TemplateForbiddenException::class);
-        expect(($this->audited)())->toBe(0)->and(TemplateVersion::query()->count())->toBe(1);
+        expect(($this->audited)())->toBe(0)->and(TemplateVersion::query()->where('artifact_type', 'rollcall_bbcode')->count())->toBe(1);
     })->with(['co', 'bn', 'sl']);
 
     it('cannot be switched off or made a company default', function () {

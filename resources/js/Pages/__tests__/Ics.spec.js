@@ -8,7 +8,6 @@ const page = reactive({
     props: { forum: { baseUrl: "https://7cav.us" } },
 });
 const post = vi.fn();
-const put = vi.fn();
 const get = vi.fn();
 const copied = vi.fn();
 
@@ -17,27 +16,55 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
     Head: { template: "<head></head>" },
     router: {
         post: (...args) => post(...args),
-        put: (...args) => put(...args),
         get: (...args) => get(...args),
     },
     usePage: () => page,
 }));
 vi.mock("@/lib/clipboard", () => ({ copyText: (...args) => copied(...args) }));
 
-const CODES = {
-    display_name: "Rank and name",
-    name: "Username",
-    sender: "Your rank and name",
-};
 const SECTION = { id: 47, designation: "1/1/B/2-7", name: "Hammer" };
 const trooper = (id, overrides = {}) => ({
     id,
     displayName: `PVT Doe${id}.J`,
     username: `Doe${id}.J`,
+    type: "ics_new_trooper",
     joinedAt: "2026-12-01T12:00:00Z",
+    from: null,
+    signal: "placed",
     isNew: true,
     sent: null,
     message: `Hello PVT Doe${id}.J`,
+    ...overrides,
+});
+const message = (type, label, overrides = {}) => ({
+    type,
+    label,
+    name: "Regiment default",
+    source: "default",
+    version: 1,
+    body: `Hello {{display_name}} (${label})`,
+    count: 1,
+    picker: {
+        options: [
+            {
+                id: 1,
+                name: "Regiment default",
+                isRegimentDefault: true,
+                isSection: false,
+                version: 1,
+            },
+            {
+                id: 9,
+                name: "Hammer ICS",
+                isRegimentDefault: false,
+                isSection: true,
+                version: 2,
+            },
+        ],
+        picked: null,
+        moved: null,
+    },
+    edit: `/settings/templates?type=${type}&company=3&template=1`,
     ...overrides,
 });
 
@@ -48,24 +75,19 @@ const factory = (props = {}) =>
             section: SECTION,
             title: "ICS: 1/1/B/2-7",
             canMark: true,
-            message: {
-                body: "Hello {{display_name}}",
-                from: {
-                    unitId: 47,
-                    designation: "1/1/B/2-7",
-                    own: true,
-                    updatedAt: null,
-                    updatedBy: "SSG Leader.A",
-                },
-            },
-            editable: [
-                {
-                    unitId: 47,
-                    designation: "1/1/B/2-7",
-                    name: "Hammer",
-                    body: "Hello {{display_name}}",
-                },
+            canPick: true,
+            messages: [
+                message("ics_new_trooper", "New trooper", {
+                    name: "Hammer ICS",
+                    source: "picked",
+                    version: 2,
+                    picker: { ...message("x", "x").picker, picked: 9 },
+                }),
+                message("ics_reenlistment", "Re-enlistment"),
+                message("ics_transfer", "Incoming transfer", { count: 0 }),
             ],
+            sectionTemplates:
+                "/settings/templates?type=ics_new_trooper&section=47",
             troopers: [
                 trooper(1),
                 trooper(2, {
@@ -73,10 +95,19 @@ const factory = (props = {}) =>
                     joinedAt: null,
                     sent: { at: "2026-11-01T12:00:00Z", by: "SSG Leader.A" },
                 }),
+                trooper(3, {
+                    type: "ics_reenlistment",
+                    joinedAt: "2026-12-03T12:00:00Z",
+                    signal: "returned",
+                }),
+                trooper(4, {
+                    type: "ics_transfer",
+                    joinedAt: "2026-12-02T12:00:00Z",
+                    from: "2/2/B/1-7",
+                    signal: "moved",
+                }),
             ],
-            counts: { total: 2, sent: 1, newWaiting: 1 },
-            codes: CODES,
-            starter: "Hello {{display_name}}, welcome.",
+            counts: { total: 4, sent: 1, newWaiting: 3 },
             ...props,
         },
         global: { stubs: { teleport: true } },
@@ -85,49 +116,97 @@ const factory = (props = {}) =>
 describe("Ics page", () => {
     beforeEach(() => {
         post.mockReset();
-        put.mockReset();
         get.mockReset();
         copied.mockReset();
     });
 
-    it("lists the section, where its message comes from and the counts", () => {
+    it("lists each kind of message with the template the section uses and why, and the counts", () => {
         const wrapper = factory();
+        const first = wrapper.get(
+            '[data-testid="ics-message-ics_new_trooper"]',
+        );
 
-        expect(wrapper.get('[data-testid="ics-message-from"]').text()).toBe(
-            "This section's own message, last saved by SSG Leader.A.",
+        expect(first.get('[data-testid="ics-message-from"]').text()).toBe(
+            "Hammer ICS, picked for this section, version 2",
         );
-        expect(wrapper.get('[data-testid="ics-message-body"]').text()).toBe(
-            "Hello {{display_name}}",
+        expect(
+            first
+                .get('[data-testid="ics-message-body-ics_new_trooper"]')
+                .text(),
+        ).toBe("Hello {{display_name}} (New trooper)");
+        expect(
+            wrapper
+                .get(
+                    '[data-testid="ics-message-ics_reenlistment"] [data-testid="ics-message-from"]',
+                )
+                .text(),
+        ).toBe("Regiment default, the regiment default, version 1");
+        expect(
+            wrapper.get('[data-testid="ics-message-ics_transfer"]').text(),
+        ).toContain("0 troopers");
+        expect(wrapper.get('[data-testid="ics-counts"]').text()).toContain(
+            "1 of 4 sent",
         );
         expect(wrapper.get('[data-testid="ics-counts"]').text()).toContain(
-            "1 of 2 sent",
+            "3 new troopers wait",
         );
-        expect(wrapper.get('[data-testid="ics-counts"]').text()).toContain(
-            "1 new trooper waits",
-        );
-        expect(wrapper.get('[data-testid="ics-row-2"]').text()).toContain(
-            "Joined before the portal",
-        );
+        expect(
+            wrapper
+                .get('[data-testid="ics-edit-ics_transfer"]')
+                .attributes("href"),
+        ).toBe("/settings/templates?type=ics_transfer&company=3&template=1");
     });
 
-    it("names the unit above when the section uses that one's message, and the starter when none", () => {
-        expect(
-            factory({
-                message: {
-                    body: "x",
-                    from: { unitId: 3, designation: "1/B/2-7", own: false },
-                },
-            })
-                .get('[data-testid="ics-message-from"]')
-                .text(),
-        ).toBe(
-            "The message of 1/B/2-7, used by every section under it that has none of its own.",
+    it("says how each trooper arrived, when, from where for a transfer, and which message they get", () => {
+        const wrapper = factory();
+        const line = (id) =>
+            wrapper.get(
+                `[data-testid="ics-row-${id}"] [data-testid="ics-joined"]`,
+            );
+
+        expect(line(1).text()).toMatch(
+            /^Joined 01DEC26 · new in the last 30 days · New trooper message$/,
         );
+        expect(line(2).text()).toContain("Joined before the portal");
+        expect(line(3).text()).toMatch(
+            /^Re-enlisted 03DEC26 · new in the last 30 days · Re-enlistment message$/,
+        );
+        expect(line(3).attributes("title")).toContain("come back to the Cav");
+        expect(line(4).text()).toMatch(
+            /^Transferred in 02DEC26 from 2\/2\/B\/1-7 · new in the last 30 days · Incoming transfer message$/,
+        );
+        expect(line(4).attributes("title")).toContain("another unit");
+    });
+
+    it("picks another template of a kind for the section, or goes back to the company's", async () => {
+        const wrapper = factory();
+        const select = wrapper.get(
+            'select[data-testid="ics-pick-ics_reenlistment"]',
+        );
+
+        await select.setValue("9");
+        expect(post).toHaveBeenCalledWith(
+            "/ics/47/templates",
+            { type: "ics_reenlistment", template_id: 9 },
+            expect.anything(),
+        );
+
+        // The picker waits for the answer before another pick.
         expect(
-            factory({ message: { body: "x", from: null } })
-                .get('[data-testid="ics-message-from"]')
-                .text(),
-        ).toContain("The portal's starting text");
+            wrapper
+                .get('select[data-testid="ics-pick-ics_new_trooper"]')
+                .attributes("disabled"),
+        ).toBeDefined();
+        post.mock.calls[0][2].onFinish();
+        await wrapper.vm.$nextTick();
+        await wrapper
+            .get('select[data-testid="ics-pick-ics_new_trooper"]')
+            .setValue("");
+        expect(post).toHaveBeenLastCalledWith(
+            "/ics/47/templates",
+            { type: "ics_new_trooper", template_id: null },
+            expect.anything(),
+        );
     });
 
     it("copies the trooper's filled-in message and links the forum's new conversation to them", async () => {
@@ -167,12 +246,17 @@ describe("Ics page", () => {
         );
     });
 
-    it("offers no marking and no editing to a viewer who may only read", () => {
-        const wrapper = factory({ canMark: false, editable: [] });
+    it("offers no marking and no picking to a viewer who may only read", () => {
+        const wrapper = factory({ canMark: false, canPick: false });
 
         expect(wrapper.find('[data-testid="ics-mark"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="ics-unmark"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="ics-edit"]').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-testid="ics-pick-ics_new_trooper"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-testid="ics-section-templates"]').exists(),
+        ).toBe(false);
     });
 
     it("opens another section from the picker", async () => {

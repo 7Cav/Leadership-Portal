@@ -605,12 +605,20 @@ The ICS page (Leadership, ICS) helps a section send its welcome message to each 
 had it (asked for by B/2-7 in the October 2026 test). It opens on the viewer's own section; leaders of a platoon or
 above pick any section in their scope, and a section outside it answers 404.
 
-- The message: one per unit, written in BBCode with codes filled in per trooper (`{{display_name}}`, `{{name}}`,
-  `{{rank}}`, `{{rank_short}}`, `{{unit}}`, `{{unit_name}}`, `{{nickname}}`, `{{sender}}`). A section uses its own
-  message, else the nearest one above it (platoon, company, battalion), else the portal's starter text. Whoever may
-  write a unit may save or remove its message; an unknown code, an empty message or one over 10,000 characters is
-  refused. Saved as `ics.template_saved`, removed as `ics.template_removed`.
-- The list: every trooper placed in the section, new ones (placed in the last 30 days) who have not had it first. Each
+- The messages (06DEC26): templates like the roll call's, in three kinds: for a new trooper, a re-enlistment and an
+  incoming transfer (`ics_new_trooper`, `ics_reenlistment`, `ics_transfer`). They are written on the Templates page's ICS
+  tab with the same editor (visual and Source modes, code picker, preview with a sample trooper), versions, regiment
+  default, company templates and section templates, and the same rules for who writes which. The codes are filled in per
+  trooper: `{{display_name}}`, `{{name}}`, `{{rank}}`, `{{rank_short}}`, `{{unit}}`, `{{unit_name}}`, `{{nickname}}`,
+  `{{sender}}` and `{{from_unit}}` (where a transfer came from, empty otherwise); an unknown code, an empty message or
+  one over 10,000 characters is refused. A section uses its pick of each kind (on the ICS page, `template.picked`), else
+  the company default, else the regiment default. A message saved on the first ICS page was moved into the templates.
+- How a trooper arrived decides which message they get, read in this order: a **re-enlistment** when the roster sync saw
+  them come back to a serving roster after leaving (`troopers.returned_at`, recorded from 06DEC26) no more than a week
+  before their placement here began; an **incoming transfer** when the placement history has them in another unit just
+  before this section; otherwise a **new trooper**. The row says "Re-enlisted 03DEC26", "Transferred in 02DEC26 from
+  2/2/B/1-7" or "Joined 01DEC26", with what decided it on hover. A re-enlistment from before 06DEC26 is not known.
+- The list: every trooper placed in the section, new ones (arrived in the last 30 days) who have not had it first. Each
   row has Copy message (the filled-in text), Open forum PM (a new conversation to the trooper with the title "ICS:
   {section}") and Mark sent. A mark is per trooper and section, so a trooper who moves to another section shows as not
   sent there. Marked as `ics.marked_sent`, taken back as `ics.unmarked`.

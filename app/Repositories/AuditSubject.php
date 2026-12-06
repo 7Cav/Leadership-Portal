@@ -17,7 +17,6 @@ use App\Models\FireteamSetting;
 use App\Models\Game;
 use App\Models\GameServer;
 use App\Models\IcsRecord;
-use App\Models\IcsTemplate;
 use App\Models\IdentitySource;
 use App\Models\Loa;
 use App\Models\PlatoonTrainingTopic;
@@ -76,7 +75,6 @@ final class AuditSubject
         CounselingRecord::class => ['trooper'],
         UnitGuidon::class => ['unit'],
         UnitPatch::class => ['unit'],
-        IcsTemplate::class => ['unit'],
         IcsRecord::class => ['trooper', 'unit'],
         Template::class => ['company', 'section'],
         TemplateVersion::class => ['template.company', 'template.section'],
@@ -211,7 +209,6 @@ final class AuditSubject
             $target instanceof RoadmapEpic => 'Roadmap epic "'.Str::limit((string) $target->title, 60).'"',
             $target instanceof UnitGuidon => 'Guidon of '.$unit($rel($target, 'unit')),
             $target instanceof UnitPatch => 'Patch of '.$unit($rel($target, 'unit')),
-            $target instanceof IcsTemplate => 'ICS message of '.$unit($rel($target, 'unit')),
             $target instanceof IcsRecord => 'ICS for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
             $target instanceof TemplateVersion => self::template($rel($target, 'template'), $unit).', version '.$target->version,
             $target instanceof Template => self::template($target, $unit),
@@ -438,10 +435,13 @@ final class AuditSubject
     /** @param  \Closure(?Unit): string  $unit */
     private static function template(?Template $template, \Closure $unit): string
     {
+        // An ICS template says which kind (06DEC26); the roll call's reads as it always did.
+        $kind = $template?->artifact_type?->isIcs() ? ' ('.$template->artifact_type->label().')' : '';
+
         return match (true) {
             $template === null => 'A template since deleted',
-            $template->isRegimentDefault() => 'Regiment default template',
-            default => 'Template "'.$template->name.'" of '.$unit(self::rel($template, 'section') ?? self::rel($template, 'company')),
+            $template->isRegimentDefault() => 'Regiment default template'.$kind,
+            default => 'Template "'.$template->name.'" of '.$unit(self::rel($template, 'section') ?? self::rel($template, 'company')).$kind,
         };
     }
 

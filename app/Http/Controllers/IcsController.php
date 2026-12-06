@@ -6,33 +6,42 @@ use App\Authorization\ScopeResolver;
 use App\Commands\Ics\InvalidIcsException;
 use App\Commands\Ics\MarkIcsSent;
 use App\Commands\Ics\MarkIcsSentHandler;
-use App\Commands\Ics\SaveIcsTemplate;
-use App\Commands\Ics\SaveIcsTemplateHandler;
+use App\Commands\Templates\InvalidTemplateException;
+use App\Commands\Templates\PickSectionTemplate;
+use App\Models\ArtifactType;
+use App\Models\Template;
 use App\Models\Trooper;
 use App\Models\Unit;
 use App\Models\User;
 use App\Repositories\IcsRepository;
-use App\Repositories\TrooperPlacementRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitDesignationOrder;
 use App\Repositories\UnitRepository;
+use App\Rollcall\IcsArrivals;
 use App\Rollcall\IcsMessage;
+use App\Rollcall\ResolvedTemplate;
+use App\Rollcall\TemplateResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
  * The ICS page (B/2-7 feedback, CPT Swanson 29OCT26): a section's leaders see who in their section was sent the ICS,
- * the section's new message to send, and mark each trooper sent. The portal never sends it: "Copy message" and
+ * the message to send each one, and mark each trooper sent. The portal never sends it: "Copy message" and
  * "Open forum PM" hand it to the forum's own new conversation form, and the leader sends it there.
  *
- * One section at a time, picked from the sections in the viewer's scope (AD-8). A section uses its own message, else
- * the nearest unit above it with one, else {@see IcsMessage::STARTER}; the leaders of any unit on that chain that is in
- * their write scope may save one on it. Every write is an audited Command, scope-gated in its handler.
+ * The messages are templates in three kinds (06DEC26): for a new trooper, a re-enlistment and an incoming transfer,
+ * written under Settings > Templates > ICS and resolved for the section as the roll call's is ({@see TemplateResolver}:
+ * the section's pick, else the company default, else the regiment default). Each trooper gets the kind that matches how
+ * they arrived ({@see IcsArrivals}). The section's leaders pick a template of each kind here.
+ *
+ * One section at a time, picked from the sections in the viewer's scope (AD-8). Every write is an audited Command,
+ * scope-gated in its handler.
  */
 class IcsController extends Controller
 {
@@ -43,8 +52,9 @@ class IcsController extends Controller
         private readonly ScopeResolver $scope,
         private readonly UnitRepository $units,
         private readonly TrooperRepository $troopers,
-        private readonly TrooperPlacementRepository $placements,
         private readonly IcsRepository $ics,
+        private readonly TemplateResolver $resolver,
+        private readonly IcsArrivals $arrivals,
     ) {}
 
     public function index(Request $request): Response
@@ -62,8 +72,6 @@ class IcsController extends Controller
                 'name' => $unit->name,
                 'platoon' => $unit->parent?->callsign ?? $unit->parent?->name,
             ])->values()->all(),
-            'codes' => IcsMessage::CODES,
-            'starter' => IcsMessage::STARTER,
             'newDays' => self::NEW_DAYS,
             ...($section === null ? ['section' => null] : $this->sectionProps($user, $section, $writable)),
         ]);
@@ -82,18 +90,21 @@ class IcsController extends Controller
         return back();
     }
 
-    public function template(Request $request, int $unit, SaveIcsTemplateHandler $handler): RedirectResponse
+    /**
+     * Pick the section's template of one ICS kind, or clear the pick (`template_id` null) to use the company's. The roll
+     * call's own Command ({@see PickSectionTemplate}): the section's write scope, audited.
+     */
+    public function pick(Request $request, int $section, PickSectionTemplate $command): RedirectResponse
     {
-        // `remove` takes the unit's own message off; otherwise a message is needed.
         $data = $request->validate([
-            'remove' => ['sometimes', 'boolean'],
-            'body' => ['exclude_if:remove,true', 'required', 'string', 'max:'.(IcsMessage::MAX_LENGTH * 2)],
-        ], ['body.required' => 'Write the message first.']);
+            'type' => ['required', Rule::in(array_map(fn (ArtifactType $type) => $type->value, ArtifactType::ics()))],
+            'template_id' => ['present', 'nullable', 'integer'],
+        ]);
 
         try {
-            $handler->handle($request->user(), new SaveIcsTemplate($unit, ($data['remove'] ?? false) ? null : $data['body']));
-        } catch (InvalidIcsException $e) {
-            throw ValidationException::withMessages(['body' => $e->getMessage()]);
+            $command->handle($request->user(), $section, $data['template_id'] === null ? null : (int) $data['template_id'], ArtifactType::from($data['type']));
+        } catch (InvalidTemplateException $e) {
+            throw ValidationException::withMessages(['template' => $e->getMessage()]);
         }
 
         return back();
@@ -127,35 +138,39 @@ class IcsController extends Controller
     {
         $chain = $this->units->chainOf($section);
         $platoon = $chain->get(1);
-        $templates = $this->ics->templatesOn($chain->pluck('id'));
-        $used = $chain->map(fn (Unit $unit) => $templates->get($unit->id))->filter()->first();
-        $body = $used?->body ?? IcsMessage::STARTER;
+        $company = $this->units->owningCompany($section);
+        $resolved = collect(ArtifactType::ics())->mapWithKeys(fn (ArtifactType $type) => [$type->value => $this->resolver->forUnit($section, $type)]);
+        $bodies = $resolved->map(fn (ResolvedTemplate $template, string $type) => $template->version?->body ?? IcsMessage::starter(ArtifactType::from($type)));
 
         $members = $this->troopers->placedIn($section->id);
         $ids = $members->modelKeys();
-        $since = $this->placements->placedSinceIn($section->id, $ids);
+        $arrivals = $this->arrivals->in($section->id, $members);
         $records = $this->ics->recordsIn($section->id, $ids);
         $sender = $this->sender($user);
         $newFrom = CarbonImmutable::now()->subDays(self::NEW_DAYS);
 
-        $rows = $members->map(function (Trooper $trooper) use ($since, $records, $section, $platoon, $body, $sender, $newFrom) {
-            $joined = $since[$trooper->id] ?? null;
+        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $section, $platoon, $bodies, $sender, $newFrom) {
+            $arrival = $arrivals[$trooper->id];
             $record = $records->get($trooper->id);
 
             return [
                 'id' => $trooper->id,
                 'displayName' => $trooper->display_name,
                 'username' => $trooper->username,
-                'joinedAt' => $joined?->toIso8601String(),
-                'isNew' => $joined !== null && $joined->greaterThanOrEqualTo($newFrom),
+                // How they arrived: the ICS kind, when, where from (a transfer), and what said so.
+                'type' => $arrival['type']->value,
+                'joinedAt' => $arrival['at']?->toIso8601String(),
+                'from' => $arrival['from'],
+                'signal' => $arrival['signal'],
+                'isNew' => $arrival['at'] !== null && $arrival['at']->greaterThanOrEqualTo($newFrom),
                 'sent' => $record === null ? null : [
                     'at' => $record->sent_at->toIso8601String(),
                     'by' => $record->sentBy?->username,
                 ],
-                'message' => IcsMessage::render($body, $trooper, $section, $platoon, $sender),
+                'message' => IcsMessage::render($bodies[$arrival['type']->value], $trooper, $section, $platoon, $sender, $arrival['from']),
             ];
         })
-            // Who still needs it first: new and not sent, then the rest not sent, then those sent, newest joiner first.
+            // Who still needs it first: new and not sent, then the rest not sent, then those sent, newest arrival first.
             ->sortBy(fn (array $row) => [$row['sent'] === null ? ($row['isNew'] ? 0 : 1) : 2, -strtotime($row['joinedAt'] ?? '1970-01-01'), mb_strtolower($row['displayName'])])
             ->values();
 
@@ -167,24 +182,22 @@ class IcsController extends Controller
             ],
             'title' => IcsMessage::title($section),
             'canMark' => $writable->has($section->id),
-            'message' => [
-                'body' => $body,
-                // Where it comes from: the unit that saved it, or null for the portal's starting text.
-                'from' => $used === null ? null : [
-                    'unitId' => $used->unit_id,
-                    'designation' => $used->unit->callsign ?? $used->unit->name,
-                    'own' => $used->unit_id === $section->id,
-                    'updatedAt' => $used->updated_at?->toIso8601String(),
-                    'updatedBy' => $used->updatedBy?->username,
-                ],
-            ],
-            // The units on the chain the viewer may save a message on, the section first: each with its own message, if any.
-            'editable' => $chain->filter(fn (Unit $unit) => $writable->has($unit->id))->map(fn (Unit $unit) => [
-                'unitId' => $unit->id,
-                'designation' => $unit->callsign ?? $unit->name,
-                'name' => $unit->name,
-                'body' => $templates->get($unit->id)?->body,
+            // The section's leaders pick a template of each kind; the same rule as marking (its write scope).
+            'canPick' => $writable->has($section->id),
+            // One per ICS kind, in order: the template the section uses, why, its text, and what it may pick from.
+            'messages' => $resolved->map(fn (ResolvedTemplate $template, string $type) => [
+                'type' => $type,
+                'label' => ArtifactType::from($type)->short(),
+                'name' => $template->template?->name,
+                'source' => $template->source?->value,
+                'version' => $template->version?->version,
+                'body' => $bodies[$type],
+                'count' => $rows->where('type', $type)->count(),
+                'picker' => $this->resolver->pickerFor($section, ArtifactType::from($type)),
+                'edit' => $this->editLink($template->template, $company, ArtifactType::from($type)),
             ])->values()->all(),
+            // Where the section's own templates are written.
+            'sectionTemplates' => route('settings.templates', ['type' => ArtifactType::IcsNewTrooper->value, 'section' => $section->id]),
             'troopers' => $rows->all(),
             'counts' => [
                 'total' => $rows->count(),
@@ -192,6 +205,18 @@ class IcsController extends Controller
                 'newWaiting' => $rows->filter(fn (array $row) => $row['sent'] === null && $row['isNew'])->count(),
             ],
         ];
+    }
+
+    /** Where the template a section uses is written: under Settings > Templates > ICS, opened on it. */
+    private function editLink(?Template $template, ?Unit $company, ArtifactType $type): string
+    {
+        $owner = match (true) {
+            $template?->isSectionTemplate() => ['section' => $template->section_id],
+            $template?->company_id !== null => ['company' => $template->company_id],
+            default => ['company' => $company?->id],
+        };
+
+        return route('settings.templates', array_filter(['type' => $type->value, ...$owner, 'template' => $template?->id]));
     }
 
     /** The viewer's own name for `{{sender}}`: their roster name, else their forum username. */

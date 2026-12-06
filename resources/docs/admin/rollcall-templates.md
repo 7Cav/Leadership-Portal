@@ -10,6 +10,8 @@ updated: 2026-12-06
 
 > [!why] Every section's roll call post is built from a template. Leaders can edit their own unit's templates, not only Admins. A mistake in one shows in the roll call post of every section that uses it that week.
 
+> [!good-to-know] The ICS messages are kept the same way, on the **ICS** tab of the same page. See [Send the ICS to new troopers](/docs/your-troopers/send-the-ics).
+
 ## Who can edit which
 
 1. A section's own templates: its SL and ASL, the platoon command, the company command and everyone above, and anyone an Admin made acting lead of the section or a unit above it. Only that section's roll call can use them.

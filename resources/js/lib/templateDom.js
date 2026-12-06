@@ -18,7 +18,7 @@
 // Nothing here builds HTML from a string: every element is created and every text is a text node, so nothing in a
 // template can add markup or a script to the page.
 
-import { LABELLED, codeLabel } from './bbcode';
+import { ICS_LABELLED, LABELLED, codeLabel } from './bbcode';
 import { bbcodeElement } from './bbcodeRender';
 
 const LOOP_LABELS = {
@@ -180,7 +180,7 @@ function drawNode(doc, node, condition) {
             return node.hidden ? hidden(doc, node.value) : doc.createTextNode(node.value);
         case 'value': {
             const label = valueLabel(node.name, node.filter);
-            const known = LABELLED.includes(node.name) && (node.filter === undefined || LABELLED.includes(node.filter));
+            const known = (LABELLED.includes(node.name) || ICS_LABELLED.includes(node.name)) && (node.filter === undefined || LABELLED.includes(node.filter));
 
             return chip(doc, node.raw, label, `${label}, template code ${node.raw}`, known ? 'tpl-chip' : 'tpl-chip tpl-unknown');
         }
