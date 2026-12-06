@@ -162,8 +162,6 @@ function openTopic(item) {
     topicOpen.value = true;
 }
 
-const readOnly = computed(() => editing.value !== null && !editing.value.canChange);
-
 function saveTopic() {
     const item = editing.value;
     const failed = item ? 'The topic was not saved' : 'The topic was not added';
@@ -269,7 +267,7 @@ function removeEpic() {
             </div>
             <div class="flex gap-2">
                 <Button v-if="canManage" size="sm" variant="outline" data-testid="roadmap-new-epic" @click="openEpic()"><PhPlus aria-hidden="true" />New epic</Button>
-                <Button v-if="canAdd" size="sm" data-testid="roadmap-suggest" @click="openSuggest()"><PhPlus aria-hidden="true" />Add a topic</Button>
+                <Button v-if="canAdd" size="sm" data-testid="roadmap-suggest" @click="openSuggest()"><PhPlus aria-hidden="true" />New topic</Button>
             </div>
         </div>
 
@@ -369,13 +367,10 @@ function removeEpic() {
                             @dragstart="onDragStart($event, item)"
                             @dragend="onDragEnd"
                         >
-                            <button
-                                type="button"
-                                class="block w-full rounded-lg border border-border/70 bg-card px-3.5 py-3 text-left shadow-xs transition hover:border-border hover:shadow-sm"
-                                :class="{ 'cursor-grab active:cursor-grabbing': canManage }"
+                            <div
+                                class="group relative rounded-lg border border-border/70 bg-card px-3.5 py-3 shadow-xs transition hover:border-border hover:shadow-sm"
+                                :class="{ 'cursor-grab active:cursor-grabbing': canManage, 'pr-9': item.canChange }"
                                 :style="item.epicId && epicById[item.epicId] ? { borderLeft: `3px solid ${epicById[item.epicId].color}` } : null"
-                                :data-testid="`roadmap-open-${item.id}`"
-                                @click="openTopic(item)"
                             >
                                 <span
                                     class="block text-[13px] leading-snug font-medium break-words"
@@ -388,7 +383,17 @@ function removeEpic() {
                                     <span v-else class="size-1.5 rounded-full" :class="STATUS_DOT[item.status]" aria-hidden="true" />
                                     {{ statusLabel(item.status) }}
                                 </span>
-                            </button>
+                                <button
+                                    v-if="item.canChange"
+                                    type="button"
+                                    class="absolute top-2 right-2 grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
+                                    :aria-label="`Edit ${item.title}`"
+                                    :data-testid="`roadmap-edit-${item.id}`"
+                                    @click="openTopic(item)"
+                                >
+                                    <PhPencilSimple class="size-3.5" aria-hidden="true" />
+                                </button>
+                            </div>
                         </li>
                         <li v-if="drop && drop.month === column.month && drop.before === null" class="mx-1 h-0.5 rounded bg-ring" aria-hidden="true" />
                         <li
@@ -420,33 +425,13 @@ function removeEpic() {
     <Dialog v-model:open="topicOpen">
         <DialogContent class="sm:max-w-lg" data-testid="roadmap-topic-dialog">
             <DialogHeader>
-                <DialogTitle>{{ editing === null ? 'Add a topic' : readOnly ? editing.title : 'Edit topic' }}</DialogTitle>
+                <DialogTitle>{{ editing === null ? 'New topic' : 'Edit topic' }}</DialogTitle>
                 <DialogDescription v-if="editing === null && !canManage">
                     A feature the portal should have. It goes to Topics, where the roadmap editors plan it in.
                 </DialogDescription>
             </DialogHeader>
 
-            <div v-if="readOnly" class="space-y-3 text-[13px]" data-testid="roadmap-topic-view">
-                <p v-if="editing.details" class="break-words whitespace-pre-line">{{ editing.details }}</p>
-                <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="size-1.5 rounded-full" :class="STATUS_DOT[editing.status]" aria-hidden="true" />{{ statusLabel(editing.status) }}
-                    </span>
-                    <span v-if="editing.month" class="tabular-nums">{{ monthLabel(editing.month) }}</span>
-                    <span v-if="editing.epicId && epicById[editing.epicId]">{{ epicById[editing.epicId].title }}</span>
-                    <a
-                        v-if="editing.issueNumber"
-                        :href="`${issueUrl}${editing.issueNumber}`"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="tabular-nums underline underline-offset-2"
-                        >Issue #{{ editing.issueNumber }}</a
-                    >
-                    <span v-if="editing.author">Added by {{ editing.author }}</span>
-                </p>
-            </div>
-
-            <form v-else class="space-y-4" @submit.prevent="saveTopic">
+            <form class="space-y-4" @submit.prevent="saveTopic">
                 <div class="space-y-1.5">
                     <Label for="roadmap-title">Title</Label>
                     <Input id="roadmap-title" v-model="topicForm.title" maxlength="120" data-testid="roadmap-title" />

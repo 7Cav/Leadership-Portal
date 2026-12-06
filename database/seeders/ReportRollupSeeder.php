@@ -81,6 +81,10 @@ BBCODE;
         $admin = User::factory()->serving()->admin()->create(['username' => 'Pike.S']);
         app(TemplateVersionRepository::class)->author($company->id, ArtifactType::RollcallBbcode, self::ROLLCALL_TEMPLATE, $admin->id);
 
+        // The roadmap's people: `Grayson.J` edits it (`portal.roadmap_editors`) and `Rook.T` adds topics from an S6 HQ billet.
+        User::factory()->serving()->create(['username' => 'Grayson.J']);
+        User::factory()->create(['username' => 'Rook.T', 'cav_id' => Trooper::factory()->create(['billet' => 'S6 2IC'])->cav_id]);
+
         $sections = [];
         foreach (self::SECTIONS as $callsign => [$leader, $strength, $state, $notes]) {
             [$number, $platoon] = explode('/', $callsign);

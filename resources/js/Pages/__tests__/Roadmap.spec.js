@@ -118,6 +118,17 @@ describe('Roadmap', () => {
         expect(wrapper.find('[data-testid="roadmap-suggest"]').exists()).toBe(true);
     });
 
+    it('opens nothing for a trooper who cannot edit, and gives an editor a pencil on each card', async () => {
+        mountPage();
+        expect(wrapper.find('[data-testid="roadmap-card-2"] button').exists()).toBe(false);
+        wrapper.unmount();
+
+        mountPage({ canManage: true, items: ITEMS.map((i) => ({ ...i, canChange: true })) });
+        await wrapper.get('[data-testid="roadmap-edit-2"]').trigger('click');
+        expect(document.body.querySelector('[data-testid="roadmap-topic-dialog"]').textContent).toContain('Edit topic');
+        expect(document.body.querySelector('[data-testid="roadmap-title"]').value).toBe('Discord pings');
+    });
+
     it('moves a dropped card above the card it lands on, or to the bottom of the column', async () => {
         mountPage({ canManage: true });
 
