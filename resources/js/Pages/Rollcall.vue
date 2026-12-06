@@ -1279,9 +1279,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     </Link>
                 </Button>
                 <Button v-if="!week.isCurrent" variant="ghost" size="sm" as-child>
-                    <Link :href="weekHref(week.current)">This week</Link>
+                    <Link :href="weekHref(week.current)" data-testid="go-to-this-week">Go to this week</Link>
                 </Button>
-                <Button v-else variant="ghost" size="sm" disabled>This week</Button>
+                <Button v-else variant="ghost" size="sm" class="text-muted-foreground" disabled title="You are on this week's roll call" data-testid="go-to-this-week">
+                    Go to this week
+                </Button>
                 <Button v-if="week.next" variant="ghost" size="icon-sm" class="relative" as-child>
                     <Link
                         :href="weekHref(week.next)"

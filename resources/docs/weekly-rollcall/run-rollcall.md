@@ -23,8 +23,8 @@ minutes: 10
 
 1. Choose **Roll call** in the sidebar. It opens on the section you opened last, or the one you lead. It skips sections with no troopers.
 2. To open another section, choose **Switch section** at the top. Sections with no troopers are listed too, marked **No troopers**.
-3. Use the arrows beside the week to go back or forward a week, up to next week, and **This week** to come back. An arrow is flagged when a week it leads to is unfinished.
-4. On the Saturday after a week ends, until the report is due at 2359Z, roll call opens on that closing week if your section has not sent its report yet. Choose **This week** for the new week.
+3. Use the arrows beside the week to go back or forward a week, up to next week, and **Go to this week** to come back (it is grayed out while you are on this week). An arrow is flagged when a week it leads to is unfinished.
+4. On the Saturday after a week ends, until the report is due at 2359Z, roll call opens on that closing week if your section has not sent its report yet. Choose **Go to this week** for the new week.
 
 > [!good-to-know] A past week lists everyone who was in your section during that week, so you can still finish it after a move or a departure. Those who left say **Moved out** or **Departed**, and **Joined** marks someone who moved in partway through the week. A trooper who joined the Cav after that week is not on it. The current week lists who is in your section now.
 

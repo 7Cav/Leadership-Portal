@@ -2218,11 +2218,21 @@ describe('Rollcall page', () => {
     describe('while last week\'s report is still due', () => {
         const DUE = { ...WEEK, date: '2026-09-26', start: '2026-09-26T00:00:00+00:00', isCurrent: false, previous: '2026-09-19', next: '2026-10-03', reporting: '2026-09-26' };
 
-        it('names the running week in "This week", since the bare URL opens the week still due', () => {
+        it('names the running week in "Go to this week", since the bare URL opens the week still due', () => {
             const wrapper = factory({ week: DUE });
 
-            expect(wrapper.findAll('a').find((a) => a.text() === 'This week').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
+            expect(wrapper.findAll('a').find((a) => a.text() === 'Go to this week').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
             expect(wrapper.find('[data-testid="next-week"]').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
+        });
+
+        it('grays out "Go to this week" while on this week, and links it from any other week', () => {
+            const here = factory().find('[data-testid="go-to-this-week"]');
+            expect(here.element.tagName).toBe('BUTTON');
+            expect(here.attributes('disabled')).toBeDefined();
+            expect(here.text()).toBe('Go to this week');
+
+            const away = factory({ week: { ...WEEK, date: '2026-09-26', isCurrent: false } }).find('[data-testid="go-to-this-week"]');
+            expect(away.element.tagName).toBe('A');
         });
 
         it('keeps the running week in the picker link once there', () => {
