@@ -64,11 +64,22 @@ it('lists the troopers placed in the section, each exactly once, by their synced
             ->where('troopers.0.rank', 'Sergeant')
             ->where('troopers.0.rankShort', 'SGT')
             ->where('troopers.0.displayName', 'SGT Vasquez.R')
+            ->where('troopers.0.milpacUrl', $named->milpacUrl())
             ->where('troopers.1.id', $unnamed->id)
             ->where('troopers.1.name', null)
             ->where('troopers.1.displayName', "PVT #{$unnamed->cav_id}")
             ->where('troopers.1.rollcall', 'unsigned')
             ->where('troopers.1.status', null));
+});
+
+it('sends the section\'s nickname for {{nickname}}: its own, else its platoon\'s', function () {
+    $this->platoon->forceFill(['label' => 'Jaegers'])->save();
+    $show = fn () => $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}");
+
+    $show()->assertInertia(fn ($page) => $page->where('section.label', 'Jaegers'));
+
+    $this->section->forceFill(['label' => 'Wolfpack'])->save();
+    $show()->assertInertia(fn ($page) => $page->where('section.label', 'Wolfpack'));
 });
 
 it('sends each trooper\'s synced rank insignia for the template\'s {{rank_icon}}, null when Cav has none', function () {

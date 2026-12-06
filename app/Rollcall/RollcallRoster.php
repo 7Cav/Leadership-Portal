@@ -120,6 +120,8 @@ final class RollcallRoster
             'rankIcon' => $trooper->rank_image_url,
             'name' => $trooper->username,
             'displayName' => $trooper->display_name,
+            // Their milpac page, printed by the template's `{{milpac_url}}`.
+            'milpacUrl' => $trooper->milpacUrl(),
             'rollcall' => $marks->get($trooper->id)?->rollcall->value ?? 'unsigned',
             // Who set the signature: `manual` (a leader), `reply` (read from the thread), or null with none.
             'rollcallSource' => $marks->get($trooper->id)?->rollcall_source?->value,

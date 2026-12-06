@@ -74,6 +74,8 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
             rank_icon_width: icon ? `${insigniaWidth(icon)}px` : '',
             name: displayName(trooper),
             display_name: fullName(trooper),
+            // Their milpac page (`Trooper::milpacUrl()`), for a link the template makes; empty if it is not an https address.
+            milpac_url: typeof trooper.milpacUrl === 'string' && /^https:\/\/[^\s[\]"]+$/.test(trooper.milpacUrl) ? trooper.milpacUrl : '',
             rc: RC_WORDS[rc] ?? '',
             sp: SP_WORDS[sp] ?? '',
             sp_present: sp === 'present',
@@ -96,6 +98,8 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
     return {
         unit: section.designation,
         unit_name: section.name,
+        // The nickname an Admin set on Org structure: the section's own, else its platoon's (`RollcallRoster::section()`).
+        nickname: section.label ?? '',
         week: `${postDate(week.start)}${WEEK_JOIN}${postDate(week.closes)}`,
         week_start: postDate(week.start),
         week_end: postDate(week.closes),

@@ -22,6 +22,28 @@ describe('rollcallContext (3.11)', () => {
         expect(context).toMatchObject({ unit: '2/1/A/1-7', unit_name: '2nd Section', week: '03Oct26 to 09Oct26', week_start: '03Oct26', week_end: '09Oct26' });
     });
 
+    it("prints the section's nickname, its own or its platoon's as the server resolved it, and nothing without one (C/ACD feedback)", () => {
+        expect(context.nickname).toBe('');
+        const named = rollcallPost(resolved('{{unit}}{{#nickname}} "{{nickname}}"{{/nickname}}'), { ...input(), section: { ...SECTION, label: 'Jaegers' } });
+
+        expect(named).toMatchObject({ state: 'ready', text: '2/1/A/1-7 "Jaegers"' });
+        expect(rollcallPost(resolved('{{unit}}{{#nickname}} "{{nickname}}"{{/nickname}}'), input())).toMatchObject({ text: '2/1/A/1-7' });
+    });
+
+    it("links each trooper to their milpac page, and leaves out an address that is not a plain https one (C/ACD feedback)", () => {
+        const troopers = [
+            { ...t(1, 'Vasquez.R', 'will_attend', 'present', 'SGT'), milpacUrl: 'https://7cav.us/rosters/profile/1001/' },
+            { ...t(2, 'Okafor.T', 'unsigned', null), milpacUrl: 'javascript:alert(1)' },
+            { ...t(3, 'Reyes.M', 'unsigned', null), milpacUrl: 'https://7cav.us/x]y' },
+        ];
+        const out = rollcallPost(resolved('{{#troopers}}{{#milpac_url}}[url={{milpac_url}}]{{/milpac_url}}{{display_name}}{{#milpac_url}}[/url]{{/milpac_url}}\n{{/troopers}}'), input(troopers));
+
+        expect(out.text).toContain('[url=https://7cav.us/rosters/profile/1001/]SGT Vasquez.R[/url]');
+        expect(out.text).toContain('\nPFC Okafor.T\n');
+        expect(out.text).not.toContain('javascript');
+        expect(out.text).not.toContain('x]y');
+    });
+
     it('prints the training date in the post date form and the topic as set, empty when the week has neither (#703)', () => {
         const training = rollcallContext({ ...input(), training: { date: '2026-10-07T23:00:00Z', topic: 'Land navigation: map and compass' } });
 
