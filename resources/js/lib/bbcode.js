@@ -381,10 +381,11 @@ function unknownName(name, list) {
 
 /**
  * A value as the forum will show it: a "[" gets a zero-width space after it so it cannot open a tag, and a "]" is
- * written as a fullwidth "\uFF3D" so a value inside a tag option (`[URL={{name}}]`) cannot end the option early.
+ * written as a fullwidth "\uFF3D" so a value inside a tag option (`[URL={{name}}]`) cannot end the option early. A "{"
+ * gets a zero-width space too, so a value inside an [XTABLE] cell cannot open or close a row or cell ({/td}).
  */
 export function inert(value) {
-    return String(value).replaceAll('[', '[\u200B').replaceAll(']', '\uFF3D');
+    return String(value).replaceAll('[', '[\u200B').replaceAll(']', '\uFF3D').replaceAll('{', '{\u200B');
 }
 
 // The counts reach a template as text ("0"), so a zero count is not set either. A list (the chain of command) is set

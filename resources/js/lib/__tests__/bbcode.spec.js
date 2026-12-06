@@ -337,6 +337,7 @@ describe('a value cannot become BBCode', () => {
     it('writes an opening bracket with a zero-width space after it and a closing one fullwidth, so a forum will not read a tag', () => {
         expect(inert('[b]x[/b]')).toBe('[\u200Bb\uFF3Dx[\u200B/b\uFF3D');
         expect(inert('plain')).toBe('plain');
+        expect(inert('a {/td}{td} b')).toBe('a {\u200B/td}{\u200Btd} b');
     });
 
     it('applies it to every printed value, so a username or billet can never open or close a tag', () => {
@@ -362,7 +363,9 @@ describe('a value cannot become BBCode', () => {
     it('does not run a name that merely looks like code', () => {
         const out = render('{{#troopers}}{{name}}{{/troopers}}', context({ troopers: [row({ name: '{{unit}}' })] }));
 
-        expect(out.text).toBe('{{unit}}');
+        // Printed as the text it is (each "{" with a zero-width space after it, so it cannot open an [XTABLE] cell either).
+        expect(out.text).toBe('{\u200B{\u200Bunit}}');
+        expect(out.text.replaceAll('\u200B', '')).toBe('{{unit}}');
     });
 });
 
