@@ -37,6 +37,26 @@ describe('TemplatePick', () => {
         expect(wrapper.emitted('pick')).toEqual([[7], [null]]);
     });
 
+    it('says the regiment default is only a starting point, and links a leader who can edit templates to make their own', () => {
+        const onDefault = { template: { name: 'Regiment default', source: 'default' }, sectionId: 42 };
+
+        expect(factory().find('[data-testid="template-default-hint"]').exists()).toBe(false);
+
+        const leader = factory({}, { ...onDefault, canEditTemplates: true });
+        expect(leader.get('[data-testid="template-default-hint"]').text()).toContain('only a starting point');
+        expect(leader.get('[data-testid="template-default-link"]').attributes('href')).toBe('/settings/templates?section=42');
+
+        const reader = factory({}, onDefault);
+        expect(reader.find('[data-testid="template-default-link"]').exists()).toBe(false);
+        expect(reader.get('[data-testid="template-default-hint"]').text()).toContain('company command can make one');
+    });
+
+    it('shows the hint when a leader picked the regiment default by name', () => {
+        const wrapper = factory({ picked: 5 }, { template: { name: 'Regiment default', source: 'picked' } });
+
+        expect(wrapper.find('[data-testid="template-default-hint"]').exists()).toBe(true);
+    });
+
     it('tells a moved platoon which template it now uses when the company switched its copy off', () => {
         const wrapper = factory({ moved: { from: 'A/1-7', copy: 'Training (from A/1-7)', using: 'Bravo standard' } });
         const notice = wrapper.get('[data-testid="template-moved"]');

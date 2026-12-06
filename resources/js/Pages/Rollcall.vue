@@ -259,6 +259,8 @@ watch(() => props.makeupOwed, (owed) => (liveMakeupOwed.value = owed));
 // A view-as preview (Story 1.13) and a staff grant are read-only: the server refuses every write
 // then, so the screen says so up front instead of letting saves fail. So is a week before the week floor.
 const viewAs = computed(() => page.props.viewAs ?? null);
+// Whether Settings, Templates is open to the viewer, for the note under the regiment default: never in a preview.
+const canEditTemplates = computed(() => !viewAs.value && (page.props.canManageTemplates === true || page.props.auth?.user?.is_admin === true));
 // Why nothing here may be written at all, posting included: a preview, a staff grant, or a week
 // before the week floor. A sent report's lock is separate below, since it leaves posting open.
 const previewReason = computed(() => {
@@ -1894,6 +1896,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             :template="currentTemplate"
                             :disabled-reason="templatePickDisabled"
                             :saving="pickingTemplate"
+                            :section-id="section.id"
+                            :can-edit-templates="canEditTemplates"
                             @pick="pickTemplate"
                         />
                         <ForumPost :post="post" />
@@ -1970,6 +1974,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             :template="currentTemplate"
                             :disabled-reason="templatePickDisabled"
                             :saving="pickingTemplate"
+                            :section-id="section.id"
+                            :can-edit-templates="canEditTemplates"
                             @pick="pickTemplate"
                         />
                         <ForumPost :post="post" />
