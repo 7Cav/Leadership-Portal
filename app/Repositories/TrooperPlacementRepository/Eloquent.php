@@ -66,6 +66,21 @@ class Eloquent implements TrooperPlacementRepository
             ->get();
     }
 
+    public function placedSinceIn(int $unitId, array $trooperIds): array
+    {
+        if ($trooperIds === []) {
+            return [];
+        }
+
+        return TrooperPlacement::query()
+            ->where('unit_id', $unitId)
+            ->whereNull('placed_until')
+            ->whereIn('trooper_id', $trooperIds)
+            ->get(['trooper_id', 'placed_from'])
+            ->mapWithKeys(fn (TrooperPlacement $row) => [(int) $row->trooper_id => $row->placed_from])
+            ->all();
+    }
+
     public function historiesChangedSince(CarbonInterface $since): Collection
     {
         $since = CarbonImmutable::instance($since)->utc();

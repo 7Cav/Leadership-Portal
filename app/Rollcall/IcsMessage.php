@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Rollcall;
+
+use App\Models\Trooper;
+use App\Models\Unit;
+
+/**
+ * The ICS message (B/2-7 feedback, 29OCT26): the text a section sends a trooper who has just joined it. A unit's leaders
+ * write it once with codes such as `{{display_name}}`, and the ICS page fills them in for each trooper. The portal never
+ * sends it: the leader copies it into a forum conversation and marks the trooper sent.
+ *
+ * The codes are a small fixed set, checked when a template is saved ({@see problem()}). Each value is made inert the
+ * way the roll call's are (`bbcode.js` `inert()`), so a name can never open or close a BBCode tag.
+ */
+final class IcsMessage
+{
+    public const MAX_LENGTH = 10000;
+
+    /** The codes a template may use, with what each prints. Shown on the page in this order. */
+    public const CODES = [
+        'display_name' => 'Short rank and username, such as PFC Reyes.M',
+        'name' => 'The forum username, such as Reyes.M',
+        'rank' => 'The full rank, such as Private First Class',
+        'rank_short' => 'The short rank, such as PFC',
+        'unit' => "The section's callsign, such as 2/1/A/1-7",
+        'unit_name' => "The section's name, such as 2nd Section",
+        'nickname' => "The section's nickname, its own or its platoon's, such as Jaegers. Empty when neither has one",
+        'sender' => 'You, the leader sending it, such as SGT Vasquez.R',
+    ];
+
+    /** The text a section starts from while no unit above it has written its own. */
+    public const STARTER = "Hello {{display_name}},\n\nWelcome to {{unit_name}} ({{unit}})! This is your ICS from your section staff.\n\n"
+        ."[Write what every new trooper in your section should know: when section practice is, who to ask, and what to do first.]\n\n"
+        .'{{sender}}';
+
+    private const CODE = '/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/';
+
+    /**
+     * Why `$body` cannot be saved, or null when it can: empty, too long, or a code that is not one of {@see CODES}.
+     */
+    public static function problem(string $body): ?string
+    {
+        if (trim($body) === '') {
+            return 'Write the message first.';
+        }
+
+        if (mb_strlen($body) > self::MAX_LENGTH) {
+            return 'Keep the message under '.number_format(self::MAX_LENGTH).' characters.';
+        }
+
+        preg_match_all(self::CODE, $body, $matches);
+        $unknown = array_values(array_unique(array_diff($matches[1], array_keys(self::CODES))));
+
+        if ($unknown !== []) {
+            return (count($unknown) === 1 ? 'There is no code {{'.$unknown[0].'}}' : 'There are no codes '.implode(', ', array_map(fn ($code) => '{{'.$code.'}}', $unknown)))
+                .'. Use one of: '.implode(', ', array_map(fn ($code) => '{{'.$code.'}}', array_keys(self::CODES))).'.';
+        }
+
+        return null;
+    }
+
+    /**
+     * `$body` with every code filled in for `$trooper` joining `$section`, sent by `$sender` (their display name). A code
+     * it does not know is left as written.
+     *
+     * @param  ?Unit  $platoon  the section's parent, for the nickname when the section has none of its own.
+     */
+    public static function render(string $body, Trooper $trooper, Unit $section, ?Unit $platoon, string $sender): string
+    {
+        $values = [
+            'display_name' => $trooper->display_name,
+            'name' => filled($trooper->username) ? $trooper->username : "#{$trooper->cav_id}",
+            'rank' => (string) $trooper->rank,
+            'rank_short' => (string) $trooper->rank_short,
+            'unit' => $section->callsign ?? $section->name,
+            'unit_name' => $section->name,
+            'nickname' => (string) ($section->label ?? $platoon?->label ?? ''),
+            'sender' => $sender,
+        ];
+
+        return preg_replace_callback(self::CODE, fn (array $match) => array_key_exists($match[1], $values) ? self::inert($values[$match[1]]) : $match[0], $body);
+    }
+
+    /** The forum conversation's title: "ICS: 2/1/A/1-7". */
+    public static function title(Unit $section): string
+    {
+        return 'ICS: '.($section->callsign ?? $section->name);
+    }
+
+    /** As `bbcode.js` `inert()`: a value can neither open nor close a tag, nor an [XTABLE] cell. */
+    private static function inert(string $value): string
+    {
+        return str_replace(['[', ']', '{'], ["[\u{200B}", "\u{FF3D}", "{\u{200B}"], $value);
+    }
+}

@@ -8,6 +8,7 @@ use App\Http\Controllers\CounselingController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\GameIdentityController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\IcsController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportEditRequestController;
@@ -462,6 +463,12 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // command, the command above it, or an Admin) is checked in the Command's handler (ScopeResolver::commandsUnit).
     // Each save writes an audit row, so it shares the audited-writes throttle.
     Route::put('/units/{unit}/guidon', [UnitGuidonController::class, 'update'])->middleware('throttle:audited-writes')->name('units.guidon.update');
+
+    // The ICS page (B/2-7 feedback): who in a section was sent the ICS, the message to send, and marking each trooper
+    // sent. Scope is checked in the controller (read) and in each Command's handler (write); every write is audited.
+    Route::get('/ics', [IcsController::class, 'index'])->name('ics');
+    Route::post('/ics/{section}/troopers/{trooper}', [IcsController::class, 'mark'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.mark');
+    Route::put('/ics/templates/{unit}', [IcsController::class, 'template'])->middleware('throttle:audited-writes')->name('ics.template');
 
     // Manual leave-sync trigger (Story 4.2): the same queued job the scheduler runs. Admin gate in the controller (AD-6).
     // Throttled per Admin by the `loa-sync` limiter, like the roster trigger.

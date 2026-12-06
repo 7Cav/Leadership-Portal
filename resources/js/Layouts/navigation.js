@@ -2,6 +2,7 @@ import {
     PhBookOpenText,
     PhClockCounterClockwise,
     PhClipboardText,
+    PhEnvelopeSimple,
     PhFileCode,
     PhFileText,
     PhFlask,
@@ -38,6 +39,8 @@ export const NAV_GROUPS = [
             { label: 'Staff report', href: '/staff-report', icon: PhUserCheck, feature: 'staffReports', featureValue: 'own' },
             { label: 'Staff reports', href: '/staff-reports', icon: PhUserCheck, feature: 'staffReports', featureValue: 'overview' },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
+            // ICS: the welcome message a section sends each new trooper, and who has had it.
+            { label: 'ICS', href: '/ics', icon: PhEnvelopeSimple },
         ],
     },
     {

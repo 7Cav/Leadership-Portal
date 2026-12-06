@@ -576,6 +576,23 @@ existing Steam links" (or Epic) with how many troopers it would link: one click 
 already on another game, audited, and it never runs on its own. It only adds rows, never changes one: a trooper already linked on that game, one with two
 different IDs of that account elsewhere, or one whose ID another trooper holds there, is left out.
 
+### ICS
+
+The ICS page (Leadership, ICS) helps a section send its welcome message to each new trooper and keeps track of who has
+had it (asked for by B/2-7 in the October 2026 test). It opens on the viewer's own section; leaders of a platoon or
+above pick any section in their scope, and a section outside it answers 404.
+
+- The message: one per unit, written in BBCode with codes filled in per trooper (`{{display_name}}`, `{{name}}`,
+  `{{rank}}`, `{{rank_short}}`, `{{unit}}`, `{{unit_name}}`, `{{nickname}}`, `{{sender}}`). A section uses its own
+  message, else the nearest one above it (platoon, company, battalion), else the portal's starter text. Whoever may
+  write a unit may save or remove its message; an unknown code, an empty message or one over 10,000 characters is
+  refused. Saved as `ics.template_saved`, removed as `ics.template_removed`.
+- The list: every trooper placed in the section, new ones (placed in the last 30 days) who have not had it first. Each
+  row has Copy message (the filled-in text), Open forum PM (a new conversation to the trooper with the title "ICS:
+  {section}") and Mark sent. A mark is per trooper and section, so a trooper who moves to another section shows as not
+  sent there. Marked as `ics.marked_sent`, taken back as `ics.unmarked`.
+- The portal sends nothing itself: the leader sends the forum PM.
+
 ### Counseling (DCS and LOR)
 
 Switched off unless `COUNSELING_ENABLED` is true (decided 2026-12-05: counseling is outside the scope S6 HQ set for

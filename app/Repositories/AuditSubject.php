@@ -16,6 +16,8 @@ use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
 use App\Models\Game;
 use App\Models\GameServer;
+use App\Models\IcsRecord;
+use App\Models\IcsTemplate;
 use App\Models\IdentitySource;
 use App\Models\Loa;
 use App\Models\PlatoonTrainingTopic;
@@ -72,6 +74,8 @@ final class AuditSubject
         UnitAccountabilitySetting::class => ['unit'],
         CounselingRecord::class => ['trooper'],
         UnitGuidon::class => ['unit'],
+        IcsTemplate::class => ['unit'],
+        IcsRecord::class => ['trooper', 'unit'],
         Template::class => ['company', 'section'],
         TemplateVersion::class => ['template.company', 'template.section'],
         UnitTemplateChoice::class => ['unit', 'template'],
@@ -203,6 +207,8 @@ final class AuditSubject
             $target instanceof RoadmapItem => 'Roadmap topic "'.Str::limit((string) $target->title, 60).'"',
             $target instanceof RoadmapEpic => 'Roadmap epic "'.Str::limit((string) $target->title, 60).'"',
             $target instanceof UnitGuidon => 'Guidon of '.$unit($rel($target, 'unit')),
+            $target instanceof IcsTemplate => 'ICS message of '.$unit($rel($target, 'unit')),
+            $target instanceof IcsRecord => 'ICS for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
             $target instanceof TemplateVersion => self::template($rel($target, 'template'), $unit).', version '.$target->version,
             $target instanceof Template => self::template($target, $unit),
             $target instanceof UnitTemplateChoice => 'Template pick of '.$unit($rel($target, 'unit'))
