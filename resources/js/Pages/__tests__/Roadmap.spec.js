@@ -34,8 +34,10 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
 const STATUSES = [
     { value: 'idea', label: 'Idea' },
     { value: 'planned', label: 'Planned' },
-    { value: 'in_progress', label: 'In progress' },
-    { value: 'done', label: 'Done' },
+    { value: 'pre_development', label: 'In pre-development' },
+    { value: 'in_development', label: 'In development' },
+    { value: 'finished', label: 'Development finished' },
+    { value: 'live', label: 'Live' },
 ];
 
 const item = (id, title, month, extra = {}) => ({ id, title, details: null, month, status: month ? 'planned' : 'idea', epicId: null, issueNumber: null, author: null, mine: false, canChange: false, ...extra });
@@ -44,7 +46,7 @@ const ITEMS = [
     item(1, 'Idea one', null, { author: 'Pike.S' }),
     item(2, 'Discord pings', '2026-12', { epicId: 9, issueNumber: 778 }),
     item(3, 'Patch code', '2026-12'),
-    item(4, 'Shipped thing', '2026-11', { status: 'done' }),
+    item(4, 'Shipped thing', '2026-11', { status: 'live' }),
 ];
 
 let wrapper;
@@ -83,7 +85,7 @@ describe('Roadmap', () => {
         expect(wrapper.get('[data-testid="roadmap-column-2026-12"] header').text()).toContain('This month');
         expect(titles('topics')).toEqual(['Idea one']);
         expect(titles('2026-12')).toEqual(['Discord pings', 'Patch code']);
-        expect(wrapper.get('[data-testid="roadmap-status-4"]').text()).toBe('Done');
+        expect(wrapper.get('[data-testid="roadmap-status-4"]').text()).toBe('Live');
         // The epic runs from the month it starts to its last planned topic: here it starts after its only topic.
         const bar = wrapper.get('[data-testid="roadmap-bar-9"]');
         expect(bar.text()).toBe('Discord');

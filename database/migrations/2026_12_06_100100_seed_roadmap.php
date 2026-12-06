@@ -7,9 +7,9 @@ return new class extends Migration
 {
     /**
      * The roadmap's starting board, so it opens with what is already known, as big features rather than single issues:
-     * the work planned but not given a month (in Topics), the C/ACD test feedback (in progress this month) and what
-     * shipped last month. Written once; from here on the Admins keep it on the page. Skipped when the board already has
-     * anything.
+     * the work planned but not given a month (in Topics), the C/ACD test feedback (development finished this month) and
+     * what went live last month. Written once; from here on the Admins keep it on the page. Skipped when the board
+     * already has anything.
      */
     public function up(): void
     {
@@ -54,12 +54,12 @@ return new class extends Migration
                 ['A quieter layout with fewer banners', 'calm', null, 'Leaders in the C/ACD test found the pages crowded and the warnings loud.'],
                 ['Counseling (DCS and LOR) in the portal', null, 565, 'Switched off for now. If it comes back, it follows the SOP and syncs to Google Drive.'],
             ]],
-            ['2026-11', 'done', [
+            ['2026-11', 'live', [
                 ['Sign troopers from their roll call replies', null, null, null],
                 ['Staff accountability from staff reports', null, null, null],
                 ['Bookmarks in the sidebar', null, null, null],
             ]],
-            ['2026-12', 'in_progress', [
+            ['2026-12', 'finished', [
                 ['Post next week\'s roll call early', 'feedback', null, 'For sections that practise early in the week, so troopers get days to sign instead of one.'],
                 ['Only the unit\'s game ID is required', 'feedback', null, 'Other games are optional and say so.'],
                 ['Richer roll call templates', 'feedback', null, 'Nickname and milpac link codes, forum tables in the preview, and a clear way to start a section\'s own template.'],

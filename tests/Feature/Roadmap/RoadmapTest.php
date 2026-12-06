@@ -57,7 +57,7 @@ it('seeds a starting board once, as big features: planned work, the test feedbac
 
     expect(RoadmapEpic::query()->where('title', 'Leader feedback from the C/ACD test')->value('starts_month'))->toBe('2026-12')
         ->and(RoadmapItem::query()->where('issue_number', 178)->first())->month->toBeNull()->status->toBe(RoadmapStatus::Planned)
-        ->and(RoadmapItem::query()->where('month', '2026-12')->where('status', RoadmapStatus::InProgress->value)->count())->toBeGreaterThan(0)
+        ->and(RoadmapItem::query()->where('month', '2026-12')->where('status', RoadmapStatus::Finished->value)->count())->toBeGreaterThan(0)
         ->and(RoadmapItem::query()->whereNull('month')->orderBy('position')->pluck('position')->all())->toBe(range(0, RoadmapItem::query()->whereNull('month')->count() - 1));
 
     $count = RoadmapItem::query()->count();
@@ -68,7 +68,7 @@ it('seeds a starting board once, as big features: planned work, the test feedbac
 it('shows the board to everyone, with the Topics column first and the months from now to five ahead', function () {
     $epic = RoadmapEpic::query()->create(['title' => 'Discord', 'starts_month' => '2027-08']);
     suggestTopic($this->member, ['title' => 'An idea']);
-    $this->actingAs($this->admin)->post('/roadmap/topics', ['title' => 'Last month', 'month' => '2026-11', 'status' => 'done'])->assertRedirect();
+    $this->actingAs($this->admin)->post('/roadmap/topics', ['title' => 'Last month', 'month' => '2026-11', 'status' => 'live'])->assertRedirect();
 
     $this->actingAs($this->member)->get('/roadmap')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Roadmap')
@@ -92,7 +92,7 @@ it('shows the board to everyone, with the Topics column first and the months fro
 });
 
 it('puts anyone\'s suggestion in Topics as an idea, whatever month or status they send, and audits it', function () {
-    $item = suggestTopic($this->member, ['title' => '  Show   leave on Home ', 'details' => ' Why ', 'month' => '2027-01', 'status' => 'done', 'issue_number' => 12]);
+    $item = suggestTopic($this->member, ['title' => '  Show   leave on Home ', 'details' => ' Why ', 'month' => '2027-01', 'status' => 'live', 'issue_number' => 12]);
 
     expect($item)->title->toBe('Show leave on Home')->details->toBe('Why')->month->toBeNull()
         ->status->toBe(RoadmapStatus::Idea)->issue_number->toBe(12)->created_by->toBe($this->member->id)
@@ -105,7 +105,7 @@ it('lets the one who suggested an idea edit or remove it until an Admin takes it
     $this->actingAs($this->other)->patch("/roadmap/topics/{$item->id}", ['title' => 'Mine now'])->assertForbidden();
     $this->actingAs($this->other)->delete("/roadmap/topics/{$item->id}")->assertForbidden();
 
-    $this->actingAs($this->member)->patch("/roadmap/topics/{$item->id}", ['title' => 'Faster roll call posts', 'status' => 'done'])->assertRedirect('/roadmap');
+    $this->actingAs($this->member)->patch("/roadmap/topics/{$item->id}", ['title' => 'Faster roll call posts', 'status' => 'live'])->assertRedirect('/roadmap');
     expect($item->fresh())->title->toBe('Faster roll call posts')->status->toBe(RoadmapStatus::Idea);
 
     $this->actingAs($this->admin)->post("/roadmap/topics/{$item->id}/move", ['month' => '2027-01', 'index' => 0])->assertRedirect('/roadmap');

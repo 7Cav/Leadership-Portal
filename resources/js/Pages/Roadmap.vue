@@ -39,7 +39,7 @@ function monthLabel(month) {
 }
 
 // A status reads as a small colored dot and its name: quiet enough for a column full of them.
-const STATUS_DOT = { idea: 'bg-muted-foreground/50', planned: 'bg-info', in_progress: 'bg-warning', done: 'bg-success' };
+const STATUS_DOT = { idea: 'bg-muted-foreground/50', planned: 'bg-info', pre_development: 'bg-warning/50', in_development: 'bg-warning', finished: 'bg-success/60', live: 'bg-success' };
 const statusLabel = (value) => props.statuses.find((status) => status.value === value)?.label ?? value;
 
 // Each epic keeps one of the chart colors, by its place in the list.
@@ -380,12 +380,12 @@ function removeEpic() {
                             >
                                 <span
                                     class="block text-[13px] leading-snug font-medium break-words"
-                                    :class="{ 'text-muted-foreground': item.status === 'done' }"
+                                    :class="{ 'text-muted-foreground': item.status === 'live' }"
                                     data-roadmap-title
                                     >{{ item.title }}</span
                                 >
                                 <span class="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground" :data-testid="`roadmap-status-${item.id}`">
-                                    <PhCheck v-if="item.status === 'done'" class="size-3 text-success" aria-hidden="true" />
+                                    <PhCheck v-if="item.status === 'live'" class="size-3 text-success" aria-hidden="true" />
                                     <span v-else class="size-1.5 rounded-full" :class="STATUS_DOT[item.status]" aria-hidden="true" />
                                     {{ statusLabel(item.status) }}
                                 </span>
