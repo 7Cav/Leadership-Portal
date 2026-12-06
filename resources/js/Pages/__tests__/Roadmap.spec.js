@@ -64,7 +64,7 @@ const mountPage = (props = {}) =>
         attachTo: document.body,
     }));
 
-const titles = (column) => wrapper.findAll(`[data-testid="roadmap-column-${column}"] [data-roadmap-card]`).map((card) => card.find('.font-medium').text());
+const titles = (column) => wrapper.findAll(`[data-testid="roadmap-column-${column}"] [data-roadmap-card]`).map((card) => card.find('[data-roadmap-title]').text());
 
 const dataTransfer = () => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' });
 
@@ -75,17 +75,19 @@ afterEach(() => {
 });
 
 describe('Roadmap', () => {
-    it('shows Topics first, then a column per month named the forum way, with each card in its column', () => {
+    it('shows Topics first, then a column per month named the forum way, with each card in its column and each epic as a bar', () => {
         mountPage();
 
         const headings = wrapper.findAll('[data-testid="roadmap-board"] h2').map((h) => h.text());
-        expect(headings).toEqual(['Topics', 'NOV26', 'DEC26 this month', 'JAN27']);
+        expect(headings).toEqual(['Topics', 'NOV26', 'DEC26', 'JAN27']);
+        expect(wrapper.get('[data-testid="roadmap-column-2026-12"] header').text()).toContain('This month');
         expect(titles('topics')).toEqual(['Idea one']);
         expect(titles('2026-12')).toEqual(['Discord pings', 'Patch code']);
         expect(wrapper.get('[data-testid="roadmap-status-4"]').text()).toBe('Done');
-        expect(wrapper.get('[data-testid="roadmap-card-2"] a').attributes('href')).toBe('https://github.com/7Cav/Leadership-Portal/issues/778');
-        expect(wrapper.get('[data-testid="roadmap-epic-start-9"]').text()).toContain('Discord starts');
-        expect(wrapper.get('[data-testid="roadmap-column-2027-01"]').text()).toContain('Discord starts');
+        // The epic runs from the month it starts to its last planned topic: here it starts after its only topic.
+        const bar = wrapper.get('[data-testid="roadmap-epic-9"]');
+        expect(bar.text()).toContain('from JAN27');
+        expect(bar.element.parentElement.style.gridColumn).toBe('4 / 5');
     });
 
     it('filters the cards to one epic, and back to all', async () => {
