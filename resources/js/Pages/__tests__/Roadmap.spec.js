@@ -77,7 +77,7 @@ afterEach(() => {
 });
 
 describe('Roadmap', () => {
-    it('shows Topics first, then a column per month named the forum way, with each card in its column and each epic as a bar', () => {
+    it('shows Topics first, then a column per month named the forum way, with each card in its column under the name of its epic', () => {
         mountPage();
 
         const headings = wrapper.findAll('[data-testid="roadmap-board"] h2').map((h) => h.text());
@@ -86,17 +86,16 @@ describe('Roadmap', () => {
         expect(titles('topics')).toEqual(['Idea one']);
         expect(titles('2026-12')).toEqual(['Discord pings', 'Patch code']);
         expect(wrapper.get('[data-testid="roadmap-status-4"]').text()).toBe('Live');
-        // The epic runs from the month it starts to its last planned topic: here it starts after its only topic.
-        const bar = wrapper.get('[data-testid="roadmap-bar-9"]');
-        expect(bar.text()).toBe('Discord');
-        expect(bar.element.style.gridColumn).toBe('4 / 5');
+        // In a month the epic's name heads its cards; the legend gives the month it starts.
+        expect(wrapper.get('[data-testid="roadmap-group-2"]').text()).toBe('Discord');
+        expect(wrapper.find('[data-testid="roadmap-group-3"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="roadmap-epic-9"]').text()).toContain('JAN27');
     });
 
-    it('leaves an epic with no month and no planned topic off the timeline, in the legend only', () => {
+    it('shows an epic with no planned topic in the legend only', () => {
         mountPage({ epics: [{ id: 5, title: 'S2 addition', details: null, startsMonth: null, issueNumber: null }] });
 
-        expect(wrapper.find('[data-testid="roadmap-bar-5"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid^="roadmap-group-"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="roadmap-epic-5"]').text()).toBe('S2 addition');
     });
 

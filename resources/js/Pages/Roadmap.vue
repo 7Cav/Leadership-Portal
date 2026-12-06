@@ -60,17 +60,12 @@ const columns = computed(() => [null, ...props.months].map((month) => ({
 // Every epic, for the legend that filters the board.
 const legend = computed(() => props.epics.map((epic) => epicById.value[epic.id]));
 
-// The epic bars: grid columns from the month an epic starts (or its first planned topic) to its last planned topic. An
-// epic with neither has no place in time yet and shows only in the legend.
-const timeline = computed(() => props.epics.flatMap((epic) => {
-    const at = (month) => props.months.indexOf(month) + 2;
-    const used = props.items.filter((item) => item.epicId === epic.id && item.month && props.months.includes(item.month)).map((item) => at(item.month));
-    const starts = epic.startsMonth && props.months.includes(epic.startsMonth);
-    if (!starts && used.length === 0) return [];
-    const start = starts ? at(epic.startsMonth) : Math.min(...used);
+// In a month, a run of cards from one epic sits under that epic's name. Topics stays a plain list.
+const startsGroup = (column, index) => {
+    const item = column.cards[index];
 
-    return [{ ...epicById.value[epic.id], start, end: Math.max(start, ...used) }];
-}));
+    return column.month !== null && item.epicId !== null && epicById.value[item.epicId] !== undefined && column.cards[index - 1]?.epicId !== item.epicId;
+};
 
 const gridStyle = computed(() => ({ gridTemplateColumns: `repeat(${props.months.length + 1}, 17.5rem)` }));
 
@@ -304,39 +299,18 @@ function removeEpic() {
         </div>
 
         <div class="-mx-1 overflow-x-auto px-1 pb-4" data-testid="roadmap-board">
-            <div class="grid w-max gap-x-4 gap-y-1.5" :style="gridStyle">
-                <!-- The epics that have a place in time, each a bar across the months it spans. -->
-                <button
-                    v-for="(epic, row) in timeline"
-                    :key="`epic-${epic.id}`"
-                    type="button"
-                    class="flex h-8 min-w-0 items-center rounded-md px-3 text-left text-xs font-medium transition-colors"
-                    :class="epicFilter === epic.id ? 'text-foreground' : 'text-foreground/85 hover:text-foreground'"
-                    :style="{
-                        gridColumn: `${epic.start} / ${epic.end + 1}`,
-                        gridRow: row + 1,
-                        background: `color-mix(in oklab, ${epic.color} ${epicFilter === epic.id ? 30 : 16}%, transparent)`,
-                        boxShadow: `inset 3px 0 0 ${epic.color}`,
-                    }"
-                    :aria-pressed="epicFilter === epic.id"
-                    :title="epic.details ?? epic.title"
-                    :data-testid="`roadmap-bar-${epic.id}`"
-                    @click="epicFilter = epicFilter === epic.id ? null : epic.id"
-                >
-                    <span class="truncate">{{ epic.title }}</span>
-                </button>
-
+            <div class="grid w-max gap-x-4" :style="gridStyle">
                 <!-- The columns. -->
                 <section
                     v-for="(column, index) in columns"
                     :key="column.key"
-                    class="mt-4 flex min-h-64 flex-col rounded-xl transition-colors"
+                    class="flex min-h-64 flex-col rounded-xl transition-colors"
                     :class="[
                         column.month === null ? 'border border-dashed border-border' : 'bg-muted/40',
                         column.month === currentMonth ? 'bg-primary/6 ring-1 ring-primary/30' : '',
                         drop && drop.month === column.month ? 'ring-2 ring-ring' : '',
                     ]"
-                    :style="{ gridColumn: index + 1, gridRow: timeline.length + 1 }"
+                    :style="{ gridColumn: index + 1 }"
                     :aria-label="column.month === null ? 'Topics' : monthLabel(column.month)"
                     :data-testid="`roadmap-column-${column.key}`"
                     @dragover="onDragOver($event, column)"
@@ -352,9 +326,21 @@ function removeEpic() {
                     </header>
 
                     <ol class="flex flex-1 flex-col gap-2 px-2.5 pb-2.5">
+                        <template v-for="(item, cardIndex) in column.cards" :key="item.id">
+                        <li v-if="startsGroup(column, cardIndex)" :class="{ 'mt-2': cardIndex > 0 }">
+                            <button
+                                type="button"
+                                class="flex w-full min-w-0 items-center gap-1.5 rounded px-1 pt-0.5 text-left text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                :aria-pressed="epicFilter === item.epicId"
+                                :title="epicById[item.epicId].details ?? epicById[item.epicId].title"
+                                :data-testid="`roadmap-group-${item.id}`"
+                                @click="epicFilter = epicFilter === item.epicId ? null : item.epicId"
+                            >
+                                <span class="size-1.5 shrink-0 rounded-full" :style="{ background: epicById[item.epicId].color }" aria-hidden="true" />
+                                <span class="truncate">{{ epicById[item.epicId].title }}</span>
+                            </button>
+                        </li>
                         <li
-                            v-for="item in column.cards"
-                            :key="item.id"
                             :data-roadmap-card="item.id"
                             :data-testid="`roadmap-card-${item.id}`"
                             :draggable="canManage"
@@ -395,6 +381,7 @@ function removeEpic() {
                                 </button>
                             </div>
                         </li>
+                        </template>
                         <li v-if="drop && drop.month === column.month && drop.before === null" class="mx-1 h-0.5 rounded bg-ring" aria-hidden="true" />
                         <li
                             v-if="column.cards.length === 0 && !(drop && drop.month === column.month)"
