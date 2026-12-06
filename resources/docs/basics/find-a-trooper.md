@@ -7,7 +7,7 @@ audience: everyone
 page: /troopers/{trooper}
 ---
 
-> [!why] The milpac page shows a trooper's rank, billet, courses, service record and transfers, so you can check them before a roll call or a counseling.
+> [!why] The milpac page shows a trooper's rank, billet, courses, service record and transfers, so you can check them before a roll call.
 
 ## Search by name
 
@@ -21,7 +21,7 @@ page: /troopers/{trooper}
 ## Open your own page
 
 1. Search for your own name. You can open your own milpac page, with or without a billet, while signed in as yourself (not while acting as or viewing as someone).
-2. It is read only. You can read and download your counseling records (DCS and LOR), but never file, correct or delete your own.
+2. It is read only.
 3. If you serve on a staff, you record the section practices you attended there.
 
 ## Read the milpac page
@@ -29,7 +29,6 @@ page: /troopers/{trooper}
 1. The top block shows rank, billet, MOS, time in service and grade, and unit (**Section** when they are placed in one).
 2. Below it are their courses, their service record and their transfers between units, newest first.
 3. The quick links open their unit's roster, their section's roll call when they are in one, and their platoon's training readiness.
-4. The **Counseling** panel holds the trooper's DCSs and LORs that you may see.
-5. On a staff member's page, **Section practices attended** lists the practices they went to. See [Record a practice a staff member attended](/docs/your-troopers/staff-practices).
+4. On a staff member's page, **Section practices attended** lists the practices they went to. See [Record a practice a staff member attended](/docs/your-troopers/staff-practices).
 
 > [!good-to-know] Awards are not synced from the Cav roster yet, and the page says so. Use the Cav milpac for awards.

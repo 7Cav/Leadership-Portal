@@ -83,7 +83,8 @@ class TrooperDetailController extends Controller
             // Their attendance across every unit they were in (2026-10-27): anyone who may see the trooper now sees
             // the weeks from before a transfer too. Past weekly reports stay with the unit that sent them.
             'attendance' => $this->history->forTrooper($trooper, WeekOf::start(CarbonImmutable::now())),
-            'counseling' => $this->counseling($user, $trooper),
+            // Null while counseling is switched off (`portal.counseling`): the page then shows no panel.
+            'counseling' => config('portal.counseling') ? $this->counseling($user, $trooper) : null,
             'staffPractices' => $this->staffPractices($user, $trooper),
         ]);
     }

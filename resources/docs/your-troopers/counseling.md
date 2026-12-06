@@ -4,6 +4,7 @@ summary: Keep a trooper's Developmental Counseling Statements and Letters of Rep
 section: your-troopers
 order: 6
 audience: leader
+feature: counseling
 ---
 
 > [!why] The counseling panel keeps each record with its signed document and shows where the trooper stands under the 7Cav regulations, so nobody has to work out the next step from memory.

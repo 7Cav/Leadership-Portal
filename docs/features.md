@@ -567,6 +567,10 @@ different IDs of that account elsewhere, or one whose ID another trooper holds t
 
 ### Counseling (DCS and LOR)
 
+Switched off unless `COUNSELING_ENABLED` is true (decided 2026-12-05: counseling is outside the scope S6 HQ set for
+the portal). While off, the panel is not sent, every counseling route answers 404 and the guide is hidden from everyone;
+records already filed stay in the database and come back as they were when it is switched on.
+
 On a trooper's milpac page, the Counseling panel holds their Developmental Counseling Statements (DCS) and Letters of
 Reprimand (LOR), newest first. Who may file and see which is in [permissions.md](permissions.md#counseling-dcs-and-lor).
 A trooper sees their own records on their own page and downloads them, read only: nobody files on, corrects or deletes

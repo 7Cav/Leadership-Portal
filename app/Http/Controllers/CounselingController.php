@@ -38,6 +38,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -64,9 +66,24 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *
  * Once a record is saved with Google Drive configured, its upload is queued (AD-23). Queuing never undoes the filing:
  * a queue that cannot take the job is reported, and the record shows its upload as pending.
+ *
+ * Counseling is switched off unless `COUNSELING_ENABLED` is on (`portal.counseling`): every route here then answers 404,
+ * like the panel and its guide, which are hidden too. The records already filed stay in the database.
  */
-class CounselingController extends Controller
+class CounselingController extends Controller implements HasMiddleware
 {
+    /** @return list<Middleware> */
+    public static function middleware(): array
+    {
+        return [
+            new Middleware(function (Request $request, Closure $next) {
+                abort_unless((bool) config('portal.counseling'), 404);
+
+                return $next($request);
+            }),
+        ];
+    }
+
     /** How the document comes: an uploaded signed PDF, or made by the portal from its form. */
     public const SOURCE_UPLOAD = 'upload';
 

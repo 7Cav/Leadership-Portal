@@ -26,7 +26,7 @@ use Symfony\Component\Yaml\Yaml;
 final class GuideLibrary
 {
     /** Bump when the parser's output changes, so a deploy does not serve guides parsed the old way. */
-    private const FORMAT = 4;
+    private const FORMAT = 5;
 
     /** The section whose guides are the steps of the getting started tutorial, kept out of the contents and neighbors. */
     public const TUTORIAL = 'tutorial';
@@ -215,7 +215,11 @@ final class GuideLibrary
     /** @return list<Guide> */
     private function readable(Audience $reader): array
     {
-        return array_values(array_filter($this->guides(), fn (Guide $guide) => $reader->reads($guide->audience)));
+        return array_values(array_filter(
+            $this->guides(),
+            // A guide for a switched-off feature (`feature:`) is hidden from everyone, Admins included.
+            fn (Guide $guide) => $reader->reads($guide->audience) && ($guide->feature === null || (bool) config("portal.{$guide->feature}")),
+        ));
     }
 
     /** @return array{sections: list<Section>, guides: list<Guide>, paths: list<array{key: string, title: string, blurb: string, audience: Audience, guides: list<string>}>, problems: list<string>} */

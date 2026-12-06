@@ -37,6 +37,11 @@ return [
 
     'docs' => (bool) env('DOCS_ENABLED', false),
 
+    // DCS and LOR filing on the milpac page (#381). Off by default: counseling is outside the scope S6 HQ set for the
+    // portal, so the panel, its routes and its guide stay hidden until the regiment decides to use it. The code and any
+    // records already filed are kept; switching it on brings everything back as it was.
+    'counseling' => (bool) env('COUNSELING_ENABLED', false),
+
     // Where "Was this helpful? No" sends a reader: a forum thread or a mailto: link. Empty hides the link and the
     // page only thanks them; nothing is stored either way (#410).
     'docs_feedback_url' => env('DOCS_FEEDBACK_URL', ''),
