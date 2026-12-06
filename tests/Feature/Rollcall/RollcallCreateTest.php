@@ -183,5 +183,13 @@ it('creates next week\'s roll call early, so a practice early in the week gets i
     rcCreate()->assertOk();
 
     expect(SectionPractice::query()->sole()->week_start->toDateString())->toBe('2026-11-28')
-        ->and(SectionPractice::query()->sole()->rollcall_created_at)->not->toBeNull();
+        ->and(SectionPractice::query()->sole()->rollcall_created_at)->not->toBeNull()
+        ->and(AuditLogEntry::query()->where('action', CreateRollcallHandler::ACTION)->where('actor_id', $this->leader->id)->count())->toBe(1);
+
+    // Posted early too, audited the same way; marking, confirming and guests wait for the week to start.
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => $this->week, 'thread_url' => rtrim((string) config('services.sevencav.base_url'), '/').'/threads/123/'])->assertOk();
+    expect(AuditLogEntry::query()->where('action', 'rollcall.posted')->where('actor_id', $this->leader->id)->count())->toBe(1);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}", ['week' => $this->week, 'marks' => []])->assertStatus(422);
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/confirm", ['week' => $this->week, 'held' => true])->assertStatus(422);
 });
