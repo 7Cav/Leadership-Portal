@@ -50,7 +50,8 @@ const lastTried = computed(() => (props.telemetry.lastAttemptAt ? `${forumDateTi
             Server data can't be read automatically for {{ telemetry.platformLabel }}. Mark attendance by hand.
         </p>
         <p v-else-if="telemetry.detail === 'no_server'" class="min-w-[14rem] flex-1">
-            No training server is selected for {{ telemetry.platformLabel }}, so nothing was read or pre-filled. Mark attendance by hand.
+            The portal can read who joined {{ telemetry.platformLabel }} practice from a game server, but no server is set up for it yet, so nobody was
+            marked for you. Mark attendance by hand. Nothing is wrong with your roll call: an Admin picks the server under Settings, Servers.
         </p>
         <p v-else class="min-w-[14rem] flex-1">
             Capture is not set up yet<template v-if="telemetry.platformLabel"> for {{ telemetry.platformLabel }}</template>, so nothing was pre-filled. Mark attendance by hand.
