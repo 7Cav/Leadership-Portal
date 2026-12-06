@@ -1,6 +1,7 @@
 <?php
 
 use App\Authorization\ScopeResolver;
+use App\Models\Game;
 use App\Models\Trooper;
 use App\Models\TrooperGameIdentity;
 use App\Models\Unit;
@@ -24,11 +25,14 @@ function seedSectionFor(string $leader): Unit
 
 it('seeds a section of eight troopers linked to no game, under a leader who can write it', function () {
     $section = seedSectionFor('Lead0001.G');
+    $hll = Game::query()->where('slug', 'hll')->value('id');
     $leader = User::query()->where('username', 'Lead0001.G')->sole();
 
     expect($section->parent_id)->toBeNull()
         ->and(Trooper::query()->where('primary_section_id', $section->id)->count())->toBe(GameIdentitySectionSeeder::STRENGTH)
         ->and(TrooperGameIdentity::query()->count())->toBe(0)
+        ->and($hll)->not->toBeNull()
+        ->and($section->game_id)->toBe($hll)
         ->and(app(ScopeResolver::class)->writeScope($leader)->values()->all())->toBe([$section->id]);
 });
 

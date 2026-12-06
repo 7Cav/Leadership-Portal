@@ -3,7 +3,7 @@ title: Link a trooper's in-game identity
 summary: Record each trooper's player ID, one per game, so the game server's data finds them.
 section: your-troopers
 order: 1
-updated: 2026-11-16
+updated: 2026-12-06
 audience: leader
 page: /game-identities
 ---
@@ -13,7 +13,9 @@ page: /game-identities
 ## Open Game identities
 
 1. Choose **Game identities** in the sidebar.
-2. Every serving trooper in your units is listed. **Needs a link** shows the troopers missing a link for at least one game; **Everyone** shows them all.
+2. Every serving trooper in your units is listed. **Unit game missing** shows the troopers with no link for the game their unit plays, and is where the page opens. **Any game missing** also shows troopers missing only other games; **Everyone** shows them all.
+
+Only the game a trooper's unit plays is needed. Links on other games are optional: they help when a trooper turns up on another game's server, but nothing warns about them. The count at the top is how many of your troopers are linked on their unit's game. Troopers in a unit that plays no game, such as a headquarters, are left out of it.
 
 ## Link a trooper
 

@@ -25,42 +25,51 @@ test('a section leader links their troopers, hits a collision, then edits and re
 
     await expect(page).toHaveURL(/\/game-identities$/);
     await expect(page.getByRole('heading', { name: 'Game identities' })).toBeVisible();
+    // The section plays Hell Let Loose: the count is troopers linked on it, and the queue opens on the ones missing it.
     await expect(page.getByTestId('coverage-linked')).toHaveText('0');
-    await expect(page.getByTestId('coverage-slots')).toHaveText('32');
-    await expect(page.getByTestId('view-needs')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('coverage-slots')).toHaveText('8');
+    await expect(page.getByTestId('view-main')).toHaveAttribute('aria-pressed', 'true');
 
     const rows = page.locator('[data-testid^="row-"]');
     await expect(rows).toHaveCount(8);
     const firstName = (await page.getByTestId(/^name-/).first().textContent()).trim();
     const steam = steamId();
 
-    // Link all four games for the first trooper: the queue then drops them.
+    // Linking the unit's game is all the unit-game queue asks: the trooper leaves it and the panel closes.
     await rows.first().getByRole('button', { name: 'Add identity' }).click();
     await expect(page.getByTestId('identity-game')).toHaveValue('hll');
     await page.getByTestId('identity-id').fill(steam);
     await page.getByTestId('identity-save').click();
     await expect(page.getByTestId('coverage-linked')).toHaveText('1');
+    await expect(page.getByTestId('identity-form')).toHaveCount(0);
+    await expect(rows).toHaveCount(7);
+
+    // The other games are optional, and wait under Any game missing.
+    await page.getByTestId('view-needs').click();
+    await expect(rows).toHaveCount(8);
+    const first = rows.filter({ hasText: firstName });
+    await expect(first).toContainText('Optional: Arma Reforger');
+    await first.getByRole('button', { name: 'Add identity' }).click();
     await expect(page.getByTestId('identity-game')).toHaveValue('arma');
     await page.getByTestId('identity-id').fill(steamId());
     await page.getByTestId('identity-save').click();
-    await expect(page.getByTestId('coverage-linked')).toHaveText('2');
     await expect(page.getByTestId('identity-game')).toHaveValue('wardogs');
     await page.getByTestId('identity-id').fill(steamId());
     await page.getByTestId('identity-save').click();
-    await expect(page.getByTestId('coverage-linked')).toHaveText('3');
     // Still queued: Hell Let Loose: Vietnam is its own game, and the same ID there as on WW2 is no collision (#431).
     await expect(page.getByTestId('identity-game')).toHaveValue('hll-vietnam');
     await page.getByTestId('identity-id').fill(steam);
     await page.getByTestId('identity-save').click();
-    await expect(page.getByTestId('coverage-linked')).toHaveText('4');
     await expect(rows).toHaveCount(7);
+    // Optional games do not move the count.
+    await expect(page.getByTestId('coverage-linked')).toHaveText('1');
 
     // The same Steam ID on another trooper is a readable error on the field, not a 500.
     await rows.first().getByRole('button', { name: 'Add identity' }).click();
     await page.getByTestId('identity-id').fill(steam);
     await page.getByTestId('identity-save').click();
     await expect(page.getByTestId('error-platform_id')).toContainText(`Already linked to ${firstName} on Hell Let Loose (WW2)`);
-    await expect(page.getByTestId('coverage-linked')).toHaveText('4');
+    await expect(page.getByTestId('coverage-linked')).toHaveText('1');
     await page.getByTestId('identity-cancel').click();
 
     // Everyone view: change the ID in place, then remove.
@@ -74,12 +83,17 @@ test('a section leader links their troopers, hits a collision, then edits and re
     await page.getByTestId('identity-id').fill(changed);
     await page.getByTestId('identity-save').click();
     await expect(page.getByTestId('identity-hll')).toContainText(changed);
-    await expect(page.getByTestId('coverage-linked')).toHaveText('4');
+    await expect(page.getByTestId('coverage-linked')).toHaveText('1');
 
+    // Removing an optional game leaves the count; removing the unit's game takes them off it.
     await page.getByTestId('remove-arma').click();
     await page.getByTestId('confirm-remove-arma').click();
     await expect(page.getByTestId('identity-arma')).toHaveCount(0);
-    await expect(page.getByTestId('coverage-linked')).toHaveText('3');
+    await expect(page.getByTestId('coverage-linked')).toHaveText('1');
+    await page.getByTestId('remove-hll').click();
+    await page.getByTestId('confirm-remove-hll').click();
+    await expect(page.getByTestId('identity-hll')).toHaveCount(0);
+    await expect(page.getByTestId('coverage-linked')).toHaveText('0');
 });
 
 // #429: a linked identity wraps in full inside its box at every width, never cut off or scrolling the page.
@@ -166,7 +180,7 @@ for (const [label, width, height] of [['phone', 375, 500], ['tablet', 820, 600],
     });
 }
 
-test('saving the last missing game of a trooper lands on the row that took their place, in view, on phone', async ({ page }) => {
+test('saving the unit game of a trooper lands on the row that took their place, in view, on phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 500 });
     await page.goto(`/__e2e/login/${leader}?to=/game-identities`);
 
@@ -176,13 +190,10 @@ test('saving the last missing game of a trooper lands on the row that took their
     await lastOpen.scrollIntoViewIfNeeded();
     await lastOpen.click();
 
-    // Link every game, each save landing before the next is typed; the last one drops the trooper from the "needs a
-    // link" queue and closes the panel.
-    const games = await page.getByTestId('identity-game').locator('option').count();
-    for (let i = 0; i < games; i++) {
-        await page.getByTestId('identity-id').fill(steamId());
-        await saveAndMoveOn(page);
-    }
+    // The unit-game queue opens on that game; saving it drops the trooper from the queue and closes the panel.
+    await expect(page.getByTestId('identity-game')).toHaveValue('hll');
+    await page.getByTestId('identity-id').fill(steamId());
+    await saveAndMoveOn(page);
 
     await expect(page.getByTestId('identity-form')).toHaveCount(0);
     await expect(rows).toHaveCount(7);

@@ -114,6 +114,9 @@ class GameIdentityController extends Controller
                 // The short name the trooper rows show on their game chips.
                 'abbreviation' => $game->abbreviation,
                 'idKinds' => $game->id_kinds,
+                // The one kind that counts as linked for the roll call's missing-identity warning (EOS on HLL Vietnam), or
+                // null when any kind does. The coverage count and the "unit game" tab read it the same way.
+                'requiredKind' => $game->requiredIdKind(),
                 // The shape each checked kind has, keyed by kind, for the hint under the ID field. A kind not here is not checked.
                 'idHints' => (object) collect($game->id_kinds)
                     ->mapWithKeys(fn (string $kind) => [$kind => IdKindFormat::for($kind)?->hint])->filter()->all(),
