@@ -1306,7 +1306,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <span class="sr-only">Switch section</span>
                 </Button>
             </div>
-            <div v-if="rows.length" class="flex flex-wrap items-center gap-2 sm:ml-auto" data-testid="confirm-cluster">
+            <!-- Next week has had no practice yet, so there is nothing to confirm. -->
+            <div v-if="rows.length && !upcoming" class="flex flex-wrap items-center gap-2 sm:ml-auto" data-testid="confirm-cluster">
                 <Badge
                     :variant="confirmation ? 'secondary' : 'outline'"
                     :class="cn('font-normal', confirmation && 'border-success/35 bg-success/8 text-success')"
@@ -1867,7 +1868,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             </p>
                         </div>
                     </div>
-                    <StepReview :troopers="orderedRows" :at-risk="liveAtRisk" :makeup-owed="makeupOwed" @go="go">
+                    <StepReview :troopers="orderedRows" :at-risk="liveAtRisk" :makeup-owed="makeupOwed" :upcoming="upcoming" @go="go">
                         <template #changes>
                             <section aria-labelledby="review-changes" class="rounded-lg border border-border bg-card" data-testid="changes">
                                 <div class="flex items-baseline justify-between gap-3 px-4 pt-3.5 pb-1">

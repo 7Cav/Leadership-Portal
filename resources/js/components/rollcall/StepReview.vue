@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 
 // Step 3 of the guided week: the totals, what still needs a look, and the at-risk warnings.
 const props = defineProps({
+    // Next week, posted early: nobody can sign or be marked yet, so the unsigned and unmarked are not things to fix.
+    upcoming: { type: Boolean, default: false },
     troopers: { type: Array, required: true },
     // `[{ trooperId, missed, windowWeeks }]` from the shared KPI service (AD-21).
     atRisk: { type: Array, default: () => [] },
@@ -66,7 +68,7 @@ const weeksText = (weeks) => `${weeks.length === 1 ? 'the week' : 'the weeks'} $
 
 <template>
     <div
-        v-if="blockers.length"
+        v-if="blockers.length && !upcoming"
         class="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/7 px-3.5 py-3 text-[13px]"
         data-testid="review-blockers"
     >

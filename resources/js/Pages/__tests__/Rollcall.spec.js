@@ -2454,6 +2454,9 @@ describe('Rollcall page: a week on each flow (#703)', () => {
             expect(wrapper.find('[data-step="1"]').attributes('disabled')).toBeDefined();
             expect(wrapper.find('[data-step="2"]').attributes('disabled')).toBeDefined();
             expect(wrapper.find('[data-step="1"]').attributes('title')).toBe('Opens when the week starts');
+            // Nothing to confirm or fix yet: the practice has not happened and nobody can sign.
+            expect(wrapper.find('[data-testid="confirm-cluster"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="review-blockers"]').exists()).toBe(false);
         });
     });
 
