@@ -1077,7 +1077,11 @@ const upcoming = computed(() => Boolean(props.week.upcoming));
 const landing = !props.section
     ? 1
     : props.week.upcoming
-      ? (props.flow?.created ? 2 : 1)
+      ? props.flow?.version === 2
+          ? props.flow?.created
+              ? 2
+              : 1
+          : 3
       : props.flow?.version === 2
       ? cycleLandingStep(props.troopers, { created: Boolean(props.flow.created), postedAt: props.practice?.posted?.at ?? null, sent: props.locked }, props.week.isCurrent)
       : landingStep(props.troopers, props.week.isCurrent);
@@ -1092,7 +1096,7 @@ const step = computed(() => {
 
     // A milpac jump (`?focus=`) needs the trooper's card on screen, and the review step has none: a week with no work
     // left opens on the practice step instead (sign and mark on the new flow).
-    if (query.value.has('focus')) return cycle.value ? 3 : Math.min(landing, 2);
+    if (query.value.has('focus') && !upcoming.value) return cycle.value ? 3 : Math.min(landing, 2);
 
     return landing;
 });
@@ -1103,8 +1107,10 @@ const panel = computed(() => (cycle.value ? ['create', 'post', 'sign', 'close'] 
 const markingCards = computed(() => ['signatures', 'practice', 'sign'].includes(panel.value));
 const markingPractice = computed(() => panel.value === 'practice' || panel.value === 'sign');
 // A step that cannot be opened yet: everything after create, until the roll call is created.
-const stepClosed = (n) => (cycle.value && !created.value && !reportSent.value && n > 1) || (upcoming.value && n > 2);
-const stepClosedTitle = (n) => (upcoming.value && n > 2 && (created.value || !cycle.value) ? 'Opens when the week starts' : 'Create the roll call first');
+// Next week opens only what can be done before it starts: create and post on the cycle, review and post on the three steps.
+const upcomingClosed = (n) => upcoming.value && (cycle.value ? n > 2 : n < 3);
+const stepClosed = (n) => (cycle.value && !created.value && !reportSent.value && n > 1) || upcomingClosed(n);
+const stepClosedTitle = (n) => (upcomingClosed(n) && (created.value || !cycle.value) ? 'Opens when the week starts' : 'Create the roll call first');
 const stepHeading = ref(null);
 
 // A trooper's milpac links here with `?focus=<trooper id>` ("Jump to rollcall"): the page opens on that trooper's card,
@@ -1453,7 +1459,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
         >
             <PhCalendarPlus class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
             <p>
-                This is next week. You can create and post its roll call now, so troopers have longer to sign. Signing and marking open when the week starts.
+                <template v-if="cycle">This is next week. You can create and post its roll call now, so troopers have longer to sign. Signing and marking open when the week starts.</template>
+                <template v-else>This is next week. You can post its roll call now, so troopers have longer to sign. Signatures and practice open when the week starts.</template>
             </p>
         </div>
         <div

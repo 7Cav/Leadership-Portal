@@ -2444,6 +2444,17 @@ describe('Rollcall page: a week on each flow (#703)', () => {
             expect(wrapper.find('[data-step="3"]').attributes('title')).toBe('Opens when the week starts');
             expect(wrapper.find('[data-testid="report-deadline"]').exists()).toBe(false);
         });
+
+        it('on the three steps, opens next week on review and post, with signatures and practice shut until it starts', () => {
+            page.url = '/rollcall/12?week=2026-10-10&step=1';
+            const wrapper = factory({ week: NEXT, flow: { version: 1, created: null } });
+
+            expect(wrapper.find('[data-testid="upcoming-week-notice"]').text()).toContain('post its roll call now');
+            expect(wrapper.find('[data-step="3"]').attributes('aria-current')).toBe('step');
+            expect(wrapper.find('[data-step="1"]').attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-step="2"]').attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-step="1"]').attributes('title')).toBe('Opens when the week starts');
+        });
     });
 
     it('keeps a week on the three-step flow exactly as it was', () => {

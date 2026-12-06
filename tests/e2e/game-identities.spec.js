@@ -102,6 +102,8 @@ for (const [label, width, height] of [['phone', 375, 800], ['tablet', 820, 1000]
         const longId = randomBytes(16).toString('hex'); // 32 characters, unbroken, and no other test's
         await page.setViewportSize({ width, height });
         await page.goto(`/__e2e/login/${leader}?to=/game-identities`);
+        // Any game missing: the panel stays on the trooper after the save, on their next game, with the identity listed.
+        await page.getByTestId('view-needs').click();
 
         await page.locator('[data-testid^="open-"]').last().click();
         await page.getByTestId('identity-game').selectOption('hll');
