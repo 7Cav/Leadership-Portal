@@ -44,6 +44,20 @@ describe('rollcallContext (3.11)', () => {
         expect(out.text).not.toContain('x]y');
     });
 
+    it('links each name to the milpac page with {{name_link}}, and leaves a name without a safe address unlinked', () => {
+        const troopers = [
+            { ...t(1, 'Vasquez.R', 'unsigned', null, 'SGT'), milpacUrl: 'https://7cav.us/rosters/profile/1001/' },
+            { ...t(2, 'Okafor.T', 'unsigned', null), milpacUrl: 'javascript:alert(1)' },
+            { ...t(3, 'Reyes.M', 'unsigned', null), milpacUrl: null },
+        ];
+        const out = rollcallPost(resolved('{{#troopers}}{{rank_short}} {{name_link}}\n{{/troopers}}'), input(troopers));
+
+        expect(out.text).toContain('SGT [url=https://7cav.us/rosters/profile/1001/]Vasquez.R[/url]\n');
+        expect(out.text).toContain('PFC Okafor.T\n');
+        expect(out.text).toContain(' Reyes.M\n');
+        expect(out.text).not.toContain('javascript');
+    });
+
     it('prints the training date in the post date form and the topic as set, empty when the week has neither (#703)', () => {
         const training = rollcallContext({ ...input(), training: { date: '2026-10-07T23:00:00Z', topic: 'Land navigation: map and compass' } });
 

@@ -30,7 +30,7 @@ final class TemplateSyntax
     public const LISTS = ['troopers', 'events'];
 
     /** Names printable inside {{#troopers}}. */
-    public const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'display_name', 'milpac_url', 'rc', 'sp'];
+    public const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp'];
 
     /**
      * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged

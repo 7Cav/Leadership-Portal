@@ -38,18 +38,20 @@ test('a section leader opens next week and can post its roll call, with signatur
     expect(new URL(page.url()).searchParams.get('week')).not.toBe(next.toISOString().slice(0, 10));
 });
 
-test('the nickname and milpac link codes fill in, in the sample and from a real section', async ({ page }) => {
+test('the nickname, name link and milpac address codes fill in, in the sample and from a real section', async ({ page }) => {
     await page.goto('/__e2e/login/Pike.S?to=/settings/templates');
     await page.getByTestId('template-mode-source').click();
     await sample(page);
     await page
         .getByTestId('template-body')
-        .fill('[b]{{unit}}{{#nickname}} "{{nickname}}"{{/nickname}}[/b]\n{{#troopers}}[url={{milpac_url}}]{{display_name}}[/url]\n{{/troopers}}');
+        .fill('[b]{{unit}}{{#nickname}} "{{nickname}}"{{/nickname}}[/b]\n{{#troopers}}[url={{milpac_url}}]{{display_name}}[/url] {{name_link}}\n{{/troopers}}');
 
     await expect(page.getByTestId('template-problem-message')).toHaveCount(0);
     const post = page.getByTestId('template-preview-post');
     await expect(post).toContainText('"Jaegers"');
     await expect(post.getByRole('link', { name: 'SGT Jay.JH' })).toHaveAttribute('href', /^https:\/\/7cav\.us\/rosters\/profile\/\d+\/$/);
+    // {{name_link}}: the bare username, linked to the same page.
+    await expect(post.getByRole('link', { name: 'Jay.JH', exact: true })).toHaveAttribute('href', /^https:\/\/7cav\.us\/rosters\/profile\/\d+\/$/);
 
     // Filled from 2/1/A/1-7 this week: each trooper links to their own milpac page.
     await page.getByTestId('template-preview-with').click();
@@ -59,7 +61,8 @@ test('the nickname and milpac link codes fill in, in the sample and from a real 
     await expect(links.first()).toHaveAttribute('href', /^https:\/\/7cav\.us\/rosters\/profile\/\d+\/$/);
     const hrefs = await links.evaluateAll((all) => all.map((a) => a.getAttribute('href')));
     expect(hrefs.length).toBeGreaterThan(1);
-    expect(new Set(hrefs).size).toBe(hrefs.length);
+    // Each trooper's two links ([url={{milpac_url}}] and {{name_link}}) go to the same page, and no two troopers share one.
+    expect(new Set(hrefs).size).toBe(hrefs.length / 2);
 });
 
 test('a roll call pasted from the forum with an [XTABLE] is accepted and previewed as a table', async ({ page }) => {

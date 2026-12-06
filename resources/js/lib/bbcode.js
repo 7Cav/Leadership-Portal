@@ -26,7 +26,7 @@ export const TOP_FLAGS = ['fireteams_shown'];
  */
 export const LISTS = ['troopers', 'events'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'display_name', 'milpac_url', 'rc', 'sp'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
@@ -77,8 +77,9 @@ const MEANINGS = {
     rank_icon: ['The rank insignia image from Cav, for an [IMG] tag. Empty when Cav has none, so wrap it in {{#rank_icon}}...{{/rank_icon}}', '{{#rank_icon}}[img]{{rank_icon}}[/img]{{/rank_icon}}'],
     rank_icon_width: ['The width to show the rank insignia at, such as 11px, so every rank looks the same size. Empty when Cav has no insignia', '[IMG width="{{rank_icon_width}}" height="auto"]{{rank_icon}}[/IMG]'],
     name: ['The forum username', 'Jay.JH'],
+    name_link: ["The forum username, like {{name}}, linked to the trooper's milpac page on 7cav.us. Just the name when Cav has no milpac page for them", '[url=https://7cav.us/rosters/profile/12345/]Jay.JH[/url]'],
     display_name: ['Short rank and username, as the forum names a member', 'SGT Jay.JH'],
-    milpac_url: ["The address of the trooper's milpac page on 7cav.us, for a link of your own: [url={{milpac_url}}]{{display_name}}[/url]", 'https://7cav.us/rosters/profile/12345/'],
+    milpac_url: ["Only the address of the trooper's milpac page on 7cav.us, to build a link of your own, such as one on the rank and name: [url={{milpac_url}}]{{display_name}}[/url]", 'https://7cav.us/rosters/profile/12345/'],
     rc: ['The roll call answer: Yes (will attend), No (will not attend), MU (make-up requested), EX (excused) or LOA (on leave and not signed), empty when unsigned', 'Yes'],
     sp: ['The practice mark: Yes (attended), No (not attended), EX (excused), MU (make-up complete) or LOA, empty when not marked', 'MU'],
     sp_present: ['Attended section practice', '{{#sp_present}}✓{{/sp_present}}'],
@@ -135,8 +136,9 @@ const LABELS = {
     rank_icon: 'Rank insignia',
     rank_icon_width: 'Insignia width',
     name: 'Trooper name',
+    name_link: 'Name linked to milpac',
     display_name: 'Rank and name',
-    milpac_url: 'Milpac link',
+    milpac_url: 'Milpac address',
     rc: 'Roll call mark',
     sp: 'Practice mark',
     sp_present: 'Attended practice',
@@ -249,6 +251,7 @@ export function sampleContext() {
         rank_icon: icon ? SAMPLE_ICON(icon) : '',
         rank_icon_width: icon ? `${insigniaWidth(SAMPLE_ICON(icon))}px` : '',
         name,
+        name_link: name,
         display_name: `${rankShort} ${name}`,
         milpac_url: `https://7cav.us/rosters/profile/${12345 + n}/`,
         rc: { yes: 'Yes', no: 'No', makeup: 'MU', excused: 'EX', loa: 'LOA' }[rc] ?? '',
@@ -424,6 +427,17 @@ export function eventsText(events, filter) {
         .join('\n');
 }
 
+/**
+ * `{{name_link}}`: the username as `{{name}}` prints it, linked to the trooper's milpac page (`[url=...]Jay.JH[/url]`).
+ * The name is inert and takes the filter; the address is the server's and is left as it is, and a trooper without a
+ * usable one gets their name unlinked.
+ */
+export function nameLink(name, url, filter) {
+    const text = cased(inert(name ?? ''), filter);
+
+    return text && typeof url === 'string' && LINK.test(url) ? `[url=${url}]${text}[/url]` : text;
+}
+
 // A milpac link the post may carry: an https address with nothing in it that could end the [url=...] option or the line.
 const LINK = /^https:\/\/[^\s[\]"]+$/;
 
@@ -458,6 +472,7 @@ function renderNodes(nodes, scopes) {
         } else if (node.type === 'value') {
             const value = find(node.name);
             if (node.name === 'events') out += eventsText(value, node.filter);
+            else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
             else if (node.name === 'week' && node.filter !== undefined) out += String(value ?? '').split(WEEK_JOIN).map((date) => print(date, node.filter)).join(WEEK_JOIN);
             else out += print(value, node.filter);
         } else if (LISTS.includes(node.name)) {
