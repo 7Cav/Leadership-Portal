@@ -10,6 +10,7 @@ import {
     PhHardDrives,
     PhHouse,
     PhJoystick,
+    PhKanban,
     PhKey,
     PhListMagnifyingGlass,
     PhTreeStructure,
@@ -50,6 +51,8 @@ export const NAV_GROUPS = [
             // `dot` names a shared prop that, while true, puts a dot beside the item: here an entry newer than when the
             // viewer last opened the changelog.
             { label: 'Changelog', href: '/changelog', icon: PhClockCounterClockwise, dot: 'changelogUnseen' },
+            // The roadmap board, for everyone: anyone suggests a topic, Admins schedule them.
+            { label: 'Roadmap', href: '/roadmap', icon: PhKanban },
         ],
     },
     {

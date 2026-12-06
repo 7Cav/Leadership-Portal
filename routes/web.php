@@ -12,6 +12,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportEditRequestController;
 use App\Http\Controllers\ReportRollupController;
+use App\Http\Controllers\RoadmapController;
 use App\Http\Controllers\RollcallController;
 use App\Http\Controllers\RollcallFireteamController;
 use App\Http\Controllers\RollcallGuestController;
@@ -266,6 +267,17 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/game-identities/{trooper}/{platform}/fill', [GameIdentityController::class, 'fill'])->middleware(['throttle:platform-lookup', 'throttle:audited-writes'])->name('game-identities.fill');
     Route::post('/game-identities/{trooper}/{platform}/account', [GameIdentityController::class, 'linkAccount'])->middleware('throttle:audited-writes')->name('game-identities.account.store');
     Route::delete('/game-identities/{trooper}/{platform}/account', [GameIdentityController::class, 'destroyAccount'])->middleware('throttle:audited-writes')->name('game-identities.account.destroy');
+
+    // The roadmap board: open to everyone signed in. Anyone suggests a topic; Admins schedule topics in months and write
+    // the epics (RoadmapAccess). Every write audited and on the audited-writes throttle.
+    Route::get('/roadmap', [RoadmapController::class, 'index'])->name('roadmap.index');
+    Route::post('/roadmap/topics', [RoadmapController::class, 'store'])->middleware('throttle:audited-writes')->name('roadmap.topics.store');
+    Route::patch('/roadmap/topics/{item}', [RoadmapController::class, 'update'])->whereNumber('item')->middleware('throttle:audited-writes')->name('roadmap.topics.update');
+    Route::post('/roadmap/topics/{item}/move', [RoadmapController::class, 'move'])->whereNumber('item')->middleware('throttle:audited-writes')->name('roadmap.topics.move');
+    Route::delete('/roadmap/topics/{item}', [RoadmapController::class, 'destroy'])->whereNumber('item')->middleware('throttle:audited-writes')->name('roadmap.topics.destroy');
+    Route::post('/roadmap/epics', [RoadmapController::class, 'storeEpic'])->middleware('throttle:audited-writes')->name('roadmap.epics.store');
+    Route::patch('/roadmap/epics/{epic}', [RoadmapController::class, 'updateEpic'])->whereNumber('epic')->middleware('throttle:audited-writes')->name('roadmap.epics.update');
+    Route::delete('/roadmap/epics/{epic}', [RoadmapController::class, 'destroyEpic'])->whereNumber('epic')->middleware('throttle:audited-writes')->name('roadmap.epics.destroy');
 
     // The changelog: open to everyone signed in; only the changelog editors write it (an Admin changes its one setting), each write audited and on the
     // shared audited-writes throttle. The import preview writes nothing but shares the throttle, as every POST does.
