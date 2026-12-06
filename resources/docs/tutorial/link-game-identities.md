@@ -7,17 +7,18 @@ audience: leader
 page: /game-identities
 try: Open Game identities
 minutes: 5
+updated: 2026-12-06
 ---
 
 The game server knows players by their player ID. Until a trooper is linked, their practice attendance and make-ups are not recorded for you.
 
 ## Link a trooper
 
-1. Choose **Game identities** in the sidebar. **Needs a link** shows the troopers with no link yet.
+1. Choose **Game identities** in the sidebar. It opens on **Unit game missing**: the troopers with no link for the game their unit plays.
 2. Choose a trooper, then enter the game's ID for them. The page says which ID the game uses.
 3. Choose **Save identity**.
 
-Each trooper's row shows whether they are linked on the game their unit plays, such as "HLLV linked" or "HLLV not linked", and the other games they are linked on. **Main game not linked** lists only the troopers still missing that game. Choose a trooper's name to see their identities, then **Edit** or **Remove** one. **Add identity** is only for adding a new one.
+Each trooper's row shows whether they are linked on the game their unit plays, such as "HLLV linked" or "HLLV not linked", and the other games they are linked on. Only the unit's game is needed; other games are optional, and **Any game missing** lists those too. Choose a trooper's name to see their identities, then **Edit** or **Remove** one. **Add identity** is only for adding a new one.
 
 ## Import many identities at once
 
@@ -37,6 +38,6 @@ Each trooper's row shows whether they are linked on the game their unit plays, s
 
 ## Check the warnings are gone
 
-The warning at the top of **Home**, the roster and your roll call goes away once every trooper is linked.
+The warning at the top of **Home**, the roster and your roll call goes away once every trooper is linked on their unit's game. On a game whose attendance is marked by hand, such as Battlefield 6, there is no warning at the top, only the icon beside each name.
 
 > [!good-to-know] After a captured practice, players the server saw who are linked to no trooper are listed on the roll call. You can link them from there too.

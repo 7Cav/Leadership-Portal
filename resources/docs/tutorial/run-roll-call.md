@@ -7,16 +7,19 @@ audience: leader
 page: /rollcall
 try: Open roll call
 minutes: 10
+updated: 2026-12-06
 ---
 
 Roll call is the weekly task the rest of the portal is built on. Your section's report comes from it, so finish it every week. The steps are along the top: **Create**, **Post**, **Sign and mark**, **Close for review**.
 
 ## Create the roll call
 
-1. Choose **Roll call** in the sidebar. It opens on your section and this week, on step 1, **Create**.
+1. Choose **Roll call** in the sidebar. It opens on your section and this week, on step 1, **Create**. If you wander off to another week, **Go to this week** brings you back.
 2. Check the **Training date**. It comes from your section's practice slot; changing it moves this week's practice only.
 3. Check the training topic. It comes from your platoon's topic, and is locked when your platoon enforces it.
 4. Choose **Create roll call**.
+
+> [!good-to-know] Practice early in the week? Use the right arrow to open next week, then create and post its roll call days before. Signing and marking open when the week starts.
 
 > [!good-to-know] **Home** lists the 7Cav calendar events for your section's game that week. The template code `{{events}}` puts them in your post, each linked to its calendar page.
 

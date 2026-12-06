@@ -173,7 +173,7 @@ else a section you are acting lead of, else the first section of the first plato
 section with troopers, unless every section in your scope is empty. The section picker still lists empty sections,
 marked "No troopers", so a leader can open one that is being stood up. A week selector moves back through past weeks (down to the week floor) and flags unfinished ones.
 Opened without a week, a section shows the closing week while its report is still due (until 2359Z on the
-Saturday after the week) and that section has not sent it; "This week" opens the new week. A week chosen in the
+Saturday after the week) and that section has not sent it; "Go to this week" opens the new week (grayed out while on it). A week chosen in the
 selector or a link always wins.
 
 Next week opens too (decided 2026-12-05, from the C/ACD and B/2-7 tests), one week ahead and no further, so a section
@@ -914,6 +914,29 @@ the step list per echelon.
   Deleting one entry still removes it at once. Audited as `changelog.deleted_all` and `changelog.restored`.
 - After each redeploy (a new asset build version) the editors see a bright blue "Changelog outdated" bar with "Add entry" and
   "Dismiss". Adding an entry, an import, or a dismiss clears it for both editors until the next deploy.
+
+## Roadmap
+
+- `/roadmap`, under Settings in the sidebar: what is planned for the portal, laid out by month like a Trello board
+  (decided 06DEC26). Admins, the roadmap editors and S6 HQ open it; everyone else gets a 403 and no sidebar link.
+- A Topics (not planned) column first, then one column per month (`YYYY-MM`) from the earliest month anything is planned
+  or an epic starts in (or this month) to the latest (at least five months on), at most 36 columns. The current month is
+  marked. A card shows only its title and status: Idea, Planned, In pre-development, In development, Development
+  finished, Live. A planned topic is never an Idea: moving or adding one into a month makes it Planned.
+- Epics are big features (such as "S2 addition"), not single issues or fixes. Each has an optional start month and
+  GitHub issue. A legend lists every epic and filters the board to its topics; in a month, an epic's name sits above its
+  run of cards. Removing an epic keeps its topics, without an epic.
+- Who does what (`RoadmapAccess`): the roadmap editors (`roadmap_editors` in `config/portal.php`, forum user ids, not
+  usernames) add topics straight into a month, drag and reorder them (or set the month in the edit dialog), set their
+  status, edit and remove any topic and edit and remove epics. S6 HQ (a serving trooper on one of
+  `roadmap_contributor_billets`, the S6 1IC and S6 2IC) add topics, which land in Topics as ideas whatever month or
+  status they send, and add epics. Admins only read. Cards do not open for anyone who cannot edit them; the editors get
+  a pencil on hover. Every write needs the person signed in as themselves: never while acted as, during View as, or in
+  the tutorial.
+- Writes are audited as `roadmap.topic_created`, `roadmap.topic_updated`, `roadmap.topic_moved` (a move to where the
+  topic already is writes nothing), `roadmap.topic_deleted` (optional reason), `roadmap.epic_created`,
+  `roadmap.epic_updated` and `roadmap.epic_deleted`, all on the audited-writes throttle. A data migration seeded the
+  starting board.
 
 ## Settings menu (Admins)
 
