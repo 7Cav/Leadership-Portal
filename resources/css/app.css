@@ -238,6 +238,9 @@
     body {
         @apply bg-background text-foreground font-sans antialiased;
         font-feature-settings: 'ss01';
+        /* A long unbroken word (a pasted link, an ID, a name with no spaces) breaks where it would run out of its box,
+           instead of pushing the page sideways. Inherited by everything; blocks of typed text add `wrap-anywhere` too. */
+        overflow-wrap: break-word;
     }
 
     :focus-visible {

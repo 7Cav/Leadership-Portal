@@ -560,11 +560,11 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
                     Filed before the portal asked what a record is for, so the other conduct rules apply to it.
                 </p>
 
-                <p class="whitespace-pre-line" :class="{ 'text-muted-foreground': record.overturned }" data-testid="counseling-reason-text">{{ record.reason }}</p>
+                <p class="whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground': record.overturned }" data-testid="counseling-reason-text">{{ record.reason }}</p>
                 <p class="text-xs text-muted-foreground" data-testid="counseling-issuer">Filed by {{ record.issuer }}<template v-if="record.generated">, made from the form in the portal</template></p>
                 <p v-if="record.appeal" class="flex items-start gap-1 text-xs" data-testid="counseling-appeal">
                     <PhChatText class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span class="whitespace-pre-line"><span class="text-muted-foreground">{{ appealWords(record.type).filed }} <time :datetime="record.appeal.at">{{ utcStamp(record.appeal.at) }}</time>:</span> {{ record.appeal.statement }}</span>
+                    <span class="whitespace-pre-line wrap-anywhere"><span class="text-muted-foreground">{{ appealWords(record.type).filed }} <time :datetime="record.appeal.at">{{ utcStamp(record.appeal.at) }}</time>:</span> {{ record.appeal.statement }}</span>
                 </p>
                 <p v-if="changeable(record) && record.freezesAt" class="text-xs text-muted-foreground" data-testid="counseling-correct-until">
                     Can be corrected until <time :datetime="record.freezesAt">{{ utcStamp(record.freezesAt) }}</time>
@@ -574,7 +574,7 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
                 </p>
                 <p v-if="record.overturned" class="flex items-start gap-1 text-xs text-muted-foreground" data-testid="counseling-overturned">
                     <PhArrowCounterClockwise class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                    <span class="whitespace-pre-line">Overturned on {{ forumDate(record.overturned.date) }} by {{ record.overturned.by }}: {{ record.overturned.reason }}</span>
+                    <span class="whitespace-pre-line wrap-anywhere">Overturned on {{ forumDate(record.overturned.date) }} by {{ record.overturned.by }}: {{ record.overturned.reason }}</span>
                 </p>
 
                 <div class="flex flex-wrap items-center gap-2">

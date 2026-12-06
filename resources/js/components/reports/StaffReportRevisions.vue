@@ -59,7 +59,7 @@ function answer(revision) {
                     </template>
                     <template v-if="revision.officeHour?.note">
                         <dt class="text-muted-foreground">Office hour</dt>
-                        <dd class="whitespace-pre-line">{{ revision.officeHour.note }}</dd>
+                        <dd class="whitespace-pre-line wrap-anywhere">{{ revision.officeHour.note }}</dd>
                     </template>
                     <template v-if="revision.practices.length">
                         <dt class="text-muted-foreground">Practices</dt>
@@ -67,11 +67,11 @@ function answer(revision) {
                     </template>
                     <template v-if="revision.otherEvents">
                         <dt class="text-muted-foreground">Other events attended</dt>
-                        <dd class="whitespace-pre-line">{{ revision.otherEvents }}</dd>
+                        <dd class="whitespace-pre-line wrap-anywhere">{{ revision.otherEvents }}</dd>
                     </template>
                     <template v-if="revision.notes">
                         <dt class="text-muted-foreground">Notes</dt>
-                        <dd class="whitespace-pre-line">{{ revision.notes }}</dd>
+                        <dd class="whitespace-pre-line wrap-anywhere">{{ revision.notes }}</dd>
                     </template>
                 </dl>
             </li>

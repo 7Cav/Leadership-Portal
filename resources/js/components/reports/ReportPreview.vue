@@ -254,7 +254,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
 
         <div v-if="content.notes?.trim() || sent" class="border-t border-border px-5 py-4">
             <h3 class="mb-2 text-[13px] font-semibold">Leader notes</h3>
-            <p class="text-[13px] leading-relaxed whitespace-pre-line" :class="{ 'text-muted-foreground italic': !content.notes?.trim() }">
+            <p class="text-[13px] leading-relaxed whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground italic': !content.notes?.trim() }">
                 {{ content.notes?.trim() || 'Nothing written' }}
             </p>
         </div>

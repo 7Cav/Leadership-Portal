@@ -532,7 +532,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         <Button v-else type="submit" data-testid="save-template" :disabled="form.processing">Save as a new version</Button>
                     </form>
 
-                    <pre v-else-if="active" class="overflow-x-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap" data-testid="template-readonly">{{ active.body }}</pre>
+                    <pre v-else-if="active" class="overflow-x-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere" data-testid="template-readonly">{{ active.body }}</pre>
                 </Card>
 
                 <Card v-if="preview || showEditor" class="min-w-0 gap-0 p-4 xl:sticky xl:top-4">
@@ -647,7 +647,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                     <TableCell colspan="3" class="px-4 pb-3">
                                         <pre
                                             :id="`version-body-${version.id}`"
-                                            class="max-h-72 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap"
+                                            class="max-h-72 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
                                             :data-testid="`version-body-${version.id}`"
                                         >{{ version.body }}</pre>
                                     </TableCell>

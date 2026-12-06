@@ -157,7 +157,7 @@ const blank = computed(() => !reason.value.trim());
                         <dd>{{ content.trainingSubject?.trim() || 'Not filled in' }}</dd>
                     </template>
                     <dt class="text-muted-foreground">Notes</dt>
-                    <dd class="line-clamp-4 whitespace-pre-line">{{ content.notes?.trim() || 'None' }}</dd>
+                    <dd class="line-clamp-4 whitespace-pre-line wrap-anywhere">{{ content.notes?.trim() || 'None' }}</dd>
                     <dt class="text-muted-foreground">After sending</dt>
                     <dd>{{ again ? 'Replaces the version sent before, which the portal keeps.' : 'Read-only. Later roll call edits do not change it.' }}</dd>
                 </dl>

@@ -63,7 +63,7 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
                 <p>
                     {{ latest.requestedBy }} asked to edit it {{ stamp(latest.requestedAt) }}. Waiting on a leader above.
                 </p>
-                <p class="mt-1 text-muted-foreground whitespace-pre-line">{{ latest.reason }}</p>
+                <p class="mt-1 text-muted-foreground whitespace-pre-line wrap-anywhere">{{ latest.reason }}</p>
             </div>
             <p v-else-if="latest?.status === 'denied'" class="mt-1.5 text-muted-foreground" data-testid="edit-request-status">
                 {{ latest.decidedBy }} denied the edit request {{ stamp(latest.decidedAt) }}.<template v-if="latest.note"> {{ latest.note }}</template>
