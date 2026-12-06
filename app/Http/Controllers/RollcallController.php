@@ -109,7 +109,8 @@ use Throwable;
  *
  * Every read is gated by the ScopeResolver (AD-8) — a section outside the viewer's scope is a 403,
  * whatever the UI offers. A week is any moment in it (`?week=YYYY-MM-DD`), bucketed by `WeekOf`
- * (AD-11); a future week is never served — there is nothing to mark yet. A week before
+ * (AD-11). Of the weeks ahead only the next one is served ({@see WeekOf::upcoming()}): its roll call can be created and
+ * posted early, but nothing in it can be marked, confirmed or captured until it starts. A week before
  * `WeekOf::floor()` is still shown, read-only (`week.beforeFloor`): its writes are refused.
  *
  * A week whose section report has been sent is locked (AD-12): `show` says so (`locked`) and the
@@ -199,7 +200,7 @@ class RollcallController extends Controller
         $currentWeek = WeekOf::start(CarbonImmutable::now());
         $weekStart = $this->requestedWeek($request->query('week'), $currentWeek);
 
-        if ($weekStart->greaterThan($currentWeek)) {
+        if ($weekStart->greaterThan(WeekOf::upcoming(CarbonImmutable::now()))) {
             return redirect()->route('rollcall.show', array_filter(['unit' => $unit]));
         }
 
@@ -390,8 +391,9 @@ class RollcallController extends Controller
         $currentWeek = WeekOf::start(CarbonImmutable::now());
         $weekStart = $this->requestedWeek($request->input('week'), $currentWeek);
 
-        if ($weekStart->greaterThan($currentWeek)) {
-            return response()->json(['message' => 'A future week cannot be posted yet.'], 422);
+        // Next week's roll call may go up early; further ahead may not.
+        if ($weekStart->greaterThan(WeekOf::upcoming(CarbonImmutable::now()))) {
+            return response()->json(['message' => 'Only next week\'s roll call can be posted early.'], 422);
         }
 
         try {

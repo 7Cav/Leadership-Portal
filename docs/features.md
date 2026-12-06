@@ -176,6 +176,11 @@ Opened without a week, a section shows the closing week while its report is stil
 Saturday after the week) and that section has not sent it; "This week" opens the new week. A week chosen in the
 selector or a link always wins.
 
+Next week opens too (decided 2026-12-05, from the C/ACD and B/2-7 tests), one week ahead and no further, so a section
+whose practice is early in the week can post its roll call days before: create it (date and topic), copy the post and
+mark it posted with its thread link. The hourly reply reader reads that thread from then on. Signing and marking,
+practice confirmation, capture, guests and the report stay closed until the week starts; the page says so.
+
 1. Signatures: for each trooper, Will attend, Will not attend, Make-up requested, Excused or Unsigned, as signed on the
    forum's roll call thread. Make-up requested counts as signed; Excused takes the week out of RC. Once the roll call
    is marked posted with its thread link, the replies in that thread are read every hour and each trooper is signed

@@ -78,7 +78,10 @@ final class RollcallRoster
             'closes' => $weekStart->addWeek()->subMinute()->toIso8601String(),
             'isCurrent' => $weekStart->equalTo($currentWeek),
             'previous' => $weekStart->subWeek()->toDateString(),
-            'next' => $weekStart->lessThan($currentWeek) ? $weekStart->addWeek()->toDateString() : null,
+            // Up to next week, whose roll call may be created and posted early.
+            'next' => $weekStart->lessThanOrEqualTo($currentWeek) ? $weekStart->addWeek()->toDateString() : null,
+            // Next week: only create and post are open until it starts.
+            'upcoming' => $weekStart->greaterThan($currentWeek),
             'current' => $currentWeek->toDateString(),
         ];
     }

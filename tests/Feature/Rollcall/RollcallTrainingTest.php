@@ -119,9 +119,9 @@ it('refuses a week whose report was sent, as locked (AD-12)', function () {
     expect(WeeklyReport::query()->sole()->training_subject)->toBe('Frozen');
 });
 
-it('refuses a section outside the leader\'s write scope, a future week, and a subject that is too long', function () {
+it('refuses a section outside the leader\'s write scope, a week after next, and a subject that is too long', function () {
     rtrSet(User::factory()->serving()->create(), 'Anything')->assertForbidden();
-    rtrSet($this->leader, 'Later', '2026-10-10')->assertStatus(422);
+    rtrSet($this->leader, 'Later', '2026-10-17')->assertStatus(422);
     rtrSet($this->leader, str_repeat('x', 256))->assertStatus(422);
 
     expect(WeeklyReport::query()->exists())->toBeFalse();

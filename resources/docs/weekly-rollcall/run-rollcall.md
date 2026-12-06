@@ -3,7 +3,7 @@ title: Run this week's roll call
 summary: Create the week's roll call, post it, record who signed, mark section practice, then close it for review.
 section: weekly-rollcall
 order: 1
-updated: 2026-11-16
+updated: 2026-12-06
 audience: leader
 page: /rollcall
 weekly: true
@@ -23,7 +23,7 @@ minutes: 10
 
 1. Choose **Roll call** in the sidebar. It opens on the section you opened last, or the one you lead. It skips sections with no troopers.
 2. To open another section, choose **Switch section** at the top. Sections with no troopers are listed too, marked **No troopers**.
-3. Use the arrows beside the week to go back or forward a week, and **This week** to come back. An arrow is flagged when a week it leads to is unfinished.
+3. Use the arrows beside the week to go back or forward a week, up to next week, and **This week** to come back. An arrow is flagged when a week it leads to is unfinished.
 4. On the Saturday after a week ends, until the report is due at 2359Z, roll call opens on that closing week if your section has not sent its report yet. Choose **This week** for the new week.
 
 > [!good-to-know] A past week lists everyone who was in your section during that week, so you can still finish it after a move or a departure. Those who left say **Moved out** or **Departed**, and **Joined** marks someone who moved in partway through the week. A trooper who joined the Cav after that week is not on it. The current week lists who is in your section now.
@@ -46,6 +46,16 @@ On the new roll call, nothing else opens until the week's roll call is created.
 3. Choose **Create roll call**. If there is no practice this week, choose **Practice will not take place** instead: it cancels this week's practice and creates the roll call.
 
 > [!good-to-know] With no practice slot, the roll call is created without a date; choose **Set the practice slot** to add one. The training date and topic go into the forum post, and the topic is the same one the weekly report shows: change it in either place and both show the change.
+
+## Post next week's roll call early
+
+If your practice is early in the week, put its roll call up before the week starts so troopers have longer to sign.
+
+1. From this week, use the right arrow beside the week to open next week. It says **This is next week**.
+2. Create the roll call and copy the post as usual, then mark it posted with the thread link.
+3. Replies in the thread are read from then on. **Sign and mark** and **Close for review** open when the week starts.
+
+> [!good-to-know] Only next week opens early, never the week after.
 
 ## The training date and topic
 

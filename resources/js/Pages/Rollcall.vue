@@ -18,6 +18,7 @@ import {
     PhLockSimple,
     PhClock,
     PhCheckCircle,
+    PhCalendarPlus,
     PhClockCounterClockwise,
     PhCopy,
     PhEye,
@@ -1069,9 +1070,13 @@ const cycleState = computed(() => {
 // Without one the rollcall opens on the first step with work left. The rollcall thread closes on
 // the week's last minute, so only the current week's signatures are still open. Worked out once on
 // load: marking the last trooper of a step does not move the screen.
+// Next week (`week.upcoming`) opens only to create and post: its roll call goes up early, the rest waits for the week.
+const upcoming = computed(() => Boolean(props.week.upcoming));
 const landing = !props.section
     ? 1
-    : props.flow?.version === 2
+    : props.week.upcoming
+      ? (props.flow?.created ? 2 : 1)
+      : props.flow?.version === 2
       ? cycleLandingStep(props.troopers, { created: Boolean(props.flow.created), postedAt: props.practice?.posted?.at ?? null, sent: props.locked }, props.week.isCurrent)
       : landingStep(props.troopers, props.week.isCurrent);
 const query = computed(() => new URL(page.url, 'http://portal.local').searchParams);
@@ -1081,7 +1086,7 @@ const step = computed(() => {
 
     const requested = Number(query.value.get('step'));
 
-    if (requested >= 1 && requested <= steps.value.length) return requested;
+    if (requested >= 1 && requested <= steps.value.length && !stepClosed(requested)) return requested;
 
     // A milpac jump (`?focus=`) needs the trooper's card on screen, and the review step has none: a week with no work
     // left opens on the practice step instead (sign and mark on the new flow).
@@ -1096,7 +1101,8 @@ const panel = computed(() => (cycle.value ? ['create', 'post', 'sign', 'close'] 
 const markingCards = computed(() => ['signatures', 'practice', 'sign'].includes(panel.value));
 const markingPractice = computed(() => panel.value === 'practice' || panel.value === 'sign');
 // A step that cannot be opened yet: everything after create, until the roll call is created.
-const stepClosed = (n) => cycle.value && !created.value && !reportSent.value && n > 1;
+const stepClosed = (n) => (cycle.value && !created.value && !reportSent.value && n > 1) || (upcoming.value && n > 2);
+const stepClosedTitle = (n) => (upcoming.value && n > 2 && (created.value || !cycle.value) ? 'Opens when the week starts' : 'Create the roll call first');
 const stepHeading = ref(null);
 
 // A trooper's milpac links here with `?focus=<trooper id>` ("Jump to rollcall"): the page opens on that trooper's card,
@@ -1361,7 +1367,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             </div>
         </div>
 
-        <ReportDeadlineBanner v-if="report" class="mt-3" :due="report.due" :overdue-until="report.overdueUntil" :sent="report.sent" :href="report.href" :read-only="!editable" />
+        <ReportDeadlineBanner v-if="report && !week.upcoming" class="mt-3" :due="report.due" :overdue-until="report.overdueUntil" :sent="report.sent" :href="report.href" :read-only="!editable" />
 
         <!-- On the new flow the create step asks for the date and topic first; the card follows once it is created. -->
         <TrainingCard
@@ -1438,7 +1444,18 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
         <!-- Only where a change can be made: a read-only week (too far back, a staff grant, a view-as preview, a sent
              report) already says why nothing here changes. -->
         <div
-            v-if="!week.isCurrent && editable"
+            v-if="week.upcoming"
+            role="status"
+            class="mt-3 flex items-start gap-2.5 rounded-lg border border-info/35 bg-info/7 px-3.5 py-2.5 text-[13px]"
+            data-testid="upcoming-week-notice"
+        >
+            <PhCalendarPlus class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
+            <p>
+                This is next week. You can create and post its roll call now, so troopers have longer to sign. Signing and marking open when the week starts.
+            </p>
+        </div>
+        <div
+            v-else-if="!week.isCurrent && editable"
             role="status"
             class="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/7 px-3.5 py-2.5 text-[13px]"
             data-testid="past-week-notice"
@@ -1471,7 +1488,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             "
                             :data-step="s.n"
                             :disabled="stepClosed(s.n)"
-                            :title="stepClosed(s.n) ? 'Create the roll call first' : undefined"
+                            :title="stepClosed(s.n) ? stepClosedTitle(s.n) : undefined"
                             @click="go(s.n)"
                         >
                             <span

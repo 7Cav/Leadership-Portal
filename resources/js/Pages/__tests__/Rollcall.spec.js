@@ -2421,6 +2421,31 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         document.body.innerHTML = '';
     });
 
+    describe('next week, whose roll call goes up early', () => {
+        const NEXT = { ...WEEK, isCurrent: false, upcoming: true, date: '2026-10-10', start: '2026-10-10T00:00:00+00:00', previous: '2026-10-03', next: null };
+
+        it('says it is next week, opens on create, and keeps sign and close shut until the week starts', () => {
+            page.url = '/rollcall/12?week=2026-10-10&step=3';
+            const wrapper = cycle({ week: NEXT });
+
+            expect(wrapper.find('[data-testid="upcoming-week-notice"]').text()).toContain('create and post its roll call now');
+            expect(wrapper.find('[data-testid="past-week-notice"]').exists()).toBe(false);
+            expect(wrapper.find('[data-step="1"]').attributes('aria-current')).toBe('step');
+            expect(wrapper.find('[data-step="3"]').attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-step="4"]').attributes('disabled')).toBeDefined();
+        });
+
+        it('opens a created next-week roll call on post, with sign shut and saying when it opens', () => {
+            page.url = '/rollcall/12?week=2026-10-10&step=3';
+            const wrapper = cycle({ week: NEXT, flow: CREATED });
+
+            expect(wrapper.find('[data-step="2"]').attributes('aria-current')).toBe('step');
+            expect(wrapper.find('[data-step="2"]').attributes('disabled')).toBeUndefined();
+            expect(wrapper.find('[data-step="3"]').attributes('title')).toBe('Opens when the week starts');
+            expect(wrapper.find('[data-testid="report-deadline"]').exists()).toBe(false);
+        });
+    });
+
     it('keeps a week on the three-step flow exactly as it was', () => {
         const wrapper = factory({ flow: { version: 1, created: null }, practiceSlot: SLOT, training: TRAINING });
 

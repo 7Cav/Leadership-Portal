@@ -62,8 +62,9 @@ class RollcallTrainingController extends Controller
 
         $weekStart = WeekOf::start(CarbonImmutable::createFromFormat('!Y-m-d', $request->input('week'), 'UTC'));
 
-        if ($weekStart->greaterThan(WeekOf::start(CarbonImmutable::now()))) {
-            return response()->json(['message' => 'A future week cannot be created yet.'], 422);
+        // Next week's roll call may be created early (it is posted early too); further ahead may not.
+        if ($weekStart->greaterThan(WeekOf::upcoming(CarbonImmutable::now()))) {
+            return response()->json(['message' => 'Only next week\'s roll call can be created early.'], 422);
         }
 
         try {
@@ -158,8 +159,9 @@ class RollcallTrainingController extends Controller
 
         $weekStart = WeekOf::start(CarbonImmutable::createFromFormat('!Y-m-d', $request->input('week'), 'UTC'));
 
-        if ($weekStart->greaterThan(WeekOf::start(CarbonImmutable::now()))) {
-            return response()->json(['message' => 'A future week cannot be changed yet.'], 422);
+        // The topic goes in the post, so next week's may be set with its early roll call.
+        if ($weekStart->greaterThan(WeekOf::upcoming(CarbonImmutable::now()))) {
+            return response()->json(['message' => 'A week after next cannot be changed yet.'], 422);
         }
 
         try {

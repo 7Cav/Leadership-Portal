@@ -200,16 +200,28 @@ it('opens the week containing the requested date, and knows its neighbours', fun
             ->where('week.closes', '2026-10-02T23:59:00+00:00'));
 });
 
-it('defaults to the current week and offers no next week', function () {
+it('defaults to the current week and offers next week, whose roll call can go up early', function () {
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
         ->assertInertia(fn ($page) => $page
             ->where('week.date', '2026-10-03')
             ->where('week.isCurrent', true)
+            ->where('week.upcoming', false)
+            ->where('week.next', '2026-10-10'));
+});
+
+it('serves next week as upcoming, with no week after it', function () {
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-10-10")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('week.date', '2026-10-10')
+            ->where('week.isCurrent', false)
+            ->where('week.upcoming', true)
+            ->where('week.previous', '2026-10-03')
             ->where('week.next', null));
 });
 
-it('never serves a future week', function () {
-    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-10-10")
+it('never serves a week after next', function () {
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-10-17")
         ->assertRedirect("/rollcall/{$this->section->id}");
 });
 
