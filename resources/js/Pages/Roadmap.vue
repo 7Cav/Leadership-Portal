@@ -58,15 +58,19 @@ const columns = computed(() => [null, ...props.months].map((month) => ({
     cards: props.items.filter((item) => item.month === month && shown(item)),
 })));
 
+// Every epic, for the legend that filters the board.
+const legend = computed(() => props.epics.map((epic) => epicById.value[epic.id]));
+
 // The epic bars: grid columns from the month an epic starts (or its first planned topic) to its last planned topic. An
-// epic with neither sits over Topics.
-const timeline = computed(() => props.epics.map((epic) => {
+// epic with neither has no place in time yet and shows only in the legend.
+const timeline = computed(() => props.epics.flatMap((epic) => {
     const at = (month) => props.months.indexOf(month) + 2;
     const used = props.items.filter((item) => item.epicId === epic.id && item.month && props.months.includes(item.month)).map((item) => at(item.month));
-    const start = epic.startsMonth && props.months.includes(epic.startsMonth) ? at(epic.startsMonth) : used.length ? Math.min(...used) : 1;
-    const end = Math.max(start, ...used);
+    const starts = epic.startsMonth && props.months.includes(epic.startsMonth);
+    if (!starts && used.length === 0) return [];
+    const start = starts ? at(epic.startsMonth) : Math.min(...used);
 
-    return { ...epicById.value[epic.id], start, end, count: props.items.filter((item) => item.epicId === epic.id).length };
+    return [{ ...epicById.value[epic.id], start, end: Math.max(start, ...used) }];
 }));
 
 const gridStyle = computed(() => ({ gridTemplateColumns: `repeat(${props.months.length + 1}, 17.5rem)` }));
@@ -253,7 +257,6 @@ function removeEpic() {
     });
 }
 
-const filteredEpic = computed(() => (epicFilter.value === null ? null : epicById.value[epicFilter.value]));
 </script>
 
 <template>
@@ -271,51 +274,60 @@ const filteredEpic = computed(() => (epicFilter.value === null ? null : epicById
             </div>
         </div>
 
-        <div v-if="filteredEpic" class="flex items-center gap-2 text-[13px]" data-testid="roadmap-filter">
-            <span class="size-2 rounded-full" :style="{ background: filteredEpic.color }" aria-hidden="true" />
-            <span>Showing <span class="font-medium">{{ filteredEpic.title }}</span></span>
-            <Button size="sm" variant="ghost" class="h-7 px-2 text-xs text-muted-foreground" data-testid="roadmap-filter-clear" @click="epicFilter = null">
+        <div v-if="epics.length" class="flex flex-wrap items-center gap-x-1 gap-y-1.5" data-testid="roadmap-epics">
+            <span class="mr-2 text-xs font-medium text-muted-foreground">Epics</span>
+            <span v-for="epic in legend" :key="epic.id" class="group inline-flex items-center">
+                <button
+                    type="button"
+                    class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors"
+                    :class="epicFilter === epic.id ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'"
+                    :aria-pressed="epicFilter === epic.id"
+                    :title="epic.details ?? epic.title"
+                    :data-testid="`roadmap-epic-${epic.id}`"
+                    @click="epicFilter = epicFilter === epic.id ? null : epic.id"
+                >
+                    <span class="size-2 shrink-0 rounded-full" :style="{ background: epic.color }" aria-hidden="true" />
+                    {{ epic.title }}
+                    <span v-if="epic.startsMonth" class="text-muted-foreground/80 tabular-nums">{{ monthLabel(epic.startsMonth) }}</span>
+                </button>
+                <button
+                    v-if="canManage"
+                    type="button"
+                    class="grid size-6 place-items-center rounded-full text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
+                    :aria-label="`Edit epic ${epic.title}`"
+                    :data-testid="`roadmap-epic-edit-${epic.id}`"
+                    @click="openEpic(epic)"
+                >
+                    <PhPencilSimple class="size-3.5" aria-hidden="true" />
+                </button>
+            </span>
+            <Button v-if="epicFilter !== null" size="sm" variant="ghost" class="h-7 px-2 text-xs text-muted-foreground" data-testid="roadmap-filter-clear" @click="epicFilter = null">
                 <PhX aria-hidden="true" />Show all
             </Button>
         </div>
 
         <div class="-mx-1 overflow-x-auto px-1 pb-4" data-testid="roadmap-board">
             <div class="grid w-max gap-x-4 gap-y-1.5" :style="gridStyle">
-                <!-- The epics, each a bar across the months it spans. -->
-                <div
+                <!-- The epics that have a place in time, each a bar across the months it spans. -->
+                <button
                     v-for="(epic, row) in timeline"
                     :key="`epic-${epic.id}`"
-                    class="group flex min-w-0 items-center"
-                    :style="{ gridColumn: `${epic.start} / ${epic.end + 1}`, gridRow: row + 1 }"
+                    type="button"
+                    class="flex h-8 min-w-0 items-center rounded-md px-3 text-left text-xs font-medium transition-colors"
+                    :class="epicFilter === epic.id ? 'text-foreground' : 'text-foreground/85 hover:text-foreground'"
+                    :style="{
+                        gridColumn: `${epic.start} / ${epic.end + 1}`,
+                        gridRow: row + 1,
+                        background: `color-mix(in oklab, ${epic.color} ${epicFilter === epic.id ? 30 : 16}%, transparent)`,
+                        boxShadow: `inset 3px 0 0 ${epic.color}`,
+                    }"
+                    :aria-pressed="epicFilter === epic.id"
+                    :title="epic.details ?? epic.title"
+                    :data-testid="`roadmap-bar-${epic.id}`"
+                    @click="epicFilter = epicFilter === epic.id ? null : epic.id"
                 >
-                    <button
-                        type="button"
-                        class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-3 text-left text-xs font-medium transition-colors"
-                        :class="epicFilter === epic.id ? 'text-foreground' : 'text-foreground/85 hover:text-foreground'"
-                        :style="{
-                            background: `color-mix(in oklab, ${epic.color} ${epicFilter === epic.id ? 30 : 16}%, transparent)`,
-                            boxShadow: `inset 3px 0 0 ${epic.color}`,
-                        }"
-                        :aria-pressed="epicFilter === epic.id"
-                        :title="epic.details ?? epic.title"
-                        :data-testid="`roadmap-epic-${epic.id}`"
-                        @click="epicFilter = epicFilter === epic.id ? null : epic.id"
-                    >
-                        <span class="truncate">{{ epic.title }}</span>
-                        <span v-if="epic.startsMonth" class="shrink-0 font-normal text-muted-foreground tabular-nums">from {{ monthLabel(epic.startsMonth) }}</span>
-                    </button>
-                    <Button
-                        v-if="canManage"
-                        size="icon-sm"
-                        variant="ghost"
-                        class="ml-1 size-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        :aria-label="`Edit epic ${epic.title}`"
-                        :data-testid="`roadmap-epic-edit-${epic.id}`"
-                        @click="openEpic(epic)"
-                    >
-                        <PhPencilSimple aria-hidden="true" />
-                    </Button>
-                </div>
+                    <span class="truncate">{{ epic.title }}</span>
+                </button>
 
                 <!-- The columns. -->
                 <section

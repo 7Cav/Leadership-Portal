@@ -85,9 +85,17 @@ describe('Roadmap', () => {
         expect(titles('2026-12')).toEqual(['Discord pings', 'Patch code']);
         expect(wrapper.get('[data-testid="roadmap-status-4"]').text()).toBe('Done');
         // The epic runs from the month it starts to its last planned topic: here it starts after its only topic.
-        const bar = wrapper.get('[data-testid="roadmap-epic-9"]');
-        expect(bar.text()).toContain('from JAN27');
-        expect(bar.element.parentElement.style.gridColumn).toBe('4 / 5');
+        const bar = wrapper.get('[data-testid="roadmap-bar-9"]');
+        expect(bar.text()).toBe('Discord');
+        expect(bar.element.style.gridColumn).toBe('4 / 5');
+        expect(wrapper.get('[data-testid="roadmap-epic-9"]').text()).toContain('JAN27');
+    });
+
+    it('leaves an epic with no month and no planned topic off the timeline, in the legend only', () => {
+        mountPage({ epics: [{ id: 5, title: 'S2 addition', details: null, startsMonth: null, issueNumber: null }] });
+
+        expect(wrapper.find('[data-testid="roadmap-bar-5"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="roadmap-epic-5"]').text()).toBe('S2 addition');
     });
 
     it('filters the cards to one epic, and back to all', async () => {
