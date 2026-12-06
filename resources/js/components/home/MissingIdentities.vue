@@ -9,8 +9,8 @@ import WarningBanner from '@/components/WarningBanner.vue';
 // it goes away once the identities are linked. Shared by Home, the roll call and the roster.
 const props = defineProps({
     // `[{ game, count, automatic, troopers: [{ id, name }] }]`, one entry per game; empty when nobody is missing one.
-    // `automatic` is false for a game whose server is not read (attendance marked by hand): the consequence line is left
-    // out for that game, since the capture misses nothing there.
+    // `automatic` is false for a game whose server is not read (attendance marked by hand, such as Battlefield 6): that game
+    // gets no banner at all (06DEC26), since the capture misses nothing there; the warning icon on each row still says it.
     groups: { type: Array, default: () => [] },
     // "of your troopers" on Home; the roll call and roster speak of the page's own list.
     own: { type: Boolean, default: true },
@@ -27,7 +27,9 @@ function explanation(group) {
     return `The game server can't see ${group.count === 1 ? 'this trooper' : 'these troopers'}, so their practice attendance and make-ups won't be recorded automatically.`;
 }
 
-const total = computed(() => props.groups.reduce((sum, group) => sum + group.count, 0));
+// Only the games whose server is read: a missing link there costs attendance, so it is worth a banner.
+const pressing = computed(() => props.groups.filter((group) => group.automatic !== false));
+const total = computed(() => pressing.value.reduce((sum, group) => sum + group.count, 0));
 
 function headline(group) {
     const who = group.count === 1 ? (props.own ? 'of your troopers has' : 'trooper has') : props.own ? 'of your troopers have' : 'troopers have';
@@ -38,8 +40,8 @@ function headline(group) {
 </script>
 
 <template>
-    <WarningBanner v-if="groups.length" data-testid="missing-identities-banner">
-        <div v-for="group in groups" :key="group.game" data-testid="missing-identity-group">
+    <WarningBanner v-if="pressing.length" data-testid="missing-identities-banner">
+        <div v-for="group in pressing" :key="group.game" data-testid="missing-identity-group">
             <p class="font-semibold">{{ headline(group) }}</p>
             <p class="text-muted-foreground">
                 {{ shown(group).map((t) => t.name).join(', ') }}
@@ -54,7 +56,7 @@ function headline(group) {
                     {{ expanded[group.game] ? 'Show fewer' : `Show all ${group.troopers.length}` }}
                 </button>
             </p>
-            <p v-if="group.automatic !== false" class="mt-1" data-testid="missing-identity-consequence">{{ explanation(group) }}</p>
+            <p class="mt-1" data-testid="missing-identity-consequence">{{ explanation(group) }}</p>
         </div>
         <template #action>
             <Button size="sm" variant="outline" class="w-full sm:w-auto" as-child>

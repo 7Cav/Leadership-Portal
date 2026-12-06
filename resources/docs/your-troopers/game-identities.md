@@ -55,6 +55,8 @@ Nothing is linked at all if the ID already belongs to another trooper on one of 
 
 When a trooper you lead has no identity for the game their unit plays, a warning shows at the top of **Home**, of the section's roll call and of the roster, and a warning icon sits beside their name. The game server cannot see them, so their practice attendance and make-ups will not be recorded automatically. Any of the game's ID kinds counts, so a Steam ID or an Epic ID both clear it, except on a game that takes an EOS ID, such as Hell Let Loose: Vietnam. Its servers log every player by their EOS ID, so only an EOS ID clears the warning there, which then asks for one by name. Capture still finds a trooper linked by a Steam, Xbox or PlayStation ID through their game server profile, but link the EOS ID to be sure. Departed troopers, groups such as ELOA or Reservists, and units with no game set are left out. The warning goes away once they are linked here.
 
+On a game whose attendance is marked by hand, such as Battlefield 6, nothing is missed without a link, so there is no warning at the top of the page. Only the icon beside each name stays, as a reminder to link them when you can.
+
 ## Change or remove one
 
 1. Choose **Edit** next to the game, change it, and choose **Save changes**.

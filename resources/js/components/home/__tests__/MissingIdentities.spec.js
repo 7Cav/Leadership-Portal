@@ -44,7 +44,7 @@ describe('MissingIdentities', () => {
         expect(wrapper.text()).toContain('2 of your troopers have no Hell Let Loose: Vietnam EOS ID linked');
     });
 
-    it('leaves the consequence out for a game whose attendance is marked by hand, per game', () => {
+    it('shows no banner for a game whose attendance is marked by hand, only for the games whose server is read', () => {
         const wrapper = mount(MissingIdentities, {
             props: {
                 groups: [
@@ -53,10 +53,18 @@ describe('MissingIdentities', () => {
                 ],
             },
         });
-        const [manual, read] = wrapper.findAll('[data-testid="missing-identity-group"]');
+        const groups = wrapper.findAll('[data-testid="missing-identity-group"]');
 
-        expect(manual.find('[data-testid="missing-identity-consequence"]').exists()).toBe(false);
-        expect(read.find('[data-testid="missing-identity-consequence"]').text()).toContain("The game server can't see this trooper");
-        expect(wrapper.find('[data-testid="missing-identities-link"]').text()).toBe('Link them on Game identities');
+        expect(groups).toHaveLength(1);
+        expect(groups[0].text()).toContain('Hell Let Loose');
+        expect(wrapper.text()).not.toContain('Arma Reforger');
+        expect(groups[0].find('[data-testid="missing-identity-consequence"]').text()).toContain("The game server can't see this trooper");
+        expect(wrapper.find('[data-testid="missing-identities-link"]').text()).toBe('Link it on Game identities');
+    });
+
+    it('shows nothing when every missing game is marked by hand (Battlefield 6)', () => {
+        const wrapper = mount(MissingIdentities, { props: { groups: [{ game: 'Battlefield 6', count: 8, automatic: false, troopers: troopers(8) }] } });
+
+        expect(wrapper.find('[data-testid="missing-identities-banner"]').exists()).toBe(false);
     });
 });

@@ -426,7 +426,7 @@ function clearAll() {
                                         <span class="rank">{{ row.trooper.rank }}</span>
                                         <span class="nm-name truncate font-medium">{{ displayName(row.trooper) }}</span>
                                         <PhLockSimple v-if="row.trooper.kpis?.onLoa" class="text-muted-foreground" aria-label="On LOA" />
-                                        <MissingIdentityIcon :game="row.trooper.missingGame ?? null" />
+                                        <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" />
                                     </span>
                                     <span class="block max-w-[12rem] truncate pl-[2.35rem] text-xs text-muted-foreground">{{ row.trooper.departed ? 'Departed' : row.trooper.billet ?? 'No billet on record' }}</span>
                                 </button>

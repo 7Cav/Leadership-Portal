@@ -183,7 +183,7 @@ const TONE = {
                     <div class="min-w-0 flex-1">
                         <p class="flex min-w-0 items-center gap-1.5 text-sm leading-tight font-semibold">
                             <span class="truncate">{{ name }}</span>
-                            <MissingIdentityIcon :game="trooper.missingGame ?? null" />
+                            <MissingIdentityIcon :game="trooper.missingGame ?? null" :automatic="trooper.missingGameAutomatic !== false" />
                         </p>
                         <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                             <AttendanceStrip v-if="trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />

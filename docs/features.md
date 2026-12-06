@@ -535,7 +535,8 @@ left out. A leader (synced billet, acting lead or Admin; view as shows the targe
 for their scope, naming the troopers by game. The section's roll call and the roster show the same warning at the top
 and an icon on each affected row. Not dismissible; read-only, with a fixed number of queries. Each game in the warning
 says whether its server is read automatically (the same `CaptureSources::isConfigured()` check the capture makes); for
-a game marked by hand the line about the game server is left out for that game, the rest of the warning stays.
+a game marked by hand (such as Battlefield 6) gets no warning at the top at all, since nothing is missed there: only the
+icon on each row stays, and its label says attendance on that game is marked by hand.
 
 Above battalion level: Home leaves out both leader warnings (missing identities, no practice slot) for a leader whose
 commands hold no battalion or unit below one, such as the regiment or Regimental HQ and its staff departments. The

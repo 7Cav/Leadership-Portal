@@ -7,9 +7,13 @@ import { PhWarning } from '@phosphor-icons/vue';
 const props = defineProps({
     // The game's name, or null when nothing is missing.
     game: { type: String, default: null },
+    // Whether that game's server is read; on a game marked by hand the link is only a reference, so the label says so.
+    automatic: { type: Boolean, default: true },
 });
 
-const label = computed(() => `No ${props.game} identity linked, so the game server can't see them`);
+const label = computed(() =>
+    props.automatic ? `No ${props.game} identity linked, so the game server can't see them` : `No ${props.game} identity linked yet. Attendance on ${props.game} is marked by hand, so nothing is missed`,
+);
 </script>
 
 <template>
