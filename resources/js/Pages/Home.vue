@@ -16,6 +16,7 @@ import NeedsAttention from '@/components/home/NeedsAttention.vue';
 import MissingIdentities from '@/components/home/MissingIdentities.vue';
 import Guidon from '@/components/Guidon.vue';
 import MissingPracticeSlots from '@/components/MissingPracticeSlots.vue';
+import WeekEvents from '@/components/rollcall/WeekEvents.vue';
 
 // The weekly-cycle home (Story 1.15, mockups/v2/shell-f.html) and the leader's dashboard (Stories
 // 5.9 to 5.11). The week bar's calendar comes from HomeController via WeekOf (AD-11); the step
@@ -43,6 +44,9 @@ const props = defineProps({
     missingIdentities: { type: Array, default: () => [] },
     // Sections under the viewer's lead that play a game and have troopers but no practice slot, `[{ id, designation }]`.
     sectionsWithoutSlot: { type: Array, default: () => [] },
+    // This week's events on the 7Cav calendar, `[{ state, game, items, readAt, lastReadFailed }]`, one per game the units in
+    // scope play (`Rollcall\WeekEvents::forUnits()`); empty when none plays a game.
+    events: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -197,6 +201,11 @@ const countdown = computed(() => {
 
             <StepLanes :steps="steps" />
         </Card>
+
+        <!-- The week's calendar events for each game the units here play (moved from the roll call, 06DEC26). -->
+        <div v-if="events.length" class="grid gap-3 md:grid-cols-2" data-testid="home-week-events">
+            <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" />
+        </div>
 
         <!-- A platoon or company HQ staff member's own staff report, until they send it. -->
         <div

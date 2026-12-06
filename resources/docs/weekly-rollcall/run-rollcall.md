@@ -67,10 +67,10 @@ The card at the top of the roll call shows when practice starts this week and th
 
 ## Events this week
 
-Under the training card, **Events this week** lists the events on the 7Cav calendar for your section's game that start this week, with the start in Zulu and the name. A weekly event shows once for each time it falls in the week.
+The events on the 7Cav calendar for your section's game that start this week are listed on [Home](/docs/basics/home), with the start in Zulu and the name. A weekly event shows once for each time it falls in the week.
 
 1. Your template prints them where it has `{{events}}`. See [Roll call templates](/docs/admin/rollcall-templates).
-2. If your section plays no game, none are listed and the card says so. An Admin sets a unit's game on Org structure, and which events belong to a game on Games.
+2. If your section plays no game, none are listed. An Admin sets a unit's game on Org structure, and which events belong to a game on Games.
 3. Once your section's report is sent, the post keeps the events it had, even if the calendar changes.
 
 The events are only listed. Nothing here marks anyone as having been at one.

@@ -10,6 +10,7 @@ use App\Models\Unit;
 use App\Repositories\CalendarEventRepository;
 use App\Repositories\GameRepository;
 use App\Repositories\SyncRunRepository;
+use App\Repositories\UnitGame;
 use App\Repositories\UnitRepository;
 use Carbon\CarbonImmutable;
 
@@ -59,6 +60,40 @@ final class WeekEvents
             return ['state' => self::NO_GAME, 'game' => null, 'items' => [], 'readAt' => null, 'lastReadFailed' => false];
         }
 
+        return $this->forGame($game, $weekStart);
+    }
+
+    /**
+     * {@see forSection()} once for each game the line units among `$unitIds` play (their own or the nearest unit's above),
+     * by game name: Home lists the week's events there (06DEC26), the roll call no longer does. Retired games are left
+     * out, and so is everything when no unit plays a game.
+     *
+     * @param  iterable<int>  $unitIds
+     * @return list<array{state: string, game: ?string, items: list<array{name: string, start: string, url: ?string}>, readAt: ?string, lastReadFailed: bool}>
+     */
+    public function forUnits(iterable $unitIds, CarbonImmutable $weekStart): array
+    {
+        $tree = $this->units->tree();
+        $played = UnitGame::resolve($tree);
+        $line = $tree->filter(fn (Unit $unit) => $unit->isLine())->keyBy('id');
+
+        return collect($unitIds)
+            ->filter(fn ($id) => $line->has((int) $id) && isset($played[(int) $id]))
+            ->map(fn ($id) => $played[(int) $id]->gameId)
+            ->unique()
+            ->map(fn (int $gameId) => $this->games->find($gameId))
+            ->filter(fn (?Game $game) => $game !== null && ! $game->isRetired())
+            ->sortBy(fn (Game $game) => mb_strtolower($game->name))
+            ->map(fn (Game $game) => $this->forGame($game, $weekStart))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array{state: string, game: ?string, items: list<array{name: string, start: string, url: ?string}>, readAt: ?string, lastReadFailed: bool}
+     */
+    private function forGame(Game $game, CarbonImmutable $weekStart): array
+    {
         $read = $this->syncRuns->latestSuccessful(SyncRun::SOURCE_CALENDAR);
 
         if ($read === null) {

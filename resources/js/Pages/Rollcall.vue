@@ -52,7 +52,6 @@ import ForumPost from '@/components/rollcall/ForumPost.vue';
 import TemplatePick from '@/components/rollcall/TemplatePick.vue';
 import PracticeSlot from '@/components/rollcall/PracticeSlot.vue';
 import TrainingCard from '@/components/rollcall/TrainingCard.vue';
-import WeekEvents from '@/components/rollcall/WeekEvents.vue';
 import RollcallClose from '@/components/rollcall/RollcallClose.vue';
 import RollcallCreate from '@/components/rollcall/RollcallCreate.vue';
 import WarningBanner from '@/components/WarningBanner.vue';
@@ -1395,7 +1394,6 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             @change-date="slotEditor?.startEditing()"
         />
 
-        <WeekEvents v-if="events" class="mt-3" :events="events" />
 
         <div
             v-if="autosave?.state.value === 'error'"

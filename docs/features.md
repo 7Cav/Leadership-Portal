@@ -202,7 +202,7 @@ Every change saves in the background as you click, and is written to the audit l
 
 On the same page:
 
-- Events this week: the events on the 7Cav calendar (7cav.us/events) that start in the Cav week and whose title carries
+- Events this week (listed on Home since 06DEC26, one box per game the units in scope play; the roll call no longer shows the box, but its post still prints them): the events on the 7Cav calendar (7cav.us/events) that start in the Cav week and whose title carries
   a calendar tag of the section's game (its own or the nearest unit's above it), earliest first, each with its start in
   Zulu (`Sat 21NOV26 1900Z`) and its name, linked to the forum. A weekly event shows once for each time it falls in the
   week. A section with no game lists none and says so; a week with none says so; a calendar the portal has never read
