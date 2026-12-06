@@ -576,6 +576,29 @@ existing Steam links" (or Epic) with how many troopers it would link: one click 
 already on another game, audited, and it never runs on its own. It only adds rows, never changes one: a trooper already linked on that game, one with two
 different IDs of that account elsewhere, or one whose ID another trooper holds there, is left out.
 
+### Unit patches
+
+Each unit can have a patch (#757), kept by the portal and shown from one public address, `/patches/{unit}.png`: the
+unit's own patch, or the nearest one above it, and 404 when there is none. `{{patch}}` in a roll call template prints it
+as an image, and the wiki and the forum can show the same address.
+
+- Who may change one: whoever commands the unit (its command team, the command above it, and Admins), on the roster's
+  Admin tab. Never in a view-as preview. Saved as `unit.patch_saved`, removed as `unit.patch_removed`.
+- What is taken: a still PNG, JPEG or WebP, up to 2 MB and 2000 pixels on a side (4 million pixels in all). The type is
+  read from the file's bytes, never its name or the type the browser sent. SVG, GIF, animated PNG and WebP, and anything
+  else are refused, and a file whose header declares more pixels than that is refused before it is decoded.
+- What is kept: never the file itself. The pixels are decoded and drawn onto a new canvas 100 pixels high (no wider
+  than 300), and that canvas is saved as a new PNG, so metadata and anything hidden in the file are gone. It is stored on
+  a private disk under a random name and only ever served through the patch route, as `image/png` with `nosniff` and a
+  policy that runs nothing, with no cookie, cached for an hour.
+- Uploads are limited to 10 a minute per person.
+- The wiki import (`php artisan portal:import-wiki-patches {admin} [--dry-run] [--replace]`, Admins, once) reads each
+  company's page on wiki.7cav.us (`Charlie_Company_C/2-7`) and ties an order-of-battle row to each unit by an image named
+  after its designation (`1-1-C-2-7_1026.png`), else by its nickname. It fetches only wiki.7cav.us `/images/` files,
+  follows no redirect, gives up after 15 seconds and reads at most 2 MB an answer. Each image goes through the same
+  checks and redraw as an upload, audited as `unit.patch_imported` with the Admin as actor. A unit that already has a
+  patch keeps it unless `--replace`.
+
 ### ICS
 
 The ICS page (Leadership, ICS) helps a section send its welcome message to each new trooper and keeps track of who has

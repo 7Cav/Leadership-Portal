@@ -528,15 +528,13 @@ describe('Settings/Templates', () => {
             }
         });
 
-        it('lists {{patch}} greyed out as Coming soon, with nothing to insert or copy', () => {
+        it('lists {{patch}} as a working code, to insert or copy like any other', () => {
             const entry = page().get('[data-testid="legend-entry-patch"]');
 
-            expect(entry.classes()).toContain('opacity-55');
+            expect(entry.classes()).not.toContain('opacity-55');
             expect(entry.get('[data-testid="legend-code"]').text()).toBe('{{patch}}');
-            expect(entry.get('[data-testid="legend-soon"]').text()).toBe('(Coming soon)');
-            expect(entry.find('[data-testid="legend-insert-patch"]').exists()).toBe(false);
-            expect(entry.find('[data-testid="legend-copy-patch"]').exists()).toBe(false);
-            expect(entry.find('[data-testid="legend-example"]').exists()).toBe(false);
+            expect(entry.find('[data-testid="legend-soon"]').exists()).toBe(false);
+            expect(entry.find('[data-testid="legend-copy-patch"]').exists()).toBe(true);
         });
 
         it('heads each group with its name and where its codes go', () => {

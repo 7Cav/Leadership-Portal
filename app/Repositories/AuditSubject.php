@@ -42,6 +42,7 @@ use App\Models\UnitActingLead;
 use App\Models\UnitBilletMapping;
 use App\Models\UnitGuidon;
 use App\Models\UnitOversight;
+use App\Models\UnitPatch;
 use App\Models\UnitTemplateChoice;
 use App\Models\User;
 use App\Models\WeeklyReport;
@@ -74,6 +75,7 @@ final class AuditSubject
         UnitAccountabilitySetting::class => ['unit'],
         CounselingRecord::class => ['trooper'],
         UnitGuidon::class => ['unit'],
+        UnitPatch::class => ['unit'],
         IcsTemplate::class => ['unit'],
         IcsRecord::class => ['trooper', 'unit'],
         Template::class => ['company', 'section'],
@@ -107,6 +109,7 @@ final class AuditSubject
         RoadmapItem::class => ['title' => 'Title', 'month' => 'Month', 'status' => 'Status', 'epic_id' => 'Epic', 'issue_number' => 'Issue'],
         RoadmapEpic::class => ['title' => 'Title', 'starts_month' => 'Starts', 'issue_number' => 'Issue'],
         UnitGuidon::class => ['format' => 'Format', 'primary_color' => 'Primary color', 'secondary_color' => 'Secondary color', 'top_left_text' => 'Top text', 'bottom_right_text' => 'Bottom text', 'large_text' => 'Large text'],
+        UnitPatch::class => ['width' => 'Width', 'height' => 'Height', 'source' => 'Source', 'source_url' => 'From'],
         Template::class => ['name' => 'Name', 'enabled' => 'Switched on'],
         TrainingPlan::class => ['status' => 'Status'],
         ReportEditRequest::class => ['status' => 'Edit request'],
@@ -207,6 +210,7 @@ final class AuditSubject
             $target instanceof RoadmapItem => 'Roadmap topic "'.Str::limit((string) $target->title, 60).'"',
             $target instanceof RoadmapEpic => 'Roadmap epic "'.Str::limit((string) $target->title, 60).'"',
             $target instanceof UnitGuidon => 'Guidon of '.$unit($rel($target, 'unit')),
+            $target instanceof UnitPatch => 'Patch of '.$unit($rel($target, 'unit')),
             $target instanceof IcsTemplate => 'ICS message of '.$unit($rel($target, 'unit')),
             $target instanceof IcsRecord => 'ICS for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
             $target instanceof TemplateVersion => self::template($rel($target, 'template'), $unit).', version '.$target->version,

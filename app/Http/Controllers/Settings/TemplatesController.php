@@ -28,6 +28,7 @@ use App\Rollcall\ChainOfCommand;
 use App\Rollcall\ResultImageUrls;
 use App\Rollcall\RollcallRoster;
 use App\Rollcall\SectionFireteams;
+use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateSyntax;
 use App\Rollcall\WeekEvents;
 use App\Support\Time\WeekOf;
@@ -202,7 +203,8 @@ class TemplatesController extends Controller
         return response()->json([
             'section' => $this->roster->section($section, $sections),
             'week' => [...$this->roster->week($week, $week), 'beforeFloor' => WeekOf::isBeforeFloor($week)],
-            'resultImages' => ResultImageUrls::for($section, $week),
+            // With the section's patch (#757), which the post prints as `{{patch}}`: empty when no unit up the chain has one.
+            'resultImages' => [...ResultImageUrls::for($section, $week), 'patch' => app(SectionPatch::class)->url($section) ?? ''],
             'chainOfCommand' => $chainOfCommand->lines($section),
             // The week's calendar events for the section's game (#751), which the post prints as `{{events}}`.
             'events' => $weekEvents->forSection($section, $week)['items'],

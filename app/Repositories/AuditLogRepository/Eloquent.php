@@ -32,6 +32,7 @@ use App\Models\UnitAccountabilitySetting;
 use App\Models\UnitActingLead;
 use App\Models\UnitGuidon;
 use App\Models\UnitOversight;
+use App\Models\UnitPatch;
 use App\Models\UnitTemplateChoice;
 use App\Models\User;
 use App\Models\WeeklyReport;
@@ -76,6 +77,7 @@ class Eloquent implements AuditLogRepository
         'PlatoonTrainingTopic' => [PlatoonTrainingTopic::class, ['unit']],
         'TrainingPlan' => [TrainingPlan::class, ['unit']],
         'UnitGuidon' => [UnitGuidon::class, ['unit']],
+        'UnitPatch' => [UnitPatch::class, ['unit']],
         'IcsTemplate' => [IcsTemplate::class, ['unit']],
         'IcsRecord' => [IcsRecord::class, ['trooper', 'unit']],
         // A user is linked through their trooper, matched on `cav_id` (see {@see withTroopers()}).
@@ -342,6 +344,7 @@ class Eloquent implements AuditLogRepository
             ->orWhere($about('PlatoonTrainingTopic', PlatoonTrainingTopic::query()->whereIn('unit_id', $units())))
             ->orWhere($about('TrainingPlan', TrainingPlan::query()->whereIn('unit_id', $units())))
             ->orWhere($about('UnitGuidon', UnitGuidon::query()->whereIn('unit_id', $units())))
+            ->orWhere($about('UnitPatch', UnitPatch::query()->whereIn('unit_id', $units())))
             ->orWhere($about('IcsTemplate', IcsTemplate::query()->whereIn('unit_id', $units())))
             ->orWhere($about('IcsRecord', IcsRecord::query()->whereIn('unit_id', $units())))
             // A user (a view-as target, a changed Admin flag) is about the unit their trooper is placed in.

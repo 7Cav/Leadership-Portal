@@ -215,6 +215,13 @@ class AppServiceProvider extends ServiceProvider
         // and each reader's browser fetch them, so the bucket is generous; every response also carries an ETag.
         RateLimiter::for('rollcall-images', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
 
+        // The public unit patches (#757): a page of forum posts or a wiki table shows many at once, cached for an hour.
+        RateLimiter::for('unit-patches', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+
+        // Patch uploads (#757): each one is decoded and redrawn, so far fewer than other writes.
+        RateLimiter::for('patch-uploads', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         RateLimiter::for('practice-capture', fn (Request $request) => Limit::perMinute(10)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip()))
             // The screen posts in the background and reads `message`; the framework's 429 would be

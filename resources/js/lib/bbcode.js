@@ -17,7 +17,7 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'rc_image', 'sp_image'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'rc_image', 'sp_image', 'patch'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
 export const TOP_FLAGS = ['fireteams_shown'];
 /**
@@ -68,6 +68,7 @@ const MEANINGS = {
     signed: ['How many signed the roll call as will attend', '6'],
     attended: ['How many attended practice or completed a make-up', '5'],
     rc_image: ["The address of the live Signed RC image: every trooper's roll call mark, drawn from the marks as they are when the forum fetches it (it may reuse an image for about a minute), so the post stays current without being pasted again", '[img]{{rc_image}}[/img]'],
+    patch: ["The section's unit patch as an image 100 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
     sp_image: ["The address of the live Attended SP image: every trooper's practice mark, drawn from the marks as they are when the forum fetches it", '[img]{{sp_image}}[/img]'],
     troopers: ['Repeats what is inside once for each trooper. {{^troopers}}...{{/troopers}} shows when the section is empty', '{{#troopers}}{{n}}. {{display_name}}{{/troopers}}'],
     n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank", '1'],
@@ -126,6 +127,7 @@ const LABELS = {
     signed: 'Signed count',
     attended: 'Attended count',
     rc_image: 'Signed RC image',
+    patch: 'Unit patch',
     sp_image: 'Attended SP image',
     fireteams_shown: 'Fireteams shown',
     troopers: 'Each trooper',
@@ -177,11 +179,6 @@ export function codeLabel(name) {
  *
  * @returns {{key: string, title: string, where: string, entries: {name: string, label: string, code: string, open: string, close: string, meaning: string, example: string}[]}[]}
  */
-// What each Coming soon code will print.
-const COMING_SOON = {
-    patch: "The section's unit patch as an image 100 pixels high: its own, or the nearest unit above it that has one",
-};
-
 export function templateLegend() {
     const group = (key, title, where, names, codeOf) => ({
         key,
@@ -193,13 +190,8 @@ export function templateLegend() {
     const tag = (name) => single(`{{${name}}}`);
     const block = (name) => ({ code: `{{#${name}}}...{{/${name}}}`, open: `{{#${name}}}`, close: `{{/${name}}}` });
 
-    // Codes announced but not built yet: listed greyed out, marked Coming soon, and never inserted. The template check
-    // does not know them, so one typed by hand is refused like any unknown code.
-    const values = group('values', 'Values', 'Anywhere in the template', TOP_STRINGS, tag);
-    values.entries.push({ name: 'patch', ...tag('patch'), label: 'Unit patch', meaning: COMING_SOON.patch, example: '', soon: true });
-
     return [
-        values,
+        group('values', 'Values', 'Anywhere in the template', TOP_STRINGS, tag),
         group('topFlags', 'Yes/no flags for the post', 'Anywhere in the template', TOP_FLAGS, block),
         group('lists', 'Lists', '', LISTS, block),
         group('rowValues', 'Trooper values', 'Inside {{#troopers}}', ROW_STRINGS, tag),
@@ -296,6 +288,8 @@ export function sampleContext() {
         // The live result images are drawn for a real section; the sample only shows where the address would go.
         rc_image: 'https://example.com/rollcall-images/sample/rc.png',
         sp_image: 'https://example.com/rollcall-images/sample/sp.png',
+        // A real section's patch is the portal's; the sample shows a stand-in, so the preview shows where it goes.
+        patch: 'https://example.com/patches/sample.png',
         fireteams_shown: troopers.some((trooper) => trooper.is_ftl),
         troopers,
     };
@@ -438,6 +432,14 @@ export function nameLink(name, url, filter) {
     return text && typeof url === 'string' && LINK.test(url) ? `[url=${url}]${text}[/url]` : text;
 }
 
+/**
+ * `{{patch}}`: the section's patch as `[img]address[/img]`, or nothing when it has none. The address is the server's
+ * (`SectionPatch`), checked to be one the post may carry; a filter does not apply to it.
+ */
+export function patchImage(url) {
+    return typeof url === 'string' && LINK.test(url) ? `[img]${url}[/img]` : '';
+}
+
 // A milpac link the post may carry: an https address with nothing in it that could end the [url=...] option or the line.
 const LINK = /^https:\/\/[^\s[\]"]+$/;
 
@@ -473,6 +475,7 @@ function renderNodes(nodes, scopes) {
             const value = find(node.name);
             if (node.name === 'events') out += eventsText(value, node.filter);
             else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
+            else if (node.name === 'patch') out += patchImage(value);
             else if (node.name === 'week' && node.filter !== undefined) out += String(value ?? '').split(WEEK_JOIN).map((date) => print(date, node.filter)).join(WEEK_JOIN);
             else out += print(value, node.filter);
         } else if (LISTS.includes(node.name)) {

@@ -49,6 +49,7 @@ use App\Repositories\UnitActingLeadRepository;
 use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitLeadRepository;
+use App\Repositories\UnitPatchRepository;
 use App\Repositories\UnitRepository;
 use App\Rollcall\MissingGameIdentities;
 use App\Support\Time\WeekOf;
@@ -95,6 +96,7 @@ class RosterController extends Controller
         private readonly Headcount $headcount,
         private readonly BilletTags $billetTags,
         private readonly UnitGuidonRepository $guidons,
+        private readonly UnitPatchRepository $patches,
         private readonly StaffPracticeAccess $staffAccess,
         private readonly StaffPracticeHistory $staffHistory,
         private readonly UpcomingLeave $upcomingLeave,
@@ -168,6 +170,8 @@ class RosterController extends Controller
             'presenceMinimum' => $selected ? $this->presenceMinimum->props($user, $selected) : null,
             // What counts for the unit's HQ staff report, or for a section's makeups: the Admin tab, for those who may change it.
             'accountability' => $editsAccountability ? $accountability : null,
+            // The unit's patch (#757) for the Admin tab, to whoever may change it: what it shows now and where from.
+            'patch' => $syncsUnit ? $this->patchProps($selected) : null,
             // On a company's or platoon's Admin tab, the platoons and sections under it the viewer may change, the same way,
             // less the empty ones the order of battle leaves out (#442).
             'accountabilityUnits' => $editsAccountability ? $this->shownOnly($this->accountability->children($user, $selected), $shown) : ['platoons' => [], 'sections' => []],
@@ -193,8 +197,10 @@ class RosterController extends Controller
                 'syncUnit' => $syncsUnit,
                 // Make and save this unit's guidon (#446).
                 'editGuidon' => $editsGuidon,
+                // Upload or remove this unit's patch (#757): whoever commands it, any unit, never in a preview.
+                'editPatch' => $syncsUnit,
                 // The Admin tab: shown when the viewer may change something on it.
-                'admin' => $editsAccountability || $editsGuidon,
+                'admin' => $editsAccountability || $editsGuidon || $syncsUnit,
             ],
             'links' => [
                 // The link out to 7cav.us is not here: each trooper the Sheet loads carries its own `milpacUrl`.
@@ -802,6 +808,30 @@ class RosterController extends Controller
     /**
      * @return array{primary: string, secondary: string, topLeft: string, bottomRight: string}|null
      */
+    /**
+     * The patch the unit shows (#757), its own or the nearest one above it, for its roster's Admin tab.
+     *
+     * @return array{address: string, current: array{url: string, own: bool, from: string, source: string, updatedAt: ?string, updatedBy: ?string}|null}
+     */
+    private function patchProps(Unit $unit): array
+    {
+        $patch = $this->patches->nearest($this->units->chainOf($unit));
+
+        return [
+            // The address the forum and the wiki use, the same whether the patch is the unit's own or inherited.
+            'address' => route('unit.patch', ['unit' => $unit->id]),
+            'current' => $patch === null ? null : [
+                // The hash makes the Admin tab show a new patch at once, past the hour a cache may keep the old one.
+                'url' => route('unit.patch', ['unit' => $unit->id]).'?v='.substr($patch->sha256, 0, 12),
+                'own' => $patch->unit_id === $unit->id,
+                'from' => $patch->unit?->callsign ?? $patch->unit?->name ?? '',
+                'source' => $patch->source,
+                'updatedAt' => $patch->updated_at?->toIso8601String(),
+                'updatedBy' => $patch->updatedBy?->username,
+            ],
+        ];
+    }
+
     private function guidonOf(Unit $u): ?array
     {
         $this->guidonsByUnit ??= $this->guidons->all();

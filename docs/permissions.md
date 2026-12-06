@@ -307,6 +307,7 @@ an add". Admins delete any empty unit as before. Act as may undo what the person
 | Save a unit's guidon (companies, battalions and the regiment only) | Any | Own | No | Own | Own | No | If acting lead of the unit or above | No | No | No | No |
 | Set what counts for accountability on a company, platoon or section (roster Admin tab) | Any | Any | No | HQ staff of its battalion | No | No | No | No | No | No | No |
 | Set a battalion's practice presence minimum (roster page) (14) | Any battalion | HQ staff | HQ staff | HQ staff | No | No | No | No | HQ staff | No | No |
+| Upload or remove a unit's patch (roster Admin tab) | Any | Own | Own | Own | Own | Own | If acting lead of the unit or above | Own | No | No | No |
 | Save or remove a unit's ICS message; mark a trooper sent the ICS | Any | Own | Own | Own | Own | Own | Own | Own | No | No | No |
 | View as a unit | Any | Own | Own | Own | Own | Own | Own | Own | No | Granted units | Switch target |
 | View as a person | Yes | No | No | No | No | No | No | No | No | No | Switch target |

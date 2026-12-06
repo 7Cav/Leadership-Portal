@@ -75,13 +75,20 @@ describe('the legend of template codes', () => {
         }
     });
 
-    it('lists {{patch}} as Coming soon at the end of the values: described, never offered as a working code', () => {
+    it('lists {{patch}} as a working value, described, with nothing marked Coming soon', () => {
         const values = templateLegend().find((group) => group.key === 'values').entries;
+        const patch = values.find((entry) => entry.name === 'patch');
 
-        expect(values.at(-1)).toMatchObject({ name: 'patch', code: '{{patch}}', label: 'Unit patch', soon: true, example: '' });
-        expect(values.at(-1).meaning).toMatch(/100 pixels high.*nearest unit above/);
-        expect(values.filter((entry) => entry.soon).map((entry) => entry.name)).toEqual(['patch']);
-        expect(parse('{{patch}}').ok).toBe(false);
+        expect(patch).toMatchObject({ code: '{{patch}}', label: 'Unit patch' });
+        expect(patch.meaning).toMatch(/100 pixels high.*nearest unit above/);
+        expect(values.filter((entry) => entry.soon)).toEqual([]);
+        expect(parse('{{patch}}').ok).toBe(true);
+    });
+
+    it('prints {{patch}} as an image of the server\'s address, and nothing without one', () => {
+        expect(render('{{patch}}', context({ patch: 'https://portal.example/patches/12.png' }))).toEqual({ ok: true, text: '[img]https://portal.example/patches/12.png[/img]' });
+        expect(render('A{{patch}}B', context({ patch: '' }))).toEqual({ ok: true, text: 'AB' });
+        expect(render('{{patch}}', context({ patch: 'https://x/a.png[/img][url=evil]' }))).toEqual({ ok: true, text: '' });
     });
 
     it('writes each code as a template would, and every example that is a template parses', () => {

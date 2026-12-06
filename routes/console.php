@@ -11,6 +11,7 @@ use App\Commands\Demo\PurgeDemoHistory;
 use App\Commands\Demo\PurgeDemoHistoryHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
+use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Jobs\ReadRollcallRepliesJob;
@@ -397,3 +398,28 @@ Artisan::command('portal:tutorial-prune {--days=2 : Remove copies unused for thi
     return 0;
 })->purpose('Remove tutorial practice copies nobody used for a while');
 Schedule::command('portal:tutorial-prune')->dailyAt('04:10');
+
+// The one-time import of the unit patches the wiki already shows (#757). Run by an Admin, named by their portal username,
+// who is the actor of each `unit.patch_imported` entry. Reads each company's wiki page and its images from
+// wiki.7cav.us only, and saves each image through the same checks as an upload. `--dry-run` lists what would be
+// imported and saves nothing; a unit that already has a patch keeps it unless `--replace`.
+Artisan::command('portal:import-wiki-patches {admin : The portal username of the Admin running it} {--dry-run : List what would be imported, and save nothing} {--replace : Replace patches units already have}', function (ImportWikiPatchesHandler $import) {
+    $admin = User::query()->where('username', $this->argument('admin'))->first();
+    if ($admin === null) {
+        $this->error('No portal user has that username.');
+
+        return 1;
+    }
+
+    $result = $import->handle($admin, (bool) $this->option('replace'), (bool) $this->option('dry-run'));
+
+    $this->info(sprintf('%s %d, kept %d, unmatched %d, failed %d.', $this->option('dry-run') ? 'Would import' : 'Imported', count($result->imported), count($result->kept), count($result->unmatched), count($result->failed)));
+    foreach ($result->unmatched as $designation) {
+        $this->line("  No row found for {$designation}");
+    }
+    foreach ($result->failed as $designation => $why) {
+        $this->line("  {$designation}: {$why}");
+    }
+
+    return 0;
+})->purpose('Import the unit patches the wiki order of battle shows (Admins, once)');

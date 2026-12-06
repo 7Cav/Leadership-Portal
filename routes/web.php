@@ -49,6 +49,7 @@ use App\Http\Controllers\TrooperDetailController;
 use App\Http\Controllers\TrooperSearchController;
 use App\Http\Controllers\TutorialController;
 use App\Http\Controllers\UnitGuidonController;
+use App\Http\Controllers\UnitPatchController;
 use App\Http\Controllers\UnitRosterSyncController;
 use App\Http\Controllers\ViewAsController;
 use App\Http\Middleware\ActAsUser;
@@ -100,6 +101,25 @@ Route::get('/rollcall-images/{token}/{week}/{kind}.png', [RollcallResultImageCon
         PreventCachingAuthenticatedResponses::class,
     ])
     ->name('rollcall.image');
+
+// A unit's patch (#757), its own or the nearest one above it, which `{{patch}}`, the forum and the wiki show. Public and
+// outside the session middleware like the result images: only the portal's own PNG of a patch is ever served.
+Route::get('/patches/{unit}.png', [UnitPatchController::class, 'show'])
+    ->middleware('throttle:unit-patches')
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        ActAsUser::class,
+        HandleInertiaRequests::class,
+        BlockedWhilePreviewing::class,
+        ReadOnlyWhileViewingAs::class,
+        RecordPageVisit::class,
+        PreventCachingAuthenticatedResponses::class,
+    ])
+    ->name('unit.patch');
 
 // 7Cav SSO (Story 1.4). `login` is the name Laravel's auth middleware redirects to.
 // Login screen + starting the handshake are guest-only; the callback stays public so
@@ -463,6 +483,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // command, the command above it, or an Admin) is checked in the Command's handler (ScopeResolver::commandsUnit).
     // Each save writes an audit row, so it shares the audited-writes throttle.
     Route::put('/units/{unit}/guidon', [UnitGuidonController::class, 'update'])->middleware('throttle:audited-writes')->name('units.guidon.update');
+    // A unit's patch (#757): uploaded or removed on the roster's Admin tab by whoever commands the unit, rechecked in the
+    // handlers. Uploads have their own, tighter limit.
+    Route::post('/units/{unit}/patch', [UnitPatchController::class, 'update'])->middleware(['throttle:patch-uploads', 'throttle:audited-writes'])->name('units.patch.update');
+    Route::delete('/units/{unit}/patch', [UnitPatchController::class, 'destroy'])->middleware('throttle:audited-writes')->name('units.patch.destroy');
 
     // The ICS page (B/2-7 feedback): who in a section was sent the ICS, the message to send, and marking each trooper
     // sent. Scope is checked in the controller (read) and in each Command's handler (write); every write is audited.

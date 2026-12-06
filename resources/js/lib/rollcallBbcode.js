@@ -119,6 +119,8 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         // The live Signed RC and Attended SP images (#641), drawn by the server from the marks as they are when the forum fetches them.
         rc_image: resultImages.rc ?? '',
         sp_image: resultImages.sp ?? '',
+        // The section's patch (#757), its own or the nearest above it, which `{{patch}}` prints as an image.
+        patch: resultImages.patch ?? '',
         fireteams_shown: names.size > 0,
         troopers: rows,
     };

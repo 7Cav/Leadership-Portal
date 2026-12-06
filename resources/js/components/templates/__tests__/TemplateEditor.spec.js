@@ -245,12 +245,13 @@ describe('the code picker', () => {
         expect(picker.querySelector('[data-testid="code-pick-unit"]')).not.toBeNull();
     });
 
-    it('shows {{patch}} greyed out as Coming soon, and cannot insert it', async () => {
+    it('offers {{patch}} like any other value', async () => {
         const picker = await openPicker('ab', 1);
         const patch = picker.querySelector('[data-testid="code-pick-patch"]');
 
-        expect(patch.disabled).toBe(true);
-        expect(patch.textContent).toContain('Unit patch (Coming soon)');
+        expect(patch.disabled).toBe(false);
+        expect(patch.textContent).toContain('Unit patch');
+        expect(patch.textContent).not.toContain('Coming soon');
     });
 
     it('offers a trooper\'s codes inside the loop, and not the loop again', async () => {

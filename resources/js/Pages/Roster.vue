@@ -49,6 +49,7 @@ import StrengthView from "@/components/roster/StrengthView.vue";
 import GuidonGenerator from "@/components/roster/GuidonGenerator.vue";
 import PracticeGuestsPanel from "@/components/roster/PracticeGuestsPanel.vue";
 import AccountabilityPanel from "@/components/roster/AccountabilityPanel.vue";
+import PatchPanel from "@/components/roster/PatchPanel.vue";
 import PresenceMinimumPanel from "@/components/roster/PresenceMinimumPanel.vue";
 import TrooperSheet from "@/components/roster/TrooperSheet.vue";
 import { useNow } from "@/composables/useNow";
@@ -88,6 +89,8 @@ const props = defineProps({
     presenceMinimum: { type: Object, default: null },
     // What counts for the unit's HQ staff report or a section's makeups (`AccountabilityRules::props()`), null above a battalion.
     accountability: { type: Object, default: null },
+    // The unit's patch for the Admin tab (#757), for whoever may change it: `{ address, current }`.
+    patch: { type: Object, default: null },
     // On a company's or platoon's Admin tab, `{ platoons, sections }` under it the viewer may change, each like `accountability`.
     accountabilityUnits: { type: Object, default: () => ({ platoons: [], sections: [] }) },
     // The Strength tab (`StrengthTrends`): `{ range, weeks, change, children }`, sent only while that tab is open.
@@ -608,6 +611,7 @@ function syncNow() {
                         <PhFlag />Edit guidon
                     </Button>
                 </div>
+                <PatchPanel v-if="can.editPatch && patch" :patch="patch" :unit-id="unit.id" />
                 <AccountabilityPanel
                     v-if="accountability"
                     :accountability="accountability"
