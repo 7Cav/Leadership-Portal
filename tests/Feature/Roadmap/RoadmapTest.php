@@ -51,12 +51,12 @@ function roadmapColumn(?string $month): array
         ->orderBy('position')->pluck('title')->all();
 }
 
-it('seeds a starting board once, from the open issues, the test feedback and last month', function () {
+it('seeds a starting board once, as big features: planned work, the test feedback and last month', function () {
     $seed = require database_path('migrations/2026_12_06_100100_seed_roadmap.php');
     $seed->up();
 
-    expect(RoadmapEpic::query()->where('title', 'C/ACD test feedback')->value('starts_month'))->toBe('2026-12')
-        ->and(RoadmapItem::query()->where('issue_number', 788)->first())->month->toBeNull()->status->toBe(RoadmapStatus::Planned)
+    expect(RoadmapEpic::query()->where('title', 'Leader feedback from the C/ACD test')->value('starts_month'))->toBe('2026-12')
+        ->and(RoadmapItem::query()->where('issue_number', 178)->first())->month->toBeNull()->status->toBe(RoadmapStatus::Planned)
         ->and(RoadmapItem::query()->where('month', '2026-12')->where('status', RoadmapStatus::InProgress->value)->count())->toBeGreaterThan(0)
         ->and(RoadmapItem::query()->whereNull('month')->orderBy('position')->pluck('position')->all())->toBe(range(0, RoadmapItem::query()->whereNull('month')->count() - 1));
 

@@ -6,9 +6,10 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     /**
-     * The roadmap's starting board, so it opens with what is already known: the open GitHub issues (in Topics, planned
-     * but not given a month), the fixes from the C/ACD test feedback (in progress this month) and what shipped last
-     * month. Written once; from here on the Admins keep it on the page. Skipped when the board already has anything.
+     * The roadmap's starting board, so it opens with what is already known, as big features rather than single issues:
+     * the work planned but not given a month (in Topics), the C/ACD test feedback (in progress this month) and what
+     * shipped last month. Written once; from here on the Admins keep it on the page. Skipped when the board already has
+     * anything.
      */
     public function up(): void
     {
@@ -19,16 +20,16 @@ return new class extends Migration
         $now = now();
         $epics = [];
         foreach ([
-            'access' => ['Epic 2: Access and foundation', null, null],
-            'rollcall' => ['Epic 4: Weekly roll call and attendance', null, null],
-            'reports' => ['Epic 6: Weekly reports and command roll-up', null, null],
-            'records' => ['Epic 7: Trooper records and training readiness', null, null],
-            'docs' => ['Epic 8: Documentation and onboarding', null, 407],
-            'discord' => ['Epic 9: Discord bot integration', null, 777],
-            'feedback' => ['C/ACD test feedback', '2026-12', null],
-        ] as $key => [$title, $starts, $issue]) {
+            'feedback' => ['Leader feedback from the C/ACD test', '2026-12', null, 'What the C/ACD leaders asked for: roll calls that fit how sections work, fewer IDs to link, and clear answers about the data the portal keeps.'],
+            'discord' => ['Discord bot integration', null, 777, 'The portal and cavbot2 working together: reminders, pings and notifications on Discord.'],
+            'calm' => ['A calmer, simpler portal', null, null, 'Fewer and quieter banners, less on each page, and shorter ways to learn it.'],
+            'attendance' => ['Attendance from more game servers', null, null, 'Read who played from more servers, so fewer marks are typed by hand.'],
+            'loa' => ['One leave source', null, null, 'One place for leave that the portal, the forum and cavbot2 all read.'],
+            's2' => ['S2 addition', null, null, null],
+        ] as $key => [$title, $starts, $issue, $details]) {
             $epics[$key] = DB::table('roadmap_epics')->insertGetId([
                 'title' => $title,
+                'details' => $details,
                 'starts_month' => $starts,
                 'issue_number' => $issue,
                 'created_at' => $now,
@@ -38,52 +39,31 @@ return new class extends Migration
 
         // [title, epic, issue, details] per column, top to bottom.
         $columns = [
-            [null, 'idea', [
-                ['A quieter layout with fewer and calmer banners', 'feedback', null, 'Leaders in the C/ACD test found the pages crowded and the warnings loud. To be discussed before it is planned.'],
-                ['Decide on counseling (DCS and LOR) in the portal', null, 565, 'Switched off for now. If it comes back, it follows the SOP and syncs to Google Drive rather than replacing either.'],
-            ]],
             [null, 'planned', [
-                ['A page listing what the portal keeps and who can see it, linked from the sign-in screen', 'feedback', null, null],
-                ['Template guide: blocks, and which template a section uses', 'feedback', null, null],
-                ['A short video walkthrough of a leader\'s week', 'feedback', null, 'Three to five minutes, linked from Getting started: roll call, post, marks, send the report. Recorded once the layout settles.'],
-                ['Open the unit switcher on the unit on screen', 'access', 792, null],
-                ['Stop the page jumping down when Find trooper closes', 'access', 785, null],
-                ['Tie calendar events to a game by its forum calendar', 'rollcall', 788, null],
-                ['A {{patch}} template code for the section\'s unit patch', 'rollcall', 757, null],
-                ['Check hand-marked makeups against the section\'s accountability options', 'rollcall', 661, null],
-                ['Offer the week\'s FTXs and events on the staff report', 'reports', 553, null],
-                ['Send submitted reports to the Master report Google Sheet', 'reports', 185, null],
-                ['Send each new trooper their ICS from a standard template', 'records', 537, null],
-                ['Game connections panel on the trooper profile', 'records', 175, null],
-                ['Suggest likely troopers for an unlinked player', 'records', 177, null],
-                ['Read Squad server presence by EOS ID', 'records', 178, null],
-                ['Read DCS server presence', 'records', 155, null],
-                ['Compile the list of courses across every AO in Cav history', 'records', 136, null],
-                ['Open the docs to the whole regiment after testing', 'docs', 419, null],
-                ['Ping a trooper on Discord from the portal', 'discord', 778, null],
-                ['Remind platoon leaders on Discord to confirm practice slots when clocks change', 'discord', 779, null],
-                ['Remind on Discord before roll call signatures close and before the weekly report is due', 'discord', 780, null],
-                ['Send portal notifications to Discord too', 'discord', 781, null],
-                ['One leave source for the portal and cavbot2', 'discord', 782, null],
+                ['A page on what the portal keeps and who can see it', 'feedback', null, 'Linked from the sign-in screen.'],
+                ['Reminders and pings on Discord', 'discord', null, 'Before roll call signatures close, before the weekly report is due, and when clocks change.'],
+                ['Portal notifications on Discord', 'discord', 781, null],
+                ['Squad attendance from the server', 'attendance', 178, null],
+                ['DCS attendance from the server', 'attendance', 155, null],
+                ['One leave list for the portal, the forum and cavbot2', 'loa', 782, null],
+                ['Open the docs to the whole regiment', 'calm', 419, null],
+                ['A short video walkthrough of a leader\'s week', 'calm', null, null],
+                ['Send reports to the Master report sheet', null, 185, null],
+            ]],
+            [null, 'idea', [
+                ['A quieter layout with fewer banners', 'calm', null, 'Leaders in the C/ACD test found the pages crowded and the warnings loud.'],
+                ['Counseling (DCS and LOR) in the portal', null, 565, 'Switched off for now. If it comes back, it follows the SOP and syncs to Google Drive.'],
             ]],
             ['2026-11', 'done', [
-                ['Sign troopers from their replies in the roll call thread', 'rollcall', 752, null],
-                ['List the week\'s events for the section\'s game on the roll call', 'rollcall', 751, null],
-                ['Ask platoon leaders to keep or move practice slots when clocks change', 'records', 773, null],
-                ['Show HQ staff accountability on the roster from their staff reports', 'reports', 729, null],
-                ['Bookmark pages in the sidebar', 'access', 731, null],
-                ['Make alerts solid and bright by urgency', 'access', 775, null],
+                ['Sign troopers from their roll call replies', null, null, null],
+                ['Staff accountability from staff reports', null, null, null],
+                ['Bookmarks in the sidebar', null, null, null],
             ]],
             ['2026-12', 'in_progress', [
-                ['Create and post next week\'s roll call before the week starts', 'feedback', null, 'For sections that practise early in the week, so troopers get days to sign instead of one.'],
-                ['Count game identity coverage by each trooper\'s unit game only', 'feedback', null, 'Only the game a trooper\'s unit plays is needed. Other games are optional and say so.'],
-                ['{{nickname}} and per-trooper {{milpac_url}} template codes', 'feedback', null, null],
-                ['Say on Roll call that the regiment default template is only a starting point, with a link to make your own', 'feedback', null, null],
-                ['Wrap long words and links in typed text instead of running off the page', 'feedback', null, null],
-                ['Preview a forum [XTABLE] pasted into a roll call template as a table', 'feedback', null, null],
-                ['Switch DCS and LOR counseling off unless it is turned on', 'feedback', null, null],
-                ['This week\'s calendar events on Home, one box per game', 'feedback', null, null],
-                ['Show the missing game identity warning only for games whose server is read', 'feedback', null, null],
+                ['Post next week\'s roll call early', 'feedback', null, 'For sections that practise early in the week, so troopers get days to sign instead of one.'],
+                ['Only the unit\'s game ID is required', 'feedback', null, 'Other games are optional and say so.'],
+                ['Richer roll call templates', 'feedback', null, 'Nickname and milpac link codes, forum tables in the preview, and a clear way to start a section\'s own template.'],
+                ['This week\'s events on Home', 'feedback', null, null],
             ]],
         ];
 
