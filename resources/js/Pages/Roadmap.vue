@@ -261,7 +261,7 @@ function removeEpic() {
                 <p class="text-[13px] text-muted-foreground">Lighter admin for leaders, so more time goes to playing and recruiting.</p>
             </div>
             <div class="flex gap-2">
-                <Button v-if="canManage" size="sm" variant="outline" data-testid="roadmap-new-epic" @click="openEpic()"><PhPlus aria-hidden="true" />New epic</Button>
+                <Button v-if="canAdd" size="sm" variant="outline" data-testid="roadmap-new-epic" @click="openEpic()"><PhPlus aria-hidden="true" />New epic</Button>
                 <Button v-if="canAdd" size="sm" data-testid="roadmap-suggest" @click="openSuggest()"><PhPlus aria-hidden="true" />New topic</Button>
             </div>
         </div>

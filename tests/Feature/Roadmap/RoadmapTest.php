@@ -175,9 +175,12 @@ it('refuses a move to anyone but an editor, and a month that is not YYYY-MM', fu
     expect($item->fresh()->month)->toBeNull();
 });
 
-it('lets only the editors write epics, and removing one keeps its topics without an epic', function () {
-    $this->actingAs($this->s6)->post('/roadmap/epics', ['title' => 'S2 addition'])->assertForbidden();
+it('lets the editors and S6 HQ add epics, only the editors change them, and removing one keeps its topics without an epic', function () {
     $this->actingAs($this->admin)->post('/roadmap/epics', ['title' => 'S2 addition'])->assertForbidden();
+    $this->actingAs($this->leader)->post('/roadmap/epics', ['title' => 'S2 addition'])->assertForbidden();
+    $this->actingAs($this->s6)->post('/roadmap/epics', ['title' => 'Signal tools'])->assertRedirect('/roadmap');
+    $this->actingAs($this->s6)->patch('/roadmap/epics/'.RoadmapEpic::query()->sole()->id, ['title' => 'Signal'])->assertForbidden();
+    RoadmapEpic::query()->delete();
 
     $this->actingAs($this->editor)->post('/roadmap/epics', ['title' => 'S2 addition', 'starts_month' => '2027-01', 'issue_number' => 777])->assertRedirect('/roadmap');
     $epic = RoadmapEpic::query()->firstOrFail();

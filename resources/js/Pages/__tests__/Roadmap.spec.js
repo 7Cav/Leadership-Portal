@@ -110,11 +110,16 @@ describe('Roadmap', () => {
         expect(titles('2026-12')).toEqual(['Discord pings', 'Patch code']);
     });
 
-    it('lets only an Admin drag a card', () => {
+    it('lets only an editor drag a card, while S6 HQ adds topics and epics', () => {
         mountPage();
         expect(wrapper.get('[data-testid="roadmap-card-1"]').attributes('draggable')).toBe('false');
-        expect(wrapper.find('[data-testid="roadmap-new-epic"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="roadmap-new-epic"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="roadmap-suggest"]').exists()).toBe(true);
+        wrapper.unmount();
+
+        mountPage({ canAdd: false });
+        expect(wrapper.find('[data-testid="roadmap-new-epic"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="roadmap-suggest"]').exists()).toBe(false);
     });
 
     it('opens nothing for a trooper who cannot edit, and gives an editor a pencil on each card', async () => {

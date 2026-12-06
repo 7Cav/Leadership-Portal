@@ -18,7 +18,8 @@ use InvalidArgumentException;
  * caller forgot to gate.
  *
  * S6 HQ's topic lands in Topics as an idea, whatever they send. An editor may add one straight into a month and give it
- * a status. A scheduled topic is never an idea: scheduling one makes it planned.
+ * a status. A scheduled topic is never an idea: scheduling one makes it planned. S6 HQ may also add an epic; only the
+ * editors change or remove one.
  */
 class RoadmapBoard
 {
@@ -105,7 +106,9 @@ class RoadmapBoard
 
     public function addEpic(User $actor, string $title, ?string $details, ?string $startsMonth, ?int $issueNumber = null): RoadmapEpic
     {
-        $this->authorizeManage($actor);
+        if (! $this->access->mayAdd($actor)) {
+            throw new AuthorizationException('Only the roadmap editors and S6 HQ, signed in as themselves, may add a roadmap epic.');
+        }
         [$title, $details] = $this->clean($title, $details);
         $startsMonth = $this->month($startsMonth);
 

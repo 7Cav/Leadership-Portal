@@ -43,7 +43,7 @@ class RoadmapController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        abort_unless($this->access->mayView($user), 403, 'Only Admins, the roadmap editors and S6 HQ may open the roadmap.');
+        abort_unless($this->access->mayView($user), 403, 'Only admins, the roadmap editors and S6 HQ may open the roadmap.');
         $items = $this->roadmap->items();
         $epics = $this->roadmap->epics();
         $manager = $this->mayManage($user);
