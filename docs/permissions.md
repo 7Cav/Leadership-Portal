@@ -256,8 +256,8 @@ until the coming Saturday 2359Z.
 | Changelog: add (a date's batch), edit, delete (reason required) or bulk import entries, export them, delete all entries and restore them within 72 hours, dismiss the "Changelog outdated" bar (only the usernames in `changelog_editors` in `config/portal.php`, signed in as themselves, never while acted as; reading it is open to everyone) | Editors only (11) | Editors only (11) | No |
 | Changelog: make technical and security items available to everyone, or to the changelog editors only (signed in as yourself, never while acting as someone or during View as) | Yes | No | No |
 | Roadmap: open the board (Settings > Roadmap) | Yes | The roadmap editors (`roadmap_editors` in `config/portal.php`) and S6 HQ (a serving trooper on one of `roadmap_contributor_billets`) | Yes |
-| Roadmap: add a topic (it lands in Topics as an idea for an editor to plan), signed in as yourself, never while acted as | Only as an editor or S6 HQ | The roadmap editors and S6 HQ | No |
-| Roadmap: plan a topic in a month or reorder a column (drag and drop), set its status, add one straight into a month, edit or remove any topic, add, edit or remove epics, signed in as yourself, never while acted as | Only as an editor | The roadmap editors | No |
+| Roadmap: add a topic (it lands in Topics as an idea for an editor to plan) or an epic, signed in as yourself, never while acted as | Only as an editor or S6 HQ | The roadmap editors and S6 HQ | No |
+| Roadmap: plan a topic in a month or reorder a column (drag and drop), set its status, add one straight into a month, edit or remove any topic, edit or remove epics, signed in as yourself, never while acted as | Only as an editor | The roadmap editors | No |
 | Demo data: generate or purge (only when `DEMO_TOOLS=true`) | Yes | No | No |
 | Whole-roster sync ("Sync now" on the roster) | Yes | No | No |
 | Manual LOA sync (route only, no button in the UI; during a running sync it queues one follow-up) | Yes | No | No |
