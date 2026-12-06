@@ -9,7 +9,8 @@ use App\Repositories\TrooperRepository;
 /**
  * Who may see and write the roadmap board.
  *
- * - Editors (`portal.roadmap_editors`, usernames compared without case) do everything: add topics straight into any
+ * - Editors (`portal.roadmap_editors`, forum user ids: a username can be changed and is not unique) do everything: add
+ *   topics straight into any
  *   month, drag them, set their status, edit or remove any topic, and write the epics.
  * - S6 HQ (a serving trooper whose synced billet is one of `portal.roadmap_contributor_billets`) may add a topic. It
  *   lands in Topics as an idea, for an editor to plan.
@@ -28,9 +29,10 @@ class RoadmapAccess
 
     public function isEditor(User $user): bool
     {
-        $editors = array_map(fn ($name) => mb_strtolower(trim((string) $name)), (array) config('portal.roadmap_editors', []));
+        $forumUserId = (int) $user->forum_user_id;
+        $editors = array_map('intval', (array) config('portal.roadmap_editors', []));
 
-        return in_array(mb_strtolower($user->username), $editors, true);
+        return $forumUserId > 0 && in_array($forumUserId, $editors, true);
     }
 
     /** Whether `$user` serves on an S6 HQ billet. */

@@ -268,8 +268,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/game-identities/{trooper}/{platform}/account', [GameIdentityController::class, 'linkAccount'])->middleware('throttle:audited-writes')->name('game-identities.account.store');
     Route::delete('/game-identities/{trooper}/{platform}/account', [GameIdentityController::class, 'destroyAccount'])->middleware('throttle:audited-writes')->name('game-identities.account.destroy');
 
-    // The roadmap board: open to everyone signed in. Anyone suggests a topic; Admins schedule topics in months and write
-    // the epics (RoadmapAccess). Every write audited and on the audited-writes throttle.
+    // The roadmap board: Admins, the roadmap editors and S6 HQ open it; S6 HQ adds topics and epics, and only the editors
+    // plan, change and remove them (RoadmapAccess). Every write audited and on the audited-writes throttle.
     Route::get('/roadmap', [RoadmapController::class, 'index'])->name('roadmap.index');
     Route::post('/roadmap/topics', [RoadmapController::class, 'store'])->middleware('throttle:audited-writes')->name('roadmap.topics.store');
     Route::patch('/roadmap/topics/{item}', [RoadmapController::class, 'update'])->whereNumber('item')->middleware('throttle:audited-writes')->name('roadmap.topics.update');

@@ -81,8 +81,10 @@ BBCODE;
         $admin = User::factory()->serving()->admin()->create(['username' => 'Pike.S']);
         app(TemplateVersionRepository::class)->author($company->id, ArtifactType::RollcallBbcode, self::ROLLCALL_TEMPLATE, $admin->id);
 
-        // The roadmap's people: `Grayson.J` edits it (`portal.roadmap_editors`) and `Rook.T` adds topics from an S6 HQ billet.
-        User::factory()->serving()->create(['username' => 'Grayson.J']);
+        // The roadmap's people: `Grayson.J` edits it (`portal.roadmap_editors`, by his forum user id) and `Rook.T` adds
+        // topics from an S6 HQ billet.
+        $grayson = Trooper::factory()->create(['forum_user_id' => 8873]);
+        User::factory()->create(['username' => 'Grayson.J', 'cav_id' => $grayson->cav_id, 'forum_user_id' => 8873]);
         User::factory()->create(['username' => 'Rook.T', 'cav_id' => Trooper::factory()->create(['billet' => 'S6 2IC'])->cav_id]);
 
         $sections = [];

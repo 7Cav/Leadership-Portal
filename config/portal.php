@@ -203,15 +203,18 @@ return [
     | Roadmap
     |--------------------------------------------------------------------------
     |
-    | `roadmap_editors`: the usernames that keep the roadmap at /roadmap, compared without case. They add, plan, edit
-    | and remove topics and write the epics, only while signed in as themselves.
+    | `roadmap_editors`: the forum user ids (not usernames, which can be changed) that keep the roadmap at /roadmap.
+    | They add, plan, edit and remove topics and write the epics, only while signed in as themselves.
     |
     | `roadmap_contributor_billets`: S6 HQ, by exact Cav billet title (compared without case). A serving trooper on one
     | of them may add a topic, which lands in Topics for an editor to plan. Admins and both of these see the board.
     |
     */
 
-    'roadmap_editors' => ['Grayson.J', 'Laui.M'],
+    'roadmap_editors' => [
+        8873, // Grayson.J
+        6366, // Laui.M
+    ],
 
     'roadmap_contributor_billets' => ['S6 1IC', 'S6 2IC'],
 

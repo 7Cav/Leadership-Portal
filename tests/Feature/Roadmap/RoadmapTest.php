@@ -17,18 +17,18 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-06 12:00:00');
-    config(['portal.roadmap_editors' => ['Grayson.J', 'Laui.M'], 'portal.roadmap_contributor_billets' => ['S6 1IC', 'S6 2IC']]);
+    config(['portal.roadmap_editors' => [8873, 6366], 'portal.roadmap_contributor_billets' => ['S6 1IC', 'S6 2IC']]);
 
     $regiment = app(UnitRepository::class)->create(UnitType::Regiment, '7th Cavalry Regiment', '7CAV', null);
     $this->section = app(UnitRepository::class)->create(UnitType::Section, '1st Section', '1/1/A/1-7', $regiment->id);
 
-    $serving = function (int $cavId, string $username, string $billet = 'Squad Leader') {
-        Trooper::factory()->create(['cav_id' => $cavId, 'status' => TrooperStatus::Combat, 'billet' => $billet]);
+    $serving = function (int $cavId, string $username, string $billet = 'Squad Leader', ?int $forumUserId = null) {
+        $trooper = Trooper::factory()->create(['cav_id' => $cavId, 'status' => TrooperStatus::Combat, 'billet' => $billet, ...($forumUserId === null ? [] : ['forum_user_id' => $forumUserId])]);
 
-        return User::factory()->create(['cav_id' => $cavId, 'username' => $username]);
+        return User::factory()->create(['cav_id' => $cavId, 'username' => $username, 'forum_user_id' => $trooper->forum_user_id]);
     };
-    // Matched without case.
-    $this->editor = $serving(801, 'grayson.j');
+    // An editor is matched by forum user id.
+    $this->editor = $serving(801, 'Grayson.J', forumUserId: 8873);
     $this->s6 = $serving(802, 'Rook.T', 's6 2ic');
     $this->leader = $serving(803, 'Pike.S');
     $this->admin = User::factory()->admin()->create(['username' => 'Hale.S']);
@@ -77,6 +77,43 @@ it('opens the board to Admins, the editors and S6 HQ only, each with what they m
         ->where('canAdd', true)->where('canManage', false));
     $this->actingAs($this->editor)->get('/roadmap')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('canAdd', true)->where('canManage', true));
+});
+
+it('knows an editor by forum user id, so another account named Grayson.J is not one', function () {
+    // A serving trooper on another forum account, under the editor's name.
+    Trooper::factory()->create(['cav_id' => 804, 'status' => TrooperStatus::Combat, 'billet' => 'Squad Leader', 'forum_user_id' => 4242]);
+    $lookalike = User::factory()->create(['cav_id' => 804, 'username' => 'Grayson.J', 'forum_user_id' => 4242]);
+
+    $this->actingAs($lookalike)->get('/roadmap')->assertForbidden();
+    $this->actingAs($lookalike)->post('/roadmap/epics', ['title' => 'S2 addition'])->assertForbidden();
+
+    expect(RoadmapEpic::query()->count())->toBe(0);
+});
+
+it('writes one audit entry for each change to the board, naming the topic or epic', function () {
+    $this->actingAs($this->editor)->post('/roadmap/epics', ['title' => 'S2 addition'])->assertRedirect('/roadmap');
+    $epic = RoadmapEpic::query()->sole();
+    $item = addRoadmapTopic($this->s6, ['epic_id' => $epic->id]);
+
+    $this->actingAs($this->editor)->patch("/roadmap/topics/{$item->id}", ['title' => 'S2 weekly reports', 'status' => 'planned', 'epic_id' => $epic->id]);
+    $this->actingAs($this->editor)->post("/roadmap/topics/{$item->id}/move", ['month' => '2027-01', 'index' => 0]);
+    $this->actingAs($this->editor)->patch("/roadmap/epics/{$epic->id}", ['title' => 'S2', 'starts_month' => '2027-01']);
+    $this->actingAs($this->editor)->delete("/roadmap/topics/{$item->id}", ['reason' => 'Done elsewhere']);
+    $this->actingAs($this->editor)->delete("/roadmap/epics/{$epic->id}");
+
+    $entries = AuditLogEntry::query()->where('action', 'like', 'roadmap.%')->orderBy('id')->get();
+
+    expect($entries->pluck('action')->all())->toBe([
+        'roadmap.epic_created',
+        'roadmap.topic_created',
+        'roadmap.topic_updated',
+        'roadmap.topic_moved',
+        'roadmap.epic_updated',
+        'roadmap.topic_deleted',
+        'roadmap.epic_deleted',
+    ])
+        ->and($entries->pluck('actor_id')->unique()->sort()->values()->all())->toBe(collect([$this->editor->id, $this->s6->id])->sort()->values()->all())
+        ->and($entries->firstWhere('action', 'roadmap.topic_deleted')->reason)->toBe('Done elsewhere');
 });
 
 it('shows Settings > Roadmap in the sidebar to the editors and S6 HQ, and not to a section leader', function () {
@@ -197,7 +234,7 @@ it('lets the editors and S6 HQ add epics, only the editors change them, and remo
 
     expect(RoadmapEpic::query()->count())->toBe(0)
         ->and($item->fresh()->epic_id)->toBeNull()
-        ->and(AuditLogEntry::query()->where('action', 'like', 'roadmap.epic_%')->count())->toBe(3);
+        ->and(AuditLogEntry::query()->where('action', 'like', 'roadmap.epic_%')->count())->toBe(4);
 });
 
 it('refuses a topic with no title, too long a title, or an epic that does not exist', function (array $data, string $field) {
@@ -219,7 +256,7 @@ it('refuses writes while an Admin acts as an editor, and during an editor\'s vie
     $this->actingAs($this->admin)->delete('/act-as')->assertRedirect();
 
     // An Admin who is also an editor, so the preview is theirs to start.
-    config(['portal.roadmap_editors' => ['Grayson.J', 'Laui.M', 'Hale.S']]);
+    config(['portal.roadmap_editors' => [8873, 6366, (int) $this->admin->forum_user_id]]);
     $this->actingAs($this->admin)->post('/view-as', ['kind' => 'unit', 'id' => $this->section->id])->assertSessionHasNoErrors();
     $this->actingAs($this->admin)->post("/roadmap/topics/{$item->id}/move", ['month' => '2027-01', 'index' => 0])->assertForbidden();
 
