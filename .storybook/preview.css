@@ -1,0 +1,3 @@
+/* The portal's CSS, plus the classes only the stories use (app.css leaves *.stories.js out of the portal's build). */
+@import '../resources/css/app.css';
+@source '../resources/js/**/*.stories.js';
