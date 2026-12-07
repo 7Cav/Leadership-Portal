@@ -64,7 +64,10 @@ describe('Roster page', () => {
     it('shows the guests panel when the server sends one, and none for a battalion or the regiment', () => {
         const guests = { criteria: { minVisits: 3, minOwnSpPercent: 75, windowWeeks: 12 }, rows: [] };
 
-        expect(factory({ guests }).find('[data-testid="practice-guests"]').text()).toContain("1/A/1-7's practices");
+        const panel = factory({ guests }).find('[data-testid="practice-guests"]');
+        expect(panel.text()).toContain('Guests at our practices');
+        // The window comes from the criteria the server sent; the unit's name is in the JSAM criteria popover.
+        expect(panel.text()).toContain('No guests in the last 12 Cav weeks.');
         expect(factory().find('[data-testid="practice-guests"]').exists()).toBe(false);
     });
 
