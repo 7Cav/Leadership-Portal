@@ -34,7 +34,7 @@ The list keeps itself up to date while the page is open, so you see another lead
 - When a leader copies a trooper's message or opens their PM, the row shows **SGT Doe.J started it 2 min ago** to everyone else. Check with them before you send a second one. The note goes away after 30 minutes, or once the trooper is marked sent.
 - If another leader marked the trooper sent before you, **Mark sent** says who did and when instead.
 
-> [!good-to-know] The portal never sends anything itself. The message goes out only when you send the forum PM.
+> [!good-to-know] The portal never sends anything itself. The message goes out only when you send the forum PM. **Send via IMO.Bot** is greyed out: it is planned, and will let IMO.Bot send the message and add the section's leaders to the PM.
 
 ## Choose the messages
 

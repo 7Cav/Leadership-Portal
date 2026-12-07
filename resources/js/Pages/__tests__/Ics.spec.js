@@ -390,4 +390,23 @@ describe("Ics page", () => {
             "SGT Vasquez.R already marked",
         );
     });
+    it("shows Send via IMO.Bot greyed out, as it is not built yet, and only to a leader who may mark", () => {
+        const wrapper = factory();
+        const bot = wrapper.get(
+            '[data-testid="ics-row-1"] [data-testid="ics-bot"]',
+        );
+
+        expect(bot.get("button").attributes("disabled")).toBeDefined();
+        expect(bot.attributes("title")).toContain("Coming later");
+        expect(
+            wrapper
+                .find('[data-testid="ics-row-2"] [data-testid="ics-bot"]')
+                .exists(),
+        ).toBe(false);
+        expect(
+            factory({ canMark: false })
+                .find('[data-testid="ics-bot"]')
+                .exists(),
+        ).toBe(false);
+    });
 });

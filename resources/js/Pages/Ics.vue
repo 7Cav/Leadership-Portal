@@ -7,6 +7,7 @@ import {
     PhCopy,
     PhEnvelopeSimple,
     PhPencilSimple,
+    PhRobot,
 } from "@phosphor-icons/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -266,6 +267,10 @@ const kindLabel = (trooper) =>
             </div>
         </div>
 
+        <span id="ics-bot-later" class="sr-only"
+            >Coming later: IMO.Bot sends the ICS for you and adds the section's
+            leaders to the PM.</span
+        >
         <EmptyState
             v-if="!section"
             title="No section to show"
@@ -505,6 +510,23 @@ const kindLabel = (trooper) =>
                                     forum PM</a
                                 >
                             </Button>
+                            <!-- Planned, not built (07DEC26): IMO.Bot sends the PM and adds the leaders to it. Shown
+                                 greyed out so leaders know it is coming. -->
+                            <span
+                                v-if="canMark && !trooper.sent"
+                                tabindex="0"
+                                title="Coming later: IMO.Bot sends the ICS for you and adds the section's leaders to the PM."
+                                data-testid="ics-bot"
+                            >
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled
+                                    aria-describedby="ics-bot-later"
+                                    ><PhRobot aria-hidden="true" />Send via
+                                    IMO.Bot</Button
+                                >
+                            </span>
                             <template v-if="canMark">
                                 <Button
                                     v-if="!trooper.sent"
