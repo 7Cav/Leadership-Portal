@@ -649,6 +649,7 @@ const trainingStart = computed(() => (currentSlot.value?.week?.cancelled ? null 
 
 // The forum post (3.10, 3.11): the section's template filled with the current marks, generated client-side and copied
 // by the leader. The portal makes no outbound call on copy or on marking posted (AD-20).
+const nicknameHref = computed(() => (props.section ? `/settings/org-structure?unit=${props.section.id}` : null));
 const post = computed(() =>
     props.section
         ? rollcallPost(currentTemplate.value, {
@@ -1908,7 +1909,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             :can-edit-templates="canEditTemplates"
                             @pick="pickTemplate"
                         />
-                        <ForumPost :post="post" />
+                        <ForumPost :post="post" :nickname-href="nicknameHref" />
 
                         <div class="mt-5 flex flex-wrap items-center gap-2 py-3">
                             <Button variant="outline" class="hidden h-11 sm:inline-flex sm:h-9" @click="go(2)"><PhCaretLeft />Back</Button>
@@ -1986,7 +1987,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             :can-edit-templates="canEditTemplates"
                             @pick="pickTemplate"
                         />
-                        <ForumPost :post="post" />
+                        <ForumPost :post="post" :nickname-href="nicknameHref" />
                     </div>
                     <div class="mt-4 grid max-w-xl gap-1.5">
                         <Label for="thread-url">Forum thread link</Label>

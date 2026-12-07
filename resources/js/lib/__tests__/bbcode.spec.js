@@ -80,7 +80,7 @@ describe('the legend of template codes', () => {
         const patch = values.find((entry) => entry.name === 'patch');
 
         expect(patch).toMatchObject({ code: '{{patch}}', label: 'Unit patch' });
-        expect(patch.meaning).toMatch(/100 pixels high.*nearest unit above/);
+        expect(patch.meaning).toMatch(/200 pixels high.*nearest unit above/);
         expect(values.filter((entry) => entry.soon)).toEqual([]);
         expect(parse('{{patch}}').ok).toBe(true);
     });
@@ -89,6 +89,9 @@ describe('the legend of template codes', () => {
         expect(render('{{patch}}', context({ patch: 'https://portal.example/patches/12.png' }))).toEqual({ ok: true, text: '[img]https://portal.example/patches/12.png[/img]' });
         expect(render('A{{patch}}B', context({ patch: '' }))).toEqual({ ok: true, text: 'AB' });
         expect(render('{{patch}}', context({ patch: 'https://x/a.png[/img][url=evil]' }))).toEqual({ ok: true, text: '' });
+        // A local test server serves the portal over http; the patch is still printed there (07DEC26).
+        expect(render('{{patch}}', context({ patch: 'http://localhost:8000/patch/12.png' }))).toEqual({ ok: true, text: '[img]http://localhost:8000/patch/12.png[/img]' });
+        expect(render('{{patch}}', context({ patch: 'javascript:alert(1)' }))).toEqual({ ok: true, text: '' });
     });
 
     it('writes each code as a template would, and every example that is a template parses', () => {

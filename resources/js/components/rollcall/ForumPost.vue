@@ -8,9 +8,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 // The rollcall's forum post (Stories 3.10, 3.11): the BBCode the company's active template makes of this week's marks,
 // re-rendered on every change to them. `post` is `rollcallPost()`'s answer. It opens on a preview drawn as the forum
 // shows the post; the BBCode tab holds the text that is copied. Both stay in the page while hidden, so the BBCode is
-// always there to select by hand. Copying and posting happen outside this component.
+// always there to select by hand. Copying and posting happen outside this component. The preview draws `post.preview`
+// when there is one: the same post with an empty nickname shown as a red note linking to `nicknameHref`.
 defineProps({
     post: { type: Object, required: true },
+    nicknameHref: { type: String, default: null },
 });
 
 const view = ref('preview');
@@ -30,7 +32,7 @@ const view = ref('preview');
             </TabsList>
             <TabsContent value="preview" class="pt-3">
                 <div class="max-h-[32rem] overflow-auto rounded-md border border-border bg-background px-5 py-4" data-testid="forum-preview">
-                    <BbcodePreview :source="post.text" />
+                    <BbcodePreview :source="post.preview ?? post.text" :nickname-href="nicknameHref" />
                 </div>
             </TabsContent>
             <TabsContent value="bbcode" class="pt-3">

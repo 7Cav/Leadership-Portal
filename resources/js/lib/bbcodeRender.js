@@ -50,11 +50,25 @@ export function safeLink(value) {
 // so an image anywhere else would have each leader's browser call that host when they open the preview.
 const IMAGE_HOST = /^(?:[a-z0-9-]+\.)*7cav\.us$/;
 
-/** An https address on 7cav.us (or a subdomain), written in full, as the src of an image; anything else is null. */
+/**
+ * An https address on 7cav.us (or a subdomain), written in full, as the src of an image, or an address on the portal's
+ * own origin (its unit patches and roll call result images, which the page may load anyway); anything else is null.
+ */
 export function safeImage(value) {
+    const own = ownImage(value);
+    if (own !== null) return own;
+
     const href = httpsAddress(value);
 
     return href !== null && IMAGE_HOST.test(new URL(href).hostname) ? href : null;
+}
+
+// An image the portal serves itself, on the origin this page came from: loading it tells no other host anything.
+function ownImage(value) {
+    if (typeof window === 'undefined' || !window.location?.origin) return null;
+    const href = checkedUrl(value, /^https?:\/\//i, ['http:', 'https:']);
+
+    return href !== null && new URL(href).origin === window.location.origin ? href : null;
 }
 
 function httpsAddress(value) {

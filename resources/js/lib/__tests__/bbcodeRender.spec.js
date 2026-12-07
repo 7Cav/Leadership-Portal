@@ -383,6 +383,13 @@ describe('the address and style checks', () => {
         }
     });
 
+    it("takes an image from the portal's own origin, http or https, as its unit patches are (07DEC26)", () => {
+        const own = `${window.location.origin}/patch/12.png`;
+
+        expect(safeImage(own)).toBe(own);
+        expect(safeImage(`${window.location.protocol}//other.${window.location.host}/patch/12.png`)).toBeNull();
+    });
+
     it('accepts colours and sizes it knows', () => {
         expect(safeColor('Gold')).toBe('gold');
         expect(safeColor('#ABC')).toBe('#abc');

@@ -843,6 +843,22 @@ describe('Settings/Templates', () => {
                 expect(wrapper.get('[data-testid="template-preview-note"]').text()).toContain("2/1/E/2-7's 2 troopers");
             });
 
+            it("marks a real section's missing nickname in the preview, linking to Org structure, and shows its patch (07DEC26)", async () => {
+                vi.stubGlobal('fetch', respond(200, { ...ROLLCALL, resultImages: { patch: `${window.location.origin}/patch/7.png` } }));
+                const wrapper = real({ active: { ...VERSION_2, body: '[B]{{unit}} {{nickname}}[/B]{{patch}}' } });
+                await flushPromises();
+
+                const note = wrapper.get('[data-testid="template-preview-post"] [data-no-nickname]');
+                expect(note.text()).toBe('Note: no nickname found');
+                expect(note.attributes('href')).toBe('/settings/org-structure?unit=7');
+                expect(wrapper.get('[data-testid="template-preview-post"] img').attributes('src')).toBe(`${window.location.origin}/patch/7.png`);
+
+                vi.stubGlobal('fetch', respond(200, { ...ROLLCALL, section: { ...ROLLCALL.section, label: 'Jaegers' } }));
+                await pick(wrapper, '8');
+                expect(wrapper.find('[data-testid="template-preview-post"] [data-no-nickname]').exists()).toBe(false);
+                expect(wrapper.get('[data-testid="template-preview-post"] strong').text()).toBe('2/1/E/2-7 Jaegers');
+            });
+
             it('keeps the sample, and asks for nothing, when the company has no section the viewer can open', async () => {
                 const fetch = respond(200, ROLLCALL);
                 vi.stubGlobal('fetch', fetch);

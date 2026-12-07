@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import BbcodePreview from '../BbcodePreview.vue';
+import { NO_NICKNAME } from '@/lib/bbcode';
 
 const draw = (source) => mount(BbcodePreview, { props: { source } });
 
@@ -10,6 +11,18 @@ function attributes(wrapper) {
 }
 
 describe('BbcodePreview', () => {
+    it('draws an empty nickname as a red note linking to where it is set (07DEC26)', () => {
+        const wrapper = mount(BbcodePreview, { props: { source: `[B]1/A ${NO_NICKNAME}[/B] week`, nicknameHref: '/settings/org-structure?unit=5' } });
+        const note = wrapper.get('strong a[data-no-nickname]');
+
+        expect(note.text()).toBe('Note: no nickname found');
+        expect(note.attributes('href')).toBe('/settings/org-structure?unit=5');
+        expect(note.classes()).toContain('text-destructive');
+        expect(wrapper.get('strong').text()).toBe('1/A Note: no nickname found');
+        expect(wrapper.text()).not.toContain(NO_NICKNAME);
+        expect(draw(NO_NICKNAME).get('span[data-no-nickname]').text()).toBe('Note: no nickname found');
+    });
+
     it('draws the post as the forum shows it', () => {
         const wrapper = draw('[CENTER][B]1/E/2-7[/B][/CENTER]\n[I]week[/I] [U]u[/U] [S]s[/S] [COLOR=#ff0000]red[/COLOR] [SIZE=5]big[/SIZE]');
 

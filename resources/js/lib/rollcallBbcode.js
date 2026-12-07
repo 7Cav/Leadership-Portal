@@ -1,4 +1,4 @@
-import { render, WEEK_JOIN } from './bbcode';
+import { previewContext, render, WEEK_JOIN } from './bbcode';
 import { fireteamNames, orderTroopers, roleLabel } from './fireteams';
 import { forumDate } from './forumDate';
 import { insigniaWidth } from './rankInsignia';
@@ -144,10 +144,13 @@ export function rollcallPost(template, input) {
         return { state: 'none', message: 'This section has no roll call template, not even the regiment default. An Admin can check Settings, Templates.' };
     }
 
-    const out = render(template.body, rollcallContext(input));
+    const context = rollcallContext(input);
+    const out = render(template.body, context);
     const fixer = template.source === 'default' ? 'An Admin' : "The company's command";
 
+    // `preview` is the same post for the preview tab only: an empty nickname there is a red note (`BbcodePreview`).
+    // `text`, the post that is copied, prints nothing for it.
     return out.ok
-        ? { state: 'ready', text: out.text, version: template.version }
+        ? { state: 'ready', text: out.text, preview: render(template.body, previewContext(context)).text ?? out.text, version: template.version }
         : { state: 'invalid', message: `The template ${template.name ?? ''} (version ${template.version}) does not render: ${out.error} ${fixer} can fix it in Settings, Templates.`.replace('  ', ' ') };
 }

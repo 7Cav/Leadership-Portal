@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import RankInsignia from '@/components/RankInsignia.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import {
@@ -447,6 +447,13 @@ function pickUnit(id) {
 }
 
 onBeforeUnmount(() => clearTimeout(highlightTimer));
+
+// `?unit=<id>` opens that unit, as the template preview's "no nickname found" note links here to where a section's
+// nickname is set.
+onMounted(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('unit'));
+    if (Number.isInteger(id) && id > 0) pickUnit(id);
+});
 
 // Mirrors `UnitType::rank()` (app/Models/UnitType.php) — Regiment first, one rank per echelon.
 // `CreateUnit` enforces the real invariant server-side.

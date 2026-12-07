@@ -68,7 +68,7 @@ const MEANINGS = {
     signed: ['How many signed the roll call as will attend', '6'],
     attended: ['How many attended practice or completed a make-up', '5'],
     rc_image: ["The address of the live Signed RC image: every trooper's roll call mark, drawn from the marks as they are when the forum fetches it (it may reuse an image for about a minute), so the post stays current without being pasted again", '[img]{{rc_image}}[/img]'],
-    patch: ["The section's unit patch as an image 100 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
+    patch: ["The section's unit patch as an image 200 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
     sp_image: ["The address of the live Attended SP image: every trooper's practice mark, drawn from the marks as they are when the forum fetches it", '[img]{{sp_image}}[/img]'],
     troopers: ['Repeats what is inside once for each trooper. {{^troopers}}...{{/troopers}} shows when the section is empty', '{{#troopers}}{{n}}. {{display_name}}{{/troopers}}'],
     n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank", '1'],
@@ -446,7 +446,23 @@ export function nameLink(name, url, filter) {
  * (`SectionPatch`), checked to be one the post may carry; a filter does not apply to it.
  */
 export function patchImage(url) {
-    return typeof url === 'string' && LINK.test(url) ? `[img]${url}[/img]` : '';
+    return typeof url === 'string' && OWN_IMAGE.test(url) ? `[img]${url}[/img]` : '';
+}
+
+// The patch address is the portal's own route: https in production, http on a local test server. Nothing in it may end
+// the [img] tag or the line.
+const OWN_IMAGE = /^https?:\/\/[^\s[\]"]+$/;
+
+/**
+ * Stands in for an empty `{{nickname}}` in a preview only (07DEC26): the preview draws it as a red note with a link to
+ * where the nickname is set ({@link BbcodePreview}). The post that is copied never carries it: it prints nothing there.
+ * A private-use character, so no template or name can type it.
+ */
+export const NO_NICKNAME = '\uE000\uE001';
+
+/** The context a preview renders with: as the post's, with an empty nickname shown as {@link NO_NICKNAME}. */
+export function previewContext(context) {
+    return context.nickname ? context : { ...context, nickname: NO_NICKNAME };
 }
 
 // A milpac link the post may carry: an https address with nothing in it that could end the [url=...] option or the line.

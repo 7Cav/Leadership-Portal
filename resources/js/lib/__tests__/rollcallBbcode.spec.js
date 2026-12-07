@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NO_NICKNAME } from '../bbcode';
 import { rollcallContext, rollcallPost } from '../rollcallBbcode';
 
 const t = (id, name, rollcall, status, rankShort = 'PFC') => ({ id, cavId: 1000 + id, rank: 'Long Rank Title', rankShort, name, displayName: `${rankShort} ${name ?? `#${1000 + id}`}`, rollcall, status, source: null, priorStatus: null });
@@ -28,6 +29,14 @@ describe('rollcallContext (3.11)', () => {
 
         expect(named).toMatchObject({ state: 'ready', text: '2/1/A/1-7 "Jaegers"' });
         expect(rollcallPost(resolved('{{unit}}{{#nickname}} "{{nickname}}"{{/nickname}}'), input())).toMatchObject({ text: '2/1/A/1-7' });
+    });
+
+    it('marks an empty nickname in the preview only; the copied post prints nothing there (07DEC26)', () => {
+        const post = rollcallPost(resolved('{{unit}} {{nickname}}'), input());
+
+        expect(post.text).toBe('2/1/A/1-7 ');
+        expect(post.preview).toBe(`2/1/A/1-7 ${NO_NICKNAME}`);
+        expect(rollcallPost(resolved('{{nickname}}'), { ...input(), section: { ...SECTION, label: 'Jaegers' } })).toMatchObject({ text: 'Jaegers', preview: 'Jaegers' });
     });
 
     it("links each trooper to their milpac page, and leaves out an address that is not a plain https one (C/ACD feedback)", () => {
@@ -224,11 +233,8 @@ describe('rollcallPost (3.11)', () => {
     it('renders the active template with the current marks and says which version it came from', () => {
         const post = rollcallPost(resolved('[b]{{unit}}[/b] {{signed}}/{{count}}\n{{#troopers}}{{name}}={{#sp_missed}}No{{/sp_missed}}{{^sp_missed}}ok{{/sp_missed}};{{/troopers}}'), input());
 
-        expect(post).toEqual({
-            state: 'ready',
-            version: 3,
-            text: '[b]2/1/A/1-7[/b] 1/6\nVasquez.R=ok;Kowalczyk.P=ok;Okafor.T=No;Tanaka.H=ok;Doyle.A=ok;Reyes.M=ok;',
-        });
+        const text = '[b]2/1/A/1-7[/b] 1/6\nVasquez.R=ok;Kowalczyk.P=ok;Okafor.T=No;Tanaka.H=ok;Doyle.A=ok;Reyes.M=ok;';
+        expect(post).toEqual({ state: 'ready', version: 3, text, preview: text });
     });
 
     it('follows the marks: the same template gives a different post after a toggle', () => {

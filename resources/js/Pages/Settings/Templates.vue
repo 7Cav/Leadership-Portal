@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { render, sampleContext, templateLegend } from '@/lib/bbcode';
+import { previewContext as withNicknameNote, render, sampleContext, templateLegend } from '@/lib/bbcode';
 import { rollcallContext } from '@/lib/rollcallBbcode';
 import { icsGrammar, icsSample, renderIcs } from '@/lib/icsTemplate';
 import { useViewAs } from '@/composables/useViewAs';
@@ -344,7 +344,9 @@ watch(
 );
 loadPreview(firstSection());
 
-const previewContext = computed(() => (realState.value === 'ready' ? realSection.value : SAMPLE));
+// A real section with no nickname shows a red note where `{{nickname}}` goes, linking to Org structure; the sample has one.
+const previewContext = computed(() => (realState.value === 'ready' ? withNicknameNote(realSection.value) : SAMPLE));
+const nicknameHref = computed(() => (realState.value === 'ready' && previewWith.value !== '' ? `/settings/org-structure?unit=${previewWith.value}` : null));
 const preview = computed(() => {
     if (previewSource.value.trim() === '') return null;
     // An ICS message is filled in for a made-up trooper, as the ICS page fills it in for each real one.
@@ -651,7 +653,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                             {{ REAL_FAILURES[realState] }} The preview uses the sample section until then.
                         </InlineNotice>
                         <div v-if="preview.ok" class="max-h-[28rem] overflow-auto rounded-md border border-border bg-background px-5 py-4" data-testid="template-preview-post">
-                            <BbcodePreview :source="preview.text" />
+                            <BbcodePreview :source="preview.text" :nickname-href="nicknameHref" />
                         </div>
                         <InlineNotice v-else :icon="PhWarning" tone="warning" role="status" data-testid="template-preview-error">
                             The preview shows again once the template codes are valid. {{ preview.error }}

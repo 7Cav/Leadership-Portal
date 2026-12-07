@@ -1,5 +1,6 @@
 <script>
 import { computed, defineComponent, h } from 'vue';
+import { NO_NICKNAME } from '@/lib/bbcode';
 import { parseBbcode } from '@/lib/bbcodeRender';
 import { INSIGNIA_BOX, insigniaPlacement, insigniaWidth } from '@/lib/rankInsignia';
 
@@ -25,9 +26,24 @@ const CLASSES = {
 
 const LIST_STYLE = { ul: 'list-disc', 1: 'list-decimal', a: 'list-[lower-alpha]', A: 'list-[upper-alpha]', i: 'list-[lower-roman]', I: 'list-[upper-roman]' };
 
-function draw(nodes, inCell) {
-    return nodes.map((node) => {
-        if (node.type === 'text') return node.text;
+// An empty `{{nickname}}` reaches a preview as NO_NICKNAME (`previewContext` in `lib/bbcode.js`) and is drawn as a red note
+// that links to where the nickname is set. The copied post prints nothing there.
+function text(value, nicknameHref) {
+    if (!value.includes(NO_NICKNAME)) return value;
+
+    return value.split(NO_NICKNAME).flatMap((piece, index) => {
+        if (index === 0) return piece === '' ? [] : [piece];
+        const note = nicknameHref
+            ? h('a', { href: nicknameHref, class: 'font-semibold text-destructive underline underline-offset-2', 'data-no-nickname': '' }, 'Note: no nickname found')
+            : h('span', { class: 'font-semibold text-destructive', 'data-no-nickname': '' }, 'Note: no nickname found');
+
+        return piece === '' ? [note] : [note, piece];
+    });
+}
+
+function draw(nodes, inCell, nicknameHref) {
+    return nodes.flatMap((node) => {
+        if (node.type === 'text') return text(node.text, nicknameHref);
         if (node.type === 'br') return h('br');
         if (node.type === 'quote-by') return h('p', { class: 'mb-1 text-xs font-semibold text-muted-foreground' }, node.text);
 
@@ -73,7 +89,7 @@ function draw(nodes, inCell) {
         const element = h(
             node.tag,
             { ...node.attrs, style: node.style, class: [CLASSES[node.kind], extra] },
-            node.kind === 'hr' ? undefined : draw(node.children, inCell || node.kind === 'td' || node.kind === 'th'),
+            node.kind === 'hr' ? undefined : draw(node.children, inCell || node.kind === 'td' || node.kind === 'th', nicknameHref),
         );
 
         // A wide table scrolls inside the post instead of pushing the page sideways.
@@ -85,11 +101,13 @@ export default defineComponent({
     name: 'BbcodePreview',
     props: {
         source: { type: String, required: true },
+        // Where an empty nickname is set, for the red note that stands in for it; without one the note is not a link.
+        nicknameHref: { type: String, default: null },
     },
     setup(props) {
         const tree = computed(() => parseBbcode(props.source));
 
-        return () => h('div', { class: 'text-sm leading-relaxed break-words text-foreground', 'data-bbcode-preview': '' }, draw(tree.value, false));
+        return () => h('div', { class: 'text-sm leading-relaxed break-words text-foreground', 'data-bbcode-preview': '' }, draw(tree.value, false, props.nicknameHref));
     },
 });
 </script>
