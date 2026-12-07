@@ -6,8 +6,8 @@
 | --- | --- |
 | `caddy` | HTTPS on 80/443, with a Let's Encrypt certificate for `APP_DOMAIN`, proxying to `app` |
 | `app` | nginx + PHP-FPM. Runs `migrate --force` and `optimize` on every start |
-| `queue` | `queue:work`: the roster, LOA and practice-capture jobs |
-| `scheduler` | `schedule:work`: queues the syncs on their cron (see the main README) |
+| `queue` | `queue:work`: every queued job (syncs, practice capture, Google Drive and Sheets copies) |
+| `scheduler` | `schedule:work`: runs the schedule in [docs/operations.md](../docs/operations.md#scheduler) |
 | `mysql` | MySQL 8.4, data in the `mysql` volume |
 
 `app`, `queue` and `scheduler` run the same image, built from the `Dockerfile`.
@@ -34,7 +34,7 @@ Fill in `.env`:
   separated, and `CRCON_API_KEY` is the key they share. An instance with its own key takes it after a `|`
   (`https://t1-hll.example.org/|other-key`). With `CRCON_SERVERS` empty, `CRCON_BASE_URL` is the only instance.
 
-Then start it and finish the first-run steps from the main README:
+Then start it and finish the first-run steps from [docs/operations.md](../docs/operations.md#first-install-admin-and-seed):
 
 ```bash
 docker compose up -d --build
