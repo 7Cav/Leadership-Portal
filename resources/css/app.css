@@ -5,6 +5,9 @@
 @source '../../storage/framework/views/*.php';
 @source '../views';
 @source '../js/**/*.vue';
+/* Storybook's stories are not the portal: their classes stay out of the portal's CSS. Storybook adds them back
+   in .storybook/preview.css. */
+@source not '../js/**/*.stories.js';
 
 /* `dark:` follows a `.dark` class on <html> (set pre-paint in app.blade.php, toggled by
    useTheme from the header toggle and the user menu), not the OS setting alone, so the in-app
