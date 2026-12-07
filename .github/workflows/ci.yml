@@ -1,10 +1,10 @@
 name: CI
 
 # The quality gate (Story 1.3, NFR9). Every push to and PR against the integration
-# branch runs all seven gates — Pint, Deptrac, Pest, Vitest, Playwright, npm audit and
-# composer audit. They run as separate jobs, so the overall pipeline status is failure if
-# ANY single gate fails (AND-combined, not advisory). External API seams are never called
-# from CI.
+# branch runs all eight gates — Pint, Deptrac, Pest, Vitest, Playwright, npm audit,
+# composer audit and the Storybook build. They run as separate jobs, so the overall
+# pipeline status is failure if ANY single gate fails (AND-combined, not advisory).
+# External API seams are never called from CI.
 #
 # Third-party actions are pinned to a full commit SHA, with the tag it was taken from in a
 # comment: a tag can be moved to different code after we start trusting it, a SHA cannot.
@@ -172,6 +172,28 @@ jobs:
 
       - name: Vitest (Vue unit tests)
         run: npm run test:unit
+
+  # ── Storybook (#795): every story still compiles; the Vitest gate above proves each one renders ──
+  storybook:
+    name: Storybook (build)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build Storybook
+        run: npm run build-storybook
 
   # ── Supply-chain gate: no known high/critical advisory in the npm lockfile, none in composer.lock ──
   audit:
