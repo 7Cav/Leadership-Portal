@@ -3,8 +3,8 @@
 ## In short
 
 The portal is a Laravel app plus a queue worker and the scheduler. The full Docker setup, first install and updates
-are in [docker/README.md](../docker/README.md); the non-Docker install, queue and scheduler details are in the main
-[README](../README.md#deploying). This page is the checklist.
+are in [docker/README.md](../docker/README.md). This page covers the rest: deploying without Docker, the production
+settings, the queue and the schedule, the first install, the env keys and the optional integrations.
 
 ## Deploy
 
@@ -22,18 +22,98 @@ Without Docker:
 
 ```bash
 composer install --no-dev --optimize-autoloader
-npm ci
+npm ci                       # the build tools are dev dependencies, so keep NODE_ENV unset here
 npm run build
 php artisan migrate --force
-php artisan config:cache
-php artisan queue:restart
+php artisan config:cache     # re-run after every .env change
+php artisan queue:restart    # so running workers pick up the new code
+php artisan portal:tutorial-template
 ```
+
+Without Docker, keep `storage/app` writable by the app, and set the PHP upload limits given under Counseling documents
+below.
+
+## Production settings
+
+Start from `.env.example` (or `.env.production.example` with Docker); every key is documented there.
+
+- `APP_ENV=production` and `APP_DEBUG=false`. `APP_URL` is the public `https://` address; the 7Cav SSO callback is
+  built from it (`SEVENCAV_OAUTH_REDIRECT_URI`).
+- `APP_KEY` is empty in the example. Set it once on a new install with `php artisan key:generate` and keep it: a new
+  key signs everyone out.
+- Serve over HTTPS. Leave `SESSION_SECURE_COOKIE` unset: it defaults to true when `APP_ENV=production`
+  (`config/session.php`), so the session cookie is only sent over HTTPS. `Strict-Transport-Security` is sent only in
+  production and only on a request the app sees as HTTPS (`SetSecurityHeaders`).
+- Behind a load balancer or TLS-terminating proxy, set `TRUSTED_PROXIES` to the proxy's IPs or CIDRs
+  (comma-separated, never `*`). Without it the app sees every request as coming from the proxy (one sign-in throttle
+  bucket for everyone) and, when the proxy terminates TLS, as plain HTTP (no HSTS). It is read from config
+  (`portal.trusted_proxies`) on each request, so setting it in `.env` works; run `config:cache` again after changing
+  it.
+- `DEMO_TOOLS=false` (the default). It switches on `portal:demo-history` and Settings > Demo data, which write demo
+  rows into the real database.
+- `QUEUE_CONNECTION=database` (the default) needs no extra service. Keep `DB_QUEUE_RETRY_AFTER` above 900; see below.
+
+## Queue worker
+
+Every sync, the practice capture, the roll call reply read and the Google Drive and Sheets copies run as queued jobs,
+so nothing syncs without a worker. That includes the manual syncs: an Admin's *Sync now* and a leader's *Sync this
+unit* on the Roster page. Keep one running and restart it if it exits:
+
+```bash
+php artisan queue:work
+```
+
+Each job sets its own timeout and retry limit, which take precedence over the worker's `--timeout` and `--tries`:
+
+| Job | Timeout | Retries |
+| --- | --- | --- |
+| `SyncRosterJob` | 120 s | until 30 minutes have passed, giving up after 3 exceptions |
+| `SyncLoasJob` | 900 s (the first full run reads a year of leave) | until 60 minutes have passed, giving up after 3 exceptions |
+| `CaptureSectionPracticeJob` | 120 s | 5 tries |
+| `ReadRollcallRepliesJob` | 300 s | 3 tries |
+| `SyncCalendarJob` | 120 s | 3 tries, a minute apart |
+| `UploadCounselingDocumentJob` | 120 s | 5 tries, with growing pauses |
+| `PushStaffReportToSheetJob` | 60 s | 5 tries, with growing pauses |
+
+The queue's `retry_after` (`DB_QUEUE_RETRY_AFTER` for the database queue, 960 by default) must be longer than the
+longest job timeout, so more than 900. If it is shorter, the queue hands a still-running LOA sync to another worker as
+if it had died.
+
+## Scheduler
+
+Add one cron entry that runs the Laravel scheduler every minute (the Docker `scheduler` container runs
+`schedule:work` instead):
+
+```cron
+* * * * * cd /path/to/portal && php artisan schedule:run >> /dev/null 2>&1
+```
+
+It runs these commands from `routes/console.php`; `php artisan schedule:list` shows them. To change when one runs,
+change its schedule there. All times are UTC.
+
+| Command | When | What it does | Runs only if |
+| --- | --- | --- | --- |
+| `portal:sync-roster` | hourly, on the hour | queues `SyncRosterJob` | always |
+| `portal:sync-loas` | hourly, at :15 | queues `SyncLoasJob` (the last two weeks of leave, new ELOA threads) | `CAV_API_KEY` is set, or the forum key and `SEVENCAV_FORUM_LOA_NODES` for ELOA alone |
+| `portal:sync-loas --full` | daily, at 03:30 | queues `SyncLoasJob` (the whole year, and removes leave the forum no longer has) | the same |
+| `portal:read-rollcall-replies` | hourly, at :45 | queues `ReadRollcallRepliesJob` | `SEVENCAV_FORUM_API_KEY` is set |
+| `portal:sync-calendar` | hourly, at :50 | queues `SyncCalendarJob` | always |
+| `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
+| `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
+| `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
+| `portal:purge-changelog` | hourly, at :40 | removes changelog entries deleted more than 72 hours ago | always |
+| `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
+| `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
+| `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
+
+The sync commands queue their job, so a queue worker picks it up; add `--now` to run one in the foreground instead,
+e.g. `php artisan portal:sync-roster --now` for the first sync. Locally, `php artisan schedule:work` runs the
+scheduler in the foreground; `composer dev` starts a queue listener but not the scheduler.
 
 ## After deploy
 
 1. Check the containers are up: `docker compose ps`.
-2. Check the schedule is loaded: `php artisan schedule:list` (roster sync hourly, LOA sync hourly at :15 and a full
-   run daily at 03:30, the LOA ones only once `CAV_API_KEY` is set; the activity log prune daily at 04:15).
+2. Check the schedule is loaded: `php artisan schedule:list` should list the commands in the table above.
 3. If this deploy changes the org import or billet rules (as the HQ staff placement, staff portfolios and acting leads
    change did), run the import step below.
 
@@ -60,25 +140,45 @@ Until the import runs, none of those exist and those billets give no scope.
 
 ## First install, Admin and seed
 
-```bash
-php artisan portal:admin <forum username>      # after that user signed in once; --forum-id=<id> skips the prompt
-php artisan db:seed --class=CourseCatalogSeeder --force
-```
+1. Sign in once through 7Cav SSO, so your portal user exists.
+2. Make yourself Admin. The exact username shows the matched account and asks to confirm; `--forum-id` skips the
+   prompt (for scripts). An account with no Cav profile linked needs `--force`; `--revoke` removes the flag. It
+   refuses a user who has never signed in.
 
-Never run a bare `db:seed` or `migrate --seed` in production; see the main README for which seeders create test data.
+   ```bash
+   php artisan portal:admin <your forum username>
+   php artisan portal:admin --forum-id=<your forum user id>
+   ```
+
+3. Seed the course catalog. It needs an Admin to record the audited writes against, so it fails until step 2 is done.
+   Re-running it is safe; existing course codes are skipped.
+
+   ```bash
+   php artisan db:seed --class=CourseCatalogSeeder --force
+   ```
+
+4. Run the import from the Cav roster (above), then let the roster sync run, or start it with *Sync now* on the Roster
+   page.
+
+Only `CourseCatalogSeeder` belongs in production. Never run a bare `db:seed` or `migrate --seed`: every other seeder
+creates test users, units, grants or records for the browser tests, and refuses to run unless `APP_ENV` is `local`,
+`testing` or `e2e`.
 
 ## Useful commands
+
+The scheduled commands in the Scheduler table can all be run by hand as well. These are the ones an operator runs:
 
 | Command | What it does |
 | --- | --- |
 | `php artisan portal:sync-roster [--now]` | Queue (or run now) a whole-roster sync |
-| `php artisan portal:sync-loas [--full] [--now]` | Queue (or run now) the LOA sync; refuses while `CAV_API_KEY` is unset |
+| `php artisan portal:sync-loas [--full] [--now]` | Queue (or run now) the LOA sync; refuses until `CAV_API_KEY` (or the forum key and LOA nodes) is set |
+| `php artisan portal:read-rollcall-replies [--now]` | Queue (or run now) the read of the roll call thread replies; refuses without `SEVENCAV_FORUM_API_KEY` |
+| `php artisan portal:sync-calendar [--now]` | Queue (or run now) the 7Cav calendar read |
+| `php artisan portal:capture-practices --dry-run` | List which practice captures would be queued and why the other sections are skipped; queues nothing |
+| `php artisan portal:backfill-practice-captures [--dry-run]` | Capture past practices again over their slot's hour, for sections that set their slot after practising. Writes marks unless `--dry-run` |
 | `php artisan portal:admin <username> [--revoke] [--force]` | Grant or remove the Admin flag (audited) |
-| `php artisan portal:prune-page-visits` | Delete activity log page visits older than 30 days (scheduled daily) |
 | `php artisan portal:tutorial-template` | Build the empty, migrated database every tutorial practice copy starts from. Run after a deploy with new migrations, or the first person to start the tutorial waits for it |
-| `php artisan portal:tutorial-prune [--days=2]` | Remove tutorial practice copies unused for two days (scheduled daily at 04:10). Exit already removes a copy |
-| `php artisan portal:prune-notifications` | Delete notifications read more than 14 days ago; unread ones stay (scheduled daily) |
-| `php artisan portal:demo-history <unit> [--weeks=N] [--purge] [--as=<admin>]` | Demo history, only with `DEMO_TOOLS=true` |
+| `php artisan portal:demo-history <unit> [--weeks=N] [--purge] [--as=<admin>]` | Demo history, only with `DEMO_TOOLS=true` (see Demo data) |
 
 ## Env keys that matter
 
@@ -99,6 +199,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Counseling documents to Google Drive | `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY`, `GOOGLE_DRIVE_FOLDER_ID` (see below) |
 | Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the Drive service account's email and key |
 | Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
+| In-portal guides | `DOCS_ENABLED` (off: every /docs route answers 404), `DOCS_FEEDBACK_URL` |
 | Demo | `DEMO_TOOLS` (keep false in production) |
 
 Which of these a game uses is set per game on Settings > Games. A game whose interface has no keys set (or is set to
@@ -148,6 +249,8 @@ no column for an FTX, an operation, a class or an event, so it leads the other e
 On both tabs "Did you spend one hour" is the presence answer: "Yes, public server", "Yes, office hour (date): note"
 or "No". A report sent before presence was asked keeps the accountability Yes or No there, and an office hour sent
 then as accountability still leads the other events.
+
+The row is appended on the queue (`PushStaffReportToSheetJob`), up to 5 tries, so a slow or failing Google never delays
 or fails the send. With no spreadsheet id nothing is pushed and nothing errors. A report that still shows "Not sent to
 the sheet yet" after the last try is named in the queue worker's log with why, never the key. The portal only appends
 rows: it cannot read, change or delete anything in the sheet.
@@ -200,10 +303,41 @@ real data. The session and the database cache use a second connection to the por
 of the default one), so a tutorial request can save the session while its own access to the real database is
 blocked.
 
+## Demo data
+
+To show the portal with history on the real roster, generate a few past weeks of plausible roll call signatures,
+Section Practice marks and sent weekly reports. Generated rows are tagged `is_demo`, never touch troopers, units or
+users, and skip any week that already holds real records. Leave this off in production.
+
+```bash
+# 1. Switch the demo tools on
+echo "DEMO_TOOLS=true" >> .env && php artisan config:clear
+
+# 2. Be an Admin and have the org structure imported and the roster synced (see First install)
+
+# 3. Generate 8 completed weeks for a unit's whole subtree (designation or unit id; 1 to 12 weeks)
+php artisan portal:demo-history A/1-7 --weeks=8
+
+# Remove it again (only demo rows are deleted)
+php artisan portal:demo-history A/1-7 --purge
+```
+
+Each week is one audited transaction. Section reports are sent for every generated week; platoon and company reports
+for all but the most recent one, so that week's roll-up can be sent live during the demo. The current week is never
+touched. Re-running replaces the earlier demo rows with the same deterministic pattern. The audit actor and report
+sender is the earliest Admin, or pass `--as=<username>`.
+
+A generated section report does not lock its week's roll call. A real sent report does: once a section's weekly report
+for a week is sent, that week's roll call is read-only, unless the report is reopened with *Edit report* before its
+deadline (`ReportEditWindow`). Marking over a demo week is how a leader makes it real.
+
+The same tools are on Settings > Demo data (Admin only, shown only while `DEMO_TOOLS=true`): pick a unit, choose 1 to
+12 weeks, then Generate or Purge.
+
 ## Technical appendix
 
-- Jobs: `SyncRosterJob`, `CaptureSectionPracticeJob` and `UploadCounselingDocumentJob` have a 120 second timeout, `SyncLoasJob` 900 seconds. The two syncs
-  are unique jobs, so repeated clicks do not stack runs; a capture never runs twice at once for the same practice.
+- Jobs: the timeouts and retries are in the queue worker table above. The roster, LOA, calendar and roll call reply
+  jobs are unique jobs, so repeated clicks do not stack runs; a capture never runs twice at once for the same practice.
 - Each sync run is recorded in `sync_runs`; the pages read the last good run for their "synced at" notes.
 - The import is `app/Commands/Units/ImportOrgStructure.php` and takes a cache lock, so a second import at the same time
   is refused.

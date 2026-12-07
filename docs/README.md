@@ -14,7 +14,7 @@ the Cav roster (or an Admin's assignment), not on a role someone types in.
 | --- | --- | --- |
 | [permissions.md](permissions.md) | S6, unit leadership | Who can see and change what, per command layer, with a full matrix and how scope is worked out |
 | [features.md](features.md) | S6, unit leadership | Every page and what it does, the background syncs, makeups, JSAM guests and the KPI definitions |
-| [operations.md](operations.md) | S6, whoever deploys | Deploy and after-deploy steps, the Import from Cav roster step, the env keys that matter |
+| [operations.md](operations.md) | S6, whoever deploys | Deploying with or without Docker, the queue worker and the schedule, first install, the Import from Cav roster step, the env keys that matter, demo data |
 | [copywriting.md](copywriting.md) | Developers, coding agents | The rules and glossary for every piece of user-facing text in the portal |
 | [sensitive-information.md](sensitive-information.md) | Everyone who commits, writes PRs or issues | What must never be pushed to this public repo, what is fine, and what to do if something leaks |
 
@@ -30,5 +30,5 @@ Each file ends with a short technical appendix for developers that names the cod
 - A "Cav week" runs from Saturday 00:00 UTC to the next Saturday 00:00 UTC. All times in the portal are UTC.
 - Unit names in examples (`A/1-7`, `1/A/1-7`) follow the Cav designations the org import reads.
 
-Developers: the main [README](../README.md) covers install and the scheduler, [CONTRIBUTING.md](../CONTRIBUTING.md)
+Developers: [CONTRIBUTING.md](../CONTRIBUTING.md) covers the dev setup and
 the conventions, and each folder under `app/` has its own README with the architecture decisions (AD-n) it follows.
