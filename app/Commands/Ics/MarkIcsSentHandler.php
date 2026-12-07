@@ -11,13 +11,15 @@ use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Support\Audit\ActingFor;
 use App\Support\Audit\AuditEnvelope;
+use App\Support\Time\WeekLabel;
 use Carbon\CarbonImmutable;
 
 /**
  * Marks a trooper as sent their section's ICS, or takes the mark off, as one audited action (`ics.marked_sent` or
  * `ics.unmarked`, AD-16, no reason), B/2-7 feedback. Who may: anyone whose write scope holds the section, as for its
  * roll call. A mark needs the trooper to be in the section now; taking one off does not, so a mistake can be undone
- * after a move. Marking again, or taking off a mark that is not there, writes and logs nothing.
+ * after a move. Marking again, or taking off a mark that is not there, writes and logs nothing; marking a trooper
+ * another leader already marked is refused with who did (07DEC26), as their page may not have shown it yet.
  */
 class MarkIcsSentHandler
 {
@@ -66,11 +68,16 @@ class MarkIcsSentHandler
             throw InvalidIcsException::notInSection();
         }
 
+        [$by] = $this->acting->attribute($actor->id);
+
         if ($current !== null) {
+            // A second leader marking it after the first (07DEC26): told who did, so they do not send a second PM.
+            if ($current->sent_by !== $by) {
+                throw InvalidIcsException::alreadySent($this->nameOf($current->sentBy), WeekLabel::date($current->sent_at).' '.WeekLabel::zulu($current->sent_at));
+            }
+
             return $current;
         }
-
-        [$by] = $this->acting->attribute($actor->id);
 
         return $this->audit->record(
             actorId: $actor->id,
@@ -79,5 +86,17 @@ class MarkIcsSentHandler
             reasonRequired: false,
             mutation: fn () => $this->ics->markSent($command->trooperId, $section->id, CarbonImmutable::now(), $by),
         );
+    }
+
+    /** The leader's roster name, such as "SGT Vasquez.R", else their forum username. */
+    private function nameOf(?User $leader): ?string
+    {
+        if ($leader === null) {
+            return null;
+        }
+
+        $trooper = $leader->cav_id === null ? null : $this->troopers->byCavId([(int) $leader->cav_id])->first();
+
+        return $trooper?->display_name ?? $leader->username;
     }
 }

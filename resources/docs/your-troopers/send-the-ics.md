@@ -3,7 +3,7 @@ title: Send the ICS to new troopers
 summary: Send each new, returning or transferring trooper the right welcome message, filled in for them, and track who has had it.
 section: your-troopers
 order: 8
-updated: 2026-12-06
+updated: 2026-12-07
 audience: leader
 page: /ics
 ---
@@ -26,6 +26,13 @@ page: /ics
 1. On a trooper's row, choose **Copy message**. The copied text already has their name, rank and unit filled in.
 2. Choose **Open forum PM**. A new forum conversation opens with the trooper and the title filled in. Paste the message and send it there.
 3. Back in the portal, choose **Mark sent**. The row shows who marked it and when. **Undo** takes the mark away if it was a mistake.
+
+## When more than one leader sends it
+
+The list keeps itself up to date while the page is open, so you see another leader's work without refreshing.
+
+- When a leader copies a trooper's message or opens their PM, the row shows **SGT Doe.J started it 2 min ago** to everyone else. Check with them before you send a second one. The note goes away after 30 minutes, or once the trooper is marked sent.
+- If another leader marked the trooper sent before you, **Mark sent** says who did and when instead.
 
 > [!good-to-know] The portal never sends anything itself. The message goes out only when you send the forum PM.
 

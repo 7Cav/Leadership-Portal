@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import {
     PhArrowSquareOut,
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/native-select";
 import EmptyState from "@/components/EmptyState.vue";
 import { copyText } from "@/lib/clipboard";
-import { forumDate } from "@/lib/forumDate";
+import { forumDate, forumZulu } from "@/lib/forumDate";
 import { onHttpException } from "@/lib/httpError";
 
 // The ICS page (B/2-7 feedback, CPT Swanson 29OCT26): the message a section sends a trooper who has just arrived, and
@@ -29,6 +29,11 @@ import { onHttpException } from "@/lib/httpError";
 // The messages are templates in three kinds (06DEC26): for a new trooper, a re-enlistment and an incoming transfer,
 // written under Settings > Templates > ICS. Each trooper gets the kind that matches how they arrived, and the section's
 // leaders pick which template of each kind the section uses here, as they pick the roll call's on the roll call.
+//
+// Live (07DEC26: "so no doubles get sent"): the list reloads every few seconds while the page is in view, and at
+// once when it comes back into view, so a leader sees another's mark without a refresh. Copying a trooper's message or
+// opening their PM leaves a note, "SGT Vasquez.R started it 2 min ago", for the section's other leaders; and marking a
+// trooper another leader already marked is refused with who did.
 const props = defineProps({
     // The sections in the viewer's scope, for the picker: `[{ id, designation, name, platoon }]`.
     sections: { type: Array, required: true },
@@ -53,6 +58,8 @@ const props = defineProps({
     },
     // A trooper who arrived this many days ago or less is new.
     newDays: { type: Number, default: 30 },
+    // How long a leader's "started" note shows, in minutes.
+    startedMinutes: { type: Number, default: 30 },
 });
 
 const page = usePage();
@@ -82,7 +89,61 @@ function copyMessage(trooper) {
     copyText(trooper.message, "Message copied", {
         description: `Paste it into the forum conversation to ${trooper.displayName}.`,
     });
+    started(trooper);
 }
+
+// Tells the section's other leaders this one started on the trooper's message. Only a leader who may mark leaves the
+// note, once the trooper is not marked; a failure says nothing, as the message itself was copied all the same.
+function started(trooper) {
+    if (!props.canMark || trooper.sent || trooper.started?.byYou) return;
+    router.post(
+        `/ics/${props.section.id}/troopers/${trooper.id}/started`,
+        {},
+        { preserveScroll: true, preserveState: true, only: LIVE },
+    );
+}
+
+// The parts of the page another leader can change: reloaded every POLL_MS while the page is in view, and at once when
+// it comes back into view. Not while this leader's own mark is on its way, so it does not flicker back.
+const LIVE = ["troopers", "counts"];
+const POLL_MS = 10000;
+let timer = null;
+function refresh() {
+    if (!props.section || busy.value !== null) return;
+    if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+    )
+        return;
+    router.reload({ only: LIVE, preserveScroll: true, preserveState: true });
+}
+function onVisible() {
+    if (document.visibilityState === "visible") refresh();
+}
+onMounted(() => {
+    timer = setInterval(refresh, POLL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", refresh);
+});
+onBeforeUnmount(() => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("focus", refresh);
+});
+
+// "SGT Vasquez.R started it 4 min ago", or "You started it", for the badge.
+function startedText(trooper) {
+    const note = trooper.started;
+    if (!note) return "";
+    if (note.byYou) return "You started it";
+    const minutes = Math.max(
+        0,
+        Math.round((Date.now() - new Date(note.at).getTime()) / 60000),
+    );
+
+    return `${note.byName ?? "Another leader"} started it ${minutes < 1 ? "just now" : `${minutes} min ago`}`;
+}
+const sentBy = (trooper) => trooper.sent?.byName ?? trooper.sent?.by;
 
 function mark(trooper, sent) {
     busy.value = trooper.id;
@@ -92,6 +153,7 @@ function mark(trooper, sent) {
         { sent },
         {
             preserveScroll: true,
+            only: LIVE,
             onError: (errors) =>
                 (error.value = errors.ics ?? Object.values(errors)[0] ?? null),
             onHttpException: onHttpException(
@@ -398,11 +460,20 @@ const kindLabel = (trooper) =>
                             data-testid="ics-sent"
                         >
                             <PhCheck aria-hidden="true" />Sent
-                            {{ forumDate(trooper.sent.at)
-                            }}<template v-if="trooper.sent.by">
-                                by {{ trooper.sent.by }}</template
+                            {{ forumZulu(trooper.sent.at)
+                            }}<template v-if="sentBy(trooper)">
+                                by {{ sentBy(trooper) }}</template
                             >
                         </Badge>
+                        <Badge
+                            v-else-if="trooper.started"
+                            :variant="
+                                trooper.started.byYou ? 'outline' : 'warning'
+                            "
+                            :title="`Shown for ${startedMinutes} minutes, or until it is marked sent.`"
+                            data-testid="ics-started"
+                            >{{ startedText(trooper) }}</Badge
+                        >
                         <Badge
                             v-else
                             :variant="trooper.isNew ? 'warning' : 'outline'"
@@ -429,6 +500,7 @@ const kindLabel = (trooper) =>
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     data-testid="ics-pm"
+                                    @click="started(trooper)"
                                     ><PhArrowSquareOut aria-hidden="true" />Open
                                     forum PM</a
                                 >

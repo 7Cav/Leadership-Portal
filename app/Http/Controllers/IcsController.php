@@ -6,6 +6,8 @@ use App\Authorization\ScopeResolver;
 use App\Commands\Ics\InvalidIcsException;
 use App\Commands\Ics\MarkIcsSent;
 use App\Commands\Ics\MarkIcsSentHandler;
+use App\Commands\Ics\StartIcs;
+use App\Commands\Ics\StartIcsHandler;
 use App\Commands\Templates\InvalidTemplateException;
 use App\Commands\Templates\PickSectionTemplate;
 use App\Models\ArtifactType;
@@ -40,13 +42,17 @@ use Inertia\Response;
  * the section's pick, else the company default, else the regiment default). Each trooper gets the kind that matches how
  * they arrived ({@see IcsArrivals}). The section's leaders pick a template of each kind here.
  *
- * One section at a time, picked from the sections in the viewer's scope (AD-8). Every write is an audited Command,
- * scope-gated in its handler.
+ * One section at a time, picked from the sections in the viewer's scope (AD-8). Every write is a Command scope-gated in
+ * its handler, audited except the "started" note a leader leaves on copying a message (07DEC26). The page reloads the
+ * list every few seconds, so two leaders see each other's notes and marks without a refresh.
  */
 class IcsController extends Controller
 {
     /** A trooper who joined the section this many days ago or less is listed as new. */
     public const NEW_DAYS = 30;
+
+    /** How long "started by" shows after a leader copied the message or opened the PM, unless it is marked sent first. */
+    public const STARTED_MINUTES = 30;
 
     public function __construct(
         private readonly ScopeResolver $scope,
@@ -73,6 +79,7 @@ class IcsController extends Controller
                 'platoon' => $unit->parent?->callsign ?? $unit->parent?->name,
             ])->values()->all(),
             'newDays' => self::NEW_DAYS,
+            'startedMinutes' => self::STARTED_MINUTES,
             ...($section === null ? ['section' => null] : $this->sectionProps($user, $section, $writable)),
         ]);
     }
@@ -83,6 +90,21 @@ class IcsController extends Controller
 
         try {
             $handler->handle($request->user(), new MarkIcsSent($section, $trooper, (bool) $data['sent']));
+        } catch (InvalidIcsException $e) {
+            throw ValidationException::withMessages(['ics' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /**
+     * A leader copied a trooper's message or opened the forum PM (07DEC26): noted for the section's other leaders, so no
+     * second message goes out. Same rule as marking; not audited.
+     */
+    public function start(Request $request, int $section, int $trooper, StartIcsHandler $handler): RedirectResponse
+    {
+        try {
+            $handler->handle($request->user(), new StartIcs($section, $trooper));
         } catch (InvalidIcsException $e) {
             throw ValidationException::withMessages(['ics' => $e->getMessage()]);
         }
@@ -146,12 +168,15 @@ class IcsController extends Controller
         $ids = $members->modelKeys();
         $arrivals = $this->arrivals->in($section->id, $members);
         $records = $this->ics->recordsIn($section->id, $ids);
+        $starts = $this->ics->startsIn($section->id, $ids, CarbonImmutable::now()->subMinutes(self::STARTED_MINUTES));
+        $names = $this->leaderNames($records->pluck('sentBy')->merge($starts->pluck('startedBy'))->filter());
         $sender = $this->sender($user);
         $newFrom = CarbonImmutable::now()->subDays(self::NEW_DAYS);
 
-        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $section, $platoon, $bodies, $sender, $newFrom) {
+        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom) {
             $arrival = $arrivals[$trooper->id];
             $record = $records->get($trooper->id);
+            $start = $record === null ? $starts->get($trooper->id) : null;
 
             return [
                 'id' => $trooper->id,
@@ -166,6 +191,13 @@ class IcsController extends Controller
                 'sent' => $record === null ? null : [
                     'at' => $record->sent_at->toIso8601String(),
                     'by' => $record->sentBy?->username,
+                    'byName' => $names->get($record->sent_by),
+                ],
+                // A leader who copied the message or opened the PM in the last STARTED_MINUTES, while it is not marked.
+                'started' => $start === null ? null : [
+                    'at' => $start->started_at->toIso8601String(),
+                    'byName' => $names->get($start->started_by) ?? $start->startedBy?->username,
+                    'byYou' => $start->started_by === $user->id,
                 ],
                 'message' => IcsMessage::render($bodies[$arrival['type']->value], $trooper, $section, $platoon, $sender, $arrival['from']),
             ];
@@ -217,6 +249,20 @@ class IcsController extends Controller
         };
 
         return route('settings.templates', array_filter(['type' => $type->value, ...$owner, 'template' => $template?->id]));
+    }
+
+    /**
+     * Each leader's roster name, such as "SGT Vasquez.R", keyed by user id; their forum username when no roster name.
+     *
+     * @param  Collection<int, User>  $users
+     * @return Collection<int, string>
+     */
+    private function leaderNames(Collection $users): Collection
+    {
+        $users = $users->unique('id');
+        $roster = $this->troopers->byCavId($users->pluck('cav_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all())->keyBy('cav_id');
+
+        return $users->mapWithKeys(fn (User $leader) => [$leader->id => $roster->get($leader->cav_id)?->display_name ?? (string) $leader->username]);
     }
 
     /** The viewer's own name for `{{sender}}`: their roster name, else their forum username. */

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { mount } from "@vue/test-utils";
 import Ics from "../Ics.vue";
@@ -9,6 +9,7 @@ const page = reactive({
 });
 const post = vi.fn();
 const get = vi.fn();
+const reload = vi.fn();
 const copied = vi.fn();
 
 vi.mock("@inertiajs/vue3", async (importOriginal) => ({
@@ -17,6 +18,7 @@ vi.mock("@inertiajs/vue3", async (importOriginal) => ({
     router: {
         post: (...args) => post(...args),
         get: (...args) => get(...args),
+        reload: (...args) => reload(...args),
     },
     usePage: () => page,
 }));
@@ -117,8 +119,10 @@ describe("Ics page", () => {
     beforeEach(() => {
         post.mockReset();
         get.mockReset();
+        reload.mockReset();
         copied.mockReset();
     });
+    afterEach(() => vi.useRealTimers());
 
     it("lists each kind of message with the template the section uses and why, and the counts", () => {
         const wrapper = factory();
@@ -271,6 +275,119 @@ describe("Ics page", () => {
             "/ics",
             { section: "48" },
             expect.anything(),
+        );
+    });
+    it("leaves a note for the other leaders when a leader copies a message or opens the PM, once", async () => {
+        const wrapper = factory();
+
+        await wrapper
+            .get('[data-testid="ics-row-1"] [data-testid="ics-copy"]')
+            .trigger("click");
+        expect(post).toHaveBeenCalledWith(
+            "/ics/47/troopers/1/started",
+            {},
+            expect.objectContaining({ only: ["troopers", "counts"] }),
+        );
+
+        // Opening the PM of a trooper already marked leaves none.
+        post.mockReset();
+        const pm = wrapper.get(
+            '[data-testid="ics-row-2"] [data-testid="ics-pm"]',
+        );
+        pm.element.addEventListener("click", (event) => event.preventDefault());
+        await pm.trigger("click");
+        expect(post).not.toHaveBeenCalled();
+
+        // Nor does a viewer who may only read.
+        const reader = factory({ canMark: false });
+        await reader
+            .get('[data-testid="ics-row-1"] [data-testid="ics-copy"]')
+            .trigger("click");
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    it("shows who started on a trooper's message, and who sent it when, by roster name", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2026-12-07T08:05:00Z"));
+        const wrapper = factory({
+            troopers: [
+                trooper(1, {
+                    started: {
+                        at: "2026-12-07T08:01:00Z",
+                        byName: "SGT Vasquez.R",
+                        byYou: false,
+                    },
+                }),
+                trooper(3, {
+                    started: {
+                        at: "2026-12-07T08:04:50Z",
+                        byName: "SGT Me.A",
+                        byYou: true,
+                    },
+                }),
+                trooper(2, {
+                    sent: {
+                        at: "2026-12-07T07:40:00Z",
+                        by: "Leader.A",
+                        byName: "SSG Leader.A",
+                    },
+                }),
+            ],
+        });
+
+        expect(
+            wrapper
+                .get('[data-testid="ics-row-1"] [data-testid="ics-started"]')
+                .text(),
+        ).toBe("SGT Vasquez.R started it 4 min ago");
+        expect(
+            wrapper
+                .get('[data-testid="ics-row-3"] [data-testid="ics-started"]')
+                .text(),
+        ).toBe("You started it");
+        expect(
+            wrapper
+                .get('[data-testid="ics-row-2"] [data-testid="ics-sent"]')
+                .text(),
+        ).toMatch(/^Sent 07DEC26 07.40Z by SSG Leader\.A$/);
+    });
+
+    it("reloads the list every few seconds while in view, not while a mark is on its way, and stops when left", async () => {
+        vi.useFakeTimers();
+        const wrapper = factory();
+
+        vi.advanceTimersByTime(10000);
+        expect(reload).toHaveBeenCalledWith(
+            expect.objectContaining({
+                only: ["troopers", "counts"],
+                preserveScroll: true,
+            }),
+        );
+
+        reload.mockReset();
+        await wrapper
+            .get('[data-testid="ics-row-1"] [data-testid="ics-mark"]')
+            .trigger("click");
+        vi.advanceTimersByTime(10000);
+        expect(reload).not.toHaveBeenCalled();
+
+        wrapper.unmount();
+        vi.advanceTimersByTime(30000);
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it("shows why a mark was refused, such as another leader marking first", async () => {
+        const wrapper = factory();
+
+        await wrapper
+            .get('[data-testid="ics-row-1"] [data-testid="ics-mark"]')
+            .trigger("click");
+        post.mock.calls[0][2].onError({
+            ics: "SGT Vasquez.R already marked this trooper sent on 07DEC26 07 40Z. The list now shows it.",
+        });
+        await wrapper.vm.$nextTick();
+        expect(wrapper.get('[data-testid="ics-error"]').text()).toContain(
+            "SGT Vasquez.R already marked",
         );
     });
 });

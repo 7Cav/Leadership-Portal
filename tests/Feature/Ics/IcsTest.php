@@ -176,6 +176,57 @@ describe('marking a trooper sent', function () {
     });
 });
 
+describe('two leaders at once (07DEC26)', function () {
+    it("shows the other leaders who started on a trooper's message, by roster name, and that it was you to the one who did", function () {
+        $this->actingAs($this->sl)->from('/ics')->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}/started")->assertRedirect('/ics');
+
+        icsPage($this, $this->co, $this->section->id)->assertInertia(fn (Assert $page) => $page
+            ->where('troopers.0.id', $this->newbie->id)
+            ->where('troopers.0.started.at', '2026-12-06T12:00:00+00:00')
+            ->where('troopers.0.started.byName', 'SGT Vasquez.R')
+            ->where('troopers.0.started.byYou', false)
+            ->where('troopers.1.started', null)
+            ->where('startedMinutes', 30));
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page->where('troopers.0.started.byYou', true));
+
+        // Not audited: it is the page's own note.
+        expect(AuditLogEntry::query()->where('action', 'like', 'ics.%')->count())->toBe(0);
+    });
+
+    it('moves the note to the newest leader, drops it after 30 minutes, and stops noting once the trooper is marked', function () {
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}/started");
+        CarbonImmutable::setTestNow('2026-12-06 12:10:00');
+        $this->actingAs($this->co)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}/started");
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page->where('troopers.0.started.byYou', false)->where('troopers.0.started.at', '2026-12-06T12:10:00+00:00'));
+
+        CarbonImmutable::setTestNow('2026-12-06 12:41:00');
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page->where('troopers.0.started', null));
+
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}", ['sent' => true]);
+        $this->actingAs($this->co)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}/started")->assertRedirect();
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page->where('troopers.1.id', $this->newbie->id)->where('troopers.1.started', null));
+    });
+
+    it("refuses a note from another section's leader, and for a trooper who is not in the section", function () {
+        $this->actingAs($this->otherSl)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}/started")->assertForbidden();
+        $stranger = Trooper::factory()->create(['primary_section_id' => $this->other->id]);
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/troopers/{$stranger->id}/started")->assertSessionHasErrors('ics');
+
+        expect(DB::table('ics_starts')->count())->toBe(0);
+    });
+
+    it('refuses a second leader marking a trooper sent after the first, saying who did and when', function () {
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}", ['sent' => true]);
+
+        $this->actingAs($this->co)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}", ['sent' => true])
+            ->assertSessionHasErrors(['ics' => "SGT Vasquez.R already marked this trooper sent on 06DEC26 12\u{200A}00Z. The list now shows it."]);
+
+        expect(IcsRecord::query()->sole()->sent_by)->toBe($this->sl->id)
+            ->and(AuditLogEntry::query()->where('action', 'ics.marked_sent')->count())->toBe(1);
+        icsPage($this, $this->co, $this->section->id)->assertInertia(fn (Assert $page) => $page->where('troopers.1.sent.byName', 'SGT Vasquez.R'));
+    });
+});
+
 describe('how a trooper arrived', function () {
     it('sends a re-enlisted trooper the re-enlistment message and a transfer the transfer message, saying where from', function () {
         $returner = Trooper::factory()->create(['username' => 'Back.A', 'rank_short' => 'SPC', 'primary_section_id' => $this->section->id, 'returned_at' => '2026-12-03 08:00:00']);

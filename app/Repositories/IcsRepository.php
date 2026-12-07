@@ -3,12 +3,13 @@
 namespace App\Repositories;
 
 use App\Models\IcsRecord;
+use App\Models\IcsStart;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
- * Sole DB access for `ics_records` (AD-2, AD-22): which troopers were sent their section's ICS (B/2-7 feedback). The
- * message itself is a template ({@see TemplateVersionRepository}). Written by the audited ICS Commands only.
+ * Sole DB access for `ics_records` and `ics_starts` (AD-2, AD-22): which troopers were sent their section's ICS (B/2-7
+ * feedback), and who last started on one (07DEC26). The message itself is a template ({@see TemplateVersionRepository}). Written by the audited ICS Commands only.
  */
 interface IcsRepository
 {
@@ -27,4 +28,16 @@ interface IcsRepository
 
     /** Take the mark off. Returns the removed row, or null when there was none. */
     public function unmark(int $trooperId, int $unitId): ?IcsRecord;
+
+    /**
+     * Who last started on the ICS of `$unitId` for each of `$trooperIds` since `$since`, keyed by trooper id, each with
+     * the user who started it.
+     *
+     * @param  list<int>  $trooperIds
+     * @return Collection<int, IcsStart>
+     */
+    public function startsIn(int $unitId, array $trooperIds, CarbonInterface $since): Collection;
+
+    /** Note that `$by` started on the trooper's ICS at `$at`; starting again moves the note to the newest leader. */
+    public function start(int $trooperId, int $unitId, CarbonInterface $at, ?int $by): IcsStart;
 }
