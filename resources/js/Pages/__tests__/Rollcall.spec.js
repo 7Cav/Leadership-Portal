@@ -2218,11 +2218,21 @@ describe('Rollcall page', () => {
     describe('while last week\'s report is still due', () => {
         const DUE = { ...WEEK, date: '2026-09-26', start: '2026-09-26T00:00:00+00:00', isCurrent: false, previous: '2026-09-19', next: '2026-10-03', reporting: '2026-09-26' };
 
-        it('names the running week in "This week", since the bare URL opens the week still due', () => {
+        it('names the running week in "Go to this week", since the bare URL opens the week still due', () => {
             const wrapper = factory({ week: DUE });
 
-            expect(wrapper.findAll('a').find((a) => a.text() === 'This week').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
+            expect(wrapper.findAll('a').find((a) => a.text() === 'Go to this week').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
             expect(wrapper.find('[data-testid="next-week"]').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
+        });
+
+        it('grays out "Go to this week" while on this week, and links it from any other week', () => {
+            const here = factory().find('[data-testid="go-to-this-week"]');
+            expect(here.element.tagName).toBe('BUTTON');
+            expect(here.attributes('disabled')).toBeDefined();
+            expect(here.text()).toBe('Go to this week');
+
+            const away = factory({ week: { ...WEEK, date: '2026-09-26', isCurrent: false } }).find('[data-testid="go-to-this-week"]');
+            expect(away.element.tagName).toBe('A');
         });
 
         it('keeps the running week in the picker link once there', () => {
@@ -2419,6 +2429,45 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         visit.mockClear();
         post.mockReset().mockResolvedValue({ ok: true, status: 200, data: { savedAt: '2026-10-08T16:20:00+00:00', atRisk: [] } });
         document.body.innerHTML = '';
+    });
+
+    describe('next week, whose roll call goes up early', () => {
+        const NEXT = { ...WEEK, isCurrent: false, upcoming: true, date: '2026-10-10', start: '2026-10-10T00:00:00+00:00', previous: '2026-10-03', next: null };
+
+        it('says it is next week, opens on create, and keeps sign and close shut until the week starts', () => {
+            page.url = '/rollcall/12?week=2026-10-10&step=3';
+            const wrapper = cycle({ week: NEXT });
+
+            expect(wrapper.find('[data-testid="upcoming-week-notice"]').text()).toContain('create and post its roll call now');
+            expect(wrapper.find('[data-testid="past-week-notice"]').exists()).toBe(false);
+            expect(wrapper.find('[data-step="1"]').attributes('aria-current')).toBe('step');
+            expect(wrapper.find('[data-step="3"]').attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-step="4"]').attributes('disabled')).toBeDefined();
+        });
+
+        it('opens a created next-week roll call on post, with sign shut and saying when it opens', () => {
+            page.url = '/rollcall/12?week=2026-10-10&step=3';
+            const wrapper = cycle({ week: NEXT, flow: CREATED });
+
+            expect(wrapper.find('[data-step="2"]').attributes('aria-current')).toBe('step');
+            expect(wrapper.find('[data-step="2"]').attributes('disabled')).toBeUndefined();
+            expect(wrapper.find('[data-step="3"]').attributes('title')).toBe('Opens when the week starts');
+            expect(wrapper.find('[data-testid="report-deadline"]').exists()).toBe(false);
+        });
+
+        it('on the three steps, opens next week on review and post, with signatures and practice shut until it starts', () => {
+            page.url = '/rollcall/12?week=2026-10-10&step=1';
+            const wrapper = factory({ week: NEXT, flow: { version: 1, created: null } });
+
+            expect(wrapper.find('[data-testid="upcoming-week-notice"]').text()).toContain('post its roll call now');
+            expect(wrapper.find('[data-step="3"]').attributes('aria-current')).toBe('step');
+            expect(wrapper.find('[data-step="1"]').attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-step="2"]').attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-step="1"]').attributes('title')).toBe('Opens when the week starts');
+            // Nothing to confirm or fix yet: the practice has not happened and nobody can sign.
+            expect(wrapper.find('[data-testid="confirm-cluster"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="review-blockers"]').exists()).toBe(false);
+        });
     });
 
     it('keeps a week on the three-step flow exactly as it was', () => {

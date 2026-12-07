@@ -202,7 +202,7 @@ function linkAttrs(href) {
  * @returns {object[]} the nodes (see the shapes at the top of this file)
  */
 export function parseBbcode(source) {
-    const input = String(source ?? '');
+    const input = expandXtable(String(source ?? ''));
     const root = { kind: null, children: [] };
     const stack = [root];
     let last = 0;
@@ -360,6 +360,28 @@ export function parseBbcode(source) {
     }
 
     return strip(root.children);
+}
+
+// The forum's [XTABLE] add-on (B/2-7 feedback): a table written [XTABLE]{tbody}{tr}{td}...{/td}{/tr}{/tbody}[/XTABLE],
+// its rows and cells in braces, each cell perhaps with options ({td=width:120;align:center}). A post pasted from the forum
+// keeps it as written; for the preview, each complete [XTABLE] is read as the [TABLE] it draws: {thead} and {tbody} go,
+// rows and cells become [TR], [TD] and [TH], and the options are dropped, since the preview sizes a table itself. Only
+// the braces inside a closed [XTABLE] are read, so braces anywhere else stay text.
+const XTABLE = /\[xtable(?:=[^\]\r\n]*)?\]([\s\S]*?)\[\/xtable\]/gi;
+const XTABLE_PART = /\{(\/?)(thead|tbody|tfoot|tr|td|th)(?:=[^{}\r\n]*)?\}/gi;
+
+export function expandXtable(source) {
+    if (!/\[xtable/i.test(source)) return source;
+
+    return source.replace(XTABLE, (_whole, inner) => {
+        const body = inner.replace(XTABLE_PART, (_part, slash, name) => {
+            const lower = name.toLowerCase();
+
+            return ['thead', 'tbody', 'tfoot'].includes(lower) ? '' : `[${slash}${lower}]`;
+        });
+
+        return `[table]${body}[/table]`;
+    });
 }
 
 // The line break just before a block's closing tag belongs to the layout too.

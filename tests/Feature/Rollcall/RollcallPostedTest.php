@@ -34,11 +34,12 @@ it('shows a week never marked posted as not posted', function () {
         ->assertInertia(fn ($page) => $page->where('practice.posted', null));
 });
 
-it('lets a past week be marked posted, but never a future one', function () {
+it('lets a past week and next week be marked posted, but never a week after next', function () {
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-09-26'])->assertOk();
-    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-10'])->assertStatus(422);
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-10'])->assertOk();
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-17'])->assertStatus(422);
 
-    expect(SectionPractice::query()->sole()->week_start->toDateString())->toBe('2026-09-26');
+    expect(SectionPractice::query()->orderBy('week_start')->pluck('week_start')->map->toDateString()->all())->toBe(['2026-09-26', '2026-10-10']);
 });
 
 it('refuses a section outside the leader\'s scope (AD-8)', function () {

@@ -42,6 +42,7 @@ page: /rollcall                          # optional: the portal path it explains
 weekly: true                             # optional: a weekly task, listed under "Every week" on docs home
 minutes: 5                               # optional: about how long it takes
 updated: 2026-10-31                      # optional: when it last changed in a way readers should know; shown as "Updated" on the guide
+feature: counseling                      # optional: hide the guide from everyone while that portal switch is off (COUNSELING_ENABLED)
 ---
 ```
 

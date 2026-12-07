@@ -420,3 +420,17 @@ it('shows the roll call page who set each signature and what the reply said', fu
             ->where('troopers.0.rollcallSource', 'manual')
             ->where('troopers.0.reply', ['answer' => 'will_attend', 'url' => 'https://7cav.us/posts/101/', 'postedAt' => '2026-10-04T18:00:00+00:00']));
 });
+
+it('reads next week\'s roll call posted early, but never a week after next', function () {
+    $next = rrPosted($this->section, $this->week->addWeek(), 505);
+    rrPosted($this->section, $this->week->addWeeks(2), 506);
+    $client = rrForum([
+        505 => [[rrOpening(), rrPost(101, $this->alpha, 'Will attend')]],
+        506 => [[rrOpening(), rrPost(102, $this->alpha, 'Will attend')]],
+    ]);
+
+    rrRun();
+
+    expect(rrSignature($next, $this->alpha)->rollcall)->toBe(RollcallSignature::WillAttend);
+    $client->assertSentCount(1);
+});

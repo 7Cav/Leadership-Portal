@@ -33,6 +33,7 @@ use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\WeeklyReportRepository;
 use App\Rollcall\MissingGameIdentities;
+use App\Rollcall\WeekEvents;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use ErrorException;
@@ -81,6 +82,7 @@ class HomeController extends Controller
         private readonly AutoExcused $autoExcused,
         private readonly UnitGuidonRepository $guidons,
         private readonly MissingGameIdentities $missingIdentities,
+        private readonly WeekEvents $weekEvents,
         private readonly AutomaticAttendance $automatic,
         private readonly PracticeSchedule $schedule,
         private readonly SectionsWithoutSlot $sectionsWithoutSlot,
@@ -134,6 +136,9 @@ class HomeController extends Controller
             // Sections in scope that play a game and have troopers but no practice slot (#392), so nothing is captured
             // there. Leaders only (a synced billet, an acting lead or Admin): a staff grant reads but cannot set one.
             'sectionsWithoutSlot' => $warns ? $this->sectionsWithoutSlot->among($scope) : [],
+            // This week's events on the 7Cav calendar, one list per game the units in scope play (moved here from the roll
+            // call, 06DEC26). Empty when no unit in scope plays a game.
+            'events' => $this->weekEvents->forUnits($scope, $weekStart),
             'units' => $chains->flatMap(function (ChainNode $chain, int $i) use ($attendance, $paths, $weekStart, $slots) {
                 $rows = $attendance[$i];
 

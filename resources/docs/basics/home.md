@@ -3,7 +3,7 @@ title: Home
 summary: See where your units stand this week, what needs attention, and how your numbers are trending.
 section: basics
 order: 6
-updated: 2026-11-12
+updated: 2026-12-06
 audience: everyone
 page: /home
 ---
@@ -12,7 +12,7 @@ page: /home
 
 ## Troopers missing a game identity
 
-If you lead a unit and one of your troopers has no identity for the game your unit plays, a warning at the top of Home names them. Link them on [Game identities](/docs/your-troopers/game-identities); until then the game server cannot record their practice attendance. For a game whose attendance is marked by hand (no training server set for it), the warning still names them but does not say that, since the server reads nothing there.
+If you lead a unit and one of your troopers has no identity for the game your unit plays, a warning at the top of Home names them. Link them on [Game identities](/docs/your-troopers/game-identities); until then the game server cannot record their practice attendance. For a game whose attendance is marked by hand (no training server set for it), such as Battlefield 6, there is no warning at the top: nothing is missed there, so only the icon beside each name on the roster and roll call reminds you.
 
 ## Fix a missing practice slot
 
@@ -26,6 +26,10 @@ Both warnings are for leaders at battalion level and below. If you lead the regi
 2. Its five lanes count your sections: **Roll call posted**, **Roll call signed**, **SP held**, **Attendance marked** and **Report sent**.
 3. **Roll call signed** counts only troopers who signed. Troopers on leave, or excused in their first week after joining or a transfer, have nothing to sign: they are left out of both numbers and named after them, as in "3 of 5 signed, 2 on LOA". That is how RC leaves them out on the reports.
 4. Choose a section's step to go to the place where it gets done.
+
+## See this week's events
+
+Under the week bar, one box per game your units play lists that game's events on the 7Cav calendar starting this week, with the start in Zulu and the name linked to the calendar. A unit with no game set has none. Your roll call post can still print them with `{{events}}`.
 
 ## Read the numbers
 

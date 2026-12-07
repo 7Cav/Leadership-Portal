@@ -52,6 +52,16 @@ final class WeekOf
     }
 
     /**
+     * The week after the running one at `$now`: the one week ahead whose roll call a section may already create and
+     * post, so a practice early in the week gets its roll call up days before (C/ACD and B/2-7 test feedback). Its
+     * marks, practice, capture and report stay closed until it starts.
+     */
+    public static function upcoming(DateTimeInterface $now): CarbonImmutable
+    {
+        return self::next(self::start($now));
+    }
+
+    /**
      * The week whose report cycle is running at `$now`. A week's report falls due at 2359Z on the
      * Saturday after it ends — day one of the next week — so until that deadline passes the
      * closing week is still the current one, not the fresh week that would hide a report due in a

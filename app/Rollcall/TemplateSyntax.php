@@ -18,7 +18,7 @@ namespace App\Rollcall;
 final class TemplateSyntax
 {
     /** Names printable anywhere in a template. */
-    public const TOP_STRINGS = ['unit', 'unit_name', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'rc_image', 'sp_image'];
+    public const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'rc_image', 'sp_image'];
 
     /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
     public const TOP_FLAGS = ['fireteams_shown'];
@@ -30,7 +30,7 @@ final class TemplateSyntax
     public const LISTS = ['troopers', 'events'];
 
     /** Names printable inside {{#troopers}}. */
-    public const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'display_name', 'rc', 'sp'];
+    public const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp'];
 
     /**
      * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged

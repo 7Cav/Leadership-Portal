@@ -37,6 +37,20 @@ describe('Home page', () => {
 
     afterEach(() => vi.useRealTimers());
 
+    it("lists this week's events, one box per game, and none without a game (moved from the roll call)", () => {
+        const events = [
+            { state: 'listed', game: 'Hell Let Loose', items: [{ name: 'HLL | Sunday Op', start: '2026-10-04T19:00:00Z', url: 'https://7cav.us/events/1/' }], readAt: null, lastReadFailed: false },
+            { state: 'listed', game: 'Squad', items: [], readAt: null, lastReadFailed: false },
+        ];
+        const boxes = mount(Home, { props: { week: WEEK, events } }).findAll('[data-testid="week-events"]');
+
+        expect(boxes).toHaveLength(2);
+        expect(boxes[0].text()).toContain('Hell Let Loose events this week');
+        expect(boxes[0].text()).toContain('HLL | Sunday Op');
+        expect(boxes[1].text()).toContain('No Squad events on the 7Cav calendar this week.');
+        expect(factory().find('[data-testid="home-week-events"]').exists()).toBe(false);
+    });
+
     describe('week bar (real dates, no mock data)', () => {
         it('titles the week by its Friday, its end date, in forum date convention', () => {
             expect(factory().find('h1').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');

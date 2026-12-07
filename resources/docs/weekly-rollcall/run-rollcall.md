@@ -3,7 +3,7 @@ title: Run this week's roll call
 summary: Create the week's roll call, post it, record who signed, mark section practice, then close it for review.
 section: weekly-rollcall
 order: 1
-updated: 2026-11-16
+updated: 2026-12-06
 audience: leader
 page: /rollcall
 weekly: true
@@ -23,8 +23,8 @@ minutes: 10
 
 1. Choose **Roll call** in the sidebar. It opens on the section you opened last, or the one you lead. It skips sections with no troopers.
 2. To open another section, choose **Switch section** at the top. Sections with no troopers are listed too, marked **No troopers**.
-3. Use the arrows beside the week to go back or forward a week, and **This week** to come back. An arrow is flagged when a week it leads to is unfinished.
-4. On the Saturday after a week ends, until the report is due at 2359Z, roll call opens on that closing week if your section has not sent its report yet. Choose **This week** for the new week.
+3. Use the arrows beside the week to go back or forward a week, up to next week, and **Go to this week** to come back (it is grayed out while you are on this week). An arrow is flagged when a week it leads to is unfinished.
+4. On the Saturday after a week ends, until the report is due at 2359Z, roll call opens on that closing week if your section has not sent its report yet. Choose **Go to this week** for the new week.
 
 > [!good-to-know] A past week lists everyone who was in your section during that week, so you can still finish it after a move or a departure. Those who left say **Moved out** or **Departed**, and **Joined** marks someone who moved in partway through the week. A trooper who joined the Cav after that week is not on it. The current week lists who is in your section now.
 
@@ -47,6 +47,16 @@ On the new roll call, nothing else opens until the week's roll call is created.
 
 > [!good-to-know] With no practice slot, the roll call is created without a date; choose **Set the practice slot** to add one. The training date and topic go into the forum post, and the topic is the same one the weekly report shows: change it in either place and both show the change.
 
+## Post next week's roll call early
+
+If your practice is early in the week, put its roll call up before the week starts so troopers have longer to sign.
+
+1. From this week, use the right arrow beside the week to open next week. It says **This is next week**.
+2. Create the roll call and copy the post as usual, then mark it posted with the thread link.
+3. Replies in the thread are read from then on. **Sign and mark** and **Close for review** open when the week starts.
+
+> [!good-to-know] Only next week opens early, never the week after.
+
 ## The training date and topic
 
 The card at the top of the roll call shows when practice starts this week and the training topic.
@@ -57,10 +67,10 @@ The card at the top of the roll call shows when practice starts this week and th
 
 ## Events this week
 
-Under the training card, **Events this week** lists the events on the 7Cav calendar for your section's game that start this week, with the start in Zulu and the name. A weekly event shows once for each time it falls in the week.
+The events on the 7Cav calendar for your section's game that start this week are listed on [Home](/docs/basics/home), with the start in Zulu and the name. A weekly event shows once for each time it falls in the week.
 
 1. Your template prints them where it has `{{events}}`. See [Roll call templates](/docs/admin/rollcall-templates).
-2. If your section plays no game, none are listed and the card says so. An Admin sets a unit's game on Org structure, and which events belong to a game on Games.
+2. If your section plays no game, none are listed. An Admin sets a unit's game on Org structure, and which events belong to a game on Games.
 3. Once your section's report is sent, the post keeps the events it had, even if the calendar changes.
 
 The events are only listed. Nothing here marks anyone as having been at one.
@@ -135,7 +145,7 @@ The practice slot is kept in Zulu, so when daylight saving starts or ends where 
 ## Copy the post and put it on the forum
 
 1. In step 3, **Review and post**, check the changes you made on this visit. On the new roll call this is step 2, **Post**, right after you create the roll call: the marks fill in as the week goes on.
-2. Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Settings**, then **Templates**, in the sidebar; [Roll call templates](/docs/admin/rollcall-templates) says who can edit which and how.
+2. Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Settings**, then **Templates**, in the sidebar; [Roll call templates](/docs/admin/rollcall-templates) says who can edit which and how. The regiment default is only a starting point: while your post uses it, the page says so and, if you can edit templates, links to where you make your own.
 3. Choose **Copy BBCode** and paste it as a reply in the forum's roll call thread yourself. The portal never posts to the forum.
 
 ## Mark it posted

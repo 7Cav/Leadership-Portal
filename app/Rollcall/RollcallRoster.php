@@ -78,7 +78,10 @@ final class RollcallRoster
             'closes' => $weekStart->addWeek()->subMinute()->toIso8601String(),
             'isCurrent' => $weekStart->equalTo($currentWeek),
             'previous' => $weekStart->subWeek()->toDateString(),
-            'next' => $weekStart->lessThan($currentWeek) ? $weekStart->addWeek()->toDateString() : null,
+            // Up to next week, whose roll call may be created and posted early.
+            'next' => $weekStart->lessThanOrEqualTo($currentWeek) ? $weekStart->addWeek()->toDateString() : null,
+            // Next week: only create and post are open until it starts.
+            'upcoming' => $weekStart->greaterThan($currentWeek),
             'current' => $currentWeek->toDateString(),
         ];
     }
@@ -117,6 +120,8 @@ final class RollcallRoster
             'rankIcon' => $trooper->rank_image_url,
             'name' => $trooper->username,
             'displayName' => $trooper->display_name,
+            // Their milpac page, linked by the template's `{{name_link}}` and printed by `{{milpac_url}}`.
+            'milpacUrl' => $trooper->milpacUrl(),
             'rollcall' => $marks->get($trooper->id)?->rollcall->value ?? 'unsigned',
             // Who set the signature: `manual` (a leader), `reply` (read from the thread), or null with none.
             'rollcallSource' => $marks->get($trooper->id)?->rollcall_source?->value,

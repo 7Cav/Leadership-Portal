@@ -29,7 +29,7 @@ defineProps({
                         <li><span class="dot">RC</span>Weekly roll call post, ready to paste on the forum</li>
                         <li><span class="dot">SP</span>Section practice attendance from the game servers</li>
                         <li><span class="dot">R</span>Weekly reports, rolled up the chain</li>
-                        <li><span class="dot">M</span>Milpac, counseling and training records for your troopers</li>
+                        <li><span class="dot">M</span>Milpac and training records for your troopers</li>
                     </ul>
                 </div>
 

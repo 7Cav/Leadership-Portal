@@ -173,8 +173,13 @@ else a section you are acting lead of, else the first section of the first plato
 section with troopers, unless every section in your scope is empty. The section picker still lists empty sections,
 marked "No troopers", so a leader can open one that is being stood up. A week selector moves back through past weeks (down to the week floor) and flags unfinished ones.
 Opened without a week, a section shows the closing week while its report is still due (until 2359Z on the
-Saturday after the week) and that section has not sent it; "This week" opens the new week. A week chosen in the
+Saturday after the week) and that section has not sent it; "Go to this week" opens the new week (grayed out while on it). A week chosen in the
 selector or a link always wins.
+
+Next week opens too (decided 2026-12-05, from the C/ACD and B/2-7 tests), one week ahead and no further, so a section
+whose practice is early in the week can post its roll call days before: create it (date and topic), copy the post and
+mark it posted with its thread link. The hourly reply reader reads that thread from then on. Signing and marking,
+practice confirmation, capture, guests and the report stay closed until the week starts; the page says so.
 
 1. Signatures: for each trooper, Will attend, Will not attend, Make-up requested, Excused or Unsigned, as signed on the
    forum's roll call thread. Make-up requested counts as signed; Excused takes the week out of RC. Once the roll call
@@ -197,7 +202,7 @@ Every change saves in the background as you click, and is written to the audit l
 
 On the same page:
 
-- Events this week: the events on the 7Cav calendar (7cav.us/events) that start in the Cav week and are the section's
+- Events this week (listed on Home since 06DEC26, one box per game the units in scope play; the roll call no longer shows the box, but its post still prints them): the events on the 7Cav calendar (7cav.us/events) that start in the Cav week and are the section's
   game's (its own or the nearest unit's above it): filed in one of the game's forum calendars, or else carrying one of its
   calendar tags in the title. Earliest first, each with its start in
   Zulu (`Sat 21NOV26 1900Z`) and its name, linked to the forum. A weekly event shows once for each time it falls in the
@@ -454,14 +459,19 @@ always show who is placed now.
 Link each trooper in your scope to their in-game identity, one per game. The games are the ones an Admin keeps on the
 Games page (Hell Let Loose (WW2), Hell Let Loose: Vietnam, Arma Reforger and WARDOGS to start with; Vietnam is not
 captured until an Admin picks its interface); a retired game keeps its links but takes no new ones. A trooper can hold
-one link on each game, and the same ID on two games is not a collision. A "needs a link" queue lists troopers missing a
-link on any game, so one linked only on WW2 shows as missing Vietnam. The capture uses these links to recognise players. A
+one link on each game, and the same ID on two games is not a collision. Only the game a trooper's unit plays is needed;
+other games are optional. The count at the top is troopers linked on their unit's game, out of the troopers whose unit
+plays one (on a game that names a kind, such as EOS on Vietnam, only that kind counts, as in the roll call warning), not
+every game slot. The page opens on "Unit game missing" (or "Any game missing" where no unit plays a game); "Any game
+missing" lists troopers missing a link on any game, marking the games other than their unit's as optional, so one
+linked only on WW2 shows Vietnam as optional. Saving a trooper's unit game in the "Unit game missing" queue finishes
+with them. The capture uses these links to recognise players. A
 section's game is the game it plays as set on Org structure (its own or the nearest unit's above), and with none set, the
 one most of its troopers have a link for. Add identity opens on the trooper's usual game while it is missing: the game
 their unit plays when it is not retired, else the one most of their unit has linked, else the first game they are
 missing. Each row starts with a tab for the game the trooper's line unit plays (the one the roll call warns about), such
 as "HLLV linked" or "HLLV not linked", then a small chip for each other game they are linked on; a unit that plays no
-game shows no tab. "Main game not linked" lists only the troopers whose tab says not linked. Choosing a trooper's name
+game shows no tab. "Unit game missing" lists only the troopers whose tab says not linked. Choosing a trooper's name
 shows their identities (game, kind, ID, gamertag, how it was made) with Edit, Remove and Fill in from game server; Add
 identity, shown only while a game is missing, opens the form for adding. Every serving trooper placed in your scope is listed:
 section members, HQ staff and group members (ELOA, Reservists, New Recruits, staff departments). Linking someone
@@ -526,7 +536,8 @@ left out. A leader (synced billet, acting lead or Admin; view as shows the targe
 for their scope, naming the troopers by game. The section's roll call and the roster show the same warning at the top
 and an icon on each affected row. Not dismissible; read-only, with a fixed number of queries. Each game in the warning
 says whether its server is read automatically (the same `CaptureSources::isConfigured()` check the capture makes); for
-a game marked by hand the line about the game server is left out for that game, the rest of the warning stays.
+a game marked by hand (such as Battlefield 6) gets no warning at the top at all, since nothing is missed there: only the
+icon on each row stays, and its label says attendance on that game is marked by hand.
 
 Above battalion level: Home leaves out both leader warnings (missing identities, no practice slot) for a leader whose
 commands hold no battalion or unit below one, such as the regiment or Regimental HQ and its staff departments. The
@@ -567,6 +578,10 @@ already on another game, audited, and it never runs on its own. It only adds row
 different IDs of that account elsewhere, or one whose ID another trooper holds there, is left out.
 
 ### Counseling (DCS and LOR)
+
+Switched off unless `COUNSELING_ENABLED` is true (decided 2026-12-05: counseling is outside the scope S6 HQ set for
+the portal). While off, the panel is not sent, every counseling route answers 404 and the guide is hidden from everyone;
+records already filed stay in the database and come back as they were when it is switched on.
 
 On a trooper's milpac page, the Counseling panel holds their Developmental Counseling Statements (DCS) and Letters of
 Reprimand (LOR), newest first. Who may file and see which is in [permissions.md](permissions.md#counseling-dcs-and-lor).
@@ -900,6 +915,29 @@ the step list per echelon.
   Deleting one entry still removes it at once. Audited as `changelog.deleted_all` and `changelog.restored`.
 - After each redeploy (a new asset build version) the editors see a bright blue "Changelog outdated" bar with "Add entry" and
   "Dismiss". Adding an entry, an import, or a dismiss clears it for both editors until the next deploy.
+
+## Roadmap
+
+- `/roadmap`, under Settings in the sidebar: what is planned for the portal, laid out by month like a Trello board
+  (decided 06DEC26). Admins, the roadmap editors and S6 HQ open it; everyone else gets a 403 and no sidebar link.
+- A Topics (not planned) column first, then one column per month (`YYYY-MM`) from the earliest month anything is planned
+  or an epic starts in (or this month) to the latest (at least five months on), at most 36 columns. The current month is
+  marked. A card shows only its title and status: Idea, Planned, In pre-development, In development, Development
+  finished, Live. A planned topic is never an Idea: moving or adding one into a month makes it Planned.
+- Epics are big features (such as "S2 addition"), not single issues or fixes. Each has an optional start month and
+  GitHub issue. A legend lists every epic and filters the board to its topics; in a month, an epic's name sits above its
+  run of cards. Removing an epic keeps its topics, without an epic.
+- Who does what (`RoadmapAccess`): the roadmap editors (`roadmap_editors` in `config/portal.php`, forum user ids, not
+  usernames) add topics straight into a month, drag and reorder them (or set the month in the edit dialog), set their
+  status, edit and remove any topic and edit and remove epics. S6 HQ (a serving trooper on one of
+  `roadmap_contributor_billets`, the S6 1IC and S6 2IC) add topics, which land in Topics as ideas whatever month or
+  status they send, and add epics. Admins only read. Cards do not open for anyone who cannot edit them; the editors get
+  a pencil on hover. Every write needs the person signed in as themselves: never while acted as, during View as, or in
+  the tutorial.
+- Writes are audited as `roadmap.topic_created`, `roadmap.topic_updated`, `roadmap.topic_moved` (a move to where the
+  topic already is writes nothing), `roadmap.topic_deleted` (optional reason), `roadmap.epic_created`,
+  `roadmap.epic_updated` and `roadmap.epic_deleted`, all on the audited-writes throttle. A data migration seeded the
+  starting board.
 
 ## Settings menu (Admins)
 

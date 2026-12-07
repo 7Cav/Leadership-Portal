@@ -18,6 +18,7 @@ import {
     PhLockSimple,
     PhClock,
     PhCheckCircle,
+    PhCalendarPlus,
     PhClockCounterClockwise,
     PhCopy,
     PhEye,
@@ -51,7 +52,6 @@ import ForumPost from '@/components/rollcall/ForumPost.vue';
 import TemplatePick from '@/components/rollcall/TemplatePick.vue';
 import PracticeSlot from '@/components/rollcall/PracticeSlot.vue';
 import TrainingCard from '@/components/rollcall/TrainingCard.vue';
-import WeekEvents from '@/components/rollcall/WeekEvents.vue';
 import RollcallClose from '@/components/rollcall/RollcallClose.vue';
 import RollcallCreate from '@/components/rollcall/RollcallCreate.vue';
 import WarningBanner from '@/components/WarningBanner.vue';
@@ -258,6 +258,8 @@ watch(() => props.makeupOwed, (owed) => (liveMakeupOwed.value = owed));
 // A view-as preview (Story 1.13) and a staff grant are read-only: the server refuses every write
 // then, so the screen says so up front instead of letting saves fail. So is a week before the week floor.
 const viewAs = computed(() => page.props.viewAs ?? null);
+// Whether Settings, Templates is open to the viewer, for the note under the regiment default: never in a preview.
+const canEditTemplates = computed(() => !viewAs.value && (page.props.canManageTemplates === true || page.props.auth?.user?.is_admin === true));
 // Why nothing here may be written at all, posting included: a preview, a staff grant, or a week
 // before the week floor. A sent report's lock is separate below, since it leaves posting open.
 const previewReason = computed(() => {
@@ -1069,9 +1071,17 @@ const cycleState = computed(() => {
 // Without one the rollcall opens on the first step with work left. The rollcall thread closes on
 // the week's last minute, so only the current week's signatures are still open. Worked out once on
 // load: marking the last trooper of a step does not move the screen.
+// Next week (`week.upcoming`) opens only to create and post: its roll call goes up early, the rest waits for the week.
+const upcoming = computed(() => Boolean(props.week.upcoming));
 const landing = !props.section
     ? 1
-    : props.flow?.version === 2
+    : props.week.upcoming
+      ? props.flow?.version === 2
+          ? props.flow?.created
+              ? 2
+              : 1
+          : 3
+      : props.flow?.version === 2
       ? cycleLandingStep(props.troopers, { created: Boolean(props.flow.created), postedAt: props.practice?.posted?.at ?? null, sent: props.locked }, props.week.isCurrent)
       : landingStep(props.troopers, props.week.isCurrent);
 const query = computed(() => new URL(page.url, 'http://portal.local').searchParams);
@@ -1081,11 +1091,11 @@ const step = computed(() => {
 
     const requested = Number(query.value.get('step'));
 
-    if (requested >= 1 && requested <= steps.value.length) return requested;
+    if (requested >= 1 && requested <= steps.value.length && !stepClosed(requested)) return requested;
 
     // A milpac jump (`?focus=`) needs the trooper's card on screen, and the review step has none: a week with no work
     // left opens on the practice step instead (sign and mark on the new flow).
-    if (query.value.has('focus')) return cycle.value ? 3 : Math.min(landing, 2);
+    if (query.value.has('focus') && !upcoming.value) return cycle.value ? 3 : Math.min(landing, 2);
 
     return landing;
 });
@@ -1096,7 +1106,10 @@ const panel = computed(() => (cycle.value ? ['create', 'post', 'sign', 'close'] 
 const markingCards = computed(() => ['signatures', 'practice', 'sign'].includes(panel.value));
 const markingPractice = computed(() => panel.value === 'practice' || panel.value === 'sign');
 // A step that cannot be opened yet: everything after create, until the roll call is created.
-const stepClosed = (n) => cycle.value && !created.value && !reportSent.value && n > 1;
+// Next week opens only what can be done before it starts: create and post on the cycle, review and post on the three steps.
+const upcomingClosed = (n) => upcoming.value && (cycle.value ? n > 2 : n < 3);
+const stepClosed = (n) => (cycle.value && !created.value && !reportSent.value && n > 1) || upcomingClosed(n);
+const stepClosedTitle = (n) => (upcomingClosed(n) && (created.value || !cycle.value) ? 'Opens when the week starts' : 'Create the roll call first');
 const stepHeading = ref(null);
 
 // A trooper's milpac links here with `?focus=<trooper id>` ("Jump to rollcall"): the page opens on that trooper's card,
@@ -1266,9 +1279,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     </Link>
                 </Button>
                 <Button v-if="!week.isCurrent" variant="ghost" size="sm" as-child>
-                    <Link :href="weekHref(week.current)">This week</Link>
+                    <Link :href="weekHref(week.current)" data-testid="go-to-this-week">Go to this week</Link>
                 </Button>
-                <Button v-else variant="ghost" size="sm" disabled>This week</Button>
+                <Button v-else variant="ghost" size="sm" class="text-muted-foreground" disabled title="You are on this week's roll call" data-testid="go-to-this-week">
+                    Go to this week
+                </Button>
                 <Button v-if="week.next" variant="ghost" size="icon-sm" class="relative" as-child>
                     <Link
                         :href="weekHref(week.next)"
@@ -1292,7 +1307,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <span class="sr-only">Switch section</span>
                 </Button>
             </div>
-            <div v-if="rows.length" class="flex flex-wrap items-center gap-2 sm:ml-auto" data-testid="confirm-cluster">
+            <!-- Next week has had no practice yet, so there is nothing to confirm. -->
+            <div v-if="rows.length && !upcoming" class="flex flex-wrap items-center gap-2 sm:ml-auto" data-testid="confirm-cluster">
                 <Badge
                     :variant="confirmation ? 'secondary' : 'outline'"
                     :class="cn('font-normal', confirmation && 'border-success/35 bg-success/8 text-success')"
@@ -1361,7 +1377,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             </div>
         </div>
 
-        <ReportDeadlineBanner v-if="report" class="mt-3" :due="report.due" :overdue-until="report.overdueUntil" :sent="report.sent" :href="report.href" :read-only="!editable" />
+        <ReportDeadlineBanner v-if="report && !week.upcoming" class="mt-3" :due="report.due" :overdue-until="report.overdueUntil" :sent="report.sent" :href="report.href" :read-only="!editable" />
 
         <!-- On the new flow the create step asks for the date and topic first; the card follows once it is created. -->
         <TrainingCard
@@ -1380,7 +1396,6 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             @change-date="slotEditor?.startEditing()"
         />
 
-        <WeekEvents v-if="events" class="mt-3" :events="events" />
 
         <div
             v-if="autosave?.state.value === 'error'"
@@ -1438,7 +1453,19 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
         <!-- Only where a change can be made: a read-only week (too far back, a staff grant, a view-as preview, a sent
              report) already says why nothing here changes. -->
         <div
-            v-if="!week.isCurrent && editable"
+            v-if="week.upcoming"
+            role="status"
+            class="mt-3 flex items-start gap-2.5 rounded-lg border border-info/35 bg-info/7 px-3.5 py-2.5 text-[13px]"
+            data-testid="upcoming-week-notice"
+        >
+            <PhCalendarPlus class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
+            <p>
+                <template v-if="cycle">This is next week. You can create and post its roll call now, so troopers have longer to sign. Signing and marking open when the week starts.</template>
+                <template v-else>This is next week. You can post its roll call now, so troopers have longer to sign. Signatures and practice open when the week starts.</template>
+            </p>
+        </div>
+        <div
+            v-else-if="!week.isCurrent && editable"
             role="status"
             class="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/7 px-3.5 py-2.5 text-[13px]"
             data-testid="past-week-notice"
@@ -1471,7 +1498,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             "
                             :data-step="s.n"
                             :disabled="stepClosed(s.n)"
-                            :title="stepClosed(s.n) ? 'Create the roll call first' : undefined"
+                            :title="stepClosed(s.n) ? stepClosedTitle(s.n) : undefined"
                             @click="go(s.n)"
                         >
                             <span
@@ -1841,7 +1868,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             </p>
                         </div>
                     </div>
-                    <StepReview :troopers="orderedRows" :at-risk="liveAtRisk" :makeup-owed="makeupOwed" @go="go">
+                    <StepReview :troopers="orderedRows" :at-risk="liveAtRisk" :makeup-owed="makeupOwed" :upcoming="upcoming" @go="go">
                         <template #changes>
                             <section aria-labelledby="review-changes" class="rounded-lg border border-border bg-card" data-testid="changes">
                                 <div class="flex items-baseline justify-between gap-3 px-4 pt-3.5 pb-1">
@@ -1877,6 +1904,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             :template="currentTemplate"
                             :disabled-reason="templatePickDisabled"
                             :saving="pickingTemplate"
+                            :section-id="section.id"
+                            :can-edit-templates="canEditTemplates"
                             @pick="pickTemplate"
                         />
                         <ForumPost :post="post" />
@@ -1953,6 +1982,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             :template="currentTemplate"
                             :disabled-reason="templatePickDisabled"
                             :saving="pickingTemplate"
+                            :section-id="section.id"
+                            :can-edit-templates="canEditTemplates"
                             @pick="pickTemplate"
                         />
                         <ForumPost :post="post" />

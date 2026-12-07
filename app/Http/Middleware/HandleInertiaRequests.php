@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Authorization\ActAs;
 use App\Authorization\ChangelogAccess;
+use App\Authorization\RoadmapAccess;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Bookmarks\SidebarBookmarks;
@@ -40,6 +41,7 @@ class HandleInertiaRequests extends Middleware
         private readonly AdminBilletRepository $adminBillets,
         private readonly StaffReportAccess $staffReports,
         private readonly ChangelogAccess $changelog,
+        private readonly RoadmapAccess $roadmap,
         private readonly UnitGuidonRepository $guidons,
         private readonly TutorialSandbox $sandbox,
         private readonly TutorialSession $tutorial,
@@ -128,6 +130,9 @@ class HandleInertiaRequests extends Middleware
             'canSetBattalionAccountability' => fn () => $request->user() !== null
                 && $this->scope->activeViewAs($request->user()) === null
                 && $this->scope->isRegimentalHqStaff($request->user()),
+            // Whether the sidebar shows Settings > Roadmap to someone who is not an Admin: the roadmap editors and S6 HQ.
+            // Navigation only: the page checks for itself.
+            'canSeeRoadmap' => fn () => $request->user() !== null && $this->roadmap->mayView($request->user()),
             'adminBilletsPending' => fn () => $request->user() && $this->scope->actsAsAdmin($request->user()) ? $this->adminBillets->pendingCount() : 0,
             // How many billets wait on Org structure, for the sidebar's count there: placed billets the Cav renamed and
             // new billets nothing places. Only to someone acting as Admin; zero for everyone else.

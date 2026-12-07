@@ -63,12 +63,68 @@ describe('GameIdentities page', () => {
         page.props.viewAs = null;
     });
 
-    it('summarises coverage from the platforms the server sends', () => {
+    it('counts troopers linked on their unit game, not every game slot (C/ACD feedback)', () => {
+        const wrapper = factory([
+            { ...TROOPERS[0], mainGame: 'hll' },
+            { ...TROOPERS[1], mainGame: 'hll' },
+            { ...TROOPERS[2], mainGame: 'arma' },
+            { ...trooper(4, 'CPL Abara.T', { arma: { platformId: 'b2' } }), mainGame: null },
+        ]);
+
+        // Ortega and Halvorsen are linked on their unit's game; Dube is not; Abara's unit plays none, so is not counted.
+        expect(wrapper.get('[data-testid="coverage-linked"]').text()).toBe('2');
+        expect(wrapper.get('[data-testid="coverage-slots"]').text()).toBe('3');
+        expect(wrapper.get('[data-testid="coverage"]').text()).toContain("of 3 troopers linked on their unit's game");
+        expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('67');
+    });
+
+    it('opens on the unit-game queue, and marks the other games optional', async () => {
+        const wrapper = factory([
+            { ...TROOPERS[0], mainGame: 'hll' },
+            { ...TROOPERS[1], mainGame: 'hll' },
+            { ...TROOPERS[2], mainGame: 'arma' },
+        ]);
+
+        expect(wrapper.get('[data-testid="view-main"]').attributes('aria-pressed')).toBe('true');
+        expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Unit game missing');
+        expect(wrapper.find('[data-testid="row-1"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="row-2"]').text()).toContain('Missing Hell Let Loose · Optional: Arma Reforger');
+
+        await wrapper.get('[data-testid="view-needs"]').trigger('click');
+
+        expect(wrapper.get('[data-testid="view-needs"]').text()).toContain('Any game missing');
+        expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Optional: Arma Reforger');
+        expect(wrapper.get('[data-testid="row-1"]').text()).not.toContain('Missing');
+    });
+
+    it('says every link is optional where no unit plays a game, and opens on Any game missing', () => {
         const wrapper = factory();
 
-        expect(wrapper.get('[data-testid="coverage-linked"]').text()).toBe('3');
-        expect(wrapper.get('[data-testid="coverage-slots"]').text()).toBe('6');
-        expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('50');
+        expect(wrapper.find('[data-testid="coverage-linked"]').exists()).toBe(false);
+        expect(wrapper.find('[role="progressbar"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="coverage-none"]').text()).toContain('every link is optional');
+        expect(wrapper.get('[data-testid="view-needs"]').attributes('aria-pressed')).toBe('true');
+    });
+
+    it('counts a unit game that names a kind as linked only by that kind (EOS on HLL Vietnam)', async () => {
+        const platforms = [{ value: 'hllv', label: 'Hell Let Loose: Vietnam', abbreviation: 'HLLV', idKinds: ['EOS ID', 'Steam ID'], requiredKind: 'EOS ID' }];
+        const wrapper = mount(GameIdentities, {
+            props: {
+                platforms,
+                troopers: [
+                    { ...trooper(1, 'SGT Ortega.M', { hllv: { platformId: '7656', idKind: 'Steam ID' } }), mainGame: 'hllv' },
+                    { ...trooper(2, 'PFC Dube.R', { hllv: { platformId: '0002', idKind: 'EOS ID' } }), mainGame: 'hllv' },
+                ],
+            },
+        });
+
+        expect(wrapper.get('[data-testid="coverage-linked"]').text()).toBe('1');
+        expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Missing Hell Let Loose: Vietnam (needs EOS ID)');
+        expect(wrapper.find('[data-testid="row-2"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="open-1"]').trigger('click');
+
+        expect(wrapper.get('[data-testid="identity-game"]').element.value).toBe('hllv');
     });
 
     it('queues a trooper linked on Hell Let Loose (WW2) as missing Hell Let Loose: Vietnam (#431)', async () => {
@@ -97,8 +153,7 @@ describe('GameIdentities page', () => {
         const troopers = [trooper(1, 'SGT Ortega.M', { hll: { platformId: '7656' }, squad: { platformId: 'eos' } })];
         const wrapper = mount(GameIdentities, { props: { platforms, troopers } });
 
-        expect(wrapper.get('[data-testid="coverage-linked"]').text()).toBe('1');
-        expect(wrapper.get('[data-testid="coverage-slots"]').text()).toBe('2');
+        expect(wrapper.get('[data-testid="coverage-none"]').exists()).toBe(true);
         expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Missing Arma Reforger');
         expect(wrapper.get('[data-testid="row-1"]').text()).not.toContain('Squad');
 
@@ -125,7 +180,7 @@ describe('GameIdentities page', () => {
         expect(wrapper.find('[data-testid="remove-hll"]').exists()).toBe(true);
     });
 
-    it('queues only troopers missing a game, saying which, and defaults to that view', () => {
+    it('queues only troopers missing a game, saying which, and defaults to that view where no unit plays a game', () => {
         const wrapper = factory();
 
         expect(wrapper.get('[data-testid="view-needs"]').attributes('aria-pressed')).toBe('true');
@@ -493,6 +548,19 @@ describe('GameIdentities panel in view', () => {
 
         expect(wrapper.find('[data-testid="identity-form"]').exists()).toBe(true);
         expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it('finishes with a trooper in the unit-game queue once that game is linked, leaving the optional games', async () => {
+        const main = (t) => ({ ...t, mainGame: 'hll' });
+        const wrapper = mountAttached([main(TROOPERS[0]), main(TROOPERS[1]), main(TROOPERS[2])]);
+        await openAndReset(wrapper, 2);
+
+        expect(wrapper.get('[data-testid="identity-game"]').element.value).toBe('hll');
+
+        await saveWith(wrapper, [main(TROOPERS[0]), main(trooper(2, 'PFC Dube.R', { hll: { platformId: '1' } })), main(TROOPERS[2])]);
+
+        expect(wrapper.find('[data-testid="identity-form"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="row-2"]').exists()).toBe(false);
     });
 });
 

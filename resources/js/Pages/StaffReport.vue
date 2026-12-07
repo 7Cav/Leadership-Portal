@@ -502,7 +502,7 @@ function entryNote(id) {
             <div v-if="editRequest" class="px-4 pb-3 empty:hidden">
                 <ReportEditRequestPanel :edit-request="editRequest" :request-url="`${weekUrl(week.date)}/edit-request`" />
             </div>
-            <p v-if="report.officeHour?.note" class="border-b border-border px-4 py-3 whitespace-pre-line" data-testid="staff-report-office-hour">
+            <p v-if="report.officeHour?.note" class="border-b border-border px-4 py-3 whitespace-pre-line wrap-anywhere" data-testid="staff-report-office-hour">
                 {{ report.officeHour.note }}
             </p>
             <ul v-if="report.practices.length" class="divide-y divide-border" data-testid="staff-report-practices">
@@ -514,11 +514,11 @@ function entryNote(id) {
             <dl v-if="report.otherEvents || report.notes" class="grid gap-3 border-t border-border px-4 py-3">
                 <div v-if="report.otherEvents">
                     <dt class="text-xs font-medium text-muted-foreground">Other events attended</dt>
-                    <dd class="whitespace-pre-line" data-testid="staff-report-other-events">{{ report.otherEvents }}</dd>
+                    <dd class="whitespace-pre-line wrap-anywhere" data-testid="staff-report-other-events">{{ report.otherEvents }}</dd>
                 </div>
                 <div v-if="report.notes">
                     <dt class="text-xs font-medium text-muted-foreground">Notes</dt>
-                    <dd class="whitespace-pre-line" data-testid="staff-report-notes">{{ report.notes }}</dd>
+                    <dd class="whitespace-pre-line wrap-anywhere" data-testid="staff-report-notes">{{ report.notes }}</dd>
                 </div>
             </dl>
             <StaffReportRevisions v-if="report.revisions?.length" :revisions="report.revisions" />

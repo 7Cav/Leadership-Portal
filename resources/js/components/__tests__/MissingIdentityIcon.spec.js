@@ -18,6 +18,21 @@ describe('MissingIdentityIcon', () => {
         expect(icon.attributes('aria-label')).toBe(icon.attributes('title'));
     });
 
+    it('still marks a game marked by hand, and says nothing is missed there (Battlefield 6)', () => {
+        const icon = mount(MissingIdentityIcon, { props: { game: 'Battlefield 6', automatic: false } }).find('[data-testid="missing-identity"]');
+
+        expect(icon.exists()).toBe(true);
+        expect(icon.attributes('title')).toBe('No Battlefield 6 identity linked yet. Attendance on Battlefield 6 is marked by hand, so nothing is missed');
+    });
+
+    it('marks a roll call row on a hand-marked game but gives the page no banner for it', () => {
+        const card = mount(TrooperCard, { props: { trooper: row({ missingGame: 'Battlefield 6', missingGameAutomatic: false }), kind: 'signature' } });
+        const notice = mount(MissingIdentityNotice, { props: { troopers: [row({ missingGame: 'Battlefield 6', missingGameAutomatic: false })] } });
+
+        expect(card.find('[data-testid="missing-identity"]').exists()).toBe(true);
+        expect(notice.find('[data-testid="missing-identities-banner"]').exists()).toBe(false);
+    });
+
     it('draws nothing without a game', () => {
         expect(mount(MissingIdentityIcon).find('[data-testid="missing-identity"]').exists()).toBe(false);
     });

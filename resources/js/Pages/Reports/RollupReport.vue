@@ -202,7 +202,7 @@ function ratioLine(child) {
 
             <div>
                 <h3 class="mb-2 text-xs text-muted-foreground">{{ node.status === 'sent' ? 'Leader notes' : 'Draft notes' }}</h3>
-                <blockquote v-if="node.notes" class="rounded-md border border-border bg-muted/50 p-3 leading-relaxed whitespace-pre-line">
+                <blockquote v-if="node.notes" class="rounded-md border border-border bg-muted/50 p-3 leading-relaxed whitespace-pre-line wrap-anywhere">
                     {{ node.notes }}
                 </blockquote>
                 <p v-else class="rounded-md border border-dashed border-border p-3 text-muted-foreground">No notes yet.</p>

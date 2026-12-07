@@ -30,7 +30,8 @@ use Throwable;
  * ({@see ForumApi::fetchThreadPosts()}) and sets each replying trooper's signature, so the leader no longer copies the
  * answers over by hand.
  *
- * Which weeks: every practice marked posted with a thread link, from the running week back {@see WEEKS_BACK} weeks (never
+ * Which weeks: every practice marked posted with a thread link, from next week (a roll call posted early) and the running
+ * week back {@see WEEKS_BACK} weeks (never
  * before `WeekOf::floor()`), whose section report has not been sent (AD-12: a sent week is frozen). Generated demo
  * practices are not read.
  *
@@ -107,7 +108,7 @@ class ReadRollcallRepliesHandler
             $problems = [];
 
             foreach ($this->practices->postedWithThreadFrom($from) as $practice) {
-                if ($practice->week_start->greaterThan($current) || $this->reports->isSentFor($practice->section_id, $practice->week_start)) {
+                if ($practice->week_start->greaterThan(WeekOf::next($current)) || $this->reports->isSentFor($practice->section_id, $practice->week_start)) {
                     continue;
                 }
 

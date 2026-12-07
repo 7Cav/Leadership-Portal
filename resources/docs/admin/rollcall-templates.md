@@ -5,7 +5,7 @@ section: admin
 order: 3
 audience: leader
 page: /settings/templates
-updated: 2026-11-15
+updated: 2026-12-06
 ---
 
 > [!why] Every section's roll call post is built from a template. Leaders can edit their own unit's templates, not only Admins. A mistake in one shows in the roll call post of every section that uses it that week.
@@ -22,6 +22,10 @@ updated: 2026-11-15
 1. In the sidebar, open **Settings**, then **Templates**. You see it if you can edit at least one unit's templates.
 2. Under **Company**, choose the company.
 3. Under **Templates of**, choose **The company** for the company's templates, or a section for that section's own.
+
+## Make your own from the regiment default
+
+The regiment default is only a starting point, so that no section is ever left without a post. Your company or section can have its own: open the company or section, choose **New template**, and it starts as a copy of the template you had open. Change it as you like, then switch it on or pick it on the roll call page. The default itself stays as it is for everyone else.
 
 ## Add a template
 
@@ -61,6 +65,9 @@ updated: 2026-11-15
 6. To show the week's training in the post, use `{{training_date}}` for when practice starts (such as `Wed 20May26 2300Z`) and `{{training_topic}}` for the topic, which is the same one the weekly report shows. Either is empty until it is set, so `{{#training_topic}}Topic: {{training_topic}}{{/training_topic}}` leaves the line out when there is none.
 7. `{{coc}}` prints the section's chain of command up to its battalion, one line per billet: Assistant Section Leader and Section Leader, Platoon Sergeant and Platoon Leader, the company's First Sergeant, Executive Officer and Commanding Officer, then the battalion's Sergeant Major, Executive Officer and Commanding Officer. Each holder is written as their full rank and milpac name, linked to their milpac on 7cav.us. A billet nobody holds reads `Vacant`, and a lead an Admin assigned ends in `(acting)`. A level the section does not have is left out. For DEVCOM, the 1IC and 2IC are the battalion's Commanding Officer and Executive Officer, and there is no Sergeant Major line. It comes from Org structure, so it changes when a billet does.
 8. `{{events}}` prints the week's events on the 7Cav calendar for the section's game, one per line: the start with its weekday, a colon, then the name linked to the event on the calendar, such as `21NOV26 1900Z (SAT): [url=https://7cav.us/events/1064/]SQUAD | Squad Saturday @1900Z[/url]`. To lay each one out yourself, use `{{#events}}...{{/events}}` with `{{event_name}}`, `{{event_start}}` and `{{event_url}}` (the event's page on the calendar) inside, such as `[LIST]{{#events}}[*]{{event_start}}: [url={{event_url}}]{{event_name}}[/url]{{/events}}[/LIST]`, and `{{^events}}...{{/events}}` for a week with none. It prints nothing when the section has no game or the calendar could not be read. Once the week's report is sent, the post keeps the events it had.
-9. `{{patch}}` is coming soon: it will print the section's unit patch as an image 100 pixels high, or the patch of the nearest unit above it when the section has none. It is listed greyed out and can't be used yet.
+9. `{{nickname}}` prints the section's nickname, as an Admin set it on Org structure: the section's own, else its platoon's. It is empty when neither has one, so `{{#nickname}}"{{nickname}}"{{/nickname}}` leaves the quotes out then.
+10. Inside the trooper loop, `{{name_link}}` prints the trooper's name like `{{name}}`, linked to their milpac page on 7cav.us, such as `[url=https://7cav.us/rosters/profile/12345/]Jay.JH[/url]`. A trooper with no milpac page gets just the name. To link something else, such as the rank and name, `{{milpac_url}}` is only the address: write `[url={{milpac_url}}]{{display_name}}[/url]`.
+11. You can paste a roll call you already post on the forum, as it is, and put codes in it. A table written with the forum's `[XTABLE]` (rows and cells in braces, such as `{tr}{td}...{/td}{/tr}`) is kept exactly as written and posts the same way; the **Preview** draws it as a table, and **Visual** shows its braces as text, so it is easiest to edit in **Source**. To repeat a row for each trooper, put `{{#troopers}}` before its `{tr}` and `{{/troopers}}` after its `{/tr}`.
+12. `{{patch}}` is coming soon: it will print the section's unit patch as an image 100 pixels high, or the patch of the nearest unit above it when the section has none. It is listed greyed out and can't be used yet.
 
 > [!good-to-know] What this changes, and how to undo it: the next roll call post in every section using that template changes. To undo it, make the previous version active, or switch the template off. Every save, switch and activation is in the audit log.

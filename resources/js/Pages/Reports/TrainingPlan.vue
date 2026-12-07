@@ -173,7 +173,7 @@ function sendBack() {
                     data-testid="plan-comment"
                 >
                     <PhChatText class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
-                    <p class="whitespace-pre-line">{{ plan.comment }}</p>
+                    <p class="whitespace-pre-line wrap-anywhere">{{ plan.comment }}</p>
                 </div>
 
                 <div v-for="week in weeks" :key="week.start" class="space-y-1.5">

@@ -50,7 +50,9 @@ const importOpen = ref(false);
 // staff grant (`editable` false): the server refuses those writes, so say so up front.
 const viewAs = computed(() => page.props.viewAs ?? null);
 
-const view = ref('needs');
+// The queue opens on the troopers missing the game their unit plays: the one link a leader is asked for. A scope where
+// no unit plays a game (a headquarters, say) opens on everyone missing any game instead.
+const view = ref(props.troopers.some((trooper) => trooper.mainGame) ? 'main' : 'needs');
 const selectedId = ref(null);
 // The games a trooper can be newly linked on.
 const active = computed(() => props.platforms.filter((p) => !p.retired));
@@ -73,19 +75,41 @@ const missingOf = (trooper) => active.value.filter((p) => !trooper.identities[p.
 const linkedOf = (trooper) => props.platforms.filter((p) => trooper.identities[p.value]);
 const platformOf = (value) => props.platforms.find((p) => p.value === value);
 
-const needsLink = computed(() => props.troopers.filter((trooper) => missingOf(trooper).length));
+const needsLink = computed(() => props.troopers.filter((trooper) => wantsLink(trooper)));
 // The game the trooper's unit plays (the one the roll call warns about), linked or not; null when their unit plays none.
 const mainOf = (trooper) => (trooper.mainGame ? platformOf(trooper.mainGame) : null) ?? null;
-const mainLinked = (trooper) => Boolean(trooper.mainGame && trooper.identities[trooper.mainGame]);
+// Linked the way the roll call's warning reads it: any kind counts, except on a game that names one (EOS on HLL Vietnam).
+const mainLinked = (trooper) => {
+    const held = trooper.mainGame ? trooper.identities[trooper.mainGame] : null;
+    const required = held ? platformOf(trooper.mainGame)?.requiredKind : null;
+    return Boolean(held && (!required || held.idKind === required));
+};
 const mainMissing = computed(() => props.troopers.filter((trooper) => mainOf(trooper) && !mainLinked(trooper)));
 // The games a row shows as small chips after the main game's tab: every other game they are linked on.
 const otherLinked = (trooper) => linkedOf(trooper).filter((p) => !p.retired && p.value !== trooper.mainGame);
 const short = (p) => p.abbreviation || p.label;
 const queue = computed(() => ({ needs: needsLink.value, main: mainMissing.value })[view.value] ?? props.troopers);
 
-const slots = computed(() => props.troopers.length * active.value.length);
-const linked = computed(() => props.troopers.reduce((sum, trooper) => sum + linkedOf(trooper).filter((p) => !p.retired).length, 0));
+// Coverage counts troopers, not game slots: each one whose unit plays a game, and whether they are linked on it. Other games
+// are optional, so a trooper missing only those is not counted against the leader (C/ACD feedback, 59 of 576).
+const slots = computed(() => props.troopers.filter((trooper) => mainOf(trooper)).length);
+const linked = computed(() => props.troopers.filter((trooper) => mainOf(trooper) && mainLinked(trooper)).length);
 const percent = computed(() => (slots.value ? Math.round((linked.value / slots.value) * 100) : 0));
+// Whether the trooper still needs something here: a missing game, or a unit game linked by a kind that does not count.
+const wantsLink = (trooper) => missingOf(trooper).length > 0 || Boolean(mainOf(trooper) && !mainLinked(trooper));
+// The row's note: the unit game when it is missing, then every other missing game, marked optional.
+function missingText(trooper) {
+    const main = mainOf(trooper);
+    const required = main && !mainLinked(trooper) ? main : null;
+    const optional = missingOf(trooper).filter((p) => p.value !== trooper.mainGame);
+    const parts = [];
+    if (required) {
+        const kind = required.requiredKind && trooper.identities[required.value] ? ` (needs ${required.requiredKind})` : '';
+        parts.push(`Missing ${required.label}${kind}`);
+    }
+    if (optional.length) parts.push(main ? `Optional: ${joinNames(optional)}` : `Missing ${joinNames(optional)}`);
+    return parts.join(' · ');
+}
 
 // Whether the panel shows the add or edit form: Add identity and Edit open it; the trooper's name shows their identities only.
 const formOpen = ref(false);
@@ -202,9 +226,11 @@ const queueList = ref(null);
 // The panel sits beside the list from the `lg` breakpoint (sticky), and under it below that.
 const sideBySide = () => window.matchMedia?.('(min-width: 1024px)').matches ?? false;
 
-// The game Add identity opens on: their unit's usual game while it is still missing, else the first game they are
+// The game Add identity opens on: the game their unit plays while it does not count as linked, else their unit's usual
+// game while it is still missing, else the first game they are
 // missing, else their first game when every one is filled in.
 const startingGame = (trooper) => {
+    if (mainOf(trooper) && !mainLinked(trooper)) return trooper.mainGame;
     const missing = missingOf(trooper);
     return (missing.find((p) => p.value === trooper.game) ?? missing[0] ?? active.value[0])?.value ?? '';
 };
@@ -306,7 +332,9 @@ function save() {
             const fresh = props.troopers.find((t) => t.id === trooper.id);
             if (!fresh) return gone(index);
             const next = missingOf(fresh)[0];
-            if (next) fill(fresh, next.value);
+            // The unit-game queue is done with a trooper once that game is linked: the optional games wait for another visit.
+            if (view.value === 'main' && mainLinked(fresh)) close(index);
+            else if (next) fill(fresh, next.value);
             else if (view.value === 'needs') close(index);
             else fill(fresh, platform.value);
         },
@@ -374,6 +402,7 @@ function removeAccount(value) {
                 <h1 class="text-xl font-semibold tracking-tight">Game identities</h1>
                 <p class="mt-1 text-[13px] text-muted-foreground">
                     Linked once, used to pre-mark attendance from the game servers. Troopers without a link are marked by hand on that game.
+                    Only the game each trooper's unit plays is needed; other games are optional.
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -397,14 +426,16 @@ function removeAccount(value) {
         <!-- overflow-clip, not -hidden: hidden makes the card a scroll container and the panel could not stick to the page. -->
         <Card v-else class="min-w-0 gap-0 overflow-clip py-0">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-4 py-3.5" data-testid="coverage">
-                <p class="text-[13px] text-muted-foreground">
+                <p v-if="slots" class="text-[13px] text-muted-foreground">
                     <b class="text-xl font-semibold text-foreground" data-testid="coverage-linked">{{ linked }}</b>
-                    of <span data-testid="coverage-slots">{{ slots }}</span> game slots linked
+                    of <span data-testid="coverage-slots">{{ slots }}</span> {{ slots === 1 ? 'trooper' : 'troopers' }} linked on their unit's game
                 </p>
+                <p v-else class="text-[13px] text-muted-foreground" data-testid="coverage-none">No unit here plays a game, so every link is optional.</p>
                 <div
+                    v-if="slots"
                     class="h-2 min-w-[140px] flex-1 basis-56 overflow-hidden rounded-full bg-muted"
                     role="progressbar"
-                    aria-label="Game slots linked"
+                    aria-label="Troopers linked on their unit's game"
                     aria-valuemin="0"
                     aria-valuemax="100"
                     :aria-valuenow="percent"
@@ -414,8 +445,8 @@ function removeAccount(value) {
                 <div class="flex gap-1" role="group" aria-label="View">
                     <Button
                         v-for="option in [
-                            { value: 'needs', label: 'Needs a link', count: needsLink.length },
-                            { value: 'main', label: 'Main game not linked', count: mainMissing.length },
+                            { value: 'main', label: 'Unit game missing', count: mainMissing.length },
+                            { value: 'needs', label: 'Any game missing', count: needsLink.length },
                             { value: 'everyone', label: 'Everyone', count: troopers.length },
                         ]"
                         :key="option.value"
@@ -434,7 +465,8 @@ function removeAccount(value) {
             <div class="grid lg:grid-cols-[minmax(0,1fr)_340px]">
                 <div ref="queueList" class="min-w-0 py-1" data-testid="queue">
                     <EmptyState v-if="!queue.length" :icon="PhGameController" title="Everyone is linked" class="py-10" data-testid="queue-empty">
-                        Every trooper in your scope has an identity on every game.
+                        <template v-if="view === 'main'">Every trooper in your scope is linked on their unit's game. Other games are optional: see Any game missing.</template>
+                        <template v-else>Every trooper in your scope has an identity on every game.</template>
                     </EmptyState>
                     <ul v-else class="divide-y divide-border">
                         <li
@@ -472,19 +504,19 @@ function removeAccount(value) {
                                     </span>
                                 </div>
                                 <p class="truncate text-xs text-muted-foreground">
-                                    <template v-if="view === 'needs'">Missing {{ joinNames(missingOf(trooper)) }}</template>
+                                    <template v-if="view !== 'everyone'">{{ missingText(trooper) }}</template>
                                     <template v-else-if="linkedOf(trooper).length">
                                         <span v-for="(p, index) in linkedOf(trooper)" :key="p.value">
                                             <template v-if="index">, </template>{{ p.label }}: <bdi class="font-mono">{{ trooper.identities[p.value].platformId }}</bdi><template v-if="hasKinds(p)"> ({{ trooper.identities[p.value].idKind }})</template>
                                         </span>
-                                        <template v-if="missingOf(trooper).length"> · Missing {{ joinNames(missingOf(trooper)) }}</template>
+                                        <template v-if="missingText(trooper)"> · {{ missingText(trooper) }}</template>
                                     </template>
-                                    <template v-else>Missing {{ joinNames(missingOf(trooper)) }}</template>
+                                    <template v-else>{{ missingText(trooper) }}</template>
                                     <template v-if="trooper.section"> · {{ trooper.section }}</template>
                                 </p>
                             </div>
                             <Badge v-if="selectedId === trooper.id" variant="secondary">Editing</Badge>
-                            <Button v-else-if="missingOf(trooper).length" variant="outline" size="sm" :data-testid="`open-${trooper.id}`" @click="open(trooper)">
+                            <Button v-else-if="wantsLink(trooper)" variant="outline" size="sm" :data-testid="`open-${trooper.id}`" @click="open(trooper)">
                                 Add identity
                             </Button>
                         </li>

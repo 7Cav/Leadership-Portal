@@ -17,7 +17,7 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'rc_image', 'sp_image'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'rc_image', 'sp_image'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
 export const TOP_FLAGS = ['fireteams_shown'];
 /**
@@ -26,7 +26,7 @@ export const TOP_FLAGS = ['fireteams_shown'];
  */
 export const LISTS = ['troopers', 'events'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'display_name', 'rc', 'sp'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
@@ -50,6 +50,7 @@ export const WEEK_JOIN = ' to ';
 const MEANINGS = {
     unit: ["The section's callsign", '1/E/2-7'],
     unit_name: ["The section's name", '1st Section'],
+    nickname: ["The section's nickname, as an Admin set it on Org structure: its own, else its platoon's. Empty when neither has one, so wrap it in {{#nickname}}...{{/nickname}} to leave out the words around it", 'Jaegers'],
     week: ['The Cav week, Saturday to Friday', `16May26${WEEK_JOIN}22May26`],
     week_start: ['The Saturday the week starts', '16May26'],
     week_end: ['The Friday the week ends', '22May26'],
@@ -76,7 +77,9 @@ const MEANINGS = {
     rank_icon: ['The rank insignia image from Cav, for an [IMG] tag. Empty when Cav has none, so wrap it in {{#rank_icon}}...{{/rank_icon}}', '{{#rank_icon}}[img]{{rank_icon}}[/img]{{/rank_icon}}'],
     rank_icon_width: ['The width to show the rank insignia at, such as 11px, so every rank looks the same size. Empty when Cav has no insignia', '[IMG width="{{rank_icon_width}}" height="auto"]{{rank_icon}}[/IMG]'],
     name: ['The forum username', 'Jay.JH'],
+    name_link: ["The forum username, like {{name}}, linked to the trooper's milpac page on 7cav.us. Just the name when Cav has no milpac page for them", '[url=https://7cav.us/rosters/profile/12345/]Jay.JH[/url]'],
     display_name: ['Short rank and username, as the forum names a member', 'SGT Jay.JH'],
+    milpac_url: ["Only the address of the trooper's milpac page on 7cav.us, to build a link of your own, such as one on the rank and name: [url={{milpac_url}}]{{display_name}}[/url]", 'https://7cav.us/rosters/profile/12345/'],
     rc: ['The roll call answer: Yes (will attend), No (will not attend), MU (make-up requested), EX (excused) or LOA (on leave and not signed), empty when unsigned', 'Yes'],
     sp: ['The practice mark: Yes (attended), No (not attended), EX (excused), MU (make-up complete) or LOA, empty when not marked', 'MU'],
     sp_present: ['Attended section practice', '{{#sp_present}}✓{{/sp_present}}'],
@@ -108,6 +111,7 @@ export const DESCRIBED = Object.keys(MEANINGS);
 const LABELS = {
     unit: 'Callsign',
     unit_name: 'Section name',
+    nickname: 'Nickname',
     week: 'Week',
     week_start: 'Week start',
     week_end: 'Week end',
@@ -132,7 +136,9 @@ const LABELS = {
     rank_icon: 'Rank insignia',
     rank_icon_width: 'Insignia width',
     name: 'Trooper name',
+    name_link: 'Name linked to milpac',
     display_name: 'Rank and name',
+    milpac_url: 'Milpac address',
     rc: 'Roll call mark',
     sp: 'Practice mark',
     sp_present: 'Attended practice',
@@ -245,7 +251,9 @@ export function sampleContext() {
         rank_icon: icon ? SAMPLE_ICON(icon) : '',
         rank_icon_width: icon ? `${insigniaWidth(SAMPLE_ICON(icon))}px` : '',
         name,
+        name_link: name,
         display_name: `${rankShort} ${name}`,
+        milpac_url: `https://7cav.us/rosters/profile/${12345 + n}/`,
         rc: { yes: 'Yes', no: 'No', makeup: 'MU', excused: 'EX', loa: 'LOA' }[rc] ?? '',
         sp: { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', loa: 'LOA' }[sp] ?? '',
         sp_present: sp === 'present',
@@ -274,6 +282,7 @@ export function sampleContext() {
     return {
         unit: example('unit'),
         unit_name: example('unit_name'),
+        nickname: example('nickname'),
         week: example('week'),
         week_start: example('week_start'),
         week_end: example('week_end'),
@@ -375,10 +384,11 @@ function unknownName(name, list) {
 
 /**
  * A value as the forum will show it: a "[" gets a zero-width space after it so it cannot open a tag, and a "]" is
- * written as a fullwidth "\uFF3D" so a value inside a tag option (`[URL={{name}}]`) cannot end the option early.
+ * written as a fullwidth "\uFF3D" so a value inside a tag option (`[URL={{name}}]`) cannot end the option early. A "{"
+ * gets a zero-width space too, so a value inside an [XTABLE] cell cannot open or close a row or cell ({/td}).
  */
 export function inert(value) {
-    return String(value).replaceAll('[', '[\u200B').replaceAll(']', '\uFF3D');
+    return String(value).replaceAll('[', '[\u200B').replaceAll(']', '\uFF3D').replaceAll('{', '{\u200B');
 }
 
 // The counts reach a template as text ("0"), so a zero count is not set either. A list (the chain of command) is set
@@ -417,6 +427,17 @@ export function eventsText(events, filter) {
         .join('\n');
 }
 
+/**
+ * `{{name_link}}`: the username as `{{name}}` prints it, linked to the trooper's milpac page (`[url=...]Jay.JH[/url]`).
+ * The name is inert and takes the filter; the address is the server's and is left as it is, and a trooper without a
+ * usable one gets their name unlinked.
+ */
+export function nameLink(name, url, filter) {
+    const text = cased(inert(name ?? ''), filter);
+
+    return text && typeof url === 'string' && LINK.test(url) ? `[url=${url}]${text}[/url]` : text;
+}
+
 // A milpac link the post may carry: an https address with nothing in it that could end the [url=...] option or the line.
 const LINK = /^https:\/\/[^\s[\]"]+$/;
 
@@ -451,6 +472,7 @@ function renderNodes(nodes, scopes) {
         } else if (node.type === 'value') {
             const value = find(node.name);
             if (node.name === 'events') out += eventsText(value, node.filter);
+            else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
             else if (node.name === 'week' && node.filter !== undefined) out += String(value ?? '').split(WEEK_JOIN).map((date) => print(date, node.filter)).join(WEEK_JOIN);
             else out += print(value, node.filter);
         } else if (LISTS.includes(node.name)) {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { forumDateTime } from '@/lib/forumDate';
 
 // The week's events on the 7Cav calendar for the section's game (#751), as the post prints them with `{{events}}`.
@@ -8,6 +8,8 @@ import { forumDateTime } from '@/lib/forumDate';
 const props = defineProps({
     // `{ state: 'listed' | 'no_game' | 'unavailable', game, items: [{ name, start, url }], readAt, lastReadFailed, frozen }`.
     events: { type: Object, required: true },
+    // The heading: Home names the game, since it lists one box per game the viewer's units play.
+    title: { type: String, default: 'Events this week' },
 });
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -16,6 +18,9 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function startLabel(start) {
     return `${forumDateTime(start)}Z (${WEEKDAYS[new Date(start).getUTCDay()].toUpperCase()})`;
 }
+
+// Unique per box, since Home shows one per game.
+const headingId = useId();
 
 const items = computed(() => (props.events.state === 'listed' ? (props.events.items ?? []) : []));
 
@@ -37,8 +42,8 @@ const stale = computed(() =>
 </script>
 
 <template>
-    <section class="rounded-lg border border-border bg-card px-4 py-3 text-[13px]" aria-labelledby="week-events-title" data-testid="week-events">
-        <h2 id="week-events-title" class="text-[13px] font-semibold">Events this week</h2>
+    <section class="rounded-lg border border-border bg-card px-4 py-3 text-[13px]" :aria-labelledby="headingId" data-testid="week-events">
+        <h2 :id="headingId" class="text-[13px] font-semibold">{{ title }}</h2>
         <p v-if="empty" class="mt-1 text-xs text-muted-foreground" data-testid="week-events-empty">{{ empty }}</p>
         <ul v-else class="mt-1.5 divide-y divide-border" data-testid="week-events-list">
             <li v-for="event in items" :key="`${event.start} ${event.name}`" class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 py-1.5">

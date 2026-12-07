@@ -280,3 +280,22 @@ it('reads the parsed guides back from a cache that serializes, as production doe
 
     expect($second->guides())->toHaveCount(1)->and($second->guides()[0])->toBeInstanceOf(Guide::class);
 });
+
+it('hides a guide for a switched-off feature from every reader, and shows it once the feature is on', function () {
+    docWrite($this->docs, 'basics/counseling.md', docMeta('basics', 'leader', ['feature' => 'counseling']));
+    docWrite($this->docs, 'basics/glossary.md', docMeta('basics'));
+
+    config(['portal.counseling' => false]);
+    expect(docLibrary($this)->problems())->toBe([])
+        ->and(docLibrary($this)->find(Audience::Admin, 'basics', 'counseling'))->toBeNull()
+        ->and(docUrls(docLibrary($this)->contents(Audience::Admin)[0]['guides']))->toBe(['/docs/basics/glossary']);
+
+    config(['portal.counseling' => true]);
+    expect(docLibrary($this)->find(Audience::Leader, 'basics', 'counseling')?->feature)->toBe('counseling');
+});
+
+it('refuses a guide that hangs on a feature the portal does not have', function () {
+    docWrite($this->docs, 'basics/mystery.md', docMeta('basics', 'everyone', ['feature' => 'mystery']));
+
+    expect(implode("\n", docLibrary($this)->problems()))->toContain('`feature` must be one of: counseling');
+});

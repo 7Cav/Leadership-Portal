@@ -186,6 +186,30 @@ it('gives the games the migrations create the tags the 7Cav calendar marks their
         ->and(game('wardogs')->eventTags())->toBe(['Wardogs']);
 });
 
+// 06DEC26: Home lists the events, one list per game the units in scope play; the roll call no longer shows the box.
+it('lists the events once per game the units play, for Home, and nothing for units that play none', function () {
+    calRead();
+    calEvent('a', 'SQUAD | Squad Saturday', '2026-11-14 19:00:00');
+    $week = CarbonImmutable::parse('2026-11-14', 'UTC');
+    $events = app(WeekEvents::class);
+
+    $listed = $events->forUnits([$this->battalion->id, $this->section->id, $this->gameless->id], $week);
+
+    expect($listed)->toHaveCount(1)
+        ->and($listed[0]['game'])->toBe('Squad')
+        ->and(array_column($listed[0]['items'], 'name'))->toBe(['SQUAD | Squad Saturday'])
+        ->and($events->forUnits([$this->gameless->id], $week))->toBe([]);
+});
+
+it('sends Home the week\'s events for the leader\'s scope', function () {
+    calRead();
+    calEvent('a', 'SQUAD | Squad Saturday', '2026-11-14 19:00:00');
+
+    $this->actingAs($this->leader)->get('/home')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('events', 1)->where('events.0.game', 'Squad')->where('events.0.items.0.name', 'SQUAD | Squad Saturday'));
+});
+
 it('lists an event filed in a forum calendar the game names whatever its title, with its kind, and leaves out other calendars', function () {
     calRead();
     $this->squad->update(['event_calendars' => ['operation' => [34], 'class' => [33], 'ftx' => [35]]]);

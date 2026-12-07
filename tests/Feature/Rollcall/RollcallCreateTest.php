@@ -108,10 +108,10 @@ it('refuses a week on the three-step flow, which has no create step', function (
     rcCreate()->assertStatus(422);
 });
 
-it('refuses a sent week as locked, a future week, and a section outside the leader\'s scope', function () {
+it('refuses a sent week as locked, a week after next, and a section outside the leader\'s scope', function () {
     rcCreate([], User::factory()->serving()->create())->assertForbidden();
 
-    $this->week = '2026-11-28';
+    $this->week = '2026-12-05';
     rcCreate()->assertStatus(422);
 
     $this->week = '2026-11-21';
@@ -175,4 +175,21 @@ it('keeps an accepted platoon topic shared rather than copied, so a later platoo
     $topics->set($this->platoon->id, CarbonImmutable::parse($this->week, 'UTC'), 'Radio procedure', false, $this->platoonLeader->id);
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week={$this->week}")
         ->assertInertia(fn (AssertableInertia $page) => $page->where('training.subject', 'Radio procedure'));
+});
+
+it('creates next week\'s roll call early, so a practice early in the week gets its post up days before', function () {
+    $this->week = '2026-11-28';
+
+    rcCreate()->assertOk();
+
+    expect(SectionPractice::query()->sole()->week_start->toDateString())->toBe('2026-11-28')
+        ->and(SectionPractice::query()->sole()->rollcall_created_at)->not->toBeNull()
+        ->and(AuditLogEntry::query()->where('action', CreateRollcallHandler::ACTION)->where('actor_id', $this->leader->id)->count())->toBe(1);
+
+    // Posted early too, audited the same way; marking, confirming and guests wait for the week to start.
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => $this->week, 'thread_url' => rtrim((string) config('services.sevencav.base_url'), '/').'/threads/123/'])->assertOk();
+    expect(AuditLogEntry::query()->where('action', 'rollcall.posted')->where('actor_id', $this->leader->id)->count())->toBe(1);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}", ['week' => $this->week, 'marks' => []])->assertStatus(422);
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/confirm", ['week' => $this->week, 'held' => true])->assertStatus(422);
 });

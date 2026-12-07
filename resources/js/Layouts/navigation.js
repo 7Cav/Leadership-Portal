@@ -10,6 +10,7 @@ import {
     PhHardDrives,
     PhHouse,
     PhJoystick,
+    PhKanban,
     PhKey,
     PhListMagnifyingGlass,
     PhTreeStructure,
@@ -66,6 +67,8 @@ export const NAV_GROUPS = [
             // Regimental HQ billets waiting for an Admin to confirm them.
             { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
+            // The roadmap board: Admins, and the roadmap editors and S6 HQ who are not Admins.
+            { label: 'Roadmap', href: '/roadmap', icon: PhKanban, allow: 'canSeeRoadmap' },
             { label: 'Games', href: '/settings/games', icon: PhJoystick },
             { label: 'Servers', href: '/settings/servers', icon: PhHardDrives },
             { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass },

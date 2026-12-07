@@ -182,7 +182,7 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                 </div>
                 <div class="border-t border-border px-5 py-4">
                     <h3 class="mb-2 text-[13px] font-semibold">Leader notes</h3>
-                    <p class="text-[13px] leading-relaxed whitespace-pre-line" :class="{ 'text-muted-foreground italic': !current.notes }">
+                    <p class="text-[13px] leading-relaxed whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground italic': !current.notes }">
                         {{ current.notes || 'Nothing written' }}
                     </p>
                 </div>
@@ -235,7 +235,7 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                             </div>
                             <div>
                                 <h4 class="mb-1 text-xs text-muted-foreground">Leader notes</h4>
-                                <p class="text-[13px] leading-relaxed whitespace-pre-line" :class="{ 'text-muted-foreground italic': !revision.notes }">
+                                <p class="text-[13px] leading-relaxed whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground italic': !revision.notes }">
                                     {{ revision.notes || 'Nothing written' }}
                                 </p>
                             </div>

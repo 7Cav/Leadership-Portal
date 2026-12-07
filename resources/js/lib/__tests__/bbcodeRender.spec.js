@@ -114,6 +114,32 @@ describe('reading BBCode for the preview', () => {
         ]);
     });
 
+    it('reads a forum [XTABLE] as the table it draws, its options dropped, and braces outside one as text (B/2-7 feedback)', () => {
+        const xtable = '[XTABLE=skin1]\n{thead}{tr}{th=width:30}#{/th}{th}Name{/th}{/tr}{/thead}\n{tbody}\n{tr}{td=align:center}1{/td}{td}[B]SGT Jay.JH[/B]{/td}{/tr}\n{/tbody}\n[/XTABLE]';
+
+        expect(read(xtable)).toEqual([
+            [
+                'table',
+                [
+                    ['tr', [['th', ['#']], ['th', ['Name']]]],
+                    ['tr', [['td', ['1']], ['td', [['b', ['SGT Jay.JH']]]]]],
+                ],
+            ],
+        ]);
+        expect(read('{tr}{td}loose{/td}{/tr}')).toEqual(['{tr}{td}loose{/td}{/tr}']);
+        // Never closed: shown as written, braces and all.
+        expect(read('[XTABLE]{tr}{td}x{/td}{/tr}').join('')).toBe('[XTABLE]{tr}{td}x{/td}{/tr}');
+    });
+
+    it('keeps a filled-in value inside an [XTABLE] cell from closing the cell', () => {
+        const out = render('[XTABLE]{tbody}{{#troopers}}{tr}{td}{{name}}{/td}{/tr}{{/troopers}}{/tbody}[/XTABLE]', { ...sampleContext(), troopers: [{ ...sampleContext().troopers[0], name: 'Evil{/td}{td}.X' }] });
+
+        expect(out.ok).toBe(true);
+        const cells = read(out.text)[0][1][0][1];
+        expect(cells).toHaveLength(1);
+        expect(cells[0][1].join('').replaceAll('\u200B', '')).toBe('Evil{/td}{td}.X');
+    });
+
     it('closes an open cell or row when the next one starts', () => {
         expect(read('[TABLE][TR][TD]a[TD]b[TR][TD]c[/TABLE]')).toEqual([['table', [['tr', [['td', ['a']], ['td', ['b']]]], ['tr', [['td', ['c']]]]]]]);
     });

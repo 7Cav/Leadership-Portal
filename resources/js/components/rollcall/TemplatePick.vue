@@ -12,6 +12,10 @@ const props = defineProps({
     // Why the pick cannot be changed here (a preview, or a section the viewer only reads), or null.
     disabledReason: { type: String, default: null },
     saving: { type: Boolean, default: false },
+    // The section, so the note under the regiment default can open Settings, Templates on it.
+    sectionId: { type: Number, default: null },
+    // Whether the viewer may open Settings, Templates (the shared `canManageTemplates`, or an Admin), outside a preview.
+    canEditTemplates: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['pick']);
@@ -33,6 +37,13 @@ const optionLabel = (option) => {
 // A platoon moved here from another company gets copies of its templates (#378). When the new company switches a copy
 // off, the section is told what its post uses now.
 const moved = computed(() => props.picker.moved ?? null);
+
+// The post renders from the regiment default, whether nothing else applies or a leader picked it. The default is only a
+// starting point (C/ACD feedback), so say so and point to where a section or company makes its own.
+const onRegimentDefault = computed(
+    () => props.template?.source === 'default' || Boolean(props.picker.options.find((option) => option.id === props.picker.picked)?.isRegimentDefault),
+);
+const templatesHref = computed(() => (props.sectionId ? `/settings/templates?section=${props.sectionId}` : '/settings/templates'));
 
 const rows = computed(() => props.picker.options.map((option) => ({ value: String(option.id), label: optionLabel(option) })));
 
@@ -63,6 +74,14 @@ function choose(picked) {
         </div>
         <p v-if="template?.name" class="text-xs text-muted-foreground" data-testid="template-pick-note">
             Using {{ template.name }}. {{ note }}
+        </p>
+        <p v-if="onRegimentDefault" class="basis-full text-xs text-muted-foreground" data-testid="template-default-hint">
+            The regiment default is only a starting point.
+            <template v-if="canEditTemplates">
+                <a :href="templatesHref" class="font-medium text-foreground underline underline-offset-2" data-testid="template-default-link">Make your own in Settings, Templates</a>:
+                New template starts as a copy of it, and the default stays as it is for everyone else.
+            </template>
+            <template v-else>Your section leader or company command can make one of your own in Settings, Templates.</template>
         </p>
         <p v-if="moved" role="status" class="basis-full rounded-md border border-warning/40 bg-warning/7 px-3 py-2 text-xs" data-testid="template-moved">
             <template v-if="moved.from">This platoon moved here from {{ moved.from }}. </template>Its template came along as

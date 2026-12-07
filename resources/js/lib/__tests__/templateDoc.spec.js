@@ -31,6 +31,7 @@ const AWKWARD = [
     ['only line ends', '\n\n\n'],
     ['nested cells', '[TABLE][TR][TD][TABLE][TR][TD]x[/TD][/TR][/TABLE][/TD][/TR][/TABLE]'],
     ['an emoji and non-Latin text', '[B]✓ ✗ — 第一 😀[/B]'],
+    ['a forum [XTABLE] pasted as written (B/2-7)', '[XTABLE=skin1]{thead}{tr}{th=width:30}#{/th}{/tr}{/thead}{tbody}\n{{#troopers}}{tr}{td=align:center}{{n}}{/td}{/tr}\n{{/troopers}}{/tbody}[/XTABLE]'],
 ];
 
 describe('the template model', () => {

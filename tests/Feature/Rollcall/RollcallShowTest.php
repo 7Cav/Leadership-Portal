@@ -64,11 +64,22 @@ it('lists the troopers placed in the section, each exactly once, by their synced
             ->where('troopers.0.rank', 'Sergeant')
             ->where('troopers.0.rankShort', 'SGT')
             ->where('troopers.0.displayName', 'SGT Vasquez.R')
+            ->where('troopers.0.milpacUrl', $named->milpacUrl())
             ->where('troopers.1.id', $unnamed->id)
             ->where('troopers.1.name', null)
             ->where('troopers.1.displayName', "PVT #{$unnamed->cav_id}")
             ->where('troopers.1.rollcall', 'unsigned')
             ->where('troopers.1.status', null));
+});
+
+it('sends the section\'s nickname for {{nickname}}: its own, else its platoon\'s', function () {
+    $this->platoon->forceFill(['label' => 'Jaegers'])->save();
+    $show = fn () => $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}");
+
+    $show()->assertInertia(fn ($page) => $page->where('section.label', 'Jaegers'));
+
+    $this->section->forceFill(['label' => 'Wolfpack'])->save();
+    $show()->assertInertia(fn ($page) => $page->where('section.label', 'Wolfpack'));
 });
 
 it('sends each trooper\'s synced rank insignia for the template\'s {{rank_icon}}, null when Cav has none', function () {
@@ -200,16 +211,28 @@ it('opens the week containing the requested date, and knows its neighbours', fun
             ->where('week.closes', '2026-10-02T23:59:00+00:00'));
 });
 
-it('defaults to the current week and offers no next week', function () {
+it('defaults to the current week and offers next week, whose roll call can go up early', function () {
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
         ->assertInertia(fn ($page) => $page
             ->where('week.date', '2026-10-03')
             ->where('week.isCurrent', true)
+            ->where('week.upcoming', false)
+            ->where('week.next', '2026-10-10'));
+});
+
+it('serves next week as upcoming, with no week after it', function () {
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-10-10")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('week.date', '2026-10-10')
+            ->where('week.isCurrent', false)
+            ->where('week.upcoming', true)
+            ->where('week.previous', '2026-10-03')
             ->where('week.next', null));
 });
 
-it('never serves a future week', function () {
-    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-10-10")
+it('never serves a week after next', function () {
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-10-17")
         ->assertRedirect("/rollcall/{$this->section->id}");
 });
 

@@ -35,7 +35,7 @@ const view = ref('preview');
             </TabsContent>
             <TabsContent value="bbcode" class="pt-3">
                 <pre
-                    class="max-h-[22rem] overflow-auto rounded-md border border-border bg-muted/60 px-4 py-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap"
+                    class="max-h-[22rem] overflow-auto rounded-md border border-border bg-muted/60 px-4 py-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere"
                     tabindex="0"
                     aria-label="BBCode"
                     data-testid="forum-bbcode"
