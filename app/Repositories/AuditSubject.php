@@ -352,8 +352,11 @@ final class AuditSubject
 
         $changes = [];
         foreach (array_keys($changed) as $field) {
-            $from = self::format(array_key_exists($field, $previous) ? $before->{$field} : null);
-            $to = self::format($model->{$field});
+            // A game's forum calendars read in the kinds' own order: MySQL keeps a JSON object's keys in an order of its
+            // own (shortest first), so the stored value would read `ftx 27; class 20; operation 15`.
+            [$from, $to] = $model instanceof Game && $field === 'event_calendars'
+                ? [self::format(array_key_exists($field, $previous) ? $before->eventCalendars() : null), self::format($model->eventCalendars())]
+                : [self::format(array_key_exists($field, $previous) ? $before->{$field} : null), self::format($model->{$field})];
             if ($from !== $to) {
                 $changes[] = ['field' => $fields[$field], 'from' => $from, 'to' => $to];
             }
