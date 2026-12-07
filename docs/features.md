@@ -577,6 +577,54 @@ existing Steam links" (or Epic) with how many troopers it would link: one click 
 already on another game, audited, and it never runs on its own. It only adds rows, never changes one: a trooper already linked on that game, one with two
 different IDs of that account elsewhere, or one whose ID another trooper holds there, is left out.
 
+### Unit patches
+
+Each unit can have a patch (#757), kept by the portal and shown from one public address, `/patches/{unit}.png`: the
+unit's own patch, or the nearest one above it, and 404 when there is none. `{{patch}}` in a roll call template prints it
+as an image, and the wiki and the forum can show the same address.
+
+- Who may change one: whoever commands the unit (its command team, the command above it, and Admins), on the roster's
+  Admin tab. Never in a view-as preview. Saved as `unit.patch_saved`, removed as `unit.patch_removed`.
+- What is taken: a still PNG, JPEG or WebP, up to 2 MB and 2000 pixels on a side (4 million pixels in all). The type is
+  read from the file's bytes, never its name or the type the browser sent. SVG, GIF, animated PNG and WebP, and anything
+  else are refused, and a file whose header declares more pixels than that is refused before it is decoded.
+- What is kept: never the file itself. The pixels are decoded and drawn onto a new canvas 100 pixels high (no wider
+  than 300), and that canvas is saved as a new PNG, so metadata and anything hidden in the file are gone. It is stored on
+  a private disk under a random name and only ever served through the patch route, as `image/png` with `nosniff` and a
+  policy that runs nothing, with no cookie, cached for an hour.
+- Uploads are limited to 10 a minute per person.
+- The wiki import (`php artisan portal:import-wiki-patches {admin} [--dry-run] [--replace]`, Admins, once) reads each
+  company's page on wiki.7cav.us (`Charlie_Company_C/2-7`) and ties an order-of-battle row to each unit by an image named
+  after its designation (`1-1-C-2-7_1026.png`), else by its nickname. It fetches only wiki.7cav.us `/images/` files,
+  follows no redirect, gives up after 15 seconds and reads at most 2 MB an answer. Each image goes through the same
+  checks and redraw as an upload, audited as `unit.patch_imported` with the Admin as actor. A unit that already has a
+  patch keeps it unless `--replace`.
+
+### ICS
+
+The ICS page (Leadership, ICS) helps a section send its welcome message to each new trooper and keeps track of who has
+had it (asked for by B/2-7 in the October 2026 test). It opens on the viewer's own section; leaders of a platoon or
+above pick any section in their scope, and a section outside it answers 404.
+
+- The messages (06DEC26): templates like the roll call's, in three kinds: for a new trooper, a re-enlistment and an
+  incoming transfer (`ics_new_trooper`, `ics_reenlistment`, `ics_transfer`). They are written on the Templates page's ICS
+  tab with the same editor (visual and Source modes, code picker, preview with a sample trooper), versions, regiment
+  default, company templates and section templates, and the same rules for who writes which. The codes are filled in per
+  trooper: `{{display_name}}`, `{{name}}`, `{{rank}}`, `{{rank_short}}`, `{{unit}}`, `{{unit_name}}`, `{{nickname}}`,
+  `{{sender}}` and `{{from_unit}}` (where a transfer came from, empty otherwise); an unknown code, an empty message or
+  one over 10,000 characters is refused. A section uses its pick of each kind (on the ICS page, `template.picked`), else
+  the company default, else the regiment default. A message saved on the first ICS page was moved into the templates.
+- How a trooper arrived decides which message they get, read in this order: a **re-enlistment** when the roster sync saw
+  them come back to a serving roster after leaving (`troopers.returned_at`, recorded from 06DEC26) no more than a week
+  before their placement here began; an **incoming transfer** when the placement history has them in another unit just
+  before this section; otherwise a **new trooper**. The row says "Re-enlisted 03DEC26", "Transferred in 02DEC26 from
+  2/2/B/1-7" or "Joined 01DEC26", with what decided it on hover. A re-enlistment from before 06DEC26 is not known.
+- The list: every trooper placed in the section, new ones (arrived in the last 30 days) who have not had it first. Each
+  row has Copy message (the filled-in text), Open forum PM (a new conversation to the trooper with the title "ICS:
+  {section}") and Mark sent. A mark is per trooper and section, so a trooper who moves to another section shows as not
+  sent there. Marked as `ics.marked_sent`, taken back as `ics.unmarked`.
+- The portal sends nothing itself: the leader sends the forum PM.
+
 ### Counseling (DCS and LOR)
 
 Switched off unless `COUNSELING_ENABLED` is true (decided 2026-12-05: counseling is outside the scope S6 HQ set for

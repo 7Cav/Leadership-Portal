@@ -68,7 +68,7 @@ class CreateTemplate
             throw InvalidTemplateException::duplicateName($name, $whose);
         }
 
-        AuthorTemplateVersion::checkBody($body);
+        AuthorTemplateVersion::checkBody($body, $type);
 
         try {
             return $this->audit->record(

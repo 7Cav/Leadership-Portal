@@ -44,6 +44,9 @@ const props = defineProps({
     // The id of the page's message when the server refused the last save, so the field is marked invalid and described by
     // it too, as it was before the editor checked anything itself.
     errorId: { type: String, default: null },
+    // Another template language than the roll call's (`lib/icsTemplate.js` `icsGrammar()`): `{ kind, legend, parse }`.
+    // An ICS message has its own codes and no trooper table, so the table tools and the live result images are left out.
+    grammar: { type: Object, default: null },
 });
 const emit = defineEmits(['update:modelValue']);
 
@@ -320,7 +323,8 @@ const columnRemove = () => run((source, start) => removeColumn(source, start), `
 // The code picker offers only the codes that may go at the cursor: the post's own values and flags anywhere, a trooper's
 // own codes as well inside the trooper loop, an event's inside the events loop, and the loops themselves as well outside
 // them. A filter is written by hand in the Source tab.
-const legend = templateLegend();
+const legend = props.grammar?.legend ?? templateLegend();
+const isIcs = computed(() => props.grammar?.kind === 'ics');
 const pickerOpen = ref(false);
 const pickerSearch = ref('');
 const cursorContext = computed(() => contextAt(props.modelValue, clamp(saved.value).start));
@@ -328,6 +332,7 @@ const inRow = computed(() => cursorContext.value.inRow);
 const inEvents = computed(() => cursorContext.value.inEvents);
 // What the picker says of the cursor's place.
 const cursorWhere = computed(() => {
+    if (isIcs.value) return 'Each code is filled in for the trooper the message goes to.';
     if (inRow.value) return "The cursor is inside the trooper loop: a trooper's own codes can go here.";
     if (inEvents.value) return "The cursor is inside the events loop: an event's own codes can go here.";
 
@@ -380,7 +385,7 @@ function onKeydown(event) {
 // The template as typed, checked as the server will check it on save.
 const problem = computed(() => {
     if (lengthOf(props.modelValue) > props.maxLength) return { error: tooLong, at: props.modelValue.length, length: 0 };
-    const result = parse(props.modelValue);
+    const result = (props.grammar?.parse ?? parse)(props.modelValue);
 
     return result.ok ? null : result;
 });
@@ -525,7 +530,7 @@ defineExpose({ insert });
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent align="start" class="w-72 space-y-3 p-3" data-testid="tool-image-menu">
-                    <div class="grid gap-1.5">
+                    <div v-if="!isIcs" class="grid gap-1.5">
                         <p class="text-xs font-medium">Live result image</p>
                         <div class="flex flex-wrap gap-1.5">
                             <Button type="button" size="sm" variant="outline" class="h-8" data-testid="tool-image-rc" @click="image('{{rc_image}}')">Signed RC</Button>
@@ -533,7 +538,7 @@ defineExpose({ insert });
                         </div>
                     </div>
                     <form class="grid gap-1.5" @submit.prevent="image(imageAddress)">
-                        <label for="template-image-address" class="text-xs font-medium">Or an image address</label>
+                        <label for="template-image-address" class="text-xs font-medium">{{ isIcs ? 'Image address' : 'Or an image address' }}</label>
                         <div class="flex gap-1.5">
                             <Input id="template-image-address" v-model="imageAddress" type="url" placeholder="https://7cav.us/..." class="h-8 text-xs" data-testid="tool-image-address" />
                             <Button type="submit" size="sm" class="h-8">Add image</Button>
@@ -543,8 +548,9 @@ defineExpose({ insert });
                 </PopoverContent>
             </Popover>
 
-            <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+            <span v-if="!isIcs" class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
 
+            <template v-if="!isIcs">
             <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Add a trooper table" title="Add a trooper table" :disabled="disabled" data-testid="tool-table" @mousedown.prevent @click="table">
                 <PhTable aria-hidden="true" />
             </Button>
@@ -554,6 +560,7 @@ defineExpose({ insert });
             <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Remove the cursor's column" title="Remove the cursor's column" :disabled="disabled" data-testid="tool-column-remove" @mousedown.prevent @click="columnRemove">
                 <PhColumns aria-hidden="true" />
             </Button>
+            </template>
 
             <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
 

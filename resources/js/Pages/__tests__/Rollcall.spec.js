@@ -1874,12 +1874,12 @@ describe('Rollcall page', () => {
             expect(wrapper.find('[data-testid="telemetry-retry"]').exists()).toBe(true);
         });
 
-        it('says no training server is selected when the env server belongs to another game (#389)', () => {
+        it('says in plain words that no server is set up yet, what to do and who fixes it, when the env server belongs to another game (#389, B/2-7 feedback)', () => {
             wrapper = factory({ telemetry: { ...NOT_CONFIGURED, platformLabel: 'Hell Let Loose: Vietnam', detail: 'no_server' } });
 
-            expect(wrapper.find('[data-testid="telemetry-banner"]').text()).toContain(
-                'No training server is selected for Hell Let Loose: Vietnam, so nothing was read or pre-filled. Mark attendance by hand.',
-            );
+            const text = wrapper.find('[data-testid="telemetry-banner"]').text();
+            expect(text).toContain('The portal can read who joined Hell Let Loose: Vietnam practice from a game server, but no server is set up for it yet, so nobody was marked for you.');
+            expect(text).toContain('Mark attendance by hand. Nothing is wrong with your roll call: an Admin picks the server under Settings, Servers.');
             expect(wrapper.find('[data-testid="telemetry-retry"]').exists()).toBe(false);
         });
 

@@ -49,6 +49,17 @@ return [
             'report' => false,
         ],
 
+        // Unit patches (#757): private, never linked from public/ and not served by the framework. Only the portal's own
+        // PNG re-encoding of an image is stored, and it leaves only through the public patch route with its own headers.
+        'unit-patches' => [
+            'driver' => 'local',
+            'root' => storage_path('app/unit-patches'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

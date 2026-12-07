@@ -40,6 +40,27 @@ interface TrooperPlacementRepository
     public function historyOf(int $trooperId): Collection;
 
     /**
+     * Since when each of `$trooperIds` has been placed in `$unitId`, keyed by trooper id: the start of their open
+     * placement there, or null when it began before the portal kept placement history (or none is open there). One
+     * query. The ICS page reads it to tell a trooper who just joined from one who was always there.
+     *
+     * @param  list<int>  $trooperIds
+     * @return array<int, ?CarbonImmutable>
+     */
+    public function placedSinceIn(int $unitId, array $trooperIds): array;
+
+    /**
+     * How each of `$trooperIds` came to be placed in `$unitId` (06DEC26, read by the ICS page): `since`, as
+     * {@see placedSinceIn()}, and `from`, the unit of the placement that ended last before it, in another unit. `from` is
+     * null when the history has no placement before this one, or only ones in this same unit (out and straight back).
+     * A trooper with no open placement there is absent. Two queries.
+     *
+     * @param  list<int>  $trooperIds
+     * @return array<int, array{since: ?CarbonImmutable, from: ?Unit}>
+     */
+    public function arrivalsIn(int $unitId, array $trooperIds): array;
+
+    /**
      * {@see historyOf()} for every trooper whose placement changed at or after `$since`, with their whole history so a
      * move can be read against the one before it: trooper id => their rows, oldest first, each with its unit and
      * trooper loaded. Two queries, however many troopers. What the Admin's list of placement changes reads.

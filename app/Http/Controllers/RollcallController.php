@@ -88,6 +88,7 @@ use App\Rollcall\ResultImageUrls;
 use App\Rollcall\RollcallGuests;
 use App\Rollcall\RollcallRoster;
 use App\Rollcall\SectionFireteams;
+use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateResolver;
 use App\Rollcall\WeekEvents;
 use App\Support\Time\WeekOf;
@@ -259,7 +260,8 @@ class RollcallController extends Controller
             'templatePicker' => $this->templates->pickerFor($section),
             // The live result images the post can embed (#641): the Signed RC and the Attended SP of this week, drawn
             // from the marks as they are when a fetch reaches the portal (a cache may reuse one for a minute). The unit's secret in the URL is what lets the forum load them.
-            'resultImages' => ResultImageUrls::for($section, $weekStart),
+            // With the section's patch (#757), which the post prints as `{{patch}}`: empty when no unit up the chain has one.
+            'resultImages' => [...ResultImageUrls::for($section, $weekStart), 'patch' => app(SectionPatch::class)->url($section) ?? ''],
             // The section's chain of command up to its battalion, which the post prints as `{{coc}}`.
             'chainOfCommand' => $this->chainOfCommand->lines($section),
             // The week's events on the 7Cav calendar for the section's game (#751), read from the cache, which the post

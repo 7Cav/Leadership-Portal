@@ -185,9 +185,11 @@ it('shows the roster Admin tab and sends its data only to those who may change s
     };
     $none = ['tab' => false, 'accountability' => null, 'guidon' => false];
 
-    // Nothing for a section or platoon leader, a staff-grant reader, or another battalion's HQ staff.
-    expect($admin($this->tree['users']['sl'], $u['host']))->toBe($none)
-        ->and($admin($this->tree['users']['pl'], $u['platoon']))->toBe($none)
+    // A section or platoon leader gets the tab for their own unit's patch (#757), but no accountability options or guidon.
+    // Nothing for a staff-grant reader or another battalion's HQ staff.
+    $patchOnly = ['tab' => true, 'accountability' => null, 'guidon' => false];
+    expect($admin($this->tree['users']['sl'], $u['host']))->toBe($patchOnly)
+        ->and($admin($this->tree['users']['pl'], $u['platoon']))->toBe($patchOnly)
         ->and($admin($this->tree['users']['grant'], $u['company']))->toBe($none)
         ->and($admin($otherStaffUser, $u['company']))->toBeIn([null, $none]);
 

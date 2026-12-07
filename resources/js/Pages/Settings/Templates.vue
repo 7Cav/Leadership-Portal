@@ -12,8 +12,9 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { render, sampleContext, templateLegend } from '@/lib/bbcode';
+import { previewContext as withNicknameNote, render, sampleContext, templateLegend } from '@/lib/bbcode';
 import { rollcallContext } from '@/lib/rollcallBbcode';
+import { icsGrammar, icsSample, renderIcs } from '@/lib/icsTemplate';
 import { useViewAs } from '@/composables/useViewAs';
 import BbcodePreview from '@/components/BbcodePreview.vue';
 import TemplateEditor from '@/components/templates/TemplateEditor.vue';
@@ -33,10 +34,19 @@ import { copyText } from '@/lib/clipboard';
 // active pointer: the page has no way to change a version that exists. The server checks who may write on every
 // request (`canManage`, `canManageCompany` and `canManageSection` only decide what is shown).
 //
+// The ICS messages (06DEC26) are templates the same way, in three kinds, on the ICS tab (`artifactType.kind` 'ics'): the
+// same lists, versions and rules, with the ICS codes (`codes`, from the server) in the editor and a sample trooper in the
+// preview. A section picks its ICS templates on the ICS page.
+//
 // While someone previews a leader (view-as, 1.13) the editor stays on the page but disabled, with the reason on a
 // tooltip, as on the roster: the page explains why it cannot act instead of silently losing the controls.
 const props = defineProps({
+    // `{ value, label, short, kind }`: the kind open, 'rollcall' or 'ics'.
     artifactType: { type: Object, required: true },
+    // Every kind, for the tabs: `[{ value, short, label }]`.
+    types: { type: Array, default: () => [] },
+    // The codes an ICS message may use, `{ code: what it prints }`; null on the roll call's tab.
+    codes: { type: Object, default: null },
     companies: { type: Array, required: true },
     company: { type: Number, default: null },
     // The company's sections the viewer may read, to open one's own templates: `[{ id, designation, name, platoon }]`,
@@ -64,6 +74,12 @@ const props = defineProps({
     // `[{ id, designation, name, platoon }]`.
     previewSections: { type: Array, default: () => [] },
 });
+
+const isIcs = computed(() => props.artifactType.kind === 'ics');
+// The kind open, for every link that stays on this tab. The roll call's is the page's own and needs none.
+const typeQuery = () => (isIcs.value ? { type: props.artifactType.value } : {});
+const icsTypes = computed(() => props.types.filter((item) => item.value.startsWith('ics_')));
+const grammar = computed(() => (isIcs.value && props.codes ? icsGrammar(props.codes) : null));
 
 const form = useForm({
     template_id: props.template,
@@ -96,7 +112,15 @@ function chooseCompany(value) {
         return;
     }
 
-    router.get('/settings/templates', { company: value }, { preserveScroll: true });
+    router.get('/settings/templates', { ...typeQuery(), company: value }, { preserveScroll: true });
+}
+
+// Another kind of template: the roll call's, or one of the ICS kinds, for the same company or section.
+function chooseType(value) {
+    if (value === props.artifactType.value) return;
+    if (unsaved.value && !window.confirm('Your template changes are not saved. Switch and lose them?')) return;
+
+    router.get('/settings/templates', { ...(value === 'rollcall_bbcode' ? {} : { type: value }), ...owner() }, { preserveScroll: true });
 }
 
 // Whose templates are listed: the company's, or one of its sections' own. Asks first when the editor holds a draft.
@@ -109,7 +133,7 @@ function chooseOwner(value) {
         return;
     }
 
-    router.get('/settings/templates', value === '' ? { company: props.company } : { section: value }, { preserveScroll: true });
+    router.get('/settings/templates', { ...typeQuery(), ...(value === '' ? { company: props.company } : { section: value }) }, { preserveScroll: true });
 }
 
 // The template open in the editor, and opening another, asking first when the editor holds unsaved text.
@@ -118,7 +142,7 @@ function openOther(item) {
     if (item.id === props.template) return;
     if (unsaved.value && !window.confirm('Your template changes are not saved. Open another template and lose them?')) return;
 
-    router.get('/settings/templates', { ...owner(), template: item.id }, { preserveScroll: true });
+    router.get('/settings/templates', { ...typeQuery(), ...owner(), template: item.id }, { preserveScroll: true });
 }
 
 // Switching a template on or off for the company's sections, and making one the company's default. Each is one audited
@@ -143,7 +167,7 @@ const makeCompanyDefault = (item) => companyWrite(`/settings/templates/${item.id
 // A new template starts as a copy of the one open (or the starter), under a name, with a reason for the record.
 const creating = ref(false);
 // A section's goes to the section (`section_id`), a company's to the company.
-const createForm = useForm({ company_id: props.company, section_id: props.section, name: '', body: '', reason: '' });
+const createForm = useForm({ company_id: props.company, section_id: props.section, type: props.artifactType.value, name: '', body: '', reason: '' });
 function startCreate() {
     createForm.reset();
     createForm.clearErrors();
@@ -152,6 +176,7 @@ function startCreate() {
 function create() {
     createForm.company_id = props.company;
     createForm.section_id = props.section;
+    createForm.type = props.artifactType.value;
     createForm.body = props.active?.body ?? props.starter;
     createForm.post('/settings/templates/new', {
         preserveScroll: true,
@@ -232,7 +257,7 @@ const toggleCompare = (version) => {
 // lists the parser itself reads (`lib/bbcode.js`, held to the server's by the shared cases), so it cannot list a code
 // the save would refuse or miss one it accepts. The codes are strings here because Vue's own template syntax would read
 // double braces written in the markup as an interpolation.
-const legend = templateLegend();
+const legend = computed(() => grammar.value?.legend ?? templateLegend());
 const EXAMPLES = { print: '{{name}}', loop: '{{#troopers}}...{{/troopers}}', inverted: '{{^name}}...{{/name}}' };
 
 // Puts one code on the clipboard, with the same toasts as every other copy button; its button also shows a tick for a
@@ -319,8 +344,16 @@ watch(
 );
 loadPreview(firstSection());
 
-const previewContext = computed(() => (realState.value === 'ready' ? realSection.value : SAMPLE));
-const preview = computed(() => (previewSource.value.trim() === '' ? null : render(previewSource.value, previewContext.value)));
+// A real section with no nickname shows a red note where `{{nickname}}` goes, linking to Org structure; the sample has one.
+const previewContext = computed(() => (realState.value === 'ready' ? withNicknameNote(realSection.value) : SAMPLE));
+const nicknameHref = computed(() => (realState.value === 'ready' && previewWith.value !== '' ? `/settings/org-structure?unit=${previewWith.value}` : null));
+const preview = computed(() => {
+    if (previewSource.value.trim() === '') return null;
+    // An ICS message is filled in for a made-up trooper, as the ICS page fills it in for each real one.
+    if (isIcs.value) return renderIcs(previewSource.value, props.codes ?? {}, icsSample(props.artifactType.value));
+
+    return render(previewSource.value, previewContext.value);
+});
 const troopersLabel = (count) => `${count} trooper${count === 1 ? '' : 's'}`;
 const sectionLabel = (section) => (section.designation === section.name ? section.name : `${section.designation} ${section.name}`);
 
@@ -357,7 +390,12 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
                 <h1 class="text-xl font-semibold tracking-tight">Templates</h1>
-                <p class="mt-1 max-w-[80ch] text-[13px] text-muted-foreground">
+                <p v-if="isIcs" class="mt-1 max-w-[80ch] text-[13px] text-muted-foreground" data-testid="ics-intro">
+                    The ICS message a section sends a trooper who has just arrived, one for each way they arrive: a new trooper, a re-enlistment and an
+                    incoming transfer. A company keeps its own and switches on the ones its sections may use, and a section can keep its own; a section
+                    uses its pick on the ICS page, else the company default, else the regiment default. An edit saves a new version.
+                </p>
+                <p v-else class="mt-1 max-w-[80ch] text-[13px] text-muted-foreground">
                     The {{ artifactType.label }} a section's roll call post renders from. A company keeps its own templates and switches on the ones its
                     sections may use, and a section can keep its own; a section uses its pick, else the company default, else the regiment default.
                     An edit saves a new version and makes it the active one; older versions are kept as they were.
@@ -365,6 +403,38 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
             </div>
             <Badge v-if="isAdmin" variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
         </div>
+
+        <nav v-if="types.length" class="space-y-2" aria-label="Kind of template" data-testid="template-tabs">
+            <div class="flex flex-wrap gap-1 border-b border-border">
+                <button
+                    v-for="tab in [{ value: 'rollcall_bbcode', label: 'Roll call', on: !isIcs }, { value: 'ics_new_trooper', label: 'ICS', on: isIcs }]"
+                    :key="tab.value"
+                    type="button"
+                    class="-mb-px border-b-2 px-3 py-1.5 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    :class="tab.on ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
+                    :aria-current="tab.on ? 'page' : undefined"
+                    :data-testid="`template-tab-${tab.label === 'ICS' ? 'ics' : 'rollcall'}`"
+                    @click="tab.on || chooseType(tab.value)"
+                >
+                    {{ tab.label }}
+                </button>
+            </div>
+            <div v-if="isIcs" class="flex flex-wrap gap-1.5" data-testid="ics-kinds">
+                <Button
+                    v-for="kind in icsTypes"
+                    :key="kind.value"
+                    type="button"
+                    size="sm"
+                    :variant="kind.value === artifactType.value ? 'default' : 'outline'"
+                    :aria-pressed="kind.value === artifactType.value"
+                    :title="kind.label"
+                    :data-testid="`ics-kind-${kind.value}`"
+                    @click="chooseType(kind.value)"
+                >
+                    {{ kind.short }}
+                </Button>
+            </div>
+        </nav>
 
         <EmptyState v-if="!companies.length" :icon="PhFileCode" title="No companies yet" data-testid="no-companies">
             Templates belong to a company. Add one in the org structure first.
@@ -420,8 +490,14 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                     </template>
                 </div>
                 <p v-if="openSection" class="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground" data-testid="section-note">
-                    {{ sectionLabel(openSection) }}'s own templates. Only this section's roll call can use them, and its leader picks one there beside
-                    the company's and the regiment default.
+                    <template v-if="isIcs">
+                        {{ sectionLabel(openSection) }}'s own ICS templates. Only this section can use them, and its leaders pick one on the ICS page
+                        beside the company's and the regiment default.
+                    </template>
+                    <template v-else>
+                        {{ sectionLabel(openSection) }}'s own templates. Only this section's roll call can use them, and its leader picks one there
+                        beside the company's and the regiment default.
+                    </template>
                 </p>
                 <p v-if="openSection && !templates.length" class="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground" data-testid="no-section-templates">
                     This section has no templates of its own yet.
@@ -504,6 +580,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 :disabled="readOnlyPreview"
                                 :history-key="`${template}-${active?.id ?? ''}`"
                                 :error-id="form.errors.body ? 'template-server-error' : null"
+                                :grammar="grammar"
                             />
                             <Button v-if="!readOnlyPreview" type="button" variant="outline" size="sm" class="justify-self-start" data-testid="use-starter" @click="useStarter">
                                 Start from the default
@@ -536,12 +613,15 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                 </Card>
 
                 <Card v-if="preview || showEditor" class="min-w-0 gap-0 p-4 xl:sticky xl:top-4">
-                    <p v-if="!preview" class="text-[13px] text-muted-foreground" data-testid="template-preview-empty">The forum post shows here as you write the template.</p>
+                    <p v-if="!preview" class="text-[13px] text-muted-foreground" data-testid="template-preview-empty">
+                        {{ isIcs ? 'The message shows here as you write it.' : 'The forum post shows here as you write the template.' }}
+                    </p>
                     <section v-else aria-labelledby="template-preview-title" data-testid="template-preview">
                         <div class="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                             <h2 id="template-preview-title" class="text-[15px] font-semibold">Preview</h2>
                             <p class="text-xs text-muted-foreground" data-testid="template-preview-note">
-                                <template v-if="realState === 'ready'">
+                                <template v-if="isIcs">As the forum shows it, filled in for a sample trooper.</template>
+                                <template v-else-if="realState === 'ready'">
                                     As the forum shows it, filled with {{ realSection.unit }}'s {{ troopersLabel(realSection.troopers.length) }} and their marks this week.
                                 </template>
                                 <template v-else>As the forum shows it, filled with a sample section of {{ SAMPLE.troopers.length }} troopers.</template>
@@ -573,7 +653,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                             {{ REAL_FAILURES[realState] }} The preview uses the sample section until then.
                         </InlineNotice>
                         <div v-if="preview.ok" class="max-h-[28rem] overflow-auto rounded-md border border-border bg-background px-5 py-4" data-testid="template-preview-post">
-                            <BbcodePreview :source="preview.text" />
+                            <BbcodePreview :source="preview.text" :nickname-href="nicknameHref" />
                         </div>
                         <InlineNotice v-else :icon="PhWarning" tone="warning" role="status" data-testid="template-preview-error">
                             The preview shows again once the template codes are valid. {{ preview.error }}
@@ -677,7 +757,12 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                     <PhCaretDown class="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
                 <div class="border-t border-border px-5 pt-4 pb-6">
-                    <p class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground">
+                    <p v-if="isIcs" class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground" data-testid="ics-codes-help">
+                        Write the message as normal and put these codes where the trooper's details go. Each is filled in for the trooper the message goes
+                        to. A code that is not listed here is refused when you save.<template v-if="canInsert"> Click a code to put it in the message at
+                            the cursor.</template>
+                    </p>
+                    <p v-else class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground">
                         Write the BBCode as normal and put these codes where the week's data goes.
                         <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.print }}</code> prints a value,
                         <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.loop }}</code> repeats for each trooper, and
@@ -777,8 +862,14 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                 <AlertDialogTitle class="text-base leading-snug font-semibold">New template</AlertDialogTitle>
                 <AlertDialogDescription class="text-[13px] text-muted-foreground">
                     <template v-if="openSection">
-                        It starts as a copy of {{ openTemplate?.name ?? 'the default' }}, for {{ sectionLabel(openSection) }}'s roll call only. Pick it there
-                        to use it. Edit it once it is saved.
+                        <template v-if="isIcs">
+                            It starts as a copy of {{ openTemplate?.name ?? 'the default' }}, for {{ sectionLabel(openSection) }} only. Pick it on the ICS
+                            page to use it. Edit it once it is saved.
+                        </template>
+                        <template v-else>
+                            It starts as a copy of {{ openTemplate?.name ?? 'the default' }}, for {{ sectionLabel(openSection) }}'s roll call only. Pick it
+                            there to use it. Edit it once it is saved.
+                        </template>
                     </template>
                     <template v-else>
                         It starts as a copy of {{ openTemplate?.name ?? 'the default' }}, switched on for this company's sections. Edit it once it is saved.

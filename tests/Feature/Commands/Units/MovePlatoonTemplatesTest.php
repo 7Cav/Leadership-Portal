@@ -299,3 +299,18 @@ describe("a section's own templates", function () {
             ->and($authority->manages(moveCommander($this->picker, 407), $this->own))->toBeTrue();
     });
 });
+
+it('carries the ICS templates its sections used too, each kind on its own, and leaves the roll call ones as they were', function () {
+    $ics = $this->repo->createTemplate($this->alpha->id, ArtifactType::IcsTransfer, 'Alpha transfer ICS', 'Welcome from {{from_unit}}', $this->admin->id);
+
+    ($this->move)($this->platoon, $this->bravo);
+
+    $copy = copyOf($ics, $this->bravo);
+    expect($copy)->not->toBeNull()
+        ->and($copy->artifact_type)->toBe(ArtifactType::IcsTransfer)
+        ->and($copy->activeVersion->body)->toBe('Welcome from {{from_unit}}')
+        ->and($this->resolver->forUnit($this->follower->refresh(), ArtifactType::IcsTransfer)->template->id)->toBe($copy->id)
+        // The new trooper kind used the regiment default, which is everyone's: nothing to copy.
+        ->and(Template::query()->where('company_id', $this->bravo->id)->where('artifact_type', ArtifactType::IcsNewTrooper->value)->exists())->toBeFalse()
+        ->and($this->resolver->forUnit($this->picker->refresh())->template->id)->toBe(copyOf($this->training, $this->bravo)->id);
+});

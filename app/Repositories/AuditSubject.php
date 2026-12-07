@@ -16,6 +16,8 @@ use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
 use App\Models\Game;
 use App\Models\GameServer;
+use App\Models\IcsKindOverride;
+use App\Models\IcsRecord;
 use App\Models\IdentitySource;
 use App\Models\Loa;
 use App\Models\PlatoonTrainingTopic;
@@ -40,6 +42,7 @@ use App\Models\UnitActingLead;
 use App\Models\UnitBilletMapping;
 use App\Models\UnitGuidon;
 use App\Models\UnitOversight;
+use App\Models\UnitPatch;
 use App\Models\UnitTemplateChoice;
 use App\Models\User;
 use App\Models\WeeklyReport;
@@ -72,6 +75,9 @@ final class AuditSubject
         UnitAccountabilitySetting::class => ['unit'],
         CounselingRecord::class => ['trooper'],
         UnitGuidon::class => ['unit'],
+        UnitPatch::class => ['unit'],
+        IcsRecord::class => ['trooper', 'unit'],
+        IcsKindOverride::class => ['trooper', 'unit'],
         Template::class => ['company', 'section'],
         TemplateVersion::class => ['template.company', 'template.section'],
         UnitTemplateChoice::class => ['unit', 'template'],
@@ -103,6 +109,8 @@ final class AuditSubject
         RoadmapItem::class => ['title' => 'Title', 'month' => 'Month', 'status' => 'Status', 'epic_id' => 'Epic', 'issue_number' => 'Issue'],
         RoadmapEpic::class => ['title' => 'Title', 'starts_month' => 'Starts', 'issue_number' => 'Issue'],
         UnitGuidon::class => ['format' => 'Format', 'primary_color' => 'Primary color', 'secondary_color' => 'Secondary color', 'top_left_text' => 'Top text', 'bottom_right_text' => 'Bottom text', 'large_text' => 'Large text'],
+        UnitPatch::class => ['width' => 'Width', 'height' => 'Height', 'source' => 'Source', 'source_url' => 'From'],
+        IcsKindOverride::class => ['type' => 'ICS', 'from_unit' => 'From'],
         Template::class => ['name' => 'Name', 'enabled' => 'Switched on'],
         TrainingPlan::class => ['status' => 'Status'],
         ReportEditRequest::class => ['status' => 'Edit request'],
@@ -203,6 +211,9 @@ final class AuditSubject
             $target instanceof RoadmapItem => 'Roadmap topic "'.Str::limit((string) $target->title, 60).'"',
             $target instanceof RoadmapEpic => 'Roadmap epic "'.Str::limit((string) $target->title, 60).'"',
             $target instanceof UnitGuidon => 'Guidon of '.$unit($rel($target, 'unit')),
+            $target instanceof UnitPatch => 'Patch of '.$unit($rel($target, 'unit')),
+            $target instanceof IcsRecord => 'ICS for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
+            $target instanceof IcsKindOverride => 'ICS kind for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
             $target instanceof TemplateVersion => self::template($rel($target, 'template'), $unit).', version '.$target->version,
             $target instanceof Template => self::template($target, $unit),
             $target instanceof UnitTemplateChoice => 'Template pick of '.$unit($rel($target, 'unit'))
@@ -437,10 +448,13 @@ final class AuditSubject
     /** @param  \Closure(?Unit): string  $unit */
     private static function template(?Template $template, \Closure $unit): string
     {
+        // An ICS template says which kind (06DEC26); the roll call's reads as it always did.
+        $kind = $template?->artifact_type?->isIcs() ? ' ('.$template->artifact_type->label().')' : '';
+
         return match (true) {
             $template === null => 'A template since deleted',
-            $template->isRegimentDefault() => 'Regiment default template',
-            default => 'Template "'.$template->name.'" of '.$unit(self::rel($template, 'section') ?? self::rel($template, 'company')),
+            $template->isRegimentDefault() => 'Regiment default template'.$kind,
+            default => 'Template "'.$template->name.'" of '.$unit(self::rel($template, 'section') ?? self::rel($template, 'company')).$kind,
         };
     }
 

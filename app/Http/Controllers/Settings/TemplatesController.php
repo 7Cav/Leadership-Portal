@@ -25,9 +25,11 @@ use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitDesignationOrder;
 use App\Repositories\UnitRepository;
 use App\Rollcall\ChainOfCommand;
+use App\Rollcall\IcsMessage;
 use App\Rollcall\ResultImageUrls;
 use App\Rollcall\RollcallRoster;
 use App\Rollcall\SectionFireteams;
+use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateSyntax;
 use App\Rollcall\WeekEvents;
 use App\Support\Time\WeekOf;
@@ -37,6 +39,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,11 +58,13 @@ use Inertia\Response;
  * (SL, ASL and everyone above) for the section's own, and only an Admin for the regiment default. The page gets the
  * same answer to show or hide its controls, but the Commands decide. The rollcall screen never edits a template
  * (3.11): it only picks one.
+ *
+ * The ICS messages (06DEC26) are templates the same way, in three kinds, on the page's ICS tab (`?type=`): the same
+ * companies, sections, versions, defaults and rules, with the ICS codes instead of the roll call's. A section picks its
+ * ICS templates on the ICS page.
  */
 class TemplatesController extends Controller
 {
-    private const TYPE = ArtifactType::RollcallBbcode;
-
     /** What an editor reads when a template form is refused, matching the command's own refusals. */
     private const TEMPLATE_MESSAGES = [
         'name.required' => 'A template needs a name.',
@@ -84,6 +89,7 @@ class TemplatesController extends Controller
     {
         // Open to everyone signed in (PageAccess::openSetting); the page shows a non-Admin only what is theirs.
         $this->pages->openSetting($request->user())->orAbort();
+        $type = $this->type($request->query('type'));
         $user = $request->user();
         $tree = $this->units->tree();
         $companies = $this->visibleCompanies($user, $scope, $tree);
@@ -99,14 +105,14 @@ class TemplatesController extends Controller
         $sections = $selected === null ? collect() : UnitDesignationOrder::sort($this->sectionsUnder($selected, $user, $scope), $tree);
 
         // With a section open the list is that section's own templates; otherwise the regiment default and the company's.
-        $default = $this->versions->regimentDefault(self::TYPE);
+        $default = $this->versions->regimentDefault($type);
         $own = match (true) {
-            $section !== null => $this->versions->templatesOf($section->id, self::TYPE),
-            $selected !== null => $this->versions->templatesOf($selected->id, self::TYPE),
+            $section !== null => $this->versions->templatesOf($section->id, $type),
+            $selected !== null => $this->versions->templatesOf($selected->id, $type),
             default => collect(),
         };
         $templates = $section !== null ? $own->values() : collect([$default])->filter()->merge($own)->values();
-        $companyActiveId = $selected === null || $section !== null ? null : $this->versions->choiceFor($selected->id, self::TYPE)?->template_id;
+        $companyActiveId = $selected === null || $section !== null ? null : $this->versions->choiceFor($selected->id, $type)?->template_id;
 
         // A template of another company or section is no answer here: it is a 404 whether it exists or not.
         $template = $request->filled('template') ? $templates->firstWhere('id', $request->integer('template')) : null;
@@ -117,7 +123,11 @@ class TemplatesController extends Controller
         $active = $history->first(fn (TemplateVersion $version) => $version->id === $template->active_version_id);
 
         return Inertia::render('Settings/Templates', [
-            'artifactType' => ['value' => self::TYPE->value, 'label' => self::TYPE->label()],
+            'artifactType' => ['value' => $type->value, 'label' => $type->label(), 'short' => $type->short(), 'kind' => $type->isIcs() ? 'ics' : 'rollcall'],
+            // The kinds the page's tabs open: the roll call, and the three ICS kinds.
+            'types' => array_map(fn (ArtifactType $kind) => ['value' => $kind->value, 'short' => $kind->short(), 'label' => $kind->label()], ArtifactType::cases()),
+            // The codes an ICS message may use, `{ code: what it prints }`, null for the roll call (the browser holds those).
+            'codes' => $type->isIcs() ? IcsMessage::CODES : null,
             'companies' => $companies->map(fn (Unit $unit) => [
                 'id' => $unit->id,
                 'name' => $unit->name,
@@ -143,11 +153,11 @@ class TemplatesController extends Controller
                 ->map(fn (TemplateVersion $version) => $this->version($version) + ['isActive' => $version->id === $template->active_version_id])
                 ->values()
                 ->all(),
-            'maxBodyLength' => AuthorTemplateVersion::MAX_BODY_LENGTH,
+            'maxBodyLength' => $type->isIcs() ? IcsMessage::MAX_LENGTH : AuthorTemplateVersion::MAX_BODY_LENGTH,
             'maxNameLength' => CreateTemplate::MAX_NAME_LENGTH,
             // A template to start from (Story 3.10). The screen lists the codes a template may use from the browser's own
             // parser (`lib/bbcode.js`), which the shared cases hold to `TemplateSyntax`.
-            'starter' => TemplateSyntax::STARTER,
+            'starter' => $type->isIcs() ? IcsMessage::starter($type) : TemplateSyntax::STARTER,
             // Follows a view-as preview, for the Admin badge.
             'isAdmin' => $scope->actsAsAdmin($user),
             // Whether the viewer may edit and activate the open template, add and switch the company's, and add the
@@ -160,7 +170,12 @@ class TemplatesController extends Controller
             // could open on the rollcall page, in designation order, or only the open section, the one its own templates
             // render for. The page fills the preview with the first one (the first section of the first platoon); a
             // section's rows load only when it is shown ({@see previewSection()}).
-            'previewSections' => $section === null ? $this->roster->options($sections) : [$this->roster->section($section, $sections)],
+            // An ICS template previews with a sample trooper only.
+            'previewSections' => match (true) {
+                $type->isIcs() => [],
+                $section === null => $this->roster->options($sections),
+                default => [$this->roster->section($section, $sections)],
+            },
         ]);
     }
 
@@ -202,7 +217,8 @@ class TemplatesController extends Controller
         return response()->json([
             'section' => $this->roster->section($section, $sections),
             'week' => [...$this->roster->week($week, $week), 'beforeFloor' => WeekOf::isBeforeFloor($week)],
-            'resultImages' => ResultImageUrls::for($section, $week),
+            // With the section's patch (#757), which the post prints as `{{patch}}`: empty when no unit up the chain has one.
+            'resultImages' => [...ResultImageUrls::for($section, $week), 'patch' => app(SectionPatch::class)->url($section) ?? ''],
             'chainOfCommand' => $chainOfCommand->lines($section),
             // The week's calendar events for the section's game (#751), which the post prints as `{{events}}`.
             'events' => $weekEvents->forSection($section, $week)['items'],
@@ -225,6 +241,7 @@ class TemplatesController extends Controller
         $data = $request->validate([
             'company_id' => ['required_without:section_id', 'nullable', 'integer'],
             'section_id' => ['nullable', 'integer'],
+            'type' => ['sometimes', 'string', Rule::in(array_map(fn (ArtifactType $kind) => $kind->value, ArtifactType::cases()))],
             'name' => ['required', 'string', 'max:'.CreateTemplate::MAX_NAME_LENGTH],
             'body' => ['required', 'string', 'max:'.AuthorTemplateVersion::MAX_BODY_LENGTH],
             'reason' => ['required', 'string', 'max:1000'],
@@ -234,7 +251,7 @@ class TemplatesController extends Controller
         $owner = $this->units->find($data[$field]) ?? $this->missing($request->user(), $field);
 
         try {
-            $template = $command->handle($request->user(), $owner, self::TYPE, $data['name'], $data['body'], $data['reason']);
+            $template = $command->handle($request->user(), $owner, $this->type($data['type'] ?? null), $data['name'], $data['body'], $data['reason']);
         } catch (InvalidTemplateException $e) {
             // The Command names the unit's field as the company's; a section's form sent it as `section_id`.
             throw ValidationException::withMessages([($e->field === 'company_id' ? $field : $e->field) => $e->getMessage()]);
@@ -331,12 +348,19 @@ class TemplatesController extends Controller
         abort(404);
     }
 
-    /** Back to the template on the page: its company's list, or its section's for a section's own. */
+    /** Back to the template on the page: its company's list, or its section's for a section's own, on its kind's tab. */
     private function back(?Template $template): RedirectResponse
     {
         $owner = $template?->isSectionTemplate() ? ['section' => $template->section_id] : ['company' => $template?->company_id];
+        $type = $template?->artifact_type?->isIcs() ? $template->artifact_type->value : null;
 
-        return redirect()->route('settings.templates', array_filter([...$owner, 'template' => $template?->id]));
+        return redirect()->route('settings.templates', array_filter(['type' => $type, ...$owner, 'template' => $template?->id]));
+    }
+
+    /** The kind the page or the form is about: the roll call's unless it names another. A kind that is none is a 404. */
+    private function type(mixed $value): ArtifactType
+    {
+        return $value === null || $value === '' ? ArtifactType::RollcallBbcode : (is_string($value) ? ArtifactType::tryFrom($value) : null) ?? abort(404);
     }
 
     /**

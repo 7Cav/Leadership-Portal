@@ -110,6 +110,15 @@ describe('Settings/OrgStructure', () => {
         expect(wrapper.get('[data-testid="accountability-under-unit-5"]').text()).toContain('(set)');
     });
 
+    it('opens the unit named in ?unit=, as the template preview links here (07DEC26)', async () => {
+        window.history.replaceState({}, '', '/settings/org-structure?unit=2');
+        const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: false } });
+        await flushPromises();
+        window.history.replaceState({}, '', '/');
+
+        expect(wrapper.find('[data-testid="detail-panel"]').text()).toContain('2nd Battalion');
+    });
+
     it('shows the detail panel for the selected unit', async () => {
         const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: false } });
 

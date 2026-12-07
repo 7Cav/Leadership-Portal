@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { icsGrammar, icsLegend, icsSample, parseIcs, renderIcs } from '../icsTemplate';
+import { codeLabel } from '../bbcode';
+
+// The ICS message's codes as the server sends them (`IcsMessage::CODES`), shortened.
+const CODES = { display_name: 'Short rank and username', unit: "The section's callsign", sender: 'You, the leader sending it', from_unit: 'Where they came from' };
+
+describe('the ICS template language', () => {
+    it('takes the known codes, with or without spaces inside the braces', () => {
+        expect(parseIcs('Hello {{display_name}}, {{ unit }}.\n{{sender}}', CODES)).toEqual({ ok: true });
+    });
+
+    it("refuses an unknown code in the server's words, pointing at the first", () => {
+        expect(parseIcs('Hi {{week}} and {{week}}', CODES)).toEqual({
+            ok: false,
+            error: 'There is no code {{week}}. Use one of: {{display_name}}, {{unit}}, {{sender}}, {{from_unit}}.',
+            at: 3,
+            length: 8,
+        });
+        expect(parseIcs('{{a}} {{b}}', CODES).error).toBe('There are no codes {{a}}, {{b}}. Use one of: {{display_name}}, {{unit}}, {{sender}}, {{from_unit}}.');
+    });
+
+    it('fills each code in, made inert so a value cannot open a tag', () => {
+        expect(renderIcs('[b]{{display_name}}[/b] from {{from_unit}}', CODES, { display_name: 'PVT [b]Reyes.M', from_unit: '' })).toEqual({
+            ok: true,
+            text: '[b]PVT [​b］Reyes.M[/b] from ',
+        });
+    });
+
+    it('says where a transferring sample trooper came from, and nothing for the other kinds', () => {
+        expect(icsSample('ics_transfer').from_unit).toBe('2/2/B/1-7');
+        expect(icsSample('ics_new_trooper').from_unit).toBe('');
+    });
+
+    it('lists the codes for the picker with their labels, and gives the editor a grammar', () => {
+        const [group] = icsLegend(CODES);
+
+        expect(group.entries.map((entry) => [entry.label, entry.code])).toEqual([
+            ['Rank and name', '{{display_name}}'],
+            ['Callsign', '{{unit}}'],
+            ['Sender', '{{sender}}'],
+            ['Came from', '{{from_unit}}'],
+        ]);
+        expect(codeLabel('from_unit')).toBe('Came from');
+        expect(icsGrammar(CODES).kind).toBe('ics');
+        expect(icsGrammar(CODES).parse('{{nope}}').ok).toBe(false);
+    });
+});
