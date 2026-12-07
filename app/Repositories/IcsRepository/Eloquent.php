@@ -2,6 +2,8 @@
 
 namespace App\Repositories\IcsRepository;
 
+use App\Models\ArtifactType;
+use App\Models\IcsKindOverride;
 use App\Models\IcsRecord;
 use App\Models\IcsStart;
 use App\Repositories\IcsRepository;
@@ -60,5 +62,37 @@ class Eloquent implements IcsRepository
             ['trooper_id' => $trooperId, 'unit_id' => $unitId],
             ['started_at' => $at, 'started_by' => $by],
         );
+    }
+
+    public function kindsIn(int $unitId, array $trooperIds): Collection
+    {
+        return $trooperIds === [] ? collect() : IcsKindOverride::query()
+            ->where('unit_id', $unitId)
+            ->whereIn('trooper_id', $trooperIds)
+            ->get()
+            ->keyBy('trooper_id');
+    }
+
+    public function findKind(int $trooperId, int $unitId): ?IcsKindOverride
+    {
+        return IcsKindOverride::query()->with(['trooper', 'unit'])->where('trooper_id', $trooperId)->where('unit_id', $unitId)->first();
+    }
+
+    public function setKind(int $trooperId, int $unitId, ArtifactType $type, ?string $fromUnit, ?int $by): IcsKindOverride
+    {
+        $kind = IcsKindOverride::query()->updateOrCreate(
+            ['trooper_id' => $trooperId, 'unit_id' => $unitId],
+            ['type' => $type, 'from_unit' => $fromUnit, 'set_by' => $by],
+        );
+
+        return $kind->load(['trooper', 'unit']);
+    }
+
+    public function clearKind(int $trooperId, int $unitId): ?IcsKindOverride
+    {
+        $kind = $this->findKind($trooperId, $unitId);
+        $kind?->delete();
+
+        return $kind;
     }
 }

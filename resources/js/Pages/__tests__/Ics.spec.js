@@ -33,6 +33,7 @@ const trooper = (id, overrides = {}) => ({
     joinedAt: "2026-12-01T12:00:00Z",
     from: null,
     signal: "placed",
+    detected: overrides.type ?? "ics_new_trooper",
     isNew: true,
     sent: null,
     message: `Hello PVT Doe${id}.J`,
@@ -162,7 +163,7 @@ describe("Ics page", () => {
     });
 
     it("says how each trooper arrived, when, from where for a transfer, and which message they get", () => {
-        const wrapper = factory();
+        const wrapper = factory({ canMark: false });
         const line = (id) =>
             wrapper.get(
                 `[data-testid="ics-row-${id}"] [data-testid="ics-joined"]`,
@@ -406,6 +407,59 @@ describe("Ics page", () => {
         expect(
             factory({ canMark: false })
                 .find('[data-testid="ics-bot"]')
+                .exists(),
+        ).toBe(false);
+    });
+
+    it("lets a leader pick which message a trooper gets, say where a transfer came from, or go back to what the portal read", async () => {
+        const wrapper = factory({
+            troopers: [
+                trooper(1),
+                trooper(5, {
+                    type: "ics_transfer",
+                    detected: "ics_new_trooper",
+                    signal: "picked",
+                    from: null,
+                }),
+            ],
+        });
+        const kind = (id) => wrapper.get(`[data-testid="ics-kind-${id}"]`);
+
+        expect(kind(1).element.value).toBe("");
+        expect(kind(1).find("option").text()).toContain(
+            "New trooper (as the portal read it)",
+        );
+        expect(wrapper.find('[data-testid="ics-from-1"]').exists()).toBe(false);
+
+        await kind(1).setValue("ics_reenlistment");
+        expect(post).toHaveBeenLastCalledWith(
+            "/ics/47/troopers/1/kind",
+            { type: "ics_reenlistment", from_unit: null },
+            expect.objectContaining({ preserveScroll: true }),
+        );
+
+        post.mock.lastCall[2].onFinish();
+        await wrapper.vm.$nextTick();
+        expect(kind(5).element.value).toBe("ics_transfer");
+        await wrapper.get('[data-testid="ics-from-5"]').setValue("1/1/A/1-7");
+        expect(post).toHaveBeenLastCalledWith(
+            "/ics/47/troopers/5/kind",
+            { type: "ics_transfer", from_unit: "1/1/A/1-7" },
+            expect.anything(),
+        );
+
+        post.mock.lastCall[2].onFinish();
+        await wrapper.vm.$nextTick();
+        await kind(5).setValue("");
+        expect(post).toHaveBeenLastCalledWith(
+            "/ics/47/troopers/5/kind",
+            { type: null, from_unit: null },
+            expect.anything(),
+        );
+
+        expect(
+            factory({ canMark: false })
+                .find('[data-testid^="ics-kind-"]')
                 .exists(),
         ).toBe(false);
     });

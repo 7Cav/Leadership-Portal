@@ -493,6 +493,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/ics', [IcsController::class, 'index'])->name('ics');
     Route::post('/ics/{section}/troopers/{trooper}', [IcsController::class, 'mark'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.mark');
     Route::post('/ics/{section}/troopers/{trooper}/started', [IcsController::class, 'start'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.start');
+    Route::post('/ics/{section}/troopers/{trooper}/kind', [IcsController::class, 'kind'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.kind');
     Route::post('/ics/{section}/templates', [IcsController::class, 'pick'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.pick');
 
     // Manual leave-sync trigger (Story 4.2): the same queued job the scheduler runs. Admin gate in the controller (AD-6).

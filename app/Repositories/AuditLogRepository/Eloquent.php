@@ -13,6 +13,7 @@ use App\Models\FireteamSetting;
 use App\Models\Game;
 use App\Models\GamePlayerDismissal;
 use App\Models\GameServer;
+use App\Models\IcsKindOverride;
 use App\Models\IcsRecord;
 use App\Models\PlatoonTrainingTopic;
 use App\Models\PortalRoleGrant;
@@ -78,6 +79,7 @@ class Eloquent implements AuditLogRepository
         'UnitGuidon' => [UnitGuidon::class, ['unit']],
         'UnitPatch' => [UnitPatch::class, ['unit']],
         'IcsRecord' => [IcsRecord::class, ['trooper', 'unit']],
+        'IcsKindOverride' => [IcsKindOverride::class, ['trooper', 'unit']],
         // A user is linked through their trooper, matched on `cav_id` (see {@see withTroopers()}).
         'User' => [User::class, []],
         'Game' => [Game::class, []],
@@ -344,6 +346,7 @@ class Eloquent implements AuditLogRepository
             ->orWhere($about('UnitGuidon', UnitGuidon::query()->whereIn('unit_id', $units())))
             ->orWhere($about('UnitPatch', UnitPatch::query()->whereIn('unit_id', $units())))
             ->orWhere($about('IcsRecord', IcsRecord::query()->whereIn('unit_id', $units())))
+            ->orWhere($about('IcsKindOverride', IcsKindOverride::query()->whereIn('unit_id', $units())))
             // A user (a view-as target, a changed Admin flag) is about the unit their trooper is placed in.
             ->orWhere($about('User', User::query()->whereIn('cav_id', Trooper::query()->select('cav_id')->whereNotNull('cav_id')->whereIn('primary_section_id', $units()))))
             // A dismissal has no unit of its own: it is about every section whose practice capture stored the player.

@@ -6,6 +6,8 @@ use App\Authorization\ScopeResolver;
 use App\Commands\Ics\InvalidIcsException;
 use App\Commands\Ics\MarkIcsSent;
 use App\Commands\Ics\MarkIcsSentHandler;
+use App\Commands\Ics\SetIcsKind;
+use App\Commands\Ics\SetIcsKindHandler;
 use App\Commands\Ics\StartIcs;
 use App\Commands\Ics\StartIcsHandler;
 use App\Commands\Templates\InvalidTemplateException;
@@ -113,6 +115,26 @@ class IcsController extends Controller
     }
 
     /**
+     * Pick which ICS a trooper gets (07DEC26), or go back to the kind the portal read (`type` null). Same rule as marking;
+     * audited ({@see SetIcsKindHandler}).
+     */
+    public function kind(Request $request, int $section, int $trooper, SetIcsKindHandler $handler): RedirectResponse
+    {
+        $data = $request->validate([
+            'type' => ['present', 'nullable', Rule::in(array_map(fn (ArtifactType $type) => $type->value, ArtifactType::ics()))],
+            'from_unit' => ['nullable', 'string', 'max:60'],
+        ]);
+
+        try {
+            $handler->handle($request->user(), new SetIcsKind($section, $trooper, $data['type'] === null ? null : ArtifactType::from($data['type']), $data['from_unit'] ?? null));
+        } catch (InvalidIcsException $e) {
+            throw ValidationException::withMessages(['ics' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /**
      * Pick the section's template of one ICS kind, or clear the pick (`template_id` null) to use the company's. The roll
      * call's own Command ({@see PickSectionTemplate}): the section's write scope, audited.
      */
@@ -187,6 +209,8 @@ class IcsController extends Controller
                 'joinedAt' => $arrival['at']?->toIso8601String(),
                 'from' => $arrival['from'],
                 'signal' => $arrival['signal'],
+                // What the portal read, shown beside a kind a leader picked so they can go back to it.
+                'detected' => $arrival['detected']->value,
                 'isNew' => $arrival['at'] !== null && $arrival['at']->greaterThanOrEqualTo($newFrom),
                 'sent' => $record === null ? null : [
                     'at' => $record->sent_at->toIso8601String(),

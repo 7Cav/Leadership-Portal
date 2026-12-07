@@ -20,6 +20,7 @@ page: /ics
    - **Transferred in** and the date, with the unit they came from: they moved here from another unit.
    - **Joined** and the date: anyone else.
    Hover over the line to see what the portal read it from.
+5. If the portal got it wrong, change it under the trooper's name in the **Message** list. The first choice goes back to what the portal read. For an incoming transfer you pick yourself, type the unit they came from in the box beside it, and the message uses it. Every change is in the audit log.
 
 ## Send it
 

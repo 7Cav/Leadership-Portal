@@ -282,6 +282,52 @@ describe('how a trooper arrived', function () {
     });
 });
 
+describe('a leader picking the kind (07DEC26)', function () {
+    it('lets a leader pick which message a trooper gets, with where a transfer came from, audited, and go back to what the portal read', function () {
+        $kind = fn (array $data) => $this->actingAs($this->sl)->from('/ics')->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}/kind", $data);
+        $row = function () {
+            $found = null;
+            icsPage($this, $this->sl)->assertInertia(function (Assert $page) use (&$found) {
+                $found = collect($page->toArray()['props']['troopers'])->firstWhere('id', $this->newbie->id);
+
+                return $page;
+            });
+
+            return $found;
+        };
+
+        $kind(['type' => 'ics_transfer', 'from_unit' => ' 1/1/A/1-7 '])->assertRedirect('/ics')->assertSessionHasNoErrors();
+
+        expect($row())->toMatchArray(['type' => 'ics_transfer', 'signal' => 'picked', 'detected' => 'ics_new_trooper', 'from' => '1/1/A/1-7', 'joinedAt' => '2026-12-01T06:00:00+00:00'])
+            ->and($row()['message'])->toContain('from 1/1/A/1-7!');
+        $entry = AuditLogEntry::query()->where('action', 'ics.kind_set')->sole();
+        expect($entry->details['subject'])->toBe('ICS kind for PVT Reyes.M, 1/1/B/2-7');
+
+        // The same pick again logs nothing; another kind drops where from, and logs again.
+        $kind(['type' => 'ics_transfer', 'from_unit' => '1/1/A/1-7']);
+        expect(AuditLogEntry::query()->where('action', 'ics.kind_set')->count())->toBe(1);
+        $kind(['type' => 'ics_reenlistment', 'from_unit' => '1/1/A/1-7']);
+        expect($row())->toMatchArray(['type' => 'ics_reenlistment', 'from' => null])
+            ->and(AuditLogEntry::query()->where('action', 'ics.kind_set')->count())->toBe(2);
+
+        $kind(['type' => null])->assertSessionHasNoErrors();
+        expect($row())->toMatchArray(['type' => 'ics_new_trooper', 'signal' => 'placed'])
+            ->and(AuditLogEntry::query()->where('action', 'ics.kind_cleared')->count())->toBe(1);
+        $kind(['type' => null]);
+        expect(AuditLogEntry::query()->where('action', 'ics.kind_cleared')->count())->toBe(1);
+    });
+
+    it("refuses another section's leader, a trooper who is not in the section, and a kind that is no ICS", function () {
+        $this->actingAs($this->otherSl)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}/kind", ['type' => 'ics_transfer'])->assertForbidden();
+
+        $stranger = Trooper::factory()->create(['primary_section_id' => $this->other->id]);
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/troopers/{$stranger->id}/kind", ['type' => 'ics_transfer'])->assertSessionHasErrors('ics');
+        $this->actingAs($this->sl)->post("/ics/{$this->section->id}/troopers/{$this->newbie->id}/kind", ['type' => 'rollcall_bbcode'])->assertSessionHasErrors('type');
+
+        expect(AuditLogEntry::query()->where('action', 'like', 'ics.kind%')->count())->toBe(0);
+    });
+});
+
 describe('the ICS templates', function () {
     it('opens on its own tab with the codes, the starter of the kind and only templates of that kind', function () {
         $this->actingAs($this->co)->get('/settings/templates?type=ics_transfer')->assertOk()->assertInertia(fn (Assert $page) => $page

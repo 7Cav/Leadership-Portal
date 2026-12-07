@@ -216,6 +216,7 @@ const SIGNALS = {
     returned: "The roster sync saw them come back to the Cav after leaving it.",
     moved: "The placement history has them in another unit just before this section.",
     placed: "Their first placement the portal knows of.",
+    picked: "A leader of the section picked which message they get.",
 };
 function joinedText(trooper) {
     const verb = ARRIVED[trooper.type] ?? "Joined";
@@ -224,9 +225,39 @@ function joinedText(trooper) {
     return `${verb} ${forumDate(trooper.joinedAt)}${trooper.type === "ics_transfer" && trooper.from ? ` from ${trooper.from}` : ""}`;
 }
 const signalText = (trooper) => SIGNALS[trooper.signal] ?? "";
-const kindLabel = (trooper) =>
-    props.messages.find((message) => message.type === trooper.type)?.label ??
-    "";
+const labelOf = (type) =>
+    props.messages.find((message) => message.type === type)?.label ?? "";
+const kindLabel = (trooper) => labelOf(trooper.type);
+
+// A leader picks the kind themselves when the portal read it wrong (07DEC26), or goes back to what it read (an
+// empty value). For a picked transfer they can say where from, which `{{from_unit}}` then prints. Audited on the server.
+const kindBusy = ref(null);
+const pickedKind = (trooper) =>
+    trooper.signal === "picked" ? trooper.type : "";
+function setKind(trooper, type, fromUnit = null) {
+    kindBusy.value = trooper.id;
+    error.value = null;
+    router.post(
+        `/ics/${props.section.id}/troopers/${trooper.id}/kind`,
+        { type: type === "" ? null : type, from_unit: fromUnit },
+        {
+            preserveScroll: true,
+            only: [...LIVE, "messages"],
+            onError: (errors) =>
+                (error.value = errors.ics ?? Object.values(errors)[0] ?? null),
+            onHttpException: onHttpException(
+                "The ICS kind was not changed",
+                (text) => (error.value = text),
+            ),
+            onFinish: () => (kindBusy.value = null),
+        },
+    );
+}
+function setFrom(trooper, event) {
+    const value = event.target.value.trim();
+    if (value === (trooper.from ?? "")) return;
+    setKind(trooper, trooper.type, value === "" ? null : value);
+}
 </script>
 
 <template>
@@ -454,10 +485,74 @@ const kindLabel = (trooper) =>
                                 }}<template v-if="trooper.isNew">
                                     · new in the last
                                     {{ newDays }} days</template
-                                ><template v-if="kindLabel(trooper)">
+                                ><template
+                                    v-if="!canMark && kindLabel(trooper)"
+                                >
                                     · {{ kindLabel(trooper) }} message</template
                                 >
                             </p>
+                            <div
+                                v-if="canMark"
+                                class="mt-1 flex flex-wrap items-center gap-1.5"
+                            >
+                                <Label
+                                    :for="`ics-kind-${trooper.id}`"
+                                    class="text-xs text-muted-foreground"
+                                    >Message</Label
+                                >
+                                <div class="w-64">
+                                    <NativeSelect
+                                        :id="`ics-kind-${trooper.id}`"
+                                        class="h-7 text-xs"
+                                        :model-value="pickedKind(trooper)"
+                                        :disabled="kindBusy === trooper.id"
+                                        :data-testid="`ics-kind-${trooper.id}`"
+                                        @change="
+                                            setKind(
+                                                trooper,
+                                                $event.target.value,
+                                            )
+                                        "
+                                    >
+                                        <NativeSelectOption value=""
+                                            >{{ labelOf(trooper.detected) }} (as
+                                            the portal read
+                                            it)</NativeSelectOption
+                                        >
+                                        <NativeSelectOption
+                                            v-for="message in messages"
+                                            :key="message.type"
+                                            :value="message.type"
+                                            >{{
+                                                message.label
+                                            }}</NativeSelectOption
+                                        >
+                                    </NativeSelect>
+                                </div>
+                                <template
+                                    v-if="
+                                        trooper.signal === 'picked' &&
+                                        trooper.type === 'ics_transfer'
+                                    "
+                                >
+                                    <Label
+                                        :for="`ics-from-${trooper.id}`"
+                                        class="sr-only"
+                                        >Transferred from</Label
+                                    >
+                                    <input
+                                        :id="`ics-from-${trooper.id}`"
+                                        type="text"
+                                        maxlength="60"
+                                        placeholder="From, such as 1/1/A/1-7"
+                                        :value="trooper.from ?? ''"
+                                        :disabled="kindBusy === trooper.id"
+                                        class="h-7 w-44 rounded-md border border-input bg-card px-2 text-xs"
+                                        :data-testid="`ics-from-${trooper.id}`"
+                                        @change="setFrom(trooper, $event)"
+                                    />
+                                </template>
+                            </div>
                         </div>
                         <Badge
                             v-if="trooper.sent"

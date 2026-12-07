@@ -4,6 +4,7 @@ namespace App\Rollcall;
 
 use App\Models\ArtifactType;
 use App\Models\Trooper;
+use App\Repositories\IcsRepository;
 use App\Repositories\TrooperPlacementRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -18,7 +19,9 @@ use Illuminate\Support\Collection;
  *  2. **incoming transfer**: the placement history has the trooper in another unit just before this one;
  *  3. **new trooper**: otherwise, a first placement, or one from before the portal kept placement history.
  *
- * `signal` names which of these decided it, so the page can say why.
+ * `signal` names which of these decided it, so the page can say why. A section leader can pick the kind themselves
+ * (07DEC26) when this reads it wrong: their pick wins, with `signal` `picked`, and `detected` keeps what the portal read.
+ * A picked transfer comes from the unit the leader gave, else the one the placement history names.
  */
 final class IcsArrivals
 {
@@ -31,17 +34,21 @@ final class IcsArrivals
 
     public const SIGNAL_PLACED = 'placed';
 
+    public const SIGNAL_PICKED = 'picked';
+
     public function __construct(
         private readonly TrooperPlacementRepository $placements,
+        private readonly IcsRepository $ics,
     ) {}
 
     /**
      * @param  Collection<int, Trooper>  $troopers  the section's troopers
-     * @return array<int, array{type: ArtifactType, at: ?CarbonImmutable, from: ?string, signal: string}> trooper id => how they arrived
+     * @return array<int, array{type: ArtifactType, at: ?CarbonImmutable, from: ?string, signal: string, detected: ArtifactType}> trooper id => how they arrived
      */
     public function in(int $sectionId, Collection $troopers): array
     {
         $arrivals = $this->placements->arrivalsIn($sectionId, $troopers->modelKeys());
+        $picked = $this->ics->kindsIn($sectionId, $troopers->modelKeys());
         $result = [];
 
         foreach ($troopers as $trooper) {
@@ -49,7 +56,7 @@ final class IcsArrivals
             $from = $arrivals[$trooper->id]['from'] ?? null;
             $returned = $trooper->returned_at;
 
-            $result[$trooper->id] = match (true) {
+            $read = match (true) {
                 $returned !== null && ($since === null || $returned->greaterThanOrEqualTo($since->subDays(self::RETURN_SLACK_DAYS))) => [
                     'type' => ArtifactType::IcsReenlistment, 'at' => $returned, 'from' => null, 'signal' => self::SIGNAL_RETURNED,
                 ],
@@ -58,6 +65,15 @@ final class IcsArrivals
                 ],
                 default => ['type' => ArtifactType::IcsNewTrooper, 'at' => $since, 'from' => null, 'signal' => self::SIGNAL_PLACED],
             };
+            $pick = $picked->get($trooper->id);
+
+            $result[$trooper->id] = $pick === null ? [...$read, 'detected' => $read['type']] : [
+                'type' => $pick->type,
+                'at' => $read['at'],
+                'from' => $pick->type === ArtifactType::IcsTransfer ? ($pick->from_unit ?? ($from === null ? null : ($from->callsign ?? $from->name))) : null,
+                'signal' => self::SIGNAL_PICKED,
+                'detected' => $read['type'],
+            ];
         }
 
         return $result;
