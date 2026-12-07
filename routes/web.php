@@ -272,12 +272,12 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // plan, change and remove them (RoadmapAccess). Every write audited and on the audited-writes throttle.
     Route::get('/roadmap', [RoadmapController::class, 'index'])->name('roadmap.index');
     Route::post('/roadmap/topics', [RoadmapController::class, 'store'])->middleware('throttle:audited-writes')->name('roadmap.topics.store');
-    Route::patch('/roadmap/topics/{item}', [RoadmapController::class, 'update'])->whereNumber('item')->middleware('throttle:audited-writes')->name('roadmap.topics.update');
-    Route::post('/roadmap/topics/{item}/move', [RoadmapController::class, 'move'])->whereNumber('item')->middleware('throttle:audited-writes')->name('roadmap.topics.move');
-    Route::delete('/roadmap/topics/{item}', [RoadmapController::class, 'destroy'])->whereNumber('item')->middleware('throttle:audited-writes')->name('roadmap.topics.destroy');
+    Route::patch('/roadmap/topics/{item}', [RoadmapController::class, 'update'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.update');
+    Route::post('/roadmap/topics/{item}/move', [RoadmapController::class, 'move'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.move');
+    Route::delete('/roadmap/topics/{item}', [RoadmapController::class, 'destroy'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.destroy');
     Route::post('/roadmap/epics', [RoadmapController::class, 'storeEpic'])->middleware('throttle:audited-writes')->name('roadmap.epics.store');
-    Route::patch('/roadmap/epics/{epic}', [RoadmapController::class, 'updateEpic'])->whereNumber('epic')->middleware('throttle:audited-writes')->name('roadmap.epics.update');
-    Route::delete('/roadmap/epics/{epic}', [RoadmapController::class, 'destroyEpic'])->whereNumber('epic')->middleware('throttle:audited-writes')->name('roadmap.epics.destroy');
+    Route::patch('/roadmap/epics/{epic}', [RoadmapController::class, 'updateEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.update');
+    Route::delete('/roadmap/epics/{epic}', [RoadmapController::class, 'destroyEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.destroy');
 
     // The changelog: open to everyone signed in; only the changelog editors write it (an Admin changes its one setting), each write audited and on the
     // shared audited-writes throttle. The import preview writes nothing but shares the throttle, as every POST does.
