@@ -218,8 +218,9 @@ class AppServiceProvider extends ServiceProvider
         // The public unit patches (#757): a page of forum posts or a wiki table shows many at once, cached for an hour.
         RateLimiter::for('unit-patches', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
 
-        // Patch uploads (#757): each one is decoded and redrawn, so far fewer than other writes.
-        RateLimiter::for('patch-uploads', fn (Request $request) => Limit::perMinute(10)
+        // Patch uploads (#757): each one is decoded and redrawn, and a unit changes its patch rarely, so one a minute per
+        // person (07DEC26).
+        RateLimiter::for('patch-uploads', fn (Request $request) => Limit::perMinute(1)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('practice-capture', fn (Request $request) => Limit::perMinute(10)

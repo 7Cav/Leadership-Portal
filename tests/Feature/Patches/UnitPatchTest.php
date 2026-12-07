@@ -10,6 +10,7 @@ use App\Repositories\UnitPatchFiles;
 use App\Repositories\UnitRepository;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Saloon\Http\Faking\MockClient;
@@ -44,8 +45,11 @@ function storedPatch(int $unitId, string $png): UnitPatch
     return UnitPatch::query()->create(['unit_id' => $unitId, 'path' => $path, 'width' => 16, 'height' => 16, 'sha256' => hash('sha256', $png), 'source' => 'upload']);
 }
 
+// A person may upload one patch a minute (07DEC26); a test that uploads more than once starts each from a fresh minute.
 function uploadPatch(object $test, User $user, int $unitId, string $bytes, string $name = 'patch.png')
 {
+    RateLimiter::clear(md5('patch-uploads'.$user->getAuthIdentifier()));
+
     return $test->actingAs($user)->post("/units/{$unitId}/patch", ['patch' => UploadedFile::fake()->createWithContent($name, $bytes)]);
 }
 
@@ -151,6 +155,14 @@ describe('uploading', function () {
             ->assertSessionHasErrors(['patch' => 'The image is larger than 2 MB. Save it smaller and try again.']);
     });
 
+    it('takes one upload a minute per person', function () {
+        $post = fn () => $this->actingAs($this->sl)->post("/units/{$this->section->id}/patch", ['patch' => UploadedFile::fake()->createWithContent('patch.svg', '<svg/>')]);
+
+        $post()->assertSessionHasErrors('patch');
+        $post()->assertStatus(429);
+        $this->actingAs($this->co)->post("/units/{$this->section->id}/patch", [])->assertSessionHasErrors('patch');
+    });
+
     it('refuses a request with no file', function () {
         $this->actingAs($this->sl)->post("/units/{$this->section->id}/patch", ['patch' => 'not a file'])->assertSessionHasErrors('patch');
     });
@@ -168,7 +180,7 @@ describe('saving with GD', function () {
         $files = Storage::disk(UnitPatchFiles::DISK)->allFiles();
         expect($files)->toBe([$patch->path])
             ->and($patch->path)->toMatch('/^[A-Za-z0-9]{40}\.png$/')
-            ->and([$patch->width, $patch->height])->toBe([50, 100])
+            ->and([$patch->width, $patch->height])->toBe([100, 200])
             ->and($patch->updated_by)->toBe($this->sl->id);
         $stored = Storage::disk(UnitPatchFiles::DISK)->get($patch->path);
         expect($stored)->not->toContain('<?php')->and($stored)->not->toContain('script')->and(PatchImage::type($stored))->toBe('png');

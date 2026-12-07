@@ -14,7 +14,7 @@ audience: leader
 1. Open the **Roster** on your unit and choose the **Admin** tab.
 2. Under **Patch**, choose **Upload patch** and pick the image.
 3. Use a PNG, JPEG or WebP, up to 2 MB and 2000 pixels on a side. SVG, GIF and animated images are not taken.
-4. The portal redraws the image 100 pixels high and keeps only its own copy. The file you uploaded is not kept.
+4. The portal redraws the image 200 pixels high and keeps only its own copy. The file you uploaded is not kept.
 
 The section's command team, the command above it and Admins can upload, replace and remove a unit's patch. Every change is recorded in the audit log.
 

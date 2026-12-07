@@ -57,7 +57,7 @@ describe('refused before anything is decoded', function () {
 describe('redrawn as the portal\'s own PNG', function () {
     beforeEach(fn () => extension_loaded('gd') || $this->markTestSkipped('needs GD, as production and CI have'));
 
-    it('keeps the shape at 100 pixels high, and drops every chunk and byte it did not draw', function () {
+    it('keeps the shape at 200 pixels high, and drops every chunk and byte it did not draw', function () {
         $hostile = PatchFixtures::png(200, 400, [
             'tEXt' => "Comment\0<?php system(\$_GET['c']); ?>",
             'iTXt' => "XML:com.adobe.xmp\0\0\0\0\0<x:xmpmeta><script>alert(1)</script></x:xmpmeta>",
@@ -65,21 +65,21 @@ describe('redrawn as the portal\'s own PNG', function () {
 
         $out = PatchImage::normalize($hostile);
 
-        expect($out['height'])->toBe(100)
-            ->and($out['width'])->toBe(50)
+        expect($out['height'])->toBe(200)
+            ->and($out['width'])->toBe(100)
             ->and(PatchImage::type($out['png']))->toBe('png')
             ->and($out['png'])->not->toContain('<?php')
             ->and($out['png'])->not->toContain('script')
             ->and($out['png'])->not->toContain('tEXt')
             ->and($out['png'])->not->toContain('iTXt')
             ->and(str_ends_with($out['png'], "IEND\xaeB`\x82"))->toBeTrue();
-        expect(getimagesizefromstring($out['png']))->toMatchArray([0 => 50, 1 => 100]);
+        expect(getimagesizefromstring($out['png']))->toMatchArray([0 => 100, 1 => 200]);
     });
 
-    it('caps a wide patch at 300 pixels wide', function () {
+    it('caps a wide patch at 600 pixels wide', function () {
         $out = PatchImage::normalize(PatchFixtures::png(1200, 200));
 
-        expect([$out['width'], $out['height']])->toBe([300, 50]);
+        expect([$out['width'], $out['height']])->toBe([600, 100]);
     });
 
     it('drops a JPEG\'s EXIF block with the rest of the file', function () {
@@ -93,7 +93,7 @@ describe('redrawn as the portal\'s own PNG', function () {
 
         $out = PatchImage::normalize($withExif);
 
-        expect($out['png'])->not->toContain('Exif')->and($out['png'])->not->toContain('GPS')->and($out['height'])->toBe(100);
+        expect($out['png'])->not->toContain('Exif')->and($out['png'])->not->toContain('GPS')->and($out['height'])->toBe(200);
     });
 
     it('refuses a PNG whose header is fine but whose data is not an image', function () {

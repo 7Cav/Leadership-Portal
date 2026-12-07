@@ -9,7 +9,7 @@ import { onHttpException } from "@/lib/httpError";
 
 // A unit's patch (#757) on the roster's Admin tab: the image `{{patch}}`, the forum and the wiki show for it, its own or
 // the nearest one above it. Whoever commands the unit uploads a PNG, JPEG or WebP; the server checks it and keeps only
-// its own PNG redrawing of it, 100 pixels high. Removing the unit's own patch shows the one above it again.
+// its own PNG redrawing of it, 200 pixels high. Removing the unit's own patch shows the one above it again.
 const props = defineProps({
     // `{ address, current: { url, own, from, source, updatedAt, updatedBy } | null }` from the roster.
     patch: { type: Object, required: true },
@@ -144,7 +144,7 @@ function copyAddress() {
             <div class="min-w-0 space-y-1 text-xs text-muted-foreground">
                 <p>
                     PNG, JPEG or WebP, up to 2 MB and 2000 pixels on a side. It
-                    is shown 100 pixels high.
+                    is saved 200 pixels high. One upload a minute.
                 </p>
                 <p>
                     Address for the wiki and the forum:

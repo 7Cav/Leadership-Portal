@@ -8,7 +8,7 @@ use Throwable;
 
 /**
  * Turns an untrusted image (an upload, or a file read from the wiki) into the portal's own patch PNG (#757), or refuses
- * it. Nothing of the original is kept: the pixels are decoded and drawn onto a new canvas, 100 pixels high, and that
+ * it. Nothing of the original is kept: the pixels are decoded and drawn onto a new canvas, 200 pixels high, and that
  * canvas is encoded as a fresh PNG, so metadata (EXIF, text chunks, ICC profiles) and anything appended to or hidden in
  * the file (a polyglot, a script in a comment) never reach the disk or a browser.
  *
@@ -36,10 +36,10 @@ final class PatchImage
 
     public const MIN_SIDE = 16;
 
-    /** The stored patch: 100 pixels high, as `{{patch}}` promises, and no wider than 300. */
-    public const HEIGHT = 100;
+    /** The stored patch: 200 pixels high, as `{{patch}}` promises, and no wider than 600. */
+    public const HEIGHT = 200;
 
-    public const MAX_WIDTH = 300;
+    public const MAX_WIDTH = 600;
 
     private const PNG = "\x89PNG\r\n\x1a\n";
 
@@ -170,7 +170,7 @@ final class PatchImage
     }
 
     /**
-     * Draws the decoded image onto a new transparent canvas 100 pixels high (no wider than 300, the shape kept) and
+     * Draws the decoded image onto a new transparent canvas 200 pixels high (no wider than 600, the shape kept) and
      * encodes that canvas as a PNG.
      *
      * @return array{png: string, width: int, height: int}
