@@ -3,6 +3,7 @@ import { toast } from 'vue-sonner';
 import 'vue-sonner/style.css';
 import { Toaster } from '.';
 import { Button } from '../button';
+import { useTheme } from '@/composables/useTheme';
 
 export default {
     title: 'UI/Toaster',
@@ -10,14 +11,17 @@ export default {
     parameters: { layout: 'fullscreen' },
 };
 
-// The one toast region AppLayout mounts. A toast shows on load; the buttons show the other kinds.
+// The one toast region AppLayout mounts, following the theme toggle as it does there. A toast shows on load; the
+// buttons show the other kinds.
 export const Toasts = {
     render: () => ({
         components: { Toaster, Button },
         setup() {
+            const { theme } = useTheme();
             onMounted(() => toast('Leave sync requested.'));
 
             return {
+                theme,
                 plain: () => toast('Saved as draft.'),
                 success: () => toast.success('Report sent.'),
                 warning: () => toast.warning('Two troopers have no game identity.'),
@@ -31,6 +35,6 @@ export const Toasts = {
                 <Button variant="outline" @click="warning">Warning</Button>
                 <Button variant="outline" @click="error">Error</Button>
             </div>
-            <Toaster position="bottom-right" close-button />`,
+            <Toaster :theme="theme" position="bottom-right" close-button />`,
     }),
 };

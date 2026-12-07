@@ -39,7 +39,7 @@ export const Inline = {
     }),
 };
 
-// The palette as a dialog, open on load (the trooper search builds on it).
+// The palette as a dialog, open on load (the trooper search uses the same pattern: a Command inside a Dialog).
 export const DialogOpen = {
     render: () => ({
         components: parts,

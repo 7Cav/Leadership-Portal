@@ -46,8 +46,8 @@ const items = [
     { label: 'Reports', icon: PhChartBar },
 ];
 
-// The building blocks only, with placeholder entries. The portal's real sidebar (AppSidebar, its nav and bookmarks)
-// comes with the layout shell, after the rework mockups.
+// The building blocks only, with placeholder entries. A story for the portal's real sidebar (AppSidebar, its nav and
+// bookmarks) comes with the layout shell, after the rework mockups.
 const shell = (collapsible) => ({
     components: parts,
     setup: () => ({ items }),

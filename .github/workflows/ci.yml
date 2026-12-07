@@ -1,8 +1,8 @@
 name: CI
 
 # The quality gate (Story 1.3, NFR9). Every push to and PR against the integration
-# branch runs all eight gates — Pint, Deptrac, Pest, Vitest, Playwright, npm audit,
-# composer audit and the Storybook build. They run as separate jobs, so the overall
+# branch runs every gate below — the secret scan, Pint · Deptrac · Pest (one job), Pest on
+# MySQL, Vitest, the Storybook build, Playwright, and npm and composer audit. The overall
 # pipeline status is failure if ANY single gate fails (AND-combined, not advisory).
 # External API seams are never called from CI.
 #

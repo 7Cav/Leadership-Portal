@@ -1,42 +1,9 @@
 import { onBeforeUnmount, onMounted, reactive } from 'vue';
+import { tokenGroups as groups } from './tokens.js';
 
 // The design tokens in resources/css/app.css, shown as they are (#795). Every swatch paints with the live CSS variable
 // and prints the value the browser resolved, so changing a token in app.css changes this page with no edit here. A
-// *new* token has to be added to the lists below by hand.
-
-const groups = [
-    {
-        title: 'Surfaces and text',
-        tokens: [
-            'background', 'foreground', 'card', 'card-foreground', 'popover', 'popover-foreground',
-            'secondary', 'secondary-foreground', 'muted', 'muted-foreground', 'accent', 'accent-foreground',
-            'border', 'input',
-        ],
-    },
-    {
-        title: 'Accent (cavalry gold — primary actions, active nav, focus ring, chart-1, today only)',
-        tokens: ['primary', 'primary-foreground', 'ring', 'gold-ink', 'nav-active-icon'],
-    },
-    {
-        title: 'Status (attendance and report state, never decoration)',
-        tokens: ['success', 'warning', 'destructive', 'info'],
-    },
-    {
-        title: 'Alert banners and the changelog bar',
-        tokens: ['alert-critical', 'alert-high', 'alert-medium', 'changelog'],
-    },
-    {
-        title: 'Sidebar',
-        tokens: [
-            'sidebar', 'sidebar-foreground', 'sidebar-primary', 'sidebar-primary-foreground',
-            'sidebar-accent', 'sidebar-accent-foreground', 'sidebar-border', 'sidebar-ring',
-        ],
-    },
-    {
-        title: 'Charts',
-        tokens: ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'],
-    },
-];
+// *new* token is added to tokens.js by hand; the story spec fails until it is.
 
 // Type sizes as the components write them today, smallest first.
 const typeScale = [

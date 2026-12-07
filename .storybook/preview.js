@@ -5,7 +5,7 @@ import { useTheme } from '@/composables/useTheme';
 import { setPage } from './mocks/inertia.js';
 
 // Light/dark the way the portal does it: the `.dark` class on <html>, which every token in app.css keys off.
-// Kept in sync with useTheme so a component that reads the theme (the toaster) agrees with the page.
+// Kept in sync with useTheme so a component that reads it (the Toaster story, as AppLayout's toaster) follows the toggle.
 const withTheme = (story, context) => {
     document.documentElement.classList.toggle('dark', context.globals.theme === 'dark');
     useTheme().syncFromDocument();

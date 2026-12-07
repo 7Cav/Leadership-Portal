@@ -5,7 +5,7 @@ export default {
     component: ToggleGroup,
 };
 
-// The portal's segmented control (the roster's view switch, the report period).
+// The portal's segmented control (the roster's filter chips, the matrix's weeks window, the changelog filter).
 export const Segment = {
     render: () => ({
         components: { ToggleGroup, ToggleGroupItem },
