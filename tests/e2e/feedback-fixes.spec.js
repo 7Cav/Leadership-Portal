@@ -57,7 +57,9 @@ test('the nickname, name link and milpac address codes fill in, in the sample an
     await page.getByTestId('template-preview-with').click();
     await page.getByRole('option', { name: /2\/1\/A\/1-7/ }).click();
     await expect(page.getByTestId('template-preview-loading')).toHaveCount(0);
-    const links = post.getByRole('link');
+    // 2/1/A/1-7 has no nickname, so the preview leads with the red note linking to Org structure; the milpac links follow.
+    await expect(post.locator('[data-no-nickname]')).toHaveCount(1);
+    const links = post.locator('a[href^="https://7cav.us/rosters/profile/"]');
     await expect(links.first()).toHaveAttribute('href', /^https:\/\/7cav\.us\/rosters\/profile\/\d+\/$/);
     const hrefs = await links.evaluateAll((all) => all.map((a) => a.getAttribute('href')));
     expect(hrefs.length).toBeGreaterThan(1);
