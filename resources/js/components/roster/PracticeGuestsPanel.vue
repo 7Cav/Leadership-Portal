@@ -1,9 +1,9 @@
 <script setup>
 import { computed } from 'vue';
 import RankInsignia from '@/components/RankInsignia.vue';
-import { PhMedal, PhUsers } from '@phosphor-icons/vue';
+import { PhInfo, PhMedal, PhUsers } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
-import EmptyState from '@/components/EmptyState.vue';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import RankBadge from '@/components/roster/RankBadge.vue';
 import { weekLabel } from '@/lib/forumDate';
 import { percentLabel } from '@/lib/roster';
@@ -21,7 +21,7 @@ const props = defineProps({
     // `{ criteria: { minVisits, minOwnSpPercent, windowWeeks }, rows: [{ trooperId, name, displayName, rank, rankFull,
     // section: { id, designation } | null, visits, lastSeen, ownSp: [n, d], candidate }] }`.
     guests: { type: Object, required: true },
-    // The unit on screen, for the heading (`3/2/C/1-7`).
+    // The unit on screen, for the JSAM criteria (`3/2/C/1-7`).
     unitLabel: { type: String, required: true },
 });
 
@@ -42,25 +42,34 @@ const candidates = computed(() => rows.value.filter((row) => row.candidate).leng
 
 <template>
     <section class="rounded-[10px] border border-border bg-card" aria-labelledby="guests-heading" data-testid="practice-guests">
-        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pt-3.5 pb-2">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <h2 id="guests-heading" class="flex items-center gap-2 text-sm font-semibold">
                 <PhUsers class="size-4 text-muted-foreground" aria-hidden="true" />Guests at our practices
             </h2>
-            <span class="text-xs text-muted-foreground tabular-nums" data-testid="practice-guests-count">
+            <span v-if="rows.length" class="text-xs text-muted-foreground tabular-nums" data-testid="practice-guests-count">
                 {{ rows.length }} guest{{ rows.length === 1 ? '' : 's' }}<template v-if="candidates">, {{ candidates }} JSAM candidate{{ candidates === 1 ? '' : 's' }}</template>
             </span>
-            <p class="w-full max-w-[80ch] text-xs text-muted-foreground" data-testid="practice-guests-criteria">
-                Troopers from other units recorded as guests at {{ unitLabel }}'s practices over the last {{ criteria.windowWeeks }} Cav
-                weeks; section leaders add them on the roll call. A JSAM candidate attended at least {{ criteria.minVisits }} of them and
-                {{ criteria.minOwnSpPercent }}% or more of their own section's practices over the same weeks (makeups do not count toward
-                their own). The portal only shows the evidence; the recommendation is yours.
-            </p>
+            <Popover>
+                <PopoverTrigger
+                    class="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    data-testid="practice-guests-criteria-toggle"
+                >
+                    <PhInfo class="size-3.5" aria-hidden="true" />JSAM criteria
+                </PopoverTrigger>
+                <PopoverContent align="end" class="w-80 space-y-1.5 text-xs" data-testid="practice-guests-criteria">
+                    <p>
+                        A JSAM candidate attended at least {{ criteria.minVisits }} of {{ unitLabel }}'s practices in the last
+                        {{ criteria.windowWeeks }} Cav weeks, and {{ criteria.minOwnSpPercent }}% or more of their own section's practices
+                        over the same weeks (makeups do not count toward their own).
+                    </p>
+                    <p class="text-muted-foreground">Section leaders add guests on the roll call. The portal shows the evidence; the recommendation is yours.</p>
+                </PopoverContent>
+            </Popover>
         </div>
 
-        <EmptyState v-if="!rows.length" :icon="PhUsers" title="No guests yet" class="py-8" data-testid="practice-guests-empty">
-            Nobody from another unit was added as a guest at these practices in the last {{ criteria.windowWeeks }} Cav weeks. Section
-            leaders add guests on their roll call.
-        </EmptyState>
+        <p v-if="!rows.length" class="border-t border-border px-4 py-3 text-xs text-muted-foreground" data-testid="practice-guests-empty">
+            No guests in the last {{ criteria.windowWeeks }} Cav weeks.
+        </p>
 
         <div v-else class="overflow-x-auto">
             <table class="w-full min-w-[36rem] text-[13px]">

@@ -54,15 +54,22 @@ describe('PracticeGuestsPanel', () => {
         expect(order(wrapper)).toEqual(['practice-guest-3', 'practice-guest-4', 'practice-guest-2', 'practice-guest-1']);
     });
 
-    it('says what a candidate is, from the configured thresholds', () => {
-        const text = factory([], { minVisits: 4, minOwnSpPercent: 80, windowWeeks: 8 }).find('[data-testid="practice-guests-criteria"]').text();
+    it('says what a candidate is, from the configured thresholds, behind the JSAM criteria button', async () => {
+        const wrapper = mount(PracticeGuestsPanel, {
+            props: { guests: { criteria: { minVisits: 4, minOwnSpPercent: 80, windowWeeks: 8 }, rows: [] }, unitLabel: '1/1/A/1-7' },
+            attachTo: document.body,
+        });
 
+        expect(document.body.querySelector('[data-testid="practice-guests-criteria"]')).toBeNull();
+        await wrapper.get('[data-testid="practice-guests-criteria-toggle"]').trigger('click');
+
+        const text = document.body.querySelector('[data-testid="practice-guests-criteria"]').textContent;
+        expect(text).toContain("at least 4 of 1/1/A/1-7's practices");
         expect(text).toContain('last 8 Cav weeks');
-        expect(text).toContain('at least 4');
         expect(text).toContain('80% or more of their own section');
         expect(text).toContain('makeups do not count');
         // Guests come from the host leaders for now; nothing promises the game server adds them.
-        expect(text).toContain('section leaders add them on the roll call');
+        expect(text).toContain('Section leaders add guests on the roll call');
         expect(text).not.toMatch(/seen|server/i);
     });
 
@@ -74,17 +81,19 @@ describe('PracticeGuestsPanel', () => {
         expect(wrapper.find('[data-testid="practice-guest-sp"]').attributes('title')).toBe('3 of 4 practices of their own section. Makeups are not counted.');
     });
 
-    it('shows an empty state when nobody visited', () => {
+    it('shows one short line when nobody visited, and no count', () => {
         const wrapper = factory([]);
 
-        expect(wrapper.find('[data-testid="practice-guests-empty"]').text()).toContain('No guests yet');
+        expect(wrapper.find('[data-testid="practice-guests-empty"]').text()).toBe('No guests in the last 12 Cav weeks.');
+        expect(wrapper.find('[data-testid="practice-guests-count"]').exists()).toBe(false);
         expect(wrapper.find('table').exists()).toBe(false);
     });
 
     it('is read-only: nothing on it can be changed', () => {
         const wrapper = factory([guest(1, { candidate: true, visits: 3 })]);
 
-        expect(wrapper.findAll('button')).toHaveLength(0);
+        // The only button opens the JSAM criteria.
+        expect(wrapper.findAll('button').map((button) => button.attributes('data-testid'))).toEqual(['practice-guests-criteria-toggle']);
         expect(wrapper.findAll('input, select, a')).toHaveLength(0);
     });
 
