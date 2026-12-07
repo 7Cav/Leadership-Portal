@@ -1,3 +1,5 @@
 /* The portal's CSS, plus the classes only the stories use (app.css leaves *.stories.js out of the portal's build). */
 @import '../resources/css/app.css';
 @source '../resources/js/**/*.stories.js';
+/* The UI rework's design-system recipes keep their classes in plain .js beside the stories. */
+@source '../resources/js/stories/rework/**/*.js';
