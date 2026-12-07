@@ -58,6 +58,11 @@ it('answers a 20-digit id with 404, not a 500', function (string $method, string
     'pick a section template' => ['POST', '/rollcall/99999999999999999999/template'],
     'move a bookmark' => ['PATCH', '/bookmarks/99999999999999999999'],
     'remove a bookmark' => ['DELETE', '/bookmarks/99999999999999999999'],
+    'change a roadmap topic' => ['PATCH', '/roadmap/topics/99999999999999999999'],
+    'move a roadmap topic' => ['POST', '/roadmap/topics/99999999999999999999/move'],
+    'remove a roadmap topic' => ['DELETE', '/roadmap/topics/99999999999999999999'],
+    'change a roadmap epic' => ['PATCH', '/roadmap/epics/99999999999999999999'],
+    'remove a roadmap epic' => ['DELETE', '/roadmap/epics/99999999999999999999'],
 ]);
 
 it('still routes an 18-digit id, which an int can hold', function () {
