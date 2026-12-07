@@ -126,6 +126,12 @@ npm audit --audit-level=high  # supply-chain gate — must report no high/critic
 - Test stack: **Pest 4** (PHP), Vitest 4 / Playwright (front end).
 - Keep the build green: `pint --dirty`, `composer test`, and `composer deptrac` should all
   pass locally before you open a PR. CI enforces the same gates.
+- **Storybook** shows the components on their own, with the portal's CSS, in light and dark:
+  `npm run storybook` (http://localhost:6006), or `npm run build-storybook` for a static build. A story sits beside
+  its component (`ui/button/Button.stories.js`); the design tokens are on the Foundations page
+  (`resources/js/stories/`). A new `ui/` component gets a story, or `npm run test:unit` fails. Stories render against
+  a stand-in for Inertia (`.storybook/mocks/inertia.js`); set the shared page with `parameters: { inertia: { url,
+  props } }`. Their classes stay out of the portal's CSS (`app.css` leaves `*.stories.js` out).
 - CI also fails on any **high or critical** npm advisory. That gate can go red on a PR that
   changed no dependencies, because advisories are published against packages we already
   had — it isn't your PR's fault, but it does block it. Fix it in its own dependency PR
