@@ -3,6 +3,8 @@
 // expects a Laravel build manifest (the same reason vitest.config.js leaves it out).
 export default {
     stories: ['../resources/js/**/*.stories.js'],
+    // The crest and rank insignia, at the same /assets/ path the portal serves them from.
+    staticDirs: [{ from: '../public/assets', to: '/assets' }],
     framework: {
         name: '@storybook/vue3-vite',
         options: {
