@@ -1311,7 +1311,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             <!-- Next week has had no practice yet, so there is nothing to confirm. -->
             <div v-if="rows.length && !upcoming" class="flex flex-wrap items-center gap-2 sm:ml-auto" data-testid="confirm-cluster">
                 <Badge
-                    :variant="confirmation ? 'neutral' : 'neutral'"
+                    variant="neutral"
                     :class="cn('font-normal', confirmation && 'border-success/35 bg-success/8 text-success')"
                     data-testid="confirm-badge"
                 >

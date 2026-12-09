@@ -177,7 +177,7 @@ function outcomeLine(outcome) {
             <Badge
                 v-for="option in interfaces"
                 :key="option.value"
-                :variant="option.credentialsSet ? 'neutral' : 'neutral'"
+                variant="neutral"
                 :data-testid="`credentials-${option.value}`"
                 class="gap-1"
             >
@@ -198,7 +198,7 @@ function outcomeLine(outcome) {
                             {{ game.name }}
                             <Badge v-if="game.retired" variant="neutral">Retired</Badge>
                             <span class="font-normal text-muted-foreground" :data-testid="`interface-${game.id}`">{{ interfaceLabel(game.interface) }}</span>
-                            <Badge :variant="game.captureConfigured ? 'neutral' : 'neutral'" :data-testid="`configured-${game.id}`">
+                            <Badge variant="neutral" :data-testid="`configured-${game.id}`">
                                 {{ game.interface === 'impossible' ? "Can't be read" : game.captureConfigured ? 'Configured' : 'Not configured' }}
                             </Badge>
                         </p>
@@ -221,7 +221,7 @@ function outcomeLine(outcome) {
                             class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]"
                         >
                             <span>{{ server.name }}</span>
-                            <Badge :variant="server.type === 'training' ? 'neutral' : 'neutral'">{{ typeLabel(server.type) }}</Badge>
+                            <Badge variant="neutral">{{ typeLabel(server.type) }}</Badge>
                             <span class="text-muted-foreground">{{ interfaceLabel(server.interface) }}</span>
                             <span v-if="!server.credentialsSet" class="text-destructive">credentials not set</span>
                             <span v-if="server.missing" class="text-destructive">no longer listed</span>

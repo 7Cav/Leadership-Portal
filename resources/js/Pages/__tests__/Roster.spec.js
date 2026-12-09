@@ -254,9 +254,12 @@ describe('Roster page', () => {
         const ok = factory({ sync: { ...base, unit: { status: 'success', at: '2026-10-08T10:20:00+00:00' } } });
         expect(ok.find('[data-testid="roster-unit-sync"]').text()).toContain('This unit synced');
         expect(ok.find('[data-testid="roster-unit-sync"]').text()).toContain('10\u200A20Z');
+        // A clean sync reads as calm; anything else as a warning.
+        expect(ok.find('[data-testid="roster-unit-sync"]').attributes('data-variant')).toBe('neutral');
 
         const partial = factory({ sync: { ...base, unit: { status: 'partial', at: '2026-10-08T10:20:00+00:00' } } });
         expect(partial.find('[data-testid="roster-unit-sync"]').text()).toContain('some rows skipped');
+        expect(partial.find('[data-testid="roster-unit-sync"]').attributes('data-variant')).toBe('warn');
 
         const failed = factory({ sync: { ...base, unit: { status: 'failure', at: '2026-10-08T10:20:00+00:00' } } });
         expect(failed.find('[data-testid="roster-unit-sync"]').text()).toContain("This unit's sync failed");

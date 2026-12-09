@@ -507,7 +507,7 @@ function syncNow() {
 
                 <Badge
                     v-if="unitSyncLabel"
-                    :variant="sync.unit.status === 'good' ? 'neutral' : 'warn'"
+                    :variant="sync.unit.status === 'success' ? 'neutral' : 'warn'"
                     class="h-7 px-2.5 text-xs"
                     data-testid="roster-unit-sync"
                 >

@@ -8,7 +8,7 @@ export { default as Button } from "./Button.vue"
 // action never shouts from a row of buttons; `link` is underlined text for navigation that should not look like an
 // action. Focus is the global gold outline (app.css `:focus-visible`), never removed here.
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border font-medium transition-colors [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:pointer-events-none aria-disabled:opacity-55 aria-invalid:border-destructive",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border font-medium transition-colors [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:opacity-55 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
