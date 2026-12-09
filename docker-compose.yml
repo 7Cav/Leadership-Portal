@@ -1,23 +1,24 @@
-# Production stack: Caddy (HTTPS) → app (nginx + PHP-FPM) + queue worker + scheduler + MySQL 8.4.
-# Setup and day-to-day commands: docker/README.md.
+# Production stack: app (nginx + PHP-FPM) + queue worker + scheduler + MySQL 8.4, behind the host's reverse proxy.
+# The image comes from Docker Hub, built by .github/workflows/build_and_push.yml. Setup: docker/README.md.
+
+# Fixed, so the volumes keep their names when the stack directory is renamed.
+name: portal
 
 x-app: &app
-  build: .
-  image: 7cav-portal:latest
+  image: 7cav/leadership-portal:${IMAGE_TAG:?set IMAGE_TAG in .env}
   restart: unless-stopped
   env_file: .env
   environment: &app-env
     DB_CONNECTION: mysql
-    DB_HOST: mysql
+    DB_HOST: portal-db
     DB_PORT: 3306
     # .env also supplies Compose's MYSQL_ROOT_PASSWORD, but app processes never need it.
     DB_ROOT_PASSWORD: ""
     LOG_CHANNEL: stderr
-    # Caddy reaches the app from inside the fixed `portal` subnet below.
-    TRUSTED_PROXIES: ${PORTAL_SUBNET:-172.30.0.0/24}
   volumes:
-    - storage:/var/www/html/storage/app
-  networks: [portal]
+    # A folder next to this file, not a named volume, so a backup of the stack directory holds the uploads.
+    - ./data/storage:/var/www/html/storage/app
+  networks: [internal]
   depends_on:
     mysql:
       condition: service_healthy
@@ -25,14 +26,22 @@ x-app: &app
 services:
   app:
     <<: *app
+    container_name: portal-app
     environment:
       <<: *app-env
       # Runs migrate --force and config/route/view/event caching on every start.
       AUTORUN_ENABLED: "true"
       AUTORUN_LARAVEL_STORAGE_LINK: "false"
+      # The image's nginx would otherwise put the Cloudflare client address in REMOTE_ADDR. Laravel then sees
+      # no trusted proxy, ignores X-Forwarded-Proto and builds http:// URLs. Laravel alone reads the proxy
+      # headers, from TRUSTED_PROXIES.
+      TRUSTED_PROXY: "off"
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:?set TRUSTED_PROXIES in .env}
+    # The reverse proxy reaches portal-app:8080 over `edge`. No host port is published.
+    networks: [internal, edge]
     # The image's own check asks for localhost, which production refuses (trustHosts allows only the APP_URL host).
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-H", "Host: ${APP_DOMAIN}", "http://localhost:8080/up"]
+      test: ["CMD-SHELL", "h=$${APP_URL#*://}; curl -fsS -o /dev/null -H \"Host: $${h%%/*}\" http://localhost:8080/up"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -40,6 +49,7 @@ services:
 
   queue:
     <<: *app
+    container_name: portal-queue
     command: ["php", "/var/www/html/artisan", "queue:work", "--sleep=3", "--max-time=3600"]
     stop_signal: SIGTERM
     stop_grace_period: 2m
@@ -52,6 +62,7 @@ services:
 
   scheduler:
     <<: *app
+    container_name: portal-scheduler
     command: ["php", "/var/www/html/artisan", "schedule:work"]
     stop_signal: SIGTERM
     healthcheck:
@@ -63,6 +74,7 @@ services:
 
   mysql:
     image: mysql:8.4
+    container_name: portal-db
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:?set DB_DATABASE in .env}
@@ -71,7 +83,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
     volumes:
       - mysql:/var/lib/mysql
-    networks: [portal]
+    networks: [internal]
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
@@ -79,32 +91,12 @@ services:
       retries: 20
       start_period: 30s
 
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in .env}
-    volumes:
-      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    networks: [portal]
-    depends_on:
-      app:
-        condition: service_healthy
-
 networks:
-  portal:
-    ipam:
-      config:
-        - subnet: ${PORTAL_SUBNET:-172.30.0.0/24}
+  internal:
+  # The reverse proxy's network, made by its own stack.
+  edge:
+    external: true
+    name: edge
 
 volumes:
-  storage:
   mysql:
-  caddy_data:
-  caddy_config:
