@@ -10,13 +10,9 @@ settings, the queue and the schedule, the first install, the env keys and the op
 
 With Docker Compose (see [docker/README.md](../docker/README.md)):
 
-```bash
-git pull
-docker compose up -d --build
-```
-
-The `app` container runs the migrations and re-caches the config on start, and `queue` and `scheduler` restart on the
-new image. After changing only `.env`, run `docker compose up -d`.
+Publish a GitHub release with a bare semver tag. The workflow builds the image, pushes it to Docker Hub and deploys
+it. The `portal-app` container runs the migrations and re-caches the config on start, and `queue` and `scheduler` restart on
+the new image. After changing only `.env`, run `docker compose up -d`.
 
 Without Docker:
 
@@ -187,7 +183,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 
 | Area | Keys |
 | --- | --- |
-| App | `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `APP_DOMAIN` (Docker only), `TRUSTED_PROXIES` |
+| App | `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `TRUSTED_PROXIES`, `IMAGE_TAG` (Docker only) |
 | Security headers | `CSP_REPORT_ONLY` (false: the content security policy is enforced; see below) |
 | Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` (Docker only) |
 | Queue and sessions | `QUEUE_CONNECTION`, `DB_QUEUE_RETRY_AFTER` (must be above 900), `SESSION_LIFETIME`, `SESSION_SECURE_COOKIE` (leave unset) |
@@ -207,8 +203,8 @@ none) shows "not configured" on the roll call instead of failing.
 
 ## Counseling documents and Google Drive
 
-DCS and LOR documents are PDFs kept on the private `counseling` disk, `storage/app/counseling` (inside the `storage`
-volume in Docker, outside `public/`). Back that folder up with the database: a record without its file downloads as
+DCS and LOR documents are PDFs kept on the private `counseling` disk, `storage/app/counseling` (the `data/storage`
+folder of the Docker stack, outside `public/`). Back that folder up with the database: a record without its file downloads as
 not found. The portal never serves the folder directly; a document leaves only through its record's download route. Without Docker,
 set PHP `upload_max_filesize` and `post_max_size` to at least 11M so a 10 MB PDF can be uploaded (the Docker image allows
 100M).
@@ -297,8 +293,8 @@ so the maintenance page, a 413 for an upload over the size limit and CORS prefli
 ## Tutorial practice copies
 
 The hands-on tutorial keeps one SQLite file per person in `storage/app/tutorial/` (`user-{id}.sqlite`), plus the
-migrated template they are copied from (`template-{hash}.sqlite`). The folder must be writable by the app and kept on
-the storage volume; losing it only ends open tutorials. The image needs `pdo_sqlite`, which it has. Nothing in it is
+migrated template they are copied from (`template-{hash}.sqlite`). The folder must be writable by the app and kept in
+the stack's `data/storage` folder with Docker; losing it only ends open tutorials. The image needs `pdo_sqlite`, which it has. Nothing in it is
 real data. The session and the database cache use a second connection to the portal database (`portal_state`, a copy
 of the default one), so a tutorial request can save the session while its own access to the real database is
 blocked.

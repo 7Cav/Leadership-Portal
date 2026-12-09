@@ -68,3 +68,18 @@ it('sends HSTS in production when TLS ends at a trusted proxy', function () {
 
     expect($response->headers->get('Strict-Transport-Security'))->toBe('max-age=31536000');
 });
+
+it('ignores a forwarded host and port, even from a trusted proxy', function () {
+    // The production proxy sets neither header, so a value that arrives is the client's own.
+    config()->set('portal.trusted_proxies', '10.0.0.5');
+    Route::get('/__test/root', fn (Request $request) => ['root' => $request->getSchemeAndHttpHost()]);
+
+    $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.5'])
+        ->withHeaders([
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'evil.example:1234',
+            'X-Forwarded-Port' => '8443',
+        ])
+        ->get('http://portal.example.org/__test/root')
+        ->assertOk()->assertExactJson(['root' => 'https://portal.example.org']);
+});

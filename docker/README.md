@@ -1,69 +1,106 @@
 # Running the portal with Docker
 
-`docker-compose.yml` at the repo root is a full production stack on one host:
+`docker-compose.yml` at the repo root is the production stack. It sits behind a reverse proxy that terminates
+HTTPS and shares a Docker network named `edge` with it. The stack publishes no host port.
 
-| Service | What it runs |
-| --- | --- |
-| `caddy` | HTTPS on 80/443, with a Let's Encrypt certificate for `APP_DOMAIN`, proxying to `app` |
-| `app` | nginx + PHP-FPM. Runs `migrate --force` and `optimize` on every start |
-| `queue` | `queue:work`: every queued job (syncs, practice capture, Google Drive and Sheets copies) |
-| `scheduler` | `schedule:work`: runs the schedule in [docs/operations.md](../docs/operations.md#scheduler) |
-| `mysql` | MySQL 8.4, data in the `mysql` volume |
+| Service | Container | What it runs |
+| --- | --- | --- |
+| `portal-app` | `portal-app` | nginx + PHP-FPM on port 8080. Runs `migrate --force` and `optimize` on every start |
+| `queue` | `portal-queue` | `queue:work`: every queued job (syncs, practice capture, Google Drive and Sheets copies) |
+| `scheduler` | `portal-scheduler` | `schedule:work`: runs the schedule in [docs/operations.md](../docs/operations.md#scheduler) |
+| `mysql` | `portal-db` | MySQL 8.4, data in the `portal_mysql` volume |
 
-`app`, `queue` and `scheduler` run the same image, built from the `Dockerfile`.
+`portal-app`, `queue` and `scheduler` run the same image, `7cav/leadership-portal` on Docker Hub.
+`.github/workflows/build_and_push.yml` builds it from the `Dockerfile` when a release is published.
 
 ## First install
 
-Needs Docker Engine with the compose plugin, and a DNS record for the domain pointing at the server.
+The server needs Docker Engine with the compose plugin, the `edge` network, and a published release.
+It runs from two files of this repo, in a directory of their own:
 
 ```bash
-git clone https://github.com/7Cav/Leadership-Portal.git portal && cd portal
 umask 077
-cp .env.production.example .env
+mkdir -p /path/to/stack
+cp docker-compose.yml /path/to/stack/
+cp .env.production.example /path/to/stack/.env
+cd /path/to/stack
+mkdir -p data/storage && sudo chown 33:33 data/storage
 ```
+
+`data/storage` holds the uploads (counseling PDFs, unit patches) and the tutorial copies. The containers run as
+`www-data`, uid 33. Skip the `chown` and the stack still starts healthy, but every upload fails.
 
 Fill in `.env`:
 
-- `APP_DOMAIN` and `APP_URL` (`https://` + the domain), and `SEVENCAV_OAUTH_REDIRECT_URI`
-  (`APP_URL` + `/auth/callback`). Register that callback with the 7cav.us OAuth client.
+- `IMAGE_TAG`: the release to run, for example `1.0.0`.
+- `TRUSTED_PROXIES`: the subnet of the `edge` network, from
+  `docker network inspect edge -f '{{(index .IPAM.Config 0).Subnet}}'`.
+- `APP_URL` (`https://` + the domain) and `SEVENCAV_OAUTH_REDIRECT_URI` (`APP_URL` + `/auth/callback`). Register
+  that callback with the 7cav.us OAuth client. The app answers only for the `APP_URL` host.
 - `APP_KEY`: generate one with `docker run --rm php:8.4-cli php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"`.
-  Keep it; a new key signs everyone out.
+  Keep it. A new key signs everyone out.
 - `DB_PASSWORD` and `DB_ROOT_PASSWORD`: long random strings (`openssl rand -hex 24`).
 - The SSO, forum, roster API and game-server keys, as for any install.
 - Hell Let Loose presence: `CRCON_SERVERS` lists the base URL of each CRCON (one per game server), comma
   separated, and `CRCON_API_KEY` is the key they share. An instance with its own key takes it after a `|`
   (`https://t1-hll.example.org/|other-key`). With `CRCON_SERVERS` empty, `CRCON_BASE_URL` is the only instance.
 
+Point the reverse proxy's host for the domain at `http://portal-app:8080`. It must pass the original `Host`,
+`X-Forwarded-For` and `X-Forwarded-Proto`.
+
 Then start it and finish the first-run steps from [docs/operations.md](../docs/operations.md#first-install-admin-and-seed):
 
 ```bash
-docker compose up -d --build
-docker compose exec app php artisan portal:admin <your forum username>   # after signing in once
-docker compose exec app php artisan db:seed --class=CourseCatalogSeeder --force
+docker compose up -d --wait
+docker compose exec portal-app php artisan portal:tutorial-template
+docker compose exec portal-app php artisan portal:admin "Your Forum Username"   # after signing in once
+docker compose exec portal-app php artisan db:seed --class=CourseCatalogSeeder --force
 ```
+
+Open the login page through the public address and read its source. The asset links must start with `https://`.
+If they start with `http://`, `TRUSTED_PROXIES` does not cover the proxy.
 
 ## Updating
 
-```bash
-git pull
-docker compose up -d --build
-```
+Publish a GitHub release whose tag is a bare semver version (`1.4.0`, no leading `v`). The workflow builds and
+pushes the image, then connects to the server over SSH with the tag. The server writes `IMAGE_TAG` to `.env`,
+pulls, and recreates the containers. A prerelease is built and pushed but not deployed.
 
-The rebuilt `app` container migrates and re-caches the config on start, and `queue` and `scheduler`
-are recreated on the new image, so no `queue:restart` is needed. After editing only `.env`, run
-`docker compose up -d` to recreate the containers with the new values.
+To redeploy or roll back, run the workflow by hand with a tag Docker Hub already holds. A rollback does not undo
+migrations the newer release ran, so back up the database before a release that has migrations.
+
+The deploy job needs, in this repository:
+
+- secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD`, for the push
+- a `production` environment
+- secrets `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_SSH_KEY`, and the variable `DEPLOY_USER`
+- on the server, a deploy key whose forced command accepts the tag for this stack and starts `portal-app`, `queue`
+  and `scheduler`
+
+Without the workflow, set `IMAGE_TAG` in `.env` and run `docker compose pull && docker compose up -d --wait`.
+After editing only `.env`, run `docker compose up -d`.
 
 ## Day to day
 
 ```bash
-docker compose ps                                   # all five should be up, four of them (healthy)
-docker compose logs -f app queue                    # Laravel logs go to stderr
-docker compose exec app php artisan schedule:list
-mkdir -p ../portal-backups && chmod 700 ../portal-backups
-umask 077
-docker compose exec mysql sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" --single-transaction "$MYSQL_DATABASE"' > "../portal-backups/portal-$(date -u +%Y%m%dT%H%M%SZ).sql"
+docker compose ps                                   # all four should be up and (healthy)
+docker compose logs -f portal-app queue             # Laravel logs go to stderr
+docker compose exec portal-app php artisan schedule:list
 ```
 
-Keep backups outside the checkout, encrypt them before off-host storage, and limit access to the backup directory. An older `backup.sql` in the checkout should be moved out before rebuilding the app image.
+## Backups
 
-`docker compose down` keeps the data; `down -v` deletes the database and certificates.
+A backup is the database dump plus `data/storage`. A counseling record without its file downloads as not found.
+
+```bash
+mkdir -p ../portal-backups && chmod 700 ../portal-backups
+umask 077
+docker compose exec -T mysql sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" --single-transaction "$MYSQL_DATABASE"' > "../portal-backups/portal-$(date -u +%Y%m%dT%H%M%SZ).sql"
+sudo tar -czf "../portal-backups/portal-storage-$(date -u +%Y%m%dT%H%M%SZ).tgz" --exclude=tutorial -C data storage
+```
+
+Keep backups outside the stack directory, encrypt them before off-host storage, and limit access to the backup
+directory. Nothing in the database or the files is encrypted at rest.
+
+`docker compose down` keeps the data. `down -v` deletes the database. The uploads in `data/storage` stay until
+you delete the folder.

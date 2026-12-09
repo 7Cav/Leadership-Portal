@@ -23,15 +23,13 @@ use Illuminate\Http\Request;
 class TrustProxies extends Middleware
 {
     /**
-     * The X-Forwarded-* headers trusted from a listed proxy. Narrower than the framework
-     * default: X-Forwarded-Prefix and the AWS ELB variant stay untrusted.
+     * The X-Forwarded-* headers trusted from a listed proxy: the client address and the scheme. The
+     * production proxy sets no X-Forwarded-Host or X-Forwarded-Port, so a value that arrives is the
+     * client's own and would end up in generated URLs.
      *
      * @var int
      */
-    protected $headers = Request::HEADER_X_FORWARDED_FOR
-        | Request::HEADER_X_FORWARDED_HOST
-        | Request::HEADER_X_FORWARDED_PORT
-        | Request::HEADER_X_FORWARDED_PROTO;
+    protected $headers = Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO;
 
     /**
      * With no proxy configured the framework still trusts every address when the Host ends in

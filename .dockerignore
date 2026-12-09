@@ -34,3 +34,4 @@ design-artifacts
 docker-compose*.yml
 Dockerfile
 CLAUDE.md
+data/
