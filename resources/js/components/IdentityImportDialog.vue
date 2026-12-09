@@ -31,12 +31,12 @@ const importing = ref(false);
 const fileInput = ref(null);
 
 const STATUS = {
-    add: { label: 'Will add', variant: 'default' },
-    change: { label: 'Will change', variant: 'default' },
-    keep: { label: 'Kept on file', variant: 'secondary' },
-    skip: { label: 'Skipped', variant: 'outline' },
-    unchanged: { label: 'Unchanged', variant: 'outline' },
-    refused: { label: 'Refused', variant: 'destructive' },
+    add: { label: 'Will add', variant: 'gold' },
+    change: { label: 'Will change', variant: 'gold' },
+    keep: { label: 'Kept on file', variant: 'neutral' },
+    skip: { label: 'Skipped', variant: 'neutral' },
+    unchanged: { label: 'Unchanged', variant: 'neutral' },
+    refused: { label: 'Refused', variant: 'bad' },
 };
 
 const toSave = computed(() => (preview.value?.lines ?? []).filter((line) => ['add', 'change', 'keep'].includes(line.status)));
@@ -161,7 +161,7 @@ function runImport() {
             </DialogHeader>
 
             <div class="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" size="sm" data-testid="identity-import-choose" @click="fileInput?.click()">
+                <Button type="button" variant="secondary" size="sm" data-testid="identity-import-choose" @click="fileInput?.click()">
                     <PhUploadSimple aria-hidden="true" />Choose file
                 </Button>
                 <input ref="fileInput" type="file" accept=".txt,.csv,text/plain,text/csv" class="sr-only" data-testid="identity-import-file" @change="chooseFile" />
@@ -221,7 +221,7 @@ function runImport() {
                                     <span v-if="line.status === 'change'" class="block text-xs text-muted-foreground">was {{ line.current }}</span>
                                 </td>
                                 <td class="px-2 py-1.5">
-                                    <Badge :variant="STATUS[line.status]?.variant ?? 'outline'">{{ STATUS[line.status]?.label ?? line.status }}</Badge>
+                                    <Badge :variant="STATUS[line.status]?.variant ?? 'neutral'">{{ STATUS[line.status]?.label ?? line.status }}</Badge>
                                     <span v-if="line.notServing && line.status !== 'refused'" class="mt-1 block text-xs text-muted-foreground" :data-testid="`identity-import-not-serving-${line.line}`">
                                         Not serving, kept for if they rejoin.
                                     </span>
@@ -235,9 +235,9 @@ function runImport() {
             </div>
 
             <DialogFooter>
-                <Button type="button" variant="outline" :disabled="importing" @click="setOpen(false)">Cancel</Button>
-                <Button v-if="!preview" type="button" data-testid="identity-import-preview-button" :disabled="!text.trim() || previewing" @click="runPreview">Preview</Button>
-                <Button v-else type="button" data-testid="identity-import-save" :disabled="!toSave.length || importing || previewing" @click="runImport">
+                <Button type="button" variant="secondary" :disabled="importing" @click="setOpen(false)">Cancel</Button>
+                <Button variant="primary" v-if="!preview" type="button" data-testid="identity-import-preview-button" :disabled="!text.trim() || previewing" @click="runPreview">Preview</Button>
+                <Button variant="primary" v-else type="button" data-testid="identity-import-save" :disabled="!toSave.length || importing || previewing" @click="runImport">
                     Import {{ toSave.length }} {{ toSave.length === 1 ? 'identity' : 'identities' }}
                 </Button>
             </DialogFooter>

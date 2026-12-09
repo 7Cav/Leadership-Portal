@@ -74,10 +74,10 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
                 <Label for="edit-request-note" class="text-[13px]">Note for {{ latest.requestedBy }} (optional)</Label>
                 <Textarea id="edit-request-note" v-model="note" rows="2" maxlength="500" :aria-invalid="!!error" />
                 <div class="flex flex-wrap gap-2">
-                    <Button size="sm" :disabled="processing" data-testid="edit-request-approve" @click="decide(true)">
+                    <Button variant="primary" size="sm" :disabled="processing" data-testid="edit-request-approve" @click="decide(true)">
                         <PhCircleNotch v-if="processing" class="animate-spin" aria-hidden="true" /><PhCheck v-else aria-hidden="true" />Approve
                     </Button>
-                    <Button size="sm" variant="outline" :disabled="processing" data-testid="edit-request-deny" @click="decide(false)">
+                    <Button size="sm" variant="secondary" :disabled="processing" data-testid="edit-request-deny" @click="decide(false)">
                         <PhX aria-hidden="true" />Deny
                     </Button>
                 </div>
@@ -85,14 +85,14 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
             </div>
 
             <template v-if="editRequest.canRequest">
-                <Button v-if="!asking" variant="outline" size="sm" class="mt-3" data-testid="edit-request-open" @click="asking = true">
+                <Button v-if="!asking" variant="secondary" size="sm" class="mt-3" data-testid="edit-request-open" @click="asking = true">
                     <PhPaperPlaneTilt aria-hidden="true" />Request edit
                 </Button>
                 <div v-else class="mt-3 space-y-2">
                     <Label for="edit-request-reason" class="text-[13px]">What needs to change, and why</Label>
                     <Textarea id="edit-request-reason" v-model="reason" rows="3" maxlength="1000" :aria-invalid="!!error" />
                     <div class="flex flex-wrap gap-2">
-                        <Button size="sm" :disabled="!reason.trim() || processing" data-testid="edit-request-send" @click="sendRequest">
+                        <Button variant="primary" size="sm" :disabled="!reason.trim() || processing" data-testid="edit-request-send" @click="sendRequest">
                             <PhCircleNotch v-if="processing" class="animate-spin" aria-hidden="true" />Send request
                         </Button>
                         <Button size="sm" variant="ghost" :disabled="processing" @click="asking = false">Cancel</Button>

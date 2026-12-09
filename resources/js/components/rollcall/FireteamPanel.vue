@@ -189,8 +189,8 @@ const segment =
                     <span class="flex min-w-[11rem] flex-1 items-center gap-2">
                         <RankInsignia :rank="trooper.rankShort ?? null" />
                         <span class="truncate">{{ fullName(trooper) }}</span>
-                        <Badge v-if="commands(trooper)" variant="outline" class="shrink-0 font-normal">{{ ROLE_LABELS[trooper.role] }}</Badge>
-                        <Badge v-if="names.has(trooper.id)" variant="secondary" class="shrink-0 font-normal" data-testid="fireteam-name">{{ names.get(trooper.id) }}</Badge>
+                        <Badge v-if="commands(trooper)" variant="neutral" class="shrink-0 font-normal">{{ ROLE_LABELS[trooper.role] }}</Badge>
+                        <Badge v-if="names.has(trooper.id)" variant="neutral" class="shrink-0 font-normal" data-testid="fireteam-name">{{ names.get(trooper.id) }}</Badge>
                     </span>
                     <span v-if="!selectable(trooper)" class="shrink-0 text-xs text-muted-foreground">Listed first</span>
                     <div v-else class="w-56 max-w-full shrink-0">

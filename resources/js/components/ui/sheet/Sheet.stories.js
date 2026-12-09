@@ -13,7 +13,7 @@ const content = (side) => `
         </SheetHeader>
         <p class="px-4 text-[13px] text-muted-foreground">Opens from the ${side}.</p>
         <SheetFooter>
-            <SheetClose as-child><Button variant="outline">Close</Button></SheetClose>
+            <SheetClose as-child><Button variant="secondary">Close</Button></SheetClose>
         </SheetFooter>
     </SheetContent>`;
 
@@ -39,7 +39,7 @@ export const Sides = {
                     .map(
                         (side) => `
                 <Sheet>
-                    <SheetTrigger as-child><Button variant="outline">${side}</Button></SheetTrigger>
+                    <SheetTrigger as-child><Button variant="secondary">${side}</Button></SheetTrigger>
                     ${content(side)}
                 </Sheet>`,
                     )

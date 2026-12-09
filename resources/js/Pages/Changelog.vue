@@ -500,18 +500,18 @@ function runImport() {
             </div>
             <div v-if="isEditor || technicalSetting" class="flex flex-wrap gap-2">
                 <template v-if="isEditor">
-                    <Button size="sm" data-testid="changelog-add" @click="openAdd"><PhPlus aria-hidden="true" />Add</Button>
-                    <Button size="sm" variant="outline" data-testid="changelog-import" @click="openImport"><PhUploadSimple aria-hidden="true" />Bulk import</Button>
-                    <Button v-if="totalEntries > 0" as-child size="sm" variant="outline">
+                    <Button variant="primary" size="sm" data-testid="changelog-add" @click="openAdd"><PhPlus aria-hidden="true" />Add</Button>
+                    <Button size="sm" variant="secondary" data-testid="changelog-import" @click="openImport"><PhUploadSimple aria-hidden="true" />Bulk import</Button>
+                    <Button v-if="totalEntries > 0" as-child size="sm" variant="secondary">
                         <a href="/changelog/export" download data-testid="changelog-export"><PhDownloadSimple aria-hidden="true" />Export</a>
                     </Button>
-                    <Button v-if="totalEntries > 0" size="sm" variant="outline" class="text-destructive" data-testid="changelog-delete-all" @click="deleteAllOpen = true">
+                    <Button v-if="totalEntries > 0" size="sm" variant="secondary" class="text-destructive" data-testid="changelog-delete-all" @click="deleteAllOpen = true">
                         <PhTrash aria-hidden="true" />Delete all
                     </Button>
                 </template>
                 <Popover v-if="technicalSetting">
                     <PopoverTrigger as-child>
-                        <Button size="icon-sm" variant="outline" aria-label="Changelog settings" title="Changelog settings" data-testid="changelog-settings">
+                        <Button size="icon-sm" variant="secondary" aria-label="Changelog settings" title="Changelog settings" data-testid="changelog-settings">
                             <PhGear aria-hidden="true" />
                         </Button>
                     </PopoverTrigger>
@@ -541,7 +541,7 @@ function runImport() {
                     {{ entriesLabel(pendingRestore.count) }} deleted on {{ zulu(pendingRestore.deletedAt) }}. Restore until {{ zulu(pendingRestore.restoreUntil) }}.
                 </span>
             </p>
-            <Button size="sm" variant="outline" :disabled="restoring" data-testid="changelog-restore" @click="restoreAll">Restore</Button>
+            <Button size="sm" variant="secondary" :disabled="restoring" data-testid="changelog-restore" @click="restoreAll">Restore</Button>
         </Card>
 
         <Card v-if="isEditor && importOpen" class="max-w-3xl gap-3 p-4" data-testid="changelog-import-panel">
@@ -558,8 +558,8 @@ function runImport() {
                 Skip changes that already exist on the same date
             </label>
             <div class="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" :disabled="previewing || markdown.trim() === ''" data-testid="changelog-import-preview" @click="runPreview">Preview</Button>
-                <Button size="sm" :disabled="!canImport" data-testid="changelog-import-save" @click="runImport">
+                <Button size="sm" variant="secondary" :disabled="previewing || markdown.trim() === ''" data-testid="changelog-import-preview" @click="runPreview">Preview</Button>
+                <Button variant="primary" size="sm" :disabled="!canImport" data-testid="changelog-import-save" @click="runImport">
                     {{ toSave === 1 ? 'Import 1 entry' : `Import ${toSave} entries` }}
                 </Button>
                 <Button size="sm" variant="ghost" @click="importOpen = false">Cancel</Button>
@@ -583,11 +583,11 @@ function runImport() {
                                     <span v-html="emphasisHtml(entry.body)" />
                                     <span v-if="entry.details" class="text-muted-foreground" :data-testid="`preview-details-${entry.line}`">(with additional information)</span>
                                 </span>
-                                <Badge v-if="entry.major" variant="secondary" :data-testid="`preview-major-${entry.line}`">Major</Badge>
-                                <Badge v-if="entry.technical" variant="outline" class="text-muted-foreground" :data-testid="`preview-technical-${entry.line}`">Technical</Badge>
-                                <Badge v-if="skipped(entry)" variant="outline" :data-testid="`preview-skipped-${entry.line}`">Skipped, already exists</Badge>
-                                <Badge v-if="entry.status === 'updated'" variant="outline" :data-testid="`preview-updated-${entry.line}`">Updated</Badge>
-                                <Badge v-if="entry.status === 'unchanged'" variant="outline" class="text-muted-foreground" :data-testid="`preview-unchanged-${entry.line}`">Unchanged</Badge>
+                                <Badge v-if="entry.major" variant="neutral" :data-testid="`preview-major-${entry.line}`">Major</Badge>
+                                <Badge v-if="entry.technical" variant="neutral" class="text-muted-foreground" :data-testid="`preview-technical-${entry.line}`">Technical</Badge>
+                                <Badge v-if="skipped(entry)" variant="neutral" :data-testid="`preview-skipped-${entry.line}`">Skipped, already exists</Badge>
+                                <Badge v-if="entry.status === 'updated'" variant="neutral" :data-testid="`preview-updated-${entry.line}`">Updated</Badge>
+                                <Badge v-if="entry.status === 'unchanged'" variant="neutral" class="text-muted-foreground" :data-testid="`preview-unchanged-${entry.line}`">Unchanged</Badge>
                             </li>
                         </ul>
                     </section>
@@ -665,11 +665,11 @@ function runImport() {
                                         <span class="size-1.5 rounded-full bg-muted-foreground/60" />
                                     </span>
                                     <span class="min-w-0 flex-1 break-words" data-testid="changelog-entry-body" v-html="emphasisHtml(entry.body)" />
-                                    <Badge v-if="column.key === 'full' && entry.major" variant="secondary" class="h-5 shrink-0 px-1.5 text-[11px]" :data-testid="`changelog-major-${entry.id}`">Major</Badge>
-                                    <Badge v-if="kindOf(entry) === 'Security'" variant="secondary" class="h-5 shrink-0 px-1.5 text-[11px]" :data-testid="`${column.prefix}changelog-security-${entry.id}`">Security</Badge>
+                                    <Badge v-if="column.key === 'full' && entry.major" variant="neutral" class="h-5 shrink-0 px-1.5 text-[11px]" :data-testid="`changelog-major-${entry.id}`">Major</Badge>
+                                    <Badge v-if="kindOf(entry) === 'Security'" variant="neutral" class="h-5 shrink-0 px-1.5 text-[11px]" :data-testid="`${column.prefix}changelog-security-${entry.id}`">Security</Badge>
                                     <Badge
                                         v-if="entry.technical"
-                                        variant="outline"
+                                        variant="neutral"
                                         class="h-5 shrink-0 px-1.5 text-[11px] text-muted-foreground"
                                         :data-testid="`changelog-technical-${entry.id}`"
                                     >
@@ -739,11 +739,11 @@ function runImport() {
                                     <NativeSelectOption v-for="kind in KINDS" :key="kind" :value="kind">{{ kind }}</NativeSelectOption>
                                 </NativeSelect>
                             </div>
-                            <Button type="button" size="sm" variant="outline" class="h-8" data-testid="changelog-bulk-major" @click="bulkSet('major', true)">Mark major</Button>
-                            <Button type="button" size="sm" variant="outline" class="h-8" data-testid="changelog-bulk-unmajor" @click="bulkSet('major', false)">Unmark major</Button>
-                            <Button type="button" size="sm" variant="outline" class="h-8" data-testid="changelog-bulk-technical" @click="bulkSet('technical', true)">Mark technical</Button>
-                            <Button type="button" size="sm" variant="outline" class="h-8" data-testid="changelog-bulk-untechnical" @click="bulkSet('technical', false)">Unmark technical</Button>
-                            <Button type="button" size="sm" variant="outline" class="h-8 text-destructive" data-testid="changelog-bulk-remove" @click="bulkRemove"><PhTrash aria-hidden="true" />Remove</Button>
+                            <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="changelog-bulk-major" @click="bulkSet('major', true)">Mark major</Button>
+                            <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="changelog-bulk-unmajor" @click="bulkSet('major', false)">Unmark major</Button>
+                            <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="changelog-bulk-technical" @click="bulkSet('technical', true)">Mark technical</Button>
+                            <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="changelog-bulk-untechnical" @click="bulkSet('technical', false)">Unmark technical</Button>
+                            <Button type="button" size="sm" variant="secondary" class="h-8 text-destructive" data-testid="changelog-bulk-remove" @click="bulkRemove"><PhTrash aria-hidden="true" />Remove</Button>
                         </div>
                         <p v-if="bulkNote" role="status" class="text-xs text-muted-foreground" data-testid="changelog-bulk-note">{{ bulkNote }}</p>
                     </div>
@@ -832,7 +832,7 @@ function runImport() {
 
                     <div class="flex items-center gap-1.5">
                         <Input v-model.number="addCount" type="number" min="1" :max="MAX_BATCH" class="h-8 w-16" aria-label="Rows to add" data-testid="changelog-add-count" />
-                        <Button type="button" size="sm" variant="outline" :disabled="addForm.rows.length >= MAX_BATCH" data-testid="changelog-add-rows" @click="appendRows">
+                        <Button type="button" size="sm" variant="secondary" :disabled="addForm.rows.length >= MAX_BATCH" data-testid="changelog-add-rows" @click="appendRows">
                             Add {{ addCount }} {{ addCount === 1 ? 'row' : 'rows' }}
                         </Button>
                     </div>
@@ -841,7 +841,7 @@ function runImport() {
 
                     <DialogFooter>
                         <Button type="button" variant="ghost" size="sm" :disabled="addForm.processing" @click="addOpen = false">Cancel</Button>
-                        <Button type="submit" size="sm" :disabled="addForm.processing" data-testid="changelog-add-save">
+                        <Button variant="primary" type="submit" size="sm" :disabled="addForm.processing" data-testid="changelog-add-save">
                             {{ sent.length === 1 ? 'Add 1 entry' : `Add ${sent.length} entries` }}
                         </Button>
                     </DialogFooter>
@@ -897,7 +897,7 @@ function runImport() {
                     <p v-if="editForm.errors.details" class="text-xs text-destructive">{{ editForm.errors.details }}</p>
                     <DialogFooter>
                         <Button type="button" variant="ghost" size="sm" :disabled="editForm.processing" @click="editing = null">Cancel</Button>
-                        <Button type="submit" size="sm" :disabled="editForm.processing" data-testid="changelog-edit-save">Save changes</Button>
+                        <Button variant="primary" type="submit" size="sm" :disabled="editForm.processing" data-testid="changelog-edit-save">Save changes</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -911,7 +911,7 @@ function runImport() {
                 </DialogHeader>
                 <DialogFooter>
                     <Button type="button" variant="ghost" size="sm" :disabled="deletingAll" @click="deleteAllOpen = false">Cancel</Button>
-                    <Button type="button" variant="destructive" size="sm" :disabled="deletingAll" data-testid="changelog-delete-all-confirm" @click="deleteAll">
+                    <Button type="button" variant="danger" size="sm" :disabled="deletingAll" data-testid="changelog-delete-all-confirm" @click="deleteAll">
                         Delete all
                     </Button>
                 </DialogFooter>

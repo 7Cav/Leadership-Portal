@@ -1258,7 +1258,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 </p>
                 <h1 class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-semibold tracking-tight sm:text-[22px]">
                     <span>Roll call, <WeekHeading :week="week.start" phrase /></span>
-                    <Badge v-if="cycleState" variant="outline" class="text-xs font-normal tracking-normal" data-testid="cycle-state">{{ cycleState }}</Badge>
+                    <Badge v-if="cycleState" variant="neutral" class="text-xs font-normal tracking-normal" data-testid="cycle-state">{{ cycleState }}</Badge>
                 </h1>
             </div>
             <div class="flex items-center gap-1 text-muted-foreground">
@@ -1303,7 +1303,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     </Link>
                 </Button>
                 <Button v-else variant="ghost" size="icon-sm" disabled aria-label="Next week"><PhCaretRight /></Button>
-                <Button v-if="sections.length > 1" variant="outline" size="sm" class="ml-1" @click="pickerOpen = true">
+                <Button v-if="sections.length > 1" variant="secondary" size="sm" class="ml-1" @click="pickerOpen = true">
                     {{ section.designation }}<PhCaretUpDown class="text-muted-foreground" />
                     <span class="sr-only">Switch section</span>
                 </Button>
@@ -1311,7 +1311,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             <!-- Next week has had no practice yet, so there is nothing to confirm. -->
             <div v-if="rows.length && !upcoming" class="flex flex-wrap items-center gap-2 sm:ml-auto" data-testid="confirm-cluster">
                 <Badge
-                    :variant="confirmation ? 'secondary' : 'outline'"
+                    :variant="confirmation ? 'neutral' : 'neutral'"
                     :class="cn('font-normal', confirmation && 'border-success/35 bg-success/8 text-success')"
                     data-testid="confirm-badge"
                 >
@@ -1323,7 +1323,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 <Button
                     v-if="!confirmation || !confirmedHeld"
                     size="sm"
-                    :variant="confirmation ? 'outline' : 'default'"
+                    :variant="confirmation ? 'secondary' : 'primary'"
                     :disabled="!editable || confirming || !practiceOver"
                     :title="readOnlyReason ?? notOverReason ?? confirmationLabel ?? undefined"
                     data-testid="confirm-practice"
@@ -1334,7 +1334,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 <Button
                     v-if="!confirmation || confirmedHeld"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     :disabled="!editable || confirming || !practiceOver"
                     :title="readOnlyReason ?? notOverReason ?? confirmationLabel ?? undefined"
                     data-testid="confirm-not-held"
@@ -1408,7 +1408,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             <p class="min-w-0 flex-1">
                 Your last changes are not saved. {{ autosave.error.value }} They stay on this screen until they save.
             </p>
-            <Button variant="outline" size="sm" @click="autosave.retry()">Retry</Button>
+            <Button variant="secondary" size="sm" @click="autosave.retry()">Retry</Button>
         </div>
 
         <div
@@ -1521,7 +1521,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <!-- Shown on every step and every width (#176): the step leads to the drawer that resolves them. -->
                             <Badge
                                 v-if="s.unlinked"
-                                variant="outline"
+                                variant="neutral"
                                 class="max-w-full truncate border-warning/40 bg-warning/8 px-1.5 text-[11px] font-normal text-warning tabular-nums sm:col-start-2"
                                 data-testid="unlinked-count"
                             >
@@ -1541,7 +1541,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             <template v-if="canWrite" #action>
                 <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     class="w-full sm:w-auto"
                     :disabled="Boolean(slotDisabled)"
                     :title="slotDisabled ?? undefined"
@@ -1583,7 +1583,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     training date or topic in the card above.
                 </p>
                 <div class="mt-2 flex">
-                    <Button class="ml-auto h-11 flex-1 sm:h-9 sm:flex-none" @click="go(2)">Next: post<PhCaretRight /></Button>
+                    <Button variant="primary" class="ml-auto h-11 flex-1 sm:h-9 sm:flex-none" @click="go(2)">Next: post<PhCaretRight /></Button>
                 </div>
             </Card>
         </template>
@@ -1685,7 +1685,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </div>
                     </div>
                     <div v-if="panel === 'signatures'" class="mt-5 flex items-center gap-2 py-3">
-                        <Button class="ml-auto h-11 flex-1 sm:h-9 sm:flex-none" @click="go(2)">Next: section practice<PhCaretRight /></Button>
+                        <Button variant="primary" class="ml-auto h-11 flex-1 sm:h-9 sm:flex-none" @click="go(2)">Next: section practice<PhCaretRight /></Button>
                     </div>
                 </template>
 
@@ -1749,7 +1749,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </p>
                         <p v-else class="min-w-[14rem] flex-1 text-muted-foreground">Nothing pre-filled: no practice marks were recorded last week.</p>
                         <AttendanceSourceLegend v-if="!capture && !telemetry" class="w-full sm:w-auto" />
-                        <Button v-if="editable && prefillable.length" variant="outline" size="sm" data-testid="use-last-week" @click="useLastWeek">
+                        <Button v-if="editable && prefillable.length" variant="secondary" size="sm" data-testid="use-last-week" @click="useLastWeek">
                             Use last week's marks ({{ prefillable.length }})
                         </Button>
                     </div>
@@ -1760,11 +1760,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <div v-if="editable && unmarked.length" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                         <span>Sets the {{ unmarked.length }} {{ unmarked.length === 1 ? 'trooper' : 'troopers' }} not marked yet. Marks you already set stay.</span>
                         <div class="flex flex-wrap gap-2 sm:ml-auto">
-                            <Button variant="outline" size="sm" data-testid="mark-all-present" @click="markAllPresent">
+                            <Button variant="secondary" size="sm" data-testid="mark-all-present" @click="markAllPresent">
                                 <PhChecks />Mark all attended
                             </Button>
                             <Button
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 data-testid="mark-rest-missed"
                                 :disabled="!editable || !unmarked.length"
@@ -1810,8 +1810,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     />
 
                     <div class="mt-5 flex items-center gap-2 py-3">
-                        <Button variant="outline" class="h-11 sm:h-9" @click="go(cycle ? 2 : 1)"><PhCaretLeft />Back</Button>
-                        <Button class="ml-auto h-11 flex-1 sm:h-9 sm:flex-none" @click="go(cycle ? 4 : 3)">
+                        <Button variant="secondary" class="h-11 sm:h-9" @click="go(cycle ? 2 : 1)"><PhCaretLeft />Back</Button>
+                        <Button variant="primary" class="ml-auto h-11 flex-1 sm:h-9 sm:flex-none" @click="go(cycle ? 4 : 3)">
                             {{ cycle ? 'Next: close for review' : 'Next: review and post' }}<PhCaretRight />
                         </Button>
                     </div>
@@ -1839,7 +1839,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <b class="font-semibold">{{ unlinkedLabel(unlinkedCount) }}</b> seen on the game server {{ unlinkedCount === 1 ? 'is' : 'are' }} not
                             accounted for. Link or dismiss them on the practice step.
                         </p>
-                        <Button variant="outline" size="sm" data-testid="unlinked-go" @click="go(2)">Go to section practice</Button>
+                        <Button variant="secondary" size="sm" data-testid="unlinked-go" @click="go(2)">Go to section practice</Button>
                     </div>
                     <div
                         v-if="posted"
@@ -1912,11 +1912,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         <ForumPost :post="post" :nickname-href="nicknameHref" />
 
                         <div class="mt-5 flex flex-wrap items-center gap-2 py-3">
-                            <Button variant="outline" class="hidden h-11 sm:inline-flex sm:h-9" @click="go(2)"><PhCaretLeft />Back</Button>
-                            <Button variant="outline" class="h-11 flex-1 sm:ml-auto sm:h-9 sm:flex-none" data-testid="copy-bbcode" :disabled="post.state !== 'ready'" @click="copyBbcode">
+                            <Button variant="secondary" class="hidden h-11 sm:inline-flex sm:h-9" @click="go(2)"><PhCaretLeft />Back</Button>
+                            <Button variant="secondary" class="h-11 flex-1 sm:ml-auto sm:h-9 sm:flex-none" data-testid="copy-bbcode" :disabled="post.state !== 'ready'" @click="copyBbcode">
                                 <PhCopy />{{ copied ? 'Copy again' : 'Copy BBCode' }}
                             </Button>
-                            <Button
+                            <Button variant="primary"
                                 class="h-11 flex-1 sm:h-9 sm:flex-none"
                                 data-testid="mark-posted"
                                 :disabled="Boolean(readOnlyReason) || posting"
@@ -1935,7 +1935,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                 Done with the week? Send the weekly report to Platoon Staff. Sending locks this roll call.
                             </p>
                             <Button
-                                variant="outline"
+                                variant="secondary"
                                 class="h-11 w-full sm:h-9 sm:w-auto"
                                 :disabled="Boolean(readOnlyReason) || sendingForReview"
                                 :title="readOnlyReason ?? undefined"
@@ -2005,11 +2005,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </p>
                     </div>
                     <div class="mt-5 flex flex-wrap items-center gap-2 py-3">
-                        <Button variant="outline" class="hidden h-11 sm:inline-flex sm:h-9" @click="go(1)"><PhCaretLeft />Back</Button>
-                        <Button variant="outline" class="h-11 flex-1 sm:ml-auto sm:h-9 sm:flex-none" data-testid="copy-bbcode" :disabled="post.state !== 'ready'" @click="copyBbcode">
+                        <Button variant="secondary" class="hidden h-11 sm:inline-flex sm:h-9" @click="go(1)"><PhCaretLeft />Back</Button>
+                        <Button variant="secondary" class="h-11 flex-1 sm:ml-auto sm:h-9 sm:flex-none" data-testid="copy-bbcode" :disabled="post.state !== 'ready'" @click="copyBbcode">
                             <PhCopy />{{ copied ? 'Copy again' : 'Copy BBCode' }}
                         </Button>
-                        <Button
+                        <Button variant="primary"
                             v-if="!posted"
                             class="h-11 flex-1 sm:h-9 sm:flex-none"
                             data-testid="mark-posted"
@@ -2019,7 +2019,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         >
                             <PhCheck />Mark as posted, continue
                         </Button>
-                        <Button v-else class="h-11 flex-1 sm:h-9 sm:flex-none" data-testid="post-next" @click="go(3)">Next: sign and mark<PhCaretRight /></Button>
+                        <Button variant="primary" v-else class="h-11 flex-1 sm:h-9 sm:flex-none" data-testid="post-next" @click="go(3)">Next: sign and mark<PhCaretRight /></Button>
                     </div>
                 </template>
                 </template>
@@ -2069,7 +2069,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Not attended</dt><dd :class="cn('font-medium tabular-nums', counts.missed && 'text-destructive')">{{ counts.missed }}</dd></div>
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Not marked</dt><dd :class="cn('font-medium tabular-nums', counts.unmarked && 'text-warning')">{{ counts.unmarked }}</dd></div>
                         </dl>
-                        <Button variant="outline" class="mt-3 w-full" data-testid="continue-to-close" @click="go(4)">Continue to close<PhCaretRight /></Button>
+                        <Button variant="secondary" class="mt-3 w-full" data-testid="continue-to-close" @click="go(4)">Continue to close<PhCaretRight /></Button>
                         <p class="mt-2 text-xs text-muted-foreground">You can keep editing until you close. A mark you set by hand always wins over the game server.</p>
                     </Card>
                     <Card v-else-if="panel === 'practice'" class="gap-0 p-4 text-[13px]">

@@ -181,8 +181,8 @@ function restoreWeek() {
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <Button type="submit" size="sm" :disabled="saving" data-testid="practice-slot-save">Save slot</Button>
-                    <Button v-if="slot" type="button" variant="outline" size="sm" :disabled="saving" data-testid="practice-slot-clear" @click="clearSlot">Remove slot</Button>
+                    <Button variant="primary" type="submit" size="sm" :disabled="saving" data-testid="practice-slot-save">Save slot</Button>
+                    <Button v-if="slot" type="button" variant="secondary" size="sm" :disabled="saving" data-testid="practice-slot-clear" @click="clearSlot">Remove slot</Button>
                 </div>
             </form>
 
@@ -201,8 +201,8 @@ function restoreWeek() {
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="outline" :disabled="saving" data-testid="practice-week-move" @click="moveWeek">Move this week</Button>
-                    <Button v-if="!thisWeek?.cancelled" type="button" size="sm" variant="outline" :disabled="saving" data-testid="practice-week-cancel" @click="cancelWeek">
+                    <Button type="button" size="sm" variant="secondary" :disabled="saving" data-testid="practice-week-move" @click="moveWeek">Move this week</Button>
+                    <Button v-if="!thisWeek?.cancelled" type="button" size="sm" variant="secondary" :disabled="saving" data-testid="practice-week-cancel" @click="cancelWeek">
                         Cancel this week
                     </Button>
                     <Button

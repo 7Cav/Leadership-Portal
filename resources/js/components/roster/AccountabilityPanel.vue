@@ -88,12 +88,12 @@ function save() {
                 <Label :for="`accountability-${unitId}-${choice.key}`" class="font-normal">{{ choice.label }}</Label>
             </div>
             <div class="mt-1 flex flex-wrap gap-2">
-                <Button type="submit" size="sm" :disabled="saving">Save</Button>
+                <Button variant="primary" type="submit" size="sm" :disabled="saving">Save</Button>
                 <Button
                     v-if="current.source === 'own'"
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     :disabled="saving"
                     data-testid="accountability-reset"
                     @click="send(null, 'Back to the default')"

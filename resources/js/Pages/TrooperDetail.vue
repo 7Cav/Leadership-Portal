@@ -60,8 +60,8 @@ const historyRows = computed(() => {
         })
         .reverse();
 });
-const RC_TONE = { ok: 'success', cn: 'warning', mr: 'info', ex: 'warning', bad: 'danger' };
-const SP_TONE = { ok: 'success', mk: 'success', ex: 'warning', bad: 'danger' };
+const RC_TONE = { ok: 'good', cn: 'warn', mr: 'info', ex: 'warn', bad: 'bad' };
+const SP_TONE = { ok: 'good', mk: 'good', ex: 'warn', bad: 'bad' };
 
 const status = computed(() => trooperStatusOf(props.trooper.status));
 // The makeup PM opens the forum's own "start conversation" form, pre-filled; the leader sends it there.
@@ -163,10 +163,10 @@ const staleNotice = computed(() => {
 
         <!-- Links the server already limited to this viewer's scope. Hiding one is cosmetic (AD-6): its route authorizes the request itself. -->
         <nav v-if="actions.length || makeupHref" aria-label="Leadership actions" class="flex flex-wrap items-center gap-2" data-testid="quick-actions">
-            <Button v-for="action in actions" :key="action.key" as-child variant="outline" size="sm">
+            <Button v-for="action in actions" :key="action.key" as-child variant="secondary" size="sm">
                 <Link :href="action.href" :data-testid="`action-${action.key}`">{{ action.label }}</Link>
             </Button>
-            <Button v-if="makeupHref" as-child variant="outline" size="sm">
+            <Button v-if="makeupHref" as-child variant="secondary" size="sm">
                 <a :href="makeupHref" target="_blank" rel="noopener noreferrer" data-testid="action-makeup-pm">
                     <PhEnvelopeSimple aria-hidden="true" />Send makeup PM<span class="sr-only"> (opens the forum in a new tab)</span>
                 </a>
@@ -218,7 +218,7 @@ const staleNotice = computed(() => {
                 <template v-if="courses.total" #count>
                     <!-- A progress count, not a warning: neutral, and named so a screen reader hears what it counts. -->
                     <Badge
-                        variant="secondary"
+                        variant="neutral"
                         class="rounded-full tabular-nums"
                         :aria-label="`${courses.qualified} of ${courses.total} qualified`"
                         data-testid="courses-count"
@@ -259,7 +259,7 @@ const staleNotice = computed(() => {
             <MilpacPanel title="Awards" class="w-full" data-testid="awards-panel">
                 <template v-if="awards.items.length" #count>
                     <Badge
-                        variant="secondary"
+                        variant="neutral"
                         class="rounded-full tabular-nums"
                         :aria-label="`${awards.items.length} ${awards.items.length === 1 ? 'award' : 'awards'}`"
                         data-testid="awards-count"
@@ -323,8 +323,8 @@ const staleNotice = computed(() => {
                                     <span v-if="row.current" class="block text-[11px] text-muted-foreground">This week</span>
                                 </td>
                                 <td class="px-2 py-2" data-testid="attendance-section">{{ row.section?.label ?? 'None' }}</td>
-                                <td class="px-2 py-2"><Badge :variant="RC_TONE[row.rc] ?? 'outline'">{{ RC_STATES[row.rc] }}</Badge></td>
-                                <td class="px-2 py-2 pr-4"><Badge :variant="SP_TONE[row.sp] ?? 'outline'">{{ SP_STATES[row.sp] }}</Badge></td>
+                                <td class="px-2 py-2"><Badge :variant="RC_TONE[row.rc] ?? 'neutral'">{{ RC_STATES[row.rc] }}</Badge></td>
+                                <td class="px-2 py-2 pr-4"><Badge :variant="SP_TONE[row.sp] ?? 'neutral'">{{ SP_STATES[row.sp] }}</Badge></td>
                             </tr>
                         </tbody>
                     </table>

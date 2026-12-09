@@ -428,8 +428,8 @@ function entryNote(id) {
                 </p>
                 <h1 id="page-title" class="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight sm:text-[22px]">
                     <WeekHeading :week="week.start" />
-                    <Badge v-if="report" variant="success" data-testid="status-badge"><PhLockSimple aria-hidden="true" />Sent</Badge>
-                    <Badge v-else-if="hq" variant="warning" data-testid="status-badge">Not sent</Badge>
+                    <Badge v-if="report" variant="good" data-testid="status-badge"><PhLockSimple aria-hidden="true" />Sent</Badge>
+                    <Badge v-else-if="hq" variant="warn" data-testid="status-badge">Not sent</Badge>
                 </h1>
             </div>
             <nav class="flex items-center gap-1" aria-label="Choose week">
@@ -495,7 +495,7 @@ function entryNote(id) {
                     </p>
                 </div>
                 <div v-if="canEdit" class="flex flex-none flex-col items-end gap-1">
-                    <Button variant="outline" size="sm" data-testid="staff-report-edit" @click="startEdit"><PhPencilSimpleLine aria-hidden="true" />Edit report</Button>
+                    <Button variant="secondary" size="sm" data-testid="staff-report-edit" @click="startEdit"><PhPencilSimpleLine aria-hidden="true" />Edit report</Button>
                     <span class="text-xs text-muted-foreground">Open until {{ stamp(editRequest?.editableUntil ?? week.due) }}</span>
                 </div>
             </div>
@@ -508,7 +508,7 @@ function entryNote(id) {
             <ul v-if="report.practices.length" class="divide-y divide-border" data-testid="staff-report-practices">
                 <li v-for="practice in report.practices" :key="practice.sectionId" class="flex items-center gap-2.5 px-4 py-2.5">
                     <span class="font-mono">{{ practice.section ?? 'A section since removed' }}</span>
-                    <Badge variant="outline" class="ml-auto font-normal">{{ practice.own ? 'Staff guest' : 'Guest' }}</Badge>
+                    <Badge variant="neutral" class="ml-auto font-normal">{{ practice.own ? 'Staff guest' : 'Guest' }}</Badge>
                 </li>
             </ul>
             <dl v-if="report.otherEvents || report.notes" class="grid gap-3 border-t border-border px-4 py-3">
@@ -535,7 +535,7 @@ function entryNote(id) {
                     </AlertDialogDescription>
                     <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                         <AlertDialogCancel class="mt-0" data-testid="notes-dialog-go" @click="goToNotes">Go to Notes</AlertDialogCancel>
-                        <Button type="button" :disabled="!canSubmit" data-testid="notes-dialog-send" @click="sendAnyway">Send anyway</Button>
+                        <Button variant="primary" type="button" :disabled="!canSubmit" data-testid="notes-dialog-send" @click="sendAnyway">Send anyway</Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -722,7 +722,7 @@ function entryNote(id) {
                                                         </span>
                                                         <span v-if="entryNote(section.id)" class="block text-xs text-muted-foreground" :data-testid="`entered-${section.id}`">{{ entryNote(section.id) }}</span>
                                                     </span>
-                                                    <Badge v-if="seenIds.has(section.id)" variant="outline" class="font-normal" :data-testid="`seen-${section.id}`">
+                                                    <Badge v-if="seenIds.has(section.id)" variant="neutral" class="font-normal" :data-testid="`seen-${section.id}`">
                                                         <PhBroadcast aria-hidden="true" />Seen on the game server
                                                     </Badge>
                                                 </label>
@@ -801,7 +801,7 @@ function entryNote(id) {
                         <PhCaretLeft aria-hidden="true" />Back
                     </Button>
                     <p v-if="stepMissing" class="ml-auto text-xs text-muted-foreground" data-testid="step-missing">{{ stepMissing }}</p>
-                    <Button v-if="stepIndex < steps.length - 1" type="button" size="sm" :class="stepMissing ? '' : 'ml-auto'" :disabled="!!stepMissing" data-testid="step-next" @click="next">
+                    <Button variant="primary" v-if="stepIndex < steps.length - 1" type="button" size="sm" :class="stepMissing ? '' : 'ml-auto'" :disabled="!!stepMissing" data-testid="step-next" @click="next">
                         Next<PhCaretRight aria-hidden="true" />
                     </Button>
                 </div>
@@ -853,7 +853,7 @@ function entryNote(id) {
                         <Textarea id="edit-reason" v-model="form.reason" rows="2" maxlength="1000" placeholder="For example: added the practice I forgot" data-testid="staff-report-reason" />
                         <p v-if="form.errors.reason" role="alert" class="text-xs text-destructive">{{ form.errors.reason }}</p>
                     </div>
-                    <Button type="submit" class="w-full" :disabled="!canSubmit" data-testid="staff-report-send">{{ editingReport ? 'Send again' : 'Send staff report' }}</Button>
+                    <Button variant="primary" type="submit" class="w-full" :disabled="!canSubmit" data-testid="staff-report-send">{{ editingReport ? 'Send again' : 'Send staff report' }}</Button>
                     <Button v-if="editingReport" type="button" variant="ghost" class="mt-2 w-full" :disabled="form.processing" data-testid="staff-report-cancel-edit" @click="editingReport = false">Cancel</Button>
                     <p v-if="dropped.length && form.attended !== null" class="mt-2 text-xs text-warning" data-testid="dropped-note">
                         Sending takes off the {{ dropped.length === 1 ? 'entry' : 'entries' }} you left out:

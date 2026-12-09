@@ -5,10 +5,10 @@ const parts = { Table, TableBody, TableCaption, TableCell, TableEmpty, TableFoot
 
 // Made-up troopers: a story never shows a real one.
 const rows = [
-    { name: 'Pvt. A. Trooper', billet: 'Rifleman', status: 'Present', variant: 'success' },
+    { name: 'Pvt. A. Trooper', billet: 'Rifleman', status: 'Present', variant: 'good' },
     { name: 'Cpl. B. Trooper', billet: 'Team Leader', status: 'Excused', variant: 'info' },
-    { name: 'PFC C. Trooper', billet: 'Automatic Rifleman', status: 'Absent', variant: 'danger' },
-    { name: 'Sgt. D. Trooper', billet: 'Squad Leader', status: 'On leave', variant: 'warning' },
+    { name: 'PFC C. Trooper', billet: 'Automatic Rifleman', status: 'Absent', variant: 'bad' },
+    { name: 'Sgt. D. Trooper', billet: 'Squad Leader', status: 'On leave', variant: 'warn' },
 ];
 
 export default {

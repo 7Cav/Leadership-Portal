@@ -947,12 +947,12 @@ function confirmDelete() {
                 </p>
             </div>
             <div v-if="isAdmin" class="flex items-center gap-2">
-                <Badge variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
+                <Badge variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
                 <!--
                   Admin-only (Story 2.9). Hidden for everyone else; the server refuses a non-Admin
                   import regardless (AD-6). This is convenience, not the boundary.
                 -->
-                <Button variant="outline" data-testid="import-from-cav" :disabled="importing" @click="runImport">
+                <Button variant="secondary" data-testid="import-from-cav" :disabled="importing" @click="runImport">
                     <PhCloudArrowDown aria-hidden="true" />
                     {{ importing ? 'Importing' : 'Import from Cav roster' }}
                 </Button>
@@ -1152,8 +1152,8 @@ function confirmDelete() {
                 <div v-if="selectedUnit" data-testid="detail-panel">
                     <h2 class="mb-3 flex items-center gap-2 text-[15px] font-semibold">
                         <span class="truncate">{{ selectedUnit.name }}</span>
-                        <Badge variant="outline" class="capitalize">{{ selectedUnit.type }}</Badge>
-                        <Badge v-if="selectedUnit.label" variant="outline" data-testid="detail-label">{{ selectedUnit.label }}</Badge>
+                        <Badge variant="neutral" class="capitalize">{{ selectedUnit.type }}</Badge>
+                        <Badge v-if="selectedUnit.label" variant="neutral" data-testid="detail-label">{{ selectedUnit.label }}</Badge>
                     </h2>
                     <p v-if="selectedUnit.game" data-testid="detail-game" class="-mt-1.5 mb-3 text-[13px] text-muted-foreground">
                         Game: {{ selectedUnit.game.name }}<template v-if="selectedUnit.game.retired"> (retired)</template
@@ -1233,14 +1233,14 @@ function confirmDelete() {
                             <Button
                                 v-if="selectedUnit.acting_lead"
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 data-testid="acting-remove"
                                 :disabled="actingBusy || !actingReason.trim()"
                                 @click="removeActing"
                                 >Remove acting lead</Button
                             >
-                            <Button
+                            <Button variant="primary"
                                 v-else
                                 type="button"
                                 size="sm"
@@ -1300,14 +1300,14 @@ function confirmDelete() {
                             <Button
                                 v-if="selectedUnit.oversight"
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 data-testid="oversight-clear"
                                 :disabled="oversightBusy || !oversightReason.trim()"
                                 @click="clearOversight"
                                 >Clear overseer</Button
                             >
-                            <Button
+                            <Button variant="primary"
                                 type="button"
                                 size="sm"
                                 data-testid="oversight-set"
@@ -1378,7 +1378,7 @@ function confirmDelete() {
                             <Button
                                 v-if="selectedUnit.parent_id !== null"
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 data-testid="delete-unit"
                                 class="text-destructive hover:text-destructive"
                                 @click="requestDelete(selectedUnit.id)"
@@ -1389,7 +1389,7 @@ function confirmDelete() {
                             <Button
                                 v-if="selectedUnit.parent_id !== null && (selectedUnit.deactivated_at || !selectedUnit.inactive)"
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 :data-testid="selectedUnit.deactivated_at ? 'reactivate-unit' : 'deactivate-unit'"
                                 @click="requestActivate(selectedUnit)"
                             >
@@ -1397,7 +1397,7 @@ function confirmDelete() {
                             </Button>
                             <div class="flex flex-1 items-center justify-end gap-2">
                                 <Button type="button" variant="ghost" data-testid="cancel-edit" @click="cancelEdit">Cancel</Button>
-                                <Button type="submit" data-testid="save-unit" :disabled="editForm.processing">Save unit</Button>
+                                <Button variant="primary" type="submit" data-testid="save-unit" :disabled="editForm.processing">Save unit</Button>
                             </div>
                         </div>
                     </form>
@@ -1421,7 +1421,7 @@ function confirmDelete() {
                         </div>
                     </dl>
                     <div v-if="undoMinutesLeft(selectedUnit) !== null" class="mt-3">
-                        <Button type="button" variant="outline" data-testid="undo-add" :disabled="undoProcessing" @click="undoAdd(selectedUnit)">
+                        <Button type="button" variant="secondary" data-testid="undo-add" :disabled="undoProcessing" @click="undoAdd(selectedUnit)">
                             Undo add, {{ undoMinutesLeft(selectedUnit) }} min left
                         </Button>
                     </div>
@@ -1440,7 +1440,7 @@ function confirmDelete() {
                             <p id="edit-label-hint" class="text-xs text-muted-foreground">Shown next to the unit's name, for example Jaegers.</p>
                             <p v-if="labelForm.errors.label" class="text-xs text-destructive" data-testid="edit-error-label">{{ labelForm.errors.label }}</p>
                         </div>
-                        <Button type="submit" variant="outline" data-testid="save-label" :disabled="labelForm.processing"class="mt-[22px]">Save nickname</Button>
+                        <Button type="submit" variant="secondary" data-testid="save-label" :disabled="labelForm.processing"class="mt-[22px]">Save nickname</Button>
                     </form>
 
                     <form
@@ -1459,7 +1459,7 @@ function confirmDelete() {
                             </NativeSelect>
                             <p v-if="gameForm.errors.game_id" class="text-xs text-destructive" data-testid="edit-error-game">{{ gameForm.errors.game_id }}</p>
                         </div>
-                        <Button type="submit" variant="outline" data-testid="save-game" :disabled="gameForm.processing">Save game</Button>
+                        <Button type="submit" variant="secondary" data-testid="save-game" :disabled="gameForm.processing">Save game</Button>
                     </form>
                     <!-- Under a unit with a game, the game is that unit's: shown locked. A game set here before stays until cleared. -->
                     <div v-else-if="selectedUnit.can_set_game" data-testid="game-locked" class="mb-4 grid gap-1.5">
@@ -1476,7 +1476,7 @@ function confirmDelete() {
                             <Button
                                 v-if="selectedUnit.game_id !== null"
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 data-testid="clear-game"
                                 :disabled="gameForm.processing"
                                 @click="clearGame"
@@ -1638,7 +1638,7 @@ function confirmDelete() {
                                 <p v-if="assignError" data-testid="assign-error" role="alert" class="text-xs text-destructive">{{ assignError }}</p>
                                 <div class="flex items-center justify-end gap-2">
                                     <Button type="button" variant="ghost" size="sm" data-testid="assign-cancel" @click="cancelAssign">Cancel</Button>
-                                    <Button type="submit" size="sm" data-testid="assign-submit" :disabled="assigning || assignSection === null || !assignReason.trim()">
+                                    <Button variant="primary" type="submit" size="sm" data-testid="assign-submit" :disabled="assigning || assignSection === null || !assignReason.trim()">
                                         {{ assigning ? 'Placing' : 'Place trooper' }}
                                     </Button>
                                 </div>
@@ -1653,7 +1653,7 @@ function confirmDelete() {
                 -->
                 <template v-if="canAdd">
                     <Separator class="my-4" />
-                    <Button type="button" variant="outline" data-testid="add-unit-open" class="w-full" @click="addOpen = true">
+                    <Button type="button" variant="secondary" data-testid="add-unit-open" class="w-full" @click="addOpen = true">
                         <PhPlus aria-hidden="true" />{{ addButtonLabel }}
                     </Button>
                 </template>
@@ -1779,7 +1779,7 @@ function confirmDelete() {
 
                 <DialogFooter class="flex-row justify-end gap-2">
                     <Button type="button" variant="ghost" data-testid="move-cancel" @click="moveOpen = false">Cancel</Button>
-                    <Button type="button" data-testid="move-confirm" :disabled="editForm.processing || !moveReady" @click="saveEdit">Move unit</Button>
+                    <Button variant="primary" type="button" data-testid="move-confirm" :disabled="editForm.processing || !moveReady" @click="saveEdit">Move unit</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -1827,7 +1827,7 @@ function confirmDelete() {
 
                     <DialogFooter class="flex-row justify-end gap-2">
                         <Button type="button" variant="ghost" data-testid="add-unit-cancel" @click="closeAdd">Cancel</Button>
-                        <Button type="submit" data-testid="add-unit-save" :disabled="form.processing || !addReady">Add unit</Button>
+                        <Button variant="primary" type="submit" data-testid="add-unit-save" :disabled="form.processing || !addReady">Add unit</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

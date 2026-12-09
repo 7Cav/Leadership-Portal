@@ -30,15 +30,15 @@ export function grantStatus(grant, now = Date.now()) {
 
     if (grant.past_end) {
         return grant.mode === 'renew'
-            ? { label: `Lapsed since ${date}, renew to restore`, tone: 'danger', soon: true }
-            : { label: 'Ended', tone: 'danger', soon: true };
+            ? { label: `Lapsed since ${date}, renew to restore`, tone: 'bad', soon: true }
+            : { label: 'Ended', tone: 'bad', soon: true };
     }
 
     const soon = new Date(grant.expires_at).getTime() - Number(now) <= SOON_DAYS * DAY_MS;
 
     return {
         label: grant.mode === 'renew' ? `Renew by ${date}` : `Ends ${date}`,
-        tone: soon ? 'warning' : 'outline',
+        tone: soon ? 'warn' : 'neutral',
         soon,
     };
 }

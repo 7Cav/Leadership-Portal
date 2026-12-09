@@ -71,18 +71,18 @@ const hints = computed(() => {
 
 // The roll call page's words (2026-10-30). Excused shares the warning tone with LOA.
 const RC = {
-    will_attend: ['Will attend', 'success'],
-    cannot_attend: ['Will not attend', 'outline'],
+    will_attend: ['Will attend', 'good'],
+    cannot_attend: ['Will not attend', 'neutral'],
     makeup_requested: ['Make-up requested', 'info'],
-    excused: ['Excused', 'warning'],
-    unsigned: ['Unsigned', 'warning'],
+    excused: ['Excused', 'warn'],
+    unsigned: ['Unsigned', 'warn'],
 };
 const SP = {
-    present: ['Attended', 'success'],
-    missed: ['Not attended', 'danger'],
-    excused: ['Excused', 'warning'],
+    present: ['Attended', 'good'],
+    missed: ['Not attended', 'bad'],
+    excused: ['Excused', 'warn'],
     makeup: ['Make-up complete', 'info'],
-    loa: ['LOA', 'warning'],
+    loa: ['LOA', 'warn'],
 };
 
 function noteFor(trooper) {
@@ -134,9 +134,9 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                 <p v-else class="mt-0.5 text-[13px] text-muted-foreground">Rolled up from sent reports only</p>
             </div>
             <div class="flex flex-none flex-col items-end gap-1.5">
-                <Badge v-if="sent" variant="success"><PhLockSimple aria-hidden="true" />Sent {{ timeOf(sentAt) }}</Badge>
-                <Badge v-else-if="notStarted" variant="outline">Not started</Badge>
-                <Badge v-else variant="warning"><PhPencilSimple aria-hidden="true" />Draft, live</Badge>
+                <Badge v-if="sent" variant="good"><PhLockSimple aria-hidden="true" />Sent {{ timeOf(sentAt) }}</Badge>
+                <Badge v-else-if="notStarted" variant="neutral">Not started</Badge>
+                <Badge v-else variant="warn"><PhPencilSimple aria-hidden="true" />Draft, live</Badge>
                 <Button variant="ghost" size="xs" data-testid="copy-summary" @click="copySummary"><PhCopy aria-hidden="true" />Copy summary</Button>
             </div>
         </div>
@@ -184,13 +184,13 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                             <TableRow v-for="t in troopers" :key="t.id">
                                 <TableCell class="font-medium">{{ t.name }}</TableCell>
                                 <TableCell>
-                                    <Badge v-if="onLeave(t)" variant="warning">LOA</Badge>
+                                    <Badge v-if="onLeave(t)" variant="warn">LOA</Badge>
                                     <Badge v-else :variant="RC[signatureOf(t)][1]">{{ RC[signatureOf(t)][0] }}</Badge>
                                 </TableCell>
                                 <TableCell>
-                                    <Badge v-if="onLeave(t)" variant="warning">LOA</Badge>
+                                    <Badge v-if="onLeave(t)" variant="warn">LOA</Badge>
                                     <Badge v-else-if="practiceOf(t)" :variant="SP[practiceOf(t)][1]">{{ SP[practiceOf(t)][0] }}</Badge>
-                                    <Badge v-else variant="warning">Not marked</Badge>
+                                    <Badge v-else variant="warn">Not marked</Badge>
                                 </TableCell>
                                 <TableCell class="min-w-[12rem] text-xs whitespace-normal text-muted-foreground">{{ noteFor(t) }}</TableCell>
                             </TableRow>
@@ -234,10 +234,10 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                             <TableRow v-for="c in children" :key="c.id" :class="{ 'text-muted-foreground': !['sent', 'included'].includes(c.status) }">
                                 <TableCell class="font-medium">{{ unitLabel(c) }}</TableCell>
                                 <TableCell>
-                                    <Badge v-if="c.status === 'sent'" variant="success">Sent</Badge>
-                                    <Badge v-else-if="c.status === 'included'" variant="success">In this report</Badge>
-                                    <Badge v-else-if="c.status === 'missing'" variant="outline">Not in at send</Badge>
-                                    <Badge v-else variant="outline">Not in</Badge>
+                                    <Badge v-if="c.status === 'sent'" variant="good">Sent</Badge>
+                                    <Badge v-else-if="c.status === 'included'" variant="good">In this report</Badge>
+                                    <Badge v-else-if="c.status === 'missing'" variant="neutral">Not in at send</Badge>
+                                    <Badge v-else variant="neutral">Not in</Badge>
                                 </TableCell>
                                 <TableCell v-for="k in sent ? [] : KPIS.slice(0, 4)" :key="k.key" class="text-right tabular-nums">
                                     {{ c.kpis ? formatKpi(c.kpis, k) : '—' }}

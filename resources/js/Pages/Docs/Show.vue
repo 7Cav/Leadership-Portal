@@ -82,7 +82,7 @@ const open = computed(() => {
                     <PhRepeat aria-hidden="true" />Once a week
                 </span>
                 <!-- On a narrow screen "On this page" is hidden, so "Open in portal" sits here instead. -->
-                <Button v-if="open" as-child size="sm" variant="outline" class="ml-auto xl:hidden">
+                <Button v-if="open" as-child size="sm" variant="secondary" class="ml-auto xl:hidden">
                     <Link :href="open.href"><PhArrowSquareOut />Open {{ open.label }}</Link>
                 </Button>
             </div>

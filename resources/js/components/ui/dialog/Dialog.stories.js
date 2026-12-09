@@ -17,7 +17,7 @@ const body = `
         </div>
         <DialogFooter>
             <DialogClose as-child><Button variant="ghost">Cancel</Button></DialogClose>
-            <Button>Move</Button>
+            <Button variant="primary">Move</Button>
         </DialogFooter>
     </DialogContent>`;
 
@@ -39,7 +39,7 @@ export const WithTrigger = {
         components: parts,
         template: `
             <Dialog>
-                <DialogTrigger as-child><Button variant="outline">Move trooper</Button></DialogTrigger>
+                <DialogTrigger as-child><Button variant="secondary">Move trooper</Button></DialogTrigger>
                 ${body}
             </Dialog>`,
     }),

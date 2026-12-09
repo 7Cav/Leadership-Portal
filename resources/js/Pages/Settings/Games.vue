@@ -131,7 +131,7 @@ const applyAccountLinks = (game) => act('post', `/settings/games/${game.id}/acco
                     The games troopers link an identity for, and which server feed reads each one's attendance.
                 </p>
             </div>
-            <Badge v-if="isAdmin" variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
+            <Badge v-if="isAdmin" variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
         </div>
 
         <div class="grid items-start gap-5 lg:grid-cols-[1.1fr_0.9fr]">
@@ -161,7 +161,7 @@ const applyAccountLinks = (game) => act('post', `/settings/games/${game.id}/acco
                                         class="rounded-sm border border-border px-1 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground"
                                         >{{ game.abbreviation }}</span
                                     >
-                                    <Badge v-if="game.retired" variant="outline" :data-testid="`retired-${game.slug}`">Retired</Badge>
+                                    <Badge v-if="game.retired" variant="neutral" :data-testid="`retired-${game.slug}`">Retired</Badge>
                                 </span>
                                 <span class="block text-xs font-normal text-muted-foreground" :data-testid="`event-tags-${game.slug}`">
                                     {{ game.eventTags?.length ? `Calendar tags: ${game.eventTags.join(', ')}` : 'No calendar tags' }}
@@ -177,7 +177,7 @@ const applyAccountLinks = (game) => act('post', `/settings/games/${game.id}/acco
                                 </span>
                                 <span v-if="isAdmin && !game.retired && game.pendingAccountLinks > 0" class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                     <Button
-                                        variant="outline"
+                                        variant="secondary"
                                         size="xs"
                                         class="h-auto py-1 text-left whitespace-normal"
                                         :data-testid="`apply-account-links-${game.slug}`"
@@ -265,7 +265,7 @@ const applyAccountLinks = (game) => act('post', `/settings/games/${game.id}/acco
                             <Button
                                 v-if="form.id_kinds.length > 1"
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 :data-testid="`remove-kind-${index}`"
                                 :aria-label="`Remove ${kind || `kind ${index + 1}`}`"
@@ -275,7 +275,7 @@ const applyAccountLinks = (game) => act('post', `/settings/games/${game.id}/acco
                             </Button>
                         </div>
                         <div>
-                            <Button type="button" variant="outline" size="sm" data-testid="add-kind" @click="addKind">Add a kind</Button>
+                            <Button type="button" variant="secondary" size="sm" data-testid="add-kind" @click="addKind">Add a kind</Button>
                         </div>
                         <p class="text-xs text-muted-foreground">A game with one kind asks only for its ID; with several, leaders pick the kind first. The first is the default.</p>
                         <p v-if="kindError" class="text-xs text-destructive" data-testid="error-id_kinds">{{ kindError }}</p>
@@ -327,8 +327,8 @@ const applyAccountLinks = (game) => act('post', `/settings/games/${game.id}/acco
                     </fieldset>
 
                     <div class="flex gap-2">
-                        <Button type="submit" data-testid="submit-game" :disabled="form.processing">{{ editing ? 'Save changes' : 'Add game' }}</Button>
-                        <Button v-if="editing" type="button" variant="outline" data-testid="cancel-edit" @click="cancelEdit">Cancel</Button>
+                        <Button variant="primary" type="submit" data-testid="submit-game" :disabled="form.processing">{{ editing ? 'Save changes' : 'Add game' }}</Button>
+                        <Button v-if="editing" type="button" variant="secondary" data-testid="cancel-edit" @click="cancelEdit">Cancel</Button>
                     </div>
                 </form>
             </Card>

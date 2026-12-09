@@ -105,7 +105,7 @@ function backToMine() {
                 <div v-else-if="status === 'error'" role="alert" class="flex flex-col items-center gap-3 px-6 py-10 text-center" data-testid="view-as-error">
                     <PhWarningCircle class="size-6 text-destructive" aria-hidden="true" />
                     <p class="max-w-[42ch] text-[13px] text-muted-foreground">The list of units and people did not load. Check your connection, then try again.</p>
-                    <Button variant="outline" size="sm" @click="load">Try again</Button>
+                    <Button variant="secondary" size="sm" @click="load">Try again</Button>
                 </div>
 
                 <div v-else-if="nothingToOffer && !viewAs" class="flex flex-col items-center gap-1.5 px-6 py-10 text-center" data-testid="view-as-empty">
@@ -141,9 +141,9 @@ function backToMine() {
                         >
                             <PhUser class="size-4" aria-hidden="true" />
                             <span class="min-w-0 truncate">{{ person.label }}</span>
-                            <Badge v-if="person.admin" variant="outline" class="shrink-0 text-[11px]">Admin</Badge>
+                            <Badge v-if="person.admin" variant="neutral" class="shrink-0 text-[11px]">Admin</Badge>
                             <!-- On the roster but never signed in: previewed from their billet. -->
-                            <Badge v-if="person.account === false" variant="outline" class="shrink-0 text-[11px] text-muted-foreground">No account yet</Badge>
+                            <Badge v-if="person.account === false" variant="neutral" class="shrink-0 text-[11px] text-muted-foreground">No account yet</Badge>
                             <span v-if="person.designation" class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ person.designation }}</span>
                             <PhCheck
                                 v-if="isCurrent(person.kind ?? 'user', person.id)"

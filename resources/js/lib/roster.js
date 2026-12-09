@@ -474,12 +474,12 @@ export function aggregateWeek(members, index, weekStart, current) {
 // How a trooper's roster status reads everywhere a person is shown (the order of battle, the milpac): one label
 // and one badge variant per status. Leaving the unit is not an error, so a departed trooper is outlined, not red.
 export const TROOPER_STATUS = {
-    combat: { label: 'Active', variant: 'success' },
+    combat: { label: 'Active', variant: 'good' },
     reserve: { label: 'Reserve', variant: 'info' },
-    eloa: { label: 'ELOA', variant: 'warning' },
-    inactive: { label: 'Departed', variant: 'outline' },
+    eloa: { label: 'ELOA', variant: 'warn' },
+    inactive: { label: 'Departed', variant: 'neutral' },
 };
 
 export function trooperStatusOf(status) {
-    return TROOPER_STATUS[status] ?? { label: status, variant: 'outline' };
+    return TROOPER_STATUS[status] ?? { label: status, variant: 'neutral' };
 }

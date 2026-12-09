@@ -36,14 +36,14 @@ defineProps({
                     <StaffReportDiscrepancy :discrepancy="row.discrepancy" />
                     <StaffReportPresence :presence="row.presence" :self-reported="!!selfReported" />
                     <StaffReportPresence :presence="row.publicServer" :name="row.name" :self-reported="!!selfReported" testid="staff-report-public-server" />
-                    <Badge v-if="!row.sent" variant="warning" data-testid="staff-report-state">Not sent</Badge>
-                    <Badge v-else-if="row.attended && (NAMED_TYPES[row.practiceType] || row.practiceType === 'office_hour')" variant="success" data-testid="staff-report-state">
+                    <Badge v-if="!row.sent" variant="warn" data-testid="staff-report-state">Not sent</Badge>
+                    <Badge v-else-if="row.attended && (NAMED_TYPES[row.practiceType] || row.practiceType === 'office_hour')" variant="good" data-testid="staff-report-state">
                         {{ attendedText({ attended: true, practiceType: row.practiceType, ftx: row.ftx, officeHour: row.officeHour, practices: [] }) }}
                     </Badge>
-                    <Badge v-else-if="row.attended" variant="success" data-testid="staff-report-state">
+                    <Badge v-else-if="row.attended" variant="good" data-testid="staff-report-state">
                         Attended {{ row.practices }} {{ row.practices === 1 ? 'practice' : 'practices' }}
                     </Badge>
-                    <Badge v-else variant="danger" data-testid="staff-report-state">Did not attend</Badge>
+                    <Badge v-else variant="bad" data-testid="staff-report-state">Did not attend</Badge>
                 </span>
                 <p v-if="row.presenceType" class="w-full text-xs text-muted-foreground" data-testid="staff-report-presence-answer">Presence: {{ presenceAnswer(row) }}</p>
                 <p v-if="row.officeHour?.note" class="w-full text-xs text-muted-foreground" data-testid="staff-report-office-hour">Office hour: {{ row.officeHour.note }}</p>

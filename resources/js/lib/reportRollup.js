@@ -8,10 +8,10 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // The pill vocabulary. Holding uses info so it reads as "waiting on the chain", not late.
 export const STATUS = {
-    sent: { label: 'Sent', variant: 'success' },
-    draft: { label: 'Draft', variant: 'warning' },
+    sent: { label: 'Sent', variant: 'good' },
+    draft: { label: 'Draft', variant: 'warn' },
     holding: { label: 'Holding', variant: 'info' },
-    not_started: { label: 'Not started', variant: 'outline' },
+    not_started: { label: 'Not started', variant: 'neutral' },
 };
 
 export const TYPE_LABEL = {

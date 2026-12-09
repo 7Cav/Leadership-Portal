@@ -121,7 +121,7 @@ const hasDemoData = computed(() => props.existing.practices + props.existing.att
                     screen has history to show. Everything generated is tagged as demo data and can be purged in one step.
                 </p>
             </div>
-            <Badge variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin only</Badge>
+            <Badge variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin only</Badge>
         </div>
 
         <EmptyState v-if="!units.length" :icon="PhTreeStructure" title="No units to generate for" class="rounded-lg border border-border bg-card py-12" data-testid="no-units">
@@ -203,7 +203,7 @@ const hasDemoData = computed(() => props.existing.practices + props.existing.att
                         <Tooltip :disabled="!readOnlyHint">
                             <TooltipTrigger as-child>
                                 <span tabindex="-1">
-                                    <Button data-testid="generate" :disabled="!canAct || !weeksValid" @click="confirming = 'generate'">
+                                    <Button variant="primary" data-testid="generate" :disabled="!canAct || !weeksValid" @click="confirming = 'generate'">
                                         <PhSparkle aria-hidden="true" />Generate
                                     </Button>
                                 </span>
@@ -214,7 +214,7 @@ const hasDemoData = computed(() => props.existing.practices + props.existing.att
                             <TooltipTrigger as-child>
                                 <span tabindex="-1">
                                     <Button
-                                        variant="outline"
+                                        variant="secondary"
                                         data-testid="purge"
                                         class="text-destructive hover:text-destructive"
                                         :disabled="!canAct"
@@ -255,7 +255,7 @@ const hasDemoData = computed(() => props.existing.practices + props.existing.att
                     <h2 class="text-[15px] font-semibold">{{ result.action === 'purged' ? 'Last purge' : 'Last generation' }}</h2>
                     <p class="text-[13px]">{{ result.summary }}</p>
                     <div v-if="result.generated_weeks?.length" class="flex flex-wrap gap-1">
-                        <Badge v-for="week in result.generated_weeks" :key="week" variant="outline" class="font-mono text-[11px] tabular-nums">{{ week }}</Badge>
+                        <Badge v-for="week in result.generated_weeks" :key="week" variant="neutral" class="font-mono text-[11px] tabular-nums">{{ week }}</Badge>
                     </div>
                     <p v-if="result.skipped_weeks?.length" class="flex items-start gap-1.5 text-xs text-warning" data-testid="skipped">
                         <PhWarning class="mt-px shrink-0" aria-hidden="true" />
@@ -292,10 +292,10 @@ const hasDemoData = computed(() => props.existing.practices + props.existing.att
             </DialogHeader>
             <DialogFooter>
                 <DialogClose as-child>
-                    <Button variant="outline" :disabled="form.processing">Cancel</Button>
+                    <Button variant="secondary" :disabled="form.processing">Cancel</Button>
                 </DialogClose>
                 <Button
-                    :variant="confirming === 'purge' ? 'destructive' : 'default'"
+                    :variant="confirming === 'purge' ? 'danger' : 'primary'"
                     :disabled="form.processing"
                     data-testid="confirm"
                     @click="submit"

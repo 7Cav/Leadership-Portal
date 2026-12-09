@@ -62,7 +62,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 <section v-for="group in groups" :key="group.id" :aria-labelledby="`shortcuts-${group.id}`" :data-testid="`shortcuts-group-${group.id}`">
                     <h3 :id="`shortcuts-${group.id}`" class="mb-1.5 flex items-center gap-2 text-[13px] font-semibold">
                         {{ group.title }}
-                        <Badge v-if="group.current" variant="outline" class="font-normal">This page</Badge>
+                        <Badge v-if="group.current" variant="neutral" class="font-normal">This page</Badge>
                     </h3>
                     <ul class="divide-y divide-border">
                         <li v-for="shortcut in group.shortcuts" :key="shortcut.id" class="flex items-start justify-between gap-4 py-1.5 text-[13px]" :data-testid="`shortcut-${shortcut.id}`">

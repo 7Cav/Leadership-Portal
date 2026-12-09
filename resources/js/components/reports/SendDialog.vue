@@ -178,7 +178,7 @@ const blank = computed(() => !reason.value.trim());
 
             <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2 border-t border-border px-5 py-4">
                 <AlertDialogCancel :disabled="processing" class="mt-0">Keep editing</AlertDialogCancel>
-                <Button :disabled="blank || processing || unanswered > 0" data-testid="send-confirm" @click="confirm">
+                <Button variant="primary" :disabled="blank || processing || unanswered > 0" data-testid="send-confirm" @click="confirm">
                     <PhCircleNotch v-if="processing" class="animate-spin" aria-hidden="true" />
                     <PhPaperPlaneTilt v-else aria-hidden="true" />
                     {{ processing ? 'Freezing' : anyway ? 'Send anyway' : 'Freeze and send' }}

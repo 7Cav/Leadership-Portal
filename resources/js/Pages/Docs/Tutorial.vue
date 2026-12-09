@@ -103,7 +103,7 @@ function advance() {
                     <p class="text-sm font-semibold">Try it</p>
                     <p class="text-[13px] text-muted-foreground">Open the page and look for what this step describes. Come back here with your browser's back button.</p>
                 </div>
-                <Button as-child variant="outline">
+                <Button as-child variant="secondary">
                     <Link :href="tryIt.href" data-testid="tutorial-try"><PhArrowSquareOut />{{ tryIt.label }}</Link>
                 </Button>
             </section>
@@ -127,7 +127,7 @@ function advance() {
                 <Button v-if="previous" as-child variant="ghost">
                     <Link :href="previous.url" rel="prev" data-testid="tutorial-back"><PhArrowLeft />Back</Link>
                 </Button>
-                <Button class="ml-auto" data-testid="tutorial-next" @click="advance">
+                <Button variant="primary" class="ml-auto" data-testid="tutorial-next" @click="advance">
                     <template v-if="next">Next step<PhArrowRight /></template>
                     <template v-else><PhCheck weight="bold" />Finish the tutorial</template>
                 </Button>

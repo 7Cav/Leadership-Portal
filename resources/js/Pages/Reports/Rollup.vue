@@ -315,7 +315,7 @@ function pct(ratio) {
 
                     <EmptyState v-if="!rows.length" :icon="PhChecks" title="Every report in this chain is sent" class="py-12">
                         Nothing is waiting this week.
-                        <Button variant="outline" size="sm" class="mt-3" @click="filter = 'all'">Show all reports</Button>
+                        <Button variant="secondary" size="sm" class="mt-3" @click="filter = 'all'">Show all reports</Button>
                     </EmptyState>
 
                     <div v-else ref="treeEl" role="treegrid" :aria-label="`Report roll-up for ${scopeName ?? 'your scope'}`" aria-readonly="true">

@@ -2,19 +2,67 @@
 import type { PrimitiveProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
 import type { ButtonVariants } from "."
+import { PhCircleNotch } from "@phosphor-icons/vue"
 import { Primitive } from "reka-ui"
+import { computed } from "vue"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "."
 
+// Portal additions (Story 10.2, from FButton): `loading` shows a spinner and blocks the press; `block` fills the row;
+// `href` renders a link with the same look, which `disabled` makes unfollowable (aria-disabled, out of the tab order,
+// click and Enter cancelled), since an <a> has no disabled state of its own.
 interface Props extends PrimitiveProps {
   variant?: ButtonVariants["variant"]
   size?: ButtonVariants["size"]
   class?: HTMLAttributes["class"]
+  href?: string
+  loading?: boolean
+  disabled?: boolean
+  block?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   as: "button",
+  variant: "secondary",
+  size: "md",
+  href: undefined,
+  loading: false,
+  disabled: false,
+  block: false,
 })
+
+const isLink = computed(() => props.href !== undefined)
+const inert = computed(() => props.disabled || props.loading)
+
+const attrs = computed(() => {
+  if (isLink.value) {
+    return {
+      "href": props.href,
+      "aria-disabled": inert.value || undefined,
+      "tabindex": inert.value ? -1 : undefined,
+      // Bound only on a link: on a plain button a capture listener kept the caller's @click from running inside the
+      // trooper search (TrooperSearch.spec), and a <button> has its own disabled state anyway.
+      "onClickCapture": stopInert,
+      "onKeydownCapture": stopInertEnter,
+    }
+  }
+
+  // No default `type`: the portal's forms rely on a plain <Button> submitting them, as a <button> does.
+  return { disabled: inert.value || undefined }
+})
+
+function stopInert(event: Event) {
+  if (isLink.value && inert.value) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+}
+
+function stopInertEnter(event: KeyboardEvent) {
+  if (event.key === "Enter") {
+    stopInert(event)
+  }
+}
 </script>
 
 <template>
@@ -22,10 +70,13 @@ const props = withDefaults(defineProps<Props>(), {
     data-slot="button"
     :data-variant="variant"
     :data-size="size"
-    :as="as"
-    :as-child="asChild"
-    :class="cn(buttonVariants({ variant, size }), props.class)"
+    :as="isLink ? 'a' : as"
+    :as-child="isLink ? false : asChild"
+    v-bind="attrs"
+    :aria-busy="loading || undefined"
+    :class="cn(buttonVariants({ variant, size }), block && 'w-full', props.class)"
   >
+    <PhCircleNotch v-if="loading" data-slot="button-spinner" class="animate-spin" aria-hidden="true" />
     <slot />
   </Primitive>
 </template>

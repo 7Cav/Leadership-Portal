@@ -22,8 +22,8 @@ function no() {
     <div class="mt-7 flex flex-wrap items-center gap-2.5 text-[13px] text-muted-foreground" data-testid="guide-feedback">
         <template v-if="answer === null">
             <span>Did this answer your question?</span>
-            <Button variant="outline" @click="answer = 'yes'"><PhThumbsUp />Yes</Button>
-            <Button variant="outline" @click="no"><PhThumbsDown />No</Button>
+            <Button variant="secondary" @click="answer = 'yes'"><PhThumbsUp />Yes</Button>
+            <Button variant="secondary" @click="no"><PhThumbsDown />No</Button>
         </template>
         <p v-else-if="answer === 'yes'" role="status">Thanks.</p>
         <p v-else role="status">

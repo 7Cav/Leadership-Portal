@@ -14,14 +14,14 @@ export const Full = {
                 <CardHeader>
                     <CardTitle>Weekly report</CardTitle>
                     <CardDescription>Week ending Saturday · 1st Squad</CardDescription>
-                    <CardAction><Button variant="outline" size="sm">Edit</Button></CardAction>
+                    <CardAction><Button variant="secondary" size="sm">Edit</Button></CardAction>
                 </CardHeader>
                 <CardContent class="text-[13px]">
                     Attendance 92% · 2 on leave · 1 transfer pending.
                 </CardContent>
                 <CardFooter class="justify-end gap-2">
                     <Button variant="ghost">Preview</Button>
-                    <Button>Send</Button>
+                    <Button variant="primary">Send</Button>
                 </CardFooter>
             </Card>`,
     }),

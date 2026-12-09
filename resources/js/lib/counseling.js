@@ -10,10 +10,10 @@ export const COUNSELING_TYPES = {
 
 // Where each record's copy on the 7Cav Google Drive stands.
 export const DRIVE_STATUS = {
-    pending: { label: 'Drive copy pending', tone: 'outline' },
-    uploaded: { label: 'Copied to Drive', tone: 'success' },
-    failed: { label: 'Drive copy failed', tone: 'danger' },
-    skipped: { label: 'Portal only', tone: 'secondary' },
+    pending: { label: 'Drive copy pending', tone: 'neutral' },
+    uploaded: { label: 'Copied to Drive', tone: 'good' },
+    failed: { label: 'Drive copy failed', tone: 'bad' },
+    skipped: { label: 'Portal only', tone: 'neutral' },
 };
 
 // The server's own limit (CounselingRules::DOCUMENT_MAX_BYTES). Checked here only to say so before a slow upload.

@@ -109,15 +109,15 @@ describe('TrooperDetail', () => {
             expect(page({ trooper: trooper({ status: 'inactive', departed: true }) }).get('[data-testid="status"]').text()).toBe('Departed');
         });
 
-        it('shows a departed trooper as an outlined badge with a sign-out icon, not an error', () => {
+        it('shows a departed trooper as a neutral badge with a sign-out icon, not an error', () => {
             const statusBadge = (wrapper) => wrapper.findAllComponents(Badge).find((badge) => badge.attributes('data-testid') === 'status');
             const departed = statusBadge(page({ trooper: trooper({ status: 'inactive', departed: true }) }));
             const serving = statusBadge(page());
 
-            expect(departed.props('variant')).toBe('outline');
+            expect(departed.props('variant')).toBe('neutral');
             expect(departed.find('svg').exists()).toBe(true);
             // The icon marks departure, so a serving trooper's badge has none.
-            expect(serving.props('variant')).toBe('success');
+            expect(serving.props('variant')).toBe('good');
             expect(serving.find('svg').exists()).toBe(false);
         });
 

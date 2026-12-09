@@ -42,7 +42,7 @@ function pick(days) {
                 :key="days"
                 type="button"
                 size="sm"
-                :variant="endsOn === endsOnIn(days) ? 'secondary' : 'outline'"
+                :variant="endsOn === endsOnIn(days) ? 'secondary' : 'secondary'"
                 :data-testid="`${props.idPrefix}-preset-${days}`"
                 @click="pick(days)"
             >

@@ -71,10 +71,10 @@ function remove(id) {
                         <td class="px-3 py-1.5 text-right">
                             <div v-if="confirming === row.id" class="flex flex-wrap justify-end gap-2">
                                 <Input v-model="reason" class="h-8 w-48" placeholder="Reason (optional)" aria-label="Reason (optional)" :data-testid="`kept-reason-${row.id}`" />
-                                <Button size="sm" variant="destructive" :disabled="deleting" :data-testid="`kept-confirm-${row.id}`" @click="remove(row.id)">Delete</Button>
-                                <Button size="sm" variant="outline" :disabled="deleting" @click="confirming = null">Cancel</Button>
+                                <Button size="sm" variant="danger" :disabled="deleting" :data-testid="`kept-confirm-${row.id}`" @click="remove(row.id)">Delete</Button>
+                                <Button size="sm" variant="secondary" :disabled="deleting" @click="confirming = null">Cancel</Button>
                             </div>
-                            <Button v-else size="sm" variant="outline" :data-testid="`kept-delete-${row.id}`" @click="ask(row.id)">Delete</Button>
+                            <Button v-else size="sm" variant="secondary" :data-testid="`kept-delete-${row.id}`" @click="ask(row.id)">Delete</Button>
                         </td>
                     </tr>
                 </tbody>

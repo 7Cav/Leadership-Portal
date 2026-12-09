@@ -171,7 +171,7 @@ function closeOnMobile() {
                                         <!-- Something on that screen waits for an Admin (the Admin billets to confirm). -->
                                         <Badge
                                             v-if="item.count && page.props[item.count] > 0"
-                                            variant="warning"
+                                            variant="warn"
                                             class="ml-auto group-data-[collapsible=icon]:hidden"
                                             :data-testid="`nav-count-${item.label}`"
                                         >
@@ -196,7 +196,7 @@ function closeOnMobile() {
                                         >
                                             <component :is="item.icon" />
                                             <span class="flex-1">{{ item.label }}</span>
-                                            <Badge variant="outline" class="group-data-[collapsible=icon]:hidden">Soon</Badge>
+                                            <Badge variant="neutral" class="group-data-[collapsible=icon]:hidden">Soon</Badge>
                                         </SidebarMenuButton>
                                     </TooltipTrigger>
                                     <TooltipContent side="right">{{ item.label }}: coming soon</TooltipContent>

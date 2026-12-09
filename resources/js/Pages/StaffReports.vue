@@ -47,9 +47,9 @@ const owedTitle = computed(() =>
 );
 
 const STATUS = {
-    sent: { label: 'Sent', variant: 'success' },
-    notSent: { label: 'Not sent', variant: 'warning' },
-    notDue: { label: 'Not due yet', variant: 'outline' },
+    sent: { label: 'Sent', variant: 'good' },
+    notSent: { label: 'Not sent', variant: 'warn' },
+    notDue: { label: 'Not due yet', variant: 'neutral' },
 };
 
 const FILTERS = [
@@ -121,10 +121,10 @@ function openRow(event, row) {
                     <template v-else>Not sent yet</template>
                 </p>
             </div>
-            <Button v-if="own.status !== 'sent'" size="sm" class="ml-auto" as-child>
+            <Button variant="primary" v-if="own.status !== 'sent'" size="sm" class="ml-auto" as-child>
                 <Link :href="own.href" data-testid="own-staff-report-send">Send your staff report</Link>
             </Button>
-            <Button v-else variant="outline" size="sm" class="ml-auto" as-child>
+            <Button v-else variant="secondary" size="sm" class="ml-auto" as-child>
                 <Link :href="own.href" data-testid="own-staff-report-open">Open your staff report</Link>
             </Button>
         </Card>
@@ -194,7 +194,7 @@ function openRow(event, row) {
                                 <Badge :variant="STATUS[row.status].variant" data-testid="row-status">{{ STATUS[row.status].label }}</Badge>
                                 <Badge
                                     v-if="row.owesPrevious"
-                                    variant="warning"
+                                    variant="warn"
                                     class="font-normal"
                                     :title="`The report for ${weekLabel(week.previous)} is not sent.`"
                                     data-testid="row-owes-previous"
@@ -222,8 +222,8 @@ function openRow(event, row) {
                             </p>
                         </td>
                         <td class="col-span-2 sm:px-4 sm:py-2">
-                            <Badge v-if="row.metRule === true" variant="success" class="font-normal" data-testid="row-rule">1 SP met</Badge>
-                            <Badge v-else-if="row.metRule === false" variant="danger" class="font-normal" data-testid="row-rule">Missed</Badge>
+                            <Badge v-if="row.metRule === true" variant="good" class="font-normal" data-testid="row-rule">1 SP met</Badge>
+                            <Badge v-else-if="row.metRule === false" variant="bad" class="font-normal" data-testid="row-rule">Missed</Badge>
                         </td>
                     </tr>
                 </tbody>

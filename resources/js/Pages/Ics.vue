@@ -322,7 +322,7 @@ function setFrom(trooper, event) {
                         v-if="canPick && sectionTemplates"
                         as-child
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                     >
                         <Link
                             :href="sectionTemplates"
@@ -345,7 +345,7 @@ function setFrom(trooper, event) {
                             <p class="text-sm font-medium">
                                 {{ message.label }}
                             </p>
-                            <Badge variant="outline" class="tabular-nums">{{
+                            <Badge variant="neutral" class="tabular-nums">{{
                                 message.count === 1
                                     ? "1 trooper"
                                     : `${message.count} troopers`
@@ -556,7 +556,7 @@ function setFrom(trooper, event) {
                         </div>
                         <Badge
                             v-if="trooper.sent"
-                            variant="success"
+                            variant="good"
                             data-testid="ics-sent"
                         >
                             <PhCheck aria-hidden="true" />Sent
@@ -568,7 +568,7 @@ function setFrom(trooper, event) {
                         <Badge
                             v-else-if="trooper.started"
                             :variant="
-                                trooper.started.byYou ? 'outline' : 'warning'
+                                trooper.started.byYou ? 'neutral' : 'warn'
                             "
                             :title="`Shown for ${startedMinutes} minutes, or until it is marked sent.`"
                             data-testid="ics-started"
@@ -576,14 +576,14 @@ function setFrom(trooper, event) {
                         >
                         <Badge
                             v-else
-                            :variant="trooper.isNew ? 'warning' : 'outline'"
+                            :variant="trooper.isNew ? 'warn' : 'neutral'"
                             data-testid="ics-not-sent"
                             >Not sent</Badge
                         >
                         <div class="flex flex-wrap gap-1.5">
                             <Button
                                 size="sm"
-                                variant="outline"
+                                variant="secondary"
                                 data-testid="ics-copy"
                                 @click="copyMessage(trooper)"
                                 ><PhCopy aria-hidden="true" />Copy
@@ -593,7 +593,7 @@ function setFrom(trooper, event) {
                                 v-if="pmUrl(trooper)"
                                 as-child
                                 size="sm"
-                                variant="outline"
+                                variant="secondary"
                             >
                                 <a
                                     :href="pmUrl(trooper)"
@@ -615,7 +615,7 @@ function setFrom(trooper, event) {
                             >
                                 <Button
                                     size="sm"
-                                    variant="outline"
+                                    variant="secondary"
                                     disabled
                                     aria-describedby="ics-bot-later"
                                     ><PhRobot aria-hidden="true" />Send via
@@ -623,7 +623,7 @@ function setFrom(trooper, event) {
                                 >
                             </span>
                             <template v-if="canMark">
-                                <Button
+                                <Button variant="primary"
                                     v-if="!trooper.sent"
                                     size="sm"
                                     :disabled="busy === trooper.id"

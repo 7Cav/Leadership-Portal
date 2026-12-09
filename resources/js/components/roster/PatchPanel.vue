@@ -98,7 +98,7 @@ function copyAddress() {
             <div class="flex flex-wrap gap-2">
                 <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     :disabled="busy"
                     data-testid="patch-upload"
                     @click="pick"

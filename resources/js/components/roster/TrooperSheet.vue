@@ -108,10 +108,10 @@ const FAILURES = {
     error: ['Could not load the trooper', 'Try again in a moment.'],
 };
 
-const RC_TONE = { ok: 'success', cn: 'warning', mr: 'info', ex: 'warning', bad: 'danger' };
-const SP_TONE = { ok: 'success', mk: 'success', ex: 'warning', bad: 'danger' };
-const STAFF_SENT_TONE = { met: 'success', short: 'success', notSent: 'danger' };
-const STAFF_MET_TONE = { met: 'success', short: 'danger' };
+const RC_TONE = { ok: 'good', cn: 'warn', mr: 'info', ex: 'warn', bad: 'bad' };
+const SP_TONE = { ok: 'good', mk: 'good', ex: 'warn', bad: 'bad' };
+const STAFF_SENT_TONE = { met: 'good', short: 'good', notSent: 'bad' };
+const STAFF_MET_TONE = { met: 'good', short: 'bad' };
 const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted: 'text-muted-foreground' };
 </script>
 
@@ -126,7 +126,7 @@ const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted
                             {{ billetLine(trooper.billet, sectionLabel) }}
                         </SheetDescription>
                         <SheetTitle class="text-base leading-snug">{{ trooper.displayName }}</SheetTitle>
-                        <Badge v-if="leaveFrom" variant="outline" class="mt-1" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</Badge>
+                        <Badge v-if="leaveFrom" variant="neutral" class="mt-1" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</Badge>
                     </div>
                 </SheetHeader>
 
@@ -235,18 +235,18 @@ const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted
                                     </td>
                                     <template v-if="cell.staff">
                                         <td class="py-2 pr-3" data-testid="sheet-staff-sent">
-                                            <Badge :variant="STAFF_SENT_TONE[cell.staff.state] ?? 'outline'">{{ staffSentText(cell.staff) }}</Badge>
+                                            <Badge :variant="STAFF_SENT_TONE[cell.staff.state] ?? 'neutral'">{{ staffSentText(cell.staff) }}</Badge>
                                             <span class="mt-1 block text-[11px] text-muted-foreground">Staff report{{ cell.staff.hq ? `, ${cell.staff.hq}` : '' }}</span>
                                         </td>
                                         <td class="py-2" data-testid="sheet-staff-met">
-                                            <Badge :variant="STAFF_MET_TONE[cell.staff.state] ?? 'outline'">{{ staffMetText(cell.staff) }}</Badge>
+                                            <Badge :variant="STAFF_MET_TONE[cell.staff.state] ?? 'neutral'">{{ staffMetText(cell.staff) }}</Badge>
                                             <span v-for="line in staffDetails(cell.staff)" :key="line" class="mt-1 block text-[11px] text-muted-foreground">{{ line }}</span>
                                         </td>
                                     </template>
                                     <template v-else>
-                                        <td class="py-2 pr-3"><Badge :variant="RC_TONE[cell.rc] ?? 'outline'">{{ RC_STATES[cell.rc] }}</Badge></td>
+                                        <td class="py-2 pr-3"><Badge :variant="RC_TONE[cell.rc] ?? 'neutral'">{{ RC_STATES[cell.rc] }}</Badge></td>
                                         <td class="py-2">
-                                            <Badge :variant="SP_TONE[cell.sp] ?? 'outline'">{{ SP_STATES[cell.sp] }}</Badge>
+                                            <Badge :variant="SP_TONE[cell.sp] ?? 'neutral'">{{ SP_STATES[cell.sp] }}</Badge>
                                             <span v-if="sourceLabel(cell.mark)" class="mt-1 block text-[11px] text-muted-foreground">{{ sourceLabel(cell.mark) }}</span>
                                         </td>
                                     </template>
@@ -257,16 +257,16 @@ const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted
                 </div>
 
                 <SheetFooter class="flex-row flex-wrap items-center gap-2 border-t border-border p-4">
-                    <Button v-if="rollcallHref" as-child>
+                    <Button variant="primary" v-if="rollcallHref" as-child>
                         <Link :href="rollcallHref" data-testid="sheet-open-rollcall"><PhClipboardText />Open roll call</Link>
                     </Button>
-                    <Button v-if="links.trooper" as-child :variant="rollcallHref ? 'outline' : 'default'">
+                    <Button v-if="links.trooper" as-child :variant="rollcallHref ? 'secondary' : 'primary'">
                         <Link :href="`${links.trooper}${trooperId}`" data-testid="sheet-open-trooper"><PhIdentificationCard />Open milpac</Link>
                     </Button>
-                    <Button as-child variant="outline">
+                    <Button as-child variant="secondary">
                         <a :href="trooper.milpacUrl" target="_blank" rel="noopener noreferrer" data-testid="sheet-milpac"><PhArrowSquareOut />View on 7cav.us</a>
                     </Button>
-                    <Button v-if="makeupHref" as-child variant="outline">
+                    <Button v-if="makeupHref" as-child variant="secondary">
                         <a :href="makeupHref" target="_blank" rel="noopener noreferrer" data-testid="sheet-makeup-pm">
                             <PhEnvelopeSimple />Send makeup PM<span class="sr-only"> (opens the forum in a new tab)</span>
                         </a>
@@ -287,7 +287,7 @@ const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted
                 <div v-else class="space-y-3 p-5 text-[13px]" role="alert">
                     <p class="font-medium">{{ FAILURES[state]?.[0] ?? FAILURES.error[0] }}</p>
                     <p class="text-muted-foreground">{{ FAILURES[state]?.[1] ?? FAILURES.error[1] }}</p>
-                    <Button v-if="state === 'error'" variant="outline" size="sm" @click="load(trooperId)">Try again</Button>
+                    <Button v-if="state === 'error'" variant="secondary" size="sm" @click="load(trooperId)">Try again</Button>
                 </div>
             </template>
         </SheetContent>

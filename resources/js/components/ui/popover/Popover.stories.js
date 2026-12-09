@@ -13,7 +13,7 @@ export const Open = {
         components: { Popover, PopoverContent, PopoverTrigger, Button },
         template: `
             <Popover :default-open="true">
-                <PopoverTrigger as-child><Button variant="outline">Source</Button></PopoverTrigger>
+                <PopoverTrigger as-child><Button variant="secondary">Source</Button></PopoverTrigger>
                 <PopoverContent class="text-[13px]">
                     Read from the Cav roster. Last synced 12 minutes ago.
                 </PopoverContent>

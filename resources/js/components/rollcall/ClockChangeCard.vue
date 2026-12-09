@@ -98,10 +98,10 @@ async function confirm(move) {
             <template v-else>{{ answer.by ?? 'Your platoon leader' }} kept it at {{ current }}.</template>
         </p>
         <div v-else-if="change.canConfirm" class="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" :disabled="busy" data-testid="clock-change-move" @click="confirm(true)">
+            <Button variant="primary" size="sm" :disabled="busy" data-testid="clock-change-move" @click="confirm(true)">
                 Move to {{ moved }}<template v-if="movedStart"> ({{ there(movedStart) }} in {{ place }})</template>
             </Button>
-            <Button size="sm" variant="outline" :disabled="busy" data-testid="clock-change-keep" @click="confirm(false)">
+            <Button size="sm" variant="secondary" :disabled="busy" data-testid="clock-change-keep" @click="confirm(false)">
                 Keep {{ current }}<template v-if="after"> ({{ there(after) }} in {{ place }})</template>
             </Button>
         </div>

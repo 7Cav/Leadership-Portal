@@ -100,7 +100,7 @@ function onCloseAutoFocus(event) {
                 :id="id"
                 ref="trigger"
                 type="button"
-                variant="outline"
+                variant="secondary"
                 role="combobox"
                 :disabled="disabled"
                 :aria-expanded="open"

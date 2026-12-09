@@ -210,13 +210,13 @@ function ratioLine(child) {
         </div>
 
         <div class="flex flex-wrap items-center gap-2 border-t border-border p-3">
-            <Button as-child :variant="node.status === 'sent' ? 'outline' : 'default'">
+            <Button as-child :variant="node.status === 'sent' ? 'secondary' : 'primary'">
                 <Link :href="node.reportUrl" data-testid="open-report"><PhArrowSquareOut />Open report</Link>
             </Button>
-            <Button v-if="rollcallUrl" as-child variant="outline">
+            <Button v-if="rollcallUrl" as-child variant="secondary">
                 <Link :href="rollcallUrl" data-testid="open-rollcall"><PhArrowSquareOut />Open roll call</Link>
             </Button>
-            <Button v-if="node.status !== 'sent'" variant="outline" data-testid="copy-reminder" @click="emit('copy-reminder', node)">
+            <Button v-if="node.status !== 'sent'" variant="secondary" data-testid="copy-reminder" @click="emit('copy-reminder', node)">
                 <PhCopy />Copy reminder
             </Button>
         </div>

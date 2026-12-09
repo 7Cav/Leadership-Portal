@@ -211,7 +211,7 @@ async function undo(guest) {
             </div>
             <Button
                 v-if="!adding"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 data-testid="guest-add"
                 :disabled="!editable"
@@ -277,16 +277,16 @@ async function undo(guest) {
                 <RankBadge :rank="guest.rank" />
                 <span class="min-w-0 truncate font-medium">{{ guest.name }}</span>
                 <span class="font-mono text-xs text-muted-foreground">{{ guest.section ?? 'No section' }}</span>
-                <Badge v-if="guest.source === 'capture'" variant="outline" class="font-normal" data-testid="guest-source">
+                <Badge v-if="guest.source === 'capture'" variant="neutral" class="font-normal" data-testid="guest-source">
                     <PhBroadcast aria-hidden="true" />Seen on the game server
                 </Badge>
                 <template v-else-if="guest.source === 'staff'">
-                    <Badge variant="secondary" class="font-normal" data-testid="guest-source">{{ guest.staffGuest ? 'Staff guest' : 'Guest' }}</Badge>
+                    <Badge variant="neutral" class="font-normal" data-testid="guest-source">{{ guest.staffGuest ? 'Staff guest' : 'Guest' }}</Badge>
                     <span class="text-xs text-muted-foreground" data-testid="guest-staff-note">Staff, not counted here</span>
                 </template>
                 <template v-else>
-                    <Badge v-if="guest.staffGuest" variant="secondary" class="font-normal" data-testid="guest-staff-guest">Staff guest</Badge>
-                    <Badge variant="outline" class="font-normal" data-testid="guest-source">
+                    <Badge v-if="guest.staffGuest" variant="neutral" class="font-normal" data-testid="guest-staff-guest">Staff guest</Badge>
+                    <Badge variant="neutral" class="font-normal" data-testid="guest-source">
                         <template v-if="guest.recordedBy">Added by {{ guest.recordedBy }}</template><template v-else>Added by hand</template>
                     </Badge>
                 </template>
@@ -295,7 +295,7 @@ async function undo(guest) {
                 </span>
                 <Button
                     v-if="guest.source === 'manual' && guest.makeupMissing && editable"
-                    variant="outline"
+                    variant="secondary"
                     size="xs"
                     class="ml-auto"
                     data-testid="guest-retry"
@@ -307,7 +307,7 @@ async function undo(guest) {
                 </Button>
                 <Button
                     v-if="guest.source === 'manual' && editable"
-                    variant="outline"
+                    variant="secondary"
                     size="xs"
                     :class="guest.makeupMissing ? '' : 'ml-auto'"
                     data-testid="guest-undo"

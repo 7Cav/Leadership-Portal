@@ -92,7 +92,7 @@ async function save() {
                     <span>Training topic</span>
                     <Badge
                         v-if="training.platoon && training.enforced"
-                        variant="outline"
+                        variant="neutral"
                         class="border-primary/40 bg-primary/10 px-1.5 text-[11px] font-normal text-foreground"
                         data-testid="training-topic-source"
                     >
@@ -109,7 +109,7 @@ async function save() {
                         class="h-8 text-[13px]"
                         data-testid="training-topic-input"
                     />
-                    <Button type="submit" size="sm" variant="outline" :disabled="!changed || saving" data-testid="training-topic-save">Save</Button>
+                    <Button type="submit" size="sm" variant="secondary" :disabled="!changed || saving" data-testid="training-topic-save">Save</Button>
                 </form>
                 <p v-else class="mt-0.5 flex items-center gap-1.5 font-medium" data-testid="training-topic">
                     <PhLockSimple v-if="training.enforced" class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />

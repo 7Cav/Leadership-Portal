@@ -106,9 +106,9 @@ const details = computed(() => {
 });
 
 const variant = computed(() => {
-    if (needsReview.value) return 'outline';
+    if (needsReview.value) return 'neutral';
 
-    return overdue.value ? 'danger' : 'warning';
+    return overdue.value ? 'bad' : 'warn';
 });
 
 // An icon on the two states that need a person, so colour is not the only cue.

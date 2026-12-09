@@ -261,8 +261,8 @@ function removeEpic() {
                 <p class="text-[13px] text-muted-foreground">Lighter admin for leaders, so more time goes to playing and recruiting.</p>
             </div>
             <div class="flex gap-2">
-                <Button v-if="canAdd" size="sm" variant="outline" data-testid="roadmap-new-epic" @click="openEpic()"><PhPlus aria-hidden="true" />New epic</Button>
-                <Button v-if="canAdd" size="sm" data-testid="roadmap-suggest" @click="openSuggest()"><PhPlus aria-hidden="true" />New topic</Button>
+                <Button v-if="canAdd" size="sm" variant="secondary" data-testid="roadmap-new-epic" @click="openEpic()"><PhPlus aria-hidden="true" />New epic</Button>
+                <Button variant="primary" v-if="canAdd" size="sm" data-testid="roadmap-suggest" @click="openSuggest()"><PhPlus aria-hidden="true" />New topic</Button>
             </div>
         </div>
 
@@ -464,7 +464,7 @@ function removeEpic() {
                         <PhTrash aria-hidden="true" />Remove
                     </Button>
                     <span v-else />
-                    <Button type="submit" :disabled="topicForm.processing || topicForm.title.trim() === ''" data-testid="roadmap-save">
+                    <Button variant="primary" type="submit" :disabled="topicForm.processing || topicForm.title.trim() === ''" data-testid="roadmap-save">
                         {{ editing === null ? 'Add topic' : 'Save' }}
                     </Button>
                 </DialogFooter>
@@ -518,7 +518,7 @@ function removeEpic() {
                         <PhTrash aria-hidden="true" />Remove
                     </Button>
                     <span v-else />
-                    <Button type="submit" :disabled="epicForm.processing || epicForm.title.trim() === ''" data-testid="epic-save">
+                    <Button variant="primary" type="submit" :disabled="epicForm.processing || epicForm.title.trim() === ''" data-testid="epic-save">
                         {{ editingEpic ? 'Save' : 'Add epic' }}
                     </Button>
                 </DialogFooter>

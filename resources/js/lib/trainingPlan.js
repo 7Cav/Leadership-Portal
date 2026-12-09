@@ -3,10 +3,10 @@ import { stamp } from '@/lib/report';
 // Monthly training plans (#380): the words the plan page uses for where a plan stands.
 
 const STATUS = {
-    none: { label: 'Not written', variant: 'outline' },
-    pending: { label: 'Waiting for approval', variant: 'warning' },
-    approved: { label: 'Approved', variant: 'success' },
-    returned: { label: 'Sent back', variant: 'danger' },
+    none: { label: 'Not written', variant: 'neutral' },
+    pending: { label: 'Waiting for approval', variant: 'warn' },
+    approved: { label: 'Approved', variant: 'good' },
+    returned: { label: 'Sent back', variant: 'bad' },
 };
 
 export function planStatus(status) {

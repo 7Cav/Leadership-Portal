@@ -187,12 +187,12 @@ const TONE = {
                         </p>
                         <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                             <AttendanceStrip v-if="trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />
-                            <Badge v-if="note" variant="outline" :title="note.title" data-testid="placement-note">{{ note.label }}</Badge>
+                            <Badge v-if="note" variant="neutral" :title="note.title" data-testid="placement-note">{{ note.label }}</Badge>
                             <LoaBadge v-if="cover" :cover="cover" :sync="loaSync" />
-                            <Badge v-if="autoExcused" variant="warning" :title="autoExcused" data-testid="auto-excused">Excused, automatic</Badge>
-                            <Badge v-if="makeupFrom" variant="outline" data-testid="makeup-from">{{ makeupFrom }}</Badge>
-                            <Badge v-if="owes" variant="outline" title="Make-up requested on the roll call, none recorded yet" data-testid="owes-makeup">Owes a make-up</Badge>
-                            <Badge v-if="leaveFrom" variant="outline" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</Badge>
+                            <Badge v-if="autoExcused" variant="warn" :title="autoExcused" data-testid="auto-excused">Excused, automatic</Badge>
+                            <Badge v-if="makeupFrom" variant="neutral" data-testid="makeup-from">{{ makeupFrom }}</Badge>
+                            <Badge v-if="owes" variant="neutral" title="Make-up requested on the roll call, none recorded yet" data-testid="owes-makeup">Owes a make-up</Badge>
+                            <Badge v-if="leaveFrom" variant="neutral" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</Badge>
                             <template v-if="locked">
                                 <AttendanceSourceIndicator v-if="!cover" status="loa" :source="trooper.source" />
                             </template>
@@ -239,7 +239,7 @@ const TONE = {
                         <PhLockSimple class="size-4" aria-hidden="true" />LOA
                     </button>
                     <span class="pr-2 text-[12px] text-muted-foreground">Nothing to mark</span>
-                    <Badge variant="outline" class="mr-1 ml-auto">Locked</Badge>
+                    <Badge variant="neutral" class="mr-1 ml-auto">Locked</Badge>
                 </div>
                 <div
                     v-else

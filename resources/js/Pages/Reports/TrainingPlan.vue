@@ -199,7 +199,7 @@ function sendBack() {
                     </div>
                     <p class="text-xs text-muted-foreground" data-testid="plan-next-step">{{ nextStep }}</p>
                     <div>
-                        <Button size="sm" :disabled="busy || !canSend" data-testid="plan-send" @click="send">
+                        <Button variant="primary" size="sm" :disabled="busy || !canSend" data-testid="plan-send" @click="send">
                             <PhPaperPlaneTilt aria-hidden="true" />Send for approval
                         </Button>
                     </div>
@@ -221,14 +221,14 @@ function sendBack() {
                     </p>
                 </div>
                 <div>
-                    <Button size="sm" :disabled="busy" data-testid="plan-approve" @click="approve"><PhCheck aria-hidden="true" />Approve</Button>
+                    <Button variant="primary" size="sm" :disabled="busy" data-testid="plan-approve" @click="approve"><PhCheck aria-hidden="true" />Approve</Button>
                 </div>
                 <div class="space-y-1.5">
                     <Label for="plan-return-comment" class="text-[13px]">What should change</Label>
                     <Textarea id="plan-return-comment" v-model="comment" maxlength="1000" rows="3" :disabled="busy" />
                 </div>
                 <div>
-                    <Button size="sm" variant="outline" :disabled="busy || !comment.trim()" data-testid="plan-return" @click="sendBack">Send back</Button>
+                    <Button size="sm" variant="secondary" :disabled="busy || !comment.trim()" data-testid="plan-return" @click="sendBack">Send back</Button>
                 </div>
             </section>
         </div>

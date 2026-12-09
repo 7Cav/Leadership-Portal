@@ -10,7 +10,7 @@ const props = defineProps({
     change: { type: Object, default: null },
 });
 
-const variant = computed(() => ({ good: 'success', bad: 'danger' })[props.change?.tone] ?? 'outline');
+const variant = computed(() => ({ good: 'good', bad: 'bad' })[props.change?.tone] ?? 'neutral');
 const icon = computed(() => ({ up: PhTrendUp, down: PhTrendDown })[props.change?.direction] ?? null);
 </script>
 

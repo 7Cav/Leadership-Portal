@@ -227,9 +227,9 @@ async function downloadPng() {
         <p v-if="form.errors.guidon" role="alert" class="text-xs text-destructive">{{ form.errors.guidon }}</p>
 
         <div class="flex flex-wrap items-center gap-2">
-            <Button type="submit" :disabled="form.processing || unchanged" data-testid="guidon-save">Save guidon</Button>
-            <Button type="button" variant="outline" data-testid="guidon-download-svg" @click="downloadSvg"><PhDownloadSimple />Download SVG</Button>
-            <Button type="button" variant="outline" data-testid="guidon-download-png" @click="downloadPng"><PhDownloadSimple />Download PNG</Button>
+            <Button variant="primary" type="submit" :disabled="form.processing || unchanged" data-testid="guidon-save">Save guidon</Button>
+            <Button type="button" variant="secondary" data-testid="guidon-download-svg" @click="downloadSvg"><PhDownloadSimple />Download SVG</Button>
+            <Button type="button" variant="secondary" data-testid="guidon-download-png" @click="downloadPng"><PhDownloadSimple />Download PNG</Button>
             <span class="text-xs text-muted-foreground">Nothing is saved until you save.</span>
         </div>
     </form>
