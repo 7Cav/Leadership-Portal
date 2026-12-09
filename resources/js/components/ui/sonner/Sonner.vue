@@ -14,7 +14,8 @@ const props = defineProps<ToasterProps>()
       '--normal-bg': 'var(--popover)',
       '--normal-text': 'var(--popover-foreground)',
       '--normal-border': 'var(--border)',
-      '--border-radius': '10px',
+      '--border-radius': '6px',
+      '--normal-shadow': 'var(--shadow-floating)',
     }"
     v-bind="props"
   >

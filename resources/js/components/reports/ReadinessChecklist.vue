@@ -111,7 +111,7 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
                         <p v-else-if="check.id === 'rollcall'" class="mb-2.5 text-xs text-muted-foreground">
                             Signature changes after you send stay out of this report.
                         </p>
-                        <Button v-if="rollcallUrl" variant="outline" size="sm" as-child>
+                        <Button v-if="rollcallUrl" variant="secondary" size="sm" as-child>
                             <Link :href="rollcallUrl"><PhArrowSquareOut aria-hidden="true" />Open roll call</Link>
                         </Button>
                     </template>
@@ -140,7 +140,7 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
                             </p>
                             <Button
                                 v-if="suggestionOf(t.id) && !readOnly"
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 class="mt-2"
                                 :data-keep="t.id"
@@ -151,12 +151,12 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
                         </div>
                     </div>
 
-                    <Button v-else-if="check.id === 'subject'" variant="outline" size="sm" @click="emit('focus', 'training-subject')">
+                    <Button v-else-if="check.id === 'subject'" variant="secondary" size="sm" @click="emit('focus', 'training-subject')">
                         <PhTextAa aria-hidden="true" />Go to training subject
                     </Button>
 
                     <div v-else-if="check.id === 'reviewed'" class="flex flex-wrap gap-2">
-                        <Button variant="outline" size="sm" @click="emit('focus', 'preview')"><PhEye aria-hidden="true" />Show preview</Button>
+                        <Button variant="secondary" size="sm" @click="emit('focus', 'preview')"><PhEye aria-hidden="true" />Show preview</Button>
                         <Button variant="ghost" size="sm" @click="emit('focus', 'reviewed')">Go to confirmation</Button>
                     </div>
 

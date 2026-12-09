@@ -1,8 +1,8 @@
 import { PhFloppyDisk, PhPlus, PhTrash } from '@phosphor-icons/vue';
 import { Button } from '.';
 
-const variants = ['default', 'destructive', 'outline', 'secondary', 'ghost', 'link'];
-const sizes = ['xs', 'sm', 'default', 'lg'];
+const variants = ['primary', 'secondary', 'ghost', 'danger', 'link'];
+const sizes = ['xs', 'sm', 'md', 'lg'];
 const iconSizes = ['icon-xs', 'icon-sm', 'icon', 'icon-lg'];
 
 export default {
@@ -12,8 +12,10 @@ export default {
         variant: { control: 'select', options: variants },
         size: { control: 'select', options: [...sizes, ...iconSizes] },
         disabled: { control: 'boolean' },
+        loading: { control: 'boolean' },
+        block: { control: 'boolean' },
     },
-    args: { variant: 'default', size: 'default', disabled: false },
+    args: { variant: 'secondary', size: 'md', disabled: false, loading: false, block: false },
 };
 
 export const Playground = {
@@ -24,6 +26,7 @@ export const Playground = {
     }),
 };
 
+// Gold `primary` appears once per screen, last in its row.
 export const Variants = {
     render: () => ({
         components: { Button },
@@ -45,7 +48,7 @@ export const Sizes = {
                     <Button v-for="size in sizes" :key="size" :size="size">Size {{ size }}</Button>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <Button v-for="size in iconSizes" :key="size" :size="size" variant="outline" :aria-label="size"><PhPlus /></Button>
+                    <Button v-for="size in iconSizes" :key="size" :size="size" :aria-label="size"><PhPlus /></Button>
                 </div>
             </div>`,
     }),
@@ -56,9 +59,40 @@ export const WithIcon = {
         components: { Button, PhFloppyDisk, PhTrash },
         template: `
             <div class="flex flex-wrap items-center gap-2">
-                <Button><PhFloppyDisk />Save draft</Button>
-                <Button variant="destructive"><PhTrash />Remove</Button>
+                <Button variant="danger"><PhTrash />Remove</Button>
+                <Button variant="primary"><PhFloppyDisk />Save draft</Button>
             </div>`,
+    }),
+};
+
+export const Loading = {
+    render: () => ({
+        components: { Button },
+        template: `
+            <div class="flex flex-wrap items-center gap-2">
+                <Button loading>Syncing</Button>
+                <Button variant="primary" loading>Sending</Button>
+            </div>`,
+    }),
+};
+
+// `href` renders a link with the button's look; `link` is underlined text for navigation.
+export const AsLink = {
+    render: () => ({
+        components: { Button },
+        template: `
+            <div class="flex flex-wrap items-center gap-3">
+                <Button href="#roster">Open the roster</Button>
+                <Button href="#roster" disabled>Open the roster (disabled)</Button>
+                <Button href="#runs" variant="link">See sync runs</Button>
+            </div>`,
+    }),
+};
+
+export const Block = {
+    render: () => ({
+        components: { Button },
+        template: '<div class="w-80"><Button variant="primary" size="lg" block>Continue with 7Cav SSO</Button></div>',
     }),
 };
 

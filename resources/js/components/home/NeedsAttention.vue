@@ -107,13 +107,13 @@ const groups = computed(() =>
                                 </span>
                             </span>
                             <span class="flex items-center gap-1.5 pt-0.5">
-                                <Badge v-if="item.kind === 'holding'" :variant="item.status === 'draft' ? 'warning' : 'outline'">
+                                <Badge v-if="item.kind === 'holding'" :variant="item.status === 'draft' ? 'warn' : 'neutral'">
                                     {{ item.status === 'draft' ? 'Draft' : 'Not started' }}
                                 </Badge>
-                                <Badge v-else-if="item.kind === 'loa_review'" variant="warning">Needs review</Badge>
+                                <Badge v-else-if="item.kind === 'loa_review'" variant="warn">Needs review</Badge>
                                 <Badge v-else-if="item.kind === 'makeup_owed'" variant="info">Owes a make-up</Badge>
-                                <Badge v-else-if="item.kind === 'clock_change'" variant="warning">Confirm slot</Badge>
-                                <Badge v-else variant="danger" class="tabular-nums">{{ item.missed }} missed</Badge>
+                                <Badge v-else-if="item.kind === 'clock_change'" variant="warn">Confirm slot</Badge>
+                                <Badge v-else variant="bad" class="tabular-nums">{{ item.missed }} missed</Badge>
                                 <PhCaretRight class="size-3.5 text-muted-foreground" aria-hidden="true" />
                             </span>
                         </Link>

@@ -59,7 +59,7 @@ function headline(group) {
             <p class="mt-1" data-testid="missing-identity-consequence">{{ explanation(group) }}</p>
         </div>
         <template #action>
-            <Button size="sm" variant="outline" class="w-full sm:w-auto" as-child>
+            <Button size="sm" variant="secondary" class="w-full sm:w-auto" as-child>
                 <Link href="/game-identities" data-testid="missing-identities-link">{{ total === 1 ? 'Link it on Game identities' : 'Link them on Game identities' }}</Link>
             </Button>
         </template>

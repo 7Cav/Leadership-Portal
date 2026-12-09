@@ -91,8 +91,8 @@ function start() {
                 </p>
                 <p v-if="submitError" role="alert" class="text-[12.5px] text-destructive" data-testid="act-as-picker-error">{{ submitError }}</p>
                 <div class="flex flex-wrap justify-end gap-2">
-                    <Button variant="outline" :disabled="starting" data-testid="act-as-picker-cancel" @click="chosen = null">Cancel</Button>
-                    <Button variant="destructive" :disabled="starting" data-testid="act-as-picker-confirm-button" @click="start">Act as them</Button>
+                    <Button variant="secondary" :disabled="starting" data-testid="act-as-picker-cancel" @click="chosen = null">Cancel</Button>
+                    <Button variant="danger" :disabled="starting" data-testid="act-as-picker-confirm-button" @click="start">Act as them</Button>
                 </div>
             </div>
 
@@ -114,7 +114,7 @@ function start() {
                 <div v-else-if="status === 'error'" role="alert" class="flex flex-col items-center gap-3 px-6 py-10 text-center" data-testid="act-as-error">
                     <PhWarningCircle class="size-6 text-destructive" aria-hidden="true" />
                     <p class="max-w-[42ch] text-[13px] text-muted-foreground">The list of people did not load. Check your connection, then try again.</p>
-                    <Button variant="outline" size="sm" @click="load">Try again</Button>
+                    <Button variant="secondary" size="sm" @click="load">Try again</Button>
                 </div>
 
                 <div v-else-if="nothingToOffer" class="flex flex-col items-center gap-1.5 px-6 py-10 text-center" data-testid="act-as-empty">

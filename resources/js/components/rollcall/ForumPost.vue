@@ -26,7 +26,7 @@ const view = ref('preview');
             <span class="ml-auto text-xs text-muted-foreground">Updates as you edit</span>
         </div>
         <Tabs v-if="post.state === 'ready'" v-model="view" :unmount-on-hide="false" class="gap-0 px-4 pt-1 pb-4">
-            <TabsList aria-label="Roll call post view">
+            <TabsList variant="boxed" aria-label="Roll call post view">
                 <TabsTrigger value="preview" data-testid="forum-view-preview"><PhEye aria-hidden="true" />Preview</TabsTrigger>
                 <TabsTrigger value="bbcode" data-testid="forum-view-bbcode"><PhCode aria-hidden="true" />BBCode</TabsTrigger>
             </TabsList>

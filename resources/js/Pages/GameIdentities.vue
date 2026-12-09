@@ -406,10 +406,10 @@ function removeAccount(value) {
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" class="gap-1" data-testid="scope-count">
+                <Badge variant="neutral" class="gap-1" data-testid="scope-count">
                     <PhUsersThree aria-hidden="true" />{{ troopers.length }} {{ troopers.length === 1 ? 'trooper' : 'troopers' }} in your scope
                 </Badge>
-                <Button v-if="canImport && !viewAs" variant="outline" size="sm" data-testid="identity-import-open" @click="importOpen = true">
+                <Button v-if="canImport && !viewAs" variant="secondary" size="sm" data-testid="identity-import-open" @click="importOpen = true">
                     <PhUploadSimple aria-hidden="true" />Import identities
                 </Button>
             </div>
@@ -442,7 +442,7 @@ function removeAccount(value) {
                 >
                     <div class="h-full bg-success transition-all" :style="{ width: `${percent}%` }" />
                 </div>
-                <div class="flex gap-1" role="group" aria-label="View">
+                <div class="flex flex-wrap gap-1" role="group" aria-label="View">
                     <Button
                         v-for="option in [
                             { value: 'main', label: 'Unit game missing', count: mainMissing.length },
@@ -450,7 +450,7 @@ function removeAccount(value) {
                             { value: 'everyone', label: 'Everyone', count: troopers.length },
                         ]"
                         :key="option.value"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         :data-testid="`view-${option.value}`"
                         :aria-pressed="view === option.value"
@@ -515,8 +515,8 @@ function removeAccount(value) {
                                     <template v-if="trooper.section"> · {{ trooper.section }}</template>
                                 </p>
                             </div>
-                            <Badge v-if="selectedId === trooper.id" variant="secondary">Editing</Badge>
-                            <Button v-else-if="wantsLink(trooper)" variant="outline" size="sm" :data-testid="`open-${trooper.id}`" @click="open(trooper)">
+                            <Badge v-if="selectedId === trooper.id" variant="neutral">Editing</Badge>
+                            <Button v-else-if="wantsLink(trooper)" variant="secondary" size="sm" :data-testid="`open-${trooper.id}`" @click="open(trooper)">
                                 Add identity
                             </Button>
                         </li>
@@ -572,10 +572,10 @@ function removeAccount(value) {
                                         </p>
                                     </div>
                                     <div v-if="removing !== p.value && removingAccount !== p.value" class="flex shrink-0 flex-wrap gap-1">
-                                        <Button v-if="!p.retired" variant="outline" size="xs" :data-testid="`edit-${p.value}`" @click="edit(selected, p.value)">Edit</Button>
+                                        <Button v-if="!p.retired" variant="secondary" size="xs" :data-testid="`edit-${p.value}`" @click="edit(selected, p.value)">Edit</Button>
                                         <Button
                                             v-if="canFill(p, selected.identities[p.value])"
-                                            variant="outline"
+                                            variant="secondary"
                                             size="xs"
                                             :data-testid="`fill-${p.value}`"
                                             :disabled="!editable"
@@ -584,7 +584,7 @@ function removeAccount(value) {
                                             Fill in from game server
                                         </Button>
                                         <Button
-                                            variant="outline"
+                                            variant="secondary"
                                             size="xs"
                                             class="text-destructive hover:text-destructive"
                                             :data-testid="`remove-${p.value}`"
@@ -595,7 +595,7 @@ function removeAccount(value) {
                                         </Button>
                                         <Button
                                             v-if="accountGames(selected, p.value).length > 1"
-                                            variant="outline"
+                                            variant="secondary"
                                             size="xs"
                                             class="text-destructive hover:text-destructive"
                                             :data-testid="`remove-account-${p.value}`"
@@ -608,18 +608,18 @@ function removeAccount(value) {
                                 </div>
                                 <div v-if="removing === p.value" class="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid="remove-confirm">
                                     <span class="text-muted-foreground">Remove this link? Past attendance is unchanged.</span>
-                                    <Button variant="destructive" size="xs" :data-testid="`confirm-remove-${p.value}`" :disabled="removeProcessing" @click="remove(p.value)">Remove</Button>
-                                    <Button variant="outline" size="xs" @click="removing = null">Keep</Button>
+                                    <Button variant="danger" size="xs" :data-testid="`confirm-remove-${p.value}`" :disabled="removeProcessing" @click="remove(p.value)">Remove</Button>
+                                    <Button variant="secondary" size="xs" @click="removing = null">Keep</Button>
                                 </div>
                                 <div v-if="removingAccount === p.value" class="mt-2 grid gap-2 text-xs" data-testid="remove-account-confirm">
                                     <span class="text-muted-foreground">
                                         Remove this ID from {{ joinNames(accountGames(selected, p.value)) }}? Past attendance is unchanged.
                                     </span>
                                     <div class="flex gap-2">
-                                        <Button variant="destructive" size="xs" :data-testid="`confirm-remove-account-${p.value}`" :disabled="removeProcessing" @click="removeAccount(p.value)">
+                                        <Button variant="danger" size="xs" :data-testid="`confirm-remove-account-${p.value}`" :disabled="removeProcessing" @click="removeAccount(p.value)">
                                             Remove {{ selected.identities[p.value].idKind }} everywhere
                                         </Button>
-                                        <Button variant="outline" size="xs" @click="removingAccount = null">Keep</Button>
+                                        <Button variant="secondary" size="xs" @click="removingAccount = null">Keep</Button>
                                     </div>
                                 </div>
                             </li>
@@ -632,7 +632,7 @@ function removeAccount(value) {
                             <p v-if="!linkedOf(selected).length" class="text-xs text-muted-foreground" data-testid="no-identities">No game identities yet.</p>
                             <Button
                                 v-if="missingOf(selected).length && editable"
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 class="justify-self-start"
                                 data-testid="panel-add"
@@ -679,7 +679,7 @@ function removeAccount(value) {
                                 </p>
                             </div>
                             <div v-if="canLookUp" class="grid gap-1.5">
-                                <Button type="button" variant="outline" size="sm" class="justify-self-start" data-testid="identity-lookup" :disabled="lookingUp || !editable" @click="lookUp">
+                                <Button type="button" variant="secondary" size="sm" class="justify-self-start" data-testid="identity-lookup" :disabled="lookingUp || !editable" @click="lookUp">
                                     Fill in from game server
                                 </Button>
                             </div>
@@ -708,8 +708,8 @@ function removeAccount(value) {
                                 </span>
                             </label>
                             <div class="flex gap-2">
-                                <Button type="submit" data-testid="identity-save" :disabled="form.processing || !editable">{{ existing ? 'Save changes' : 'Save identity' }}</Button>
-                                <Button type="button" variant="outline" data-testid="identity-cancel" @click="close()">Cancel</Button>
+                                <Button variant="primary" type="submit" data-testid="identity-save" :disabled="form.processing || !editable">{{ existing ? 'Save changes' : 'Save identity' }}</Button>
+                                <Button type="button" variant="secondary" data-testid="identity-cancel" @click="close()">Cancel</Button>
                             </div>
                         </form>
                     </div>

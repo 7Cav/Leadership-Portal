@@ -111,7 +111,7 @@ function actAs() {
             <p v-if="actError" role="alert" class="text-[12.5px] text-destructive" data-testid="act-as-error">{{ actError }}</p>
             <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                 <AlertDialogCancel :disabled="starting" class="mt-0">Cancel</AlertDialogCancel>
-                <Button variant="destructive" :disabled="starting" data-testid="act-as-confirm" @click="actAs">{{ actLabel }}</Button>
+                <Button variant="danger" :disabled="starting" data-testid="act-as-confirm" @click="actAs">{{ actLabel }}</Button>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>

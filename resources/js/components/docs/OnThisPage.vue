@@ -63,7 +63,7 @@ onBeforeUnmount(() => observer?.disconnect());
                 {{ heading.text }}
             </a>
         </template>
-        <Button v-if="open" as-child class="mt-4 w-full">
+        <Button variant="primary" v-if="open" as-child class="mt-4 w-full">
             <Link :href="open.href" data-testid="open-in-portal">
                 <PhArrowSquareOut weight="bold" />
                 Open {{ open.label }}

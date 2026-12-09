@@ -529,10 +529,10 @@ function useSuggestion() {
                 </p>
                 <h1 id="page-title" class="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight sm:text-[22px]">
                     <WeekHeading :week="week.start" />
-                    <Badge v-if="sent" variant="success" data-testid="status-badge"><PhLockSimple aria-hidden="true" />Sent</Badge>
-                    <Badge v-else-if="editing" variant="warning" data-testid="status-badge">Being edited</Badge>
-                    <Badge v-else-if="notStarted" variant="outline" data-testid="status-badge">Not started</Badge>
-                    <Badge v-else variant="warning" data-testid="status-badge">Draft</Badge>
+                    <Badge v-if="sent" variant="good" data-testid="status-badge"><PhLockSimple aria-hidden="true" />Sent</Badge>
+                    <Badge v-else-if="editing" variant="warn" data-testid="status-badge">Being edited</Badge>
+                    <Badge v-else-if="notStarted" variant="neutral" data-testid="status-badge">Not started</Badge>
+                    <Badge v-else variant="warn" data-testid="status-badge">Draft</Badge>
                 </h1>
             </div>
             <nav class="flex items-center gap-1" aria-label="Choose week">
@@ -595,7 +595,7 @@ function useSuggestion() {
                 <TabsTrigger value="report"><PhPencilSimpleLine aria-hidden="true" />{{ unit.isLeaf ? 'Report' : 'Roll-up' }}</TabsTrigger>
                 <TabsTrigger value="history" data-testid="history-tab">
                     <PhClockCounterClockwise aria-hidden="true" />History
-                    <Badge variant="outline" class="tabular-nums">{{ historyEntries.length }}</Badge>
+                    <Badge variant="neutral" class="tabular-nums">{{ historyEntries.length }}</Badge>
                 </TabsTrigger>
             </TabsList>
 
@@ -669,7 +669,7 @@ function useSuggestion() {
                                 </p>
                             </div>
                             <div v-if="report.canEdit" class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-                                <Button variant="outline" size="sm" data-testid="edit-report" @click="openEdit">
+                                <Button variant="secondary" size="sm" data-testid="edit-report" @click="openEdit">
                                     <PhPencilSimpleLine aria-hidden="true" />Edit report
                                 </Button>
                                 <p class="text-xs text-muted-foreground">Open until {{ stamp(editUntil) }}.</p>
@@ -845,7 +845,7 @@ function useSuggestion() {
                     <div class="flex flex-wrap justify-end gap-2">
                         <Button
                             v-if="openChecks.length"
-                            variant="outline"
+                            variant="secondary"
                             :disabled="readOnly || !!kpiError || blocked"
                             :title="readOnlyNote ?? blockedNote ?? undefined"
                             data-testid="send-anyway"
@@ -853,7 +853,7 @@ function useSuggestion() {
                         >
                             Send anyway
                         </Button>
-                        <Button
+                        <Button variant="primary"
                             :disabled="readOnly || !!kpiError || openChecks.length > 0"
                             :title="readOnlyNote ?? undefined"
                             aria-describedby="send-bar-title"

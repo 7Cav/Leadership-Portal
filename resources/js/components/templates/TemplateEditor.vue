@@ -425,7 +425,7 @@ defineExpose({ insert });
 <template>
     <Tabs v-model="mode" :unmount-on-hide="false" class="min-w-0 gap-0" data-testid="template-editor">
         <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b border-border">
-            <TabsList aria-label="Template editor mode" class="border-b-0">
+            <TabsList variant="boxed" aria-label="Template editor mode">
                 <TabsTrigger value="visual" data-testid="template-mode-visual"><PhPencilSimple aria-hidden="true" />Visual</TabsTrigger>
                 <TabsTrigger value="source" data-testid="template-mode-source"><PhCode aria-hidden="true" />Source</TabsTrigger>
             </TabsList>
@@ -492,7 +492,7 @@ defineExpose({ insert });
                     </div>
                     <form class="flex gap-1.5" @submit.prevent="color(customColor)">
                         <Input v-model="customColor" aria-label="Another colour, by name or #rrggbb" placeholder="#rrggbb or a name" class="h-8 text-xs" data-testid="tool-color-custom" />
-                        <Button type="submit" size="sm" variant="outline" class="h-8">Use</Button>
+                        <Button type="submit" size="sm" variant="secondary" class="h-8">Use</Button>
                     </form>
                     <p v-if="refusal" class="text-[11px] text-destructive" role="status" data-testid="tool-color-refusal">{{ refusal }}</p>
                 </PopoverContent>
@@ -515,7 +515,7 @@ defineExpose({ insert });
                         <label for="template-link-address" class="text-xs font-medium">Link address</label>
                         <div class="flex gap-1.5">
                             <Input id="template-link-address" v-model="linkAddress" type="url" placeholder="https://7cav.us/..." class="h-8 text-xs" data-testid="tool-link-address" />
-                            <Button type="submit" size="sm" class="h-8" data-testid="tool-link-add">Add link</Button>
+                            <Button variant="primary" type="submit" size="sm" class="h-8" data-testid="tool-link-add">Add link</Button>
                         </div>
                         <p class="text-[11px] text-muted-foreground">Links the selected text, or adds the address as a link.</p>
                         <p v-if="refusal" class="text-[11px] text-destructive" role="status" data-testid="tool-link-refusal">{{ refusal }}</p>
@@ -533,15 +533,15 @@ defineExpose({ insert });
                     <div v-if="!isIcs" class="grid gap-1.5">
                         <p class="text-xs font-medium">Live result image</p>
                         <div class="flex flex-wrap gap-1.5">
-                            <Button type="button" size="sm" variant="outline" class="h-8" data-testid="tool-image-rc" @click="image('{{rc_image}}')">Signed RC</Button>
-                            <Button type="button" size="sm" variant="outline" class="h-8" data-testid="tool-image-sp" @click="image('{{sp_image}}')">Attended SP</Button>
+                            <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="tool-image-rc" @click="image('{{rc_image}}')">Signed RC</Button>
+                            <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="tool-image-sp" @click="image('{{sp_image}}')">Attended SP</Button>
                         </div>
                     </div>
                     <form class="grid gap-1.5" @submit.prevent="image(imageAddress)">
                         <label for="template-image-address" class="text-xs font-medium">{{ isIcs ? 'Image address' : 'Or an image address' }}</label>
                         <div class="flex gap-1.5">
                             <Input id="template-image-address" v-model="imageAddress" type="url" placeholder="https://7cav.us/..." class="h-8 text-xs" data-testid="tool-image-address" />
-                            <Button type="submit" size="sm" class="h-8">Add image</Button>
+                            <Button variant="primary" type="submit" size="sm" class="h-8">Add image</Button>
                         </div>
                     </form>
                     <p v-if="refusal" class="text-[11px] text-destructive" role="status" data-testid="tool-image-refusal">{{ refusal }}</p>
@@ -566,7 +566,7 @@ defineExpose({ insert });
 
             <Popover v-model:open="pickerOpen">
                 <PopoverTrigger as-child>
-                    <Button type="button" variant="outline" size="sm" class="h-8 gap-1.5" :disabled="disabled" data-testid="tool-code" @mousedown.prevent>
+                    <Button type="button" variant="secondary" size="sm" class="h-8 gap-1.5" :disabled="disabled" data-testid="tool-code" @mousedown.prevent>
                         <PhBracketsCurly aria-hidden="true" />Insert code
                     </Button>
                 </PopoverTrigger>
@@ -652,7 +652,7 @@ defineExpose({ insert });
                 <p class="font-medium text-foreground" data-testid="template-problem-message">{{ problem.error }}</p>
                 <p class="mt-0.5 text-xs text-muted-foreground">{{ where }} The save is refused until this is fixed.</p>
             </div>
-            <Button type="button" variant="outline" size="sm" class="h-7 shrink-0 text-xs" data-testid="template-problem-show" @click="showProblem">Show in Source</Button>
+            <Button type="button" variant="secondary" size="sm" class="h-7 shrink-0 text-xs" data-testid="template-problem-show" @click="showProblem">Show in Source</Button>
         </div>
     </Tabs>
 </template>

@@ -142,10 +142,10 @@ function moveRole(event, index) {
                         </div>
                     </div>
                     <div class="flex flex-col gap-2 self-start sm:self-center">
-                        <Button v-if="!inTutorial" size="lg" :disabled="starting" data-testid="docs-tutorial-practice" @click="startTutorial()">
+                        <Button variant="primary" v-if="!inTutorial" size="lg" :disabled="starting" data-testid="docs-tutorial-practice" @click="startTutorial()">
                             <PhGraduationCap weight="bold" />Start the tutorial
                         </Button>
-                        <Button as-child size="lg" :variant="inTutorial ? 'default' : 'outline'">
+                        <Button as-child size="lg" :variant="inTutorial ? 'primary' : 'secondary'">
                             <Link :href="resume.url" data-testid="docs-tutorial-start">
                                 <component :is="progress.finished.value ? PhCheckCircle : PhFlagPennant" weight="bold" />{{ tutorialAction }}
                             </Link>
@@ -166,7 +166,7 @@ function moveRole(event, index) {
                         Add a make-up and a guest, get a blocked report sent, and chase one that is missing, on practice data.
                     </p>
                 </div>
-                <Button variant="outline" :disabled="starting" class="self-start sm:self-center" data-testid="docs-fix-tutorial-start" @click="startTutorial('fix-problems')">
+                <Button variant="secondary" :disabled="starting" class="self-start sm:self-center" data-testid="docs-fix-tutorial-start" @click="startTutorial('fix-problems')">
                     <PhGraduationCap weight="bold" />Start
                 </Button>
             </section>

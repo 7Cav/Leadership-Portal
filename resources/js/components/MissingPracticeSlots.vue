@@ -55,7 +55,7 @@ const headline = computed(() => {
             server.
         </p>
         <template #action>
-            <Button size="sm" variant="outline" class="w-full sm:w-auto" as-child>
+            <Button size="sm" variant="secondary" class="w-full sm:w-auto" as-child>
                 <Link :href="`/rollcall/${sections[0].id}`" data-testid="missing-slots-link">Set it on the section's roll call</Link>
             </Button>
         </template>

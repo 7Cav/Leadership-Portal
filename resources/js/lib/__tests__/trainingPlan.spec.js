@@ -3,7 +3,7 @@ import { lockedNote, planHistory, planNextStep, planStatus, subjectsOf } from '.
 
 describe('training plan wording', () => {
     it('labels each status, and treats an unknown one as no plan', () => {
-        expect(planStatus('pending')).toEqual({ label: 'Waiting for approval', variant: 'warning' });
+        expect(planStatus('pending')).toEqual({ label: 'Waiting for approval', variant: 'warn' });
         expect(planStatus('approved').label).toBe('Approved');
         expect(planStatus('returned').label).toBe('Sent back');
         expect(planStatus('bogus').label).toBe('Not written');

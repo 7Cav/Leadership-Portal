@@ -166,7 +166,7 @@ function choose(trooper) {
                 <div v-else-if="status === 'error'" role="alert" class="flex flex-col items-center gap-3 px-6 py-8 text-center" data-testid="trooper-search-error">
                     <PhWarningCircle class="size-6 text-destructive" aria-hidden="true" />
                     <p class="max-w-[42ch] text-[13px] text-muted-foreground">The search did not load. Check your connection, then try again.</p>
-                    <Button variant="outline" size="sm" @click="retry">Try again</Button>
+                    <Button variant="secondary" size="sm" @click="retry">Try again</Button>
                 </div>
 
                 <p v-else-if="status === 'tooLong'" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-too-long">
@@ -197,7 +197,7 @@ function choose(trooper) {
                             <RankInsignia :rank="trooper.rank" />
                             <RankBadge :rank="trooper.rank" :title="trooper.rankFull" />
                             <span class="min-w-0 truncate font-medium" :class="trooper.departed && 'text-muted-foreground'">{{ trooper.name }}</span>
-                            <Badge v-if="trooper.departed" variant="outline" class="shrink-0 text-[11px]"><PhSignOut />Departed</Badge>
+                            <Badge v-if="trooper.departed" variant="neutral" class="shrink-0 text-[11px]"><PhSignOut />Departed</Badge>
                             <span class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
                         </CommandItem>
                     </CommandGroup>

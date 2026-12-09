@@ -55,7 +55,7 @@ function submit() {
 </script>
 
 <template>
-    <Button type="button" variant="outline" class="mt-2 w-full" data-testid="add-staff-group-open" @click="show">
+    <Button type="button" variant="secondary" class="mt-2 w-full" data-testid="add-staff-group-open" @click="show">
         <PhPlus aria-hidden="true" />Add a staff group under {{ parent.name }}
     </Button>
     <Dialog :open="open" @update:open="(value) => !value && !sending && (open = false)">
@@ -72,7 +72,7 @@ function submit() {
                 <p v-if="error" role="alert" class="text-xs text-destructive" data-testid="add-staff-group-error">{{ error }}</p>
                 <DialogFooter>
                     <Button type="button" variant="ghost" :disabled="sending" @click="open = false">Cancel</Button>
-                    <Button type="submit" data-testid="add-staff-group-submit" :disabled="sending || !name.trim()">{{ sending ? 'Adding' : 'Add group' }}</Button>
+                    <Button variant="primary" type="submit" data-testid="add-staff-group-submit" :disabled="sending || !name.trim()">{{ sending ? 'Adding' : 'Add group' }}</Button>
                 </DialogFooter>
             </form>
         </DialogContent>

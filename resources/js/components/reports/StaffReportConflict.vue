@@ -20,7 +20,7 @@ const lines = computed(() => conflictLines(props.name, props.sections));
 
 <template>
     <template v-if="lines.length">
-        <Badge v-if="compact" variant="warning" class="font-normal" :title="lines.join(' ')" data-testid="staff-report-conflict">
+        <Badge v-if="compact" variant="warn" class="font-normal" :title="lines.join(' ')" data-testid="staff-report-conflict">
             Conflicting information<span class="sr-only">. {{ lines.join(' ') }}</span>
         </Badge>
         <div v-else class="flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning/8 px-3.5 py-2 text-[13px]" data-testid="staff-report-conflict">

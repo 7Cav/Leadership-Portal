@@ -558,6 +558,10 @@ describe('Settings/StaffGrants', () => {
             expect(wrapper.find('[data-testid="grant-preset-30"]').exists()).toBe(true);
             await wrapper.find('[data-testid="grant-preset-7"]').trigger('click');
             expect(wrapper.find('[data-testid="grant-hint"]').text()).toMatch(/^Stops working after 23 59Z on \d{2}[A-Z]{3}\d{2} until someone renews it\.$/);
+            // The chosen preset is marked, for the eye and for a screen reader.
+            expect(wrapper.find('[data-testid="grant-preset-7"]').attributes('aria-pressed')).toBe('true');
+            expect(wrapper.find('[data-testid="grant-preset-7"]').attributes('data-variant')).toBe('primary');
+            expect(wrapper.find('[data-testid="grant-preset-30"]').attributes('aria-pressed')).toBe('false');
         });
 
         it('renews a lapsing grant with a reason', async () => {

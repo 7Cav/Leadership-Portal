@@ -193,7 +193,7 @@ function confirmDialog(reason) {
                     Give staff scope over a unit when their billet alone does not, such as staff department officers and dual-hatted leaders.
                 </p>
             </div>
-            <Badge v-if="isAdmin" variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
+            <Badge v-if="isAdmin" variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
         </div>
 
         <div class="grid items-start gap-5 lg:grid-cols-[1.1fr_0.9fr]">
@@ -220,7 +220,7 @@ function confirmDialog(reason) {
                                          so an Admin can see it and revoke it on the record. -->
                                     <Badge
                                         v-if="!grant.holder_serving"
-                                        variant="warning"
+                                        variant="warn"
                                         :data-testid="`lapsed-${grant.id}`"
                                     >
                                         Lapsed: not serving
@@ -230,9 +230,9 @@ function confirmDialog(reason) {
                             </TableCell>
                             <TableCell>
                                 <span class="flex flex-wrap items-center gap-1.5">
-                                    <Badge variant="outline">{{ grant.unit_label }}</Badge>
+                                    <Badge variant="neutral">{{ grant.unit_label }}</Badge>
                                     <!-- The unit is deactivated: the grant gives no scope until it is reactivated. -->
-                                    <Badge v-if="grant.unit_inactive" variant="warning" :data-testid="`unit-inactive-${grant.id}`">
+                                    <Badge v-if="grant.unit_inactive" variant="warn" :data-testid="`unit-inactive-${grant.id}`">
                                         Inactive unit
                                         <span class="sr-only">. This grant gives no scope while its unit is inactive.</span>
                                     </Badge>
@@ -287,7 +287,7 @@ function confirmDialog(reason) {
                     </div>
 
                     <div class="flex gap-2">
-                        <Button type="submit" data-testid="submit-edit" :disabled="editForm.processing">Save end date</Button>
+                        <Button variant="primary" type="submit" data-testid="submit-edit" :disabled="editForm.processing">Save end date</Button>
                         <Button type="button" variant="ghost" data-testid="cancel-edit" @click="editing = null">Cancel</Button>
                     </div>
                 </form>
@@ -337,7 +337,7 @@ function confirmDialog(reason) {
                         <p v-if="form.errors.reason" class="text-xs text-destructive" data-testid="error-reason">{{ form.errors.reason }}</p>
                     </div>
 
-                    <Button type="submit" data-testid="submit-grant" :disabled="form.processing">Grant scope</Button>
+                    <Button variant="primary" type="submit" data-testid="submit-grant" :disabled="form.processing">Grant scope</Button>
                 </form>
             </Card>
         </div>
@@ -365,8 +365,8 @@ function confirmDialog(reason) {
                     <TableRow v-for="billet in adminViaBillet" :key="billet.id" :data-testid="`admin-via-billet-${billet.id}`">
                         <TableCell class="px-4 font-medium">
                             {{ billet.title || 'Not known yet' }}
-                            <Badge v-if="billet.approvedAs" variant="warning" class="ml-1.5" :data-testid="`admin-via-billet-renamed-${billet.id}`">Renamed</Badge>
-                            <Badge v-if="!billet.adminGroup" variant="warning" class="ml-1.5" :data-testid="`admin-via-billet-not-admin-${billet.id}`">
+                            <Badge v-if="billet.approvedAs" variant="warn" class="ml-1.5" :data-testid="`admin-via-billet-renamed-${billet.id}`">Renamed</Badge>
+                            <Badge v-if="!billet.adminGroup" variant="warn" class="ml-1.5" :data-testid="`admin-via-billet-not-admin-${billet.id}`">
                                 Not an Admin billet
                                 <span class="sr-only">. Its holders are not Admins while the billet is in this group.</span>
                             </Badge>
@@ -430,8 +430,8 @@ function confirmDialog(reason) {
                     <TableRow v-for="billet in adminBillets" :key="billet.id" :data-testid="`admin-billet-${billet.id}`">
                         <TableCell class="px-4 font-medium">
                             {{ billet.title || 'Not known yet' }}
-                            <Badge v-if="billet.approvedAs" variant="warning" class="ml-1.5" :data-testid="`admin-billet-renamed-${billet.id}`">Renamed</Badge>
-                            <Badge v-if="!billet.adminGroup" variant="warning" class="ml-1.5" :data-testid="`admin-billet-not-admin-${billet.id}`">
+                            <Badge v-if="billet.approvedAs" variant="warn" class="ml-1.5" :data-testid="`admin-billet-renamed-${billet.id}`">Renamed</Badge>
+                            <Badge v-if="!billet.adminGroup" variant="warn" class="ml-1.5" :data-testid="`admin-billet-not-admin-${billet.id}`">
                                 Not an Admin billet
                                 <span class="sr-only">. It cannot be approved while the billet is in this group.</span>
                             </Badge>

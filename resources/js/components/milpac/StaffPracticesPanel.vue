@@ -68,7 +68,7 @@ function remove(entry) {
     <MilpacPanel title="Section practices attended" data-testid="staff-practices-panel">
         <template v-if="staffPractices.entries.length" #count>
             <Badge
-                variant="secondary"
+                variant="neutral"
                 class="rounded-full tabular-nums"
                 :aria-label="`${staffPractices.entries.length} ${staffPractices.entries.length === 1 ? 'practice' : 'practices'}`"
                 data-testid="staff-practices-count"
@@ -84,7 +84,7 @@ function remove(entry) {
             </p>
 
             <div v-if="staffPractices.canRecord && !adding">
-                <Button variant="outline" size="sm" data-testid="staff-practice-open" @click="openForm"><PhPlus aria-hidden="true" />Add a practice</Button>
+                <Button variant="secondary" size="sm" data-testid="staff-practice-open" @click="openForm"><PhPlus aria-hidden="true" />Add a practice</Button>
             </div>
 
             <form v-if="adding" class="space-y-3" data-testid="staff-practice-form" @submit.prevent="submit">
@@ -116,8 +116,8 @@ function remove(entry) {
                 <p v-if="form.errors.trooper" class="text-xs text-destructive" data-testid="staff-practice-error-trooper">{{ form.errors.trooper }}</p>
 
                 <div class="flex gap-2">
-                    <Button type="submit" size="sm" :disabled="form.processing || !form.section_id" data-testid="staff-practice-submit">Record practice</Button>
-                    <Button type="button" size="sm" variant="outline" data-testid="staff-practice-cancel" @click="adding = false">Cancel</Button>
+                    <Button variant="primary" type="submit" size="sm" :disabled="form.processing || !form.section_id" data-testid="staff-practice-submit">Record practice</Button>
+                    <Button type="button" size="sm" variant="secondary" data-testid="staff-practice-cancel" @click="adding = false">Cancel</Button>
                 </div>
             </form>
         </div>

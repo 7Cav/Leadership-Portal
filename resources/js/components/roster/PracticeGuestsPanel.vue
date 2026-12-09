@@ -103,7 +103,7 @@ const candidates = computed(() => rows.value.filter((row) => row.candidate).leng
                             {{ percentLabel(row.ownSp) }}
                         </td>
                         <td class="px-4 py-2 text-right">
-                            <Badge v-if="row.candidate" variant="outline" class="border-success/35 bg-success/8 font-normal text-success" data-testid="jsam-candidate">
+                            <Badge v-if="row.candidate" variant="neutral" class="border-success/35 bg-success/8 font-normal text-success" data-testid="jsam-candidate">
                                 <PhMedal aria-hidden="true" />JSAM candidate
                             </Badge>
                         </td>

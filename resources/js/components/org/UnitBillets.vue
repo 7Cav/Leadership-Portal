@@ -188,7 +188,7 @@ function remove(reason) {
                 </li>
             </ul>
 
-            <Button v-if="!adding" type="button" variant="outline" size="sm" class="mt-2" data-testid="unit-billet-add" @click="adding = true">Add billet</Button>
+            <Button v-if="!adding" type="button" variant="secondary" size="sm" class="mt-2" data-testid="unit-billet-add" @click="adding = true">Add billet</Button>
             <BilletAssignForm
                 v-else
                 :unit-id="unitId"

@@ -267,7 +267,7 @@ function resolveTip(key) {
 }
 
 const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted: 'text-muted-foreground' };
-const STAFF_TONE = { ok: 'success', warn: 'warning', bad: 'danger', muted: 'outline' };
+const STAFF_TONE = { ok: 'good', warn: 'warn', bad: 'bad', muted: 'neutral' };
 
 const table = ref(null);
 const search = ref(null);
@@ -401,7 +401,7 @@ function clearAll() {
                             <EmptyState :icon="PhMagnifyingGlass" :title="query.trim() ? `No troopers match &quot;${query.trim()}&quot;` : 'No troopers match this filter'" class="sticky left-0 w-[min(100%,calc(100vw-3rem))]">
                                 Check the spelling, or try a rank like SGT or a billet like medic.
                             </EmptyState>
-                            <div class="mt-3 flex justify-center"><Button variant="outline" size="sm" @click="clearAll">Clear filter</Button></div>
+                            <div class="mt-3 flex justify-center"><Button variant="secondary" size="sm" @click="clearAll">Clear filter</Button></div>
                         </td>
                     </tr>
                 </tbody>
@@ -427,8 +427,8 @@ function clearAll() {
                                         <div><dt class="text-[11px] leading-tight text-muted-foreground">SP 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</dd></div>
                                     </dl>
                                     <span class="inline-flex gap-1">
-                                        <Badge v-if="row.counts.risk" variant="danger" class="tabular-nums">{{ row.counts.risk }} at-risk</Badge>
-                                        <Badge v-if="row.counts.loa" variant="outline" class="tabular-nums"><PhLockSimple />{{ row.counts.loa }} LOA</Badge>
+                                        <Badge v-if="row.counts.risk" variant="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</Badge>
+                                        <Badge v-if="row.counts.loa" variant="neutral" class="tabular-nums"><PhLockSimple />{{ row.counts.loa }} LOA</Badge>
                                         <Badge v-if="row.counts.fresh" variant="info" class="tabular-nums">{{ row.counts.fresh }} joined recently</Badge>
                                         <span v-if="!row.counts.risk && !row.counts.loa && !row.counts.fresh" class="text-xs text-muted-foreground">No flags</span>
                                     </span>
@@ -474,8 +474,8 @@ function clearAll() {
                             <td class="text-right font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
                             <td>
                                 <span class="inline-flex gap-1">
-                                    <Badge v-if="row.counts.risk" variant="danger" class="tabular-nums">{{ row.counts.risk }} at-risk</Badge>
-                                    <Badge v-if="row.counts.loa" variant="outline" class="tabular-nums"><PhLockSimple />{{ row.counts.loa }} LOA</Badge>
+                                    <Badge v-if="row.counts.risk" variant="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</Badge>
+                                    <Badge v-if="row.counts.loa" variant="neutral" class="tabular-nums"><PhLockSimple />{{ row.counts.loa }} LOA</Badge>
                                     <Badge v-if="row.counts.fresh" variant="info" class="tabular-nums">{{ row.counts.fresh }} joined recently</Badge>
                                     <span v-if="!row.counts.risk && !row.counts.loa && !row.counts.fresh" class="text-xs text-muted-foreground">None</span>
                                 </span>
@@ -529,8 +529,8 @@ function clearAll() {
                             <td class="text-right tabular-nums" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
                             <td>
                                 <span class="inline-flex gap-1">
-                                    <Badge v-if="row.trooper.kpis?.atRisk" variant="danger" data-testid="flag-at-risk"><PhWarning />At-risk, {{ row.trooper.kpis.missed }} missed</Badge>
-                                    <Badge v-if="row.trooper.kpis?.onLoa" variant="outline"><PhLockSimple />LOA</Badge>
+                                    <Badge v-if="row.trooper.kpis?.atRisk" variant="bad" data-testid="flag-at-risk"><PhWarning />At-risk, {{ row.trooper.kpis.missed }} missed</Badge>
+                                    <Badge v-if="row.trooper.kpis?.onLoa" variant="neutral"><PhLockSimple />LOA</Badge>
                                     <Badge
                                         v-if="staffReportsText(row.trooper.staffReports)"
                                         :variant="STAFF_TONE[staffReportsTone(row.trooper.staffReports)]"
@@ -539,7 +539,7 @@ function clearAll() {
                                         >{{ staffReportsText(row.trooper.staffReports) }}</Badge
                                     >
                                     <Badge v-if="!row.trooper.departed && isNewRecruit(row.trooper, currentWeek)" variant="info" :title="`Joined ${forumDate(row.trooper.joined)}`"><PhUserPlus />Joined recently</Badge>
-                                    <Badge v-if="row.trooper.departed" variant="outline"><PhSignOut />Departed</Badge>
+                                    <Badge v-if="row.trooper.departed" variant="neutral"><PhSignOut />Departed</Badge>
                                 </span>
                             </td>
                         </tr>

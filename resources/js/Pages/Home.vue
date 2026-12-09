@@ -192,7 +192,7 @@ const countdown = computed(() => {
                     >
                         <div class="flex items-center gap-1.5" :class="day.index === todayIndex ? 'font-semibold' : 'font-medium'">
                             {{ day.weekday }}
-                            <Badge v-if="day.index === todayIndex">Today</Badge>
+                            <Badge variant="gold" v-if="day.index === todayIndex">Today</Badge>
                         </div>
                         <div class="text-muted-foreground tabular-nums">{{ day.date }}<template v-if="day.index === 7"> due</template></div>
                     </div>
@@ -218,7 +218,7 @@ const countdown = computed(() => {
                 Your staff report for the {{ weekPhrase(staffReport.week + 'T00:00:00Z') }} is not sent yet. It is due
                 {{ forumDateTime(staffReport.due) }}Z.
             </p>
-            <Button size="sm" variant="outline" as-child>
+            <Button size="sm" variant="secondary" as-child>
                 <Link :href="staffReport.href" data-testid="home-staff-report-link">Open staff report</Link>
             </Button>
         </div>

@@ -79,7 +79,7 @@ function confirm() {
 
                 <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                     <AlertDialogCancel :disabled="processing" class="mt-0">Cancel</AlertDialogCancel>
-                    <Button type="submit" :variant="destructive ? 'destructive' : 'default'" :disabled="!canConfirm" :data-testid="`${testid}-confirm`">
+                    <Button type="submit" :variant="destructive ? 'danger' : 'primary'" :disabled="!canConfirm" :data-testid="`${testid}-confirm`">
                         <PhCircleNotch v-if="processing" class="animate-spin" aria-hidden="true" />
                         {{ processing && pendingLabel ? pendingLabel : confirmLabel }}
                     </Button>

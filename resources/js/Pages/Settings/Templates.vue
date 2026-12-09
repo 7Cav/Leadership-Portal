@@ -401,7 +401,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                     An edit saves a new version and makes it the active one; older versions are kept as they were.
                 </p>
             </div>
-            <Badge v-if="isAdmin" variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
+            <Badge v-if="isAdmin" variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
         </div>
 
         <nav v-if="types.length" class="space-y-2" aria-label="Kind of template" data-testid="template-tabs">
@@ -425,7 +425,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                     :key="kind.value"
                     type="button"
                     size="sm"
-                    :variant="kind.value === artifactType.value ? 'default' : 'outline'"
+                    :variant="kind.value === artifactType.value ? 'primary' : 'secondary'"
                     :aria-pressed="kind.value === artifactType.value"
                     :title="kind.label"
                     :data-testid="`ics-kind-${kind.value}`"
@@ -479,14 +479,14 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         <TooltipProvider v-if="readOnlyPreview">
                             <Tooltip>
                                 <TooltipTrigger as-child>
-                                    <Button variant="outline" size="sm" aria-disabled="true" class="cursor-not-allowed opacity-60" data-testid="new-template" @click.prevent>
+                                    <Button variant="secondary" size="sm" aria-disabled="true" class="cursor-not-allowed opacity-60" data-testid="new-template" @click.prevent>
                                         <PhLockSimple aria-hidden="true" />New template
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>{{ readOnlyReason }}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
-                        <Button v-else variant="outline" size="sm" data-testid="new-template" @click="startCreate"><PhPlus aria-hidden="true" />New template</Button>
+                        <Button v-else variant="secondary" size="sm" data-testid="new-template" @click="startCreate"><PhPlus aria-hidden="true" />New template</Button>
                     </template>
                 </div>
                 <p v-if="openSection" class="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground" data-testid="section-note">
@@ -519,9 +519,9 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         >
                             {{ item.name }}
                         </button>
-                        <Badge v-if="item.isRegimentDefault" variant="outline" data-testid="badge-regiment-default">Regiment default</Badge>
-                        <Badge v-if="item.isCompanyActive" variant="success" data-testid="badge-company-default">Company default</Badge>
-                        <Badge v-if="!item.enabled" variant="outline" class="text-muted-foreground" data-testid="badge-off">Off for sections</Badge>
+                        <Badge v-if="item.isRegimentDefault" variant="neutral" data-testid="badge-regiment-default">Regiment default</Badge>
+                        <Badge v-if="item.isCompanyActive" variant="good" data-testid="badge-company-default">Company default</Badge>
+                        <Badge v-if="!item.enabled" variant="neutral" class="text-muted-foreground" data-testid="badge-off">Off for sections</Badge>
                         <span v-if="item.version" class="text-xs text-muted-foreground">Version {{ item.version }}</span>
                         <div v-if="showCompanyControls && section === null && !item.isRegimentDefault" class="ml-auto flex flex-wrap items-center gap-1">
                             <Button
@@ -560,7 +560,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                 <Card class="min-w-0 gap-0 p-4">
                     <div class="mb-3 flex items-center justify-between gap-2">
                         <h2 class="text-[15px] font-semibold" data-testid="open-template-name">{{ openTemplate?.name ?? 'Active template' }}</h2>
-                        <Badge v-if="active" variant="success" data-testid="active-version">Version {{ active.version }}</Badge>
+                        <Badge v-if="active" variant="good" data-testid="active-version">Version {{ active.version }}</Badge>
                     </div>
 
                     <p v-if="!active" class="mb-3 text-[13px] text-muted-foreground" data-testid="no-active">
@@ -582,7 +582,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 :error-id="form.errors.body ? 'template-server-error' : null"
                                 :grammar="grammar"
                             />
-                            <Button v-if="!readOnlyPreview" type="button" variant="outline" size="sm" class="justify-self-start" data-testid="use-starter" @click="useStarter">
+                            <Button v-if="!readOnlyPreview" type="button" variant="secondary" size="sm" class="justify-self-start" data-testid="use-starter" @click="useStarter">
                                 Start from the default
                             </Button>
                             <p v-if="form.errors.body" id="template-server-error" class="text-xs text-destructive" data-testid="error-body">{{ form.errors.body }}</p>
@@ -599,14 +599,14 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         <TooltipProvider v-if="readOnlyPreview">
                             <Tooltip>
                                 <TooltipTrigger as-child>
-                                    <Button type="button" aria-disabled="true" class="cursor-not-allowed opacity-60" data-testid="save-template-readonly" @click.prevent>
+                                    <Button variant="primary" type="button" aria-disabled="true" class="cursor-not-allowed opacity-60" data-testid="save-template-readonly" @click.prevent>
                                         <PhLockSimple aria-hidden="true" />Save as a new version
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>{{ readOnlyReason }}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
-                        <Button v-else type="submit" data-testid="save-template" :disabled="form.processing">Save as a new version</Button>
+                        <Button variant="primary" v-else type="submit" data-testid="save-template" :disabled="form.processing">Save as a new version</Button>
                     </form>
 
                     <pre v-else-if="active" class="overflow-x-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere" data-testid="template-readonly">{{ active.body }}</pre>
@@ -679,7 +679,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <TableRow :data-testid="`version-row-${version.id}`">
                                     <TableCell class="px-4 font-medium">
                                         {{ version.version }}
-                                        <Badge v-if="version.isActive" variant="success" class="ml-1.5" data-testid="active-badge">Active</Badge>
+                                        <Badge v-if="version.isActive" variant="good" class="ml-1.5" data-testid="active-badge">Active</Badge>
                                     </TableCell>
                                     <TableCell class="text-muted-foreground">
                                         {{ forumDate(version.createdAt) }}<template v-if="version.createdBy"> by {{ version.createdBy }}</template>
@@ -850,7 +850,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
 
                 <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                     <AlertDialogCancel :disabled="activating" class="mt-0">Cancel</AlertDialogCancel>
-                    <Button :disabled="reasonBlank || activating" data-testid="activate-confirm" @click="confirmActivate">
+                    <Button variant="primary" :disabled="reasonBlank || activating" data-testid="activate-confirm" @click="confirmActivate">
                         <PhCircleNotch v-if="activating" class="animate-spin" aria-hidden="true" />
                         {{ activating ? 'Activating' : 'Make active' }}
                     </Button>
@@ -889,7 +889,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                     </div>
                     <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                         <AlertDialogCancel :disabled="createForm.processing" class="mt-0">Cancel</AlertDialogCancel>
-                        <Button type="submit" data-testid="create-confirm" :disabled="createForm.processing || !createForm.name.trim() || !createForm.reason.trim()">
+                        <Button variant="primary" type="submit" data-testid="create-confirm" :disabled="createForm.processing || !createForm.name.trim() || !createForm.reason.trim()">
                             <PhCircleNotch v-if="createForm.processing" class="animate-spin" aria-hidden="true" />Add template
                         </Button>
                     </AlertDialogFooter>
@@ -904,7 +904,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                 </AlertDialogDescription>
                 <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                     <AlertDialogCancel class="mt-0">Keep my edits</AlertDialogCancel>
-                    <Button data-testid="starter-confirm" @click="confirmStarter">Replace</Button>
+                    <Button variant="primary" data-testid="starter-confirm" @click="confirmStarter">Replace</Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

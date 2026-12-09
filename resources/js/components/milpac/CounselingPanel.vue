@@ -304,13 +304,13 @@ function submitAppeal() {
 const emptyText = computed(() => (seesBoth.value ? 'No counseling records on file.' : 'No Letters of Reprimand on file.'));
 const typeLabel = (type) => COUNSELING_TYPES[type]?.label ?? type;
 const typeShort = (type) => COUNSELING_TYPES[type]?.short ?? type;
-const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outline' };
+const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutral' };
 </script>
 
 <template>
     <MilpacPanel title="Counseling" data-testid="counseling-panel">
         <template v-if="records.length" #count>
-            <Badge variant="secondary" class="rounded-full tabular-nums" :aria-label="`${records.length} ${records.length === 1 ? 'record' : 'records'}`" data-testid="counseling-count">
+            <Badge variant="neutral" class="rounded-full tabular-nums" :aria-label="`${records.length} ${records.length === 1 ? 'record' : 'records'}`" data-testid="counseling-count">
                 {{ records.length }}
             </Badge>
         </template>
@@ -332,7 +332,7 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
             </InlineNotice>
 
             <div v-if="canFile.length && !filing">
-                <Button variant="outline" size="sm" data-testid="counseling-file-open" @click="openFiling"><PhPlus aria-hidden="true" />File a record</Button>
+                <Button variant="secondary" size="sm" data-testid="counseling-file-open" @click="openFiling"><PhPlus aria-hidden="true" />File a record</Button>
             </div>
 
             <form v-if="filing" class="space-y-3" data-testid="counseling-form" @submit.prevent="submitFiling">
@@ -514,11 +514,11 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
                 </div>
 
                 <div class="flex gap-2">
-                    <Button type="submit" size="sm" :disabled="fileForm.processing" data-testid="counseling-submit">File record</Button>
-                    <Button v-if="generating" type="button" size="sm" variant="outline" :disabled="preview.loading" data-testid="counseling-preview" @click="openPreview">
+                    <Button variant="primary" type="submit" size="sm" :disabled="fileForm.processing" data-testid="counseling-submit">File record</Button>
+                    <Button v-if="generating" type="button" size="sm" variant="secondary" :disabled="preview.loading" data-testid="counseling-preview" @click="openPreview">
                         <PhEye aria-hidden="true" />Preview
                     </Button>
-                    <Button type="button" size="sm" variant="outline" data-testid="counseling-cancel" @click="filing = false">Cancel</Button>
+                    <Button type="button" size="sm" variant="secondary" data-testid="counseling-cancel" @click="filing = false">Cancel</Button>
                 </div>
             </form>
         </div>
@@ -536,16 +536,16 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
                 :data-expired="record.expired ? 'true' : undefined"
             >
                 <div class="flex flex-wrap items-center gap-2">
-                    <Badge :variant="record.type === 'lor' ? 'danger' : 'warning'" :title="typeLabel(record.type)" data-testid="counseling-type-badge">
+                    <Badge :variant="record.type === 'lor' ? 'bad' : 'warn'" :title="typeLabel(record.type)" data-testid="counseling-type-badge">
                         {{ typeShort(record.type) }}<span class="sr-only">: {{ typeLabel(record.type) }}</span>
                     </Badge>
                     <time :datetime="record.date" class="font-mono text-xs" data-testid="counseling-date-text">{{ forumDate(record.date) }}</time>
                     <span v-if="record.kindLabel" class="text-xs text-muted-foreground" data-testid="counseling-kind-text">{{ record.kindLabel }}</span>
-                    <Badge v-if="record.frozen && record.freezesAt" variant="secondary" data-testid="counseling-frozen">
+                    <Badge v-if="record.frozen && record.freezesAt" variant="neutral" data-testid="counseling-frozen">
                         <PhLock aria-hidden="true" />Frozen <time :datetime="record.freezesAt">{{ utcStamp(record.freezesAt) }}</time>
                     </Badge>
-                    <Badge v-if="record.appeal" variant="warning" data-testid="counseling-appeal-filed">{{ appealWords(record.type).filed }}</Badge>
-                    <Badge v-if="record.expired" variant="secondary" data-testid="counseling-expired">
+                    <Badge v-if="record.appeal" variant="warn" data-testid="counseling-appeal-filed">{{ appealWords(record.type).filed }}</Badge>
+                    <Badge v-if="record.expired" variant="neutral" data-testid="counseling-expired">
                         Expired <time :datetime="record.expired.date">{{ forumDate(record.expired.date) }}</time>
                     </Badge>
                     <Badge :variant="drive(record.driveStatus).tone" class="ml-auto" data-testid="counseling-drive">{{ drive(record.driveStatus).label }}</Badge>
@@ -629,8 +629,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
                         <p v-if="editForm.errors.audit_reason" class="text-xs text-destructive" data-testid="counseling-edit-why-error">{{ editForm.errors.audit_reason }}</p>
                     </div>
                     <div class="flex gap-2">
-                        <Button type="submit" size="sm" :disabled="editForm.processing" data-testid="counseling-edit-save">Save correction</Button>
-                        <Button type="button" size="sm" variant="outline" @click="cancelChange">Cancel</Button>
+                        <Button variant="primary" type="submit" size="sm" :disabled="editForm.processing" data-testid="counseling-edit-save">Save correction</Button>
+                        <Button type="button" size="sm" variant="secondary" @click="cancelChange">Cancel</Button>
                     </div>
                 </form>
 
@@ -642,8 +642,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
                         <p v-if="deleteForm.errors.audit_reason" class="text-xs text-destructive" data-testid="counseling-delete-why-error">{{ deleteForm.errors.audit_reason }}</p>
                     </div>
                     <div class="flex gap-2">
-                        <Button type="submit" size="sm" variant="destructive" :disabled="deleteForm.processing" data-testid="counseling-delete-confirm">Delete record</Button>
-                        <Button type="button" size="sm" variant="outline" @click="cancelChange">Cancel</Button>
+                        <Button type="submit" size="sm" variant="danger" :disabled="deleteForm.processing" data-testid="counseling-delete-confirm">Delete record</Button>
+                        <Button type="button" size="sm" variant="secondary" @click="cancelChange">Cancel</Button>
                     </div>
                 </form>
 
@@ -655,8 +655,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
                         <p v-if="overturnForm.errors.reason" class="text-xs text-destructive" data-testid="counseling-overturn-why-error">{{ overturnForm.errors.reason }}</p>
                     </div>
                     <div class="flex gap-2">
-                        <Button type="submit" size="sm" :disabled="overturnForm.processing" data-testid="counseling-overturn-confirm">Overturn record</Button>
-                        <Button type="button" size="sm" variant="outline" @click="cancelChange">Cancel</Button>
+                        <Button variant="primary" type="submit" size="sm" :disabled="overturnForm.processing" data-testid="counseling-overturn-confirm">Overturn record</Button>
+                        <Button type="button" size="sm" variant="secondary" @click="cancelChange">Cancel</Button>
                     </div>
                 </form>
             </li>
@@ -682,10 +682,10 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'outlin
                     <p class="text-xs text-muted-foreground">Up to {{ APPEAL_STATEMENT_MAX }} characters.</p>
                     <p v-if="appealForm.errors.statement" class="text-xs text-destructive" data-testid="counseling-appeal-error">{{ appealForm.errors.statement }}</p>
                     <div class="flex gap-2">
-                        <Button type="submit" size="sm" :disabled="appealForm.processing" data-testid="counseling-appeal-submit">
+                        <Button variant="primary" type="submit" size="sm" :disabled="appealForm.processing" data-testid="counseling-appeal-submit">
                             {{ appealing ? appealWords(appealing.type).submit : '' }}
                         </Button>
-                        <Button type="button" size="sm" variant="outline" @click="appealing = null">Cancel</Button>
+                        <Button type="button" size="sm" variant="secondary" @click="appealing = null">Cancel</Button>
                     </div>
                 </form>
             </DialogContent>

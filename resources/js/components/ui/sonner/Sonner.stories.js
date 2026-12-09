@@ -30,10 +30,10 @@ export const Toasts = {
         },
         template: `
             <div class="flex flex-wrap gap-2 p-4">
-                <Button variant="outline" @click="plain">Plain</Button>
-                <Button variant="outline" @click="success">Success</Button>
-                <Button variant="outline" @click="warning">Warning</Button>
-                <Button variant="outline" @click="error">Error</Button>
+                <Button variant="secondary" @click="plain">Plain</Button>
+                <Button variant="secondary" @click="success">Success</Button>
+                <Button variant="secondary" @click="warning">Warning</Button>
+                <Button variant="secondary" @click="error">Error</Button>
             </div>
             <Toaster :theme="theme" position="bottom-right" close-button />`,
     }),

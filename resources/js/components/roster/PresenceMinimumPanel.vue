@@ -71,12 +71,12 @@ function save() {
                 <Label for="presence-minimum-minutes">Minutes</Label>
                 <Input id="presence-minimum-minutes" v-model="minutes" type="number" min="1" max="60" class="w-24" />
             </div>
-            <Button type="submit" size="sm" :disabled="saving">Save</Button>
+            <Button variant="primary" type="submit" size="sm" :disabled="saving">Save</Button>
             <Button
                 v-if="!current.isDefault"
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 :disabled="saving"
                 data-testid="presence-minimum-reset"
                 @click="send(null, 'Presence minimum back to the default')"

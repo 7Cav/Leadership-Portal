@@ -101,14 +101,14 @@ function pick(value) {
             <p>{{ ask.message }}</p>
             <div class="mt-2 flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" :data-testid="`${testid}-${ask.kind}-cancel`" @click="ask = null">{{ ask.kind === 'move' ? 'Keep it there' : 'Cancel' }}</Button>
-                <Button type="button" size="sm" :data-testid="`${testid}-${ask.kind}-confirm`" :disabled="sending" @click="confirm">
+                <Button variant="primary" type="button" size="sm" :data-testid="`${testid}-${ask.kind}-confirm`" :disabled="sending" @click="confirm">
                     {{ ask.kind === 'move' ? 'Move it here' : 'Place it anyway' }}
                 </Button>
             </div>
         </div>
         <div v-else class="flex items-center justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" :data-testid="`${testid}-cancel`" @click="emit('cancel')">Cancel</Button>
-            <Button type="submit" size="sm" :data-testid="`${testid}-submit`" :disabled="!ready">{{ sending ? 'Placing' : submitLabel }}</Button>
+            <Button variant="primary" type="submit" size="sm" :data-testid="`${testid}-submit`" :disabled="!ready">{{ sending ? 'Placing' : submitLabel }}</Button>
         </div>
     </form>
 </template>

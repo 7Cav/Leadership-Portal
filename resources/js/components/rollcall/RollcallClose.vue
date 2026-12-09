@@ -108,7 +108,7 @@ function onEdited(value) {
                     <p class="font-medium">Closed and sent to {{ destination }}</p>
                     <p class="mt-0.5 text-xs text-muted-foreground">Signatures and marks are locked. An edit of the report reopens this roll call.</p>
                 </div>
-                <Button variant="outline" size="sm" as-child><Link :href="report.href">Open the weekly report</Link></Button>
+                <Button variant="secondary" size="sm" as-child><Link :href="report.href">Open the weekly report</Link></Button>
             </div>
 
             <Card class="gap-3 p-5" data-testid="close-post">
@@ -117,7 +117,7 @@ function onEdited(value) {
                     The post now has every signature and practice mark. Copy it and edit the post you made<template v-if="posted"> on {{ forumDate(posted.at) }}</template>.
                 </p>
                 <div class="flex flex-wrap items-center gap-3">
-                    <Button variant="outline" :disabled="!postReady" data-testid="close-copy" @click="emit('copy')">
+                    <Button variant="secondary" :disabled="!postReady" data-testid="close-copy" @click="emit('copy')">
                         <PhCopy />{{ copied ? 'Copied' : 'Copy updated BBCode' }}
                     </Button>
                     <a
@@ -197,7 +197,7 @@ function onEdited(value) {
                         <span :class="!check.done && 'text-muted-foreground'">{{ check.label }}</span>
                     </li>
                 </ul>
-                <Button
+                <Button variant="primary"
                     v-if="!report.sent"
                     class="h-11 w-full sm:h-9"
                     :disabled="Boolean(disabledReason) || sending || !slotSet || !confirmed"

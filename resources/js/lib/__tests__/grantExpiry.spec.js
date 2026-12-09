@@ -13,14 +13,14 @@ describe('grantExpiry', () => {
 
     it('labels each kind of end date', () => {
         expect(grantStatus(grant(), NOW).label).toBeNull();
-        expect(grantStatus(grant({ mode: 'ends', expires_at: '2026-11-30T23:59:59Z' }), NOW)).toEqual({ label: 'Ends 30NOV26', tone: 'outline', soon: false });
+        expect(grantStatus(grant({ mode: 'ends', expires_at: '2026-11-30T23:59:59Z' }), NOW)).toEqual({ label: 'Ends 30NOV26', tone: 'neutral', soon: false });
         expect(grantStatus(grant({ mode: 'renew', expires_at: '2026-11-30T23:59:59Z' }), NOW).label).toBe('Renew by 30NOV26');
         expect(grantStatus(grant({ mode: 'renew', expires_at: '2026-10-31T23:59:59Z', past_end: true }), NOW).label).toBe('Lapsed since 31OCT26, renew to restore');
         expect(grantStatus(grant({ mode: 'ends', expires_at: '2026-10-31T23:59:59Z', past_end: true }), NOW).label).toBe('Ended');
     });
 
     it('warns about a grant ending within 7 days', () => {
-        expect(grantStatus(grant({ mode: 'ends', expires_at: '2026-11-05T23:59:59Z' }), NOW)).toMatchObject({ tone: 'warning', soon: true });
+        expect(grantStatus(grant({ mode: 'ends', expires_at: '2026-11-05T23:59:59Z' }), NOW)).toMatchObject({ tone: 'warn', soon: true });
     });
 
     it('trusts the server on whether the date has passed', () => {

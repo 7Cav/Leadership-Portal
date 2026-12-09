@@ -42,7 +42,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       '--gap': spacing,
     }"
     v-bind="forwarded"
-    :class="cn('group/toggle-group flex w-fit items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=default]:data-[variant=outline]:shadow-xs data-[variant=segment]:gap-0.5 data-[variant=segment]:bg-muted data-[variant=segment]:p-0.5', props.class)"
+    :class="cn('group/toggle-group flex w-fit items-center gap-[--spacing(var(--gap))] rounded-md data-[variant=segment]:gap-0.5 data-[variant=segment]:border data-[variant=segment]:border-border data-[variant=segment]:bg-muted data-[variant=segment]:p-0.5', props.class)"
   >
     <slot v-bind="slotProps" />
   </ToggleGroupRoot>

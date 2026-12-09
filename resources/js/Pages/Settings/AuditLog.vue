@@ -73,7 +73,7 @@ function goTo(url) {
             <div class="min-w-0">
                 <h1 class="text-xl font-semibold tracking-tight">Audit log</h1>
             </div>
-            <Badge variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin only</Badge>
+            <Badge variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin only</Badge>
         </div>
 
         <Card class="min-w-0 gap-0 py-0">
@@ -137,8 +137,8 @@ function goTo(url) {
                 </div>
 
                 <div class="col-span-full flex gap-2">
-                    <Button type="submit" data-testid="apply-filters">Apply filters</Button>
-                    <Button type="button" variant="outline" data-testid="clear-filters" @click="clearFilters">Clear</Button>
+                    <Button variant="primary" type="submit" data-testid="apply-filters">Apply filters</Button>
+                    <Button type="button" variant="secondary" data-testid="clear-filters" @click="clearFilters">Clear</Button>
                 </div>
             </form>
 
@@ -201,10 +201,10 @@ function goTo(url) {
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
                 <span class="tabular-nums">{{ entries.total }} total, page {{ entries.current_page }} of {{ entries.last_page }}</span>
                 <div class="flex gap-2">
-                    <Button variant="outline" size="sm" data-testid="prev-page" :disabled="!entries.prev_page_url" @click="goTo(entries.prev_page_url)">
+                    <Button variant="secondary" size="sm" data-testid="prev-page" :disabled="!entries.prev_page_url" @click="goTo(entries.prev_page_url)">
                         <PhCaretLeft aria-hidden="true" />Previous
                     </Button>
-                    <Button variant="outline" size="sm" data-testid="next-page" :disabled="!entries.next_page_url" @click="goTo(entries.next_page_url)">
+                    <Button variant="secondary" size="sm" data-testid="next-page" :disabled="!entries.next_page_url" @click="goTo(entries.next_page_url)">
                         Next<PhCaretRight aria-hidden="true" />
                     </Button>
                 </div>

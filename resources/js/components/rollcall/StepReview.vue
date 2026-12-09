@@ -76,7 +76,7 @@ const weeksText = (weeks) => `${weeks.length === 1 ? 'the week' : 'the weeks'} $
         <div class="flex-1 space-y-1">
             <p v-for="blocker in blockers" :key="blocker">{{ blocker }}</p>
         </div>
-        <Button v-if="counts.unmarked" variant="outline" size="sm" @click="emit('go', fixStep)">Fix in step {{ fixStep }}</Button>
+        <Button v-if="counts.unmarked" variant="secondary" size="sm" @click="emit('go', fixStep)">Fix in step {{ fixStep }}</Button>
     </div>
 
     <div class="mt-4 grid gap-4 xl:grid-cols-2">

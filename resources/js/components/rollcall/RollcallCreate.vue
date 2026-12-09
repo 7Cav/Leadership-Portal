@@ -135,14 +135,14 @@ async function create(notHeld = false) {
                     </p>
                     <div v-else class="flex flex-wrap items-center gap-2 text-[13px]" data-testid="create-no-slot">
                         <span class="text-muted-foreground">This section has no practice slot, so the post has no date.</span>
-                        <Button type="button" variant="outline" size="sm" :disabled="disabled" @click="emit('set-slot')">Set the practice slot</Button>
+                        <Button type="button" variant="secondary" size="sm" :disabled="disabled" @click="emit('set-slot')">Set the practice slot</Button>
                     </div>
                 </div>
 
                 <div class="grid gap-1.5">
                     <div v-if="training.platoon && training.enforced" class="flex flex-wrap items-center gap-2">
                         <Badge
-                            variant="outline"
+                            variant="neutral"
                             class="border-primary/40 bg-primary/10 px-1.5 text-[11px] font-normal text-foreground"
                             data-testid="create-topic-source"
                         >
@@ -170,11 +170,11 @@ async function create(notHeld = false) {
                 </div>
 
                 <div class="flex flex-wrap gap-2 border-t border-border pt-5">
-                    <Button type="submit" class="h-11 sm:h-9" :disabled="disabled" :title="disabledReason ?? undefined" data-testid="create-rollcall">Create roll call</Button>
+                    <Button variant="primary" type="submit" class="h-11 sm:h-9" :disabled="disabled" :title="disabledReason ?? undefined" data-testid="create-rollcall">Create roll call</Button>
                     <Button
                         v-if="start"
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         class="h-11 sm:h-9"
                         :disabled="disabled"
                         :title="disabledReason ?? undefined"

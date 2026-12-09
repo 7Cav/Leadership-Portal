@@ -224,7 +224,7 @@ async function dismiss(player) {
                 <div class="min-w-0">
                     <p class="flex items-center gap-2">
                         <b class="truncate font-medium" data-testid="unmatched-name">{{ player.playerName }}</b>
-                        <Badge variant="outline" class="shrink-0">{{ player.platformLabel }}</Badge>
+                        <Badge variant="neutral" class="shrink-0">{{ player.platformLabel }}</Badge>
                     </p>
                     <p class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                         <span class="truncate font-mono" data-testid="unmatched-id">{{ player.platformId }}</span>
@@ -257,11 +257,11 @@ async function dismiss(player) {
 
                 <div v-if="of(player).confirming" class="flex flex-wrap items-center gap-2 text-xs" data-testid="dismiss-confirm">
                     <span class="text-muted-foreground">Not a trooper? They stay off the lists until linked.</span>
-                    <Button variant="destructive" size="xs" data-testid="confirm-dismiss" :disabled="of(player).busy" @click="dismiss(player)">Dismiss</Button>
-                    <Button variant="outline" size="xs" :disabled="of(player).busy" @click="of(player).confirming = false">Keep</Button>
+                    <Button variant="danger" size="xs" data-testid="confirm-dismiss" :disabled="of(player).busy" @click="dismiss(player)">Dismiss</Button>
+                    <Button variant="secondary" size="xs" :disabled="of(player).busy" @click="of(player).confirming = false">Keep</Button>
                 </div>
                 <div v-else class="flex flex-wrap items-center gap-2">
-                    <Button
+                    <Button variant="primary"
                         v-if="!linkBlocked(player)"
                         size="sm"
                         data-testid="unmatched-link"
@@ -272,7 +272,7 @@ async function dismiss(player) {
                         <PhCircleNotch v-if="of(player).busy" class="animate-spin" aria-hidden="true" />Link and mark attended
                     </Button>
                     <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         data-testid="unmatched-dismiss"
                         :disabled="!editable || of(player).busy"
@@ -291,14 +291,14 @@ async function dismiss(player) {
                 <div class="min-w-0 flex-1 opacity-60">
                     <p class="flex items-center gap-2">
                         <span class="truncate">{{ entry.player.playerName }}</span>
-                        <Badge variant="outline" class="shrink-0">{{ entry.player.platformLabel }}</Badge>
+                        <Badge variant="neutral" class="shrink-0">{{ entry.player.platformLabel }}</Badge>
                     </p>
                     <p class="truncate text-xs text-muted-foreground" data-testid="linked-note">
                         Linked to <bdi>{{ entry.trooperName }}</bdi>
                     </p>
                 </div>
                 <Button
-                    variant="outline"
+                    variant="secondary"
                     size="xs"
                     data-testid="undo-link"
                     :disabled="!editable || !undoLink || unlinking.has(keyOf(entry.player))"
@@ -316,8 +316,8 @@ async function dismiss(player) {
                 <li v-for="player in departed" :key="keyOf(player)" class="px-4 py-2" :data-testid="`departed-${player.platformId}`">
                     <p class="flex items-center gap-2">
                         <span class="truncate text-muted-foreground">{{ player.playerName }}</span>
-                        <Badge variant="outline" class="shrink-0">{{ player.platformLabel }}</Badge>
-                        <Badge variant="secondary" class="shrink-0">Departed</Badge>
+                        <Badge variant="neutral" class="shrink-0">{{ player.platformLabel }}</Badge>
+                        <Badge variant="neutral" class="shrink-0">Departed</Badge>
                     </p>
                     <p class="truncate font-mono text-xs text-muted-foreground">{{ player.platformId }}</p>
                     <p class="text-xs text-muted-foreground" data-testid="departed-note">
@@ -339,12 +339,12 @@ async function dismiss(player) {
                     <div class="min-w-0 flex-1">
                         <p class="flex items-center gap-2">
                             <span class="truncate text-muted-foreground">{{ player.playerName }}</span>
-                            <Badge variant="outline" class="shrink-0">{{ player.platformLabel }}</Badge>
+                            <Badge variant="neutral" class="shrink-0">{{ player.platformLabel }}</Badge>
                         </p>
                         <p class="truncate font-mono text-xs text-muted-foreground">{{ player.platformId }}</p>
                     </div>
                     <Button
-                        variant="outline"
+                        variant="secondary"
                         size="xs"
                         data-testid="undo-dismiss"
                         :disabled="!editable || !restore || restoring.has(keyOf(player))"
@@ -374,7 +374,7 @@ async function dismiss(player) {
                 </AlertDialogDescription>
                 <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                     <AlertDialogCancel class="mt-0" data-testid="replace-cancel">Cancel</AlertDialogCancel>
-                    <Button data-testid="replace-confirm" @click="confirmReplace">Replace</Button>
+                    <Button variant="primary" data-testid="replace-confirm" @click="confirmReplace">Replace</Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

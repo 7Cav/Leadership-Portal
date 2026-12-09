@@ -46,7 +46,7 @@ export const Open = {
         components: parts,
         template: `
             <DropdownMenu :default-open="true" :modal="false">
-                <DropdownMenuTrigger as-child><Button variant="outline">Account</Button></DropdownMenuTrigger>
+                <DropdownMenuTrigger as-child><Button variant="secondary">Account</Button></DropdownMenuTrigger>
                 <DropdownMenuContent class="w-56" align="start">
                     <DropdownMenuLabel>Signed in as Trooper.A</DropdownMenuLabel>
                     <DropdownMenuSeparator />

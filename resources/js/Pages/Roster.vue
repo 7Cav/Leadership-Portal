@@ -429,7 +429,7 @@ function syncNow() {
                 <DropdownMenu v-if="scopeOptions.length" v-model:open="scopeMenuOpen">
                     <DropdownMenuTrigger as-child>
                         <Button
-                            variant="outline"
+                            variant="secondary"
                             size="sm"
                             data-testid="roster-scope"
                             :aria-label="`Unit: ${unit?.callsign ?? unit?.name}. Change unit`"
@@ -487,7 +487,7 @@ function syncNow() {
                 <Tooltip>
                     <TooltipTrigger as-child>
                         <Badge
-                            :variant="sync.stale ? 'warning' : 'outline'"
+                            :variant="sync.stale ? 'warn' : 'neutral'"
                             tabindex="0"
                             class="h-7 px-2.5 text-xs"
                             data-testid="roster-sync-stamp"
@@ -507,7 +507,7 @@ function syncNow() {
 
                 <Badge
                     v-if="unitSyncLabel"
-                    :variant="sync.unit.status === 'success' ? 'outline' : 'warning'"
+                    :variant="sync.unit.status === 'success' ? 'neutral' : 'warn'"
                     class="h-7 px-2.5 text-xs"
                     data-testid="roster-unit-sync"
                 >
@@ -520,7 +520,7 @@ function syncNow() {
                     <Tooltip v-if="viewAs">
                         <TooltipTrigger as-child>
                             <Button
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 aria-disabled="true"
                                 class="cursor-not-allowed opacity-60"
@@ -536,7 +536,7 @@ function syncNow() {
                     </Tooltip>
                     <Button
                         v-else
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         :disabled="syncing"
                         data-testid="roster-sync-now"
@@ -603,7 +603,7 @@ function syncNow() {
                 <div v-if="can.editGuidon" class="flex items-center gap-3 rounded-lg border border-border p-4">
                     <h2 class="text-sm font-semibold">Guidon</h2>
                     <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         data-testid="roster-guidon"
                         @click="guidonOpen = true"

@@ -53,7 +53,7 @@ export const WithTrigger = {
         components: parts,
         template: `
             <AlertDialog>
-                <AlertDialogTrigger as-child><Button variant="destructive">Discard draft</Button></AlertDialogTrigger>
+                <AlertDialogTrigger as-child><Button variant="danger">Discard draft</Button></AlertDialogTrigger>
                 ${body}
             </AlertDialog>`,
     }),

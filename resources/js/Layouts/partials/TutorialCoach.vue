@@ -138,11 +138,11 @@ onBeforeUnmount(() => {
             </ol>
             <p v-if="step.note" class="mt-3 rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">{{ step.note }}</p>
             <div class="mt-4 flex items-center gap-2">
-                <Button variant="outline" size="sm" :disabled="index === 0" data-testid="tutorial-back" @click="back">Back</Button>
+                <Button variant="secondary" size="sm" :disabled="index === 0" data-testid="tutorial-back" @click="back">Back</Button>
                 <Link :href="step.href" class="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground">Go to the page</Link>
                 <template v-if="index < steps.length - 1">
                     <Button v-if="!stepDone" variant="ghost" size="sm" class="ml-auto" data-testid="tutorial-skip" @click="skip">Skip</Button>
-                    <Button
+                    <Button variant="primary"
                         size="sm"
                         :class="['bg-changelog text-white hover:bg-changelog/90', stepDone ? 'ml-auto' : '']"
                         :disabled="!stepDone"

@@ -19,7 +19,7 @@ const meta = computed(() => SOURCES[kind.value]);
     <TooltipProvider :delay-duration="200">
         <Tooltip>
             <TooltipTrigger as-child>
-                <Badge v-if="kind === 'loa'" variant="outline" tabindex="0" :data-provenance="kind" :aria-label="`${meta.label}: ${meta.detail}`">
+                <Badge v-if="kind === 'loa'" variant="neutral" tabindex="0" :data-provenance="kind" :aria-label="`${meta.label}: ${meta.detail}`">
                     <component :is="meta.icon" aria-hidden="true" />{{ meta.label }}
                 </Badge>
                 <span

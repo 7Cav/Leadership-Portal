@@ -31,11 +31,11 @@ const COLUMNS = [
 // What the Report column says: a unit still waiting on its children is "Holding" however its own
 // report stands, matching the roll-up navigator.
 function statusOf(unit) {
-    if (unit.holding) return { key: 'holding', label: 'Holding', variant: 'warning', rank: 0 };
-    if (unit.status === 'draft') return { key: 'draft', label: 'Draft', variant: 'warning', rank: 1 };
-    if (unit.status === 'not_started') return { key: 'not_started', label: 'Not started', variant: 'outline', rank: 2 };
+    if (unit.holding) return { key: 'holding', label: 'Holding', variant: 'warn', rank: 0 };
+    if (unit.status === 'draft') return { key: 'draft', label: 'Draft', variant: 'warn', rank: 1 };
+    if (unit.status === 'not_started') return { key: 'not_started', label: 'Not started', variant: 'neutral', rank: 2 };
 
-    return { key: 'sent', label: 'Sent', variant: 'success', rank: 3 };
+    return { key: 'sent', label: 'Sent', variant: 'good', rank: 3 };
 }
 
 const rows = computed(() =>

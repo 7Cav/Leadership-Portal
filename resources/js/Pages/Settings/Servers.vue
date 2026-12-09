@@ -153,8 +153,8 @@ function outcomeLine(outcome) {
                 </p>
             </div>
             <div class="flex items-center gap-2">
-                <Badge variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
-                <Button data-testid="fetch-servers" :disabled="fetching" @click="fetchServers">
+                <Badge variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
+                <Button variant="primary" data-testid="fetch-servers" :disabled="fetching" @click="fetchServers">
                     <PhArrowsClockwise aria-hidden="true" />{{ fetching ? 'Fetching' : 'Fetch servers' }}
                 </Button>
             </div>
@@ -177,7 +177,7 @@ function outcomeLine(outcome) {
             <Badge
                 v-for="option in interfaces"
                 :key="option.value"
-                :variant="option.credentialsSet ? 'secondary' : 'outline'"
+                variant="neutral"
                 :data-testid="`credentials-${option.value}`"
                 class="gap-1"
             >
@@ -196,16 +196,16 @@ function outcomeLine(outcome) {
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
                             {{ game.name }}
-                            <Badge v-if="game.retired" variant="outline">Retired</Badge>
+                            <Badge v-if="game.retired" variant="neutral">Retired</Badge>
                             <span class="font-normal text-muted-foreground" :data-testid="`interface-${game.id}`">{{ interfaceLabel(game.interface) }}</span>
-                            <Badge :variant="game.captureConfigured ? 'secondary' : 'outline'" :data-testid="`configured-${game.id}`">
+                            <Badge variant="neutral" :data-testid="`configured-${game.id}`">
                                 {{ game.interface === 'impossible' ? "Can't be read" : game.captureConfigured ? 'Configured' : 'Not configured' }}
                             </Badge>
                         </p>
                         <Button
                             v-if="game.connections.length"
                             size="sm"
-                            variant="outline"
+                            variant="secondary"
                             :disabled="testing !== null"
                             :data-testid="`test-${game.id}`"
                             @click="testConnection(game)"
@@ -221,7 +221,7 @@ function outcomeLine(outcome) {
                             class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]"
                         >
                             <span>{{ server.name }}</span>
-                            <Badge :variant="server.type === 'training' ? 'secondary' : 'outline'">{{ typeLabel(server.type) }}</Badge>
+                            <Badge variant="neutral">{{ typeLabel(server.type) }}</Badge>
                             <span class="text-muted-foreground">{{ interfaceLabel(server.interface) }}</span>
                             <span v-if="!server.credentialsSet" class="text-destructive">credentials not set</span>
                             <span v-if="server.missing" class="text-destructive">no longer listed</span>
@@ -298,7 +298,7 @@ function outcomeLine(outcome) {
                             <TableCell>
                                 <span class="flex flex-wrap items-center gap-1.5 font-medium">
                                     {{ server.name }}
-                                    <Badge v-if="server.missing" variant="outline" :data-testid="`missing-${server.id}`">No longer listed</Badge>
+                                    <Badge v-if="server.missing" variant="neutral" :data-testid="`missing-${server.id}`">No longer listed</Badge>
                                 </span>
                                 <span class="block text-xs text-muted-foreground">{{ interfaceLabel(server.interface) }} · <span class="font-mono">{{ server.externalId }}</span></span>
                             </TableCell>
@@ -328,7 +328,7 @@ function outcomeLine(outcome) {
                                 <span v-else class="text-muted-foreground">—</span>
                             </TableCell>
                             <TableCell class="px-4 text-right">
-                                <Button size="sm" variant="outline" :disabled="!changed(server)" :data-testid="`save-${server.id}`" @click="save(server)">Save</Button>
+                                <Button size="sm" variant="secondary" :disabled="!changed(server)" :data-testid="`save-${server.id}`" @click="save(server)">Save</Button>
                             </TableCell>
                         </TableRow>
                         <TableRow v-if="rowErrors[server.id]" class="hover:bg-transparent">

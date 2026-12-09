@@ -56,7 +56,7 @@ const lastTried = computed(() => (props.telemetry.lastAttemptAt ? `${forumDateTi
         <p v-else class="min-w-[14rem] flex-1">
             Capture is not set up yet<template v-if="telemetry.platformLabel"> for {{ telemetry.platformLabel }}</template>, so nothing was pre-filled. Mark attendance by hand.
         </p>
-        <Button v-if="telemetry.canRetry" variant="outline" size="sm" :disabled="!editable || retrying" data-testid="telemetry-retry" @click="$emit('retry')">
+        <Button v-if="telemetry.canRetry" variant="secondary" size="sm" :disabled="!editable || retrying" data-testid="telemetry-retry" @click="$emit('retry')">
             <PhCircleNotch v-if="retrying" class="animate-spin" aria-hidden="true" />{{ retrying ? 'Trying' : 'Try again' }}
         </Button>
     </div>

@@ -33,7 +33,7 @@ const contentsOpen = ref(false);
             data-testid="docs-contents-column"
         >
             <Button
-                variant="outline"
+                variant="secondary"
                 class="w-full justify-start lg:hidden"
                 data-testid="docs-contents-toggle"
                 :aria-expanded="contentsOpen"

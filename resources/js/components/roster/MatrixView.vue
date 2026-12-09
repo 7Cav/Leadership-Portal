@@ -268,7 +268,7 @@ function clearAll() {
                 </ToggleGroup>
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
-                        <Button variant="outline" size="sm" data-testid="matrix-sort"><PhSortAscending />{{ SORTS[sortKey].label }}</Button>
+                        <Button variant="secondary" size="sm" data-testid="matrix-sort"><PhSortAscending />{{ SORTS[sortKey].label }}</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">Sort troopers</DropdownMenuLabel>
@@ -331,7 +331,7 @@ function clearAll() {
                         <td :colspan="range.length + 4" class="!py-12">
                             <div class="sticky left-0 flex w-[min(100%,calc(100vw-3rem))] flex-col items-center">
                                 <EmptyState :icon="PhMagnifyingGlass" title="No troopers match these filters">Clear the filters to see everyone in this unit.</EmptyState>
-                                <Button variant="outline" size="sm" class="mt-3" @click="clearAll">Clear filters</Button>
+                                <Button variant="secondary" size="sm" class="mt-3" @click="clearAll">Clear filters</Button>
                             </div>
                         </td>
                     </tr>
@@ -403,7 +403,7 @@ function clearAll() {
                             <td class="sum sum-rc font-medium" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</td>
                             <td class="sum sum-sp font-medium" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
                             <td class="sum sum-risk">
-                                <Badge v-if="row.unit.kpis.atRisk" variant="warning" class="tabular-nums">{{ row.unit.kpis.atRisk }} at-risk</Badge>
+                                <Badge v-if="row.unit.kpis.atRisk" variant="warn" class="tabular-nums">{{ row.unit.kpis.atRisk }} at-risk</Badge>
                                 <span v-else class="text-muted-foreground">None</span>
                             </td>
                         </tr>
@@ -448,8 +448,8 @@ function clearAll() {
                             <td class="sum sum-rc" :class="toneClass[percentTone(row.trooper.kpis?.rc)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
                             <td class="sum sum-sp" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
                             <td class="sum sum-risk">
-                                <Badge v-if="row.trooper.kpis?.onLoa" variant="outline"><PhLockSimple />LOA</Badge>
-                                <Badge v-else-if="row.trooper.kpis?.atRisk" variant="warning" :title="`Missed ${row.trooper.kpis.missed} of the last 4 section practices`" data-testid="matrix-at-risk"><PhWarning />At-risk</Badge>
+                                <Badge v-if="row.trooper.kpis?.onLoa" variant="neutral"><PhLockSimple />LOA</Badge>
+                                <Badge v-else-if="row.trooper.kpis?.atRisk" variant="warn" :title="`Missed ${row.trooper.kpis.missed} of the last 4 section practices`" data-testid="matrix-at-risk"><PhWarning />At-risk</Badge>
                                 <span
                                     v-else-if="staffReportsText(row.trooper.staffReports)"
                                     class="block text-[11px] leading-tight font-medium"

@@ -155,7 +155,7 @@ function assigned() {
                         <button type="button" class="text-xs text-muted-foreground underline-offset-2 hover:underline" @click="emit('select-unit', billet.unitId)">in {{ billet.unitLabel }}</button>
                     </div>
                     <div class="mt-2 flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" size="sm" :disabled="confirming === billet.positionId" data-testid="billet-renamed-confirm" @click="confirmName(billet)">
+                        <Button type="button" variant="secondary" size="sm" :disabled="confirming === billet.positionId" data-testid="billet-renamed-confirm" @click="confirmName(billet)">
                             Confirm name
                         </Button>
                     </div>
@@ -175,12 +175,12 @@ function assigned() {
                             Nobody is placed wrong, but rosters and reports show only the name, so people may mix them up. To tell them apart, rename one in the Cav or move it.
                         </p>
                         <div class="mt-2 flex flex-wrap gap-2">
-                            <Button type="button" variant="outline" size="sm" data-testid="billet-conflict-fine" @click="resolving = { conflict, keep: null }">Fine as it is</Button>
+                            <Button type="button" variant="secondary" size="sm" data-testid="billet-conflict-fine" @click="resolving = { conflict, keep: null }">Fine as it is</Button>
                             <Button
                                 v-for="at in placementUnits(conflict)"
                                 :key="at.unitId"
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 data-testid="billet-conflict-open"
                                 @click="emit('select-unit', at.unitId)"
@@ -194,7 +194,7 @@ function assigned() {
                         <p class="mt-0.5" data-testid="billet-conflict-text">
                             {{ conflict.title }} is set up in {{ placementUnits(conflict).length === 2 ? 'both ' : '' }}<template v-for="(at, index) in placementUnits(conflict)" :key="at.unitId"
                                 ><template v-if="index > 0">{{ index === placementUnits(conflict).length - 1 ? ' and ' : ', ' }}</template>{{ at.label }}
-                                <Badge variant="outline" class="align-middle">{{ placementBadge(at) }}</Badge></template
+                                <Badge variant="neutral" class="align-middle">{{ placementBadge(at) }}</Badge></template
                             >. Its holder can only be placed in one, and is in {{ placementUnits(conflict)[0].label }} now.
                         </p>
                         <div class="mt-2 flex flex-wrap gap-2">
@@ -202,7 +202,7 @@ function assigned() {
                                 v-for="at in keepOptions(conflict)"
                                 :key="at.unitId"
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 data-testid="billet-conflict-keep"
                                 @click="resolving = { conflict, keep: at }"
@@ -226,8 +226,8 @@ function assigned() {
                         <span class="text-xs text-muted-foreground">{{ holdersLabel(billet.holders) }}</span>
                     </div>
                     <div v-if="assigning !== billet.positionId" class="mt-2 flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" size="sm" data-testid="billet-new-assign" @click="assigning = billet.positionId">Assign</Button>
-                        <Button type="button" variant="outline" size="sm" data-testid="billet-new-leave" @click="leaving = billet">Leave unplaced</Button>
+                        <Button type="button" variant="secondary" size="sm" data-testid="billet-new-assign" @click="assigning = billet.positionId">Assign</Button>
+                        <Button type="button" variant="secondary" size="sm" data-testid="billet-new-leave" @click="leaving = billet">Leave unplaced</Button>
                     </div>
                     <BilletAssignForm
                         v-else

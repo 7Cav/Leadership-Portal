@@ -52,7 +52,7 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
                     a wrong edit on the milpac, worth reporting to S1.
                 </p>
             </div>
-            <Badge variant="outline" class="gap-1"><PhLockSimple aria-hidden="true" />Admin only</Badge>
+            <Badge variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin only</Badge>
         </div>
 
         <OrgStructureTabs current="changes" />
