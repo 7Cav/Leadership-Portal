@@ -35,8 +35,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // The subclass reads `portal.trusted_proxies` per request: this callback runs before `.env`
         // and the config are loaded, so neither `env()` nor `config()` can be read here (see its
         // docblock).
-        // X-Forwarded-Host stays trusted from those proxies until we know whether the production proxy sets it or
-        // passes the client's value through; the trusted-hosts check below applies to it either way.
         $middleware->replace(BaseTrustProxies::class, TrustProxies::class);
 
         // Also drops bidi controls and turns a value of only invisible characters into '', so `required` refuses it.

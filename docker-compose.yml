@@ -24,7 +24,8 @@ x-app: &app
       condition: service_healthy
 
 services:
-  app:
+  # Named as its container. Compose also registers the service name on `edge`, where a plain `app` is taken.
+  portal-app:
     <<: *app
     container_name: portal-app
     environment:
@@ -57,7 +58,7 @@ services:
       test: ["CMD", "healthcheck-queue"]
       start_period: 15s
     depends_on:
-      app:
+      portal-app:
         condition: service_healthy
 
   scheduler:
@@ -69,7 +70,7 @@ services:
       test: ["CMD", "healthcheck-schedule"]
       start_period: 15s
     depends_on:
-      app:
+      portal-app:
         condition: service_healthy
 
   mysql:

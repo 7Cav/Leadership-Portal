@@ -11,7 +11,7 @@ settings, the queue and the schedule, the first install, the env keys and the op
 With Docker Compose (see [docker/README.md](../docker/README.md)):
 
 Publish a GitHub release with a bare semver tag. The workflow builds the image, pushes it to Docker Hub and deploys
-it. The `app` container runs the migrations and re-caches the config on start, and `queue` and `scheduler` restart on
+it. The `portal-app` container runs the migrations and re-caches the config on start, and `queue` and `scheduler` restart on
 the new image. After changing only `.env`, run `docker compose up -d`.
 
 Without Docker:
@@ -293,8 +293,8 @@ so the maintenance page, a 413 for an upload over the size limit and CORS prefli
 ## Tutorial practice copies
 
 The hands-on tutorial keeps one SQLite file per person in `storage/app/tutorial/` (`user-{id}.sqlite`), plus the
-migrated template they are copied from (`template-{hash}.sqlite`). The folder must be writable by the app and kept on
-the storage volume; losing it only ends open tutorials. The image needs `pdo_sqlite`, which it has. Nothing in it is
+migrated template they are copied from (`template-{hash}.sqlite`). The folder must be writable by the app and kept in
+the stack's `data/storage` folder with Docker; losing it only ends open tutorials. The image needs `pdo_sqlite`, which it has. Nothing in it is
 real data. The session and the database cache use a second connection to the portal database (`portal_state`, a copy
 of the default one), so a tutorial request can save the session while its own access to the real database is
 blocked.

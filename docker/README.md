@@ -5,18 +5,18 @@ HTTPS and shares a Docker network named `edge` with it. The stack publishes no h
 
 | Service | Container | What it runs |
 | --- | --- | --- |
-| `app` | `portal-app` | nginx + PHP-FPM on port 8080. Runs `migrate --force` and `optimize` on every start |
+| `portal-app` | `portal-app` | nginx + PHP-FPM on port 8080. Runs `migrate --force` and `optimize` on every start |
 | `queue` | `portal-queue` | `queue:work`: every queued job (syncs, practice capture, Google Drive and Sheets copies) |
 | `scheduler` | `portal-scheduler` | `schedule:work`: runs the schedule in [docs/operations.md](../docs/operations.md#scheduler) |
 | `mysql` | `portal-db` | MySQL 8.4, data in the `portal_mysql` volume |
 
-`app`, `queue` and `scheduler` run the same image, `7cav/leadership-portal` on Docker Hub.
+`portal-app`, `queue` and `scheduler` run the same image, `7cav/leadership-portal` on Docker Hub.
 `.github/workflows/build_and_push.yml` builds it from the `Dockerfile` when a release is published.
 
 ## First install
 
 The server needs Docker Engine with the compose plugin, the `edge` network, and a published release.
-It needs no checkout of this repo, only two files in a directory of their own:
+It runs from two files of this repo, in a directory of their own:
 
 ```bash
 umask 077
@@ -51,9 +51,9 @@ Then start it and finish the first-run steps from [docs/operations.md](../docs/o
 
 ```bash
 docker compose up -d --wait
-docker compose exec app php artisan portal:tutorial-template
-docker compose exec app php artisan portal:admin <your forum username>   # after signing in once
-docker compose exec app php artisan db:seed --class=CourseCatalogSeeder --force
+docker compose exec portal-app php artisan portal:tutorial-template
+docker compose exec portal-app php artisan portal:admin <your forum username>   # after signing in once
+docker compose exec portal-app php artisan db:seed --class=CourseCatalogSeeder --force
 ```
 
 Open the login page through the public address and read its source. The asset links must start with `https://`.
@@ -72,7 +72,7 @@ The deploy job needs, in this repository:
 
 - secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD`, for the push
 - a `production` environment
-- variables `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KNOWN_HOSTS`, and the secret `DEPLOY_SSH_KEY`
+- secrets `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_SSH_KEY`, and the variable `DEPLOY_USER`
 - on the server, a deploy key whose forced command accepts the tag for this stack
 
 Without the workflow, set `IMAGE_TAG` in `.env` and run `docker compose pull && docker compose up -d --wait`.
@@ -82,8 +82,8 @@ After editing only `.env`, run `docker compose up -d`.
 
 ```bash
 docker compose ps                                   # all four should be up and (healthy)
-docker compose logs -f app queue                    # Laravel logs go to stderr
-docker compose exec app php artisan schedule:list
+docker compose logs -f portal-app queue                    # Laravel logs go to stderr
+docker compose exec portal-app php artisan schedule:list
 ```
 
 ## Backups

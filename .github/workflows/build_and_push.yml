@@ -28,6 +28,7 @@ jobs:
   build:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # Checked before the push, so a tag the host would refuse never reaches Docker Hub.
       - name: Check the tag
@@ -53,9 +54,7 @@ jobs:
         with:
           context: .
           push: true
-          tags: |
-            7cav/leadership-portal:${{ env.TAG }}
-            7cav/leadership-portal:latest
+          tags: 7cav/leadership-portal:${{ env.TAG }}
 
   deploy:
     needs: build
@@ -89,12 +88,14 @@ jobs:
       # IMAGE_TAG to the stack .env, pulls, and runs `docker compose up -d --wait`, so the ssh exit code says
       # whether the new containers came up healthy. Migrations run when the app container starts, which is why
       # the step gets fifteen minutes.
+      #
+      # The host and its key are secrets, not variables: this repo is public, and a step log prints variables.
       - name: Deploy the tag over SSH
         timeout-minutes: 15
         env:
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           set -euo pipefail
