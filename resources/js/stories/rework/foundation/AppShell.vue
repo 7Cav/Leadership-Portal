@@ -5,6 +5,7 @@ import {
     PhCaretDown,
     PhCaretRight,
     PhClipboardText,
+    PhClockCounterClockwise,
     PhFileCode,
     PhFileText,
     PhFootprints,
@@ -16,6 +17,7 @@ import {
     PhMagnifyingGlass,
     PhQuestion,
     PhSidebarSimple,
+    PhTerminalWindow,
     PhTreeStructure,
     PhUsersThree,
 } from '@phosphor-icons/vue';
@@ -30,6 +32,9 @@ const props = defineProps({
     title: { type: String, required: true },
     description: { type: String, default: null },
     admin: { type: Boolean, default: true },
+    // The developer console (#console mockup): adds Console history under Administration (every Admin) and a
+    // Developer group with the Console itself (only users with console access).
+    developer: { type: Boolean, default: false },
     // Leaves room on the right for an #aside flyout of this width (px).
     asideWidth: { type: Number, default: 0 },
 });
@@ -56,10 +61,12 @@ const groups = computed(() => [
                       { id: 'templates', label: 'Templates', icon: PhFileCode },
                       { id: 'games', label: 'Games and servers', icon: PhGameController },
                       { id: 'activity', label: 'Activity log', icon: PhFootprints },
+                      ...(props.developer ? [{ id: 'console-history', label: 'Console history', icon: PhClockCounterClockwise }] : []),
                   ],
               },
           ]
         : []),
+    ...(props.developer ? [{ label: 'Developer', items: [{ id: 'console', label: 'Console', icon: PhTerminalWindow }] }] : []),
 ]);
 </script>
 
