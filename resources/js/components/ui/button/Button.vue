@@ -40,11 +40,12 @@ const attrs = computed(() => {
       "href": props.href,
       "aria-disabled": inert.value || undefined,
       "tabindex": inert.value ? -1 : undefined,
-      // Bound only on a link: on a plain button a capture listener kept the caller's @click from running inside the
-      // trooper search (TrooperSearch.spec), and a <button> has its own disabled state anyway.
-      "onClickCapture": stopInert,
-      "onAuxclickCapture": stopInert,
-      "onKeydownCapture": stopInertEnter,
+      // Plain (not capture) listeners: Vue merges them ahead of the caller's own @click, so stopImmediatePropagation
+      // keeps that from running too. A capture listener here made the caller's @click go missing (TrooperSearch.spec,
+      // and on CI). Only a link needs them: a <button> has its own disabled state.
+      "onClick": stopInert,
+      "onAuxclick": stopInert,
+      "onKeydown": stopInertEnter,
     }
   }
 
