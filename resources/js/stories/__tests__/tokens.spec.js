@@ -14,6 +14,8 @@ const declarations = (css) => Object.fromEntries([...css.matchAll(/^\s*--([a-z0-
 
 const light = declarations(block(':root'));
 const dark = { ...light, ...declarations(block('.dark')) };
+// What Tailwind turns into utilities: a token missing here makes no class, silently.
+const theme = declarations(block('@theme inline'));
 
 // `hsl(75 8% 98.5%)` → sRGB 0–1.
 const rgb = (value) => {
@@ -82,21 +84,73 @@ describe('Field manual tokens', () => {
         }
     });
 
+    it('keeps gold as the one accent, and the status, chart and alert colours, as they were', () => {
+        expect(light).toMatchObject({
+            primary: 'hsl(43 87% 55%)',
+            ring: 'hsl(40 92% 38%)',
+            'gold-ink': 'hsl(40 92% 30%)',
+            success: 'hsl(148 52% 30%)',
+            warning: 'hsl(32 92% 38%)',
+            destructive: 'hsl(3 68% 46%)',
+            info: 'hsl(206 64% 40%)',
+            'chart-1': 'hsl(43 87% 50%)',
+            'alert-critical': 'hsl(0 84% 52%)',
+            'alert-high': 'hsl(25 98% 52%)',
+            'alert-medium': 'hsl(48 98% 54%)',
+        });
+        expect(dark).toMatchObject({
+            primary: 'hsl(43 90% 58%)',
+            ring: 'hsl(43 90% 58%)',
+            'gold-ink': 'hsl(43 90% 62%)',
+            success: 'hsl(148 45% 52%)',
+            warning: 'hsl(36 90% 58%)',
+            destructive: 'hsl(3 78% 64%)',
+            info: 'hsl(206 72% 64%)',
+            'chart-1': 'hsl(43 90% 58%)',
+        });
+    });
+
     it('keeps one shadow, for floating surfaces only', () => {
         expect(appCss).not.toMatch(/--shadow-panel/);
         expect(light['shadow-floating']).toBe('0 8px 24px -8px hsl(75 20% 10% / 0.25)');
+        expect(dark['shadow-floating']).toMatch(/^0 8px 24px -8px hsl\(/);
+        expect(dark['shadow-floating']).not.toBe(light['shadow-floating']);
+        expect(theme['shadow-floating']).toBe('var(--shadow-floating)');
     });
 
-    it('sets the body in the system font, without Geist Variable', () => {
-        expect(appCss).toMatch(/--font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;/);
+    it('rounds controls and panels at 6px, including the lg and xl steps shadcn reaches for', () => {
+        expect(light.radius).toBe('6px');
+        expect(theme).toMatchObject({ 'radius-md': 'var(--radius)', 'radius-lg': 'var(--radius)', 'radius-xl': 'var(--radius)' });
+    });
+
+    it('sets the body in the system font at the body step, without Geist Variable', () => {
+        expect(theme['font-sans']).toBe("-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif");
         expect(appCss).not.toMatch(/'Geist Variable'/);
         expect(appCss).not.toMatch(/'ss01'/);
+
+        const body = appCss.match(/^ {4}body \{([\s\S]*?)^ {4}\}/m)[1];
+
+        expect(body).toMatch(/@apply [^;]*\btext-body\b/);
+        expect(body).toMatch(/font-feature-settings: normal;/);
     });
 
     it('declares the four-step type scale', () => {
-        expect(appCss).toMatch(/--text-page-title: 24px;\s*--text-page-title--line-height: 32px;/);
-        expect(appCss).toMatch(/--text-section: 16px;\s*--text-section--line-height: 24px;/);
-        expect(appCss).toMatch(/--text-body: 14px;\s*--text-body--line-height: 21px;/);
-        expect(appCss).toMatch(/--text-caption: 12px;\s*--text-caption--line-height: 18px;/);
+        expect(theme).toMatchObject({
+            'text-page-title': '24px',
+            'text-page-title--line-height': '32px',
+            'text-page-title--font-weight': '600',
+            'text-section': '16px',
+            'text-section--line-height': '24px',
+            'text-section--font-weight': '600',
+            'text-body': '14px',
+            // 1.5 is 21px at 14px, and still scales for text that sets its own size without a line height.
+            'text-body--line-height': '1.5',
+            'text-caption': '12px',
+            'text-caption--line-height': '18px',
+        });
+    });
+
+    it('gives figures tabular digits through `num`', () => {
+        expect(appCss).toMatch(/@utility num \{\s*font-variant-numeric: tabular-nums;\s*\}/);
     });
 });
