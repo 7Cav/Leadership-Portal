@@ -1051,7 +1051,7 @@ function confirmDelete() {
                         />
                         <div
                             v-show="listOpen"
-                            class="absolute inset-x-4 top-full z-20 -mt-1 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-panel"
+                            class="absolute inset-x-4 top-full z-20 -mt-1 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-floating"
                         >
                             <ul id="unit-search-results" role="listbox" aria-label="Matching units" class="max-h-72 overflow-y-auto">
                                 <li

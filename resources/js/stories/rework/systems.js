@@ -287,7 +287,7 @@ export const quietChrome = {
         { role: 'Meta', spec: '12/16 regular', cls: 'text-[12px] leading-4 text-muted-foreground', sample: 'Synced 17:02Z from the Cav roster' },
     ],
     doc: {
-        wrap: 'mx-auto my-3 max-w-[960px] rounded-xl bg-card px-10 py-10 shadow-panel',
+        wrap: 'mx-auto my-3 max-w-[960px] rounded-xl bg-card px-10 py-10 shadow-[var(--shadow-panel)]',
         header: 'pb-8',
         kicker: 'text-[12px] text-muted-foreground',
         h1: 'mt-1 text-[24px] leading-8 font-semibold tracking-[-0.015em]',
@@ -385,7 +385,7 @@ export const quietChrome = {
         avatar: 'grid size-6 shrink-0 place-items-center rounded-full bg-primary/25 text-[11px] font-semibold',
         userMeta: 'block truncate text-[12px] text-muted-foreground',
         main: 'min-w-0',
-        panel: 'min-h-[calc(100vh-1rem)] rounded-xl bg-card shadow-panel',
+        panel: 'min-h-[calc(100vh-1rem)] rounded-xl bg-card shadow-[var(--shadow-panel)]',
         header: 'flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 py-4',
         crumb: 'text-[12px] text-muted-foreground',
         title: 'text-[18px] leading-6 font-semibold tracking-[-0.01em]',

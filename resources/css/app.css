@@ -15,34 +15,44 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- | 7Cav design tokens (Story 1.15). Source of truth: the variant Jens picked,
- | _bmad-output/planning-artifacts/mockups/v2/shell-f.html ("Weekly cycle").
+ | 7Cav design tokens: foundation A, "Field manual" (Story 10.1), the design system the stakeholders picked for the UI
+ | rework. Source of truth: resources/js/stories/rework/foundation/ (the prototype primitives and foundation.js) and
+ | the `.sys-a` scope in rework/systems.css, shown in Storybook under Rework/1 System directions. It replaces the
+ | October tokens of mockups/v2/shell-f.html (Story 1.15).
  | Written in shadcn-vue's Tailwind 4 CSS-variable format: raw values here, mapped to
  | utilities (`bg-background`, `text-muted-foreground`, `border-border`...) in @theme below.
  |
- | Neutral: olive-drab tint (hue 75). Accent: cavalry gold, the ONLY accent. It is reserved for
- | primary actions, the active nav marker, the focus ring, chart-1 and the "today" marker.
- | Status (success / warning / destructive / info, plus muted-foreground as neutral) is for
- | attendance and report state, never decoration.
- | Radius rule: badges 4px, controls 6px, panels / sheets / menus 10px, avatars round.
+ | Colour. Neutral: olive-drab tint (hue 75), flat white cards and visible hairlines. Accent: cavalry gold, the ONLY
+ | accent, for the one primary action on a screen, the active nav marker, the focus ring, chart-1 and the "today"
+ | marker. Status (success / warning / destructive / info, plus muted-foreground as neutral) is for attendance and
+ | report state, never decoration; a status always carries a word and the colour only repeats it.
+ | Type. The system font (nothing to load), Geist Mono for codes and figures. Four steps: page title 24/32 semibold
+ | (`text-page-title`), section 16/24 semibold (`text-section`), body 14/21 (`text-body`, the default) and secondary
+ | 12/18 in muted-foreground (`text-caption`). Figures take `num` (tabular-nums).
+ | Shape. Radius 6px for controls and panels (4px only for small marks such as kbd), status labels fully round.
+ | Borders, not shadows: panels are a hairline box. The one shadow, `shadow-floating`, is for what floats over the
+ | page: popovers, menus, dialogs and sheets.
+ | Density. One density, no switch. Controls 32px (sm 28, lg 40), table header row 40px, table rows 44px. Spacing on
+ | a 4px grid: 32px between sections, 16px inside a group.
  */
 :root {
-    --background: hsl(75 10% 97.5%);
-    --foreground: hsl(75 14% 10%);
-    --card: hsl(75 12% 99.5%);
-    --card-foreground: hsl(75 14% 10%);
-    --popover: hsl(75 12% 99.5%);
-    --popover-foreground: hsl(75 14% 10%);
+    --background: hsl(75 8% 98.5%);
+    --foreground: hsl(75 16% 10%);
+    --card: hsl(0 0% 100%);
+    --card-foreground: hsl(75 16% 10%);
+    --popover: hsl(0 0% 100%);
+    --popover-foreground: hsl(75 16% 10%);
     --primary: hsl(43 87% 55%);
     --primary-foreground: hsl(75 20% 9%);
-    --secondary: hsl(75 9% 93.5%);
-    --secondary-foreground: hsl(75 14% 10%);
-    --muted: hsl(75 9% 93.5%);
-    --muted-foreground: hsl(75 6% 37%);
-    --accent: hsl(75 10% 92%);
-    --accent-foreground: hsl(75 14% 10%);
-    --border: hsl(75 9% 87%);
-    --input: hsl(75 9% 82%);
+    --secondary: hsl(75 8% 95.5%);
+    --secondary-foreground: hsl(75 16% 10%);
+    --muted: hsl(75 8% 95.5%);
+    --muted-foreground: hsl(75 6% 36%);
+    --accent: hsl(75 8% 94%);
+    --accent-foreground: hsl(75 16% 10%);
+    --border: hsl(75 7% 85%);
+    /* Inputs carry a darker hairline than panels, so an empty field still reads as a field. */
+    --input: hsl(75 7% 72%);
     --ring: hsl(40 92% 38%);
 
     --success: hsl(148 52% 30%);
@@ -57,13 +67,14 @@
     --alert-high: hsl(25 98% 52%);
     --alert-medium: hsl(48 98% 54%);
 
-    --sidebar: hsl(75 10% 95.5%);
+    /* The sidebar is the page itself (no tint of its own), set apart by its border. */
+    --sidebar: hsl(75 8% 98.5%);
     --sidebar-foreground: hsl(75 12% 16%);
     --sidebar-primary: hsl(43 87% 55%);
     --sidebar-primary-foreground: hsl(75 20% 9%);
-    --sidebar-accent: hsl(75 10% 90%);
-    --sidebar-accent-foreground: hsl(75 14% 10%);
-    --sidebar-border: hsl(75 9% 86%);
+    --sidebar-accent: hsl(75 8% 94%);
+    --sidebar-accent-foreground: hsl(75 16% 10%);
+    --sidebar-border: hsl(75 7% 85%);
     --sidebar-ring: hsl(40 92% 38%);
     /* The active nav icon: gold reads too pale on the light sidebar, so it takes the ring's
        deeper gold here and the full primary in dark (mockup `.nav-item[aria-current]`). */
@@ -79,26 +90,27 @@
     --chart-5: hsl(3 55% 52%);
 
     --radius: 6px;
-    --shadow-panel: 0 1px 2px hsl(75 20% 20% / 0.06), 0 8px 24px -12px hsl(75 20% 20% / 0.18);
+    /* The one shadow (borders, not shadows): only for what floats over the page. */
+    --shadow-floating: 0 8px 24px -8px hsl(75 20% 10% / 0.25);
 }
 
 .dark {
-    --background: hsl(75 8% 6.5%);
+    --background: hsl(75 6% 7%);
     --foreground: hsl(75 10% 92%);
-    --card: hsl(75 7% 9%);
+    --card: hsl(75 6% 9.5%);
     --card-foreground: hsl(75 10% 92%);
-    --popover: hsl(75 7% 9%);
+    --popover: hsl(75 6% 9.5%);
     --popover-foreground: hsl(75 10% 92%);
     --primary: hsl(43 90% 58%);
     --primary-foreground: hsl(75 20% 8%);
-    --secondary: hsl(75 6% 13.5%);
+    --secondary: hsl(75 5% 13%);
     --secondary-foreground: hsl(75 10% 92%);
-    --muted: hsl(75 6% 13.5%);
-    --muted-foreground: hsl(75 6% 63%);
-    --accent: hsl(75 6% 15%);
+    --muted: hsl(75 5% 13%);
+    --muted-foreground: hsl(75 6% 64%);
+    --accent: hsl(75 5% 15%);
     --accent-foreground: hsl(75 10% 92%);
-    --border: hsl(75 6% 17.5%);
-    --input: hsl(75 6% 22%);
+    --border: hsl(75 5% 21%);
+    --input: hsl(75 5% 32%);
     --ring: hsl(43 90% 58%);
 
     --success: hsl(148 45% 52%);
@@ -108,13 +120,13 @@
     /* Deeper and a touch softer on the dark shell, 9.4:1 under white text. */
     --changelog: #2a1ed4;
 
-    --sidebar: hsl(75 8% 5%);
+    --sidebar: hsl(75 6% 7%);
     --sidebar-foreground: hsl(75 8% 86%);
     --sidebar-primary: hsl(43 90% 58%);
     --sidebar-primary-foreground: hsl(75 20% 8%);
-    --sidebar-accent: hsl(75 6% 13%);
+    --sidebar-accent: hsl(75 5% 15%);
     --sidebar-accent-foreground: hsl(75 10% 92%);
-    --sidebar-border: hsl(75 6% 14%);
+    --sidebar-border: hsl(75 5% 21%);
     --sidebar-ring: hsl(43 90% 58%);
     --nav-active-icon: hsl(43 90% 58%);
     --gold-ink: hsl(43 90% 62%);
@@ -125,12 +137,26 @@
     --chart-4: hsl(206 60% 62%);
     --chart-5: hsl(3 65% 62%);
 
-    --shadow-panel: 0 1px 2px hsl(0 0% 0% / 0.3), 0 12px 32px -12px hsl(0 0% 0% / 0.6);
+    /* Deeper on the dark page, where a faint olive shadow would not show. */
+    --shadow-floating: 0 8px 24px -8px hsl(0 0% 0% / 0.6);
 }
 
 @theme inline {
-    --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* The four type steps (see the header). `caption` is the secondary step: `text-secondary` would clash with the
+       secondary colour utility. */
+    --text-page-title: 24px;
+    --text-page-title--line-height: 32px;
+    --text-page-title--font-weight: 600;
+    --text-section: 16px;
+    --text-section--line-height: 24px;
+    --text-section--font-weight: 600;
+    --text-body: 14px;
+    --text-body--line-height: 1.5;
+    --text-caption: 12px;
+    --text-caption--line-height: 18px;
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -183,14 +209,19 @@
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
 
-    /* Fixed steps, not multiples of --radius: the mockup's rule is 4 / 6 / 10. `xl` is pinned
-       to the panel radius too, because shadcn-vue's Card (and SidebarInset) reach for `rounded-xl`. */
+    /* Fixed steps, not multiples of --radius: 6px for controls and panels, 4px only for small marks (kbd). `lg` and
+       `xl` are pinned to 6px too, because shadcn-vue's Card, Dialog and SidebarInset reach for them. */
     --radius-sm: 4px;
     --radius-md: var(--radius);
-    --radius-lg: 10px;
-    --radius-xl: 10px;
+    --radius-lg: var(--radius);
+    --radius-xl: var(--radius);
 
-    --shadow-panel: var(--shadow-panel);
+    --shadow-floating: var(--shadow-floating);
+}
+
+/* Figures in tables, tiles and counts line up: tabular digits, so a column of numbers does not jitter. */
+@utility num {
+    font-variant-numeric: tabular-nums;
 }
 
 @layer base {
@@ -239,8 +270,8 @@
     }
 
     body {
-        @apply bg-background text-foreground font-sans antialiased;
-        font-feature-settings: 'ss01';
+        @apply bg-background text-foreground font-sans text-body antialiased;
+        font-feature-settings: normal;
     }
 
     :focus-visible {

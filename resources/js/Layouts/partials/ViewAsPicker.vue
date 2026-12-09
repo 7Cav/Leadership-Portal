@@ -78,7 +78,7 @@ function backToMine() {
         <DialogContent
             data-testid="view-as-picker"
             :show-close-button="false"
-            class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-panel sm:max-w-[560px]"
+            class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-floating sm:max-w-[560px]"
         >
             <DialogTitle class="sr-only">View as</DialogTitle>
             <DialogDescription class="sr-only">

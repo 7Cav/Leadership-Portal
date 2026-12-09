@@ -122,7 +122,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
 </script>
 
 <template>
-    <section class="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-panel)] lg:flex lg:flex-col" aria-labelledby="preview-title" tabindex="-1" id="preview">
+    <section class="overflow-hidden rounded-lg border border-border bg-card lg:flex lg:flex-col" aria-labelledby="preview-title" tabindex="-1" id="preview">
         <div class="flex items-start gap-3 px-5 pt-4 pb-3.5">
             <div class="min-w-0 flex-1">
                 <p class="flex items-center gap-1.5 text-xs text-muted-foreground"><PhEye aria-hidden="true" />Preview, as {{ audience }} see it</p>

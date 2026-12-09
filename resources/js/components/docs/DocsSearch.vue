@@ -41,7 +41,7 @@ function choose(guide) {
         <DialogContent
             data-testid="docs-search"
             :show-close-button="false"
-            class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-panel sm:max-w-[560px]"
+            class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-floating sm:max-w-[560px]"
         >
             <DialogTitle class="sr-only">Search the guides</DialogTitle>
             <DialogDescription class="sr-only">Search the guides you can read by any word in them, then open one.</DialogDescription>
