@@ -128,7 +128,7 @@ function choose(trooper) {
         <DialogContent
             data-testid="trooper-search"
             :show-close-button="false"
-            class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-panel sm:max-w-[560px]"
+            class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-floating sm:max-w-[560px]"
         >
             <DialogTitle class="sr-only">Find a trooper</DialogTitle>
             <DialogDescription class="sr-only">Search the troopers in your units by username, then open their page.</DialogDescription>

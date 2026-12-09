@@ -157,7 +157,7 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
             </svg>
             <div
                 v-if="hover !== null"
-                class="pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs shadow-[var(--shadow-panel)]"
+                class="pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs shadow-floating"
                 :style="{ left: `${Math.max(0, Math.min(x(hover) + 8, W - 170))}px` }"
                 aria-hidden="true"
             >

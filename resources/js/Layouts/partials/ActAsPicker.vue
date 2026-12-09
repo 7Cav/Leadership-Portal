@@ -78,7 +78,7 @@ function start() {
         <DialogContent
             data-testid="act-as-picker"
             :show-close-button="false"
-            class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-panel sm:max-w-[560px]"
+            class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-floating sm:max-w-[560px]"
         >
             <DialogTitle class="sr-only">Act as</DialogTitle>
             <DialogDescription class="sr-only">Choose a serving billet holder below you, or junior to you in your command team, to act as them, with exactly their permissions.</DialogDescription>

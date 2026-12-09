@@ -48,12 +48,12 @@ describe('story files', () => {
     });
 
     // The Foundations page lists every colour token app.css declares, and nothing it does not (Foundations.stories.js
-    // shows --radius and --shadow-panel on their own).
+    // shows --radius and --shadow-floating on their own).
     it('lists every colour token from app.css on the Foundations page', () => {
         // Vitest runs from the project root.
         const appCss = readFileSync(join(process.cwd(), 'resources/css/app.css'), 'utf8');
         const root = appCss.match(/^:root \{([\s\S]*?)^\}/m)[1];
-        const declared = [...root.matchAll(/^\s*--([a-z0-9-]+):/gm)].map(([, name]) => name).filter((name) => !['radius', 'shadow-panel'].includes(name));
+        const declared = [...root.matchAll(/^\s*--([a-z0-9-]+):/gm)].map(([, name]) => name).filter((name) => !['radius', 'shadow-floating'].includes(name));
 
         expect(tokenGroups.flatMap((group) => group.tokens).sort()).toEqual(declared.sort());
     });
