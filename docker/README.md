@@ -20,6 +20,7 @@ It runs from two files of this repo, in a directory of their own:
 
 ```bash
 umask 077
+mkdir -p /path/to/stack
 cp docker-compose.yml /path/to/stack/
 cp .env.production.example /path/to/stack/.env
 cd /path/to/stack
@@ -52,7 +53,7 @@ Then start it and finish the first-run steps from [docs/operations.md](../docs/o
 ```bash
 docker compose up -d --wait
 docker compose exec portal-app php artisan portal:tutorial-template
-docker compose exec portal-app php artisan portal:admin <your forum username>   # after signing in once
+docker compose exec portal-app php artisan portal:admin "Your Forum Username"   # after signing in once
 docker compose exec portal-app php artisan db:seed --class=CourseCatalogSeeder --force
 ```
 
@@ -73,7 +74,8 @@ The deploy job needs, in this repository:
 - secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD`, for the push
 - a `production` environment
 - secrets `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_SSH_KEY`, and the variable `DEPLOY_USER`
-- on the server, a deploy key whose forced command accepts the tag for this stack
+- on the server, a deploy key whose forced command accepts the tag for this stack and starts `portal-app`, `queue`
+  and `scheduler`
 
 Without the workflow, set `IMAGE_TAG` in `.env` and run `docker compose pull && docker compose up -d --wait`.
 After editing only `.env`, run `docker compose up -d`.
@@ -82,7 +84,7 @@ After editing only `.env`, run `docker compose up -d`.
 
 ```bash
 docker compose ps                                   # all four should be up and (healthy)
-docker compose logs -f portal-app queue                    # Laravel logs go to stderr
+docker compose logs -f portal-app queue             # Laravel logs go to stderr
 docker compose exec portal-app php artisan schedule:list
 ```
 
