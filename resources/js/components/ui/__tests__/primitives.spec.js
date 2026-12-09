@@ -90,7 +90,7 @@ describe('Button', () => {
         link.unmount();
     });
 
-    it('cannot be followed by click or Enter when a disabled link', async () => {
+    it('cannot be followed by click, middle-click or Enter when a disabled link', async () => {
         const link = mount(Button, { props: { href: '/roster', disabled: true }, slots: { default: 'Open the roster' }, attachTo: document.body });
 
         expect(link.attributes('aria-disabled')).toBe('true');
@@ -103,6 +103,10 @@ describe('Button', () => {
         const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
         link.element.dispatchEvent(enter);
         expect(enter.defaultPrevented).toBe(true);
+
+        const middle = new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true });
+        link.element.dispatchEvent(middle);
+        expect(middle.defaultPrevented).toBe(true);
 
         link.unmount();
     });

@@ -10,7 +10,7 @@ import { buttonVariants } from "."
 
 // Portal additions (Story 10.2, from FButton): `loading` shows a spinner and blocks the press; `block` fills the row;
 // `href` renders a link with the same look, which `disabled` makes unfollowable (aria-disabled, out of the tab order,
-// click and Enter cancelled), since an <a> has no disabled state of its own.
+// click, middle-click and Enter cancelled), since an <a> has no disabled state of its own.
 interface Props extends PrimitiveProps {
   variant?: ButtonVariants["variant"]
   size?: ButtonVariants["size"]
@@ -43,6 +43,7 @@ const attrs = computed(() => {
       // Bound only on a link: on a plain button a capture listener kept the caller's @click from running inside the
       // trooper search (TrooperSearch.spec), and a <button> has its own disabled state anyway.
       "onClickCapture": stopInert,
+      "onAuxclickCapture": stopInert,
       "onKeydownCapture": stopInertEnter,
     }
   }
