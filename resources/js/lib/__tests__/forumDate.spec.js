@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { forumDate, forumDateTime, forumZulu, HAIR_SPACE, weekEnding, weekEndTick, weekLabel, weekTick, weekTitle, zuluTime } from '../forumDate';
+import { dayWords, dayZuluWords, forumDate, forumDateTime, forumZulu, HAIR_SPACE, weekEnding, weekEndTick, weekLabel, weekTick, weekTitle, weekWords, zuluTime } from '../forumDate';
 
 describe('forumDate', () => {
     it('formats an ISO timestamp as day + 3-letter month + 2-digit year', () => {
@@ -88,5 +88,12 @@ describe('weekTitle, weekEnding and weekTick', () => {
     it('names a week by its end date alone for a narrow spot, as the reports do', () => {
         expect(weekEndTick('2026-10-31')).toBe('06NOV');
         expect(weekEndTick('2026-09-12')).toBe('18SEP');
+    });
+
+    it('words a day, a week and a due time as the picked page heads do, in UTC', () => {
+        expect(dayWords('2026-12-05T00:00:00+00:00')).toBe('Sat 5 Dec');
+        expect(weekWords('2026-12-05')).toBe('Sat 5 Dec – Fri 11 Dec 2026');
+        expect(weekWords('2026-12-26')).toBe('Sat 26 Dec – Fri 1 Jan 2027');
+        expect(dayZuluWords('2026-12-12T23:59:00+00:00')).toBe('Sat 12 Dec 23:59Z');
     });
 });

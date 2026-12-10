@@ -93,3 +93,28 @@ export function forumDateTime(value, options = {}) {
 export function forumZulu(value, options = {}) {
     return `${forumDateTime(value, options)}Z`;
 }
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// A day in words, read in UTC, as the picked page heads word it: `Sat 5 Dec`.
+export function dayWords(value) {
+    const date = new Date(value);
+
+    return `${DAY_NAMES[date.getUTCDay()]} ${date.getUTCDate()} ${MONTH_NAMES[date.getUTCMonth()]}`;
+}
+
+// A Cav week in words, Saturday to Friday, with the year it ends in: `Sat 5 Dec – Fri 11 Dec 2026`.
+export function weekWords(value) {
+    const [start, end] = weekBounds(value);
+
+    return `${dayWords(start)} – ${dayWords(end)} ${new Date(end).getUTCFullYear()}`;
+}
+
+// A day and its Zulu time in words: `Fri 11 Dec 23:59Z`.
+export function dayZuluWords(value) {
+    const date = new Date(value);
+    const pad = (n) => String(n).padStart(2, '0');
+
+    return `${dayWords(value)} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}Z`;
+}

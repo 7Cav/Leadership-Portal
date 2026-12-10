@@ -16,9 +16,8 @@ import SavedViews from '@/components/patterns/SavedViews.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { weekLabel, weekPhrase } from '@/lib/forumDate';
-import WeekHeading from '@/components/week/WeekHeading.vue';
-import { stamp } from '@/lib/report';
+import { dayWords, dayZuluWords, weekLabel, weekPhrase, weekWords } from '@/lib/forumDate';
+import { countdownWords } from '@/lib/reportDeadline';
 import { useDueCountdown } from '@/composables/useDueCountdown';
 import { attendedText, presenceAnswer, sheetText } from '@/lib/staffReport';
 
@@ -47,8 +46,11 @@ const props = defineProps({
     health: { type: Object, default: null },
 });
 
-// Counts down only for the viewer's own unsent report.
-const dueNote = useDueCountdown(() => props.week.due, { sent: () => !props.own || props.own.status === 'sent' });
+// Counts down to the due time, except once the viewer's own report is sent: "in 4 days", "in 6 hours", "in 40 min".
+// Past it, says overdue only to a viewer whose own report is still unsent.
+const countdown = useDueCountdown(() => props.week.due, { sent: () => props.own?.status === 'sent', showOverdue: () => !!props.own });
+const dueNote = computed(() => countdownWords(countdown.value));
+
 const owedTitle = computed(() =>
     props.owed ? `${props.owed.count} ${props.owed.count === 1 ? 'staff member has' : 'staff have'} not sent the report for ${weekLabel(props.owed.week)}.` : null,
 );
@@ -95,8 +97,8 @@ function openRow(event, row) {
     <div class="flex max-w-[1100px] flex-col gap-4" data-testid="staff-reports-page">
         <PageHeader title="Staff reports" class="!mb-2">
             <template #meta>
-                <WeekHeading :week="week.start" /> ·
-                <span data-testid="due-line">due {{ stamp(week.due) }}<template v-if="dueNote">, {{ dueNote }}</template></span>
+                <span data-testid="week-heading">Week of {{ dayWords(week.start) }} · {{ weekWords(week.start) }}</span> ·
+                <span data-testid="due-line">due {{ dayZuluWords(week.due) }}<template v-if="dueNote">, {{ dueNote }}</template></span>
             </template>
             <template #actions>
                 <nav class="flex items-center gap-1" aria-label="Choose week">
@@ -118,7 +120,7 @@ function openRow(event, row) {
                 <p class="text-[12px] text-muted-foreground">
                     <template v-if="own.status === 'sent'">Sent · attended: {{ attendedText(own) }}</template>
                     <StaffReportConflict v-if="own.status === 'sent'" :name="own.name" :sections="own.conflict" compact class="ml-1.5" />
-                    <template v-else>Not sent yet · due {{ stamp(week.due) }}</template>
+                    <template v-else>Not sent yet · due {{ dayZuluWords(week.due) }}</template>
                 </p>
                 <p v-if="own.owesPrevious" class="mt-1 text-[12px] text-destructive" data-testid="own-owed-week">
                     Your report for {{ weekLabel(week.previous) }} is not sent.
@@ -141,8 +143,11 @@ function openRow(event, row) {
 
         <SavedViews v-if="groups.length" v-model="filter" :views="views" label="Show" param="show" data-testid="staff-reports-filter" />
 
-        <Card v-if="!groups.length" class="gap-0 py-0" data-testid="staff-reports-none">
-            <EmptyState :icon="PhUserCheck" class="border-0 py-12" title="No HQ staff to read this week">Staff reports appear here for every platoon, company and battalion HQ staff member under you.</EmptyState>
+        <!-- One quiet panel, as the picked overview's empty screen: no table frame around it. -->
+        <Card v-if="!groups.length" class="items-center gap-1 px-6 py-12 text-center text-[14px]" data-testid="staff-reports-none">
+            <PhUserCheck class="size-6 text-muted-foreground" aria-hidden="true" />
+            <p class="font-medium">No HQ staff to read this week</p>
+            <p class="text-muted-foreground">Staff reports appear here for every platoon, company and battalion HQ staff member under you.</p>
         </Card>
         <Card v-else-if="!shown.length" class="gap-0 py-0" data-testid="staff-reports-filtered-none">
             <EmptyState :icon="PhUserCheck" class="border-0 py-12" :title="filter === 'notSent' ? 'Everyone has sent theirs' : 'Nobody missed the rule'" />

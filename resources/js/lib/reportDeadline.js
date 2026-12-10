@@ -45,3 +45,15 @@ export function dueCountdown(due, now) {
 
     return `in ${Math.max(1, minutes)}m`;
 }
+
+// `dueCountdown()`'s note in words, for a page head that reads as a sentence: `in 4 days`, `in 1 hour`, `in 40 min`;
+// anything else (`overdue`, null) as it came.
+export function countdownWords(note) {
+    const match = note?.match(/^in (\d+)([dhm])$/);
+    if (!match) return note ?? null;
+
+    const n = Number(match[1]);
+    const unit = { d: n === 1 ? 'day' : 'days', h: n === 1 ? 'hour' : 'hours', m: 'min' }[match[2]];
+
+    return `in ${n} ${unit}`;
+}
