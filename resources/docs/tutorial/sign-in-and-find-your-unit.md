@@ -20,7 +20,7 @@ You need your 7cav.us forum account and a serving milpac. Nobody has to set up y
 ## Find your unit on Home
 
 1. The unit picker at the top of the sidebar shows the unit you lead.
-2. The week bar shows the days of the Cav week and when the report is due. A week reads like Week Ending 30OCT26 (24OCT26 to 30OCT26).
-3. **Needs attention** lists what is holding up your unit this week, each with a link to fix it.
+2. Under **This week**, the week reads like Week Ending 30OCT26 (24OCT26 to 30OCT26), and one line says where its report stands and when it is due.
+3. **Needs you** numbers what is holding up your unit this week, each with a link to fix it.
 
 > [!good-to-know] Times in the portal are in Zulu, such as 2359Z, with your own time beside them where it helps.

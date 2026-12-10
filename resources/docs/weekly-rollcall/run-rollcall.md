@@ -93,7 +93,7 @@ Once the roll call is marked posted with its thread link, the portal reads the r
 
 > [!good-to-know] **Excused** counts for nothing, like LOA: the week leaves the trooper's RC or SP and is accounted on the report. A trooper's first week in your section after a transfer, and a new recruit's first week, are excused for you: the card shows **Excused, automatic**. Choose any other button to override it.
 
-> [!good-to-know] **Make-up requested** counts as signed. The trooper then shows **Owes a make-up** here and on Home's **Needs attention** until you mark **Make-up complete** for that week, or a host section adds them as a guest.
+> [!good-to-know] **Make-up requested** counts as signed. The trooper then shows **Owes a make-up** here and on Home's **Needs you** until you mark **Make-up complete** for that week, or a host section adds them as a guest.
 
 ## Mark section practice
 

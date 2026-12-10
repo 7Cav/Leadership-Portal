@@ -34,7 +34,7 @@ updated: 2026-12-10
 ## When leave looks wrong
 
 1. Open **Administration**, then **Roster sync**, and choose the **LOA threads** tab. Pick a run to see the threads it could not read, each linked to the forum.
-2. **Not read, kept for review** lists the leave posts whose dates could not be read, with why. Home's **Needs attention** counts the ones on your roll calls. A post that needs review is fixed by the trooper on the forum; the next sync reads it again.
+2. **Not read, kept for review** lists the leave posts whose dates could not be read, with why. Home's **Needs you** counts the ones on your roll calls. A post that needs review is fixed by the trooper on the forum; the next sync reads it again.
 3. A leave post that is deleted, hidden or moved out of the leave sections is removed from the portal by the next clean daily read, once it is confirmed gone. If it is put back, it is stored again.
 
 > [!good-to-know] What this changes, and how to undo it: a sync only refreshes the portal's copy. To undo a wrong change, fix the milpac or the leave post at the source, then sync again.
