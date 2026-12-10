@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import TrooperDetail from '../TrooperDetail.vue';
 import { Badge } from '@/components/ui/badge';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import { pageTrail } from '@/composables/usePageTrail';
 
 // Stories 6.3 to 6.7, rebuilt in 10.10 as the record console: the page draws what the server shaped; it decides nothing
 // about who may look.
@@ -222,12 +223,15 @@ describe('TrooperDetail', () => {
             expect(page().findAll('h1')).toHaveLength(1);
         });
 
-        it('links back to the roster of the trooper\'s section, or to the roster when unplaced, and names the unit in the breadcrumb', () => {
+        it('links back to the roster of the trooper\'s section, or to the roster when unplaced, and names the unit in the shell breadcrumb', () => {
             expect(page().get('[data-testid="back-to-roster"]').attributes('href')).toBe('/roster/3');
             expect(page().get('[data-testid="back-to-roster"]').text()).toContain('Back to roster');
             expect(page({ trooper: trooper({ section: null }) }).get('[data-testid="back-to-roster"]').attributes('href')).toBe('/roster');
-            expect(page().get('nav[aria-label="Breadcrumb"]').text()).toContain('1/1/E/2-7');
-            expect(page({ trooper: trooper({ section: null }) }).get('nav[aria-label="Breadcrumb"]').text()).toContain('Unplaced');
+            page();
+            expect(pageTrail.value).toEqual([{ label: 'Nightriders', href: '/roster/3' }]);
+            page({ trooper: trooper({ section: null }) });
+            expect(pageTrail.value).toEqual([{ label: 'Unplaced', href: '/roster' }]);
+            expect(page().find('nav[aria-label="Breadcrumb"]').exists()).toBe(false);
         });
 
         it('leaves the link out on a trooper\'s own page opened outside their scope, whose roster they cannot open', () => {

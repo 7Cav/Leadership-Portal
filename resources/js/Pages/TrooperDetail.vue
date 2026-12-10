@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { forumDate, forumDateTime } from '@/lib/forumDate';
 import { makeupPmUrl } from '@/lib/makeupPm';
 import { historyCell, percentLabel, RC_STATES, sourceLabel, SP_STATES, transferLabel, transferNote, trooperStatusOf, weekLabel } from '@/lib/roster';
+import { usePageTrail } from '@/composables/usePageTrail';
 
 // One trooper's record (Story 10.10, the picked Epic 6 variant A "Record console"; Stories 6.3 to 6.7 before it): the
 // header with the billet and status, a facts strip from the cached Cav roster, attendance and the service record in the
@@ -66,9 +67,8 @@ const sectionLabel = computed(() => {
 });
 // Only a section is a "Section" (#622): a platoon, company, ELOA or the Reservists can hold them too.
 const sectionTerm = computed(() => (props.trooper.section?.type === 'section' ? 'Section' : 'Unit'));
-const crumbs = computed(() =>
-    props.ownPage ? [] : [{ label: props.trooper.section ? (props.trooper.section.callsign ?? props.trooper.section.name) : 'Unplaced', href: rosterHref.value }, { label: props.trooper.displayName }],
-);
+// The trooper's section goes into the shell's breadcrumb, between Roster and their name, by name (Story 10.10).
+usePageTrail(computed(() => (props.ownPage ? [] : [{ label: props.trooper.section ? (props.trooper.section.name ?? props.trooper.section.callsign) : 'Unplaced', href: rosterHref.value }])));
 
 // "2y 3m", "7m", or "Under a month": how long, from a whole-month count.
 function duration(months) {
@@ -128,7 +128,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
 <template>
     <Head :title="`${trooper.displayName} · 7Cav Leadership Portal`" />
 
-    <PageHeader :title="trooper.displayName" :crumbs="crumbs">
+    <PageHeader :title="trooper.displayName">
         <template #meta>
             <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="trooper-subtitle">
                 <span data-testid="billet">{{ trooper.billet ?? 'No billet on record' }}</span>
