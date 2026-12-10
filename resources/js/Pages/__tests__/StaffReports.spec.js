@@ -46,7 +46,8 @@ describe('StaffReports', () => {
     it('names the week and its neighbours by their end date, as the Google Form does (#568)', () => {
         const page = mount(StaffReports, { props: { week: WEEK, groups: [] } });
 
-        expect(page.find('h1').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+        expect(page.find('h1').text()).toBe('Staff reports');
+        expect(page.find('[data-slot="page-header"] p').text()).toContain('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
         expect(page.find('a[aria-label^="Previous week"]').attributes('aria-label')).toBe('Previous week, 26SEP26 to 02OCT26');
     });
 
@@ -119,20 +120,21 @@ describe('StaffReports', () => {
         ];
         const page = mount(StaffReports, { props: { week: WEEK, groups } });
 
-        expect(page.find('[data-testid="filter-notSent"]').text()).toBe('Not sent1');
-        expect(page.find('[data-testid="filter-missed"]').text()).toBe('Missed1');
+        // Saved views (10.18): All, Not sent and Missed the rule, each with its count.
+        expect(page.find('[data-testid="view-notSent"]').text()).toBe('Not sent1');
+        expect(page.find('[data-testid="view-missed"]').text()).toBe('Missed the rule1');
 
-        await page.find('[data-testid="filter-notSent"]').trigger('click');
-        expect(page.find('[data-testid="filter-notSent"]').attributes('aria-checked')).toBe('true');
+        await page.find('[data-testid="view-notSent"]').trigger('mousedown', { button: 0 });
+        expect(page.find('[data-testid="view-notSent"]').attributes('aria-selected')).toBe('true');
         expect(page.findAll('[data-testid^="staff-reports-row-"]').map((tr) => tr.attributes('data-testid'))).toEqual(['staff-reports-row-8']);
         expect(page.find('[data-testid="staff-reports-hq-5"]').exists()).toBe(false);
 
-        await page.find('[data-testid="filter-missed"]').trigger('click');
+        await page.find('[data-testid="view-missed"]').trigger('mousedown', { button: 0 });
         expect(page.findAll('[data-testid^="staff-reports-row-"]').map((tr) => tr.attributes('data-testid'))).toEqual(['staff-reports-row-9']);
         expect(page.find('[data-testid="staff-reports-row-9"] [data-testid="row-rule"]').text()).toBe('Missed');
 
         const allSent = mount(StaffReports, { props: { week: WEEK, groups: [{ id: 4, label: '1/A/1-7', rows: [row()] }] } });
-        await allSent.find('[data-testid="filter-notSent"]').trigger('click');
+        await allSent.find('[data-testid="view-notSent"]').trigger('mousedown', { button: 0 });
         expect(allSent.find('[data-testid="staff-reports-filtered-none"]').text()).toContain('Everyone has sent theirs');
     });
 
@@ -187,7 +189,7 @@ describe('StaffReports', () => {
 
             return table.findAll('colgroup col').map((col) => col.classes().join(' '));
         });
-        expect(widths[0]).toEqual(['w-[30%]', 'w-44', '', 'w-32']);
+        expect(widths[0]).toEqual(['w-[26%]', 'w-40', '', 'w-32']);
         expect(widths[1]).toEqual(widths[0]);
     });
 
@@ -232,7 +234,7 @@ describe('StaffReports', () => {
         const flags = page.findAll('[data-testid="guidon"]');
         expect(flags).toHaveLength(1);
         expect(flags[0].attributes('alt')).toBe('');
-        expect(flags[0].attributes('height')).toBe('12');
+        expect(flags[0].attributes('height')).toBe('14');
         expect(decodeURIComponent(flags[0].attributes('src'))).not.toContain('data-text');
     });
 
@@ -263,8 +265,8 @@ describe('StaffReports', () => {
         const unsent = mount(StaffReports, { props: { week: WEEK, own, groups: [] } });
         const sent = mount(StaffReports, { props: { week: WEEK, own: row(), groups: [] } });
 
-        expect(unsent.find('[data-testid="due-line"]').text()).toMatch(/\(in 6h\)$/);
-        expect(sent.find('[data-testid="due-line"]').text()).not.toContain('(in');
+        expect(unsent.find('[data-testid="due-line"]').text()).toMatch(/, in 6h$/);
+        expect(sent.find('[data-testid="due-line"]').text()).not.toContain(', in');
         unsent.unmount();
         sent.unmount();
         vi.useRealTimers();

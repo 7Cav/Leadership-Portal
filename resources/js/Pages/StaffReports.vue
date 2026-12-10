@@ -10,7 +10,10 @@ import StaffReportConflict from '@/components/reports/StaffReportConflict.vue';
 import StaffReportDiscrepancy from '@/components/reports/StaffReportDiscrepancy.vue';
 import StaffReportPresence from '@/components/reports/StaffReportPresence.vue';
 import SelfReportedNotice from '@/components/reports/SelfReportedNotice.vue';
-import { Badge } from '@/components/ui/badge';
+import NoticeStack from '@/components/NoticeStack.vue';
+import PageHeader from '@/components/patterns/PageHeader.vue';
+import SavedViews from '@/components/patterns/SavedViews.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { weekLabel, weekPhrase } from '@/lib/forumDate';
@@ -19,6 +22,10 @@ import { stamp } from '@/lib/report';
 import { useDueCountdown } from '@/composables/useDueCountdown';
 import { attendedText, presenceAnswer, sheetText } from '@/lib/staffReport';
 
+// Story 10.17's sibling, 10.18: the picked overview (Staff report variant A "Console"): the head with the week and the
+// due time, your own report in one card, one notice for staff who owe last week, the HQ's health strip, saved views and
+// one table per HQ.
+//
 // The staff reports overview: every platoon, company and battalion HQ staff member whose staff report the viewer reads, for one
 // Cav week, grouped by HQ down the tree. The server says who is listed, each one's status and where the game server
 // disagrees; this page only draws it, and filters it to who has not sent or missed the rule.
@@ -47,16 +54,17 @@ const owedTitle = computed(() =>
 );
 
 const STATUS = {
-    sent: { label: 'Sent', variant: 'good' },
-    notSent: { label: 'Not sent', variant: 'warn' },
-    notDue: { label: 'Not due yet', variant: 'neutral' },
+    sent: { label: 'Sent', tone: 'good' },
+    notSent: { label: 'Not sent', tone: 'warn' },
+    notDue: { label: 'Not due yet', tone: 'neutral' },
 };
 
 const FILTERS = [
     { value: 'all', label: 'All', test: () => true },
     { value: 'notSent', label: 'Not sent', test: (row) => row.status === 'notSent' },
-    { value: 'missed', label: 'Missed', test: (row) => row.metRule === false },
+    { value: 'missed', label: 'Missed the rule', test: (row) => row.metRule === false },
 ];
+const views = computed(() => FILTERS.map((option) => ({ key: option.value, label: option.label, count: counts.value[option.value], tone: option.value === 'all' ? null : 'warn' })));
 const filter = ref('all');
 const counts = computed(() => Object.fromEntries(FILTERS.map((option) => [option.value, props.groups.reduce((sum, group) => sum + group.rows.filter(option.test).length, 0)])));
 const shown = computed(() => {
@@ -81,87 +89,70 @@ function openRow(event, row) {
 <template>
     <Head :title="`Staff reports, ${weekPhrase(week.start)} · 7Cav Leadership Portal`" />
 
-    <div class="flex max-w-5xl flex-col gap-4" data-testid="staff-reports-page">
-        <section aria-labelledby="page-title" class="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <div class="min-w-0">
-                <p class="text-xs text-muted-foreground">Staff reports</p>
-                <h1 id="page-title" class="text-xl font-semibold tracking-tight sm:text-[22px]"><WeekHeading :week="week.start" /></h1>
-            </div>
-            <nav class="flex items-center gap-1" aria-label="Choose week">
-                <Button variant="ghost" size="icon-sm" as-child>
-                    <Link :href="weekUrl(week.previous)" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft /></Link>
-                </Button>
-                <Button v-if="week.next" variant="ghost" size="icon-sm" as-child>
-                    <Link :href="weekUrl(week.next)" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight /></Link>
-                </Button>
-                <Button v-else variant="ghost" size="icon-sm" disabled aria-label="Next week, not open yet"><PhCaretRight /></Button>
-            </nav>
-            <p class="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto sm:text-right" data-testid="due-line">
-                Due {{ stamp(week.due) }}<template v-if="dueNote"> ({{ dueNote }})</template>
-            </p>
-        </section>
+    <div class="flex max-w-[1100px] flex-col gap-4" data-testid="staff-reports-page">
+        <PageHeader title="Staff reports" class="!mb-2">
+            <template #meta>
+                <WeekHeading :week="week.start" /> ·
+                <span data-testid="due-line">due {{ stamp(week.due) }}<template v-if="dueNote">, {{ dueNote }}</template></span>
+            </template>
+            <template #actions>
+                <nav class="flex items-center gap-1" aria-label="Choose week">
+                    <Button variant="ghost" size="icon-sm" as-child>
+                        <Link :href="weekUrl(week.previous)" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft /></Link>
+                    </Button>
+                    <Button v-if="week.next" variant="ghost" size="icon-sm" as-child>
+                        <Link :href="weekUrl(week.next)" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight /></Link>
+                    </Button>
+                    <Button v-else variant="ghost" size="icon-sm" disabled aria-label="Next week, not open yet"><PhCaretRight /></Button>
+                </nav>
+            </template>
+        </PageHeader>
 
-        <OwedWeekNotice
-            v-if="own?.owesPrevious"
-            :owed="week.previous"
-            :href="`/staff-report/${own.trooperId}/${week.previous}`"
-            :title="`Your report for ${weekLabel(week.previous)} is not sent.`"
-            data-testid="own-owed-week"
-        />
-        <OwedWeekNotice v-if="owed" :owed="owed.week" :href="weekUrl(owed.week)" :title="owedTitle" data-testid="staff-owed-week">
-            They are marked below.
-        </OwedWeekNotice>
-
-        <Card v-if="own" class="flex flex-row flex-wrap items-center gap-3 px-4 py-3 text-[13px]" data-testid="own-staff-report">
-            <div class="min-w-0">
-                <p class="font-medium">Your staff report, {{ own.hq }} HQ</p>
+        <!-- Your own report in one card, with your own owed week in it. -->
+        <Card v-if="own" class="flex flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-[13px]" data-testid="own-staff-report">
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold">Your staff report, {{ own.hq }} HQ</p>
                 <p class="text-xs text-muted-foreground">
-                    <template v-if="own.status === 'sent'">Attended: {{ attendedText(own) }}</template>
+                    <template v-if="own.status === 'sent'">Sent · attended: {{ attendedText(own) }}</template>
                     <StaffReportConflict v-if="own.status === 'sent'" :name="own.name" :sections="own.conflict" compact class="ml-1.5" />
-                    <template v-else>Not sent yet</template>
+                    <template v-else>Not sent yet · due {{ stamp(week.due) }}</template>
+                </p>
+                <p v-if="own.owesPrevious" class="mt-1 text-xs text-destructive" data-testid="own-owed-week">
+                    Your report for {{ weekLabel(week.previous) }} is not sent.
+                    <Link :href="`/staff-report/${own.trooperId}/${week.previous}`" class="font-medium underline underline-offset-2" data-testid="owed-week-link">Open {{ weekLabel(week.previous) }}</Link>
                 </p>
             </div>
-            <Button variant="primary" v-if="own.status !== 'sent'" size="sm" class="ml-auto" as-child>
+            <Button variant="primary" v-if="own.status !== 'sent'" size="sm" as-child>
                 <Link :href="own.href" data-testid="own-staff-report-send">Send your staff report</Link>
             </Button>
-            <Button v-else variant="secondary" size="sm" class="ml-auto" as-child>
+            <Button v-else variant="secondary" size="sm" as-child>
                 <Link :href="own.href" data-testid="own-staff-report-open">Open your staff report</Link>
             </Button>
         </Card>
 
+        <NoticeStack v-if="owed">
+            <OwedWeekNotice tone="warning" :owed="owed.week" :href="weekUrl(owed.week)" :title="owedTitle" data-testid="staff-owed-week">They are marked below.</OwedWeekNotice>
+        </NoticeStack>
+
         <StaffHqHealth v-if="health" :health="health" :hq-href="hqUrl" />
 
-        <div v-if="groups.length" class="flex gap-1 self-start rounded-lg bg-muted p-1" role="radiogroup" aria-label="Show" data-testid="staff-reports-filter">
-            <button
-                v-for="option in FILTERS"
-                :key="option.value"
-                type="button"
-                role="radio"
-                :aria-checked="filter === option.value"
-                class="flex items-center gap-1.5 rounded-md px-3 py-1 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                :class="filter === option.value ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'"
-                :data-testid="`filter-${option.value}`"
-                @click="filter = option.value"
-            >
-                {{ option.label }}<span class="text-xs text-muted-foreground tabular-nums">{{ counts[option.value] }}</span>
-            </button>
-        </div>
+        <SavedViews v-if="groups.length" v-model="filter" :views="views" label="Show" param="show" data-testid="staff-reports-filter" />
 
         <Card v-if="!groups.length" class="py-10" data-testid="staff-reports-none">
-            <EmptyState :icon="PhUserCheck" title="No HQ staff this week" />
+            <EmptyState :icon="PhUserCheck" title="No HQ staff to read this week">Staff reports appear here for every platoon, company and battalion HQ staff member under you.</EmptyState>
         </Card>
         <Card v-else-if="!shown.length" class="py-10" data-testid="staff-reports-filtered-none">
             <EmptyState :icon="PhUserCheck" :title="filter === 'notSent' ? 'Everyone has sent theirs' : 'Nobody missed the rule'" />
         </Card>
 
         <Card v-for="group in shown" :key="group.id" class="gap-0 py-0 text-[13px]" :data-testid="`staff-reports-hq-${group.id}`">
-            <h2 class="flex items-center gap-2 border-b px-4 py-2.5 text-sm font-semibold"><Guidon :design="group.guidon" :height="12" />{{ group.label }} HQ</h2>
+            <h2 class="flex items-center gap-2 border-b px-4 py-2.5 text-sm font-semibold"><Guidon :design="group.guidon" :height="14" />{{ group.label }} HQ</h2>
             <SelfReportedNotice v-if="group.selfReported" :game="group.selfReported" class="mx-4 mt-2.5" />
             <!-- The same column widths in every HQ's table, so the columns line up down the page. -->
             <table class="w-full sm:table-fixed">
                 <colgroup class="hidden sm:table-column-group">
-                    <col class="w-[30%]" />
-                    <col class="w-44" />
+                    <col class="w-[26%]" />
+                    <col class="w-40" />
                     <col />
                     <col class="w-32" />
                 </colgroup>
@@ -177,11 +168,11 @@ function openRow(event, row) {
                     <tr
                         v-for="row in group.rows"
                         :key="row.trooperId"
-                        class="grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t px-4 py-2.5 transition-colors focus-within:bg-accent/50 hover:bg-accent/50 sm:table-row sm:p-0"
+                        class="grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t px-4 py-2.5 align-top transition-colors focus-within:bg-accent/50 hover:bg-accent/50 sm:table-row sm:p-0"
                         :data-testid="`staff-reports-row-${row.trooperId}`"
                         @click="openRow($event, row)"
                     >
-                        <td class="min-w-0 sm:px-4 sm:py-2">
+                        <td class="min-w-0 sm:px-4 sm:py-2.5">
                             <Link
                                 :href="row.href"
                                 class="rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
@@ -189,20 +180,14 @@ function openRow(event, row) {
                             >{{ row.name }}</Link>
                             <p class="truncate text-xs text-muted-foreground">{{ row.billet }}</p>
                         </td>
-                        <td class="justify-self-end sm:px-4 sm:py-2">
+                        <td class="justify-self-end sm:px-4 sm:py-2.5">
                             <span class="flex flex-col items-end gap-1 sm:items-start">
-                                <Badge :variant="STATUS[row.status].variant" data-testid="row-status">{{ STATUS[row.status].label }}</Badge>
-                                <Badge
-                                    v-if="row.owesPrevious"
-                                    variant="warn"
-                                    class="font-normal"
-                                    :title="`The report for ${weekLabel(week.previous)} is not sent.`"
-                                    data-testid="row-owes-previous"
-                                >Last week not sent</Badge>
+                                <StatusLabel :tone="STATUS[row.status].tone" :dashed="row.status === 'notDue'" data-testid="row-status">{{ STATUS[row.status].label }}</StatusLabel>
+                                <StatusLabel v-if="row.owesPrevious" tone="warn" :hint="`The report for ${weekLabel(week.previous)} is not sent.`" data-testid="row-owes-previous">Last week not sent</StatusLabel>
                                 <StaffReportConflict :name="row.name" :sections="row.conflict" compact />
                             </span>
                         </td>
-                        <td class="col-span-2 min-w-0 sm:px-4 sm:py-2">
+                        <td class="col-span-2 min-w-0 sm:px-4 sm:py-2.5">
                             <span class="inline-flex items-center gap-1.5">
                                 <span data-testid="row-attended">{{ attendedText(row) }}</span>
                                 <StaffReportDiscrepancy :discrepancy="row.discrepancy" />
@@ -212,18 +197,14 @@ function openRow(event, row) {
                             <p v-if="row.presenceType" class="text-xs text-muted-foreground" data-testid="row-presence">Presence: {{ presenceAnswer(row) }}</p>
                             <p v-if="row.officeHour?.note" class="text-xs text-muted-foreground" data-testid="row-office-hour">Office hour: {{ row.officeHour.note }}</p>
                             <p v-if="row.otherEvents" class="text-xs text-muted-foreground" data-testid="row-other-events">Other events: {{ row.otherEvents }}</p>
-                            <p v-if="row.notes" class="text-xs text-muted-foreground" data-testid="row-notes">Notes: {{ row.notes }}</p>
-                            <p
-                                v-if="row.status === 'sent' && sheetText(row.sheetPushedAt, sheetConfigured)"
-                                class="text-xs text-muted-foreground"
-                                data-testid="row-sheet"
-                            >
+                            <p v-if="row.notes" class="truncate text-xs text-muted-foreground" :title="row.notes" data-testid="row-notes">Notes: {{ row.notes }}</p>
+                            <p v-if="row.status === 'sent' && sheetText(row.sheetPushedAt, sheetConfigured)" class="text-xs text-muted-foreground" data-testid="row-sheet">
                                 {{ sheetText(row.sheetPushedAt, sheetConfigured) }}
                             </p>
                         </td>
-                        <td class="col-span-2 sm:px-4 sm:py-2">
-                            <Badge v-if="row.metRule === true" variant="good" class="font-normal" data-testid="row-rule">1 SP met</Badge>
-                            <Badge v-else-if="row.metRule === false" variant="bad" class="font-normal" data-testid="row-rule">Missed</Badge>
+                        <td class="col-span-2 sm:px-4 sm:py-2.5">
+                            <StatusLabel v-if="row.metRule === true" tone="good" data-testid="row-rule">1 SP met</StatusLabel>
+                            <StatusLabel v-else-if="row.metRule === false" tone="bad" data-testid="row-rule">Missed</StatusLabel>
                         </td>
                     </tr>
                 </tbody>
