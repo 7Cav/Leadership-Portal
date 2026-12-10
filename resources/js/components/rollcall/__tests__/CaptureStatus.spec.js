@@ -21,6 +21,13 @@ describe('CaptureStatus', () => {
         expect(line.attributes('title')).toContain('read ');
     });
 
+    it('names the server by its display name when one is stored, as picked, else the source (Story 10.13 story match)', () => {
+        const capture = { source: 'crcon', capturedAt: '2026-10-08T21:05:00+00:00', seen: 6, matched: 4 };
+
+        expect(factory({ capture: { ...capture, serverName: '7Cav HLL #2' } }).get('[data-testid="capture-banner"]').text()).toContain('Read from 7Cav HLL #2');
+        expect(factory({ capture: { ...capture, serverName: null } }).get('[data-testid="capture-banner"]').text()).not.toContain('7Cav HLL #2');
+    });
+
     it('says the server could not be read, when it was last tried, and offers Try now', async () => {
         const wrapper = factory({
             telemetry: { state: 'failed', detail: 'unreachable', canRetry: true, lastAttemptAt: '2026-10-08T21:05:00+00:00', platformLabel: 'Hell Let Loose', source: 'crcon' },

@@ -12,7 +12,8 @@ import { captureSourceLabel, feedLabel } from '@/lib/rollcall';
 // is set up for the section's game it says that, with a link to where an Admin sets one. The step's intro then says
 // SP is chosen by hand.
 const props = defineProps({
-    // `{ source, capturedAt, seen, matched }` once a capture stamped the practice, else null.
+    // `{ source, capturedAt, seen, matched, serverName }` once a capture stamped the practice, else null. The line names
+    // the server by its display name when one is stored (as picked: "Read from 7Cav HLL #2"), else the source.
     capture: { type: Object, default: null },
     // Why there is no capture: the roll call's `telemetry` prop, else null.
     telemetry: { type: Object, default: null },
@@ -60,7 +61,7 @@ const telemetryTooltip = computed(() => (failed.value ? `${reason.value} Nothing
         data-testid="capture-banner"
     >
         <span class="size-2 rounded-full bg-success" aria-hidden="true" />
-        <span>Read from {{ source }}</span>
+        <span>Read from {{ capture.serverName || source }}</span>
         <span v-if="capture.seen !== undefined" class="text-muted-foreground tabular-nums" data-testid="capture-matched">· {{ capture.matched }} of {{ capture.seen }} players matched</span>
         <span class="sr-only">. {{ tooltip }}</span>
     </p>

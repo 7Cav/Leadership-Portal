@@ -8,6 +8,7 @@ use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
 use App\Models\AuditLogEntry;
 use App\Models\GamePlayerDismissal;
+use App\Models\GameServer;
 use App\Models\IdentitySource;
 use App\Models\PracticeCapturePlayer;
 use App\Models\SectionPractice;
@@ -78,9 +79,19 @@ it('lists the unmatched players of a captured practice, with the capture seam fo
 
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
         // Two players seen: one linked to a trooper, one waiting for one (Story 10.13's status line).
-        ->where('capture', ['source' => 'crcon', 'capturedAt' => '2026-10-08T12:00:00+00:00', 'seen' => 2, 'matched' => 1])
+        ->where('capture', ['source' => 'crcon', 'capturedAt' => '2026-10-08T12:00:00+00:00', 'seen' => 2, 'matched' => 1, 'serverName' => null])
         ->has('unmatched', 1)
         ->where('unmatched.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null]));
+});
+
+it('names the section game\'s training server on the capture line, as picked (Story 10.13 story match)', function () {
+    GameServer::factory()->trainingFor(game('hll')->id)->create(['name' => '7Cav HLL #2']);
+    GameServer::factory()->create(['name' => 'A public server', 'game_id' => game('hll')->id, 'selected' => true]);
+    $this->section->forceFill(['path' => "{$this->section->id}/", 'game_id' => game('hll')->id])->save();
+
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
+        ->where('capture.serverName', '7Cav HLL #2')
+        ->where('capture.source', 'crcon'));
 });
 
 it('writes out hidden characters in a captured player name, so an override cannot reorder the text around it, and keeps the ID as reported', function () {
