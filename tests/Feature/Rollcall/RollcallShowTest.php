@@ -394,6 +394,8 @@ const EMPTY_LIST_ROW = ['leader' => null, 'practiceAt' => null, 'signed' => null
 it('gives the week list each section\'s tallies and stage, and a rail of weeks with what still needs doing (Story 10.12)', function () {
     $platoonLeader = User::factory()->serving()->create();
     PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    // Both sections existed before the weeks the rail looks back on.
+    Unit::query()->whereKey([$this->section->id, $this->sibling->id])->update(['created_at' => '2026-08-01 00:00:00']);
     rollcallTrooper($this->section);
     rollcallTrooper($this->sibling);
     $practice = SectionPractice::factory()->create(['section_id' => $this->section->id, 'week_start' => $this->week]);
@@ -411,6 +413,19 @@ it('gives the week list each section\'s tallies and stage, and a rail of weeks w
 
     $this->actingAs($platoonLeader)->get('/rollcall?pick=1&week=2026-09-26')
         ->assertInertia(fn ($page) => $page->where('sections.0.stage', 'late')->where('sections.1.stage', 'closed'));
+});
+
+it('leaves a week off a section created after it, and counts a week a demo report closed as done (Story 10.12 review findings)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    // The section existed for the week of 26SEP26; the sibling was only created this week (the beforeEach's now).
+    Unit::query()->whereKey($this->section->id)->update(['created_at' => '2026-08-01 00:00:00']);
+    rollcallTrooper($this->section);
+    rollcallTrooper($this->sibling);
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => $this->week->subWeek(), 'is_demo' => true]);
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
+        ->assertInertia(fn ($page) => $page->where('weekRail.1.needs', 0));
 });
 
 it('does not call last week late on reporting Saturday, before its report is due at 2359Z (Story 10.12 review findings)', function () {

@@ -1007,15 +1007,16 @@ class RollcallController extends Controller
     }
 
     /**
-     * The sections of `$ids` whose report for the week is sent and not reopened for an edit: the week is closed.
+     * The sections of `$ids` whose report for the week is sent and not reopened for an edit: the week is closed. A demo
+     * report closes it only when `$withDemo` (the week rail, which asks only whether anything is left to do).
      *
      * @param  list<int>  $ids
      * @return list<int>
      */
-    private function closedSections(array $ids, CarbonImmutable $weekStart): array
+    private function closedSections(array $ids, CarbonImmutable $weekStart, bool $withDemo = false): array
     {
         return $this->reports->forUnits($ids, $weekStart)
-            ->filter(fn ($report) => ReportEditWindow::isFrozen($report) && ! $report->is_demo)
+            ->filter(fn ($report) => ReportEditWindow::isFrozen($report) && ($withDemo || ! $report->is_demo))
             ->keys()
             ->all();
     }
@@ -1031,7 +1032,6 @@ class RollcallController extends Controller
      */
     private function weekRail(Collection $sections, CarbonImmutable $currentWeek, CarbonImmutable $selectedWeek, array $selected): array
     {
-        $ids = $sections->modelKeys();
         $rail = [];
 
         for ($back = 0; $back < 5; $back++) {
@@ -1045,7 +1045,10 @@ class RollcallController extends Controller
                 $options = $week->equalTo($selectedWeek) ? $selected : $this->pickerOptions($sections, $week);
                 $needs = count(array_filter($options, fn (array $option) => ! in_array($option['stage'], ['ready', 'closed'], true)));
             } else {
-                $needs = count($ids) - count($this->closedSections($ids, $week));
+                // Only the sections that existed by the week's end owe it, and a week a demo report closed is done
+                // (review findings).
+                $owing = $sections->filter(fn (Unit $section) => $section->created_at === null || $section->created_at->lessThan($week->addWeek()))->modelKeys();
+                $needs = count($owing) - count($this->closedSections($owing, $week, withDemo: true));
             }
 
             // A past week is overdue only once its report is: last week is still due through reporting Saturday.
