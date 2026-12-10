@@ -2191,14 +2191,23 @@ describe('Rollcall page', () => {
             expect(wrapper.find('[data-testid="next-week"]').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
         });
 
-        it('grays out "Go to this week" while on this week, and links it from any other week', () => {
-            const here = factory().find('[data-testid="go-to-this-week"]');
-            expect(here.element.tagName).toBe('BUTTON');
-            expect(here.attributes('disabled')).toBeDefined();
-            expect(here.text()).toBe('This week');
+        it('leaves "This week" out while on this week, and links it from any other week', () => {
+            expect(factory().find('[data-testid="go-to-this-week"]').exists()).toBe(false);
 
             const away = factory({ week: { ...WEEK, date: '2026-09-26', isCurrent: false } }).find('[data-testid="go-to-this-week"]');
             expect(away.element.tagName).toBe('A');
+        });
+
+        it('keeps one meta line and folds the close time, sync, slot and confirmation under Details (10.12 review findings)', async () => {
+            const wrapper = factory();
+            const toggle = wrapper.get('[data-testid="week-details-toggle"]');
+            const details = wrapper.get('[data-testid="week-details"]');
+            const open = details.attributes('style') ?? '';
+
+            await toggle.trigger('click');
+            expect(toggle.attributes('aria-expanded')).toBe(open.includes('display: none') ? 'true' : 'false');
+            expect(details.find('[data-testid="roster-provenance"]').exists()).toBe(true);
+            expect(wrapper.get('[data-slot="page-actions"]').find('[data-testid="save-state"]').exists()).toBe(true);
         });
 
         it('keeps the running week in the picker link once there', () => {
