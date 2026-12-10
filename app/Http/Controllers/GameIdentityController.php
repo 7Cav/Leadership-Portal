@@ -384,9 +384,11 @@ class GameIdentityController extends Controller
     }
 
     /**
-     * "Already linked to SGT Ortega.M on Hell Let Loose since 02NOV26. One ID belongs to one trooper; ..." — the owner is
-     * named so the leader knows whose row to fix, and since when (Story 10.14). Roster names are not secret within the
-     * portal, so an owner outside the leader's scope is still named: the alternative is an error nobody can act on.
+     * "Already linked to SGT Ortega.M on Hell Let Loose. One ID belongs to one trooper; ..." — the owner is named so the
+     * leader knows whose row to fix. Roster names are not secret within the portal, so an owner outside the leader's
+     * scope is still named: the alternative is an error nobody can act on. No link date is given: it said more than the
+     * fix needs about someone outside the leader's scope, and the row keeps its first date when its ID changes, so it
+     * could predate the ID it named (Story 10.14 review findings).
      */
     private function collisionMessage(Game $game, string $platformId, bool $explain = true): string
     {
@@ -395,9 +397,8 @@ class GameIdentityController extends Controller
         if (! $explain) {
             return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}.";
         }
-        $since = $owner?->created_at === null ? '' : ' since '.strtoupper($owner->created_at->format('dMy'));
 
-        return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}{$since}. One ID belongs to one trooper; remove it there first if it was linked to the wrong person.";
+        return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}. One ID belongs to one trooper; remove it there first if it was linked to the wrong person.";
     }
 
     /**

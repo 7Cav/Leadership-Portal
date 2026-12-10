@@ -102,7 +102,7 @@ it('reports an identifier already linked elsewhere by the owner\'s name, writing
         ->from('/game-identities')
         ->put(identityUrl($second), ['platform_id' => '76561198000000656'])
         ->assertRedirect('/game-identities')
-        ->assertSessionHasErrors(['platform_id' => 'Already linked to SGT Ortega.M on Hell Let Loose (WW2) since '.strtoupper(now()->format('dMy')).'. One ID belongs to one trooper; remove it there first if it was linked to the wrong person.']);
+        ->assertSessionHasErrors(['platform_id' => 'Already linked to SGT Ortega.M on Hell Let Loose (WW2). One ID belongs to one trooper; remove it there first if it was linked to the wrong person.']);
 
     expect(TrooperGameIdentity::query()->count())->toBe(1)->and(AuditLogEntry::query()->count())->toBe(1);
 });
@@ -233,7 +233,7 @@ it('names the owner of a collision even when they are outside the leader\'s scop
 
     $this->actingAs($this->leader)->from('/game-identities')
         ->put(identityUrl($this->mine), ['platform_id' => '76561198000000656'])
-        ->assertSessionHasErrors(['platform_id' => 'Already linked to '.$this->theirs->display_name.' on Hell Let Loose (WW2) since '.strtoupper(now()->format('dMy')).'. One ID belongs to one trooper; remove it there first if it was linked to the wrong person.']);
+        ->assertSessionHasErrors(['platform_id' => 'Already linked to '.$this->theirs->display_name.' on Hell Let Loose (WW2). One ID belongs to one trooper; remove it there first if it was linked to the wrong person.']);
 });
 
 it('shows a platoon leader the troopers of every section beneath', function () {

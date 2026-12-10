@@ -90,7 +90,7 @@ it('never links one id twice on a game, whichever kind either was entered as', f
 
     $this->actingAs($this->leader)
         ->put(kindsUrl($second), ['platform_id' => '76561198000002105', 'id_kind' => 'Xbox ID'])
-        ->assertSessionHasErrors(['platform_id' => 'Already linked to SGT Ortega.M on Hell Let Loose (WW2) since '.strtoupper(now()->format('dMy')).'. One ID belongs to one trooper; remove it there first if it was linked to the wrong person.']);
+        ->assertSessionHasErrors(['platform_id' => 'Already linked to SGT Ortega.M on Hell Let Loose (WW2). One ID belongs to one trooper; remove it there first if it was linked to the wrong person.']);
 
     expect(TrooperGameIdentity::query()->count())->toBe(1);
 });

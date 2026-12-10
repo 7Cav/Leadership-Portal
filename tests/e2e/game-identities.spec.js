@@ -66,7 +66,7 @@ test('a section leader links their troopers, hits a collision, then edits and re
     await rows.first().locator('[data-testid^="open-"]').click();
     await page.getByTestId('identity-id').fill(steam);
     await page.getByTestId('identity-save').click();
-    await expect(page.getByTestId('error-platform_id')).toContainText(`Already linked to ${firstName} on Hell Let Loose (WW2) since`);
+    await expect(page.getByTestId('error-platform_id')).toContainText(`Already linked to ${firstName} on Hell Let Loose (WW2). One ID belongs to one trooper`);
     await expect(page.getByTestId('error-platform_id')).toContainText('One ID belongs to one trooper');
     await expect(page.getByTestId('identity-save')).toBeDisabled();
     await expect(page.getByTestId('coverage-hll-count')).toHaveText('1 of 8 linked');

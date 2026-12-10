@@ -302,7 +302,7 @@ describe('GameIdentities page', () => {
         await wrapper.get('[data-testid="open-2"]').trigger('click');
         await wrapper.get('[data-testid="identity-id"]').setValue('7656');
         await wrapper.get('[data-testid="identity-form"]').trigger('submit');
-        formState.errors = { platform_id: 'This Steam ID is already linked to SGT Ortega.M since 02NOV26. One ID belongs to one trooper.' };
+        formState.errors = { platform_id: 'This Steam ID is already linked to SGT Ortega.M. One ID belongs to one trooper.' };
         put.mock.lastCall[1].onError(formState.errors);
         await nextTick();
 

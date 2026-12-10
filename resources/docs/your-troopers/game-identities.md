@@ -23,7 +23,7 @@ Only the game a trooper's unit plays is needed. Links on other games are optiona
 2. Enter the game's ID for them. The page says which ID that game uses. Their identity is shown by that ID.
 3. Choose **Link identity**. Each trooper has one identity per game. After a save the panel moves on to the next game they are missing, and closes when none is left.
 
-If the ID already belongs to another trooper, the panel says who has it and since when, and **Link identity** stays off until you change the ID. One ID belongs to one trooper: remove it there first if it was linked to the wrong person.
+If the ID already belongs to another trooper, the panel says who has it, and **Link identity** stays off until you change the ID. One ID belongs to one trooper: remove it there first if it was linked to the wrong person.
 
 ## Fill in from the game server
 
