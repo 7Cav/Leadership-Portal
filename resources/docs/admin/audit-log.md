@@ -13,7 +13,7 @@ page: /settings/audit-log
 
 1. Open **Settings**, then **Audit log**. The newest entries are first, grouped by day, such as **Mon 07DEC26**.
 2. Narrow it with the chips along the top: **User**, **Action**, **Unit** and the dates. A unit includes everything under it. To pick a user, an action or a unit, open its chip and type part of the name, such as "Pike.S", "pike" or "moved". The dates chip opens **From** and **To**, and **More** opens **Target type** and **Target ID**.
-3. Choose **Apply**, or **Clear** to start again. Each chip shows what it is set to.
+3. Each chip applies as soon as you pick: a date as soon as it is set, a target type or ID when you leave the field or press Enter. Each chip shows what it is set to; set it back to **Anyone**, **Any action** or **Any unit**, or empty the fields, to drop it. When nothing matches, **Clear filters** starts again.
 4. **Newer** and **Older** at the foot move a page at a time and keep the filters.
 
 ## Read an entry

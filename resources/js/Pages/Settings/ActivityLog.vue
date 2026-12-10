@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { PhCaretDown, PhEye } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -34,18 +34,17 @@ const filters = reactive({
     date_to: props.filters.date_to ?? '',
 });
 
+// Every chip applies at once, as the story's do: a user picked, a span picked, a date picked in the fold.
+function pickUser(value) {
+    filters.user_id = value;
+    applyFilters();
+}
+
 function applyFilters() {
     router.get('/settings/activity-log', filters, { preserveState: true, preserveScroll: true });
 }
 
-function clearFilters() {
-    filters.user_id = null;
-    filters.date_from = '';
-    filters.date_to = '';
-    applyFilters();
-}
-
-// The dates chip opens a fold with From and To.
+// One chip for when: a span from its menu, or From and To in a fold under the chips ("Pick dates…").
 const datesOpen = ref(false);
 const day = (value) => forumDate(`${value}T00:00:00Z`);
 const datesChip = computed(() => {
@@ -71,7 +70,8 @@ const span = computed(() => {
     if (applied.date_to) return null;
     return SPANS.find((option) => option.days && daysBack(option.days) === applied.date_from)?.value ?? null;
 });
-const spanChip = computed(() => SPANS.find((option) => option.value === span.value)?.label ?? 'Custom span');
+// A span names itself; dates that are no span name the dates as applied.
+const spanChip = computed(() => SPANS.find((option) => option.value === span.value)?.label ?? datesChip.value);
 
 function pickSpan(value) {
     const option = SPANS.find((candidate) => candidate.value === value);
@@ -111,19 +111,16 @@ const emptyTitle = computed(() => {
 <template>
     <Head title="Settings · Activity log · 7Cav Leadership Portal" />
 
-    <div class="max-w-[960px]" data-testid="activity-log-page">
-        <PageHeader title="Activity log">
+    <div data-testid="activity-log-page">
+        <PageHeader title="Activity log" class="mb-5! border-b-0! pb-0!">
             <template #meta>
-                <span data-testid="retention">The pages each person opened, to retrace a bug report. Kept for {{ retentionDays }} days, addresses and times only.</span>
+                <span data-testid="retention">The pages each person opened, to retrace a bug report. Kept for {{ retentionDays }} days.</span>
             </template>
         </PageHeader>
 
         <form data-testid="filter-form" class="mb-4" @submit.prevent="applyFilters">
             <div class="flex flex-wrap items-center gap-2">
-                <UserFilterPicker id="filter-user" v-model="filters.user_id" :users="userOptions" testid="filter-user_id" prefix="User" button-class="w-auto max-w-64" />
-                <Button type="button" class="h-8 bg-card px-2.5 text-[13px] font-normal" :aria-expanded="datesOpen" aria-controls="activity-dates" data-testid="dates-chip" @click="datesOpen = !datesOpen">
-                    {{ datesChip }}<PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
-                </Button>
+                <UserFilterPicker id="filter-user" :model-value="filters.user_id" :users="userOptions" testid="filter-user_id" prefix="User" @update:model-value="pickUser" any-label="Anyone" button-class="w-auto max-w-64" />
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
                         <Button type="button" class="h-8 bg-card px-2.5 text-[13px] font-normal" data-testid="span-chip">
@@ -134,43 +131,43 @@ const emptyTitle = computed(() => {
                         <DropdownMenuRadioGroup :model-value="span ?? ''" @update:model-value="pickSpan">
                             <DropdownMenuRadioItem v-for="option in SPANS" :key="option.value" :value="option.value" :data-testid="`span-${option.value}`">{{ option.label }}</DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem data-testid="span-dates" @select="datesOpen = true">Pick dates…</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-                <Button variant="primary" size="sm" type="submit" data-testid="apply-filters">Apply</Button>
-                <Button variant="ghost" size="sm" type="button" data-testid="clear-filters" @click="clearFilters">Clear</Button>
             </div>
             <div v-show="datesOpen" id="activity-dates" class="mt-2 flex flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3" data-testid="dates-fold">
                 <div class="grid gap-1.5">
                     <Label for="filter-from">From</Label>
-                    <Input id="filter-from" v-model="filters.date_from" data-testid="filter-date_from" type="date" class="h-8" />
+                    <Input id="filter-from" v-model="filters.date_from" data-testid="filter-date_from" @change="applyFilters" type="date" class="h-8" />
                 </div>
                 <div class="grid gap-1.5">
                     <Label for="filter-to">To</Label>
-                    <Input id="filter-to" v-model="filters.date_to" data-testid="filter-date_to" type="date" class="h-8" />
+                    <Input id="filter-to" v-model="filters.date_to" data-testid="filter-date_to" @change="applyFilters" type="date" class="h-8" />
                 </div>
             </div>
         </form>
 
-        <EmptyState v-if="!visits.data.length" :title="emptyTitle" class="py-12" data-testid="activity-empty">
+        <EmptyState v-if="!visits.data.length" :title="emptyTitle" class="py-12 [&>p]:max-w-none" data-testid="activity-empty">
             Visits older than {{ retentionDays }} days are gone. Try a longer span, or check they signed in.
         </EmptyState>
 
-        <div v-else class="overflow-clip rounded-md border border-border bg-card">
+        <div v-else class="max-w-[860px] overflow-clip rounded-md border border-border bg-card">
             <Table class="text-[14px]">
                 <TableHeader>
                     <TableRow class="hover:bg-transparent">
-                        <TableHead class="h-9 w-[84px] px-4 text-[12px] font-medium text-muted-foreground">Time</TableHead>
-                        <TableHead class="h-9 px-4 text-[12px] font-medium text-muted-foreground">Address</TableHead>
-                        <TableHead v-if="allUsers" class="h-9 px-4 text-[12px] font-medium text-muted-foreground">User</TableHead>
+                        <TableHead class="w-[76px] text-[12px]">Time</TableHead>
+                        <TableHead class="text-[12px]">Page</TableHead>
+                        <TableHead v-if="allUsers" class="text-[12px]">User</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody v-for="group in groups" :key="group.day" :data-testid="`day-${group.day}`">
-                    <TableRow class="hover:bg-transparent">
+                    <TableRow class="h-auto hover:bg-transparent">
                         <th scope="rowgroup" :colspan="allUsers ? 3 : 2" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.label }}</th>
                     </TableRow>
-                    <TableRow v-for="visit in group.rows" :key="visit.id" class="align-top" :data-testid="`visit-row-${visit.id}`">
-                        <TableCell class="px-4 py-2 font-mono text-[12px] text-muted-foreground">{{ zuluTime(visit.visited_at) }}</TableCell>
-                        <TableCell class="px-4 py-2 whitespace-normal">
+                    <TableRow v-for="visit in group.rows" :key="visit.id" :data-testid="`visit-row-${visit.id}`">
+                        <TableCell class="px-4 font-mono text-[12px] text-muted-foreground">{{ zuluTime(visit.visited_at) }}</TableCell>
+                        <TableCell class="px-4 whitespace-normal">
                             <Link v-if="local(visit.url)" :href="visit.url" class="font-mono text-[13px] break-all hover:underline" data-testid="visit-url">{{ visit.url }}</Link>
                             <span v-else class="font-mono text-[13px] break-all" data-testid="visit-url">{{ visit.url }}</span>
                             <span v-if="visit.viewingAs" class="ml-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground" data-testid="viewing-as">

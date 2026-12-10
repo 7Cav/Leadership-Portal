@@ -48,6 +48,12 @@ const filters = reactive({
     date_to: props.filters.date_to ?? '',
 });
 
+// Every chip applies at once, as the story's do: a pick from a menu, a date picked, a target typed and left (or Enter).
+const pick = (key) => (value) => {
+    filters[key] = value;
+    applyFilters();
+};
+
 function applyFilters() {
     router.get('/settings/audit-log', filters, { preserveState: true, preserveScroll: true });
 }
@@ -108,8 +114,9 @@ const emptyLine = computed(() => {
         f.action && `for “${actionLabel(f.action)}”`,
         unit && `in ${unit}`,
         (f.target_type || f.target_id) && `on ${[f.target_type, f.target_id && `#${f.target_id}`].filter(Boolean).join(' ')}`,
-        f.date_from && `from ${day(f.date_from)}`,
-        f.date_to && `to ${day(f.date_to)}`,
+        f.date_from && f.date_to && `between ${day(f.date_from)} and ${day(f.date_to)}`,
+        f.date_from && !f.date_to && `from ${day(f.date_from)}`,
+        f.date_to && !f.date_from && `up to ${day(f.date_to)}`,
     ].filter(Boolean);
     return `No entries ${parts.join(' ')}.`;
 });
@@ -131,18 +138,19 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
 <template>
     <Head title="Settings · Audit log · 7Cav Leadership Portal" />
 
-    <div class="max-w-[1100px]" data-testid="audit-log-page">
-        <PageHeader title="Audit log">
+    <div data-testid="audit-log-page">
+        <PageHeader title="Audit log" class="mb-5! border-b-0! pb-0!">
             <template #meta>Every change made in the portal: who, what, to what, and why.</template>
         </PageHeader>
 
         <!-- Filters: one row of chips; the dates and target type and ID open as a fold under them. -->
         <form data-testid="filter-form" class="mb-4" @submit.prevent="applyFilters">
             <div class="flex flex-wrap items-center gap-2">
-                <UserFilterPicker id="filter-user" v-model="filters.actor_id" :users="actorOptions" testid="filter-actor_id" prefix="User" button-class="w-auto max-w-64" />
+                <UserFilterPicker id="filter-user" :model-value="filters.actor_id" :users="actorOptions" testid="filter-actor_id" prefix="User" @update:model-value="pick('actor_id')($event)" any-label="Anyone" button-class="w-auto max-w-64" />
                 <SearchSelect
                     id="filter-action"
-                    v-model="filters.action"
+                    :model-value="filters.action"
+                    @update:model-value="pick('action')($event)"
                     :options="actionRows"
                     prefix="Action"
                     any-label="Any action"
@@ -153,7 +161,8 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
                 />
                 <SearchSelect
                     id="filter-unit"
-                    v-model="filters.unit_id"
+                    :model-value="filters.unit_id"
+                    @update:model-value="pick('unit_id')($event)"
                     :options="unitRows"
                     prefix="Unit"
                     any-label="Any unit"
@@ -171,34 +180,33 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
                 <Button type="button" :class="[chip, moreChip === 'More' && 'text-muted-foreground']" :aria-expanded="fold === 'more'" aria-controls="audit-more" data-testid="more-chip" @click="toggle('more')">
                     <PhFunnel class="size-3.5" aria-hidden="true" />{{ moreChip }}
                 </Button>
-                <Button variant="primary" size="sm" type="submit" data-testid="apply-filters">Apply</Button>
-                <Button variant="ghost" size="sm" type="button" data-testid="clear-filters" @click="clearFilters">Clear</Button>
+                <button v-if="hasFilters && !entries.data.length" type="button" class="ml-1 text-[13px] underline underline-offset-2 hover:decoration-2" data-testid="clear-filters" @click="clearFilters">Clear filters</button>
                 <span class="ml-auto text-[13px] text-muted-foreground tabular-nums" data-testid="entry-count">{{ entries.total ? `${count(entries.total)} entries` : 'No entries' }}</span>
             </div>
 
             <div v-show="fold === 'dates'" id="audit-dates" class="mt-2 flex flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3" data-testid="dates-fold">
                 <div class="grid gap-1.5">
                     <Label for="filter-from">From</Label>
-                    <Input id="filter-from" v-model="filters.date_from" data-testid="filter-date_from" type="date" class="h-8" />
+                    <Input id="filter-from" v-model="filters.date_from" data-testid="filter-date_from" @change="applyFilters" type="date" class="h-8" />
                 </div>
                 <div class="grid gap-1.5">
                     <Label for="filter-to">To</Label>
-                    <Input id="filter-to" v-model="filters.date_to" data-testid="filter-date_to" type="date" class="h-8" />
+                    <Input id="filter-to" v-model="filters.date_to" data-testid="filter-date_to" @change="applyFilters" type="date" class="h-8" />
                 </div>
             </div>
             <div v-show="fold === 'more'" id="audit-more" class="mt-2 flex flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3" data-testid="more-fold">
                 <div class="grid gap-1.5">
                     <Label for="filter-target-type">Target type</Label>
-                    <Input id="filter-target-type" v-model="filters.target_type" data-testid="filter-target_type" type="text" class="h-8" placeholder="Unit" />
+                    <Input id="filter-target-type" v-model="filters.target_type" data-testid="filter-target_type" @change="applyFilters" type="text" class="h-8" placeholder="Unit" />
                 </div>
                 <div class="grid gap-1.5">
                     <Label for="filter-target-id">Target ID</Label>
-                    <Input id="filter-target-id" v-model="filters.target_id" data-testid="filter-target_id" type="text" class="h-8 w-28" />
+                    <Input id="filter-target-id" v-model="filters.target_id" data-testid="filter-target_id" @change="applyFilters" type="text" class="h-8 w-28" />
                 </div>
             </div>
         </form>
 
-        <EmptyState v-if="!entries.data.length" :title="hasFilters ? 'Nothing matches these filters' : 'Nothing recorded yet'" class="py-12" data-testid="audit-empty">
+        <EmptyState v-if="!entries.data.length" :title="hasFilters ? 'Nothing matches these filters' : 'Nothing recorded yet'" class="py-12 [&>p]:max-w-none" data-testid="audit-empty">
             <template v-if="hasFilters">{{ emptyLine }}</template>
             <template v-else>Every change made in the portal is written here as it happens.</template>
         </EmptyState>
@@ -208,24 +216,24 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
                 <Table class="text-[14px]">
                     <TableHeader>
                         <TableRow class="hover:bg-transparent">
-                            <TableHead class="h-9 w-[84px] px-4 text-[12px] font-medium text-muted-foreground">Time</TableHead>
-                            <TableHead class="h-9 px-4 text-[12px] font-medium text-muted-foreground">What happened</TableHead>
-                            <TableHead class="h-9 w-[34%] px-4 text-[12px] font-medium text-muted-foreground">Reason</TableHead>
+                            <TableHead class="w-[76px] text-[12px]">Time</TableHead>
+                            <TableHead class="text-[12px]">What happened</TableHead>
+                            <TableHead class="w-[34%] text-[12px]">Reason</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody v-for="group in groups" :key="group.day" :data-testid="`day-${group.day}`">
-                        <TableRow class="hover:bg-transparent">
+                        <TableRow class="h-auto hover:bg-transparent">
                             <th scope="rowgroup" colspan="3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.label }}</th>
                         </TableRow>
                         <TableRow
                             v-for="entry in group.rows"
                             :key="entry.id"
-                            class="cursor-pointer align-top"
+                            class="cursor-pointer"
                             :class="selected?.id === entry.id ? 'bg-primary/8 shadow-[inset_3px_0_0_var(--primary)]' : ''"
                             :data-testid="`entry-row-${entry.id}`"
                             @click="open(entry)"
                         >
-                            <TableCell class="px-4 py-2.5 font-mono text-[12px] text-muted-foreground">{{ zuluTime(entry.created_at) }}</TableCell>
+                            <TableCell class="px-4 py-2.5 align-top font-mono text-[12px] text-muted-foreground">{{ zuluTime(entry.created_at) }}</TableCell>
                             <TableCell class="px-4 py-2.5 whitespace-normal">
                                 <button type="button" class="rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" :data-testid="`open-entry-${entry.id}`" @click.stop="open(entry)">
                                     <span :class="entry.actor === 'System' ? 'text-muted-foreground' : 'font-medium'">{{ entry.actor }}</span>

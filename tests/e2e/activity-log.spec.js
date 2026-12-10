@@ -20,8 +20,8 @@ test('an Admin sees the pages they opened in the activity log, filterable by use
 
     await page.getByTestId('filter-user_id').click();
     await page.getByPlaceholder('Search users').fill('pike');
+    // A user picked applies at once, as every chip does.
     await page.getByRole('option', { name: 'Pike.S' }).click();
-    await page.getByTestId('apply-filters').click();
     await expect(page).toHaveURL(/user_id=\d+/);
 
     // One user picked: the chip names them and the rows drop the user column.

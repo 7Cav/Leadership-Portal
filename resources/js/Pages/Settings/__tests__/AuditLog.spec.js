@@ -185,9 +185,9 @@ describe('Settings/AuditLog', () => {
         expect(wrapper.get('[data-testid="more-fold"]').attributes('style') ?? '').not.toContain('display: none');
         expect(wrapper.get('[data-testid="more-chip"]').attributes('aria-expanded')).toBe('true');
 
+        // A target typed applies on change (leaving the field, or Enter), and a date on change, at once.
         await wrapper.get('[data-testid="filter-target_id"]').setValue('9');
         await wrapper.get('[data-testid="filter-date_to"]').setValue('2026-12-08');
-        await wrapper.get('[data-testid="filter-form"]').trigger('submit');
 
         expect(getSpy).toHaveBeenLastCalledWith(
             '/settings/audit-log',
@@ -196,8 +196,25 @@ describe('Settings/AuditLog', () => {
         );
     });
 
+    it('applies a target typed in More on change, with no Apply', async () => {
+        const wrapper = makeWrapper();
+        await wrapper.get('[data-testid="more-chip"]').trigger('click');
+        await wrapper.get('[data-testid="filter-target_type"]').setValue('Unit');
+        expect(getSpy).toHaveBeenLastCalledWith('/settings/audit-log', expect.objectContaining({ target_type: 'Unit' }), expect.objectContaining({ preserveState: true }));
+    });
+
+    it('has no Apply (chips apply at once), and offers Clear filters only when the filters found nothing', async () => {
+        expect(makeWrapper().find('[data-testid="apply-filters"]').exists()).toBe(false);
+        expect(makeWrapper().find('[data-testid="clear-filters"]').exists()).toBe(false);
+        expect(makeWrapper({ filters: { target_id: '7' } }).find('[data-testid="clear-filters"]').exists()).toBe(false);
+        expect(makeWrapper({ entries: { ...ENTRIES, data: [], total: 0, from: null, to: null }, filters: { target_id: '7' } }).get('[data-testid="clear-filters"]').text()).toBe('Clear filters');
+    });
+
     it('resets every filter and re-applies when Clear is clicked', async () => {
-        const wrapper = makeWrapper({ filters: { actor_id: 10, action: 'unit.created', unit_id: 3, target_type: 'Unit', target_id: '7', date_from: '2026-05-01', date_to: '2026-05-31' } });
+        const wrapper = makeWrapper({
+            entries: { ...ENTRIES, data: [], total: 0, from: null, to: null },
+            filters: { actor_id: 10, action: 'unit.created', unit_id: 3, target_type: 'Unit', target_id: '7', date_from: '2026-05-01', date_to: '2026-05-31' },
+        });
 
         await wrapper.get('[data-testid="clear-filters"]').trigger('click');
 
@@ -252,7 +269,7 @@ describe('Settings/AuditLog', () => {
 
         const filtered = makeWrapper({ ...empty, filters: { actor_id: 10, action: 'unit.moved', date_from: '2026-11-30', date_to: '2026-12-07' } });
         expect(filtered.get('[data-testid="audit-empty"]').text()).toContain('Nothing matches these filters');
-        expect(filtered.get('[data-testid="audit-empty"]').text()).toContain('No entries by jsmith for “Moved a unit” from 30NOV26 to 07DEC26.');
+        expect(filtered.get('[data-testid="audit-empty"]').text()).toContain('No entries by jsmith for “Moved a unit” between 30NOV26 and 07DEC26.');
         expect(filtered.get('[data-testid="entry-count"]').text()).toBe('No entries');
     });
 });

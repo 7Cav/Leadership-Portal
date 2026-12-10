@@ -100,19 +100,24 @@ describe('Settings/ActivityLog', () => {
         expect(makeWrapper({ visits: { ...VISITS, data: [], total: 0 } }).get('[data-testid="activity-empty"]').text()).toContain('No pages were opened');
     });
 
-    it('filters by user and date range with a GET to the activity-log route', async () => {
+    it('applies a user at once, and dates picked in the fold at once, with a GET to the activity-log route', async () => {
         const wrapper = makeWrapper({}, { attachTo: document.body });
 
         await wrapper.get('[data-testid="filter-user_id"]').trigger('click');
         await nextTick();
         document.body.querySelector('[data-testid="user-filter-popover"] [data-option="10"]').click();
         await nextTick();
-        await wrapper.get('[data-testid="dates-chip"]').trigger('click');
+        expect(getSpy).toHaveBeenLastCalledWith('/settings/activity-log', { user_id: 10, date_from: '', date_to: '' }, expect.objectContaining({ preserveState: true }));
+        await wrapper.get('[data-testid="span-chip"]').trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        document.body.querySelector('[data-testid="span-dates"]').click();
+        await flushPromises();
+        expect(wrapper.get('[data-testid="dates-fold"]').attributes('style') ?? '').not.toContain('display: none');
         await wrapper.get('[data-testid="filter-date_from"]').setValue('2026-10-01');
         await wrapper.get('[data-testid="filter-date_to"]').setValue('2026-10-28');
-        // Not applied yet, so the chip still names what the list shows.
-        expect(wrapper.get('[data-testid="dates-chip"]').text()).toBe('Any date');
-        await wrapper.get('[data-testid="filter-form"]').trigger('submit');
+        // The props are not reloaded here, so the chip still names what the list shows: the applied dates.
+        expect(wrapper.get('[data-testid="span-chip"]').text()).toBe('Any time');
+        expect(wrapper.find('[data-testid="apply-filters"]').exists()).toBe(false);
 
         expect(getSpy).toHaveBeenLastCalledWith(
             '/settings/activity-log',
@@ -128,7 +133,7 @@ describe('Settings/ActivityLog', () => {
 
         expect(makeWrapper().get('[data-testid="span-chip"]').text()).toBe('Any time');
         expect(makeWrapper({ filters: { date_from: '2026-12-01' } }).get('[data-testid="span-chip"]').text()).toBe('Last 7 days');
-        expect(makeWrapper({ filters: { date_from: '2026-11-01', date_to: '2026-11-20' } }).get('[data-testid="span-chip"]').text()).toBe('Custom span');
+        expect(makeWrapper({ filters: { date_from: '2026-11-01', date_to: '2026-11-20' } }).get('[data-testid="span-chip"]').text()).toBe('01NOV26 – 20NOV26');
 
         const wrapper = makeWrapper({ filters: { user_id: 10 } }, { attachTo: document.body });
         await wrapper.get('[data-testid="span-chip"]').trigger('keydown', { key: 'Enter' });
@@ -140,14 +145,11 @@ describe('Settings/ActivityLog', () => {
         expect(getSpy).toHaveBeenLastCalledWith('/settings/activity-log', { user_id: 10, date_from: '2026-11-08', date_to: '' }, expect.objectContaining({ preserveState: true }));
     });
 
-    it('opens with the filters it was given, and Clear resets them all', async () => {
+    it('opens with the filters it was given; the chips reset themselves (Anyone, Any time), so there is no Clear', async () => {
         const wrapper = makeWrapper({ filters: { user_id: 10, date_from: '2026-10-01', date_to: '2026-10-28' } });
 
         expect(wrapper.get('[data-testid="filter-user_id"]').attributes('data-value')).toBe('10');
-
-        await wrapper.get('[data-testid="clear-filters"]').trigger('click');
-
-        expect(getSpy).toHaveBeenLastCalledWith('/settings/activity-log', { user_id: null, date_from: '', date_to: '' }, expect.objectContaining({ preserveState: true }));
+        expect(wrapper.find('[data-testid="clear-filters"]').exists()).toBe(false);
     });
 
     it('pages through the server with the applied filters, and hides the pager on one page', async () => {
