@@ -360,7 +360,7 @@ class GameIdentityController extends Controller
         } catch (IdentityImportException|UnknownIdKindException $e) {
             throw ValidationException::withMessages(['text' => $e->getMessage()]);
         } catch (GameIdentityLinkException $e) {
-            throw ValidationException::withMessages(['text' => ($e->game === null ? $e->getMessage() : $this->collisionMessage($e->game, $e->platformId)).' Preview the file again.']);
+            throw ValidationException::withMessages(['text' => ($e->game === null ? $e->getMessage() : $this->collisionMessage($e->game, $e->platformId, explain: false)).' Preview the file again.']);
         }
 
         return back()->with('notice', $saved === 1 ? 'Imported 1 identity.' : "Imported {$saved} identities.");
@@ -384,16 +384,20 @@ class GameIdentityController extends Controller
     }
 
     /**
-     * "Already linked to SGT Ortega.M on Hell Let Loose." — the owner is named so the leader knows
-     * whose row to fix. Roster names are not secret within the portal, so an owner outside the
-     * leader's scope is still named: the alternative is an error nobody can act on.
+     * "Already linked to SGT Ortega.M on Hell Let Loose since 02NOV26. One ID belongs to one trooper; ..." — the owner is
+     * named so the leader knows whose row to fix, and since when (Story 10.14). Roster names are not secret within the
+     * portal, so an owner outside the leader's scope is still named: the alternative is an error nobody can act on.
      */
-    private function collisionMessage(Game $game, string $platformId): string
+    private function collisionMessage(Game $game, string $platformId, bool $explain = true): string
     {
         $owner = $this->identities->findByPlatformId($game, $platformId);
         $name = $owner === null ? null : $this->troopers->find($owner->trooper_id)?->display_name;
+        if (! $explain) {
+            return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}.";
+        }
+        $since = $owner?->created_at === null ? '' : ' since '.strtoupper($owner->created_at->format('dMy'));
 
-        return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}.";
+        return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}{$since}. One ID belongs to one trooper; remove it there first if it was linked to the wrong person.";
     }
 
     /**
