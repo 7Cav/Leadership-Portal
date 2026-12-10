@@ -140,7 +140,9 @@ function onPointerUp() {
         <div class="relative min-w-0" :style="offset ? { transform: `translateX(${offset}px)` } : undefined">
             <p class="flex min-w-0 items-center gap-1.5" :class="compact ? '' : 'font-semibold'">
                 <span class="truncate" data-testid="choice-name">{{ name }}</span>
-                <MissingIdentityIcon :game="trooper.missingGame ?? null" :automatic="trooper.missingGameAutomatic !== false" />
+                <slot name="after-name" :trooper="trooper">
+                    <MissingIdentityIcon :game="trooper.missingGame ?? null" :automatic="trooper.missingGameAutomatic !== false" />
+                </slot>
             </p>
             <div v-if="!compact || (history && trooper.history?.length)" class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
                 <span v-if="subline" data-testid="choice-subline">{{ subline }}</span>
