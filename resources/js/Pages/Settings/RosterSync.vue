@@ -167,7 +167,7 @@ const lastGood = computed(() => (rosterState.value.lastSuccessAt ? `${forumDate(
 <template>
     <Head title="Roster sync · 7Cav Leadership Portal" />
 
-    <PageHeader title="Roster sync" :crumbs="[{ label: 'Administration' }, { label: 'Roster sync' }]">
+    <PageHeader title="Roster sync">
         <template #meta>
             <template v-if="tab === 'loa'">Forum LOA threads, every hour · last good {{ sync.loa.lastSyncedAt ? at(sync.loa.lastSyncedAt) : 'never' }}</template>
             <template v-else>
