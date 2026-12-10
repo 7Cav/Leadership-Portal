@@ -17,6 +17,8 @@ test('a section leader opens next week and can post its roll call, with signatur
     await openOwnRollcall(page, 'Vasquez.R');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
 
+    // The week arrows sit in the head's More menu (Story 10.12 story match).
+    await page.getByTestId('rollcall-more').click();
     await page.getByTestId('next-week').click();
     await expect(page).toHaveURL(/week=\d{4}-\d{2}-\d{2}/);
     await expect(page.getByTestId('upcoming-week-notice')).toContainText('post its roll call now');

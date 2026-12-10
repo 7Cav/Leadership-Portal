@@ -42,6 +42,9 @@ const props = defineProps({
     wave: { type: Number, default: null },
     // In the collapsed "Both chosen" list: one line, no note row.
     compact: { type: Boolean, default: false },
+    // The recent weeks' strip and last week's mark under the name. The story's row has neither, so the page shows them
+    // only when asked, from the step's More menu (Story 10.12 story match).
+    history: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['set']);
@@ -79,7 +82,7 @@ const makeupFrom = computed(() => {
     return `Make-up at ${from.section}, ${from.fromServer ? 'seen on the game server' : 'added by its leader'}`;
 });
 // Last week's mark, offered while this week's is still open (3.7 pre-fill).
-const suggestion = computed(() => (props.trooper.status === null && props.trooper.priorStatus && !locked.value ? practiceLabel(props.trooper.priorStatus) : null));
+const suggestion = computed(() => (props.history && props.trooper.status === null && props.trooper.priorStatus && !locked.value ? practiceLabel(props.trooper.priorStatus) : null));
 
 const SWIPE_COMMIT = 90;
 const drag = ref(null);
@@ -139,9 +142,9 @@ function onPointerUp() {
                 <span class="truncate" data-testid="choice-name">{{ name }}</span>
                 <MissingIdentityIcon :game="trooper.missingGame ?? null" :automatic="trooper.missingGameAutomatic !== false" />
             </p>
-            <div v-if="!compact || trooper.history?.length" class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
+            <div v-if="!compact || (history && trooper.history?.length)" class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
                 <span v-if="subline" data-testid="choice-subline">{{ subline }}</span>
-                <AttendanceStrip v-if="trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />
+                <AttendanceStrip v-if="history && trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />
                 <StatusLabel
                     v-if="loa && !locked"
                     :tone="loa.tone"

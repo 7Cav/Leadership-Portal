@@ -46,7 +46,7 @@ test('the main pages load with no content security policy violation', async ({ p
     // The rollcall.
     await openOwnRollcall(page, 'Vasquez.R');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
-    await expect(page.getByTestId('week-heading')).toContainText('Week Ending ');
+    await expect(page.getByTestId('week-heading')).toContainText('Week of ');
 
     // A weekly report, then the docs: docs home and a guide, whose body is server-rendered markdown.
     await page.goto('/__e2e/login/Mercer.J?to=/reports');

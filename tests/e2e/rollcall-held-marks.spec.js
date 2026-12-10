@@ -68,6 +68,8 @@ test('leaving for another week saves the held marks once the leader agrees to le
     const asked = page.waitForEvent('dialog');
     const save = nextSave(page);
     page.once('dialog', (dialog) => dialog.accept());
+    // The week arrows sit in the head's More menu (Story 10.12 story match).
+    await page.getByTestId('rollcall-more').click();
     await page.getByTestId('previous-week').click();
 
     expect((await asked).message()).toBe('Some roll call changes are not saved yet. Leave anyway?');

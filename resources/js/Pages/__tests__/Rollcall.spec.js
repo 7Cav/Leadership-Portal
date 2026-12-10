@@ -108,7 +108,8 @@ describe('Rollcall page', () => {
         const wrapper = factory();
 
         expect(wrapper.find('h1').text()).toBe('2nd Section2/1/A/1-7');
-        expect(wrapper.find('[data-testid="week-heading"]').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+        // As the story: "Week of" its Saturday, in the portal's date style (Story 10.12 story match).
+        expect(wrapper.find('[data-testid="week-heading"]').text()).toBe('Week of Sat 03OCT26');
         expect(wrapper.find('[data-testid="roster-provenance"]').text()).toBe('Roster from milpac, synced 08OCT26 09\u200A14Z (7 h ago)');
         expect(wrapper.find('[data-testid="roster-provenance"] time').attributes('datetime')).toBe('2026-10-08T09:14:00.000Z');
         expect(wrapper.text()).toContain('Signatures close Fri 09OCT26 23\u200A59Z');
@@ -428,6 +429,29 @@ describe('Rollcall page', () => {
         expect(wrapper.find('h1').text()).toBe('Roll call');
         expect(wrapper.find('[data-testid="week-list"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="rail-note"]').text()).toBe('1 need action');
+    });
+
+    it('heads the week list as the story: the week, and "New roll call" with its key in place of the week arrows (Story 10.12 story match)', async () => {
+        const sections = [{ ...SECTION, stage: 'open' }, { ...SECTIONS[1], stage: 'not_created' }];
+        const wrapper = factory({ section: null, troopers: [], sections, weekRail: [{ date: '2026-10-03', needs: 1, current: true }] });
+
+        expect(wrapper.get('[data-testid="list-week"]').text()).toBe('03OCT26 to 09OCT26');
+        expect(wrapper.find('[data-testid="previous-week"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="next-week"]').exists()).toBe(false);
+        const button = wrapper.get('[data-slot="page-actions"] [data-testid="new-rollcall"]');
+        expect(button.attributes('href')).toBe('/rollcall/13');
+        expect(button.text()).toBe('New roll callN');
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }));
+        expect(visit).toHaveBeenCalledWith('/rollcall/13');
+        expect(factory({ section: null, troopers: [], sections: [SECTION] }).find('[data-testid="new-rollcall"]').exists()).toBe(false);
+    });
+
+    it('titles a section in words with its platoon, the callsign a tag beside it (Story 10.12 story match)', () => {
+        const wrapper = factory({ section: { ...SECTION, platoonName: '1st Platoon' } });
+
+        expect(wrapper.find('h1').text()).toBe('2nd Section, 1st Platoon2/1/A/1-7');
+        expect(wrapper.get('[data-testid="section-designation"]').text()).toBe('2/1/A/1-7');
     });
 
     it('explains an empty scope instead of an empty picker', () => {
@@ -2216,7 +2240,9 @@ describe('Rollcall page', () => {
                 '/rollcall?pick=1&week=2026-09-26',
             );
             expect(factory({ sections: [SECTION] }).find('[data-testid="choose-section"]').exists()).toBe(true);
-            expect(factory({ sections: [SECTION] }).find('[data-testid="switch-section"]').exists()).toBe(false);
+            // "Switch section" on the title row whatever the scope, as the story; All sections sits in the More menu.
+            expect(factory({ sections: [SECTION] }).get('[data-testid="switch-section"]').text()).toBe('Switch section');
+            expect(factory().get('[data-testid="rollcall-more"]').attributes('aria-label')).toBe('More for this roll call');
         });
     });
 
@@ -2565,6 +2591,24 @@ describe('Rollcall page: a week on each flow (#703)', () => {
 
         await wrapper.get('[data-testid="continue-to-close"]').trigger('click');
         expect(push.mock.calls.at(-1)[0].url).toBe('/rollcall/12?step=4');
+    });
+
+    it('keeps sign and mark to the story: one bulk action top right, the rest in its More menu and folds (Story 10.12 story match)', async () => {
+        page.url = '/rollcall/12?step=3';
+        const wrapper = cycle({ flow: CREATED, practice: POSTED });
+        const toolbar = wrapper.get('[data-testid="sign-mark-toolbar"]');
+
+        expect(toolbar.get('[data-testid="mark-all-present"]').text()).toBe('Mark the rest attended at SP');
+        expect(toolbar.get('[data-testid="sign-more"]').attributes('aria-expanded')).toBe('false');
+        expect(toolbar.find('[data-testid="mark-rest-missed"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sign-mark-filter"]').exists()).toBe(false);
+        // The counts and the keys fold under the list.
+        expect(wrapper.get('[data-testid="counts-fold"]').attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('#sign-counts').attributes('style')).toContain('display: none');
+        expect(wrapper.get('#sign-counts').find('[data-testid="keyboard-card"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="guests-fold"]').text()).toContain('Guests at this practice');
+        // The step rail reads as the story.
+        expect(wrapper.get('[data-step="3"]').text()).toMatch(/still needs? a choice/);
     });
 
     it('folds troopers with both chosen into "Both chosen", and locks a trooper on leave (Story 10.12)', async () => {

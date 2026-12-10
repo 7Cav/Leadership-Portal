@@ -87,6 +87,27 @@ describe('RollcallClose (#703)', () => {
         expect(unconfirmed.attributes('title')).toBe('Confirm the practice took place first');
     });
 
+    it('asks for the practice confirmation beside the note, as the header no longer shows it (Story 10.12 story match)', async () => {
+        const wrapper = factory({ confirmed: false });
+
+        expect(wrapper.get('[data-testid="close-missing"]').text()).toContain('Confirm the practice took place first.');
+        await wrapper.get('[data-testid="close-confirm"]').trigger('click');
+        expect(wrapper.emitted('confirm')).toHaveLength(1);
+        expect(factory({ confirmed: false, confirmBlocked: 'Read-only' }).get('[data-testid="close-confirm"]').attributes('disabled')).toBeDefined();
+        expect(factory().find('[data-testid="close-missing"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Closing locks signatures and marks. Editing the report reopens it.');
+    });
+
+    it('folds the training, notes and checks under the two steps, as the story shows only those (Story 10.12 story match)', async () => {
+        const wrapper = factory();
+        const toggle = wrapper.get('[data-testid="close-more-toggle"]');
+
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('[data-testid="close-more"]').attributes('style')).toContain('display: none');
+        await toggle.trigger('click');
+        expect(wrapper.get('[data-testid="close-more"]').attributes('style') ?? '').not.toContain('display: none');
+    });
+
     it('waits for the practice slot too, confirmed or not, and lists it as a check', () => {
         const wrapper = factory({ slotSet: false });
         const send = wrapper.get('[data-testid="close-send"]');

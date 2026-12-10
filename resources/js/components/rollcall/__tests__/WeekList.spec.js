@@ -29,7 +29,7 @@ describe('WeekList (Story 10.12)', () => {
         expect(open.attributes('href')).toBe('/rollcall/12');
         expect(open.get('[data-testid="list-leader"]').text()).toBe('SGT Okafor.B');
         expect(wrapper.find('[data-section="13"] [data-testid="list-leader"]').exists()).toBe(false);
-        expect(open.get('[data-testid="list-practice"]').text()).toBe('Thu 20 00Z');
+        expect(open.get('[data-testid="list-practice"]').text()).toBe('Thu 08OCT26 20\u200A00Z');
         expect(open.get('[data-testid="list-signed"]').text()).toBe('3/4');
         expect(open.get('[data-testid="list-marked"]').text()).toBe('1/4');
         expect(open.get('[data-stage]').text()).toBe('Posted · open');
@@ -43,7 +43,9 @@ describe('WeekList (Story 10.12)', () => {
 
         expect(items.map((a) => a.get('[data-testid="rail-note"]').text())).toEqual(['2 need action', '1 not closed', 'All closed']);
         expect(items[0].text()).toContain('This week');
-        expect(items[1].text()).toContain('Last week');
+        // An earlier week by its first day, in the portal's date style, its days under it (Story 10.12 story match).
+        expect(items[1].text()).toContain('26SEP26');
+        expect(items[1].get('[data-testid="rail-range"]').text()).toBe('Sat 26SEP to Fri 02OCT');
         expect(items[0].attributes('aria-current')).toBe('page');
         expect(items[0].attributes('href')).toBe('/rollcall?pick=1');
         expect(items[1].attributes('href')).toBe('/rollcall?pick=1&week=2026-09-26');
@@ -62,16 +64,21 @@ describe('WeekList (Story 10.12)', () => {
         expect(wrapper.get('[data-section="12"]').attributes('href')).toBe('/rollcall/12?week=2026-09-26');
     });
 
-    it('opens the first section with no roll call yet from "New roll call", counting them', () => {
-        const button = factory().get('[data-testid="new-rollcall"]');
+    it('keeps a week older than the rail on it, and leads on to the weeks before the rail', () => {
+        const rail = ['2026-10-03', '2026-09-26', '2026-09-19', '2026-09-12', '2026-09-05'].map((date, index) => ({ date, needs: 0, current: !index }));
+        const wrapper = factory({ rail, week: { ...WEEK, date: '2026-08-22' } });
+        const items = wrapper.findAll('[data-testid="week-rail"] li a');
 
-        expect(button.text()).toBe('New roll call (1)');
-        expect(button.attributes('href')).toBe('/rollcall/13');
-        expect(factory({ sections: [SECTIONS[0]] }).find('[data-testid="new-rollcall"]').exists()).toBe(false);
+        expect(items.at(-1).attributes('aria-current')).toBe('page');
+        expect(items.at(-1).text()).toContain('22AUG26');
+        expect(wrapper.get('[data-testid="rail-older"]').attributes('href')).toBe('/rollcall?pick=1&week=2026-08-15');
+        expect(factory().find('[data-testid="rail-older"]').exists()).toBe(false);
     });
 
-    it('finds a section by its designation or name', async () => {
-        const wrapper = factory();
+    it('has no search for a short list, as the story, and finds a section by its designation or name in a long one', async () => {
+        expect(factory().find('[data-testid="section-search"]').exists()).toBe(false);
+        const many = [...SECTIONS, ...Array.from({ length: 10 }, (_, i) => row({ id: 100 + i, designation: `${i}/3/A/1-7`, name: `Section ${i}`, platoon: '3/A/1-7' }))];
+        const wrapper = factory({ sections: many });
         await wrapper.get('[data-testid="section-search"]').setValue('1/2/a');
 
         expect(wrapper.findAll('[data-section]').map((a) => a.attributes('data-section'))).toEqual(['14']);

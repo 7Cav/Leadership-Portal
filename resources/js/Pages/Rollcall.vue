@@ -8,7 +8,6 @@ import {
     PhCaretLeft,
     PhCaretDown,
     PhCaretRight,
-    PhCaretUpDown,
     PhCheck,
     PhChecks,
     PhCircleNotch,
@@ -24,6 +23,7 @@ import {
     PhEye,
     PhPaperPlaneTilt,
     PhPlugsConnected,
+    PhPlus,
     PhUsersThree,
     PhUserCircleDashed,
     PhWarning,
@@ -47,8 +47,7 @@ import TimeAgo from '@/components/TimeAgo.vue';
 import StepReview from '@/components/rollcall/StepReview.vue';
 import TrooperCard from '@/components/rollcall/TrooperCard.vue';
 import UnmatchedDrawer from '@/components/rollcall/UnmatchedDrawer.vue';
-import { forumDateTime, weekLabel, weekPhrase, weekTitle } from '@/lib/forumDate';
-import WeekHeading from '@/components/week/WeekHeading.vue';
+import { forumDate, forumDateTime, weekLabel, weekPhrase, zuluTime } from '@/lib/forumDate';
 import ForumPost from '@/components/rollcall/ForumPost.vue';
 import TemplatePick from '@/components/rollcall/TemplatePick.vue';
 import PracticeSlot from '@/components/rollcall/PracticeSlot.vue';
@@ -57,6 +56,8 @@ import RollcallClose from '@/components/rollcall/RollcallClose.vue';
 import RollcallCreate from '@/components/rollcall/RollcallCreate.vue';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
+import MoreMenu from '@/components/patterns/MoreMenu.vue';
+import { Kbd } from '@/components/ui/kbd';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import SignMarkList from '@/components/rollcall/SignMarkList.vue';
 import ClockChangeCard from '@/components/rollcall/ClockChangeCard.vue';
@@ -67,7 +68,7 @@ import { takeHistoryRestore } from '@/lib/historyRestore';
 import { orderTroopers } from '@/lib/fireteams';
 import { postJson } from '@/lib/postJson';
 import { rollcallPost } from '@/lib/rollcallBbcode';
-import { displayKeys, isShortcut, keyLabel, shortcutIndex, SHORTCUTS } from '@/lib/shortcuts';
+import { displayKeys, isShortcut, isTypingTarget, keyLabel, overlayOpen, shortcutIndex, SHORTCUTS } from '@/lib/shortcuts';
 import {
     captureSourceLabel,
     countsOf,
@@ -91,14 +92,13 @@ import {
     weeksNeedingWork,
 } from '@/lib/rollcall';
 import { cn } from '@/lib/utils';
-import Guidon from '@/components/Guidon.vue';
 
 // The weekly rollcall of one section (Stories 3.7–3.10), binding design mockups/v2/rollcall-r3.html
 // "Guided week": three steps — signatures, Section Practice, review and post — over the section's
 // troopers. With no section chosen (`section` null) it is the section picker. A week on the new flow (#703, mockups
 // 703-1 to 703-4) is the weekly cycle instead: create (date and topic), post, sign and mark, close for review.
 const props = defineProps({
-    // The section's company guidon (or the nearest one above it), for the header; null for none.
+    // The section's company guidon (or the nearest one above it); the story's head has none, so it is not drawn (Story 10.12 story match).
     guidon: { type: Object, default: null },
     // `{ id, designation, name, platoon }`, or null for the picker.
     section: { type: Object, default: null },
@@ -1077,6 +1077,7 @@ const steps = computed(() =>
         ? cycleStepsOf(rows.value, {
               created: created.value,
               postedAt: posted.value?.at ?? null,
+              practiceAt: trainingStart.value,
               confirmed: Boolean(confirmation.value),
               sent: reportSent.value,
               unlinked: unlinkedCount.value,
@@ -1219,21 +1220,45 @@ const closesLabel = computed(() => {
 });
 const syncedLabel = computed(() => (props.roster?.syncedAt ? `${forumDateTime(props.roster.syncedAt)}Z` : null));
 
-// The page's title and its one line of context (Story 10.12): the section, then the week's practice once there is one.
-const sectionTitle = computed(() => (props.section ? (props.section.name && props.section.name !== props.section.designation ? props.section.name : props.section.designation) : ''));
-// The head says the practice once (Story 10.12 review): the practice slot line under it carries the time, and the
-// stage badge says when the week is not created yet, so this line is only for a week with no slot to show it.
+// The page's title and its one line of context (Story 10.12, story match): the section in words with its platoon
+// ("2nd Section, 1st Platoon"; the callsign is the tag beside it), then "Week of Sat 05DEC26 · practice Sun 06DEC26 19 00Z".
+const sectionTitle = computed(() => {
+    if (!props.section) return '';
+    const name = props.section.name && props.section.name !== props.section.designation ? props.section.name : props.section.designation;
+
+    return props.section.platoonName && props.section.platoonName !== name ? `${name}, ${props.section.platoonName}` : name;
+});
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const weekOf = computed(() => `Sat ${forumDate(props.week.start)}`);
 const practiceLine = computed(() => {
-    if (currentSlot.value?.week?.cancelled) return 'No practice this week';
-    if (currentSlot.value || !trainingStart.value) return null;
+    if (cycle.value && !created.value && !reportSent.value) return 'not created yet';
+    if (currentSlot.value?.week?.cancelled) return 'no practice this week';
+    if (!trainingStart.value) return null;
     const at = new Date(trainingStart.value);
 
-    return `Practice ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][at.getUTCDay()]} ${forumDateTime(at)}Z`;
+    return `practice ${WEEKDAY[at.getUTCDay()]} ${forumDate(at)} ${zuluTime(at)}`;
 });
 // The week list (Story 10.12), for the same week: every section in scope and where its roll call stands.
 const listHref = pickerHref;
-// The week list's own week arrows: the same list for another week.
-const listWeekHref = (date) => `/rollcall?pick=1${date && (date !== props.week.current || !bareWeek.value) ? `&week=${date}` : ''}`;
+
+// The week list's "New roll call" (Story 10.12 story match): the first section with no roll call for the week yet, by
+// its button in the head or the N key.
+const notCreated = computed(() => (props.section ? [] : props.sections.filter((s) => s.stage === 'not_created')));
+const newRollcallHref = computed(() => {
+    const first = notCreated.value[0];
+    if (!first) return null;
+    const named = props.week.date !== props.week.current || !bareWeek.value;
+
+    return `/rollcall/${first.id}${named ? `?week=${props.week.date}` : ''}`;
+});
+function onListKeydown(event) {
+    if (props.section || !newRollcallHref.value || event.defaultPrevented || isTypingTarget(event.target) || overlayOpen()) return;
+    if (!isShortcut(event, 'rollcall.new')) return;
+    event.preventDefault();
+    router.visit(newRollcallHref.value);
+}
+onMounted(() => window.addEventListener('keydown', onListKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onListKeydown));
 
 // Every page message goes in one stack, the most urgent showing (Story 10.12).
 const missingGroups = computed(() => missingIdentityGroups(rows.value));
@@ -1256,17 +1281,31 @@ const hasNotice = computed(() =>
 
 const pickerOpen = ref(false);
 // The head keeps one meta line, as the story does (Story 10.12 review findings): the close time, the roster sync, the
-// practice slot, the practice confirmation and All sections fold under Details. The fold opens on its own when it holds
-// something to do: no practice slot, or a practice that is over and not confirmed yet. It never closes on its own.
+// practice slot and the practice confirmation fold under Details, opened from the More menu. On the three-step flow
+// the fold opens on its own when it holds something to do: no practice slot, or a practice that is over and not
+// confirmed yet. The guided flow asks for the confirmation on its Close step instead (Story 10.12 story match). It
+// never closes on its own.
 const detailsOpen = ref(false);
 // The slot editor lives in the fold, so anything that opens it opens the fold first.
 function editSlot() {
     detailsOpen.value = true;
     nextTick(() => slotEditor.value?.startEditing());
 }
-const detailsWanted = computed(() => Boolean(slotMissing.value || (rows.value.length && !upcoming.value && !confirmation.value && practiceOver.value && editable.value)));
+const detailsWanted = computed(() => !cycle.value && Boolean(slotMissing.value || (rows.value.length && !upcoming.value && !confirmation.value && practiceOver.value && editable.value)));
 watch(detailsWanted, (wanted) => wanted && (detailsOpen.value = true), { immediate: true });
 const practiceFilter = ref('all');
+// The Sign and mark step's folds and its More menu's toggle (Story 10.12 story match): the unmatched players' panel,
+// the guests, the counts and keys, and each row's recent weeks.
+const drawerOpen = ref(false);
+const guestsOpen = ref(false);
+const countsOpen = ref(false);
+const showHistory = ref(false);
+const unmatchedLinkLabel = computed(() => {
+    const n = unmatchedPlayers.value.length;
+    if (!n) return 'Players from the game server';
+
+    return n === 1 ? '1 player on the server matches nobody' : `${n} players on the server match nobody`;
+});
 
 const signatureView = computed(() => signatureGroups(orderedRows.value));
 // Replies on the thread whose answer the reader did not recognise: listed on the signatures step for the leader to read.
@@ -1324,56 +1363,30 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
     <div v-if="!section">
         <PageHeader title="Roll call">
             <template #meta>
-                <span data-testid="list-week">{{ weekTitle(week.start) }}</span> · threads close {{ closesLabel }}
+                <span data-testid="list-week">{{ weekRange }}</span> · threads close {{ closesLabel }}
             </template>
-            <template #actions>
-                <nav class="flex items-center gap-1 text-muted-foreground" aria-label="Weeks">
-                    <Button variant="ghost" size="icon-sm" as-child>
-                        <Link :href="listWeekHref(week.previous)" aria-label="Previous week" data-testid="previous-week" preserve-scroll><PhCaretLeft /></Link>
-                    </Button>
-                    <Button v-if="!week.isCurrent" variant="ghost" size="sm" as-child>
-                        <Link :href="listWeekHref(week.current)" data-testid="go-to-this-week">This week</Link>
-                    </Button>
-                    <Button v-if="week.next" variant="ghost" size="icon-sm" as-child>
-                        <Link :href="listWeekHref(week.next)" aria-label="Next week" data-testid="next-week" preserve-scroll><PhCaretRight /></Link>
-                    </Button>
-                </nav>
+            <!-- As the story: the one action, with its key. The week arrows gave way to the rail of weeks beside the list. -->
+            <template v-if="notCreated.length" #actions>
+                <Button variant="primary" as-child>
+                    <Link :href="newRollcallHref" :title="`${notCreated.length} ${notCreated.length === 1 ? 'section has' : 'sections have'} no roll call this week yet`" data-testid="new-rollcall">
+                        <PhPlus />New roll call<Kbd class="ml-1 border-primary-foreground/20 bg-transparent text-primary-foreground/70">{{ keyLabel(SHORTCUTS['rollcall.new'].keys[0]) }}</Kbd>
+                    </Link>
+                </Button>
             </template>
         </PageHeader>
         <WeekList :sections="sections" :week="week" :rail="weekRail" />
     </div>
 
     <div v-else class="mx-auto max-w-[1240px]">
-        <!-- Page head (Story 10.12): where the week stands, its practice and save state; every page message in one stack. -->
+        <!-- Page head (Story 10.12, story match): the section in words, its callsign as a small tag, the week and its practice
+             in one line, and Switch section. The week arrows, the stage, the slot, the confirmation and the week's details
+             sit in the More menu and the Details fold under the head. -->
         <PageHeader :title="sectionTitle">
             <template #title-suffix>
                 <span class="ml-2 align-middle font-mono text-[13px] font-normal text-muted-foreground" data-testid="section-designation">{{ section.designation }}</span>
             </template>
             <template #meta>
-                <span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    <Guidon :design="guidon" :height="16" />
-                    <!-- The week arrows sit around the week itself, so the head keeps one line. -->
-                    <span class="inline-flex items-center gap-0.5">
-                        <Link :href="weekHref(week.previous)" class="relative grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="earlierLabel ? `Previous week. ${earlierLabel}` : 'Previous week'" :title="earlierLabel ?? undefined" data-testid="previous-week" preserve-scroll><PhCaretLeft class="size-3.5" /><span v-if="earlierLabel" class="absolute top-0 right-0 size-1.5 rounded-full bg-warning ring-2 ring-background" aria-hidden="true" data-testid="earlier-weeks-flag" /></Link>
-                        <span data-testid="week-heading"><WeekHeading :week="week.start" /></span>
-                        <Link v-if="week.next" :href="weekHref(week.next)" class="relative grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="laterLabel ? `Next week. ${laterLabel}` : 'Next week'" :title="laterLabel ?? undefined" data-testid="next-week" preserve-scroll><PhCaretRight class="size-3.5" /><span v-if="laterLabel" class="absolute top-0 right-0 size-1.5 rounded-full bg-warning ring-2 ring-background" aria-hidden="true" data-testid="later-weeks-flag" /></Link>
-                        <span v-else class="grid size-6 place-items-center opacity-40" aria-hidden="true"><PhCaretRight class="size-3.5" /></span>
-                    </span>
-                    <Link v-if="!week.isCurrent" :href="weekHref(week.current)" class="underline underline-offset-2 hover:text-foreground" data-testid="go-to-this-week">This week</Link>
-                    <template v-if="practiceLine"><span aria-hidden="true">·</span><span data-testid="practice-line">{{ practiceLine }}</span></template>
-                    <Badge v-if="cycleState" variant="neutral" class="ml-1 text-xs font-normal" data-testid="cycle-state">{{ cycleState }}</Badge>
-                    <span aria-hidden="true">·</span>
-                    <button
-                        type="button"
-                        class="inline-flex items-center gap-1 rounded hover:text-foreground"
-                        :aria-expanded="detailsOpen"
-                        aria-controls="week-details"
-                        data-testid="week-details-toggle"
-                        @click="detailsOpen = !detailsOpen"
-                    >
-                        Details<PhCaretDown class="size-3.5 transition-transform" :class="detailsOpen && 'rotate-180'" aria-hidden="true" />
-                    </button>
-                </span>
+                <span data-testid="week-heading">Week of {{ weekOf }}</span><template v-if="practiceLine"> · <span data-testid="practice-line">{{ practiceLine }}</span></template>
             </template>
             <template #actions>
                 <span role="status" aria-live="polite" class="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground" data-testid="save-state">
@@ -1387,12 +1400,54 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </span>
                     </template>
                 </span>
-                <Button v-if="sections.length > 1" variant="ghost" size="sm" data-testid="switch-section" @click="pickerOpen = true">
-                    Switch section<PhCaretUpDown class="text-muted-foreground" />
+                <Button variant="ghost" size="sm" data-testid="switch-section" @click="pickerOpen = true">
+                    Switch section<PhCaretDown class="text-muted-foreground" />
                 </Button>
-                <Button v-else variant="ghost" size="sm" as-child>
-                    <Link :href="listHref" data-testid="choose-section">All sections</Link>
-                </Button>
+                <MoreMenu label="More for this roll call" testid="rollcall-more">
+                    <template #default="{ item }">
+                        <p v-if="cycleState" class="px-2 pt-1 pb-1.5 text-[12px] text-muted-foreground" data-testid="cycle-state">{{ cycleState }}</p>
+                        <Link :href="weekHref(week.previous)" :class="item" :aria-label="earlierLabel ? `Previous week. ${earlierLabel}` : 'Previous week'" :title="earlierLabel ?? undefined" data-testid="previous-week" preserve-scroll>
+                            <PhCaretLeft class="size-4 text-muted-foreground" aria-hidden="true" />Previous week<span v-if="earlierLabel" class="ml-auto size-1.5 rounded-full bg-warning" aria-hidden="true" data-testid="earlier-weeks-flag" />
+                        </Link>
+                        <Link v-if="week.next" :href="weekHref(week.next)" :class="item" :aria-label="laterLabel ? `Next week. ${laterLabel}` : 'Next week'" :title="laterLabel ?? undefined" data-testid="next-week" preserve-scroll>
+                            <PhCaretRight class="size-4 text-muted-foreground" aria-hidden="true" />Next week<span v-if="laterLabel" class="ml-auto size-1.5 rounded-full bg-warning" aria-hidden="true" data-testid="later-weeks-flag" />
+                        </Link>
+                        <Link v-if="!week.isCurrent" :href="weekHref(week.current)" :class="item" data-testid="go-to-this-week">This week</Link>
+                        <template v-if="rows.length && !upcoming">
+                            <div class="-mx-1 my-1 h-px bg-border" aria-hidden="true" />
+                            <button
+                                v-if="!confirmation || !confirmedHeld"
+                                type="button"
+                                :class="item"
+                                :disabled="!editable || confirming || !practiceOver"
+                                :title="readOnlyReason ?? notOverReason ?? confirmationLabel ?? undefined"
+                                data-testid="menu-confirm-practice"
+                                @click="confirmPractice(true)"
+                            >
+                                <PhCheck class="size-4 text-muted-foreground" aria-hidden="true" />{{ confirmation ? 'Change to: took place' : 'Confirm practice took place' }}
+                            </button>
+                            <button
+                                v-if="!confirmation || confirmedHeld"
+                                type="button"
+                                :class="item"
+                                :disabled="!editable || confirming || !practiceOver"
+                                :title="readOnlyReason ?? notOverReason ?? confirmationLabel ?? undefined"
+                                data-testid="menu-confirm-not-held"
+                                @click="confirmPractice(false)"
+                            >
+                                <PhX class="size-4 text-muted-foreground" aria-hidden="true" />{{ confirmation ? 'Change to: did not take place' : 'Practice did not take place' }}
+                            </button>
+                        </template>
+                        <div class="-mx-1 my-1 h-px bg-border" aria-hidden="true" />
+                        <button v-if="canWrite" type="button" :class="item" :disabled="Boolean(slotDisabled)" :title="slotDisabled ?? undefined" data-testid="menu-edit-slot" @click="editSlot()">
+                            <PhClock class="size-4 text-muted-foreground" aria-hidden="true" />Practice slot
+                        </button>
+                        <button type="button" :class="item" :aria-expanded="detailsOpen" aria-controls="week-details" data-testid="week-details-toggle" @click="detailsOpen = !detailsOpen">
+                            <PhCaretDown :class="['size-4 text-muted-foreground transition-transform', detailsOpen && 'rotate-180']" aria-hidden="true" />{{ detailsOpen ? 'Hide week details' : 'Week details' }}
+                        </button>
+                        <Link :href="listHref" :class="item" data-testid="choose-section">All sections</Link>
+                    </template>
+                </MoreMenu>
             </template>
             <template #details>
                 <div v-show="detailsOpen" id="week-details" class="contents" data-testid="week-details">
@@ -1447,7 +1502,6 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             {{ confirmation ? 'Change to: did not take place' : 'Practice did not take place' }}
                         </Button>
                     </span>
-                    <Link v-if="sections.length > 1" :href="listHref" class="underline underline-offset-2 hover:text-foreground sm:ml-auto" data-testid="choose-section">All sections</Link>
                 </div>
             </template>
             <template v-if="hasNotice" #notice>
@@ -1564,8 +1618,9 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <span class="min-w-0">
                                 <span :class="cn('block truncate text-[12px] lg:text-[14px]', step === s.n ? 'font-semibold' : stepClosed(s.n) && 'text-muted-foreground')">{{ s.title }}</span>
                                 <span class="hidden text-[12px] text-muted-foreground tabular-nums lg:block">{{ s.sub }}</span>
-                                <!-- Shown on every step and every width (#176): the step leads to the drawer that resolves them. -->
-                                <span v-if="s.unlinked" class="mt-0.5 block truncate text-[11px] text-warning tabular-nums" data-testid="unlinked-count">{{ unlinkedLabel(s.unlinked) }}</span>
+                                <!-- Shown on every step and every width (#176): the step leads to the drawer that resolves them. On Sign
+                                     and mark itself the link under the list says it, as the story (Story 10.12 story match). -->
+                                <span v-if="s.unlinked && panel !== 'sign'" class="mt-0.5 block truncate text-[11px] text-warning tabular-nums" data-testid="unlinked-count">{{ unlinkedLabel(s.unlinked) }}</span>
                             </span>
                         </button>
                     </li>
@@ -1631,6 +1686,9 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             :disabled-reason="readOnlyReason"
             :posting="posting"
             :sending="sendingForReview"
+            :confirm-blocked="readOnlyReason ?? notOverReason ?? (rows.length ? null : 'Nobody to mark this week')"
+            :confirming="confirming"
+            @confirm="confirmPractice(true)"
             @copy="copyBbcode"
             @mark-posted="markPosted"
             @unmark-edited="unmarkEdited"
@@ -1673,26 +1731,31 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 <template v-else>
                 <!-- The new flow's sign and mark (#703, Story 10.12): two required choices per trooper. -->
                 <template v-if="panel === 'sign'">
-                    <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-[18px] font-semibold outline-none" data-testid="sign-heading">{{ signHeading }}</h2>
-                    <p class="mt-1 max-w-[70ch] text-muted-foreground" data-testid="sign-intro">{{ signIntro }}</p>
-                    <p class="mt-1 text-[12px] text-muted-foreground tabular-nums" data-testid="sign-tallies">
-                        {{ counts.willAttend }} will attend · <span :class="counts.unsigned && 'text-warning'">{{ counts.unsigned }} unsigned</span> · {{ counts.present }} attended ·
-                        <span :class="counts.missed && 'text-destructive'">{{ counts.missed }} not attended</span> · {{ counts.excused }} excused · {{ counts.makeup }} make-up complete ·
-                        <span :class="makeupOwed.length && 'text-warning'">{{ makeupOwed.length }} owe a make-up</span> · {{ counts.loa }} on LOA · signatures close {{ closesLabel }}
-                    </p>
-
-                    <div
-                        v-if="capture && showUnmatched"
-                        role="status"
-                        class="mt-3 flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-md border border-info/35 bg-info/6 px-4 py-3 text-[13px]"
-                        data-testid="capture-banner"
-                    >
-                        <PhBroadcast class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
-                        <p class="min-w-[14rem] flex-1">
-                            <b class="font-semibold" data-testid="unmatched-banner">{{ unmatchedPlayers.length }} {{ unmatchedPlayers.length === 1 ? 'player needs' : 'players need' }} a trooper.</b>
-                            Link or dismiss them below the list.
-                        </p>
+                    <!-- As the story (Story 10.12 story match): the heading and one action top right; the other bulk actions and
+                         the recent weeks behind its More menu, the counts, guests and keys in folds under the list. -->
+                    <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                        <div class="min-w-0 flex-[1_1_24rem]">
+                            <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-[18px] font-semibold outline-none" data-testid="sign-heading">{{ signHeading }}</h2>
+                            <p class="mt-1 max-w-[70ch] text-muted-foreground" data-testid="sign-intro">{{ signIntro }}</p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-1" data-testid="sign-mark-toolbar">
+                            <Button v-if="editable && unmarked.length" variant="secondary" data-testid="mark-all-present" @click="markAllPresent"><PhCheck />Mark the rest attended at SP</Button>
+                            <MoreMenu label="More for Sign and mark" testid="sign-more">
+                                <template #default="{ item }">
+                                    <button v-if="editable && prefillable.length" type="button" :class="item" data-testid="use-last-week" @click="useLastWeek">
+                                        <PhClockCounterClockwise class="size-4 text-muted-foreground" aria-hidden="true" />Use last week's marks ({{ prefillable.length }})
+                                    </button>
+                                    <button v-if="editable && unmarked.length" type="button" :class="item" data-testid="mark-rest-missed" @click="markRestMissed">
+                                        <PhX class="size-4 text-muted-foreground" aria-hidden="true" />Mark the rest not attended
+                                    </button>
+                                    <button type="button" :class="item" :aria-pressed="showHistory" data-testid="show-history" @click="showHistory = !showHistory">
+                                        <PhCheck :class="['size-4', showHistory ? 'text-foreground' : 'invisible']" aria-hidden="true" />Show recent weeks and last week's mark
+                                    </button>
+                                </template>
+                            </MoreMenu>
+                        </div>
                     </div>
+
                     <Notice v-if="telemetry" tone="warning" :icon="telemetryFailed ? null : PhPlugsConnected" class="mt-3" data-testid="telemetry-banner" :data-state="telemetry.state">
                         <template v-if="telemetryFailed && telemetry.detail === 'internal_error'">
                             The portal hit an error capturing this practice<template v-if="telemetryTried">, last tried <TimeAgo :at="telemetry.lastAttemptAt" quiet>{{ telemetryTried }}</TimeAgo></template>. Nothing was pre-filled. Mark attendance by hand.
@@ -1720,17 +1783,26 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         :loa-sync="loaSync"
                         :spotlight="spotlight"
                         :wave-order="waveOrder"
-                        :prefillable="prefillable.length"
-                        :unmarked="unmarked.length"
+                        :history="showHistory"
                         @set="(trooper, kind, value) => set(trooper, kind, value)"
-                        @use-last-week="useLastWeek"
-                        @mark-all-present="markAllPresent"
-                        @mark-rest-missed="markRestMissed"
                     >
                         <template #after>
-                            <div class="mt-6 space-y-4">
+                            <!-- The players the server saw and nobody matches: a link under the list, as the story, opening their panel. -->
+                            <p v-if="showDrawer" class="mt-3 text-right">
+                                <button
+                                    type="button"
+                                    class="text-[12px] underline underline-offset-2 hover:text-foreground"
+                                    :class="unmatchedPlayers.length ? 'text-foreground' : 'text-muted-foreground'"
+                                    :aria-expanded="drawerOpen"
+                                    aria-controls="sign-unmatched"
+                                    data-testid="unmatched-link"
+                                    @click="drawerOpen = !drawerOpen"
+                                >
+                                    {{ unmatchedLinkLabel }}
+                                </button>
+                            </p>
+                            <div v-if="showDrawer" v-show="drawerOpen" id="sign-unmatched" class="mt-3">
                                 <UnmatchedDrawer
-                                    v-if="showDrawer"
                                     :section-id="section.id"
                                     :week="week.date"
                                     :players="unmatchedPlayers"
@@ -1746,13 +1818,55 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                     @linked="onLinked"
                                     @dismissed="onDismissed"
                                 />
-                                <GuestsPanel
-                                    :section-id="section.id"
-                                    :week="week.date"
-                                    :guests="guests"
-                                    :editable="editable && !confirmation"
-                                    :disabled-reason="readOnlyReason ?? (confirmation ? 'The practice is confirmed, so its guests can no longer change' : null)"
-                                />
+                            </div>
+
+                            <div class="mt-6 space-y-3">
+                                <button
+                                    type="button"
+                                    class="flex items-center gap-2 rounded-sm text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    :aria-expanded="guestsOpen"
+                                    aria-controls="sign-guests"
+                                    data-testid="guests-fold"
+                                    @click="guestsOpen = !guestsOpen"
+                                >
+                                    <PhCaretRight :class="['size-4 text-muted-foreground transition-transform', guestsOpen && 'rotate-90']" aria-hidden="true" />Guests at this practice
+                                    <span class="font-normal text-muted-foreground tabular-nums">{{ guests.length }}</span>
+                                </button>
+                                <div v-show="guestsOpen" id="sign-guests">
+                                    <GuestsPanel
+                                        :section-id="section.id"
+                                        :week="week.date"
+                                        :guests="guests"
+                                        :editable="editable && !confirmation"
+                                        :disabled-reason="readOnlyReason ?? (confirmation ? 'The practice is confirmed, so its guests can no longer change' : null)"
+                                    />
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="flex items-center gap-2 rounded-sm text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    :aria-expanded="countsOpen"
+                                    aria-controls="sign-counts"
+                                    data-testid="counts-fold"
+                                    @click="countsOpen = !countsOpen"
+                                >
+                                    <PhCaretRight :class="['size-4 text-muted-foreground transition-transform', countsOpen && 'rotate-90']" aria-hidden="true" />Counts and keys
+                                </button>
+                                <div v-show="countsOpen" id="sign-counts" class="space-y-2 pl-6">
+                                    <p class="text-[12px] text-muted-foreground tabular-nums" data-testid="sign-tallies">
+                                        {{ counts.willAttend }} will attend · <span :class="counts.unsigned && 'text-warning'">{{ counts.unsigned }} unsigned</span> · {{ counts.present }} attended ·
+                                        <span :class="counts.missed && 'text-destructive'">{{ counts.missed }} not attended</span> · {{ counts.excused }} excused · {{ counts.makeup }} make-up complete ·
+                                        <span :class="makeupOwed.length && 'text-warning'">{{ makeupOwed.length }} owe a make-up</span> · {{ counts.loa }} on LOA · signatures close {{ closesLabel }}
+                                    </p>
+                                    <p v-if="capture" class="text-[12px] text-muted-foreground" data-testid="capture-banner">
+                                        SP read from {{ captureLabel }}, <TimeAgo :at="capture.capturedAt" quiet>{{ capturedLabel }}</TimeAgo>.
+                                    </p>
+                                    <p v-if="editable" class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground pointer-coarse:hidden" data-testid="keyboard-card">
+                                        <span data-testid="keyboard-move"><Kbd>{{ keyLabel(SHORTCUTS['rollcall.next'].keys[0]) }}</Kbd> <Kbd>{{ keyLabel(SHORTCUTS['rollcall.previous'].keys[0]) }}</Kbd> next or previous choice</span>
+                                        <span data-testid="keyboard-mark"><Kbd>1</Kbd> to <Kbd>4</Kbd> set the focused choice</span>
+                                        <span><Kbd>{{ keyLabel(SHORTCUTS.help.keys[0]) }}</Kbd> all keyboard shortcuts</span>
+                                    </p>
+                                </div>
                             </div>
                         </template>
                     </SignMarkList>
@@ -2305,6 +2419,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <DialogDescription>Open another section's roll call for the same week.</DialogDescription>
                 </DialogHeader>
                 <SectionPicker :sections="sections" :current-id="section.id" :week="weekQuery" @picked="pickerOpen = false" />
+                <Link :href="listHref" class="text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="picker-all-sections">All sections this week</Link>
             </DialogContent>
         </Dialog>
     </div>

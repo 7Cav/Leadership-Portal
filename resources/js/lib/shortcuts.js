@@ -49,8 +49,9 @@ export const SHORTCUT_GROUPS = [
         id: 'rollcall',
         title: 'Roll call',
         href: '/rollcall',
-        // Read by Rollcall.vue `onCardKeydown` and its keyboard card.
+        // Read by Rollcall.vue `onCardKeydown` and its keyboard card; `rollcall.new` by its `onListKeydown`.
         shortcuts: [
+            { id: 'rollcall.new', keys: ['n'], label: 'New roll call: open the first section with none this week', where: 'Week list' },
             { id: 'rollcall.next', keys: ['j', 'ArrowDown'], label: 'Next trooper', where: 'On a trooper card' },
             { id: 'rollcall.previous', keys: ['k', 'ArrowUp'], label: 'Previous trooper', where: 'On a trooper card' },
             // The number keys follow the order of the buttons on the card.

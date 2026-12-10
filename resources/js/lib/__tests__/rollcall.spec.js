@@ -289,14 +289,17 @@ describe('the weekly cycle on the new flow (#703)', () => {
         const steps = cycleStepsOf([SIGNED, OPEN], {});
 
         expect(steps.map((s) => [s.n, s.title])).toEqual([[1, 'Create'], [2, 'Post'], [3, 'Sign and mark'], [4, 'Close for review']]);
-        expect(steps.map((s) => s.sub)).toEqual(['Date and topic', 'Copy to the forum', '1 of 2 signed · 1 of 2 marked', 'Sends the weekly report']);
+        expect(steps.map((s) => s.sub)).toEqual(['Date and topic', 'Copy to the forum', '1 still needs a choice', 'Sends the weekly report']);
+        expect(cycleStepsOf([OPEN, t(3, 'unsigned', null)], {})[2].sub).toBe('2 still need a choice');
         expect(steps.map((s) => s.state)).toEqual(['todo', 'todo', 'warn', 'todo']);
     });
 
     it('ticks each step off as the week moves on, and the last once the report is sent', () => {
         const steps = cycleStepsOf([SIGNED], { created: true, postedAt: at, confirmed: true, sent: true });
 
-        expect(steps.map((s) => s.sub)).toEqual(['Done', 'Posted 14NOV26', '1 of 1 · practice confirmed', 'Sent for review']);
+        expect(steps.map((s) => s.sub)).toEqual(['Done', 'Posted Sat 14NOV26', 'Everyone chosen', 'Sent for review']);
+        // The practice under Create once there is one, as the story (Story 10.12 story match).
+        expect(cycleStepsOf([SIGNED], { created: true, practiceAt: '2026-11-15T19:00:00Z' })[0].sub).toBe('Sun 15NOV26 19\u200A00Z');
         expect(steps.map((s) => s.state)).toEqual(['done', 'done', 'done', 'done']);
     });
 

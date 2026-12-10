@@ -1,8 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { PhCaretLeft, PhCheck, PhCheckCircle, PhCircle, PhCopy, PhLockSimple, PhPaperPlaneTilt } from '@phosphor-icons/vue';
-import Notice from '@/components/Notice.vue';
+import { PhCaretLeft, PhCaretRight, PhCheck, PhCheckCircle, PhCircle, PhCopy } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -15,7 +14,8 @@ import { displayName, signatureOf } from '@/lib/rollcall';
 // Step 4 of a week on the new flow (#703; Story 10.12, the picked Epic 3 Close): re-copy the same post, now with every mark,
 // and edit the forum post with it; then close, which sends the weekly report through its own send dialog (the notes,
 // reasons for anyone unaccounted for and the make-up checks are asked there, as always). Sending locks signatures and
-// marks (AD-12); an edit of the report reopens the roll call.
+// marks (AD-12); an edit of the report reopens the roll call. As the story (Story 10.12 story match): the two numbered
+// steps, then Back and Close. The training, the notes, the checks before closing and the review fold under them.
 const props = defineProps({
     // `{ at, by, threadUrl, canUndo }` of the latest "posted" stamp, or null.
     posted: { type: Object, default: null },
@@ -41,13 +41,17 @@ const props = defineProps({
     disabledReason: { type: String, default: null },
     posting: { type: Boolean, default: false },
     sending: { type: Boolean, default: false },
+    // Why the practice cannot be confirmed from here (read-only, not over yet), or null.
+    confirmBlocked: { type: String, default: null },
+    confirming: { type: Boolean, default: false },
     // The section's troopers with their marks on screen: who missed practice needs a reason.
     troopers: { type: Array, default: () => [] },
     // The report's draft as the close step writes it: `{ notes, unaccounted: [{ trooper_id, reason }], reasons: [{ value, label }] }`.
     draft: { type: Object, default: () => ({ notes: null, unaccounted: [], reasons: [] }) },
 });
 
-const emit = defineEmits(['copy', 'mark-posted', 'unmark-edited', 'send', 'update:draft', 'back']);
+const emit = defineEmits(['copy', 'mark-posted', 'unmark-edited', 'send', 'update:draft', 'back', 'confirm']);
+const moreOpen = ref(false);
 
 // Who missed practice with no make-up (mockup 703-4): each is reported with a reason, as on the weekly report.
 const missed = computed(() => unaccountedTroopers(props.troopers));
@@ -99,12 +103,6 @@ function onEdited(value) {
             {{ counts.present }} attended<template v-if="counts.makeup"> · {{ counts.makeup }} make-up complete</template> · {{ counts.missed }} not attended<template v-if="counts.unsigned"> · {{ counts.unsigned }} unsigned</template> · {{ counts.loa }} on
             LOA. Two things before the report goes out.
         </p>
-
-        <Notice v-if="report.sent" tone="info" :icon="PhLockSimple" class="mt-4" data-testid="close-sent">
-            <p class="font-semibold">Closed and sent to {{ destination }}</p>
-            <p>Signatures and marks are locked. An edit of the report reopens this roll call.</p>
-            <template #action><Button variant="secondary" size="sm" as-child><Link :href="report.href">Open the weekly report</Link></Button></template>
-        </Notice>
 
         <ol class="mt-6 space-y-6">
             <li class="flex gap-4" data-testid="close-post">
@@ -161,7 +159,17 @@ function onEdited(value) {
             </li>
         </ol>
 
-        <div class="mt-8 space-y-4 border-t border-border pt-5">
+        <button
+            type="button"
+            class="mt-8 flex items-center gap-2 rounded-sm text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :aria-expanded="moreOpen"
+            aria-controls="close-more"
+            data-testid="close-more-toggle"
+            @click="moreOpen = !moreOpen"
+        >
+            <PhCaretRight :class="['size-4 text-muted-foreground transition-transform', moreOpen && 'rotate-90']" aria-hidden="true" />Training, notes and checks
+        </button>
+        <div v-show="moreOpen" id="close-more" class="mt-3 space-y-4" data-testid="close-more">
             <!-- The training card, when the page gives one, carries the date and topic itself, so they are not said twice. -->
             <dl v-if="!$slots.training" class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
                 <dt class="text-muted-foreground">Training</dt>
@@ -193,9 +201,8 @@ function onEdited(value) {
                     </li>
                 </ul>
             </div>
+            <slot />
         </div>
-
-        <slot />
 
         <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
             <Button variant="ghost" data-testid="close-back" @click="emit('back')"><PhCaretLeft />Sign and mark</Button>
@@ -208,13 +215,27 @@ function onEdited(value) {
                 data-testid="close-send"
                 @click="emit('send')"
             >
-                <PhPaperPlaneTilt />Close and send report
+                Close and send report
             </Button>
-            <p v-else class="flex items-center gap-1.5 text-success"><PhCheckCircle class="size-4" aria-hidden="true" />Sent for review</p>
+            <p v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" data-testid="close-sent">
+                <span class="inline-flex items-center gap-1.5 text-success"><PhCheckCircle class="size-4" aria-hidden="true" />Closed and sent to {{ destination }}</span>
+                <Link :href="report.href" class="underline underline-offset-2 hover:text-foreground">Open the weekly report</Link>
+            </p>
         </div>
-        <p class="mt-2 text-right text-[12px] text-muted-foreground">
-            <span v-if="!report.sent && !confirmed" data-testid="close-missing">Confirm the practice in the header first. </span>Closing locks signatures and marks and sends the report to
-            {{ destination }}. Editing the report reopens it.
+        <!-- The send waits for the practice's confirmation (#634), which the story leaves off: asked for here, beside the note. -->
+        <p v-if="!report.sent && !confirmed" class="mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right text-[12px] text-muted-foreground" data-testid="close-missing">
+            Confirm the practice took place first.
+            <Button
+                variant="secondary"
+                size="sm"
+                :disabled="Boolean(confirmBlocked) || confirming"
+                :title="confirmBlocked ?? undefined"
+                data-testid="close-confirm"
+                @click="emit('confirm')"
+            >
+                <PhCheck />Confirm practice took place
+            </Button>
         </p>
+        <p class="mt-2 text-right text-[12px] text-muted-foreground">Closing locks signatures and marks. Editing the report reopens it.</p>
     </section>
 </template>

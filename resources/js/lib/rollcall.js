@@ -6,7 +6,7 @@ import {
     PhMinus,
     PhX,
 } from '@phosphor-icons/vue';
-import { forumDate } from './forumDate';
+import { forumDate, zuluTime } from './forumDate';
 import { initialsOf } from './initials';
 
 // The vocabulary of the rollcall screen (Stories 3.7–3.10, mockups/v2/rollcall-r3.html; statuses of 2026-10-30).
@@ -252,27 +252,37 @@ export function stepsOf(troopers, postedAt = null, unlinked = 0) {
 
 // The four steps of a week on the new flow (#703): create the roll call with its date and topic, post it, sign and
 // mark, then close it for review, which sends the weekly report. `cycle` is what the page knows of the week:
-// `{ created, postedAt, confirmed, sent, unlinked }`. Sign and mark is done once everyone has signed and is marked,
+// `{ created, postedAt, practiceAt, confirmed, sent, unlinked }`. Sign and mark is done once everyone has signed and is marked,
 // nobody seen on the server is left unaccounted for, and the practice is confirmed; an unsigned trooper keeps it open.
-export function cycleStepsOf(troopers, { created = false, postedAt = null, confirmed = false, sent = false, unlinked = 0 } = {}) {
+export function cycleStepsOf(troopers, { created = false, postedAt = null, practiceAt = null, confirmed = false, sent = false, unlinked = 0 } = {}) {
     const c = countsOf(troopers);
     const empty = c.total === 0;
-    const signed = c.total - c.unsigned;
-    const marked = c.total - c.unmarked;
     const settled = !c.unmarked && !unlinked;
+    // As the story words them (Story 10.12 story match): the practice under Create, the day posted under Post, and how
+    // many troopers still need a choice under Sign and mark.
+    const open = troopers.filter(needsChoice).length;
 
     return [
-        { n: 1, title: 'Create', sub: created ? 'Done' : 'Date and topic', state: created ? 'done' : 'todo' },
-        { n: 2, title: 'Post', sub: postedAt ? `Posted ${forumDate(postedAt)}` : 'Copy to the forum', state: postedAt ? 'done' : 'todo' },
+        { n: 1, title: 'Create', sub: created ? (practiceAt ? dayAndTime(practiceAt) : 'Done') : 'Date and topic', state: created ? 'done' : 'todo' },
+        { n: 2, title: 'Post', sub: postedAt ? `Posted ${dayOf(postedAt)}` : 'Copy to the forum', state: postedAt ? 'done' : 'todo' },
         {
             n: 3,
             title: 'Sign and mark',
-            sub: empty ? 'No troopers' : settled && confirmed ? `${marked} of ${c.total} · practice confirmed` : `${signed} of ${c.total} signed · ${marked} of ${c.total} marked`,
+            sub: empty ? 'No troopers' : open ? `${open} still need${open === 1 ? 's' : ''} a choice` : 'Everyone chosen',
             state: empty ? 'neutral' : !settled || c.unsigned ? 'warn' : confirmed ? 'done' : 'todo',
             unlinked,
         },
         { n: 4, title: 'Close for review', sub: sent ? 'Sent for review' : 'Sends the weekly report', state: sent ? 'done' : 'todo' },
     ];
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// "Sat 05DEC26", and with the Zulu time "Sun 06DEC26 19 00Z": the story's day and date in the portal's date style.
+function dayOf(value) {
+    return `${WEEKDAYS[new Date(value).getUTCDay()]} ${forumDate(value)}`;
+}
+function dayAndTime(value) {
+    return `${dayOf(value)} ${zuluTime(value)}`;
 }
 
 // The step a week on the new flow opens on when the URL names none: the first with work left. A sent week opens on

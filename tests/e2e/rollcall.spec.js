@@ -13,7 +13,7 @@ test('a section leader opens their section from the week list', async ({ page })
 
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('2/1/A/1-7');
-    await expect(page.getByTestId('week-heading')).toContainText('Week Ending ');
+    await expect(page.getByTestId('week-heading')).toContainText('Week of ');
     await expect(page.getByRole('heading', { name: 'Signatures' })).toBeVisible();
 
     await page.getByRole('button', { name: /^Step 2, Section practice/ }).click();

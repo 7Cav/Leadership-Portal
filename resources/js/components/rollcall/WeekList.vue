@@ -1,16 +1,16 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { PhMagnifyingGlass, PhPlus, PhUsersThree } from '@phosphor-icons/vue';
+import { PhMagnifyingGlass, PhUsersThree } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
-import { Button } from '@/components/ui/button';
-import { forumDateTime, weekEnding, weekLabel } from '@/lib/forumDate';
+import { forumDate, zuluTime } from '@/lib/forumDate';
 import { STAGES } from '@/lib/rollcall';
 
 // The roll call's week list (Story 10.12, the picked Epic 3 "C list"): a rail of weeks on the left, each saying what
 // is left to do, and the week's sections on the right, grouped by platoon, with their practice, how many signed and
-// are marked at SP, and the stage the week is at. Each row opens that section's roll call for the week.
+// are marked at SP, and the stage the week is at. Each row opens that section's roll call for the week. "New roll call"
+// sits in the page head, as in the story (Story 10.12 story match).
 const props = defineProps({
     // `[{ id, designation, name, platoon, label, progress, practiceAt, signed: [n, m] | null, marked, stage }]`.
     sections: { type: Array, required: true },
@@ -21,6 +21,9 @@ const props = defineProps({
 });
 
 
+// The story has no search: it shows only for a scope too long to scan (a battalion's staff), above the table.
+const SEARCH_FROM = 13;
+const searchable = computed(() => props.sections.length >= SEARCH_FROM);
 const search = ref('');
 const shown = computed(() => {
     const q = search.value.trim().toLowerCase();
@@ -51,8 +54,25 @@ const railHref = (date) => {
 
     return `/rollcall?pick=1${param ? `&${param}` : ''}`;
 };
-const railLabel = (item, index) => (item.current ? 'This week' : index === 1 ? 'Last week' : `Week ending ${weekEnding(item.date)}`);
+// "This week", else the week by its first day ("28NOV26"), with its days under it, as in the story (Story 10.12 story match).
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_MS = 86_400_000;
+const railLabel = (item) => (item.current ? 'This week' : forumDate(`${item.date}T00:00:00Z`));
+const railRange = (date) => {
+    const start = Date.parse(`${date}T00:00:00Z`);
+
+    return `Sat ${forumDate(start).slice(0, 5)} to Fri ${forumDate(start + 6 * DAY_MS).slice(0, 5)}`;
+};
+// The rail keeps the week shown even when it is older than the rail's five, and leads on to the week before its last.
+const railItems = computed(() => (!props.rail.length || props.rail.some((item) => item.date === props.week.date) ? props.rail : [...props.rail, { date: props.week.date, needs: null, current: false }]));
+const older = computed(() => {
+    if (props.rail.length < 5) return null;
+    const last = railItems.value.at(-1).date;
+
+    return new Date(Date.parse(`${last}T00:00:00Z`) - 7 * DAY_MS).toISOString().slice(0, 10);
+});
 const railNote = (item) => {
+    if (item.needs === null || item.needs === undefined) return { text: '', tone: null };
     if (!item.needs) return { text: 'All closed', tone: null };
     if (item.current) return { text: `${item.needs} need action`, tone: 'warn' };
     // A past week still inside its reporting Saturday is due, not late (Story 10.12 review findings).
@@ -61,11 +81,8 @@ const railNote = (item) => {
     return { text: `${item.needs} not closed`, tone: 'bad' };
 };
 
-// "New roll call": the sections whose roll call for the week is not created yet; the button opens the first.
-const notCreated = computed(() => props.sections.filter((s) => s.stage === 'not_created'));
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const practiceLabel = (at) => (at ? `${WEEKDAYS[new Date(at).getUTCDay()]} ${forumDateTime(at).split(' ')[1]}Z` : null);
+// The practice as the story writes it, day, date and Zulu time, in the portal's date style: "Sat 05DEC26 20 00Z".
+const practiceLabel = (at) => (at ? `${WEEKDAYS[new Date(at).getUTCDay()]} ${forumDate(at)} ${zuluTime(at)}` : null);
 const bar = (pair) => (pair && pair[1] ? Math.round((pair[0] / pair[1]) * 100) : 0);
 const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] items-center gap-4';
 </script>
@@ -74,7 +91,7 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)]" data-testid="week-list">
         <nav v-if="rail.length" class="self-start rounded-md border border-border bg-card" aria-label="Weeks" data-testid="week-rail">
             <ul class="py-1">
-                <li v-for="(item, index) in rail" :key="item.date">
+                <li v-for="item in railItems" :key="item.date">
                     <Link
                         :href="railHref(item.date)"
                         class="relative block px-4 py-2.5 hover:bg-muted/60"
@@ -83,7 +100,7 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                         :data-week="item.date"
                     >
                         <span class="flex items-center justify-between gap-2">
-                            <span class="whitespace-nowrap" :class="item.date === week.date && 'font-semibold'">{{ railLabel(item, index) }}</span>
+                            <span class="whitespace-nowrap" :class="item.date === week.date && 'font-semibold'">{{ railLabel(item) }}</span>
                             <span
                                 class="text-[12px] whitespace-nowrap"
                                 :class="railNote(item).tone === 'bad' ? 'text-destructive' : railNote(item).tone === 'warn' ? 'text-warning' : 'text-muted-foreground'"
@@ -91,14 +108,15 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                                 >{{ railNote(item).text }}</span
                             >
                         </span>
-                        <span class="block truncate text-[12px] text-muted-foreground">{{ weekLabel(item.date) }}</span>
+                        <span class="block truncate text-[12px] text-muted-foreground" data-testid="rail-range">{{ railRange(item.date) }}</span>
                     </Link>
                 </li>
             </ul>
+            <Link v-if="older" :href="railHref(older)" class="block border-t border-border px-4 py-2 text-[12px] text-muted-foreground hover:bg-muted/60 hover:text-foreground" data-testid="rail-older">Earlier weeks</Link>
         </nav>
 
         <div class="min-w-0">
-            <div class="mb-3 flex flex-wrap items-center gap-2">
+            <div v-if="searchable" class="mb-3 flex flex-wrap items-center gap-2">
                 <label class="relative w-full max-w-xs">
                     <span class="sr-only">Find a section</span>
                     <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -110,9 +128,6 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                         data-testid="section-search"
                     />
                 </label>
-                <Button v-if="notCreated.length" variant="primary" size="sm" class="ml-auto" as-child>
-                    <Link :href="sectionHref(notCreated[0])" data-testid="new-rollcall"><PhPlus />New roll call ({{ notCreated.length }})</Link>
-                </Button>
             </div>
 
             <EmptyState v-if="!sections.length" :icon="PhUsersThree" title="No sections in your scope" class="py-12">
