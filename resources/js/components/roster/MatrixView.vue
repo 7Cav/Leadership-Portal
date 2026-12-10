@@ -338,12 +338,12 @@ function clearAll() {
                                 </button>
                             </th>
                             <template v-if="wide">
-                                <th class="sum" scope="col" :aria-sort="sortKey === 'rc' ? 'ascending' : 'none'">
+                                <th class="sum sum-rc" scope="col" :aria-sort="sortKey === 'rc' ? 'ascending' : 'none'">
                                     <button type="button" class="ml-auto inline-flex items-center gap-1 hover:text-foreground" title="Sort by RC 30d" @click="sortKey = 'rc'">
                                         RC 30d<component :is="sortKey === 'rc' ? PhCaretDown : PhCaretUpDown" class="size-3" />
                                     </button>
                                 </th>
-                                <th class="sum" scope="col" :aria-sort="sortKey === 'sp' ? 'ascending' : 'none'">
+                                <th class="sum sum-sp" scope="col" :aria-sort="sortKey === 'sp' ? 'ascending' : 'none'">
                                     <button type="button" class="ml-auto inline-flex items-center gap-1 hover:text-foreground" title="Sort by SP 30d" @click="sortKey = 'sp'">
                                         SP 30d<component :is="sortKey === 'sp' ? PhCaretDown : PhCaretUpDown" class="size-3" />
                                     </button>
@@ -368,8 +368,8 @@ function clearAll() {
                             <td class="sl"><Skeleton class="mb-1.5 h-3.5 w-28" /><Skeleton class="h-3 w-20" /></td>
                             <td class="st"><Skeleton class="h-5 w-20" /></td>
                             <template v-if="wide">
-                                <td class="sum"><Skeleton class="ml-auto h-3.5 w-8" /></td>
-                                <td class="sum"><Skeleton class="ml-auto h-3.5 w-8" /></td>
+                                <td class="sum sum-rc"><Skeleton class="ml-auto h-3.5 w-8" /></td>
+                                <td class="sum sum-sp"><Skeleton class="ml-auto h-3.5 w-8" /></td>
                             </template>
                             <td v-for="(i, k) in range" :key="i" class="wk" :class="k === 0 && 'wk-first'"><Skeleton class="mx-auto h-7 w-[1.625rem]" /></td>
                         </tr>
@@ -446,8 +446,8 @@ function clearAll() {
                                     </span>
                                 </td>
                                 <template v-if="wide">
-                                    <td class="sum font-medium" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</td>
-                                    <td class="sum font-medium" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
+                                    <td class="sum sum-rc font-medium" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</td>
+                                    <td class="sum sum-sp font-medium" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
                                 </template>
                                 <td v-for="(i, k) in range" :key="i" class="wk" :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first']" role="gridcell">
                                     <span
@@ -513,8 +513,8 @@ function clearAll() {
                                     >
                                 </td>
                                 <template v-if="wide">
-                                    <td class="sum" :class="toneClass[percentTone(row.trooper.kpis?.rc)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
-                                    <td class="sum" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
+                                    <td class="sum sum-rc" :class="toneClass[percentTone(row.trooper.kpis?.rc)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
+                                    <td class="sum sum-sp" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
                                 </template>
                                 <td v-for="(i, k) in range" :key="i" class="wk" :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first']" role="gridcell">
                                     <span
@@ -637,6 +637,42 @@ function clearAll() {
 }
 .rm .wk-first {
     padding-left: 0.5rem;
+}
+/* From md the trooper, the status and RC and SP 30d stay pinned while the weeks scroll under them, so opening on this
+   week (scrolled to the right) never hides who is at risk. Fixed widths, so each pinned column knows where it starts. */
+@media (min-width: 768px) {
+    .rm .sl {
+        box-sizing: border-box;
+        width: 13rem;
+        min-width: 13rem;
+        max-width: 13rem;
+    }
+    .rm .st,
+    .rm .sum-rc,
+    .rm .sum-sp {
+        position: sticky;
+        z-index: 2;
+    }
+    .rm th.st,
+    .rm th.sum-rc,
+    .rm th.sum-sp {
+        z-index: 5;
+    }
+    .rm .st {
+        box-sizing: border-box;
+        left: 13rem;
+        width: 10.5rem;
+        min-width: 10.5rem;
+        max-width: 10.5rem;
+        box-shadow: 1px 0 0 var(--border);
+    }
+    .rm .sum-rc {
+        left: 23.5rem;
+    }
+    .rm .sum-sp {
+        left: 27.75rem;
+        box-shadow: 1px 0 0 var(--border);
+    }
 }
 .rm th.wk {
     text-align: left;
