@@ -45,7 +45,7 @@ Choose the status to open the game's connections: every server a capture reads f
 
 A section's roll call lists the week's events on the 7Cav calendar for the game it plays, and a staff report offers them to pick as the FTX, operation or class. The forum files each game's events in its own calendars under Operations, Classes and FTX, such as Operations / Battlefield 6.
 
-1. Choose **Edit** next to the game. Under **Forum calendars**, paste the link of each of its calendars into **Operations**, **Classes** and **FTX**, such as `https://7cav.us/calendar/46/`. Open the calendar on the forum to copy its link. Leave a kind empty when the game has no calendar for it.
+1. Choose **Edit** next to the game. Choose **Forum calendars** under the calendar tags, then paste the link of each of its calendars into **Operations**, **Classes** and **FTX**, such as `https://7cav.us/calendar/46/`. Open the calendar on the forum to copy its link. Leave a kind empty when the game has no calendar for it.
 2. **Calendar tags** catch the game's events filed anywhere else: the text in an event's title that marks it as the game's, separated by commas, such as `[HLL]` or `SQUAD |`. Case is ignored, and a tag can be anywhere in the title.
 3. Choose **Save changes**. The calendar sync reads the new calendars within the hour, and the next roll call that opens lists their events.
 
@@ -62,4 +62,4 @@ It only adds identities and never changes one that exists. A trooper who already
 
 > [!good-to-know] A game that is in use, with linked identities, captured practices or a unit that plays it, can only be retired, never deleted; **Delete**, in the **⋯** menu, is offered only for a game nothing uses.
 
-> [!good-to-know] A portal with no games yet shows three steps instead: add a game, fetch the servers, then pick the one to read.
+> [!good-to-know] A portal with no games yet shows three steps instead: add a game, set the server keys, then fetch the servers and pick the training ones.

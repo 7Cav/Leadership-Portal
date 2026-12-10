@@ -29,17 +29,23 @@ const zulu = (at) => `${forumDateTime(at)}Z`;
 const connections = computed(() => props.row?.connections ?? []);
 const result = computed(() => (props.testResult && props.game && props.testResult.gameId === props.game.id ? props.testResult : null));
 // The env keys the game's sources read, each named once.
-const keys = computed(() => [...new Set(connections.value.flatMap((connection) => connection.sources.map((source) => source.interface)))].filter((value) => ENV_KEYS[value]));
+// The keys to name: the failing readers' when one fails (the key to replace), otherwise every reader's.
+const keys = computed(() => {
+    const sources = connections.value.flatMap((connection) => connection.sources);
+    const failing = sources.filter(failingNow);
+
+    return [...new Set((failing.length ? failing : sources).map((source) => source.interface))].filter((value) => ENV_KEYS[value]);
+});
 const keySet = (value) => props.interfaces.find((option) => option.value === value)?.credentialsSet ?? false;
 
+// "7Cav HLL #1, CRCON" then how it went, muted: answered, or why it was not read.
+const outcomeName = (outcome) => `${outcome.server}, ${props.interfaceLabel(outcome.interface)}`;
 function outcomeLine(outcome) {
-    const name = `${outcome.server} (${props.interfaceLabel(outcome.interface)})`;
+    if (outcome.status === 'not_configured') return 'credentials not set, not read';
+    if (outcome.status === 'no_server') return 'no server selected, not read. Select a training server for this game';
+    if (outcome.status === 'failed') return outcome.reason;
 
-    if (outcome.status === 'not_configured') return `${name}: credentials not set, not read.`;
-    if (outcome.status === 'no_server') return `${name}: no server selected, not read. Select a training server for this game.`;
-    if (outcome.status === 'failed') return `${name}: could not be read. ${outcome.reason}`;
-
-    return `${name}: answered.`;
+    return 'answered';
 }
 
 // "CRCON, falling back to BattleMetrics" under the title, from the first server's sources.
@@ -69,10 +75,14 @@ const path = computed(() => {
                         </p>
                         <p v-if="!source.configured && source.noServer" class="text-[12px] text-destructive">No server selected: select a training server.</p>
                         <p v-else-if="!source.configured" class="text-[12px] text-destructive">Credentials not set.</p>
-                        <p class="text-[12px] text-muted-foreground">{{ source.lastSucceededAt ? `Last read ${zulu(source.lastSucceededAt)}` : 'Never read' }}</p>
-                        <p v-if="source.lastFailedAt" class="text-[12px]" :class="failingNow(source) ? 'text-destructive' : 'text-muted-foreground'">
-                            Last failed {{ zulu(source.lastFailedAt) }}: {{ source.lastFailureReason }}
+                        <p v-if="source.lastFailedAt && failingNow(source)" class="text-[12px] text-destructive" :title="source.lastFailureReason ?? undefined">
+                            Failing since {{ zulu(source.lastFailedAt) }}<template v-if="source.lastSucceededAt">. Last good read {{ zulu(source.lastSucceededAt) }}</template>
+                            <span class="sr-only">: {{ source.lastFailureReason }}</span>
                         </p>
+                        <template v-else>
+                            <p class="text-[12px] text-muted-foreground">{{ source.lastSucceededAt ? `Last read ${zulu(source.lastSucceededAt)}` : 'Never read' }}</p>
+                            <p v-if="source.lastFailedAt" class="text-[12px] text-muted-foreground">Last failed {{ zulu(source.lastFailedAt) }}: {{ source.lastFailureReason }}</p>
+                        </template>
                     </li>
                 </template>
             </ul>
@@ -94,7 +104,7 @@ const path = computed(() => {
                     <li v-for="(outcome, index) in result.outcomes" :key="index" class="flex items-start gap-2">
                         <PhCheckCircle v-if="outcome.status === 'ok'" class="mt-0.5 size-4 shrink-0 text-success" weight="fill" aria-hidden="true" />
                         <PhWarningCircle v-else class="mt-0.5 size-4 shrink-0 text-destructive" weight="fill" aria-hidden="true" />
-                        <span :class="outcome.status === 'ok' ? 'text-muted-foreground' : 'text-destructive'">{{ outcomeLine(outcome) }}</span>
+                        <span>{{ outcomeName(outcome) }}<span class="ml-2 text-muted-foreground">{{ outcomeLine(outcome) }}</span></span>
                     </li>
                 </ul>
             </div>

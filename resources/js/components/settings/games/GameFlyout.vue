@@ -1,7 +1,8 @@
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
+import { PhX } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,6 +29,8 @@ const CALENDAR_KINDS = [
     { value: 'ftx', label: 'FTX' },
 ];
 const blankCalendars = () => Object.fromEntries(CALENDAR_KINDS.map((kind) => [kind.value, '']));
+// The forum calendars fold under the calendar tags, open when the game names any (or one of them has an error).
+const calendarsOpen = ref(false);
 const form = useForm({ name: '', abbreviation: '', id_kinds: [''], interface: 'none', event_tags: '', event_calendars: blankCalendars() });
 
 // Each time the flyout opens it starts from the game, or blank for a new one.
@@ -43,6 +46,7 @@ watch(
         form.interface = game?.interface ?? 'none';
         form.event_tags = (game?.eventTags ?? []).join(', ');
         form.event_calendars = Object.fromEntries(CALENDAR_KINDS.map((kind) => [kind.value, (game?.eventCalendars?.[kind.value] ?? []).join(', ')]));
+        calendarsOpen.value = CALENDAR_KINDS.some((kind) => form.event_calendars[kind.value] !== '');
     },
     { immediate: true },
 );
@@ -54,6 +58,7 @@ const removeKind = (index) => form.id_kinds.splice(index, 1);
 const kindError = computed(() => Object.entries(form.errors).find(([key]) => key === 'id_kinds' || key.startsWith('id_kinds.'))?.[1]);
 const tagError = computed(() => Object.entries(form.errors).find(([key]) => key === 'event_tags' || key.startsWith('event_tags.'))?.[1]);
 // A calendar error, by kind (`event_calendars.ftx.0`), or for the whole set (`event_calendars`).
+const calendarKindsWithErrors = computed(() => Object.keys(form.errors).some((key) => key.startsWith('event_calendars')));
 const calendarError = (kind) => Object.entries(form.errors).find(([key]) => key === `event_calendars.${kind}` || key.startsWith(`event_calendars.${kind}.`) || key === 'event_calendars')?.[1];
 
 function submit() {
@@ -98,7 +103,7 @@ function submit() {
             </div>
             <p v-if="form.errors.name" class="-mt-2 text-[12px] text-destructive" data-testid="error-name">{{ form.errors.name }}</p>
             <p id="game-abbreviation-help" class="-mt-2 text-[12px] text-muted-foreground">
-                2 to 6 letters or digits. Org structure shows it on the highest line unit in an AO that plays the game, usually a battalion.<template v-if="!game"> Left blank, it is made from the name.</template>
+                The short name shows on Org structure, 2 to 6 letters or digits.<template v-if="!game"> Left blank, it is made from the name.</template>
             </p>
             <p v-if="form.errors.abbreviation" class="-mt-2 text-[12px] text-destructive" data-testid="error-abbreviation">{{ form.errors.abbreviation }}</p>
 
@@ -119,16 +124,15 @@ function submit() {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="w-16 shrink-0"
+                        class="w-16 shrink-0 text-muted-foreground"
                         :data-testid="`remove-kind-${index}`"
                         :aria-label="`Remove ${kind || `kind ${index + 1}`}`"
                         @click="removeKind(index)"
                     >
-                        Remove
+                        <PhX aria-hidden="true" />
                     </Button>
                 </div>
                 <div><Button type="button" variant="link" size="sm" class="px-0" data-testid="add-kind" @click="addKind">Add a kind</Button></div>
-                <p class="text-[12px] text-muted-foreground">With several kinds, leaders pick the kind first.</p>
                 <p v-if="kindError" class="text-[12px] text-destructive" data-testid="error-id_kinds">{{ kindError }}</p>
             </fieldset>
 
@@ -153,15 +157,20 @@ function submit() {
                     :aria-invalid="!!tagError"
                 />
                 <p id="game-event-tags-help" class="text-[12px] text-muted-foreground">
-                    Text in a 7Cav calendar event's title that marks it as this game's, separated by commas. Case is ignored. A section that plays the game lists its events on the roll call.
+                    Text in a calendar event's title that marks it as this game's, separated by commas.
                 </p>
                 <p v-if="tagError" class="text-[12px] text-destructive" data-testid="error-event_tags">{{ tagError }}</p>
             </div>
 
-            <fieldset class="grid gap-3" aria-describedby="game-event-calendars-help">
+            <div class="-mt-2">
+                <Button type="button" variant="link" size="sm" class="px-0" :aria-expanded="calendarsOpen" aria-controls="game-event-calendars" data-testid="toggle-calendars" @click="calendarsOpen = !calendarsOpen">
+                    {{ calendarsOpen ? 'Hide forum calendars' : 'Forum calendars' }}
+                </Button>
+            </div>
+            <fieldset v-show="calendarsOpen || calendarKindsWithErrors" id="game-event-calendars" class="grid gap-3" aria-describedby="game-event-calendars-help">
                 <legend class="text-sm font-medium">Forum calendars</legend>
                 <p id="game-event-calendars-help" class="text-[12px] text-muted-foreground">
-                    The 7Cav calendars this game's events are filed in. Paste each calendar's link, like https://7cav.us/calendar/46/, separated by commas. An event in one of them is the game's whatever its title says; the calendar tags only catch events filed elsewhere.
+                    The 7Cav calendars this game's events are filed in, as links or ids, separated by commas. An event in one is the game's whatever its title says.
                 </p>
                 <div v-for="kind in CALENDAR_KINDS" :key="kind.value" class="grid gap-1.5">
                     <Label :for="`game-calendars-${kind.value}`">{{ kind.label }}</Label>
@@ -177,13 +186,15 @@ function submit() {
                 </div>
             </fieldset>
 
-            <p v-if="game?.inUse" class="text-[12px] text-muted-foreground" data-testid="in-use-note">In use, so it can be retired but not deleted.</p>
         </form>
         <template #footer>
             <div class="flex gap-2">
                 <Button variant="primary" type="submit" form="game-form" data-testid="submit-game" :disabled="form.processing">{{ game ? 'Save changes' : 'Add game' }}</Button>
                 <Button type="button" variant="ghost" data-testid="cancel-edit" @click="open = false">Cancel</Button>
             </div>
+            <p v-if="game?.inUse" class="basis-full text-[12px] text-muted-foreground" data-testid="in-use-note">
+                In use<template v-if="game.identities"> by {{ game.identities }} {{ game.identities === 1 ? 'identity' : 'identities' }}</template>, so it can be retired but not deleted.
+            </p>
         </template>
     </RecordFlyout>
 </template>

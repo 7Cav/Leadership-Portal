@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failingNow, readingOf } from '../gameReading';
+import { failingNow, readingOf, fallbackInterface } from '../gameReading';
 
 const source = (extra = {}) => ({ interface: 'crcon', configured: true, noServer: false, lastSucceededAt: null, lastFailedAt: null, lastFailureReason: null, ...extra });
 const game = (sources, extra = {}) => ({ interface: 'crcon', readsEnvServer: false, captureConfigured: true, connections: [{ label: 'HLL #1', sources }], ...extra });
@@ -49,5 +49,18 @@ describe('readingOf', () => {
         const missing = readingOf(game([source({ configured: false })], { captureConfigured: false }));
         expect(missing.state).toBe('not_set_up');
         expect(missing.missingCredentials).toBe(true);
+    });
+});
+
+describe('fallbackInterface', () => {
+    const at = (h) => `2026-12-07T${h}:00:00+00:00`;
+
+    it('names the source that answered since a failing one, and null when nothing stands in', () => {
+        const failing = { interface: 'crcon', lastSucceededAt: at('10'), lastFailedAt: at('12') };
+        const twin = { interface: 'battlemetrics', lastSucceededAt: at('12'), lastFailedAt: null };
+
+        expect(fallbackInterface({ connections: [{ sources: [failing, twin] }] })).toBe('battlemetrics');
+        expect(fallbackInterface({ connections: [{ sources: [failing] }] })).toBeNull();
+        expect(fallbackInterface(null)).toBeNull();
     });
 });

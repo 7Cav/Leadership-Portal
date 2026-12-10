@@ -117,15 +117,17 @@ describe('Games and servers, the page', () => {
         expect(locate('/settings/games').group.id).toBe('administration');
     });
 
-    it('shows an Admin both tabs with their counts, the key status of each source and the Admin badge', () => {
+    it('shows an Admin both tabs with their counts and the keys that are set, as the story does', () => {
         const wrapper = factory();
 
         expect(wrapper.get('h1').text()).toContain('Games and servers');
-        expect(wrapper.find('[data-testid="admin-badge"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="admin-badge"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="view-games"]').text()).toContain('4');
         expect(wrapper.get('[data-testid="view-servers"]').text()).toContain('3');
         expect(wrapper.get('[data-testid="credentials-crcon"]').text()).toContain('CRCON key set');
-        expect(wrapper.get('[data-testid="credentials-nightwatch"]').text()).toContain('Nightwatch key not set');
+        // A key not set is said under the Reading of the game that reads it instead.
+        expect(wrapper.find('[data-testid="credentials-nightwatch"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="reading-line-wardogs"]').text()).toBe('Credentials not set');
     });
 
     it('opens on the Servers tab when the server says so, and moves the tab into the address', async () => {
@@ -141,8 +143,8 @@ describe('Games and servers, the page', () => {
         expect(window.location.search).toBe('?tab=servers');
     });
 
-    it('says how many games are in play and for how many attendance is read', () => {
-        expect(factory().get('[data-slot="page-header"] p').text()).toContain('3 games in play · attendance read for 1 of them');
+    it('says what the page is for under its title', () => {
+        expect(factory().get('[data-slot="page-header"] p').text()).toBe('The games troopers link an identity for, and the servers attendance is read from.');
     });
 
     it('shows someone who is not an Admin the games read-only: no tabs, no Reading, no authoring', () => {
@@ -155,7 +157,7 @@ describe('Games and servers, the page', () => {
         expect(wrapper.find('[data-testid="edit-hll"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="retire-hll"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="game-form"]').exists()).toBe(false);
-        expect(wrapper.get('[data-slot="page-header"] p').text()).toBe('3 games in play');
+        expect(wrapper.get('[data-slot="page-header"] p').text()).toBe('The games troopers link an identity for, and the servers attendance is read from.');
     });
 
     it('shows a portal with no games the three steps, which add a game and fetch the servers', async () => {
@@ -163,11 +165,11 @@ describe('Games and servers, the page', () => {
 
         expect(wrapper.get('[data-testid="first-run"]').findAll('li > div > p.font-semibold').map((p) => p.text())).toEqual([
             'Add the games the regiment plays',
-            'Fetch the servers',
-            'Pick the one to read',
+            'Set the server keys',
+            'Fetch the servers and pick the training ones',
         ]);
         expect(wrapper.find('[data-testid="view-games"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="credentials-nightwatch"]').text()).toContain('Nightwatch: key not set');
+        expect(wrapper.get('[data-testid="credentials-nightwatch"]').text()).toContain('Nightwatch: not set');
 
         await wrapper.get('[data-testid="fetch-servers"]').trigger('click');
         expect(routerPost).toHaveBeenCalledWith('/settings/servers/fetch', {}, expect.any(Object));
@@ -216,7 +218,7 @@ describe('Games and servers, the Games tab', () => {
         const games = [{ ...GAMES[0], idKinds: ['Steam ID', 'Epic ID', 'Xbox ID'], checkedKinds: ['Steam ID'] }];
         const wrapper = factory({ games });
 
-        expect(wrapper.get('[data-testid="kinds-hll"]').text()).toBe('Steam ID, Epic ID, Xbox ID');
+        expect(wrapper.get('[data-testid="kinds-hll"]').text()).toBe('Steam ID +2: Epic ID, Xbox ID');
         expect(wrapper.get('[data-testid="checked-kinds-hll"]').text()).toBe('Shape checked: Steam ID');
     });
 
@@ -242,13 +244,13 @@ describe('Games and servers, the Games tab', () => {
         expect(wrapper.get('[data-testid="reading-line-squad"]').text()).toBe('Leaders mark it by hand');
     });
 
-    it('notes a game that reads the server set in env, and one with no training server', () => {
+    it('notes a game that reads the server set in env, and marks one with no training server', () => {
         const rows = READING_ROWS.map((row) => (row.id === 1 ? { ...row, captureConfigured: false, connections: [{ label: 'HLL', sources: [source({ configured: false, noServer: true })] }] } : row));
         const wrapper = factory({ telemetry: telemetry({ games: rows }) });
 
-        expect(wrapper.get('[data-testid="env-2"]').text()).toBe('No server selected: reads the BattleMetrics server set in env.');
+        expect(wrapper.get('[data-testid="env-2"]').text()).toBe('No training server selected: reads the default BattleMetrics server.');
         expect(wrapper.get('[data-testid="reading-hll"]').text()).toBe('No server selected');
-        expect(wrapper.get('[data-testid="env-1"]').text()).toBe('No training server selected: select one on Servers.');
+        expect(wrapper.find('[data-testid="env-1"]').exists()).toBe(false);
     });
 
     it('says a game set to none (impossible) is marked by hand', () => {
@@ -263,8 +265,9 @@ describe('Games and servers, the Games tab', () => {
         const wrapper = factory();
         const notice = wrapper.get('[data-testid="feed-down-arma"]');
 
-        expect(notice.text()).toContain('BattleMetrics cannot be read for Arma Reforger since 27OCT26 23 59Z');
+        expect(notice.text()).toContain('BattleMetrics cannot be read since 27OCT26 23 59Z');
         expect(notice.text()).toContain('battlemetrics: http_error');
+        expect(notice.text()).toContain('Nothing is read for Arma Reforger until it answers again.');
         expect(wrapper.get('[data-testid="game-row-arma"]').classes()).toContain('bg-muted/60');
 
         await wrapper.get('[data-testid="feed-down-open-arma"]').trigger('click');
@@ -355,7 +358,7 @@ describe('Games and servers, the game flyout', () => {
         expect(wrapper.get('[data-testid="game-name"]').element.value).toBe('Hell Let Loose');
         expect(wrapper.get('[data-testid="game-interface"]').element.value).toBe('crcon');
         expect(wrapper.get('[data-testid="submit-game"]').text()).toBe('Save changes');
-        expect(wrapper.get('[data-testid="in-use-note"]').text()).toBe('In use, so it can be retired but not deleted.');
+        expect(wrapper.get('[data-testid="in-use-note"]').text()).toBe('In use by 42 identities, so it can be retired but not deleted.');
 
         await wrapper.get('[data-testid="game-id_kind-0"]').setValue('Steam64');
         await wrapper.get('[data-testid="game-interface"]').setValue('none');
@@ -443,7 +446,7 @@ describe('Games and servers, the game flyout', () => {
         const wrapper = factory();
         await wrapper.get('[data-testid="add-game"]').trigger('click');
 
-        expect(wrapper.get('#game-abbreviation-help').text()).toContain('Org structure shows it on the highest line unit in an AO that plays the game, usually a battalion.');
+        expect(wrapper.get('#game-abbreviation-help').text()).toContain('The short name shows on Org structure, 2 to 6 letters or digits. Left blank, it is made from the name.');
         await wrapper.get('[data-testid="game-name"]').setValue('Squad 44');
         await wrapper.get('[data-testid="game-abbreviation"]').setValue('sq44');
         await wrapper.get('[data-testid="game-id_kind-0"]').setValue('EOS ID');
@@ -469,7 +472,9 @@ describe('Games and servers, a game\'s connections', () => {
     it('shows a source that is down with its typed reason in red, and one whose credentials are not set', async () => {
         const wrapper = factory();
         await wrapper.get('[data-testid="reading-arma"]').trigger('click');
-        expect(wrapper.get('[data-testid="source-2-battlemetrics"]').get('.text-destructive').text()).toBe('Last failed 27OCT26 23 59Z: battlemetrics: http_error');
+        const failing = wrapper.get('[data-testid="source-2-battlemetrics"]').get('.text-destructive');
+        expect(failing.text()).toContain('Failing since 27OCT26 23 59Z. Last good read 26OCT26 20 00Z');
+        expect(failing.text()).toContain('battlemetrics: http_error');
         expect(wrapper.get('[data-testid="env-note-2"]').text()).toBe('No server selected: reads the BattleMetrics server set in env.');
 
         await wrapper.get('[data-testid="reading-wardogs"]').trigger('click');
@@ -501,9 +506,10 @@ describe('Games and servers, a game\'s connections', () => {
 
         const result = wrapper.get('[data-testid="test-result-2"]');
         expect(result.attributes('role')).toBe('status');
-        expect(result.text()).toContain('Arma Reforger server (BattleMetrics): could not be read. battlemetrics: http_error (HTTP 401). The key was rejected.');
-        expect(result.text()).toContain('Spare (BattleMetrics): answered.');
-        expect(result.text()).toContain('Other (BattleMetrics): no server selected, not read. Select a training server for this game.');
+        const lines = result.findAll('li').map((li) => li.text());
+        expect(lines[0]).toBe('Arma Reforger server, BattleMetricsbattlemetrics: http_error (HTTP 401). The key was rejected.');
+        expect(lines[1]).toBe('Spare, BattleMetricsanswered');
+        expect(lines[2]).toBe('Other, BattleMetricsno server selected, not read. Select a training server for this game');
 
         await wrapper.get('[data-testid="test-2"]').trigger('click');
         expect(routerPost).toHaveBeenCalledWith('/settings/servers/games/2/test', {}, expect.objectContaining({ preserveScroll: true }));
@@ -528,10 +534,12 @@ describe('Games and servers, the Servers tab', () => {
         expect(wrapper.get('[data-testid="count-decide"]').text()).toBe('4');
     });
 
-    it('keeps the controls open in Needs a decision and behind Change in the other lists', async () => {
-        const wrapper = servers();
+    it('keeps the controls open in Needs a decision and behind Change in the other lists and for one no longer listed', async () => {
+        const wrapper = servers({ servers: [...SERVERS, server(4, { name: 'Unselected' })] });
 
-        expect(wrapper.get('#server-editor-3').attributes('style') ?? '').not.toContain('display: none');
+        expect(wrapper.get('#server-editor-4').attributes('style') ?? '').not.toContain('display: none');
+        expect(wrapper.get('#server-editor-3').attributes('style')).toContain('display: none');
+        expect(wrapper.get('[data-testid="server-row-3"]').text()).toContain('BattleMetrics stopped listing it. It was not selected, so nothing was read from it.');
         expect(wrapper.get('#server-editor-1').attributes('style')).toContain('display: none');
 
         await wrapper.get('[data-testid="change-1"]').trigger('click');
@@ -615,7 +623,17 @@ describe('Games and servers, the Servers tab', () => {
         await wrapper.setProps({ telemetry: telemetry({ servers: [...SERVERS, server(4, { name: 'New one' })] }) });
 
         expect(wrapper.get('[data-testid="server-row-4"]').text()).toContain('New one');
-        expect(wrapper.get('[data-testid="save-4"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[data-testid="adopt-4"]').text()).toBe('Keep it as known');
+    });
+
+    it('reads a server that needs a decision for its game with one button, selecting it as it saves', async () => {
+        const wrapper = servers({ servers: [...SERVERS, server(4, { name: 'New one' })] });
+        await wrapper.get('[data-testid="game-4-select"]').setValue('1');
+        await wrapper.get('[data-testid="type-4"]').setValue('training');
+
+        expect(wrapper.get('[data-testid="adopt-4"]').text()).toBe('Read it for Hell Let Loose');
+        await wrapper.get('[data-testid="adopt-4"]').trigger('click');
+        expect(routerPatch).toHaveBeenCalledWith('/settings/servers/4', { selected: true, game_id: 1, type: 'training', fallback_server_id: null }, expect.any(Object));
     });
 
     it('says when no servers have been fetched yet', () => {

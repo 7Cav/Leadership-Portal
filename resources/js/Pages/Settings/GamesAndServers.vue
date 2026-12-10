@@ -2,8 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import { PhArrowsClockwise, PhCheckCircle, PhLockSimple, PhPlus, PhWarningCircle } from '@phosphor-icons/vue';
-import { Badge } from '@/components/ui/badge';
+import { PhArrowsClockwise, PhCheckCircle, PhPlus, PhWarningCircle } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
@@ -16,7 +15,7 @@ import GamesTable from '@/components/settings/games/GamesTable.vue';
 import ServerSort from '@/components/settings/games/ServerSort.vue';
 import { forumDateTime } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
-import { readingOf } from '@/lib/gameReading';
+import { fallbackInterface, readingOf } from '@/lib/gameReading';
 
 // Administration › Games and servers (Story 10.19, the picked "A with B servers"): one page for telling the portal
 // which game server to read attendance from and seeing whether that reading works. The Games tab is the table of games
@@ -54,7 +53,11 @@ const views = computed(() => [
 const readingRows = computed(() => Object.fromEntries((props.telemetry?.games ?? []).map((game) => [game.id, game])));
 const readings = computed(() => Object.fromEntries(props.games.map((game) => [game.id, readingOf(readingRows.value[game.id])])));
 const live = computed(() => props.games.filter((game) => !game.retired));
-const readCount = computed(() => live.value.filter((game) => readings.value[game.id]?.state === 'ok').length);
+// What a failing game is read from meanwhile, if anything.
+const standIn = (game) => fallbackInterface(readingRows.value[game.id]);
+// The key line names the keys that are set, like the story's "CRCON key set · BattleMetrics key set". A key not set is
+// said where it matters instead: "Credentials not set" under the Reading of each game that reads it, and on a fetch.
+const keyStatus = computed(() => (props.telemetry?.interfaces ?? []).filter((option) => option.credentialsSet));
 const down = computed(() => (props.telemetry ? live.value.filter((game) => readings.value[game.id]?.state === 'failing') : []));
 
 // The reader's label: the servers data lists only the interfaces that read, the game form lists them all.
@@ -155,42 +158,22 @@ function testConnection(game) {
     <Head title="Settings · Games and servers · 7Cav Leadership Portal" />
 
     <PageHeader title="Games and servers">
-        <template v-if="isAdmin" #title-suffix>
-            <Badge variant="neutral" class="ml-3 gap-1 align-middle" data-testid="admin-badge"><PhLockSimple aria-hidden="true" />Admin</Badge>
-        </template>
         <template #meta>
-            <template v-if="!games.length">No games yet</template>
-            <template v-else>
-                {{ live.length }} {{ live.length === 1 ? 'game' : 'games' }} in play<template v-if="telemetry"> · attendance read for {{ readCount }} of them</template>
-            </template>
+            <template v-if="firstRun">Three steps before attendance can be read from a server.</template>
+            <template v-else>The games troopers link an identity for, and the servers attendance is read from.</template>
         </template>
         <template v-if="isAdmin && !firstRun" #actions>
-            <Button v-if="view === 'servers'" variant="primary" data-testid="fetch-servers" :disabled="fetching" @click="fetchServers">
+            <Button v-if="view === 'servers'" data-testid="fetch-servers" :disabled="fetching" @click="fetchServers">
                 <PhArrowsClockwise aria-hidden="true" />{{ fetching ? 'Fetching' : 'Fetch servers' }}
             </Button>
             <Button v-else variant="primary" data-testid="add-game" @click="openAdd"><PhPlus aria-hidden="true" />Add a game</Button>
-        </template>
-        <template v-if="view === 'games' && down.length" #notice>
-            <NoticeStack>
-                <Notice
-                    v-for="game in down"
-                    :key="game.id"
-                    tone="critical"
-                    :title="`${interfaceLabel(game.interface)} cannot be read for ${game.name} since ${zulu(readings[game.id].failingSince)}`"
-                    :data-testid="`feed-down-${game.slug}`"
-                >
-                    {{ readings[game.id].reason }}
-                    {{ readings[game.id].fallingBack ? 'Attendance is read from the fallback meanwhile.' : 'Nothing is read for it until it answers again.' }}
-                    <button type="button" class="ml-1 underline underline-offset-2" :data-testid="`feed-down-open-${game.slug}`" @click="openConnections(game)">Open its connections</button>
-                </Notice>
-            </NoticeStack>
         </template>
         <template v-if="telemetry && !firstRun" #tabs>
             <div class="flex flex-wrap items-end justify-between gap-x-4">
                 <SavedViews v-model="view" :views="views" param="tab" label="Games and servers" />
                 <!-- The keys live in env, so the page can only say whether each is set. -->
                 <p class="flex flex-wrap items-center gap-3 pb-2 text-[12px] text-muted-foreground" data-testid="credentials">
-                    <span v-for="option in telemetry.interfaces" :key="option.value" class="flex items-center gap-1" :data-testid="`credentials-${option.value}`">
+                    <span v-for="option in keyStatus" :key="option.value" class="flex items-center gap-1" :data-testid="`credentials-${option.value}`">
                         <PhCheckCircle v-if="option.credentialsSet" class="size-3.5 text-success" weight="fill" aria-hidden="true" />
                         <PhWarningCircle v-else class="size-3.5 text-warning" weight="fill" aria-hidden="true" />
                         {{ option.label }} {{ option.credentialsSet ? 'key set' : 'key not set' }}
@@ -200,6 +183,13 @@ function testConnection(game) {
         </template>
     </PageHeader>
 
+    <NoticeStack v-if="view === 'games' && down.length" class="mb-4">
+        <Notice v-for="game in down" :key="game.id" tone="critical" :title="`${interfaceLabel(game.interface)} cannot be read since ${zulu(readings[game.id].failingSince)}`" :data-testid="`feed-down-${game.slug}`">
+            {{ readings[game.id].reason }}
+            {{ standIn(game) ? `Roll calls for ${game.sections} ${game.abbreviation ?? game.name} ${game.sections === 1 ? 'section is' : 'sections are'} read from ${interfaceLabel(standIn(game))} until it is fixed.` : `Nothing is read for ${game.name} until it answers again.` }}
+            <button type="button" class="ml-1 underline underline-offset-2" :data-testid="`feed-down-open-${game.slug}`" @click="openConnections(game)">Open its connections</button>
+        </Notice>
+    </NoticeStack>
     <Notice v-if="rowError && view === 'games'" tone="warning" class="mb-4" data-testid="row-error">{{ rowError }}</Notice>
     <FirstRunSteps v-if="firstRun" :credentials="telemetry?.interfaces ?? []" :fetching="fetching" @add="openAdd" @fetch="fetchServers" />
 

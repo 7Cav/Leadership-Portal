@@ -42,3 +42,15 @@ export function readingOf(game) {
 
     return { ...base, state: 'ok' };
 }
+
+// The interface attendance is read from while a game's own source fails: the first source that answered since, in a
+// connection whose own source is failing (a CRCON server's BattleMetrics twin). Null when nothing stands in.
+export function fallbackInterface(game) {
+    for (const connection of game?.connections ?? []) {
+        if (!connection.sources.some(failingNow)) continue;
+        const standIn = connection.sources.find((source) => !failingNow(source) && source.lastSucceededAt);
+        if (standIn) return standIn.interface;
+    }
+
+    return null;
+}
