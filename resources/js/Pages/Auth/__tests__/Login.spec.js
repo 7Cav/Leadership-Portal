@@ -1,30 +1,49 @@
-import { describe, it, expect } from 'vitest';
-import { shallowMount } from '@vue/test-utils';
+import { describe, it, expect, vi } from 'vitest';
+import { mount } from '@vue/test-utils';
 import Login from '../Login.vue';
 
-// Vitest unit test (Story 1.4). shallowMount stubs Inertia's <Head> while keeping the
-// page's own markup, so we assert on the real rendered login panel.
+vi.mock('@inertiajs/vue3', async (importOriginal) => ({ ...(await importOriginal()), Head: { template: '<head></head>' } }));
+
+// The sign-in card (Story 1.4; the picked Enterprise console card since Story 10.6). <Head> needs an Inertia app, so
+// it is stubbed; everything else renders for real.
 describe('Login page', () => {
-    const factory = (props = {}) => shallowMount(Login, { props });
+    const factory = (props = {}) => mount(Login, { props });
 
-    it('presents a single "Continue with 7Cav" SSO action pointing at the redirect route (AC #1)', () => {
+    it('presents a single gold "Continue with 7Cav SSO" pointing at the redirect route (AC #1)', () => {
         const wrapper = factory();
-        const ssoButtons = wrapper.findAll('.sso-btn');
+        const sso = wrapper.findAll('a[href="/auth/redirect"]');
 
-        expect(ssoButtons).toHaveLength(1);
-        expect(ssoButtons[0].text()).toContain('Continue with 7Cav');
-        expect(ssoButtons[0].attributes('href')).toBe('/auth/redirect');
+        expect(sso).toHaveLength(1);
+        expect(sso[0].text()).toBe('Continue with 7Cav SSO');
+        expect(sso[0].classes()).toContain('bg-primary');
+        expect(wrapper.get('h1').text()).toBe('Sign in to Leadership Portal');
     });
 
-    it('hides the error notice when no error is present', () => {
-        expect(factory().find('.error').exists()).toBe(false);
+    it('sets the panel off with a hairline border, never a shadow', () => {
+        const panel = factory().get('[data-testid="sign-in-panel"]');
+
+        expect(panel.classes()).toContain('border');
+        expect(panel.classes().some((name) => name.startsWith('shadow'))).toBe(false);
     });
 
-    it('surfaces a flashed error message (AC #5)', () => {
+    it('shows no problem notice on a clean visit', () => {
+        expect(factory().find('[data-testid="sign-in-error"]').exists()).toBe(false);
+    });
+
+    it('shows a failed sign-in as a critical notice with the reason and Try again (AC #5)', () => {
         const wrapper = factory({ error: 'Sign-in was cancelled.' });
-        const error = wrapper.find('.error');
+        const notice = wrapper.get('[data-testid="sign-in-error"]');
 
-        expect(error.exists()).toBe(true);
-        expect(error.text()).toBe('Sign-in was cancelled.');
+        expect(notice.attributes('role')).toBe('alert');
+        expect(notice.attributes('data-tone')).toBe('critical');
+        expect(notice.text()).toContain('We couldn’t sign you in');
+        expect(notice.text()).toContain('Sign-in was cancelled.');
+        expect(notice.get('[data-testid="sign-in-retry"]').attributes('href')).toBe('/auth/redirect');
+    });
+
+    it('keeps the trouble, recruitment and S6 links under the card', () => {
+        const links = factory().findAll('nav a').map((a) => a.attributes('href'));
+
+        expect(links).toEqual(['https://7cav.us/help/', 'https://7cav.us/recruitment/', 'https://7cav.us/']);
     });
 });
