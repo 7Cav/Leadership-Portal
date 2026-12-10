@@ -57,7 +57,7 @@ const TROOPERS = [
 
 const open = async (id, view = 'everyone') => {
     const wrapper = mount(GameIdentities, { props: { platforms: PLATFORMS, troopers: TROOPERS } });
-    await wrapper.get(`[data-testid="view-${view}"]`).trigger('click');
+    await wrapper.get(`[data-testid="view-${view}"]`).trigger('mousedown');
     // Add identity when a game is missing, else the name, which shows their identities.
     await (wrapper.find(`[data-testid="open-${id}"]`).exists() ? wrapper.get(`[data-testid="open-${id}"]`) : wrapper.get(`[data-testid="name-${id}"]`)).trigger('click');
 

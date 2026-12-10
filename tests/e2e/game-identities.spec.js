@@ -27,7 +27,7 @@ test('a section leader links their troopers, hits a collision, then edits and re
     await expect(page.getByRole('heading', { name: 'Game identities' })).toBeVisible();
     // The section plays Hell Let Loose: the count is troopers linked on it, and the queue opens on the ones missing it.
     await expect(page.getByTestId('coverage-hll-count')).toHaveText('0 of 8 linked');
-    await expect(page.getByTestId('view-main')).toHaveAttribute('data-state', 'on');
+    await expect(page.getByTestId('view-main')).toHaveAttribute('data-state', 'active');
 
     const rows = page.locator('[data-testid^="row-"]');
     await expect(rows).toHaveCount(8);

@@ -90,13 +90,13 @@ describe('GameIdentities page', () => {
             { ...TROOPERS[2], mainGame: 'arma' },
         ]);
 
-        expect(wrapper.get('[data-testid="view-main"]').attributes('data-state')).toBe('on');
+        expect(wrapper.get('[data-testid="view-main"]').attributes('data-state')).toBe('active');
         expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Missing unit game');
         expect(wrapper.find('[data-testid="row-1"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="open-2"]').classes()).toContain('text-destructive');
         expect(wrapper.get('[data-testid="add-2-arma"]').classes()).not.toContain('text-destructive');
 
-        await wrapper.get('[data-testid="view-needs"]').trigger('click');
+        await wrapper.get('[data-testid="view-needs"]').trigger('mousedown');
 
         expect(wrapper.get('[data-testid="view-needs"]').text()).toContain('Missing any game');
         expect(wrapper.get('[data-testid="cell-1-hll"]').text()).toContain('7656');
@@ -108,7 +108,7 @@ describe('GameIdentities page', () => {
 
         expect(wrapper.get('[data-testid="coverage-hll-count"]').text()).toBe('2 of 3 linked · optional');
         expect(wrapper.find('[data-testid="view-main"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('on');
+        expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('active');
     });
 
     it('counts a unit game that names a kind as linked only by that kind (EOS on HLL Vietnam)', async () => {
@@ -179,7 +179,7 @@ describe('GameIdentities page', () => {
     it('offers no link form when every game is retired, but still lists the links to remove', async () => {
         const platforms = PLATFORMS.map((p) => ({ ...p, retired: true }));
         const wrapper = mount(GameIdentities, { props: { platforms, troopers: [TROOPERS[0]] } });
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
         await wrapper.get('[data-testid="name-1"]').trigger('click');
 
         expect(wrapper.find('[data-testid="identity-form"]').exists()).toBe(false);
@@ -190,7 +190,7 @@ describe('GameIdentities page', () => {
     it('lists only troopers missing a game, with an Add in each missing cell, where no unit plays a game', () => {
         const wrapper = factory();
 
-        expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('on');
+        expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('active');
         expect(wrapper.find('[data-testid="row-3"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="row-1"]').findAll('button').map((b) => b.text())).toEqual(['SGT Ortega.M', '…7656'.slice(1), 'Add']);
         expect(wrapper.get('[data-testid="row-2"]').findAll('[data-testid^="open-"], [data-testid^="add-"]')).toHaveLength(2);
@@ -198,7 +198,7 @@ describe('GameIdentities page', () => {
 
     it('lists everyone, linked or not, in the Everyone view', async () => {
         const wrapper = factory();
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
 
         expect(wrapper.findAll('[data-testid^="row-"]')).toHaveLength(3);
         expect(wrapper.find('[data-testid="open-3"]').exists()).toBe(false);
@@ -209,7 +209,7 @@ describe('GameIdentities page', () => {
         const platforms = [{ value: 'hll', label: 'Hell Let Loose', idKinds: ['Steam ID', 'Epic ID'] }];
         const troopers = [trooper(1, 'SGT Ortega.M', { hll: { platformId: '76561198000000042', idKind: 'Steam ID' } })];
         const wrapper = mount(GameIdentities, { props: { platforms, troopers } });
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
 
         const cell = wrapper.get('[data-testid="cell-1-hll"] button');
         expect(cell.text()).toMatch(/^…000042\s*Steam ID$/);
@@ -318,7 +318,7 @@ describe('GameIdentities page', () => {
         const wrapper = factory(TROOPERS, { kept: [] });
 
         expect(wrapper.get('[data-testid="view-kept"]').text()).toContain('Kept identities');
-        await wrapper.get('[data-testid="view-kept"]').trigger('click');
+        await wrapper.get('[data-testid="view-kept"]').trigger('mousedown');
         expect(wrapper.findComponent({ name: 'KeptIdentitiesList' }).exists()).toBe(true);
         expect(wrapper.find('[data-testid="queue"]').exists()).toBe(false);
         expect(factory().find('[data-testid="view-kept"]').exists()).toBe(false);
@@ -326,7 +326,7 @@ describe('GameIdentities page', () => {
 
     it('prefills an existing identity for editing', async () => {
         const wrapper = factory();
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
         await wrapper.get('[data-testid="name-3"]').trigger('click');
         await wrapper.get('[data-testid="edit-hll"]').trigger('click');
 
@@ -336,7 +336,7 @@ describe('GameIdentities page', () => {
 
     it('asks before removing, then deletes the platform link', async () => {
         const wrapper = factory();
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
         await wrapper.get('[data-testid="name-3"]').trigger('click');
         await wrapper.get('[data-testid="remove-arma"]').trigger('click');
 
@@ -350,7 +350,7 @@ describe('GameIdentities page', () => {
         const id = 'a'.repeat(32);
         const troopers = [trooper(1, 'SGT Ortega.M', { hll: { platformId: id } })];
         const wrapper = mount(GameIdentities, { props: { platforms: PLATFORMS, troopers } });
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
         await wrapper.get('[data-testid="open-1"]').trigger('click');
 
         const box = wrapper.get('[data-testid="identity-hll"]');
@@ -367,7 +367,7 @@ describe('GameIdentities page', () => {
 
     it('shows each identity by its ID, with no player name field (#174)', async () => {
         const wrapper = factory();
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
 
         expect(wrapper.get('[data-testid="cell-3-hll"]').text()).toContain('8765');
         await wrapper.get('[data-testid="name-3"]').trigger('click');
@@ -481,7 +481,7 @@ describe('GameIdentities panel in view', () => {
 
     it('focuses the panel itself when there is no form to fill (every game retired)', async () => {
         const wrapper = mountAttached(TROOPERS, PLATFORMS.map((p) => ({ ...p, retired: true })));
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
         await wrapper.get('[data-testid="name-1"]').trigger('click');
         await settle();
 
@@ -523,7 +523,7 @@ describe('GameIdentities panel in view', () => {
     it('returns to the row when removing a link finds the trooper gone from scope', async () => {
         del.mockReset();
         const wrapper = mountAttached();
-        await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
         await openAndReset(wrapper, 1);
         await wrapper.get('[data-testid="remove-hll"]').trigger('click');
         await wrapper.get('[data-testid="confirm-remove-hll"]').trigger('click');
