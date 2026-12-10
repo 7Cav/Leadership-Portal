@@ -280,6 +280,6 @@ it('links a server change in the audit log to the Servers page', function () {
     $this->actingAs($this->admin)->patch("/settings/servers/{$server->id}", serverUpdate());
 
     $this->actingAs($this->admin)->get('/settings/audit-log')->assertInertia(fn (Assert $page) => $page
-        ->where('entries.data.0.link', ['href' => '/settings/servers', 'label' => 'Arma Training server'])
+        ->where('entries.data.0.link', ['href' => '/settings/games?tab=servers', 'label' => 'Arma Training server'])
     );
 });

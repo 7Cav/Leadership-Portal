@@ -252,7 +252,7 @@ class AuditLogController extends Controller
                 'label' => "{$target->name} game",
             ],
             $target instanceof GameServer => [
-                'href' => route('settings.servers', [], false),
+                'href' => route('settings.games', ['tab' => 'servers'], false),
                 'label' => "{$target->name} server",
             ],
             $target instanceof GamePlayerDismissal => $this->dismissalLink($target),
