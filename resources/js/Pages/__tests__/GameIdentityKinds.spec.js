@@ -111,7 +111,8 @@ describe('GameIdentities page, ID kinds', () => {
 
         expect(wrapper.get('[data-testid="cell-1-hll"]').text()).toMatch(/^…e70093\s*Epic ID$/);
         expect(wrapper.get('[data-testid="cell-1-hll"] button').attributes('title')).toBe('0002105c01b748ada8d8cf5b32e70093');
-        expect(wrapper.get('[data-testid="cell-1-arma"]').text()).not.toContain('Player ID');
+        // Every identity names its kind, as the picked console does (Story 10.14 story match).
+        expect(wrapper.get('[data-testid="cell-1-arma"]').text()).toContain('Player ID');
         expect(wrapper.get('[data-testid="kind-hll"]').text()).toBe('Epic ID');
         expect(wrapper.find('[data-testid="kind-arma"]').exists()).toBe(false);
 
