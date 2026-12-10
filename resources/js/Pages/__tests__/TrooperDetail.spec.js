@@ -252,6 +252,40 @@ describe('TrooperDetail', () => {
             expect(wrapper.get('[data-testid="leave-from"]').text()).toBe('Leave from 12OCT26');
             expect(page().find('[data-testid="at-risk-notice"]').exists()).toBe(false);
         });
+        it('shows a line HQ staff member\'s staff reports and each week\'s sent and met, as the roster Sheet did (10.10 review findings)', () => {
+            const hqWeek = (week) => ({ week, section: { id: 7, label: '1/A/1-7' }, rollcall: null, status: null, source: null, held: false, loa: false });
+            const attendance = [hqWeek('2026-09-19'), hqWeek('2026-09-26'), hqWeek('2026-10-03')];
+            const staff = {
+                weeks: [
+                    ...Array.from({ length: 17 }, () => null),
+                    { state: 'met', sent: true, hq: '1/A/1-7', report: null },
+                    { state: 'notSent', sent: false, hq: '1/A/1-7', report: null },
+                    { state: 'open', sent: false, hq: '1/A/1-7', report: null },
+                ],
+                reports: { met: 1, due: 2, weeks: 4 },
+            };
+            const wrapper = page({ staff, attendance });
+
+            const figure = wrapper.get('[data-testid="staff-reports"]');
+            expect(figure.text()).toContain('Staff reports, last 4 weeks');
+            expect(figure.text()).toContain('1 of 2');
+            expect(wrapper.get('[data-testid="staff-reports-note"]').classes()).toContain('text-warning');
+
+            const rows = wrapper.findAll('[data-testid="attendance-week"]');
+            expect(rows[0].get('[data-testid="trooper-staff-sent"]').text()).toContain('Not sent yet');
+            expect(rows[1].get('[data-testid="trooper-staff-sent"]').text()).toContain('Not sent');
+            expect(rows[1].get('[data-testid="trooper-staff-met"]').text()).toContain('Not met, no report sent');
+            expect(rows[2].get('[data-testid="trooper-staff-sent"]').text()).toContain('Staff report, 1/A/1-7');
+            expect(rows[2].get('[data-testid="trooper-staff-met"]').text()).toContain('Met the rule');
+            expect(wrapper.get('[data-testid="attendance-history"]').text()).toContain('Roll call or staff report');
+        });
+
+        it('shows no staff reports for someone never on a line HQ', () => {
+            const wrapper = page({ attendance: [{ week: '2026-10-03', section: { id: 3, label: '1/1/E/2-7' }, rollcall: null, status: null, source: null, held: false, loa: false }] });
+
+            expect(wrapper.find('[data-testid="staff-reports"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="trooper-staff-sent"]').exists()).toBe(false);
+        });
     });
 
     describe('source and freshness (AD-20)', () => {

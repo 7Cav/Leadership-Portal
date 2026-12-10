@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { forumDate, forumDateTime } from '@/lib/forumDate';
 import { makeupPmUrl } from '@/lib/makeupPm';
 import { historyCell, percentLabel, RC_STATES, sourceLabel, SP_STATES, transferLabel, transferNote, trooperStatusOf, weekLabel } from '@/lib/roster';
+import { staffMetText, staffReportsText, staffReportsTone, staffSentText, staffTipRows, staffWeekText, withStaffWeek } from '@/lib/staffWeeks';
 import { usePageTrail } from '@/composables/usePageTrail';
 
 // One trooper's record (Story 10.10, the picked Epic 6 variant A "Record console"; Stories 6.3 to 6.7 before it): the
@@ -50,6 +51,9 @@ const props = defineProps({
     counseling: { type: Object, default: null },
     // The section practices a staff member attended (#448), with what this viewer may do; null for someone not on a staff.
     staffPractices: { type: Object, default: null },
+    // A line HQ staff member's staff report weeks (`{ weeks, reports }`, the weeks oldest first over the same 20 weeks)
+    // and their "x of y met" over the KPI window, as the roster's trooper Sheet showed them; null for anyone never on such an HQ.
+    staff: { type: Object, default: null },
     // True when the viewer opened their own page and their scope does not reach it (2026-10-28): it is theirs to read,
     // but their unit's roster is not, so the way back to it is left out.
     ownPage: { type: Boolean, default: false },
@@ -100,13 +104,29 @@ const hasNotice = computed(() => !!(props.kpis?.atRisk || staleNotice.value || n
 const weeks = computed(() => {
     const current = props.attendance.at(-1)?.week;
 
-    return props.attendance.map((week) => {
+    return props.attendance.map((week, index) => {
         const cell = historyCell(week, { current: week.week === current, joined: props.trooper.tis, departedAt: props.trooper.departedAt });
 
         // Before they joined there was no section to name (#623), whatever the placement history reads back.
-        return { ...week, ...cell, section: cell.rc === 'out' ? null : week.section, current: week.week === current };
+        const row = { ...week, ...cell, section: cell.rc === 'out' ? null : week.section, current: week.week === current };
+        // A line HQ staff member's week reads their staff report instead of "No section that week", as on the roster.
+        // Both lists end at this week, so they line up from the end. The server sends a week only where they were on
+        // that HQ with no roll call mark, so it stands in for whatever the HQ placement alone would read as.
+        const staffWeeks = props.staff?.weeks ?? [];
+        const entry = staffWeeks[staffWeeks.length - props.attendance.length + index];
+
+        return entry ? { ...row, ...withStaffWeek({ rc: 'none', sp: 'none' }, entry) } : row;
     });
 });
+const staffReports = computed(() => (staffReportsText(props.staff?.reports) ? props.staff.reports : null));
+const hasStaffWeeks = computed(() => weeks.value.some((week) => week.staff));
+// The tooltip rows past the two states (practices, presence), one line each under the rule.
+const staffDetails = (entry) => staffTipRows(entry).slice(2).map(([label, value]) => `${label}: ${value}`);
+const stripTitle = (week) =>
+    week.staff ? `${weekLabel(week.week)}. ${staffWeekText(week.staff)}.` : `${weekLabel(week.week)}. Roll call: ${RC_STATES[week.rc]}. SP: ${SP_STATES[week.sp]}.`;
+const STAFF_TONE_CLASS = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted: 'text-muted-foreground' };
+const STAFF_SENT_CLASS = { notSent: 'text-destructive', open: 'text-muted-foreground', loa: 'text-muted-foreground', before: 'text-muted-foreground' };
+const STAFF_MET_CLASS = { short: 'font-semibold text-destructive', notSent: 'font-semibold text-destructive', open: 'text-muted-foreground', loa: 'text-muted-foreground', before: 'text-muted-foreground' };
 const newestFirst = computed(() => [...weeks.value].reverse());
 const RC_BAD = ['bad', 'cn'];
 const leaveFromLabel = computed(() => (props.leaveFrom ? forumDate(`${props.leaveFrom}T00:00:00Z`) : null));
@@ -211,7 +231,8 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                 <MilpacPanel title="Attendance" data-testid="attendance-panel">
                     <p v-if="!attendance.length" class="px-4 py-6 text-[13px] text-muted-foreground" data-testid="attendance-empty">No weeks yet: not placed in a section.</p>
                     <template v-else>
-                        <FiguresRow v-if="kpis" flush class="grid-cols-3 border-b border-border" data-testid="attendance-kpis">
+                        <FiguresRow v-if="kpis || staffReports" flush class="border-b border-border" :class="kpis && staffReports ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'" data-testid="attendance-kpis">
+                            <template v-if="kpis">
                             <Figure label="RC 30d" :value="percentLabel(kpis.rc)" compact>
                                 <dd class="text-xs text-muted-foreground tabular-nums">{{ kpis.rc[0] }} of {{ kpis.rc[1] }} signed</dd>
                             </Figure>
@@ -221,13 +242,17 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                             <Figure label="Missed, 30d" :value="kpis.missed" :warn="kpis.atRisk" compact>
                                 <dd class="text-xs text-muted-foreground">section practices<template v-if="kpis.onLoa"> · on LOA this week</template></dd>
                             </Figure>
+                            </template>
+                            <Figure v-if="staffReports" :label="`Staff reports, last ${staffReports.weeks} weeks`" :value="`${staffReports.met} of ${staffReports.due}`" compact data-testid="staff-reports">
+                                <dd class="text-xs" :class="STAFF_TONE_CLASS[staffReportsTone(staffReports)]" data-testid="staff-reports-note">met · through the weekly staff report, not a roll call</dd>
+                            </Figure>
                         </FiguresRow>
 
                         <div class="px-4 py-4">
                             <h3 class="mb-2 text-xs text-muted-foreground">Last {{ weeks.length }} Cav weeks</h3>
                             <div class="flex gap-[3px] overflow-x-auto pb-1" role="img" :aria-label="`Attendance over the last ${weeks.length} Cav weeks, from the week ${weekLabel(weeks[0].week)} to this week`" data-testid="attendance-strip">
-                                <span v-for="week in weeks" :key="week.week" :title="`${weekLabel(week.week)}. Roll call: ${RC_STATES[week.rc]}. SP: ${SP_STATES[week.sp]}.`" :class="week.current && 'rounded-[4px] outline outline-[1.5px] outline-offset-2 outline-primary'">
-                                    <WeekCell :rc="week.rc" :sp="week.sp" size="xs" />
+                                <span v-for="week in weeks" :key="week.week" :title="stripTitle(week)" :class="week.current && 'rounded-[4px] outline outline-[1.5px] outline-offset-2 outline-primary'">
+                                    <WeekCell :rc="week.rc" :sp="week.sp" :staff="week.staff" size="xs" />
                                 </span>
                             </div>
                         </div>
@@ -240,8 +265,8 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                                     <tr class="border-b border-border">
                                         <th scope="col" class="px-4 py-1.5 font-medium">Week</th>
                                         <th scope="col" class="px-2 py-1.5 font-medium">Section</th>
-                                        <th scope="col" class="px-2 py-1.5 font-medium">Roll call</th>
-                                        <th scope="col" class="px-2 py-1.5 font-medium">SP</th>
+                                        <th scope="col" class="px-2 py-1.5 font-medium">{{ hasStaffWeeks ? 'Roll call or staff report' : 'Roll call' }}</th>
+                                        <th scope="col" class="px-2 py-1.5 font-medium">{{ hasStaffWeeks ? 'SP or accountability' : 'SP' }}</th>
                                         <th scope="col" class="px-2 py-1.5 pr-4 font-medium">Source</th>
                                     </tr>
                                 </thead>
@@ -252,8 +277,20 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                                             <span v-if="row.current" class="block text-xs text-muted-foreground">This week</span>
                                         </td>
                                         <td class="px-2 py-2" data-testid="attendance-section">{{ row.section?.label ?? 'None' }}</td>
-                                        <td class="px-2 py-2" :class="RC_BAD.includes(row.rc) && 'text-destructive'">{{ RC_STATES[row.rc] }}</td>
-                                        <td class="px-2 py-2" :class="row.sp === 'bad' ? 'font-semibold text-destructive' : row.sp === 'open' || row.sp === 'pending' ? 'text-muted-foreground' : ''">{{ SP_STATES[row.sp] }}</td>
+                                        <template v-if="row.staff">
+                                            <td class="px-2 py-2" :class="STAFF_SENT_CLASS[row.staff.state]" data-testid="trooper-staff-sent">
+                                                {{ staffSentText(row.staff) }}
+                                                <span class="block text-xs text-muted-foreground">Staff report{{ row.staff.hq ? `, ${row.staff.hq}` : '' }}</span>
+                                            </td>
+                                            <td class="px-2 py-2" :class="STAFF_MET_CLASS[row.staff.state]" data-testid="trooper-staff-met">
+                                                {{ staffMetText(row.staff) }}
+                                                <span v-for="line in staffDetails(row.staff)" :key="line" class="block text-xs font-normal text-muted-foreground">{{ line }}</span>
+                                            </td>
+                                        </template>
+                                        <template v-else>
+                                            <td class="px-2 py-2" :class="RC_BAD.includes(row.rc) && 'text-destructive'">{{ RC_STATES[row.rc] }}</td>
+                                            <td class="px-2 py-2" :class="row.sp === 'bad' ? 'font-semibold text-destructive' : row.sp === 'open' || row.sp === 'pending' ? 'text-muted-foreground' : ''">{{ SP_STATES[row.sp] }}</td>
+                                        </template>
                                         <td class="px-2 py-2 pr-4 text-xs text-muted-foreground">{{ sourceLabel(row) ?? '' }}</td>
                                     </tr>
                                 </tbody>
