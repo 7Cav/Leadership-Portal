@@ -1069,7 +1069,7 @@ describe('Settings/Templates: the company list (#375)', () => {
         expect(row(wrapper, 5).get('[data-testid="badge-regiment-default"]').text()).toBe('Default');
         expect(row(wrapper, 7).get('[data-testid="badge-company-default"]').text()).toBe("Company's");
         expect(row(wrapper, 7).text()).toContain('v2 · sections may use it');
-        expect(row(wrapper, 8).find('[data-testid="badge-off"]').text()).toBe('not offered to sections');
+        expect(row(wrapper, 8).find('[data-testid="badge-off"]').text()).toBe('not offered');
         expect(wrapper.get('[data-testid="open-template-name"]').text()).toBe('Standard');
         expect(wrapper.get('[data-testid="open-template-7"]').attributes('aria-current')).toBe('true');
     });

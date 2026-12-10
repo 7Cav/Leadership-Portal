@@ -625,7 +625,7 @@ defineExpose({ insert });
                 :model-value="modelValue"
                 data-testid="template-body"
                 rows="16"
-                class="font-mono text-xs"
+                class="h-[300px] resize-none font-mono text-xs leading-[18px] [field-sizing:fixed]"
                 spellcheck="false"
                 :maxlength="maxLength"
                 :disabled="disabled"

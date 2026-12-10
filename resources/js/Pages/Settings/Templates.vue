@@ -434,7 +434,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
     <Head title="Settings · Templates · 7Cav Leadership Portal" />
 
     <div class="flex max-w-[1400px] flex-col" data-testid="templates-page">
-        <PageHeader title="Templates" :class="types.length ? '' : '!mb-5'">
+        <PageHeader title="Templates" class="!mb-5 !border-b-0 !pb-0">
             <template #meta>
                 <span v-if="isIcs" data-testid="ics-intro">
                     The ICS message a section sends a trooper who has just arrived, one for each way they arrive: a new trooper, a re-enlistment and an
@@ -442,12 +442,10 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                 </span>
                 <span v-else>How each roll call reads on the forum. A company picks the ones its sections may use.</span>
             </template>
-            <template v-if="isAdmin" #actions>
-                <StatusLabel :icon="PhLockSimple">Admin</StatusLabel>
-            </template>
-            <template v-if="types.length" #tabs>
+            <!-- The kind of template, a small switch at the header's end so the list and the open template keep the page. -->
+            <template v-if="types.length" #actions>
                 <Tabs :model-value="isIcs ? 'ics' : 'rollcall'" @update:model-value="(value) => chooseType(value === 'ics' ? 'ics_new_trooper' : 'rollcall_bbcode')">
-                    <TabsList aria-label="Kind of template" class="border-b-0" data-testid="template-tabs">
+                    <TabsList variant="boxed" aria-label="Kind of template" data-testid="template-tabs">
                         <TabsTrigger value="rollcall" data-testid="template-tab-rollcall">Roll call</TabsTrigger>
                         <TabsTrigger value="ics" data-testid="template-tab-ics">ICS</TabsTrigger>
                     </TabsList>
@@ -455,7 +453,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
             </template>
         </PageHeader>
 
-        <EmptyState v-if="!companies.length" :icon="PhFileCode" title="No companies yet" class="max-w-[640px]" data-testid="no-companies">
+        <EmptyState v-if="!companies.length" title="No companies yet" class="max-w-[640px] py-12 [&>p+p]:max-w-[440px]" data-testid="no-companies">
             Templates belong to a company. Import the regiment on Org structure first; until then every roll call uses the regiment default.
             <template #action>
                 <Button variant="secondary" as-child><a href="/settings/org-structure">Go to Org structure</a></Button>
@@ -537,7 +535,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <span class="block truncate font-medium" :class="item.enabled ? '' : 'text-muted-foreground'">{{ item.name }}</span>
                                 <span class="block text-xs text-muted-foreground">
                                     <template v-if="item.version">v{{ item.version }} · </template>
-                                    <span v-if="!item.enabled" data-testid="badge-off">not offered to sections</span>
+                                    <span v-if="!item.enabled" data-testid="badge-off">not offered</span>
                                     <template v-else>{{ offerText(item) }}</template>
                                 </span>
                             </span>
@@ -685,7 +683,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                     <h3 id="template-preview-title" class="text-[13px] font-semibold">Preview</h3>
                                     <div v-if="previewSections.length" class="flex min-w-0 items-center gap-1.5">
                                         <Label for="template-preview-with" class="shrink-0 text-xs font-normal text-muted-foreground">Filled with</Label>
-                                        <div class="min-w-0 sm:w-56">
+                                        <div class="min-w-0 sm:w-48">
                                             <SearchSelect
                                                 id="template-preview-with"
                                                 testid="template-preview-with"
@@ -712,13 +710,13 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                     {{ isIcs ? 'The message shows here as you write it.' : 'The forum post shows here as you write the template.' }}
                                 </p>
                                 <template v-else>
-                                    <div v-if="preview.ok" class="max-h-[28rem] overflow-auto rounded-md border border-border bg-background px-5 py-4" data-testid="template-preview-post">
+                                    <div v-if="preview.ok" class="h-[410px] overflow-auto rounded-md border border-border bg-background px-4 py-3" data-testid="template-preview-post">
                                         <BbcodePreview :source="preview.text" :nickname-href="nicknameHref" />
                                     </div>
                                     <Notice v-else tone="warning" live="status" data-testid="template-preview-error">
                                         The preview shows again once the template codes are valid. {{ preview.error }}
                                     </Notice>
-                                    <p class="mt-1.5 text-xs text-muted-foreground" data-testid="template-preview-note">
+                                    <p class="sr-only" data-testid="template-preview-note">
                                         <template v-if="isIcs">As the forum shows it, filled in for a sample trooper.</template>
                                         <template v-else-if="realState === 'ready'">
                                             As the forum shows it, filled with {{ realSection.unit }}'s {{ troopersLabel(realSection.troopers.length) }} and their marks this week.
@@ -816,7 +814,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         <!-- The reason and the save: always a new version. -->
                         <div v-if="showEditor" class="mt-4 flex flex-wrap items-end gap-3 border-t border-border pt-4">
                             <div class="grid min-w-[16rem] flex-1 gap-1.5">
-                                <Label for="template-reason">Reason</Label>
+                                <Label for="template-reason" class="text-[13px] font-semibold text-foreground">Reason</Label>
                                 <Input
                                     id="template-reason"
                                     v-model="form.reason"
