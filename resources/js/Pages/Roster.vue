@@ -527,7 +527,7 @@ function syncNow() {
             </section>
             <StrengthView v-else-if="view === 'strength'" :unit="unit" :trends="strengthTrends" :loading="strengthLoading" @range="loadStrength" />
             <template v-else-if="view === 'orbat'">
-                <SavedViews v-model="savedView" :views="savedViews" param="show" label="Roster views" />
+                <SavedViews v-model="savedView" :views="savedViews" param="show" label="Roster views" variant="segment" class="mb-3" />
                 <UnplacedView v-if="savedView === 'unplaced' && unplaced" :unplaced="unplaced" />
                 <section v-else-if="!strength && !troopers.length" class="rounded-md border border-border bg-card py-14">
                     <EmptyState :icon="PhUsersThree" :title="`No troopers in ${unit.callsign ?? unit.name} yet`">

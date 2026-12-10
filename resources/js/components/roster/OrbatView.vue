@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import RankInsignia from '@/components/RankInsignia.vue';
 import {
     PhArrowDown,
     PhArrowsInLineVertical,
@@ -588,8 +587,7 @@ function clearAll() {
                         >
                             <td class="sticky left-0">
                                 <div class="flex items-center gap-2.5" :class="root.type !== 'section' && 'pl-6'">
-                                    <RankInsignia :rank="row.trooper.rank" />
-                                    <StatusLabel v-bind="rankStatus(row.trooper.rank, row.trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ row.trooper.rank || '?' }}</StatusLabel>
+                                    <span class="w-9 shrink-0 text-[12px] text-muted-foreground tabular-nums" :title="rankStatus(row.trooper.rank, row.trooper.rankFull).hint" data-testid="trooper-rank">{{ row.trooper.rank || '?' }}</span>
                                     <Link :href="trooperHref(row.trooper)" class="nm font-semibold hover:underline" data-testid="trooper-link">
                                         <template v-for="(part, i) in highlightParts(displayName(row.trooper), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
                                     </Link>

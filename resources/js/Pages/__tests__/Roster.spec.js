@@ -323,15 +323,16 @@ describe('Roster page', () => {
     });
 
     it('offers All troopers, Leaders and Departed, and Unplaced with a warning count only when the server sends it (10.7)', async () => {
-        const views = (wrapper) => wrapper.findAll('[data-slot="saved-views"] [role="tab"]').map((tab) => tab.text());
+        // A segmented control under the header's own tabs, so two rows of underline tabs never stack.
+        const views = (wrapper) => wrapper.findAll('[data-slot="saved-views"] button').map((item) => item.text().replace(/\s+(\d)/, '$1').trim());
         expect(views(factory())).toEqual(['All troopers4', 'Leaders1', 'Departed0']);
 
         const unplaced = { rows: [{ id: 99, cav_id: 9001, username: 'Hollis.D', rank: 'PVT', mos: null, billet: null, position_id: null }], total: 1, units: [] };
         const admin = factory({ unplaced });
         expect(views(admin)).toEqual(['All troopers4', 'Leaders1', 'Departed0', 'Unplaced1']);
-        expect(admin.find('[data-testid="view-unplaced"] [data-slot="tabs-count"]').attributes('data-tone')).toBe('warn');
+        expect(admin.find('[data-testid="view-unplaced"] .text-warning').text()).toBe('1');
 
-        await admin.find('[data-testid="view-unplaced"]').trigger('mousedown', { button: 0 });
+        await admin.find('[data-testid="view-unplaced"]').trigger('click');
         expect(admin.find('[data-testid="roster-unplaced"]').exists()).toBe(true);
         expect(admin.find('[data-testid="roster-orbat"]').exists()).toBe(false);
     });
