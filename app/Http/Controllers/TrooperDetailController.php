@@ -62,6 +62,7 @@ class TrooperDetailController extends Controller
         private readonly UnitGuidonRepository $guidons,
         private readonly PageAccess $pages,
         private readonly UpcomingLeave $upcomingLeave,
+        private readonly RosterController $roster,
     ) {}
 
     /**
@@ -102,6 +103,9 @@ class TrooperDetailController extends Controller
             // Null while counseling is switched off (`portal.counseling`): the page then shows no panel.
             'counseling' => config('portal.counseling') ? $this->counseling($user, $trooper) : null,
             'staffPractices' => $this->staffPractices($user, $trooper),
+            // A line HQ staff member's staff report weeks and their "x of y met" over the KPI window, read as the roster
+            // reads them (Story 10.10 review findings: the roster Sheet showed both). Null for anyone never on such an HQ.
+            'staff' => $this->roster->staffRecordOf($user, $trooper),
         ]);
     }
 

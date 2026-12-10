@@ -634,6 +634,29 @@ class RosterController extends Controller
     }
 
     /**
+     * One trooper's staff report weeks over the history window and their summary over the KPI window, for the trooper
+     * page (Story 10.10 review findings: what the roster Sheet showed), read as the roster reads them ({@see staffWeeks()}).
+     * Their roll call marks are those of the section they are in now, as on the Sheet. Null for a trooper who spent no
+     * history week on an HQ that files a staff report.
+     *
+     * @return array{weeks: list<?array<string, mixed>>, reports: ?array<string, int>}|null
+     */
+    public function staffRecordOf(User $user, Trooper $trooper): ?array
+    {
+        $week = WeekOf::start(CarbonImmutable::now());
+        $section = $trooper->primary_section_id === null ? null : $this->units->find($trooper->primary_section_id);
+        $marks = $section === null ? collect() : $this->historyMarks($section, $week)->get($trooper->id, collect());
+
+        return $this->staffWeeks(
+            $user,
+            collect([$trooper->id => $trooper]),
+            $this->inSectionWeeks([$trooper->id], $week),
+            collect([$trooper->id => $marks]),
+            $week,
+        )[$trooper->id] ?? null;
+    }
+
+    /**
      * The staff report weeks ({@see StaffReportWeeks}) of the troopers who spent a history week out of every section
      * (`$inSection` false) on a platoon, company or battalion HQ, the HQs that file one ({@see StaffReportAccess::filesFrom()}),
      * leaving out a week with a roll call mark: that week they were on a section's roll call. Regiment HQ, staff
