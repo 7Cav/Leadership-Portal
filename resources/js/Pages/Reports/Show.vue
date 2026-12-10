@@ -587,15 +587,28 @@ function useSuggestion() {
             </template>
             <template #notice>
                 <!-- Every message on the page in one notice (10.3): the most urgent shows, the rest fold under it. -->
-                <NoticeStack>
-                    <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
-                        (due {{ deadline.dueLabel }})
-                    </Notice>
-                    <OwedWeekNotice v-if="week.owed" tone="critical" :owed="week.owed" :href="weekUrl(week.owed)">This page sends the report for {{ weekLabel(week.start) }}.</OwedWeekNotice>
-                    <Notice v-if="editing" tone="warning" :icon="PhPencilSimpleLine" data-testid="editing-banner">
-                        You are editing the report sent {{ stamp(report.sentAt) }}. Until you send it again, the sent version stays the record and your changes are
-                        kept on this page only. It locks at {{ stamp(editUntil) }}.
-                    </Notice>
+                <div class="space-y-3">
+                    <NoticeStack>
+                        <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
+                            (due {{ deadline.dueLabel }})
+                        </Notice>
+                        <OwedWeekNotice v-if="week.owed" tone="critical" :owed="week.owed" :href="weekUrl(week.owed)">This page sends the report for {{ weekLabel(week.start) }}.</OwedWeekNotice>
+                        <Notice v-if="editing" tone="warning" :icon="PhPencilSimpleLine" data-testid="editing-banner">
+                            You are editing the report sent {{ stamp(report.sentAt) }}. Until you send it again, the sent version stays the record and your changes are
+                            kept on this page only. It locks at {{ stamp(editUntil) }}.
+                        </Notice>
+                        <Notice v-if="sent && report.changedChildren?.length" tone="info" data-testid="changed-children">
+                            {{ report.changedChildren.map(unitLabel).join(', ') }}
+                            {{ report.changedChildren.length === 1 ? 'changed its report' : 'changed their reports' }} after this one was sent. The numbers here are from
+                            before the {{ report.changedChildren.length === 1 ? 'change' : 'changes' }}.
+                        </Notice>
+                        <SelfReportedNotice v-if="selfReported" tone="warning" :game="selfReported" />
+                        <Notice v-if="noAttendanceYet" tone="info" data-testid="no-attendance">
+                            No roll call signatures or practice marks yet this week. The 30-day rates include earlier weeks; this week's numbers fill in as roll call is
+                            signed and practice is marked.
+                        </Notice>
+                    </NoticeStack>
+                    <!-- Outside the stack: the record's own state never folds under another notice, so the focus after Send lands on it. -->
                     <Notice v-if="sent" tone="success" :icon="PhSealCheck" title="Sent and frozen" data-testid="sent-panel">
                         <span id="sent-title" tabindex="-1" class="outline-none">
                             This is the report as {{ parentLabel ?? 'command' }} received it, frozen <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo
@@ -605,17 +618,7 @@ function useSuggestion() {
                             <template v-else> The snapshot never changes. Later roll call edits stay out of it.</template>
                         </span>
                     </Notice>
-                    <Notice v-if="sent && report.changedChildren?.length" tone="info" data-testid="changed-children">
-                        {{ report.changedChildren.map(unitLabel).join(', ') }}
-                        {{ report.changedChildren.length === 1 ? 'changed its report' : 'changed their reports' }} after this one was sent. The numbers here are from
-                        before the {{ report.changedChildren.length === 1 ? 'change' : 'changes' }}.
-                    </Notice>
-                    <SelfReportedNotice v-if="selfReported" tone="warning" :game="selfReported" />
-                    <Notice v-if="noAttendanceYet" tone="info" data-testid="no-attendance">
-                        No roll call signatures or practice marks yet this week. The 30-day rates include earlier weeks; this week's numbers fill in as roll call is
-                        signed and practice is marked.
-                    </Notice>
-                </NoticeStack>
+                </div>
             </template>
             <template #tabs>
                 <!-- The tabs and the mode switch share one row, the tab rule under both. -->
@@ -764,6 +767,17 @@ function useSuggestion() {
 
                 <!-- Right: the report as command will see it; a sent report is the frozen record on its own. -->
                 <div class="flex min-w-0 flex-col gap-5" :class="sent && 'max-w-[760px]'" data-testid="report-preview-column">
+                    <!-- A sent section report keeps its roll call card above the record (#703, Story 10.17 review findings). -->
+                    <RollcallSummary
+                        v-if="sent && unit.isLeaf && rollcall"
+                        :rollcall="rollcall"
+                        :subject="report.trainingSubject"
+                        :enforced="Boolean(topic?.enforced)"
+                        :troopers="rollcall.troopers ?? troopers ?? []"
+                        :unaccounted="report.unaccounted ?? []"
+                        :names="names"
+                        :reason-labels="reasonLabels"
+                    />
                     <ReportPreview
                         :unit="unit"
                         :week="week"
@@ -788,6 +802,8 @@ function useSuggestion() {
                         :computed-at="computedAt"
                         :self-reported="selfReported"
                     />
+                    <!-- A platoon leader still sets the sections' topic once the platoon's own report is sent. -->
+                    <PlatoonTopicField v-if="sent && unit.type === 'platoon' && (topic || canSetTopic)" :topic="topic" :can-set="canSetTopic" :read-only="readOnly" :url="`${baseUrl}/topic`" />
                     <StaffReportsPanel v-if="staffReports" :rows="staffReports" :self-reported="selfReported" :notice="false" />
                 </div>
             </div>

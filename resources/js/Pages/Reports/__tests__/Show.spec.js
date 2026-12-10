@@ -385,6 +385,26 @@ describe('Reports/Show', () => {
         expect(wrapper.get('[data-testid="sent-panel"]').text()).toContain('Sent and frozen');
     });
 
+    it('keeps the roll call card on a sent section report, with the subject and reasons it was sent with (10.17 review findings)', () => {
+        const wrapper = mountShow({
+            report: { status: 'sent', notes: 'Good.', trainingSubject: 'Land nav', unaccounted: [], savedAt: null, sentAt: '2026-10-08T16:24:00+00:00', sentBy: 'SGT Vasquez.R' },
+            rollcall: { href: '/rollcall/12', trainingStart: null, threadUrl: null, troopers: [] },
+        });
+
+        expect(wrapper.get('[data-testid="report-preview-column"]').find('[data-testid="rollcall-summary"]').exists()).toBe(true);
+    });
+
+    it('never folds the sent panel under another notice (10.17 review findings)', () => {
+        const wrapper = mountShow({
+            report: { status: 'sent', notes: 'Good.', trainingSubject: 'Land nav', unaccounted: [], savedAt: null, sentAt: '2026-10-08T16:24:00+00:00', sentBy: 'SGT Vasquez.R' },
+            selfReported: 'Battlefield 6',
+        });
+
+        expect(wrapper.find('[data-testid="self-reported-notice"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sent-panel"]').exists()).toBe(true);
+        expect(wrapper.find('#sent-title').exists()).toBe(true);
+    });
+
     it('leaves the live roster sync out of a frozen report, and keeps it on a draft', () => {
         const rosterSync = { source: 'milpac', at: '2026-10-12T17:00:00+00:00' };
         const sent = mountShow({
