@@ -140,6 +140,9 @@ class Eloquent implements WeeklyReportRepository
             ...($report->status === WeeklyReportStatus::Sent ? ['revisions' => [...($report->revisions ?? []), self::revisionOf($report)]] : []),
             'reopened_at' => null,
             'reopened_by' => null,
+            // A real send makes the row real: a reopened demo week sent again is no longer the purge's to delete,
+            // as a real mark clears an attendance row's tag (Story 10.24 review findings).
+            'is_demo' => false,
             'status' => WeeklyReportStatus::Sent,
             'kpis' => $kpis,
             'notes' => $notes,

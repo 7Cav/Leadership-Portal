@@ -123,6 +123,23 @@ it('sends an existing draft in place, replacing its kpis and notes with the sent
         ->and($sent->template_version_id)->toBeNull();
 });
 
+it('makes a reopened demo report real when it is sent again, so a purge keeps it', function () {
+    $demo = WeeklyReport::factory()->sent()->create([
+        'unit_id' => $this->unit->id,
+        'week_start' => $this->saturday,
+        'is_demo' => true,
+        'reopened_at' => CarbonImmutable::now('UTC'),
+        'reopened_by' => $this->sender->id,
+        'unlocked_until' => CarbonImmutable::now('UTC')->addDay(),
+    ]);
+
+    $sent = $this->repo->send($this->unit->id, $this->saturday, sixKpiSnapshot(), 'real', $this->sender->id, 'digest', null);
+
+    expect($sent->id)->toBe($demo->id)
+        ->and($sent->fresh()->is_demo)->toBeFalse()
+        ->and($sent->fresh()->notes)->toBe('real');
+});
+
 it('refuses a draft save over a sent report and leaves the snapshot untouched', function () {
     $this->repo->send($this->unit->id, $this->saturday, sixKpiSnapshot(), 'final', $this->sender->id, 'digest', null);
 
