@@ -319,3 +319,21 @@ it('reads in a constant number of queries however many troopers and courses ther
 
     expect($count())->toBe($few);
 });
+
+describe('section groups and the unit picker (10.11)', function () {
+    it('names each row\'s section and lists the sections in tree order', function () {
+        $second = readinessTrooper($this->section2, ['username' => 'Two.T']);
+
+        readinessOpen($this->actingAs($this->platoonStaff), $this->platoon1)->assertInertia(fn ($page) => $page
+            ->where('troopers', fn ($rows) => collect($rows)->firstWhere('id', $second->id)['sectionId'] === $this->section2->id)
+            ->where('sections', fn ($sections) => collect($sections)->pluck('id')->all() === [$this->section1->id, $this->section2->id]));
+    });
+
+    it('offers only the units in the viewer\'s scope that have somebody in or under them', function () {
+        readinessTrooper($this->section2);
+        readinessTrooper($this->section3);
+
+        readinessOpen($this->actingAs($this->platoonStaff), $this->platoon1)->assertInertia(fn ($page) => $page
+            ->where('unitOptions', fn ($options) => collect($options)->pluck('id')->all() === [$this->platoon1->id, $this->section1->id, $this->section2->id]));
+    });
+});

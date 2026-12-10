@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
+use App\Kpi\Headcount;
 use App\Milpac\ReadinessMatrix;
+use App\Models\Unit;
 use App\Repositories\UnitRepository;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -27,12 +29,25 @@ class TrainingReadinessMatrixController extends Controller
         private readonly ReadinessMatrix $matrix,
         private readonly UnitRepository $units,
         private readonly PageAccess $pages,
+        private readonly Headcount $headcount,
     ) {}
 
     public function show(Request $request, int $unit): Response
     {
-        $found = $this->pages->readiness($request->user(), $unit)->orAbort();
+        $user = $request->user();
+        $found = $this->pages->readiness($user, $unit)->orAbort();
+        $scope = $this->scope->resolve($user);
 
-        return Inertia::render('TrainingReadinessMatrix', $this->matrix->for($found));
+        return Inertia::render('TrainingReadinessMatrix', [
+            ...$this->matrix->for($found),
+            // The unit picker (10.11): the units in the viewer's scope with somebody in or under them, as the roster's
+            // picker lists them, in tree order. Each opens through the same gate as this one.
+            'unitOptions' => $this->headcount->withoutEmptyLineUnits($this->units->tree())
+                ->filter(fn (Unit $u) => $scope->contains($u->id))
+                ->sortBy('path', SORT_NATURAL)
+                ->map(fn (Unit $u) => ['id' => $u->id, 'name' => $u->name, 'callsign' => $u->callsign, 'depth' => substr_count($u->path, '/') - 1])
+                ->values()
+                ->all(),
+        ]);
     }
 }
