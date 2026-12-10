@@ -8,6 +8,9 @@ import { expect, test } from '@playwright/test';
 test('the org page counts HQ staff, hides New Recruits by default and shows where an ELOA trooper was', async ({ page }) => {
     await page.goto('/__e2e/login/Pike.S?to=/settings/org-structure');
 
+    // The tree opens folded down to the viewer's own part of it: find the platoon to unfold its branch.
+    await page.getByTestId('unit-search-input').fill('DEVCOM Platoon');
+    await page.locator('[data-testid^="unit-search-option-"]').first().click();
     const platoon = page.locator('[data-testid^="unit-row-"]').filter({ hasText: 'DEVCOM Platoon' });
     // The nickname shows on the platoon's roster, not in the org tree; a vacant lead is a dot on the row.
     await expect(platoon).not.toContainText('WARDOGS');

@@ -60,10 +60,11 @@ describe('BilletNotices', () => {
     it('sums every billet waiting, and lists renames with old and new name and their unit', async () => {
         wrapper = mount(BilletNotices, { props: { renamed: RENAMED, conflicts: CONFLICTS, newBillets: NEW, unitOptions: UNITS } });
 
-        expect(wrapper.find('h3').text()).toBe('4 billets need an Admin');
+        expect(wrapper.findAll('li')).toHaveLength(4);
         const renamed = wrapper.find('[data-testid="billet-renamed"]');
-        expect(renamed.text()).toContain('Assistant Section Leader 1/1/A/1-7 → ASL 1/1/A/1-7 (Acting)');
-        expect(renamed.text()).toContain('in 1/1/A/1-7');
+        expect(renamed.text()).toContain('Assistant Section Leader 1/1/A/1-7 is now ASL 1/1/A/1-7 (Acting)');
+        expect(renamed.text()).toContain('Renamed');
+        expect(renamed.text()).toContain('placed in 1/1/A/1-7');
 
         await renamed.find('button').trigger('click');
         expect(wrapper.emitted('select-unit')).toEqual([[10]]);
@@ -76,11 +77,11 @@ describe('BilletNotices', () => {
         wrapper = mount(BilletNotices, { props: { conflicts: CONFLICTS } });
         const row = wrapper.find('[data-testid="billet-conflict"]');
 
-        expect(row.find('[data-testid="billet-conflict-heading"]').text()).toBe('Same billet name in two units');
+        expect(squash(row.find('[data-testid="billet-conflict-heading"]').text())).toMatch(/^Same billet name in two units\s*Same name$/);
         expect(row.find('[data-testid="billet-conflict-text"]').text()).toBe(
             'Two Cav billets are both called "Regimental Deputy Chief of Staff": one in DCOS1, one in DCOS2.',
         );
-        expect(row.text()).toContain('Nobody is placed wrong, but rosters and reports show only the name, so people may mix them up.');
+        expect(row.find('[data-testid="billet-conflict-text"]').attributes('title')).toContain('Nobody is placed wrong, but rosters and reports show only the name, so people may mix them up.');
         expect(row.findAll('button').map((button) => button.text())).toEqual(['Fine as it is', 'Open DCOS1', 'Open DCOS2']);
         expect(row.text()).not.toMatch(/import rules|the sync/i);
 
@@ -116,10 +117,8 @@ describe('BilletNotices', () => {
         wrapper = mount(BilletNotices, { props: { conflicts: [PLACED] } });
         const row = wrapper.find('[data-testid="billet-conflict"]');
 
-        expect(row.find('[data-testid="billet-conflict-heading"]').text()).toBe('Billet placed in two units');
-        expect(squash(row.find('[data-testid="billet-conflict-text"]').text())).toBe(
-            'Commander A/1-7 is set up in both B/1-7 placed by Admin and A/1-7 automatic. Its holder can only be placed in one, and is in B/1-7 now.',
-        );
+        expect(squash(row.find('[data-testid="billet-conflict-heading"]').text())).toMatch(/^Commander A\/1-7 is in two units\s*Two units$/);
+        expect(row.find('[data-testid="billet-conflict-text"]').text()).toBe('An Admin placed it in B/1-7; it commands A/1-7. Its holder is in B/1-7 now.');
         expect(row.findAll('button').map((button) => button.text())).toEqual(['Keep in B/1-7', 'Keep in A/1-7']);
     });
 
@@ -163,8 +162,8 @@ describe('BilletNotices', () => {
         wrapper = mount(BilletNotices, { props: { conflicts: [three] } });
         const row = wrapper.find('[data-testid="billet-conflict"]');
 
-        expect(row.find('[data-testid="billet-conflict-heading"]').text()).toBe('Billet placed in several units');
-        expect(squash(row.find('[data-testid="billet-conflict-text"]').text())).toContain('is set up in B/1-7 placed by Admin, C/1-7 automatic and A/1-7 automatic.');
+        expect(squash(row.find('[data-testid="billet-conflict-heading"]').text())).toMatch(/^Commander A\/1-7 is in several units\s*Several units$/);
+        expect(row.find('[data-testid="billet-conflict-text"]').text()).toContain('An Admin placed it in B/1-7; the rule places it in C/1-7; it commands A/1-7.');
         expect(row.findAll('button').map((button) => button.text())).toEqual(['Keep in B/1-7', 'Keep in C/1-7']);
     });
 

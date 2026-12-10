@@ -30,7 +30,7 @@ const gameChip = computed(() => {
 
 // A billet commands this unit and nobody serving holds it. Not said of an empty unit, shown muted only when asked for.
 const vacancy = computed(() => (props.node.lead_vacant && !props.node.empty ? (props.node.vacancy_label ?? props.node.lead_vacant_label ?? 'Lead: vacant') : null));
-const indent = computed(() => ({ paddingLeft: `${4 + props.depth * 14}px` }));
+const indent = computed(() => ({ paddingLeft: `${8 + props.depth * 16}px` }));
 // The callsign, unless it only repeats the name (a group named by its callsign).
 const callsign = computed(() => (props.node.callsign && props.node.callsign !== props.node.name ? props.node.callsign : null));
 </script>
@@ -47,7 +47,7 @@ const callsign = computed(() => (props.node.callsign && props.node.callsign !== 
             tabindex="0"
             :aria-selected="false"
             :title="`${node.name}, ${node.refNote}`"
-            class="flex h-8 cursor-pointer items-center gap-1.5 rounded-sm pr-2 text-[13px] text-muted-foreground hover:bg-muted/60"
+            class="flex h-8 cursor-pointer items-center gap-1.5 pr-3 text-[13px] text-muted-foreground hover:bg-muted/60"
             :style="indent"
             @click="emit('reference', node.id)"
             @keydown.enter.space.prevent="emit('reference', node.id)"
@@ -73,7 +73,7 @@ const callsign = computed(() => (props.node.callsign && props.node.callsign !== 
             :aria-current="node.id === selectedId ? 'true' : undefined"
             :aria-expanded="node.children.length ? !collapsed.has(node.id) : undefined"
             :data-highlighted="node.id === highlightId || undefined"
-            class="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-sm pr-2 text-[13px] transition-shadow duration-700 hover:bg-muted/60"
+            class="relative flex h-8 cursor-pointer items-center gap-1.5 pr-3 text-[13px] transition-shadow duration-700 hover:bg-muted/60"
             :class="{
                 'text-muted-foreground': node.empty,
                 'opacity-60': node.inactive,
@@ -89,13 +89,13 @@ const callsign = computed(() => (props.node.callsign && props.node.callsign !== 
                 type="button"
                 :aria-expanded="!collapsed.has(node.id)"
                 :aria-label="collapsed.has(node.id) ? `Expand ${node.name}` : `Collapse ${node.name}`"
-                class="grid size-5 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                class="-mx-[3px] grid size-5 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                 @click.stop="emit('toggle', node.id)"
             >
                 <PhCaretRight v-if="collapsed.has(node.id)" class="size-3.5" />
                 <PhCaretDown v-else class="size-3.5" />
             </button>
-            <span v-else class="size-5 shrink-0" aria-hidden="true"></span>
+            <span v-else class="size-3.5 shrink-0" aria-hidden="true"></span>
 
             <!-- The unit's saved guidon (#446); nothing for a unit with none. -->
             <Guidon :design="node.guidon" :height="12" />

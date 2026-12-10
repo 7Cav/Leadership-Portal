@@ -16,10 +16,10 @@ const emit = defineEmits(['edit']);
 
 <template>
     <div :data-testid="`line-${testid}`" :class="open && $slots.editor ? 'bg-muted/40' : ''">
-        <dl class="grid grid-cols-[120px_minmax(0,1fr)_auto] items-start gap-4 px-6 py-2.5 sm:grid-cols-[150px_minmax(0,1fr)_auto]">
-            <dt class="pt-0.5 text-muted-foreground">{{ label }}</dt>
-            <dd class="min-w-0 pt-0.5"><slot /></dd>
-            <dd class="-my-1">
+        <dl class="grid min-h-[53px] grid-cols-[120px_minmax(0,1fr)_auto] items-center gap-4 px-6 py-2.5 sm:grid-cols-[150px_minmax(0,1fr)_auto]">
+            <dt class="text-muted-foreground">{{ label }}</dt>
+            <dd class="min-w-0"><slot /></dd>
+            <dd>
                 <button
                     v-if="editable"
                     type="button"

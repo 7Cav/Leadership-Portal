@@ -1,9 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import RankInsignia from '@/components/RankInsignia.vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { PhArrowRight, PhCloudArrowDown, PhLockSimple, PhMagnifyingGlass, PhPlus, PhTray } from '@phosphor-icons/vue';
-import { Badge } from '@/components/ui/badge';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { PhArrowRight, PhCloudArrowDown, PhMagnifyingGlass, PhPlus, PhTray } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { toast } from 'vue-sonner';
 import { Input } from '@/components/ui/input';
@@ -20,7 +19,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import OrgTreeNode from './OrgTreeNode.vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import AccountabilityPanel from '@/components/roster/AccountabilityPanel.vue';
-import OrgStructureTabs from '@/components/settings/OrgStructureTabs.vue';
 import AccountabilityUnderBattalion from '@/components/roster/AccountabilityUnderBattalion.vue';
 import AddStaffGroup from '@/components/org/AddStaffGroup.vue';
 import OrgInbox from '@/components/org/OrgInbox.vue';
@@ -130,12 +128,42 @@ const trees = computed(() => {
 
     return { line, staff };
 });
-const lineCount = computed(() => shownUnits.value.filter(isLine).length);
-const staffCount = computed(() => shownUnits.value.length - lineCount.value);
 
 // Which node ids are collapsed — a plain reactive Set so a caret toggle updates just that
 // branch's `v-if` without re-deriving the whole tree.
 const collapsed = reactive(new Set());
+
+// The chain of command opens on the viewer's own part of it (Story 10.20): the path down to their unit and everything
+// under it, every other line unit with units under it folded. Their unit is the top of their scope; for a scope at
+// battalion or regiment, the first company under it. The regimental staff starts open.
+(function foldAwayFromViewer() {
+    const line = props.units.filter(isLine);
+    const byId = new Map(line.map((unit) => [unit.id, unit]));
+    const children = new Map();
+    for (const unit of line) {
+        if (byId.has(unit.parent_id)) children.set(unit.parent_id, [...(children.get(unit.parent_id) ?? []), unit]);
+    }
+    const tops = (usePage()?.props?.scopeTop ?? []).map((top) => byId.get(top.id)).filter(Boolean);
+    let focus = tops[0] ?? line.find((unit) => !byId.has(unit.parent_id));
+    while (focus && ['regiment', 'battalion'].includes(focus.type)) {
+        const next = (children.get(focus.id) ?? []).find((unit) => !unit.empty && !unit.inactive);
+        if (!next) break;
+        focus = next;
+    }
+    if (!focus) return;
+    const open = new Set();
+    for (let at = focus; at; at = byId.get(at.parent_id)) open.add(at.id);
+    const under = [focus];
+    while (under.length) {
+        for (const child of children.get(under.pop().id) ?? []) {
+            open.add(child.id);
+            under.push(child);
+        }
+    }
+    for (const id of children.keys()) {
+        if (!open.has(id)) collapsed.add(id);
+    }
+})();
 
 function toggleCollapsed(id) {
     if (collapsed.has(id)) {
@@ -628,6 +656,8 @@ const editLegalParents = computed(() => {
 // Move dialog shows the designation before and after and, when a unit there already holds it, how to settle that. The
 // server works all of it out again and refuses what is taken by then.
 const moveOpen = ref(false);
+// Which "Its N sections" lists under a What changes line are unfolded, by unit id.
+const belowOpen = reactive({});
 const moveParent = computed(() => props.units.find((unit) => unit.id === editForm.parent_id) ?? null);
 const movePlan = computed(() =>
     selectedUnit.value && moveParent.value && editForm.parent_id !== selectedUnit.value.parent_id
@@ -744,6 +774,13 @@ const hiddenLine = computed(() => {
 
 const regiment = computed(() => props.units.find((unit) => unit.type === 'regiment' && unit.parent_id === null) ?? null);
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+// "2nd Platoon, Alpha Company": a unit named with the one above it, as the Move dialog lists where a unit can go.
+const withParent = (unit) => {
+    const above = unit.parent_id ? unitsById.value.get(unit.parent_id) : null;
+    return above && above.type !== 'regiment' ? `${unit.name}, ${above.name}` : unit.name;
+};
+// "1st Battalion" for "1-7": a game's `from` is the callsign of the unit that sets it.
+const unitNameByCallsign = (callsign) => props.units.find((unit) => unit.callsign === callsign)?.name ?? callsign;
 const parentOf = (unit) => (unit?.parent_id ? (unitsById.value.get(unit.parent_id) ?? null) : null);
 
 // Exposed so a test can assert the ＋ tool actually pre-filled this form, without depending on
@@ -930,16 +967,17 @@ function confirmDelete() {
     <Head title="Settings · Org structure · 7Cav Leadership Portal" />
 
     <PageHeader title="Org structure">
-        <template v-if="isAdmin" #title-suffix>
-            <Badge variant="neutral" class="ml-3 gap-1 align-middle" data-testid="admin-badge"><PhLockSimple aria-hidden="true" />Admin</Badge>
-        </template>
         <template #meta>
-            <template v-if="!units.length">Nothing imported yet</template>
+            <template v-if="!units.length">Nothing imported yet.</template>
             <template v-else>
                 {{ plural(regiment?.trooper_count ?? 0, 'trooper') }} in {{ plural(shownUnits.length, 'unit') }} shown<template v-if="units.length > shownUnits.length">
                     · {{ units.length - shownUnits.length }} hidden</template
                 >
             </template>
+            <!-- Placement changes (Admin only) has its own page; the overview links to it rather than carry tabs. -->
+            <template v-if="isAdmin && units.length">
+                · <Link href="/settings/placement-changes" class="underline underline-offset-2 hover:text-foreground" data-testid="placement-changes-link">Placement changes</Link></template
+            >
         </template>
         <!--
           Admin-only (Story 2.9). Hidden for everyone else; the server refuses a non-Admin import regardless (AD-6). This
@@ -975,15 +1013,12 @@ function confirmDelete() {
                 <Link href="/settings/roster-sync" class="underline underline-offset-2" data-testid="import-details-link">Roster sync</Link> keeps the import runs.
             </Notice>
         </template>
-        <template v-if="isAdmin" #tabs>
-            <OrgStructureTabs current="units" />
-        </template>
     </PageHeader>
 
     <div class="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
         <!-- The explorer: find a unit, the inbox, the two trees, and what the toggles hide. -->
         <nav class="min-w-0 overflow-clip rounded-md border border-border bg-card" aria-label="Units" data-testid="org-explorer">
-            <div v-if="units.length" class="relative border-b border-border p-2" data-testid="unit-search">
+            <div class="relative border-b border-border p-2" data-testid="unit-search">
                 <label for="unit-search" class="sr-only">Find a unit by name or callsign</label>
                 <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-4.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
@@ -1056,9 +1091,9 @@ function confirmDelete() {
 
             <div v-if="units.length" data-testid="line-card">
                 <p class="bg-muted/60 px-3 py-1 text-[12px] font-semibold text-muted-foreground">
-                    Chain of command <span class="font-normal">{{ lineCount }}</span>
+                    Chain of command
                 </p>
-                <ul v-if="trees.line.length" role="tree" aria-label="Chain of command" class="p-1">
+                <ul v-if="trees.line.length" role="tree" aria-label="Chain of command" class="py-1">
                     <OrgTreeNode
                         v-for="node in trees.line"
                         :key="node.id"
@@ -1079,9 +1114,9 @@ function confirmDelete() {
             <!-- The regimental staff: portfolios, their departments and the holding groups, apart from the line. -->
             <div v-if="trees.staff.length" data-testid="staff-card">
                 <p class="bg-muted/60 px-3 py-1 text-[12px] font-semibold text-muted-foreground">
-                    Regimental staff <span class="font-normal">{{ staffCount }}</span>
+                    Regimental staff
                 </p>
-                <ul role="tree" aria-label="Regimental staff" class="p-1">
+                <ul role="tree" aria-label="Regimental staff" class="py-1">
                     <OrgTreeNode
                         v-for="node in trees.staff"
                         :key="node.id"
@@ -1163,18 +1198,25 @@ function confirmDelete() {
                 <div class="min-w-0">
                     <h2 id="org-unit-heading" class="text-[18px] font-semibold">
                         {{ selectedUnit.name }}
-                        <span v-if="selectedUnit.callsign" class="ml-1 font-mono text-[12px] font-normal text-muted-foreground">{{ selectedUnit.callsign }}</span>
+                        <span v-if="selectedUnit.callsign" class="font-mono text-[12px] font-normal text-muted-foreground" data-testid="detail-callsign">{{ selectedUnit.callsign }}</span>
                     </h2>
                     <p class="text-[13px] text-muted-foreground">
-                        <span class="capitalize">{{ selectedUnit.type }}</span> · {{ plural(selectedUnit.trooper_count ?? 0, 'trooper') }}<template v-if="selectedUnit.label">
+                        {{ plural(selectedUnit.trooper_count ?? 0, 'trooper') }}<template v-if="selectedUnit.label">
                             · <span data-testid="detail-label">“{{ selectedUnit.label }}”</span></template
                         >
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <Button v-if="canAdd" size="sm" variant="secondary" data-testid="add-unit-open" @click="addOpen = true">
-                        <PhPlus aria-hidden="true" />{{ addTarget.parent?.id === selectedUnit.id ? `Add a ${addTarget.type} under it` : addButtonLabel }}
-                    </Button>
+                    <!-- Add a unit one echelon below this one; a section has nothing under it, so it has no Add. -->
+                    <Button
+                        v-if="canAdd && addTarget.parent?.id === selectedUnit.id"
+                        size="sm"
+                        variant="secondary"
+                        :title="`Add a ${addTarget.type} under ${selectedUnit.name}`"
+                        data-testid="add-unit-open"
+                        @click="addOpen = true"
+                        >Add under it</Button
+                    >
                     <Button v-if="undoMinutesLeft(selectedUnit) !== null" size="sm" variant="secondary" data-testid="undo-add" :disabled="undoProcessing" @click="undoAdd(selectedUnit)">
                         Undo add, {{ undoMinutesLeft(selectedUnit) }} min left
                     </Button>
@@ -1213,9 +1255,7 @@ function confirmDelete() {
                 </UnitLine>
 
                 <UnitLine v-model:open="lineOpen.name" label="Name" testid="name" :editable="isAdmin">
-                    <span data-testid="detail-name">{{ selectedUnit.name }}</span>
-                    <span class="ml-2 font-mono text-[12px] text-muted-foreground" data-testid="detail-callsign">{{ selectedUnit.callsign ?? 'No callsign' }}</span>
-                    <span v-if="selectedUnit.label" class="text-muted-foreground"> · nickname {{ selectedUnit.label }}</span>
+                    <span data-testid="detail-name">{{ selectedUnit.name }}</span><template v-if="selectedUnit.label"> · nickname {{ selectedUnit.label }}</template>
                     <template #editor>
                         <!--
                           Echelon isn't editable: see `UpdateUnit`'s docblock for why re-parenting is kept separate from a
@@ -1398,7 +1438,7 @@ function confirmDelete() {
                 <UnitLine v-model:open="lineOpen.game" label="Game" testid="game" :editable="!!selectedUnit.can_set_game">
                     <span v-if="selectedUnit.game" data-testid="detail-game"
                         >{{ selectedUnit.game.name }}<template v-if="selectedUnit.game.retired"> (retired)</template
-                        ><template v-if="selectedUnit.game.from">, from {{ selectedUnit.game.from }}</template></span
+                        ><template v-if="selectedUnit.game.from">, from {{ unitNameByCallsign(selectedUnit.game.from) }}</template></span
                     >
                     <span v-else class="text-muted-foreground">None</span>
                     <template #editor>
@@ -1460,6 +1500,16 @@ function confirmDelete() {
                 </ul>
             </section>
 
+            <!-- A battalion's accountability: Admins and Regimental HQ staff set it here; its roster shows it. -->
+            <div v-if="battalionAccountability[selectedUnit.id]" class="border-t border-border px-6 py-4">
+                <AccountabilityPanel nested columns :accountability="battalionAccountability[selectedUnit.id]" :unit-id="selectedUnit.id" />
+                <AccountabilityUnderBattalion
+                    v-if="battalionAccountability[selectedUnit.id]?.units"
+                    :units="battalionAccountability[selectedUnit.id].units"
+                    :choices="battalionAccountability[selectedUnit.id].choices"
+                />
+            </div>
+
             <div v-if="billets" class="border-t border-border px-6 py-4">
                 <UnitBillets
                     :unit-id="selectedUnit.id"
@@ -1467,16 +1517,6 @@ function confirmDelete() {
                     :conflicts="billets.conflictsByUnit[selectedUnit.id] ?? []"
                     :catalog="billets.catalog"
                     :unit-options="unitOptions"
-                />
-            </div>
-
-            <!-- A battalion's accountability: Admins and Regimental HQ staff set it here; its roster shows it. -->
-            <div v-if="battalionAccountability[selectedUnit.id]" class="border-t border-border px-6 py-4">
-                <AccountabilityPanel nested :accountability="battalionAccountability[selectedUnit.id]" :unit-id="selectedUnit.id" />
-                <AccountabilityUnderBattalion
-                    v-if="battalionAccountability[selectedUnit.id]?.units"
-                    :units="battalionAccountability[selectedUnit.id].units"
-                    :choices="battalionAccountability[selectedUnit.id].choices"
                 />
             </div>
 
@@ -1503,16 +1543,16 @@ function confirmDelete() {
     <Dialog v-if="isAdmin && selectedUnit" :open="moveOpen" @update:open="(open) => !open && closeMove()">
         <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-[560px]" data-testid="move-dialog">
             <DialogHeader>
-                <DialogTitle>Move {{ selectedUnit.name }}<span v-if="selectedUnit.callsign" class="ml-1.5 font-mono text-[13px] font-normal text-muted-foreground">{{ selectedUnit.callsign }}</span></DialogTitle>
-                <DialogDescription>From {{ parentOf(selectedUnit)?.name ?? 'the top of the tree' }}</DialogDescription>
+                <DialogTitle>Move {{ selectedUnit.callsign ? `${selectedUnit.name} ${selectedUnit.callsign}` : selectedUnit.name }}</DialogTitle>
+                <DialogDescription>From {{ parentOf(selectedUnit) ? withParent(parentOf(selectedUnit)) : 'the top of the tree' }}</DialogDescription>
             </DialogHeader>
 
             <div class="grid gap-1.5">
-                <Label for="edit-parent">Move under</Label>
+                <Label for="edit-parent" class="text-[13px] font-semibold">Move under</Label>
                 <SearchSelect
                     id="edit-parent"
                     v-model="editForm.parent_id"
-                    :options="editLegalParents.map((unit) => ({ value: unit.id, label: unit.name }))"
+                    :options="editLegalParents.map((unit) => ({ value: unit.id, label: withParent(unit) }))"
                     placeholder="Choose a parent"
                     search-placeholder="Search units"
                     empty-text="No unit matches that search."
@@ -1526,14 +1566,14 @@ function confirmDelete() {
                     {{ selectedUnit.name }} moves from {{ movePlan?.oldParent?.name ?? 'its parent' }} to {{ moveParent?.name }}, so its callsign
                     changes<template v-if="movePlan?.below">, and so do those of the {{ movePlan.below === 1 ? 'unit' : `${movePlan.below} units` }} under it</template>.
                 </p>
-                <p v-if="moveRows[0]" class="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm" data-testid="move-callsign">
+                <p v-if="moveRows[0]" class="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2" data-testid="move-callsign">
                     <span class="font-mono">{{ moveRows[0].before.callsign }}</span><PhArrowRight class="size-4 text-muted-foreground" aria-hidden="true" /><span class="font-mono font-semibold">{{
                         moveRows[0].after.callsign ?? `pick a ${ordinalWord(moveRows[0].type)}`
                     }}</span>
                     <span class="ml-auto text-[12px] text-muted-foreground">{{ moveRows[0].after.name }}</span>
                 </p>
 
-                <div v-if="movePlan?.clash" class="space-y-3 text-sm" data-testid="move-clash">
+                <div v-if="movePlan?.clash" class="space-y-3 text-[13px]" data-testid="move-clash">
                 <fieldset class="space-y-2">
                     <legend class="mb-2 font-medium" data-testid="move-clash-message">
                         {{ moveParent?.name }} already has a {{ movePlan.clash.name }} ({{ movePlan.clash.callsign }}). Choose what happens:
@@ -1599,36 +1639,36 @@ function confirmDelete() {
                 </div>
             </div>
 
-            <section aria-labelledby="move-outcome-heading" aria-live="polite" class="space-y-2 text-sm" data-testid="move-outcome">
-                <h3 id="move-outcome-heading" class="font-medium">What changes</h3>
-                <p v-if="movePlan?.clash && !editForm.clash" class="text-xs text-muted-foreground" data-testid="move-outcome-pending">
+            <section aria-labelledby="move-outcome-heading" aria-live="polite" class="text-[13px]" data-testid="move-outcome">
+                <h3 id="move-outcome-heading" class="font-semibold">What changes</h3>
+                <p v-if="movePlan?.clash && !editForm.clash" class="mt-1 text-muted-foreground" data-testid="move-outcome-pending">
                     Choose an option above to see what happens to the {{ selectedUnit.type }} already there.
                 </p>
-                <ul class="space-y-2">
-                    <li v-for="row in moveRows" :key="row.id" class="rounded-md border p-2" :data-testid="`move-row-${row.id}`">
-                        <div class="grid grid-cols-[1fr_auto_1fr] items-start gap-x-2 gap-y-0.5">
-                            <span class="text-xs text-muted-foreground">Now</span>
-                            <span aria-hidden="true"></span>
-                            <span class="text-xs text-muted-foreground">After</span>
-                            <span data-testid="move-row-before">
-                                {{ row.before.name }}, {{ row.before.parent }}
-                                <span class="block font-mono text-xs">{{ row.before.callsign }}</span>
-                            </span>
-                            <span aria-hidden="true" class="pt-0.5 text-muted-foreground">→</span>
-                            <span data-testid="move-row-after">
-                                <span class="sr-only">becomes </span>{{ row.after.name }}, {{ row.after.parent }}
-                                <span class="block font-mono text-xs">{{ row.after.callsign ?? `pick a ${ordinalWord(row.type)}` }}</span>
-                            </span>
-                        </div>
-                        <details v-if="row.below.length" class="mt-1.5 text-xs" :data-testid="`move-row-below-${row.id}`">
-                            <summary class="cursor-pointer text-muted-foreground">{{ belowSummary(row) }}</summary>
-                            <ul class="mt-1 space-y-0.5">
+                <ul class="mt-1 list-disc space-y-1 pl-5">
+                    <li v-if="selectedUnit.trooper_count" data-testid="move-troopers">
+                        {{ plural(selectedUnit.trooper_count, 'trooper') }} {{ selectedUnit.trooper_count === 1 ? 'moves' : 'move' }} with it and show on {{ moveParent?.name }}’s roster from now on.
+                    </li>
+                    <li v-for="row in moveRows" :key="row.id" :data-testid="`move-row-${row.id}`">
+                        <span data-testid="move-row-before">{{ row.before.name }}, {{ row.before.parent }} <span class="font-mono">{{ row.before.callsign }}</span></span>
+                        <span class="text-muted-foreground"> becomes </span>
+                        <span data-testid="move-row-after">{{ row.after.name }}, {{ row.after.parent }} <span class="font-mono">{{ row.after.callsign ?? `pick a ${ordinalWord(row.type)}` }}</span></span>.
+                        <template v-if="row.below.length">
+                            <button
+                                type="button"
+                                class="ml-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                                :aria-expanded="!!belowOpen[row.id]"
+                                :data-testid="`move-row-below-toggle-${row.id}`"
+                                @click="belowOpen[row.id] = !belowOpen[row.id]"
+                            >
+                                {{ belowSummary(row) }}
+                            </button>
+                            <ul v-show="belowOpen[row.id]" class="mt-1 space-y-0.5 text-[12px]" :data-testid="`move-row-below-${row.id}`">
                                 <li v-for="item in row.below" :key="item.id">
                                     {{ item.name }} <span class="font-mono">{{ item.from }}</span> →
                                     <span class="font-mono">{{ item.to ?? '?' }}</span>
                                 </li>
                             </ul>
-                        </details>
+                        </template>
                     </li>
                 </ul>
             </section>

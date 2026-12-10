@@ -40,11 +40,11 @@ const emit = defineEmits(['select-unit']);
             />
 
             <!-- People still placed in an inactive unit: they count nowhere until an Admin moves them. -->
-            <section v-if="placedInactive.length" data-testid="inactive-placed-panel" class="px-6 py-4">
-                <h3 class="text-[14px] font-semibold">
+            <section v-if="placedInactive.length" data-testid="inactive-placed-panel" class="px-6 py-3.5">
+                <h3 class="font-medium">
                     {{ placedInactive.length }} {{ placedInactive.length === 1 ? 'person is' : 'people are' }} placed in an inactive unit
                 </h3>
-                <p class="mt-0.5 text-[13px] text-muted-foreground">They count nowhere and read as unplaced. Move each one, or reactivate the unit.</p>
+                <p class="text-[13px] text-muted-foreground">They count nowhere and read as unplaced. Move each one, or reactivate the unit.</p>
                 <ul class="mt-2 space-y-1 text-[13px]" aria-label="People placed in an inactive unit">
                     <li v-for="trooper in placedInactive" :key="trooper.id" data-testid="inactive-placed-trooper">
                         {{ trooper.displayName }}<span v-if="trooper.billet" class="text-muted-foreground">, {{ trooper.billet }}</span>
@@ -55,7 +55,7 @@ const emit = defineEmits(['select-unit']);
             </section>
 
             <!-- Troopers the sync could not place (Story 2.6): placed by hand on the roster's Unplaced view (Story 10.7). -->
-            <section v-if="unplacedCount !== null" data-testid="unplaced-panel" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4">
+            <section v-if="unplacedCount !== null" data-testid="unplaced-panel" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3.5">
                 <div>
                     <p class="font-medium" data-testid="unplaced-count">
                         <template v-if="unplacedCount">{{ unplacedCount }} {{ unplacedCount === 1 ? 'trooper' : 'troopers' }} the roster sync could not place</template>
@@ -64,7 +64,7 @@ const emit = defineEmits(['select-unit']);
                     <p v-if="noUnits && unplacedCount" data-testid="unplaced-hint" class="text-[13px] text-muted-foreground">
                         The chain of command is empty, so no trooper can be mapped yet. Import it from the Cav roster first.
                     </p>
-                    <p v-else-if="unplacedCount" class="text-[13px] text-muted-foreground">Their Cav position names no unit the portal knows.</p>
+                    <p v-else-if="unplacedCount" class="text-[13px] text-muted-foreground">Their Cav position names no section the portal knows.</p>
                 </div>
                 <Link v-if="unplacedCount" href="/roster?show=unplaced" class="flex items-center gap-1 text-[13px] underline underline-offset-2" data-testid="unplaced-link">
                     Place them on the roster<PhArrowRight class="size-3.5" aria-hidden="true" />

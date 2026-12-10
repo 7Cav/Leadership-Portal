@@ -41,7 +41,6 @@ describe('Settings/OrgStructure billets', () => {
     it('lists the selected unit\'s billets in its details', async () => {
         const wrapper = mountPage();
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
 
         expect(wrapper.find('[data-testid="unit-billet"]').text()).toContain('2-7 Commanding Officer');
         expect(mountPage({ isAdmin: false, billets: null }).find('[data-testid="unit-billets"]').exists()).toBe(false);

@@ -23,8 +23,8 @@ describe('Settings/PlacementChanges', () => {
         expect(rows).toHaveLength(3);
         expect(rows[1].text()).toContain('PFC Gentry.C');
         expect(rows[1].text()).toContain('1/2/C/ACD to 4/2/E/ACD');
-        expect(rows[1].get('[data-testid="change-note"]').text()).toBe('Moved back 14NOV26. Likely a wrong milpac edit');
-        expect(rows[0].get('[data-testid="change-note"]').text()).toBe('Undoes the move before. Likely a milpac correction');
+        expect(rows[1].get('[data-testid="change-note"]').text()).toBe('Undone 14NOV26 19\u200A00Z');
+        expect(rows[0].get('[data-testid="change-note"]').text()).toBe('Undid the move before');
         expect(rows[0].text()).toContain('Roster sync');
         expect(rows[2].text()).toContain('Placed in 1/1/A/1-7');
         expect(rows[2].text()).toContain('Admin');
@@ -69,11 +69,11 @@ describe('Settings/PlacementChanges', () => {
         expect(rows[0].text()).toMatch(/^19\u200A00Z/);
     });
 
-    it('keeps the Admin only label', () => {
-        expect(factory().get('[data-testid="admin-only"]').text()).toBe('Admin only');
+    it('carries no Admin only label, as its story draws none', () => {
+        expect(factory().find('[data-testid="admin-only"]').exists()).toBe(false);
     });
 
     it('says when nothing moved in the span', () => {
-        expect(factory([]).text()).toContain('No placement changes in the last 14 days');
+        expect(factory([]).text()).toContain('No moves in the last 14 days');
     });
 });

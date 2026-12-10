@@ -78,7 +78,7 @@ describe('Settings/OrgStructure unit game', () => {
         const wrapper = mountPage();
 
         await wrapper.find('[data-testid="unit-row-6"]').trigger('click');
-        expect(wrapper.find('[data-testid="detail-game"]').text()).toBe('Hell Let Loose: Vietnam, from 2-7');
+        expect(wrapper.find('[data-testid="detail-game"]').text()).toBe('Hell Let Loose: Vietnam, from 2nd Battalion');
 
         await wrapper.find('[data-testid="unit-row-1"]').trigger('click');
         expect(wrapper.find('[data-testid="detail-game"]').exists()).toBe(false);
@@ -234,7 +234,8 @@ describe('Settings/OrgStructure add unit dialog', () => {
         await wrapper.find('[data-testid="unit-row-6"]').trigger('click');
         expect(wrapper.find('[data-testid="add-unit-open"]').exists()).toBe(false);
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-        expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add a section under it');
+        expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add under it');
+        expect(wrapper.find('[data-testid="add-unit-open"]').attributes('title')).toMatch(/^Add a section under /);
     });
 
     it('gives a leader no tools on the tree rows and no delete, only Add on the unit they may add under', async () => {

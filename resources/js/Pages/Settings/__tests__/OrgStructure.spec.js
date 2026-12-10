@@ -61,7 +61,8 @@ describe('Settings/OrgStructure', () => {
         expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add a battalion under 7th Cavalry Regiment');
 
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-        expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add a company under it');
+        expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add under it');
+        expect(wrapper.find('[data-testid="add-unit-open"]').attributes('title')).toBe('Add a company under 2nd Battalion');
 
         await wrapper.find('[data-testid="add-unit-open"]').trigger('click');
         await flushPromises();
@@ -576,7 +577,7 @@ describe('Settings/OrgStructure', () => {
 
         expect(wrapper.text()).toContain('1 trooper in 2 units shown');
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-        expect(wrapper.get('[data-testid="detail-panel"] header').text()).toContain('battalion · 0 troopers');
+        expect(wrapper.get('[data-testid="detail-panel"] header').text()).toContain('0 troopers');
     });
 
     // Story 2.6: troopers the roster sync could not place. Since Story 10.20 they are placed on the roster's Unplaced
@@ -665,10 +666,10 @@ describe('Settings/OrgStructure', () => {
             expect(wrapper.find('label[for="unit-search"]').text()).toContain('Find a unit');
         });
 
-        it('is hidden when there are no units to search', () => {
+        it('stays at the top of the explorer before any unit is imported', () => {
             mountTree({ units: [] });
 
-            expect(wrapper.find('[data-testid="unit-search"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="unit-search"]').exists()).toBe(true);
         });
 
         it('lists matches by name or callsign with the units above them', async () => {

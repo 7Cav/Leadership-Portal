@@ -12,7 +12,7 @@ updated: 2026-12-10
 
 ## Read the page
 
-The units are on the left. Find one by name or callsign in **Find a unit**, or open it in the tree. **Chain of command** holds the regiment, its battalions (ACD and DEVCOM, Development Command, included) and everything under them. **Regimental staff** holds the portfolios, their departments and the holding groups. ACD and DEVCOM also show under Reserve & Development Command, 1-7 under the Chief of Staff, 3-7 and 2-7 under the two Deputy Chiefs of Staff, and DEVCOM Staff under DEVCOM, as reference rows. Choose one to open the unit where it really sits.
+The units are on the left. Find one by name or callsign in **Find a unit**, or open it in the tree. The tree opens on your own part of the chain of command: the units down to yours and everything under it are open, every other branch folded behind its arrow. **Chain of command** holds the regiment, its battalions (ACD and DEVCOM, Development Command, included) and everything under them. **Regimental staff** holds the portfolios, their departments and the holding groups. ACD and DEVCOM also show under Reserve & Development Command, 1-7 under the Chief of Staff, 3-7 and 2-7 under the two Deputy Chiefs of Staff, and DEVCOM Staff under DEVCOM, as reference rows. Choose one to open the unit where it really sits.
 
 The unit you choose opens on the right: its actions at the top (**Add a ... under it**, **Deactivate**, **Delete**), then one line each for **Under**, **Name**, **Lead**, **Oversight** and **Game**. The pencil on a line opens its form in place.
 
@@ -33,13 +33,13 @@ The import also builds the whole regimental staff tree: every portfolio and depa
 
 ## Billets
 
-Every billet places its holder in one unit. Select a unit and open **Billets** under its lines to see each billet that lands there, how many troopers hold it now, and why:
+Every billet places its holder in one unit. Select a unit: **Billets** under its lines shows each billet that lands there, how many troopers hold it now, and why:
 
 - **Rule**, with the rule in words, such as "line billet in A/1-7" or "staff billet of S6": the import placed it from the Cav roster.
 - **Placed by an Admin**: someone placed it by hand. It stays there even if the Cav would put it elsewhere: the import keeps it and the roster sync places the holder there.
 - **Commands this unit**: a leader's billet with no placement of its own. Its holder lands in the unit they command.
 
-1. To add a billet to the unit, choose **Add billet**, pick it from the billets the Cav lists, give a reason and choose **Add billet**.
+1. To add a billet to the unit, choose **Place a billet here**, pick it from the billets the Cav lists, give a reason and choose **Add billet**.
 2. To move a billet to another unit, choose **Move** on it, pick the unit, give a reason and choose **Move billet**.
 3. To take back a placement made by hand, choose **Remove** on it and give a reason. The billet goes back to where the rules put it, or to no unit if no rule places it. A rule's placement has no **Remove**: it follows the Cav.
 
@@ -51,13 +51,13 @@ The holders move on the next roster sync.
 
 ### Needs a look
 
-**Needs a look**, above the tree, lists what waits, with its count; the sidebar shows the billets' count beside **Org structure**. It opens on its own while no unit is selected. It lists the billets below, the people still placed in an inactive unit, and how many troopers the roster sync could not place, with **Place them on the roster**, which opens the roster's **Unplaced** view:
+**Needs a look**, above the tree, lists what waits, with its count; the sidebar shows the billets' count beside **Org structure**. It opens on its own while no unit is selected. It lists the billets below, one row each with a tag (**Renamed**, **Two units**, **Same name** or **Unplaced**) and its buttons on the right, then the people still placed in an inactive unit, and how many troopers the roster sync could not place, with **Place them on the roster**, which opens the roster's **Unplaced** view:
 
-- **Renamed in the Cav**: the Cav renamed a placed billet, shown as old name → new name with its unit. It stays in its unit. Choose **Confirm name** once the unit still fits the new name, or move the billet.
+- **Renamed**: the Cav renamed a placed billet, shown as "old name is now new name" with its unit. It stays in its unit. Choose **Still fits** once the unit still fits the new name, or **Move it** to open the unit and move the billet.
 - **In two units**: two different cases, each in its own row.
-  - **Same billet name in two units**: two Cav billets share one name, such as the two "Regimental Deputy Chief of Staff" billets, one in DCOS1 and one in DCOS2. Nobody is placed wrong, since each holder lands by their own billet, but rosters and reports show only the name. Choose **Fine as it is** and say why, or open a unit with **Open DCOS1** and move its billet. To rename one, change it in the Cav.
-  - **Billet placed in two units**: one billet an Admin placed in one unit while its automatic placement (the import's rules, or the unit it commands) puts it in another. Each unit is marked **placed by Admin** or **automatic**. Its holder can only be in one, the Admin's unit. Choose **Keep in** the Admin's unit to leave it there, or **Keep in** the automatic unit to remove the Admin's placement, so the holder moves there on the next roster sync. The reason starts as "Kept in" the unit; change it if you like.
-- **New billets**: billets nothing places yet, held or vacant, such as a start-up game's. Choose **Assign** to pick a unit, or **Leave unplaced** with a reason. A billet left unplaced comes back when the Cav renames it or lists it in another group.
+  - **Same billet name in two units**: two Cav billets share one name, such as the two "Regimental Deputy Chief of Staff" billets, one in DCOS1 and one in DCOS2. Nobody is placed wrong, since each holder lands by their own billet, but rosters and reports show only the name (hover the line to read this). Choose **Fine as it is** and say why, or open a unit with **Open DCOS1** and move its billet. To rename one, change it in the Cav.
+  - **Two units**, such as "Recruiting NCO is in two units": one billet an Admin placed in one unit while its automatic placement (the import's rules, or the unit it commands) puts it in another. The line says which is which, such as "An Admin placed it in S1; the rule places it in A/1-7." Its holder can only be in one, the Admin's unit. Choose **Keep in** the Admin's unit to leave it there, or **Keep in** the automatic unit to remove the Admin's placement, so the holder moves there on the next roster sync. The reason starts as "Kept in" the unit; change it if you like.
+- **Unplaced**, such as "Battalion Signal NCO, new": billets nothing places yet, held or vacant, such as a start-up game's. Choose **Place it** to pick a unit, or **Leave unplaced** with a reason. A billet left unplaced comes back when the Cav renames it or lists it in another group.
 
 A billet marked fine, or kept in the Admin's unit, leaves **Needs a look** and the sidebar count. Each unit's **Billets** list shows a quiet line such as "Regimental Deputy Chief of Staff: also in DCOS2 · marked fine", with **Flag again** to bring it back. It stays marked fine only while its billets sit where they were: if one is added to another unit, moved, or taken out of one, or another billet takes the same name, it shows again.
 
@@ -67,7 +67,7 @@ Billets in Cav groups for troopers who no longer serve, such as Retired or Disch
 
 ## Add, rename or move a unit
 
-1. To add a unit, select the unit it goes under and choose the button at the top of it, such as "Add a platoon under it". A separate **Add a unit** window opens with the **Echelon** and, under it, the **Parent**. On a section, which takes no units under it, the button adds a battalion under the regiment.
+1. To add a unit, select the unit it goes under and choose the button at the top of it, **Add under it** (hover it to see what it adds, such as "Add a platoon under 1st Platoon"). A separate **Add a unit** window opens with the **Echelon** and, under it, the **Parent**. A section takes no units under it, so it has no **Add under it**.
 2. Pick which one it is from the list, such as "2nd Section" or "Bravo Company". The list only offers the ones the parent does not have yet, so a platoon with a 1st and 3rd Section still offers the 2nd. The name and callsign follow from your pick and the parent's callsign, the same way the import names units (2nd Section under 1/A/3-7 is 2/1/A/3-7), and cannot be typed in. Choose **Add unit**. The new unit is selected in the tree. It has nobody in it yet, so **Show empty units** is ticked for you.
 > [!good-to-know] Who can add: for now only Admins add and move units. Everyone else does not see the button. Added the wrong unit? Delete it while it is still empty.
 

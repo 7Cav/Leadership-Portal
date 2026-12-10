@@ -18,6 +18,9 @@ const props = defineProps({
     unitId: { type: Number, required: true },
     // Inside a unit's group on its parent's Admin tab: no frame of its own.
     nested: { type: Boolean, default: false },
+    // Org structure's look (Story 10.20): a plain heading with where the options come from under it, and the options in
+    // two columns.
+    columns: { type: Boolean, default: false },
 });
 
 const current = ref(props.accountability);
@@ -73,11 +76,14 @@ function save() {
 
 <template>
     <section :class="nested ? '' : 'rounded-lg border border-border p-4'" data-testid="accountability">
-        <h2 class="flex items-center gap-2 text-sm font-semibold">
-            <PhListChecks class="size-4" aria-hidden="true" />{{ title }}
+        <h2 class="flex items-center gap-2 font-semibold" :class="columns ? 'text-[14px]' : 'text-sm'">
+            <PhListChecks v-if="!columns" class="size-4" aria-hidden="true" />{{ title }}
         </h2>
+        <p v-if="columns" class="text-[13px] text-muted-foreground" data-testid="accountability-source">
+            {{ current.source === 'own' ? `Set for this ${current.type ?? 'unit'}` : 'The default' }}
+        </p>
 
-        <form v-if="current.canEdit" class="mt-3 grid gap-2" @submit.prevent="save">
+        <form v-if="current.canEdit" :class="columns ? 'mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2' : 'mt-3 grid gap-2'" @submit.prevent="save">
             <div v-for="choice in current.choices" :key="choice.key" class="flex items-center gap-2">
                 <Checkbox
                     :id="`accountability-${unitId}-${choice.key}`"
@@ -87,7 +93,7 @@ function save() {
                 />
                 <Label :for="`accountability-${unitId}-${choice.key}`" class="font-normal">{{ choice.label }}</Label>
             </div>
-            <div class="mt-1 flex flex-wrap gap-2">
+            <div class="mt-1 flex flex-wrap gap-2" :class="columns && 'sm:col-span-2'">
                 <Button variant="primary" type="submit" size="sm" :disabled="saving">Save</Button>
                 <Button
                     v-if="current.source === 'own'"

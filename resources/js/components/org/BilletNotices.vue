@@ -1,12 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { PhWarning } from '@phosphor-icons/vue';
 import { toast } from 'vue-sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import ReasonDialog from '@/components/ReasonDialog.vue';
 import BilletAssignForm from './BilletAssignForm.vue';
-import { conflictHeading, holdersLabel, joinAnd, placementBadge, placementUnits, postBillet, sameNameSentence } from '@/lib/billets';
+import { conflictHeading, holdersLabel, placementUnits, postBillet, sameNameSentence } from '@/lib/billets';
 
 // The billets waiting for an Admin in Org structure's Needs a look inbox (2026-11-13, Story 10.20), the ones the sidebar counts: placed
 // billets the Cav renamed (confirm the unit still fits), billets in two units at once, and new billets nothing places
@@ -44,6 +43,16 @@ function keepOptions(conflict) {
     const admin = units.find((at) => at.source === 'admin');
     const fallback = units.find((at) => at.source === 'rule') ?? units.find((at) => at.source === 'command');
     return [admin, fallback].filter(Boolean);
+}
+
+// "An Admin placed it in S1; the rule places it in A/1-7. Its holder is in S1 now."
+function placedSentence(conflict) {
+    const units = placementUnits(conflict);
+    const parts = units.map((at) =>
+        at.source === 'admin' ? `an Admin placed it in ${at.label}` : at.source === 'rule' ? `the rule places it in ${at.label}` : `it commands ${at.label}`,
+    );
+    const said = parts.join('; ');
+    return `${said.charAt(0).toUpperCase()}${said.slice(1)}. Its holder is in ${units[0].label} now.`;
 }
 
 const dialog = computed(() => {
@@ -138,98 +147,107 @@ function assigned() {
 </script>
 
 <template>
-    <div v-if="total" data-testid="billet-notices" class="px-6 py-4">
-        <h3 class="flex items-center gap-2 text-[14px] font-semibold">
-            <PhWarning class="size-4 text-warning" aria-hidden="true" />
-            {{ total }} {{ total === 1 ? 'billet needs' : 'billets need' }} an Admin
-        </h3>
+    <div v-if="total" data-testid="billet-notices">
+        <!-- One row each, as the inbox lists them: what happened and a chip on the left, its buttons on the right. -->
+        <ul class="divide-y divide-border">
+            <li
+                v-for="billet in renamed"
+                :key="`renamed-${billet.positionId}`"
+                data-testid="billet-renamed"
+                class="grid items-start gap-x-4 gap-y-2 px-6 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]"
+            >
+                <div>
+                    <p class="flex flex-wrap items-center gap-x-2 font-medium">{{ billet.renamedFrom }} is now {{ billet.title }}<Badge variant="warn">Renamed</Badge></p>
+                    <p class="text-[13px] text-muted-foreground">
+                        The Cav renamed a billet placed in
+                        <button type="button" class="underline-offset-2 hover:underline" @click="emit('select-unit', billet.unitId)">{{ billet.unitLabel }}</button>. Check the unit still
+                        fits.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button type="button" variant="secondary" size="sm" :disabled="confirming === billet.positionId" data-testid="billet-renamed-confirm" @click="confirmName(billet)">
+                        Still fits
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" data-testid="billet-renamed-move" @click="emit('select-unit', billet.unitId)">Move it</Button>
+                </div>
+            </li>
 
-        <section v-if="renamed.length" class="mt-3" aria-labelledby="billets-renamed-heading" data-testid="billets-renamed">
-            <h4 id="billets-renamed-heading" class="text-[13px] font-semibold">Renamed in the Cav</h4>
-            <p class="text-xs text-muted-foreground">They stay in their unit. Confirm the unit still fits the new name, or move the billet.</p>
-            <ul class="mt-1.5 space-y-1.5 text-[13px]">
-                <li v-for="billet in renamed" :key="billet.positionId" data-testid="billet-renamed" class="rounded-md border border-border bg-background px-3 py-2">
-                    <div class="flex flex-wrap items-baseline gap-x-2">
-                        <span>{{ billet.renamedFrom }} → <span class="font-medium">{{ billet.title }}</span></span>
-                        <button type="button" class="text-xs text-muted-foreground underline-offset-2 hover:underline" @click="emit('select-unit', billet.unitId)">in {{ billet.unitLabel }}</button>
+            <li
+                v-for="conflict in conflicts"
+                :key="conflict.key ?? conflict.positionId"
+                data-testid="billet-conflict"
+                class="grid items-start gap-x-4 gap-y-2 px-6 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]"
+            >
+                <template v-if="conflict.kind === 'title'">
+                    <div>
+                        <p class="flex flex-wrap items-center gap-x-2 font-medium" data-testid="billet-conflict-heading">
+                            {{ conflictHeading(conflict) }}<Badge variant="warn">Same name</Badge>
+                        </p>
+                        <p
+                            class="text-[13px] text-muted-foreground"
+                            title="Nobody is placed wrong, but rosters and reports show only the name, so people may mix them up. To tell them apart, rename one in the Cav or move it."
+                            data-testid="billet-conflict-text"
+                        >
+                            {{ sameNameSentence(conflict) }}
+                        </p>
                     </div>
-                    <div class="mt-2 flex flex-wrap gap-2">
-                        <Button type="button" variant="secondary" size="sm" :disabled="confirming === billet.positionId" data-testid="billet-renamed-confirm" @click="confirmName(billet)">
-                            Confirm name
+                    <div class="flex flex-wrap gap-2 sm:justify-end">
+                        <Button type="button" variant="secondary" size="sm" data-testid="billet-conflict-fine" @click="resolving = { conflict, keep: null }">Fine as it is</Button>
+                        <Button
+                            v-for="at in placementUnits(conflict)"
+                            :key="at.unitId"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            data-testid="billet-conflict-open"
+                            @click="emit('select-unit', at.unitId)"
+                        >
+                            Open {{ at.label }}
                         </Button>
                     </div>
-                </li>
-            </ul>
-        </section>
+                </template>
 
-        <section v-if="conflicts.length" class="mt-3" aria-labelledby="billets-conflicts-heading" data-testid="billets-conflicts">
-            <h4 id="billets-conflicts-heading" class="text-[13px] font-semibold">In two units</h4>
-            <ul class="mt-1.5 space-y-1.5 text-[13px]">
-                <li v-for="conflict in conflicts" :key="conflict.key ?? conflict.positionId" data-testid="billet-conflict" class="rounded-md border border-border bg-background px-3 py-2">
-                    <p class="font-medium" data-testid="billet-conflict-heading">{{ conflictHeading(conflict) }}</p>
-
-                    <template v-if="conflict.kind === 'title'">
-                        <p class="mt-0.5" data-testid="billet-conflict-text">{{ sameNameSentence(conflict) }}</p>
-                        <p class="mt-0.5 text-xs text-muted-foreground">
-                            Nobody is placed wrong, but rosters and reports show only the name, so people may mix them up. To tell them apart, rename one in the Cav or move it.
+                <template v-else>
+                    <div>
+                        <p class="flex flex-wrap items-center gap-x-2 font-medium" data-testid="billet-conflict-heading">
+                            {{ conflict.title }} is in {{ placementUnits(conflict).length === 2 ? 'two' : 'several' }} units<Badge variant="warn">{{
+                                placementUnits(conflict).length === 2 ? 'Two units' : 'Several units'
+                            }}</Badge>
                         </p>
-                        <div class="mt-2 flex flex-wrap gap-2">
-                            <Button type="button" variant="secondary" size="sm" data-testid="billet-conflict-fine" @click="resolving = { conflict, keep: null }">Fine as it is</Button>
-                            <Button
-                                v-for="at in placementUnits(conflict)"
-                                :key="at.unitId"
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                data-testid="billet-conflict-open"
-                                @click="emit('select-unit', at.unitId)"
-                            >
-                                Open {{ at.label }}
-                            </Button>
-                        </div>
-                    </template>
-
-                    <template v-else>
-                        <p class="mt-0.5" data-testid="billet-conflict-text">
-                            {{ conflict.title }} is set up in {{ placementUnits(conflict).length === 2 ? 'both ' : '' }}<template v-for="(at, index) in placementUnits(conflict)" :key="at.unitId"
-                                ><template v-if="index > 0">{{ index === placementUnits(conflict).length - 1 ? ' and ' : ', ' }}</template>{{ at.label }}
-                                <Badge variant="neutral" class="align-middle">{{ placementBadge(at) }}</Badge></template
-                            >. Its holder can only be placed in one, and is in {{ placementUnits(conflict)[0].label }} now.
-                        </p>
-                        <div class="mt-2 flex flex-wrap gap-2">
-                            <Button
-                                v-for="at in keepOptions(conflict)"
-                                :key="at.unitId"
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                data-testid="billet-conflict-keep"
-                                @click="resolving = { conflict, keep: at }"
-                            >
-                                Keep in {{ at.label }}
-                            </Button>
-                        </div>
-                    </template>
-                </li>
-            </ul>
-        </section>
-
-        <section v-if="newBillets.length" class="mt-3" aria-labelledby="billets-new-heading" data-testid="billets-new">
-            <h4 id="billets-new-heading" class="text-[13px] font-semibold">New billets</h4>
-            <p class="text-xs text-muted-foreground">Nothing places these yet, so their holders are in no unit. Assign a unit, or leave the billet unplaced.</p>
-            <ul class="mt-1.5 max-h-72 space-y-1.5 overflow-y-auto text-[13px]">
-                <li v-for="billet in newBillets" :key="billet.positionId" data-testid="billet-new" class="rounded-md border border-border bg-background px-3 py-2">
-                    <div class="flex flex-wrap items-baseline gap-x-2">
-                        <span class="font-medium">{{ billet.title }}</span>
-                        <span v-if="billet.group" class="text-xs text-muted-foreground">{{ billet.group }}</span>
-                        <span class="text-xs text-muted-foreground">{{ holdersLabel(billet.holders) }}</span>
+                        <p class="text-[13px] text-muted-foreground" data-testid="billet-conflict-text">{{ placedSentence(conflict) }}</p>
                     </div>
-                    <div v-if="assigning !== billet.positionId" class="mt-2 flex flex-wrap gap-2">
-                        <Button type="button" variant="secondary" size="sm" data-testid="billet-new-assign" @click="assigning = billet.positionId">Assign</Button>
-                        <Button type="button" variant="secondary" size="sm" data-testid="billet-new-leave" @click="leaving = billet">Leave unplaced</Button>
+                    <div class="flex flex-wrap gap-2 sm:justify-end">
+                        <Button
+                            v-for="(at, index) in keepOptions(conflict)"
+                            :key="at.unitId"
+                            type="button"
+                            :variant="index === 0 ? 'secondary' : 'ghost'"
+                            size="sm"
+                            data-testid="billet-conflict-keep"
+                            @click="resolving = { conflict, keep: at }"
+                        >
+                            Keep in {{ at.label }}
+                        </Button>
                     </div>
+                </template>
+            </li>
+
+            <li
+                v-for="billet in newBillets"
+                :key="`new-${billet.positionId}`"
+                data-testid="billet-new"
+                class="grid items-start gap-x-4 gap-y-2 px-6 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]"
+            >
+                <div class="min-w-0">
+                    <p class="flex flex-wrap items-center gap-x-2 font-medium">{{ billet.title }}, new<Badge variant="info">Unplaced</Badge></p>
+                    <p class="text-[13px] text-muted-foreground">
+                        A new Cav billet nothing places<template v-if="billet.group">, listed under {{ billet.group }}</template>.
+                        <template v-if="billet.holders">{{ holdersLabel(billet.holders) }} {{ billet.holders === 1 ? 'counts' : 'count' }} nowhere until it is placed.</template>
+                        <template v-else>Nobody holds it yet: vacant.</template>
+                    </p>
                     <BilletAssignForm
-                        v-else
+                        v-if="assigning === billet.positionId"
+                        class="mt-2"
                         :position-id="billet.positionId"
                         :options="unitOptions"
                         pick-label="Unit"
@@ -237,9 +255,13 @@ function assigned() {
                         @done="assigned"
                         @cancel="assigning = null"
                     />
-                </li>
-            </ul>
-        </section>
+                </div>
+                <div v-if="assigning !== billet.positionId" class="flex flex-wrap gap-2">
+                    <Button type="button" variant="secondary" size="sm" data-testid="billet-new-assign" @click="assigning = billet.positionId">Place it</Button>
+                    <Button type="button" variant="ghost" size="sm" data-testid="billet-new-leave" @click="leaving = billet">Leave unplaced</Button>
+                </div>
+            </li>
+        </ul>
 
         <ReasonDialog
             :open="resolving !== null"
