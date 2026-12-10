@@ -95,11 +95,12 @@ const local = (url) => url.startsWith('/') && !url.startsWith('//');
 
 const pickedUser = computed(() => props.userOptions.find((user) => String(user.id) === String(props.filters.user_id))?.username ?? null);
 const emptyTitle = computed(() => {
-    const who = pickedUser.value ?? 'Nobody';
-    if (span.value === '1') return `${who} opened no pages today`;
-    if (span.value && span.value !== 'any') return `${who} opened no pages in the ${spanChip.value.toLowerCase()}`;
-    if (span.value === null) return `${who} opened no pages in these dates`;
-    return `${who} opened no pages`;
+    const who = pickedUser.value;
+    const did = who ? `${who} opened no pages` : 'No pages were opened';
+    if (span.value === '1') return `${did} today`;
+    if (span.value && span.value !== 'any') return `${did} in the ${spanChip.value.toLowerCase()}`;
+    if (span.value === null) return `${did} in these dates`;
+    return did;
 });
 </script>
 

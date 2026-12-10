@@ -97,7 +97,7 @@ describe('Settings/ActivityLog', () => {
 
         expect(empty.text()).toContain('Hale.S opened no pages in the last 7 days');
         expect(empty.text()).toContain('Visits older than 30 days are gone.');
-        expect(makeWrapper({ visits: { ...VISITS, data: [], total: 0 } }).get('[data-testid="activity-empty"]').text()).toContain('Nobody opened no pages');
+        expect(makeWrapper({ visits: { ...VISITS, data: [], total: 0 } }).get('[data-testid="activity-empty"]').text()).toContain('No pages were opened');
     });
 
     it('filters by user and date range with a GET to the activity-log route', async () => {
