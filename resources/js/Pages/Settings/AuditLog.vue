@@ -1,24 +1,28 @@
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { PhCaretLeft, PhCaretRight, PhListMagnifyingGlass, PhLockSimple } from '@phosphor-icons/vue';
-import { Badge } from '@/components/ui/badge';
+import { PhArrowRight, PhCaretDown, PhCopy, PhFunnel } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import EmptyState from '@/components/EmptyState.vue';
 import SearchSelect from '@/components/SearchSelect.vue';
 import UserFilterPicker from '@/components/UserFilterPicker.vue';
-import { forumZulu } from '@/lib/forumDate';
+import PageHeader from '@/components/patterns/PageHeader.vue';
+import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
+import { actionLabel, actionPhrase, byDay, dayHeading } from '@/lib/auditActions';
+import { copyText } from '@/lib/clipboard';
+import { forumDate, zuluTime } from '@/lib/forumDate';
 
-// Flat entries + option lists (mirrors `StaffGrants.vue`'s flat-props pattern). `entries` is a
-// Laravel paginator serialized as-is — `data` plus the standard pagination metadata — so no
-// reshaping happens here. Each entry's `subject` (or null) names what it is about, `changes` (`[{ field, from, to }]`) lists
-// what it changed, `link` (`{ href, label }`, or null) is where to see it, and `page` (the same shape, or null) the page
-// the change was made on, all resolved
-// by the server for the whole page at once.
+// Story 10.22, the audit log as recommended (Rework/Audit log/Recommended: List, Entry, Empty): filter chips (user,
+// action, unit, dates, and target type and ID under More), the entries by day, each one line that reads as a sentence
+// with its reason, and the rest of an entry (its changes, the page it was done on, the digest) in the record flyout.
+//
+// `entries` is a Laravel paginator as-is. Each entry is `{ id, actor, onBehalfOf, action, target_type, target_id,
+// subject, changes, link, page, reason, content_digest, created_at }`: `subject` (or null) names what it is about,
+// `changes` (`[{ field, from, to }]`) what it changed, `link` (`{ href, label }`, or null) where to see it and `page`
+// (the same shape, or null) the page the change was made on, all resolved by the server for the whole page at once.
 const props = defineProps({
     entries: { type: Object, required: true },
     filters: { type: Object, required: true },
@@ -28,9 +32,11 @@ const props = defineProps({
     unitOptions: { type: Array, default: () => [] },
 });
 
-// The unit filter's rows, each indented under its parent.
 const unitRows = computed(() => props.unitOptions.map((unit) => ({ value: unit.id, label: unit.label, depth: unit.depth })));
-const actionRows = computed(() => props.actionOptions.map((action) => ({ value: action, label: action })));
+// The actions in words, alphabetical; the key stays searchable.
+const actionRows = computed(() =>
+    props.actionOptions.map((action) => ({ value: action, label: actionLabel(action), keywords: [action] })).sort((a, b) => a.label.localeCompare(b.label)),
+);
 
 const filters = reactive({
     actor_id: props.filters.actor_id ?? null,
@@ -58,157 +64,239 @@ function clearFilters() {
 }
 
 function goTo(url) {
-    if (url === null) {
-        return;
-    }
+    if (url === null) return;
     router.get(url, {}, { preserveState: true, preserveScroll: true });
 }
+
+// The dates and More chips each open a fold of fields under the chips.
+const fold = ref(null);
+const toggle = (name) => (fold.value = fold.value === name ? null : name);
+
+const day = (value) => forumDate(`${value}T00:00:00Z`);
+const datesChip = computed(() => {
+    if (filters.date_from && filters.date_to) return `${day(filters.date_from)} – ${day(filters.date_to)}`;
+    if (filters.date_from) return `From ${day(filters.date_from)}`;
+    if (filters.date_to) return `To ${day(filters.date_to)}`;
+    return 'Any date';
+});
+const moreChip = computed(() => {
+    const target = [filters.target_type, filters.target_id ? `#${filters.target_id}` : ''].filter(Boolean).join(' ');
+    return target ? `More: ${target}` : 'More';
+});
+
+const groups = computed(() => byDay(props.entries.data, (entry) => entry.created_at));
+const count = (n) => n.toLocaleString('en-US');
+const range = computed(() => {
+    const { from, to, total } = props.entries;
+    return from ? `Showing ${count(from)}–${count(to)} of ${count(total)}` : `${count(total)} entries`;
+});
+
+// What an entry is about: its subject, else the page that shows it, else its type and ID.
+const target = (entry) => entry.subject ?? entry.link?.label ?? `${entry.target_type} #${entry.target_id}`;
+const stamp = (value) => `${dayHeading(value)} ${zuluTime(value)}`;
+
+// The empty list says which filters found nothing.
+const hasFilters = computed(() => Object.values(props.filters).some((value) => value !== null && value !== undefined && value !== ''));
+const emptyLine = computed(() => {
+    const f = props.filters;
+    const user = props.actorOptions.find((option) => String(option.id) === String(f.actor_id))?.username;
+    const unit = props.unitOptions.find((option) => String(option.id) === String(f.unit_id))?.label;
+    const parts = [
+        user && `by ${user}`,
+        f.action && `for “${actionLabel(f.action)}”`,
+        unit && `in ${unit}`,
+        (f.target_type || f.target_id) && `on ${[f.target_type, f.target_id && `#${f.target_id}`].filter(Boolean).join(' ')}`,
+        f.date_from && `from ${day(f.date_from)}`,
+        f.date_to && `to ${day(f.date_to)}`,
+    ].filter(Boolean);
+    return `No entries ${parts.join(' ')}.`;
+});
+
+const selected = ref(null);
+const flyoutOpen = computed({
+    get: () => selected.value !== null,
+    set: (open) => {
+        if (!open) selected.value = null;
+    },
+});
+const open = (entry) => (selected.value = entry);
+
+const copyDigest = () => copyText(selected.value.content_digest, 'Digest copied');
+
+const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
 </script>
 
 <template>
     <Head title="Settings · Audit log · 7Cav Leadership Portal" />
 
-    <div class="space-y-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-                <h1 class="text-xl font-semibold tracking-tight">Audit log</h1>
+    <div class="max-w-[1100px]" data-testid="audit-log-page">
+        <PageHeader title="Audit log">
+            <template #meta>Every change made in the portal: who, what, to what, and why.</template>
+        </PageHeader>
+
+        <!-- Filters: one row of chips; the dates and target type and ID open as a fold under them. -->
+        <form data-testid="filter-form" class="mb-4" @submit.prevent="applyFilters">
+            <div class="flex flex-wrap items-center gap-2">
+                <UserFilterPicker id="filter-user" v-model="filters.actor_id" :users="actorOptions" testid="filter-actor_id" prefix="User" button-class="w-auto max-w-64" />
+                <SearchSelect
+                    id="filter-action"
+                    v-model="filters.action"
+                    :options="actionRows"
+                    prefix="Action"
+                    any-label="Any action"
+                    search-placeholder="Search actions"
+                    empty-text="No action matches that search."
+                    testid="filter-action"
+                    button-class="w-auto max-w-80"
+                />
+                <SearchSelect
+                    id="filter-unit"
+                    v-model="filters.unit_id"
+                    :options="unitRows"
+                    prefix="Unit"
+                    any-label="Any unit"
+                    search-placeholder="Search units"
+                    empty-text="No unit matches that search."
+                    testid="filter-unit_id"
+                    aria-describedby="filter-unit-help"
+                    button-class="w-auto max-w-72"
+                    content-class="w-96 max-w-[calc(100vw-2rem)]"
+                />
+                <span id="filter-unit-help" class="sr-only">Includes every unit under the one chosen.</span>
+                <Button type="button" :class="chip" :aria-expanded="fold === 'dates'" aria-controls="audit-dates" data-testid="dates-chip" @click="toggle('dates')">
+                    {{ datesChip }}<PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                </Button>
+                <Button type="button" :class="[chip, moreChip === 'More' && 'text-muted-foreground']" :aria-expanded="fold === 'more'" aria-controls="audit-more" data-testid="more-chip" @click="toggle('more')">
+                    <PhFunnel class="size-3.5" aria-hidden="true" />{{ moreChip }}
+                </Button>
+                <Button variant="primary" size="sm" type="submit" data-testid="apply-filters">Apply</Button>
+                <Button variant="ghost" size="sm" type="button" data-testid="clear-filters" @click="clearFilters">Clear</Button>
+                <span class="ml-auto text-[13px] text-muted-foreground tabular-nums" data-testid="entry-count">{{ entries.total ? `${count(entries.total)} entries` : 'No entries' }}</span>
             </div>
-            <Badge variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin only</Badge>
-        </div>
 
-        <Card class="min-w-0 gap-0 py-0">
-            <form
-                data-testid="filter-form"
-                class="grid gap-3 border-b border-border p-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7"
-                @submit.prevent="applyFilters"
-            >
-                <div class="grid gap-1.5">
-                    <Label for="filter-user">User</Label>
-                    <UserFilterPicker id="filter-user" v-model="filters.actor_id" :users="actorOptions" testid="filter-actor_id" />
-                </div>
-
-                <div class="grid gap-1.5">
-                    <Label for="filter-action">Action</Label>
-                    <SearchSelect
-                        id="filter-action"
-                        v-model="filters.action"
-                        :options="actionRows"
-                        any-label="Any action"
-                        search-placeholder="Search actions"
-                        empty-text="No action matches that search."
-                        testid="filter-action"
-                    />
-                </div>
-
-                <div class="grid gap-1.5">
-                    <Label for="filter-unit">Unit</Label>
-                    <SearchSelect
-                        id="filter-unit"
-                        v-model="filters.unit_id"
-                        :options="unitRows"
-                        any-label="Any unit"
-                        search-placeholder="Search units"
-                        empty-text="No unit matches that search."
-                        testid="filter-unit_id"
-                        aria-describedby="filter-unit-help"
-                        content-class="w-96 max-w-[calc(100vw-2rem)]"
-                    />
-                    <span id="filter-unit-help" class="sr-only">Includes every unit under the one chosen.</span>
-                </div>
-
-                <div class="grid gap-1.5">
-                    <Label for="filter-target-type">Target type</Label>
-                    <Input id="filter-target-type" v-model="filters.target_type" data-testid="filter-target_type" type="text" />
-                </div>
-
-                <div class="grid gap-1.5">
-                    <Label for="filter-target-id">Target ID</Label>
-                    <Input id="filter-target-id" v-model="filters.target_id" data-testid="filter-target_id" type="text" />
-                </div>
-
+            <div v-show="fold === 'dates'" id="audit-dates" class="mt-2 flex flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3" data-testid="dates-fold">
                 <div class="grid gap-1.5">
                     <Label for="filter-from">From</Label>
-                    <Input id="filter-from" v-model="filters.date_from" data-testid="filter-date_from" type="date" />
+                    <Input id="filter-from" v-model="filters.date_from" data-testid="filter-date_from" type="date" class="h-8" />
                 </div>
-
                 <div class="grid gap-1.5">
                     <Label for="filter-to">To</Label>
-                    <Input id="filter-to" v-model="filters.date_to" data-testid="filter-date_to" type="date" />
-                </div>
-
-                <div class="col-span-full flex gap-2">
-                    <Button variant="primary" type="submit" data-testid="apply-filters">Apply filters</Button>
-                    <Button type="button" variant="secondary" data-testid="clear-filters" @click="clearFilters">Clear</Button>
-                </div>
-            </form>
-
-            <Table v-if="entries.data.length" sticky-header class="text-[13px]">
-                <TableHeader>
-                    <TableRow class="hover:bg-transparent">
-                        <TableHead class="h-8 px-4 text-xs font-medium text-muted-foreground">User</TableHead>
-                        <TableHead class="h-8 text-xs font-medium text-muted-foreground">Action</TableHead>
-                        <TableHead class="h-8 text-xs font-medium text-muted-foreground">Target</TableHead>
-                        <TableHead class="h-8 text-xs font-medium text-muted-foreground">Reason</TableHead>
-                        <TableHead class="h-8 text-xs font-medium text-muted-foreground">Digest</TableHead>
-                        <TableHead class="h-8 px-4 text-xs font-medium text-muted-foreground">Time (Zulu)</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    <TableRow v-for="entry in entries.data" :key="entry.id" :data-testid="`entry-row-${entry.id}`" class="align-top">
-                        <TableCell class="px-4 font-medium">
-                            {{ entry.actor }}
-                            <span v-if="entry.onBehalfOf" class="block text-xs font-normal text-destructive" data-testid="on-behalf-of">
-                                acting as {{ entry.onBehalfOf }}
-                            </span>
-                        </TableCell>
-                        <TableCell class="font-mono text-xs">{{ entry.action }}</TableCell>
-                        <TableCell class="max-w-[48ch] whitespace-normal text-xs">
-                            <div v-if="entry.subject" class="font-medium text-foreground" :data-testid="`subject-${entry.id}`">{{ entry.subject }}</div>
-                            <ul v-if="entry.changes?.length" class="mt-0.5 space-y-0.5 text-muted-foreground" :data-testid="`changes-${entry.id}`">
-                                <li v-for="(change, index) in entry.changes" :key="index">
-                                    {{ change.field }}<template v-if="change.from !== null || change.to !== null">: {{ change.from ?? 'none' }} → {{ change.to ?? 'none' }}</template>
-                                </li>
-                            </ul>
-                            <Link
-                                v-if="entry.link"
-                                :href="entry.link.href"
-                                class="mt-0.5 inline-block text-foreground underline underline-offset-2 hover:decoration-2"
-                                :class="{ 'font-medium': !entry.subject }"
-                                :data-testid="`target-link-${entry.id}`"
-                                >{{ entry.link.label }}</Link
-                            >
-                            <div class="font-mono text-muted-foreground" :class="{ 'mt-0.5': entry.link }">{{ entry.target_type }}#{{ entry.target_id }}</div>
-                            <p v-if="entry.page" class="mt-0.5 text-muted-foreground" :data-testid="`page-link-${entry.id}`">
-                                Made on
-                                <Link :href="entry.page.href" class="text-foreground underline underline-offset-2 hover:decoration-2" :title="entry.page.href">{{
-                                    entry.page.label
-                                }}</Link>
-                            </p>
-                        </TableCell>
-                        <TableCell class="max-w-[28ch] whitespace-normal">
-                            <template v-if="entry.reason">{{ entry.reason }}</template>
-                            <span v-else class="text-muted-foreground">None given</span>
-                        </TableCell>
-                        <TableCell class="font-mono text-xs text-muted-foreground" :title="entry.content_digest">{{ entry.content_digest.slice(0, 12) }}</TableCell>
-                        <TableCell class="px-4 tabular-nums">{{ forumZulu(entry.created_at) }}</TableCell>
-                    </TableRow>
-                </TableBody>
-            </Table>
-            <EmptyState v-else :icon="PhListMagnifyingGlass" title="No audit entries match these filters" class="py-10">
-                Widen the date range or clear a filter to see more.
-            </EmptyState>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-                <span class="tabular-nums">{{ entries.total }} total, page {{ entries.current_page }} of {{ entries.last_page }}</span>
-                <div class="flex gap-2">
-                    <Button variant="secondary" size="sm" data-testid="prev-page" :disabled="!entries.prev_page_url" @click="goTo(entries.prev_page_url)">
-                        <PhCaretLeft aria-hidden="true" />Previous
-                    </Button>
-                    <Button variant="secondary" size="sm" data-testid="next-page" :disabled="!entries.next_page_url" @click="goTo(entries.next_page_url)">
-                        Next<PhCaretRight aria-hidden="true" />
-                    </Button>
+                    <Input id="filter-to" v-model="filters.date_to" data-testid="filter-date_to" type="date" class="h-8" />
                 </div>
             </div>
-        </Card>
+            <div v-show="fold === 'more'" id="audit-more" class="mt-2 flex flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3" data-testid="more-fold">
+                <div class="grid gap-1.5">
+                    <Label for="filter-target-type">Target type</Label>
+                    <Input id="filter-target-type" v-model="filters.target_type" data-testid="filter-target_type" type="text" class="h-8" placeholder="Unit" />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="filter-target-id">Target ID</Label>
+                    <Input id="filter-target-id" v-model="filters.target_id" data-testid="filter-target_id" type="text" class="h-8 w-28" />
+                </div>
+            </div>
+        </form>
+
+        <EmptyState v-if="!entries.data.length" :title="hasFilters ? 'Nothing matches these filters' : 'Nothing recorded yet'" class="py-12" data-testid="audit-empty">
+            <template v-if="hasFilters">{{ emptyLine }}</template>
+            <template v-else>Every change made in the portal is written here as it happens.</template>
+        </EmptyState>
+
+        <template v-else>
+            <div class="overflow-clip rounded-md border border-border bg-card">
+                <Table class="text-[14px]">
+                    <TableHeader>
+                        <TableRow class="hover:bg-transparent">
+                            <TableHead class="h-9 w-[84px] px-4 text-[12px] font-medium text-muted-foreground">Time</TableHead>
+                            <TableHead class="h-9 px-4 text-[12px] font-medium text-muted-foreground">What happened</TableHead>
+                            <TableHead class="h-9 w-[34%] px-4 text-[12px] font-medium text-muted-foreground">Reason</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody v-for="group in groups" :key="group.day" :data-testid="`day-${group.day}`">
+                        <TableRow class="hover:bg-transparent">
+                            <th scope="rowgroup" colspan="3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.label }}</th>
+                        </TableRow>
+                        <TableRow
+                            v-for="entry in group.rows"
+                            :key="entry.id"
+                            class="cursor-pointer align-top"
+                            :class="selected?.id === entry.id ? 'bg-primary/8 shadow-[inset_3px_0_0_var(--primary)]' : ''"
+                            :data-testid="`entry-row-${entry.id}`"
+                            @click="open(entry)"
+                        >
+                            <TableCell class="px-4 py-2.5 font-mono text-[12px] text-muted-foreground">{{ zuluTime(entry.created_at) }}</TableCell>
+                            <TableCell class="px-4 py-2.5 whitespace-normal">
+                                <button type="button" class="rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" :data-testid="`open-entry-${entry.id}`" @click.stop="open(entry)">
+                                    <span :class="entry.actor === 'System' ? 'text-muted-foreground' : 'font-medium'">{{ entry.actor }}</span>
+                                    {{ actionPhrase(entry.action) }}
+                                </button>
+                                <span v-if="entry.onBehalfOf" class="ml-1.5 text-[12px] text-destructive" data-testid="on-behalf-of">acting as {{ entry.onBehalfOf }}</span>
+                                <span class="block text-[13px] text-muted-foreground" :data-testid="`subject-${entry.id}`">{{ target(entry) }}</span>
+                            </TableCell>
+                            <TableCell class="px-4 py-2.5 text-[13px] whitespace-normal">
+                                <template v-if="entry.reason">{{ entry.reason }}</template>
+                                <span v-else class="text-muted-foreground"><span aria-hidden="true">–</span><span class="sr-only">None given</span></span>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
+            </div>
+
+            <nav aria-label="Pages" class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
+                <span class="tabular-nums" data-testid="page-range">{{ range }}</span>
+                <span class="flex gap-2">
+                    <Button size="sm" data-testid="prev-page" :disabled="!entries.prev_page_url" @click="goTo(entries.prev_page_url)">Newer</Button>
+                    <Button size="sm" data-testid="next-page" :disabled="!entries.next_page_url" @click="goTo(entries.next_page_url)">Older</Button>
+                </span>
+            </nav>
+        </template>
+
+        <RecordFlyout v-if="selected" v-model:open="flyoutOpen" :title="actionLabel(selected.action)" :kind="selected.actor" :path="stamp(selected.created_at)">
+            <dl class="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[14px]">
+                <dt class="text-muted-foreground">Target</dt>
+                <dd data-testid="flyout-target">
+                    {{ target(selected) }}<span class="block font-mono text-[12px] text-muted-foreground">{{ selected.target_type }} #{{ selected.target_id }}</span>
+                </dd>
+                <template v-if="selected.onBehalfOf">
+                    <dt class="text-muted-foreground">Acting as</dt>
+                    <dd class="text-destructive" data-testid="flyout-on-behalf-of">{{ selected.onBehalfOf }}</dd>
+                </template>
+                <dt class="text-muted-foreground">Reason</dt>
+                <dd :class="selected.reason ? '' : 'text-muted-foreground'">{{ selected.reason ?? 'None given' }}</dd>
+            </dl>
+
+            <section v-if="selected.changes?.length" class="mt-5" aria-labelledby="audit-changes">
+                <h3 id="audit-changes" class="mb-1.5 text-[14px] font-semibold">What changed</h3>
+                <ul class="divide-y divide-border rounded-md border border-border text-[14px]" data-testid="flyout-changes">
+                    <li v-for="(change, index) in selected.changes" :key="index" class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 px-3 py-2">
+                        <span class="text-[13px] text-muted-foreground">{{ change.field }}</span>
+                        <span v-if="change.from !== null || change.to !== null" class="flex flex-wrap items-center gap-x-2">
+                            <span class="text-muted-foreground line-through decoration-muted-foreground/50">{{ change.from ?? 'none' }}</span>
+                            <PhArrowRight class="size-3.5 text-muted-foreground" aria-label="to" />
+                            <span class="font-medium">{{ change.to ?? 'none' }}</span>
+                        </span>
+                        <span v-else class="text-muted-foreground">Changed</span>
+                    </li>
+                </ul>
+            </section>
+
+            <dl class="mt-5 grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border pt-4 text-[13px]">
+                <template v-if="selected.link">
+                    <dt class="text-muted-foreground">See it on</dt>
+                    <dd><Link :href="selected.link.href" class="underline underline-offset-2 hover:decoration-2" data-testid="target-link">{{ selected.link.label }}</Link></dd>
+                </template>
+                <template v-if="selected.page">
+                    <dt class="text-muted-foreground">Done on</dt>
+                    <dd>
+                        <Link :href="selected.page.href" :title="selected.page.href" class="underline underline-offset-2 hover:decoration-2" data-testid="page-link">{{ selected.page.label }}</Link>
+                    </dd>
+                </template>
+                <dt class="text-muted-foreground">Digest</dt>
+                <dd class="flex min-w-0 items-center gap-1.5">
+                    <span class="truncate font-mono text-[12px]" :title="selected.content_digest" data-testid="flyout-digest">{{ selected.content_digest.slice(0, 16) }}…</span>
+                    <Button variant="ghost" size="icon-sm" aria-label="Copy the digest" data-testid="copy-digest" @click="copyDigest"><PhCopy aria-hidden="true" /></Button>
+                </dd>
+            </dl>
+            <p class="mt-4 text-[12px] text-muted-foreground">Entries cannot be edited or deleted. The digest proves this one was not changed after it was written.</p>
+        </RecordFlyout>
     </div>
 </template>
