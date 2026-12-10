@@ -385,13 +385,13 @@ describe('Reports/Show', () => {
         expect(wrapper.get('[data-testid="sent-panel"]').text()).toContain('Sent and frozen');
     });
 
-    it('keeps the roll call card on a sent section report, with the subject and reasons it was sent with (10.17 review findings)', () => {
+    it('shows no live roll call card beside a sent report, as the picked console (10.17 story match)', () => {
         const wrapper = mountShow({
             report: { status: 'sent', notes: 'Good.', trainingSubject: 'Land nav', unaccounted: [], savedAt: null, sentAt: '2026-10-08T16:24:00+00:00', sentBy: 'SGT Vasquez.R' },
             rollcall: { href: '/rollcall/12', trainingStart: null, threadUrl: null, troopers: [] },
         });
 
-        expect(wrapper.get('[data-testid="report-preview-column"]').find('[data-testid="rollcall-summary"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="rollcall-summary"]').exists()).toBe(false);
     });
 
     it('never folds the sent panel under another notice (10.17 review findings)', () => {

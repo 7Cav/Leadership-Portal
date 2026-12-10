@@ -80,6 +80,7 @@ it('renders a section\'s live draft with its KPIs, troopers and a first-report b
             ->component('Reports/Show')
             ->where('unit.isLeaf', true)
             ->where('unit.parent.callsign', '1/A/1-7')
+            ->where('unit.leader', 'SGT Vasquez.R')
             ->where('report.status', 'none')
             ->where('kpis.strength', 2)
             ->where('baseline.kind', 'first')

@@ -58,6 +58,7 @@ use App\Repositories\ReportEditWindow;
 use App\Repositories\ReportRevisionTrail;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperRepository;
+use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
@@ -117,6 +118,7 @@ class ReportController extends Controller
         private readonly LoaCoverage $loaCoverage,
         private readonly SectionsWithoutSlot $withoutSlot,
         private readonly ConfirmClockChange $clockChange,
+        private readonly UnitCommandMappingRepository $commands,
     ) {}
 
     public function show(Request $request, UnaccountedSuggestions $suggestions, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, int $unit, string $week): Response
@@ -178,6 +180,8 @@ class ReportController extends Controller
                 'parent' => $parent === null ? null : $this->unitProps($parent),
                 // The unit's guidon, or the nearest one above it (a section's or platoon's company), for the header.
                 'guidon' => $this->guidons->designsFor([$unit], inherit: true)[$unit->id],
+                // Who leads it by billet, named at the right of the report's head as command reads it (Story 10.17).
+                'leader' => $this->commands->commandersOf([$unit->id])->get($unit->id)?->display_name,
             ],
             'week' => [
                 'start' => $weekStart->toIso8601String(),

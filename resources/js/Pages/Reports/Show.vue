@@ -14,15 +14,13 @@ import {
     PhPaperPlaneTilt,
     PhPencilSimpleLine,
     PhSealCheck,
-    PhStack,
 } from '@phosphor-icons/vue';
 import { toast } from 'vue-sonner';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import HistoryPanel from '@/components/reports/HistoryPanel.vue';
 import PlatoonTopicField from '@/components/reports/PlatoonTopicField.vue';
@@ -34,7 +32,6 @@ import EditReportDialog from '@/components/reports/EditReportDialog.vue';
 import OwedWeekNotice from '@/components/reports/OwedWeekNotice.vue';
 import ReportEditRequestPanel from '@/components/reports/ReportEditRequestPanel.vue';
 import SendDialog from '@/components/reports/SendDialog.vue';
-import RollcallSummary from '@/components/reports/RollcallSummary.vue';
 import SelfReportedNotice from '@/components/reports/SelfReportedNotice.vue';
 import StaffReportsPanel from '@/components/reports/StaffReportsPanel.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
@@ -191,6 +188,8 @@ function confirmSuggestion(trooperId) {
     next.delete(trooperId);
     unconfirmed.value = next;
 }
+// Report or History: History opens from the header, the picked console has no tab row (Story 10.17 story match).
+const tab = ref('report');
 const reviewed = ref(false);
 const staleReview = ref(false);
 const subjectTouched = ref(false);
@@ -537,7 +536,7 @@ function useSuggestion() {
 <template>
     <Head :title="`${unitLabel(unit)} report, ${weekPhrase(week.start)} · 7Cav Leadership Portal`" />
 
-    <Tabs default-value="report" class="gap-0" data-testid="report-page">
+    <Tabs v-model="tab" class="gap-0" data-testid="report-page">
         <PageHeader :title="`${unit.name || unitLabel(unit)} weekly report`">
             <template #title-suffix>
                 <Guidon v-if="unit.guidon" :design="unit.guidon" :height="28" class="ml-3 inline-block align-[-6px]" />
@@ -556,12 +555,16 @@ function useSuggestion() {
                         <span data-testid="sent-line">Sent <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template></span>
                     </template>
                     <template v-else>
-                        <span>{{ parentLabel ? `Due to ${parentLabel} ${stamp(week.due)}` : `Due ${stamp(week.due)}` }}</span>
+                        <span>due {{ stamp(week.due) }}</span>
                         <template v-if="countdown"><span aria-hidden="true">·</span><span class="font-medium text-foreground tabular-nums" data-testid="countdown">{{ countdown }}</span></template>
                     </template>
                 </span>
             </template>
             <template #actions>
+                <!-- History of the report's sends and edits, where the tab row used to be. -->
+                <Button variant="ghost" size="sm" data-testid="history-tab" :aria-pressed="tab === 'history'" @click="tab = tab === 'history' ? 'report' : 'history'">
+                    <PhClockCounterClockwise aria-hidden="true" />{{ tab === 'history' ? 'Back to the report' : `History (${historyEntries.length})` }}
+                </Button>
                 <!-- The month's training plan (#380): a platoon's own, or above one, every platoon's beneath. -->
                 <Button v-if="!unit.isLeaf && !week.beforeFloor" variant="ghost" size="sm" as-child>
                     <Link :href="`/reports/${unit.id}/plans/${weekDate.slice(0, 7)}`" data-testid="training-plan-link"><PhCalendarBlank aria-hidden="true" />Training plan</Link>
@@ -618,27 +621,6 @@ function useSuggestion() {
                             <template v-else> The snapshot never changes. Later roll call edits stay out of it.</template>
                         </span>
                     </Notice>
-                </div>
-            </template>
-            <template #tabs>
-                <!-- The tabs and the mode switch share one row, the tab rule under both. -->
-                <div class="flex flex-wrap items-end justify-between gap-x-3 border-b border-border">
-                    <TabsList aria-label="Report views" class="w-auto border-b-0">
-                        <TabsTrigger value="report"><PhPencilSimpleLine aria-hidden="true" />{{ unit.isLeaf ? 'Report' : 'Roll-up' }}</TabsTrigger>
-                        <TabsTrigger value="history" data-testid="history-tab">
-                            <PhClockCounterClockwise aria-hidden="true" />History
-                            <Badge variant="neutral" class="tabular-nums">{{ historyEntries.length }}</Badge>
-                        </TabsTrigger>
-                    </TabsList>
-                    <!-- The shared mode switch (5.3 AC): this screen creates and sends; the roll-up navigates. -->
-                    <nav aria-label="Report mode" class="mb-1.5 inline-flex w-fit gap-0.5 rounded-md bg-muted p-0.5 text-xs font-medium">
-                        <span aria-current="page" class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm bg-card px-2.5 text-foreground shadow-sm">
-                            <PhPencilSimpleLine aria-hidden="true" />Create and send
-                        </span>
-                        <Link href="/reports" class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm px-2.5 text-muted-foreground hover:text-foreground">
-                            <PhStack aria-hidden="true" />Command roll-up
-                        </Link>
-                    </nav>
                 </div>
             </template>
         </PageHeader>
@@ -752,17 +734,6 @@ function useSuggestion() {
                         </div>
                     </div>
 
-                    <!-- The section's roll call in one place (#703), below the inputs the picked console lists first (Story 10.17). -->
-                    <RollcallSummary
-                        v-if="unit.isLeaf && rollcall"
-                        :rollcall="rollcall"
-                        :subject="content.trainingSubject || null"
-                        :enforced="Boolean(topic?.enforced)"
-                        :troopers="rollcall.troopers ?? troopers ?? []"
-                        :unaccounted="chosen.unaccounted"
-                        :names="names"
-                        :reason-labels="reasonLabels"
-                    />
                 </div>
 
                 <!-- Right: the report as command will see it; a sent report is the frozen record on its own. -->
@@ -791,18 +762,6 @@ function useSuggestion() {
                         :computed-at="computedAt"
                         :self-reported="selfReported"
                         :practice-at="unit.isLeaf ? (rollcall?.trainingStart ?? null) : null"
-                    />
-                    <!-- A sent section report keeps its roll call card below the record (#703, Story 10.17 review findings). -->
-                    <RollcallSummary
-                        v-if="sent && unit.isLeaf && rollcall"
-                        live
-                        :rollcall="rollcall"
-                        :subject="report.trainingSubject"
-                        :enforced="Boolean(topic?.enforced)"
-                        :troopers="rollcall.troopers ?? troopers ?? []"
-                        :unaccounted="report.unaccounted ?? []"
-                        :names="names"
-                        :reason-labels="reasonLabels"
                     />
                     <!-- A platoon leader still sets the sections' topic once the platoon's own report is sent. -->
                     <PlatoonTopicField v-if="sent && unit.type === 'platoon' && (topic || canSetTopic)" :topic="topic" :can-set="canSetTopic" :read-only="readOnly" :url="`${baseUrl}/topic`" />
