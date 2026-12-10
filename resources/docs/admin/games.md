@@ -1,9 +1,9 @@
 ---
-title: Games
+title: Games and servers
 summary: Add, edit and retire the games the regiment plays, and what reads their attendance.
 section: admin
 order: 4
-updated: 2026-11-14
+updated: 2026-12-10
 audience: admin
 page: /settings/games
 ---
@@ -12,22 +12,34 @@ page: /settings/games
 
 ## Add a game
 
-1. Open **Settings**, then **Games**, and fill in **Add a game**.
-2. Give its **Name**, its **Abbreviation** (2 to 6 letters or digits, such as HLLV; left blank, it is made from the name), its **Player ID kinds** (such as Steam ID), and what its **Attendance read by**.
+1. Open **Administration**, then **Games and servers**, and choose **Add a game**. The form opens on the right.
+2. Give its **Name**, its short name under **Short** (2 to 6 letters or digits, such as HLLV; left blank, it is made from the name), its **Player ID kinds** (such as Steam ID), and what its **Attendance read by**.
 3. Choose **Add game**.
 
 ## Pick what reads its attendance
 
-1. **CRCON**, **BattleMetrics** or **Nightwatch** reads the game's servers. Pick its servers on [Servers](/docs/admin/servers).
+1. **CRCON**, **BattleMetrics** or **Nightwatch** reads the game's servers. Pick its servers on the **Servers** tab ([Servers](/docs/admin/servers)).
 2. **None** means reading is not set up yet. Leaders mark attendance by hand, and reports show **No game server data** where a check could not be made.
 3. **None (impossible)** is for a game whose attendance can never be read automatically, such as Battlefield 6, DCS World, Foxhole or Star Citizen. Leaders mark attendance by hand. Staff reports for its units show no **No game server data** alerts. Instead, each report says once: "Server data can't be read automatically for Battlefield 6. All attendance is self-reported." The weekly reports of those units say the same once near the top, and so does each one's panel on the **Reports** overview.
 4. Existing games keep **None** until an Admin switches them. Troopers still link identities for either kind of game.
 
+## See whether its attendance is read
+
+On the **Games** tab, **Reading** says how each game stands:
+
+- **Reading**: its servers answered, with when it was last read.
+- **Failing**: the last read failed and nothing answered since. A red notice at the top of the page says since when and why. **On the fallback meanwhile** means its BattleMetrics fallback still answers.
+- **No server selected**: pick a training server for it on the **Servers** tab.
+- **Not set up**: it is read by **None**, or the key for its interface is not set in env.
+- **Marked by hand**: it is set to **None (impossible)**.
+
+Choose the status to open the game's connections: every server a capture reads for it, its last good read and its last failure and why. **Test again** reads each one once, as a capture would, and lists what each answered. The keys live in env, so the page only says whether each is set. Replace a key there, then test again.
+
 ## Edit or retire a game
 
-1. Choose **Edit** next to it, change it, and choose **Save changes**. The abbreviation is what Org structure shows on the row of the highest line unit in an AO that plays the game, usually a battalion; two games cannot share one.
-2. For a game no longer played, choose **Retire**. Its links stay, but no new ones can be made, and it stops being captured.
-3. Choose **Bring back** to reinstate it.
+1. Choose **Edit** next to it, change it, and choose **Save changes**. The short name is what Org structure shows on the row of the highest line unit in an AO that plays the game, usually a battalion; two games cannot share one.
+2. For a game no longer played, open the **⋯** menu on its row and choose **Retire**. Its links stay, but no new ones can be made, and it stops being captured.
+3. Choose **Bring back** in the same menu to reinstate it.
 
 ## Set its forum calendars and calendar tags
 
@@ -43,9 +55,11 @@ An event filed in one of the game's calendars is the game's whatever its title s
 
 When a game asks for a Steam ID or an Epic ID, troopers may already have that account linked on another game.
 
-1. On **Games**, the game shows **Apply existing Steam links** (or Epic) and how many troopers it would link.
+1. On the **Games** tab, the game shows **Apply 3 Steam links** (or Epic), with how many troopers it would link.
 2. Choose it to link each of those troopers on this game with the ID they already have. It is recorded in the audit log, and it only runs when you choose it.
 
 It only adds identities and never changes one that exists. A trooper who already has an identity on the game is left out, and so is one with two different IDs of that account on other games, or one whose ID another trooper holds on this game. Link those on **Game identities**.
 
-> [!good-to-know] A game that is in use, with linked identities, captured practices or a unit that plays it, can only be retired, never deleted; **Delete** is offered only for a game nothing uses.
+> [!good-to-know] A game that is in use, with linked identities, captured practices or a unit that plays it, can only be retired, never deleted; **Delete**, in the **⋯** menu, is offered only for a game nothing uses.
+
+> [!good-to-know] A portal with no games yet shows three steps instead: add a game, fetch the servers, then pick the one to read.
