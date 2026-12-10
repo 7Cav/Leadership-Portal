@@ -9,8 +9,15 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
 }));
 
-function factory(props = {}) {
+// Section scope (the story's "section" screen: figures, toolbar, split week cells): the fixture's root read as a section.
+function sectionRoster() {
     const { units, troopers } = roster();
+
+    return { units: [{ ...units[0], type: 'section' }, ...units.slice(1)], troopers };
+}
+
+function factory({ section = false, ...props } = {}) {
+    const { units, troopers } = section ? sectionRoster() : roster();
 
     return mount(MatrixView, {
         props: { units, troopers, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', expandAll: true, ...props },
@@ -24,7 +31,7 @@ describe('Attendance matrix (roster-s3)', () => {
     });
 
     it('names a trooper by rank and name only, without the billet, and dims the weeks before the last eight (Story 10.9)', () => {
-        const wrapper = factory();
+        const wrapper = factory({ section: true });
         const row = wrapper.get('[data-testid="matrix-trooper-11"]');
 
         expect(row.get('td.sl').text()).not.toContain('Combat Medic');
@@ -34,7 +41,7 @@ describe('Attendance matrix (roster-s3)', () => {
     });
 
     it('shows the status, RC and SP 30d, then 20 week columns with month ticks and the current week outlined', () => {
-        const head = factory().findAll('thead th');
+        const head = factory({ section: true }).findAll('thead th');
 
         // The trooper, status, RC and SP, 20 weeks, and the filler that keeps the cells their size.
         expect(head).toHaveLength(1 + 3 + 20 + 1);
@@ -48,7 +55,7 @@ describe('Attendance matrix (roster-s3)', () => {
     });
 
     it('drops RC and SP 30d in the 8-week view, as the mockup does', async () => {
-        const wrapper = factory();
+        const wrapper = factory({ section: true });
         await wrapper.find('[data-testid="window-8"]').trigger('click');
 
         expect(wrapper.findAll('thead th').map((th) => th.text()).slice(0, 2)).toEqual(['Trooper', 'Status']);
@@ -78,7 +85,7 @@ describe('Attendance matrix (roster-s3)', () => {
     });
 
     it('slashes missed and unsigned cells so colour is not the only cue', () => {
-        const row = factory().find('[data-testid="matrix-trooper-12"]');
+        const row = factory({ section: true }).find('[data-testid="matrix-trooper-12"]');
         // The state class on each half of a week's cell, top (rollcall) then bottom (SP).
         // `roster-h--bad` is the one WeekCell draws with the slash.
         const halves = (i) => row.findAll('.roster-cc')[i].findAll('.roster-h').map((half) => half.classes().find((c) => c.startsWith('roster-h--')));
@@ -103,7 +110,7 @@ describe('Attendance matrix (roster-s3)', () => {
     });
 
     it("reads a line HQ staff member's weeks from their staff reports, with the reports in place of at-risk", async () => {
-        const { units, troopers } = roster();
+        const { units, troopers } = sectionRoster();
         const report = { attended: true, practiceType: 'sp', presenceType: 'office_hour', officeHour: { date: '2026-09-29' }, practices: ['1/1/A/1-7'] };
         const at = (i) => (i === 19 ? { state: 'open', hq: '1/A/1-7', sent: false, report: null } : i === 18 ? { state: 'met', hq: '1/A/1-7', sent: true, report } : i === 17 ? { state: 'loa', hq: '1/A/1-7', sent: false, report: null } : { state: 'notSent', hq: '1/A/1-7', sent: false, report: null });
         const staff = { ...troopers[2], kpis: null, weeks: WEEKS.map(() => null), inSection: WEEKS.map(() => false), staffWeeks: WEEKS.map((w, i) => at(i)), staffReports: { met: 1, due: 3, weeks: 4 } };
@@ -137,14 +144,14 @@ describe('Attendance matrix (roster-s3)', () => {
     });
 
     it('narrows to 8 weeks', async () => {
-        const wrapper = factory();
+        const wrapper = factory({ section: true });
         await wrapper.find('[data-testid="window-8"]').trigger('click');
 
         expect(wrapper.findAll('thead th.wk')).toHaveLength(8);
     });
 
     it('keeps the week window when the active button is pressed again', async () => {
-        const wrapper = factory();
+        const wrapper = factory({ section: true });
         await wrapper.find('[data-testid="window-20"]').trigger('click');
 
         expect(wrapper.findAll('thead th.wk')).toHaveLength(20);
@@ -153,7 +160,9 @@ describe('Attendance matrix (roster-s3)', () => {
 
     it('sorts worst first inside each section, keeping the sections in org order, and back to it from the status header', async () => {
         const wrapper = factory();
-        await wrapper.find('[data-testid="sort-status-header"]').trigger('click');
+        // At platoon scope the sort waits in the More menu (Story 10.9 story match).
+        wrapper.vm.$.setupState.sortKey = 'status';
+        await nextTick();
 
         const order = wrapper.findAll('tbody tr').map((tr) => tr.attributes('data-testid')).filter(Boolean);
         expect(order.indexOf('agg-2')).toBeLessThan(order.indexOf('agg-3'));
@@ -242,7 +251,7 @@ describe('Attendance matrix (roster-s3)', () => {
     });
 
     it('shows the figures over the unit, with leave in review beside On LOA, and an en dash before any LOA sync', async () => {
-        const { units, troopers } = roster();
+        const { units, troopers } = sectionRoster();
         const rows = [...troopers, trooper(14, 3, { loa: { state: 'needs_review', typeLabel: 'LOA', endsAt: null } })];
         const wrapper = mount(MatrixView, { props: { units: [{ ...units[0], kpis: { ...units[0].kpis, onLoa: 1 } }, ...units.slice(1)], troopers: rows, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', loaSync: { neverSynced: false } } });
         const figures = wrapper.find('[data-testid="matrix-figures"]');
@@ -256,7 +265,26 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(wrapper.find('[data-testid="figure-loa-review"]').exists()).toBe(false);
     });
 
-    it('notes that Platoon HQ files a staff report at platoon scope', () => {
-        expect(factory().find('[data-testid="matrix-hq-note"]').text()).toBe('Platoon HQ files a staff report instead of a roll call.');
+    it('notes that Platoon HQ files a staff report at platoon scope, in the one-line legend', () => {
+        expect(factory().find('[data-testid="matrix-hq-note"]').text()).toBe('Green 90% and up, light green 75%, amber 60%, red below. Platoon HQ files a staff report instead of a roll call.');
+    });
+
+    it('draws platoon scope as the story: plain number columns, no figures or toolbar, the section name and callsign only (Story 10.9 story match)', () => {
+        const wrapper = factory({ expandAll: false });
+
+        expect(wrapper.find('[data-testid="matrix-figures"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="matrix-toolbar"]').isVisible()).toBe(false);
+        expect(wrapper.findAll('thead th').slice(0, 7).map((th) => th.text())).toEqual(['Section', 'Strength', 'RC 30d', 'SP 30d', 'On LOA', 'At risk', 'SP attended, last 20 weeks']);
+        expect(wrapper.find('[data-testid="matrix-toggle-2"]').text()).toBe('1st Section1/1/A/1-7');
+        expect(wrapper.find('[data-testid="agg-strength-2"]').text()).toBe('2');
+        expect(wrapper.find('[data-testid="agg-2"]').findAll('[data-share]')).toHaveLength(20);
+    });
+
+    it('lists the section leader as a row of the open section (Story 10.9 story match)', async () => {
+        const wrapper = factory({ expandAll: false });
+        await wrapper.find('[data-testid="matrix-toggle-2"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="matrix-trooper-10"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="matrix-trooper-10"] [data-testid="matrix-status"]').attributes('colspan')).toBe('5');
     });
 });
