@@ -222,6 +222,11 @@ interface TrooperRepository
     public function unplacedCount(): int;
 
     /**
+     * How many serving troopers the roster cache holds (Story 10.8's "Troopers in the cache").
+     */
+    public function servingCount(): int;
+
+    /**
      * The cached troopers with these `cav_id`s, keyed by `cav_id` — how a portal user is shown by
      * their roster name (e.g. a report's sender). Unknown ids are simply absent.
      *

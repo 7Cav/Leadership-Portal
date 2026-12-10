@@ -7,6 +7,7 @@ use App\Models\PlacementSource;
 use App\Models\SyncRun;
 use App\Models\SyncRunStatus;
 use App\Models\Trooper;
+use App\Models\TrooperStatus;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\TrooperPlacementRepository;
@@ -102,7 +103,8 @@ it('refuses the Roster sync page to a non-Admin with 403 (AD-6)', function () {
     $this->actingAs(User::factory()->serving()->create())->get('/settings/roster-sync')->assertForbidden();
 });
 
-it('lists the roster and unit sync runs newest first, opens the newest, and names who started each', function () {
+it('lists the roster and unit sync runs newest first, names who started each, and opens one only when picked', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00'));
     $admin = User::factory()->admin()->create(['username' => 'Pike.S']);
     SyncRun::factory()->create(['started_at' => '2026-12-07 13:02:00', 'finished_at' => '2026-12-07 13:02:41', 'inserted' => 1]);
     $manual = SyncRun::factory()->create(['started_at' => '2026-12-07 17:02:00', 'finished_at' => '2026-12-07 17:02:41', 'triggered_by' => (string) $admin->id, 'status' => SyncRunStatus::Failure, 'error' => 'The Cav roster did not answer.']);
@@ -117,9 +119,39 @@ it('lists the roster and unit sync runs newest first, opens the newest, and name
         ->where('runs.data.0.by', 'Pike.S')
         ->where('runs.data.0.seconds', 41)
         ->where('runs.data.1.trigger', 'schedule')
+        ->where('selected', null));
+
+    $this->actingAs($admin)->get("/settings/roster-sync?run={$manual->id}")->assertInertia(fn ($page) => $page
         ->where('selected.id', $manual->id)
         ->where('selected.error', 'The Cav roster did not answer.')
         ->where('selected.changes', []));
+});
+
+it('narrows the roster runs to the last 7 days by default, and by period and status when asked (Story 10.8)', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00'));
+    $admin = User::factory()->admin()->create();
+    SyncRun::factory()->create(['started_at' => '2026-11-20 13:00:00']);
+    SyncRun::factory()->create(['started_at' => '2026-12-07 13:00:00']);
+    $failed = SyncRun::factory()->create(['started_at' => '2026-12-07 14:00:00', 'status' => SyncRunStatus::Failure]);
+
+    $this->actingAs($admin)->get('/settings/roster-sync')->assertInertia(fn ($page) => $page
+        ->where('filters', ['period' => '7', 'status' => null])
+        ->where('runs.total', 2));
+    $this->actingAs($admin)->get('/settings/roster-sync?period=30')->assertInertia(fn ($page) => $page->where('runs.total', 3));
+    $this->actingAs($admin)->get('/settings/roster-sync?period=all&status=failure')->assertInertia(fn ($page) => $page
+        ->where('runs.total', 1)
+        ->where('runs.data.0.id', $failed->id));
+    $this->actingAs($admin)->get('/settings/roster-sync?period=9')->assertSessionHasErrors('period');
+});
+
+it('gives the roster tab its figures: the next hourly sync, the troopers in the cache and those not placed (Story 10.8)', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-08 12:20:00'));
+    Trooper::factory()->count(2)->create(['primary_section_id' => null]);
+
+    $this->actingAs(User::factory()->admin()->create())->get('/settings/roster-sync')->assertInertia(fn ($page) => $page
+        ->where('figures.nextSyncAt', '2026-12-08T13:00:00Z')
+        ->where('figures.troopers', Trooper::query()->whereIn('status', TrooperStatus::servingValues())->count())
+        ->where('figures.unplaced', Trooper::query()->whereNull('primary_section_id')->whereIn('status', TrooperStatus::servingValues())->count()));
 });
 
 it('lists the placements a run wrote while it ran, and none from before or after it', function () {

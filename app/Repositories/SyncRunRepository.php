@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\SyncRun;
+use Carbon\CarbonImmutable;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -101,12 +102,13 @@ interface SyncRunRepository
 
     /**
      * One page of the runs of `$sources`, newest start first with `id` as the tiebreaker, in-flight runs included: the
-     * Roster sync page's runs list (Story 10.8).
+     * Roster sync page's runs list (Story 10.8). `$since` keeps the runs started from then on, `$status` those that
+     * ended that way (a `SyncRunStatus` value); null leaves either out.
      *
      * @param  list<string>  $sources
      * @return LengthAwarePaginator<int, SyncRun>
      */
-    public function pageOf(array $sources, int $perPage, int $page): LengthAwarePaginator;
+    public function pageOf(array $sources, int $perPage, int $page, ?CarbonImmutable $since = null, ?string $status = null): LengthAwarePaginator;
 
     /**
      * The run with this id, if it is one of `$sources`; null otherwise, so a run of another source cannot be opened by

@@ -390,6 +390,11 @@ class Eloquent implements TrooperRepository
         return $this->unplacedQuery()->count();
     }
 
+    public function servingCount(): int
+    {
+        return Trooper::query()->whereIn('status', TrooperStatus::servingValues())->count();
+    }
+
     /**
      * @return Builder<Trooper>
      */

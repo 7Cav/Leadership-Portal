@@ -16,6 +16,7 @@ use App\Models\SyncRunStatus;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\LoaRepository;
 use App\Repositories\SyncRunRepository;
+use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
 use Carbon\CarbonImmutable;
@@ -25,9 +26,11 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Administration › Roster sync (Story 10.8): the runs the portal already records in `sync_runs`, newest first on the
- * left and the picked one on the right, on two tabs: the roster (the whole-roster sync and the unit leaders' syncs of
- * their own unit) and the forum LOA threads, with the leave posts kept for review. Admin only (AD-6), read-only apart
+ * Administration › Roster sync (Story 10.8): the runs the portal already records in `sync_runs`, on two tabs. The
+ * roster tab (the whole-roster sync and the unit leaders' syncs of their own unit) follows the picked Epic 2 sync
+ * screen: a figures strip, one table of runs filtered by period and status, a run opening in a flyout, and the last
+ * org import. The LOA threads tab follows the Epic 4 review screen: runs on the left, the picked one on the right,
+ * and the leave posts kept for review. Admin only (AD-6), read-only apart
  * from the manual trigger (Story 2.4), which the roster's "Sync now" posts too.
  */
 class RosterSyncController extends Controller
@@ -37,6 +40,9 @@ class RosterSyncController extends Controller
 
     /** Most leave posts kept for review listed; the count says how many there are. */
     private const REVIEW_LIMIT = 50;
+
+    /** The periods the roster tab's runs can be narrowed to, in days; `all` lists every run. */
+    private const PERIODS = ['7' => 7, '30' => 30];
 
     /** The runs each tab lists. */
     private const SOURCES = [
@@ -56,6 +62,7 @@ class RosterSyncController extends Controller
         RosterProvenance $roster,
         LoaProvenance $loaProvenance,
         AuditLogRepository $audit,
+        TrooperRepository $troopers,
     ): Response {
         $pages->adminSetting($request->user(), 'Only an Admin may review the roster sync.')->orAbort();
 
@@ -63,14 +70,21 @@ class RosterSyncController extends Controller
             'tab' => ['nullable', 'in:roster,loa'],
             'page' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'run' => ['nullable', 'integer', 'min:1', 'max:'.PHP_INT_MAX],
+            'period' => ['nullable', 'in:7,30,all'],
+            'status' => ['nullable', 'in:'.implode(',', array_map(fn (SyncRunStatus $status) => $status->value, SyncRunStatus::cases()))],
         ]);
         $tab = $validated['tab'] ?? 'roster';
         $sources = self::SOURCES[$tab];
+        // The roster tab's filters: the last 7 days by default, as the picked screen opens.
+        $period = $tab === 'roster' ? ($validated['period'] ?? '7') : 'all';
+        $status = $tab === 'roster' ? ($validated['status'] ?? null) : null;
+        $since = isset(self::PERIODS[$period]) ? CarbonImmutable::now()->subDays(self::PERIODS[$period]) : null;
 
-        $page = $syncRuns->pageOf($sources, self::PER_PAGE, (int) ($validated['page'] ?? 1));
+        $page = $syncRuns->pageOf($sources, self::PER_PAGE, (int) ($validated['page'] ?? 1), $since, $status);
         $runs = collect($page->items());
-        // The run asked for, wherever its page is; else the newest on this page.
-        $selected = isset($validated['run']) ? $syncRuns->findOf($sources, (int) $validated['run']) : $runs->first();
+        // The run asked for, wherever its page is. The LOA tab shows the newest when none is asked for; the roster
+        // tab opens a run in a flyout only when one is picked.
+        $selected = isset($validated['run']) ? $syncRuns->findOf($sources, (int) $validated['run']) : ($tab === 'loa' ? $runs->first() : null);
 
         $starters = $users->usernamesByIds(
             $runs->push(...array_filter([$selected]))
@@ -87,6 +101,13 @@ class RosterSyncController extends Controller
 
         return Inertia::render('Settings/RosterSync', [
             'tab' => $tab,
+            'filters' => ['period' => $period, 'status' => $status],
+            // The roster tab's figures strip. The sync runs hourly on the hour (routes/console.php).
+            'figures' => $tab === 'roster' ? [
+                'nextSyncAt' => CarbonImmutable::now()->addHour()->startOfHour()->toIso8601ZuluString(),
+                'troopers' => $troopers->servingCount(),
+                'unplaced' => $troopers->unplacedCount(),
+            ] : null,
             'runs' => [
                 'data' => collect($page->items())->map($row)->values()->all(),
                 'page' => $page->currentPage(),
