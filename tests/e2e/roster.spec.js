@@ -8,7 +8,8 @@ test('a section leader reads their section in both views and opens a trooper', a
     await page.getByTestId('nav-Roster').click();
 
     await expect(page).toHaveURL(/\/roster$/);
-    await expect(page.getByRole('heading', { name: '2/1/A/1-7' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /2nd Section/ })).toBeVisible();
+    await expect(page.getByTestId('scope-line')).toContainText('2/1/A/1-7');
     await expect(page.getByTestId('roster-sync-stamp')).toContainText('milpac');
 
     const rows = page.locator('tr[data-member]');
