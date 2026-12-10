@@ -112,6 +112,9 @@ class HomeController extends Controller
         // The leader warnings (missing identities, missing slots) are for leaders at battalion level or below: a staff
         // grant reads but cannot fix them, and a regimental leader or an Admin not previewing someone below is too far up.
         $warns = $this->scope->leads($request->user()) && ! $this->scope->leadsAboveBattalion($request->user());
+        // Each unit row's guidon (Story 10.15): its own, or its nearest ancestor's, read once for every row.
+        $rowNodes = $chains->flatMap(fn (ChainNode $chain) => $this->subordinates($chain));
+        $rowGuidons = $this->guidons->designsFor($rowNodes->map(fn (ChainNode $node) => $node->unit), inherit: true);
 
         return Inertia::render('Home', [
             // The guidon of the unit in scope, for the header: its own or its nearest ancestor's. None for a scope of
@@ -139,7 +142,7 @@ class HomeController extends Controller
             // This week's events on the 7Cav calendar, one list per game the units in scope play (moved here from the roll
             // call, 06DEC26). Empty when no unit in scope plays a game.
             'events' => $this->weekEvents->forUnits($scope, $weekStart),
-            'units' => $chains->flatMap(function (ChainNode $chain, int $i) use ($attendance, $paths, $weekStart, $slots) {
+            'units' => $chains->flatMap(function (ChainNode $chain, int $i) use ($attendance, $paths, $weekStart, $slots, $rowGuidons) {
                 $rows = $attendance[$i];
 
                 return collect($this->subordinates($chain))
@@ -147,6 +150,8 @@ class HomeController extends Controller
                         ...$this->unitRow($node, $weekStart, $rows, $paths),
                         // A section's weekly practice slot (#392), shown under its name; null for other units or none set.
                         'practiceSlot' => $slots[$node->unit->id] ?? null,
+                        // The unit's guidon or its nearest ancestor's, beside its name (Story 10.15); null for none.
+                        'guidon' => $rowGuidons[$node->unit->id] ?? null,
                     ]);
             })
                 ->values()

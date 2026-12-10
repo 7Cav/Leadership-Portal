@@ -199,6 +199,16 @@ describe('where it shows', function () {
         expect($after)->toBe($before);
     });
 
+    it('sends each Home unit row the nearest guidon, its own or the one above it', function () {
+        manUnits($this->section);
+        putGuidon($this, $this->company->id, $this->acd)->assertRedirect();
+        $commander = User::factory()->commanding($this->company)->create();
+
+        $this->actingAs($commander)->get('/home')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('units.0.id', $this->platoon->id)
+            ->where('units.0.guidon', $this->acd));
+    });
+
     it('sends nothing new for a unit with no guidon above it', function () {
         manUnits($this->section);
 
