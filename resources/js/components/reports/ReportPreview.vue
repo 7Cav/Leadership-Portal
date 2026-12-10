@@ -1,6 +1,6 @@
 <script setup>
-import { computed } from 'vue';
-import { PhArrowsClockwise, PhCopy, PhLightning, PhLockSimple, PhPencilSimple, PhStack, PhWarningCircle } from '@phosphor-icons/vue';
+import { computed, ref } from 'vue';
+import { PhArrowsClockwise, PhCaretRight, PhCopy, PhLightning, PhLockSimple, PhStack, PhWarningCircle } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -131,6 +131,10 @@ function copySummary() {
     );
 }
 
+// The picked document stops at the notes (Story 10.17); the working detail behind it (baseline, LOA source, highlights,
+// trend, trooper table, provenance and the copyable summary) stays one click away in a fold.
+const detailsOpen = ref(false);
+
 const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id === id)) || 'A unit no longer below this one';
 </script>
 
@@ -138,10 +142,6 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
     <section class="rounded-md border border-border bg-card px-6 py-5 outline-none" aria-labelledby="preview-title" tabindex="-1" id="preview">
         <div class="mb-3 flex items-center gap-2">
             <p v-if="!sent" class="text-[12px] font-semibold text-muted-foreground">Preview, as {{ audience }} will see it</p>
-            <span class="flex-1" />
-            <Badge v-if="notStarted && !sent" variant="neutral">Not started</Badge>
-            <Badge v-else-if="!sent" variant="info"><PhPencilSimple aria-hidden="true" />Draft, live</Badge>
-            <Button variant="ghost" size="xs" data-testid="copy-summary" @click="copySummary"><PhCopy aria-hidden="true" />Copy summary</Button>
         </div>
 
         <article class="text-[14px]">
@@ -153,7 +153,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                         <span v-if="unit.callsign && unit.callsign !== unit.name" class="font-mono text-[13px] font-normal text-muted-foreground">{{ unit.callsign }}</span>
                     </h3>
                 </div>
-                <p v-if="sent && sentBy" class="text-right text-[12px] text-muted-foreground">{{ sentBy }}</p>
+                <p v-if="unit.leader || (sent && sentBy)" class="text-right text-[12px] text-muted-foreground" data-testid="preview-leader">{{ unit.leader ?? sentBy }}</p>
             </header>
 
             <div v-if="kpiError" role="alert" class="flex items-start gap-2.5 border-b border-border py-4">
@@ -169,11 +169,9 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                             <span class="text-[20px] font-semibold tabular-nums">{{ formatKpi(kpis, kpi) }}</span>
                             <Delta :change="kpiChange(delta, kpi)" />
                         </dd>
-                        <dd v-if="hints[kpi.key]" class="truncate text-[11px] text-muted-foreground">{{ hints[kpi.key] }}</dd>
+                        <dd v-if="hints[kpi.key]" class="sr-only">{{ hints[kpi.key] }}</dd>
                     </div>
                 </dl>
-                <p class="mt-3 text-[12px] text-muted-foreground" data-testid="baseline">{{ baselineText(baseline) }}</p>
-                <LoaSyncNote v-if="loaSync" :sync="loaSync" class="pt-1" />
             </div>
 
             <section class="border-b border-border py-4">
@@ -204,6 +202,28 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                 <p v-if="content.notes?.trim()" class="whitespace-pre-line wrap-anywhere">{{ content.notes.trim() }}</p>
                 <p v-else class="text-muted-foreground">No notes.</p>
             </section>
+
+            <div class="border-b border-border py-2">
+                <Button
+                    variant="ghost"
+                    size="xs"
+                    class="-ml-2 text-muted-foreground"
+                    :aria-expanded="detailsOpen"
+                    aria-controls="preview-details"
+                    data-testid="preview-details-toggle"
+                    @click="detailsOpen = !detailsOpen"
+                >
+                    <PhCaretRight :class="['transition-transform', detailsOpen && 'rotate-90']" aria-hidden="true" />Details
+                </Button>
+            </div>
+
+            <div v-show="detailsOpen" id="preview-details" data-testid="preview-details">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-3 text-[12px] text-muted-foreground">
+                    <p v-if="!kpiError && kpis" data-testid="baseline">{{ baselineText(baseline) }}</p>
+                    <LoaSyncNote v-if="loaSync" :sync="loaSync" />
+                    <span class="flex-1" />
+                    <Button variant="ghost" size="xs" data-testid="copy-summary" @click="copySummary"><PhCopy aria-hidden="true" />Copy summary</Button>
+                </div>
 
             <template v-if="!kpiError && kpis">
                 <section class="border-b border-border py-4">
@@ -261,6 +281,10 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                     </ul>
                 </section>
 
+            </template>
+            </div>
+
+            <template v-if="!kpiError && kpis">
                 <section v-if="children" class="border-b border-border py-4">
                     <h4 class="mb-1 text-[12px] font-semibold text-muted-foreground">Units</h4>
                     <div class="overflow-x-auto">
@@ -269,7 +293,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                                 <TableRow class="hover:bg-transparent">
                                     <TableHead class="h-auto py-2 text-xs">Unit</TableHead>
                                     <TableHead class="h-auto py-2 text-xs">Status</TableHead>
-                                    <TableHead v-for="k in sent ? [] : KPIS.slice(0, 4)" :key="k.key" class="h-auto py-2 text-right text-xs">{{ k.label.replace(' 30d', '') }}</TableHead>
+                                    <TableHead v-for="k in sent ? [] : KPIS.slice(0, 4)" :key="k.key" class="h-auto py-2 text-right text-xs">{{ k.label.replace(' · 30d', '') }}</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -294,7 +318,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                 </section>
             </template>
 
-            <footer class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-[12px] text-muted-foreground" data-testid="provenance">
+            <footer v-show="sent || !unit.isLeaf || detailsOpen" class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-[12px] text-muted-foreground" data-testid="provenance">
                 <!-- The roster sync is today's, not the freeze's: a sent report leaves it out rather than pair a later sync with its freeze. -->
                 <span v-if="unit.isLeaf && !sent" class="inline-flex items-center gap-1.5" data-testid="roster-sync">
                     <PhArrowsClockwise aria-hidden="true" />

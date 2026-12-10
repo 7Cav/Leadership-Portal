@@ -577,16 +577,16 @@ describe('Reports/Show', () => {
         expect(banner).not.toContain('zero');
     });
 
-    it('calls a report nobody has saved "Not started", in the header and the preview, and a draft once saved', () => {
+    it('calls a report nobody has saved "Not started" in the header, and a draft once saved', () => {
         const fresh = mountShow({ report: { status: 'none', notes: '', trainingSubject: '', unaccounted: [], savedAt: null, sentAt: null, sentBy: null } });
 
         expect(fresh.get('[data-testid="status-badge"]').text()).toBe('Not started');
-        expect(fresh.get('#preview').text()).toContain('Not started');
+        // The picked preview carries no status pill (Story 10.17): the header badge says it once.
         expect(fresh.get('#preview').text()).not.toContain('Draft, live');
 
         const saved = mountShow({ report: { status: 'draft', notes: '', trainingSubject: '', unaccounted: [], savedAt: '2026-10-08T16:22:00+00:00', sentAt: null, sentBy: null } });
         expect(saved.get('[data-testid="status-badge"]').text()).toBe('Draft');
-        expect(saved.get('#preview').text()).toContain('Draft, live');
+        expect(saved.get('[data-testid="status-badge"]').text()).toContain('Draft');
     });
 
     it('drops the pending autosave when the leader sends, freezing what they typed', async () => {

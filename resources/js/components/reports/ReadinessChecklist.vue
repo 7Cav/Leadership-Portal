@@ -73,14 +73,14 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
     <section class="rounded-md border border-border bg-card" aria-labelledby="checklist-title" data-testid="checklist">
         <div class="flex items-baseline gap-3 border-b border-border px-5 py-3">
             <h2 id="checklist-title" class="font-semibold">Before you send</h2>
-            <span class="ml-auto text-[12px] text-muted-foreground tabular-nums">{{ done }} of {{ checks.length }} done</span>
+            <span class="sr-only">{{ done }} of {{ checks.length }} done</span>
         </div>
 
         <ol class="divide-y divide-border">
             <li v-for="check in checks" :key="check.id" :data-check="check.id" :data-done="check.done ? '' : undefined">
                 <button
                     type="button"
-                    class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto_0.875rem] items-center gap-x-3 px-5 py-2.5 text-left hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto_0.875rem] items-center gap-x-3 px-5 py-2.5 text-left enabled:hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     :aria-expanded="open.has(check.id)"
                     :aria-controls="`check-${check.id}`"
                     @click="toggle(check.id)"
@@ -92,10 +92,11 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
                         <span class="block">
                             {{ check.title }}<span class="sr-only">{{ check.na ? ', not applicable' : check.done ? ', done' : ', not done' }}</span>
                         </span>
-                        <span v-if="check.detail" class="block truncate text-[12px] text-muted-foreground">{{ check.detail }}</span>
+                        <span v-if="check.detail" class="sr-only">{{ check.detail }}</span>
                     </span>
-                    <span class="text-[12px] tabular-nums" :class="check.done || check.na ? 'text-muted-foreground' : 'font-medium text-warning'">{{ check.count }}</span>
-                    <PhCaretDown class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-180': open.has(check.id) }" aria-hidden="true" />
+                    <!-- The picked list is plain ticked lines (Story 10.17): a done check shows no count or caret; an open one keeps its fix. -->
+                    <span class="text-[12px] tabular-nums" :class="check.done || check.na ? 'sr-only' : 'font-medium text-warning'">{{ check.count }}</span>
+                    <PhCaretDown class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-180': open.has(check.id), invisible: check.done || check.na }" aria-hidden="true" />
                 </button>
 
                 <div v-show="open.has(check.id)" :id="`check-${check.id}`" class="pr-5 pb-3 pl-12">
