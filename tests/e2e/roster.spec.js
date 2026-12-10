@@ -16,7 +16,7 @@ test('a section leader reads their section in both views and opens a trooper', a
     const rows = page.locator('tr[data-member]');
     await expect(rows).toHaveCount(8);
 
-    // Each name links to the trooper's page (10.7); "Quick look" in the row menu still opens the Sheet.
+    // Each name links to the trooper's page (10.7).
     await expect(rows.first().getByTestId('trooper-link')).toHaveAttribute('href', /\/troopers\/\d+$/);
 
     await page.getByTestId('view-matrix').click();
@@ -28,11 +28,11 @@ test('a section leader reads their section in both views and opens a trooper', a
     await page.reload();
     await expect(page.getByTestId('roster-matrix')).toBeVisible();
 
+    // A row of the grid opens the trooper's page, which carries what the side sheet showed (10.10).
     await grid.locator('tbody [data-open]').first().click();
-    const sheet = page.getByTestId('trooper-sheet');
-    await expect(sheet.getByTestId('sheet-recent').locator('tbody tr')).toHaveCount(8);
-    await expect(sheet.getByTestId('sheet-milpac')).toHaveAttribute('href', /^https:\/\/7cav\.us\/rosters\/profile\/\d+\/$/);
-    await expect(page).toHaveURL(/trooper=\d+/);
+    await expect(page).toHaveURL(/\/troopers\/\d+$/);
+    await expect(page.getByTestId('attendance-panel')).toBeVisible();
+    await expect(page.getByTestId('milpac-link')).toHaveAttribute('href', /^https:\/\/7cav\.us\/rosters\/profile\/\d+\/$/);
 });
 
 test('a unit outside the leader\'s scope is refused by the server', async ({ page }) => {
