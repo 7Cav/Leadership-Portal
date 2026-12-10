@@ -596,7 +596,7 @@ it('sends an Admin the Unplaced view, with every active unit as a placement name
     $this->actingAs($admin)->get('/roster')->assertInertia(fn ($page) => $page
         ->where('unplaced.total', $before + 1)
         ->where('unplaced.rows', fn ($rows) => collect($rows)->firstWhere('id', $unplaced->id)['billet'] === 'Rifleman')
-        ->where('unplaced.units', fn ($units) => collect($units)->firstWhere('id', $this->section2->id)['label'] === '2/1/A/1-7 · 2nd Section (1st Battalion / Alpha Company / 1st Platoon)'));
+        ->where('unplaced.units', fn ($units) => collect($units)->firstWhere('id', $this->section2->id)['label'] === '2/1/A/1-7 · 2nd Section (1st Bn, A Co, 1st Platoon)'));
 
     $this->actingAs($this->leader)->get('/roster')->assertInertia(fn ($page) => $page->where('unplaced', null));
 });

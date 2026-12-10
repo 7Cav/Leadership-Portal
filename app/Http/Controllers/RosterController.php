@@ -224,9 +224,25 @@ class RosterController extends Controller
      * @return array<string, mixed>|null
      */
     /**
+     * A unit's name as the placement options shorten it: "1st Battalion" is "1st Bn", "Alpha Company" is "A Co",
+     * "1st Squadron" is "1st Sqn", "Bravo Troop" is "B Trp", "Headquarters Company" is "HQ Company". Any other name stays as it is.
+     */
+    private static function shortUnitName(string $name): string
+    {
+        $short = preg_replace(
+            ['/^Headquarters (Company|Troop)$/i', '/^(\S+) Battalion$/i', '/^(\S+) Squadron$/i', '/^(\pL)\pL* Company$/iu', '/^(\pL)\pL* Troop$/iu'],
+            ['HQ $1', '$1 Bn', '$1 Sqn', '$1 Co', '$1 Trp'],
+            $name,
+        );
+
+        return is_string($short) ? $short : $name;
+    }
+
+    /**
      * The Unplaced view: the first {@see self::UNPLACED_LIMIT} unplaced troopers, their true count, and every active unit
      * as a placement option in chain-of-command order. Since 2026-10-24 any unit takes a trooper, not only a section.
-     * Each option names the units above it (the regiment left out), since "1st Squad" repeats across platoons.
+     * Each option names the units above it (the regiment left out), since "1st Squad" repeats across platoons, in short
+     * form ("1st Bn, A Co, 1st Platoon") so the option fits the placement flyout.
      *
      * @param  Collection<int, Unit>  $tree
      * @return array{rows: list<array<string, mixed>>, total: int, units: list<array{id: int, label: string}>}
@@ -240,10 +256,10 @@ class RosterController extends Controller
             'total' => $this->troopers->unplacedCount(),
             'units' => $tree->sortBy('path', SORT_NATURAL)->map(function (Unit $u) use ($names) {
                 $above = collect(explode('/', $u->path))->filter()->slice(1, -1)
-                    ->map(fn (string $id) => $names->get((int) $id))->filter()->values();
+                    ->map(fn (string $id) => $names->get((int) $id))->filter()->map(self::shortUnitName(...))->values();
                 $own = $u->callsign ? "{$u->callsign} · {$u->name}" : $u->name;
 
-                return ['id' => $u->id, 'label' => $above->isEmpty() ? $own : "{$own} ({$above->join(' / ')})"];
+                return ['id' => $u->id, 'label' => $above->isEmpty() ? $own : "{$own} ({$above->join(', ')})"];
             })->values()->all(),
         ];
     }
