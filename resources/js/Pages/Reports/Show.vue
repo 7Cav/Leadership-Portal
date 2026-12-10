@@ -770,6 +770,7 @@ function useSuggestion() {
                     <!-- A sent section report keeps its roll call card above the record (#703, Story 10.17 review findings). -->
                     <RollcallSummary
                         v-if="sent && unit.isLeaf && rollcall"
+                        live
                         :rollcall="rollcall"
                         :subject="report.trainingSubject"
                         :enforced="Boolean(topic?.enforced)"
