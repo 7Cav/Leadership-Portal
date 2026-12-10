@@ -51,7 +51,9 @@ it('lists only the troopers in scope with their identities and every platform sl
         ->where('troopers.0.id', $this->mine->id)
         ->where('troopers.0.displayName', 'SGT Ortega.M')
         ->where('troopers.0.section', '1/A')
+        ->where('troopers.0.sectionName', $this->section->name)
         ->where('troopers.0.mainGame', null)
+        ->where('troopers.0.mainGameUnit', null)
         ->where('troopers.0.identities.hll', ['platformId' => '76561198000000656', 'idKind' => 'Steam ID', 'source' => 'typed', 'gamertag' => null, 'gamertagFromServer' => false])
         ->missing('troopers.0.identities.arma'));
 });
@@ -346,5 +348,15 @@ it('ignores a unit\'s team label, and a retired unit game, and falls back to the
 it('sends each trooper the game their line unit plays as their main game, and none when it plays none', function () {
     $this->section->forceFill(['game_id' => game('hll-vietnam')->id])->save();
 
-    $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page->where('troopers.0.mainGame', 'hll-vietnam'));
+    $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
+        ->where('troopers.0.mainGame', 'hll-vietnam')
+        ->where('troopers.0.mainGameUnit', $this->section->name));
+
+    // A game picked above the section names the unit that picked it.
+    $this->section->forceFill(['game_id' => null])->save();
+    $this->platoon->forceFill(['game_id' => game('hll')->id])->save();
+
+    $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
+        ->where('troopers.0.mainGame', 'hll')
+        ->where('troopers.0.mainGameUnit', $this->platoon->name));
 });

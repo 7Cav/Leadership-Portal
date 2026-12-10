@@ -103,10 +103,31 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="cell-1-arma"]').text()).toContain('Add');
     });
 
-    it('says every link is optional where no unit plays a game, and opens on Missing any game', () => {
+    it('shows only the games the units play, then the ones someone here linked, in one row of tiles and columns (Story 10.14)', async () => {
+        const platforms = [...PLATFORMS, { value: 'wardogs', label: 'WARDOGS', idKinds: ['Player ID'] }];
+        const troopers = [
+            { ...TROOPERS[0], mainGame: 'hll', mainGameUnit: 'Alpha Company', sectionName: '1st Section' },
+            { ...TROOPERS[1], mainGame: 'hll', mainGameUnit: 'Alpha Company', sectionName: '2nd Section' },
+            { ...TROOPERS[2], mainGame: 'hll', mainGameUnit: 'Alpha Company', sectionName: '2nd Section' },
+        ];
+        const wrapper = factory(troopers, { platforms });
+
+        expect(wrapper.findAll('[data-testid^="coverage-"][data-testid$="-count"]').map((tile) => tile.attributes('data-testid'))).toEqual(['coverage-hll-count', 'coverage-arma-count']);
+        expect(wrapper.get('[data-testid="coverage-hll"]').text()).toContain("Hell Let Loose · Alpha Company's game");
+        expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Missing Hell Let Loose');
+        expect(wrapper.find('[data-testid="coverage-wardogs"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="column-wardogs"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="row-2"]').text()).toContain('2nd Section');
+
+        // WARDOGS stays one pick away in the flyout.
+        await wrapper.get('[data-testid="open-2"]').trigger('click');
+        expect(wrapper.get('[data-testid="identity-game"]').findAll('option').map((option) => option.attributes('value'))).toContain('wardogs');
+    });
+
+    it('counts everyone where no unit plays a game, and opens on Missing any game', () => {
         const wrapper = factory();
 
-        expect(wrapper.get('[data-testid="coverage-hll-count"]').text()).toBe('2 of 3 linked · optional');
+        expect(wrapper.get('[data-testid="coverage-hll-count"]').text()).toBe('2 of 3 linked');
         expect(wrapper.find('[data-testid="view-main"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('active');
     });
@@ -192,7 +213,7 @@ describe('GameIdentities page', () => {
 
         expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('active');
         expect(wrapper.find('[data-testid="row-3"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="row-1"]').findAll('button').map((b) => b.text())).toEqual(['SGT Ortega.M', '…7656'.slice(1), 'Add']);
+        expect(wrapper.get('[data-testid="row-1"]').findAll('button').map((b) => b.text())).toEqual(['SGT Ortega.M', '7656Steam ID', 'Add']);
         expect(wrapper.get('[data-testid="row-2"]').findAll('[data-testid^="open-"], [data-testid^="add-"]')).toHaveLength(2);
     });
 
@@ -205,7 +226,7 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="name-3"]').text()).toBe('SPC Halvorsen.K');
     });
 
-    it('shows each linked cell as the ID tail, and the kind where a game has several, the full ID in its title', async () => {
+    it('shows each linked cell as the ID tail in mono and its kind, the full ID in its title (Story 10.14)', async () => {
         const platforms = [{ value: 'hll', label: 'Hell Let Loose', idKinds: ['Steam ID', 'Epic ID'] }];
         const troopers = [trooper(1, 'SGT Ortega.M', { hll: { platformId: '76561198000000042', idKind: 'Steam ID' } })];
         const wrapper = mount(GameIdentities, { props: { platforms, troopers } });
@@ -214,6 +235,7 @@ describe('GameIdentities page', () => {
         const cell = wrapper.get('[data-testid="cell-1-hll"] button');
         expect(cell.text()).toMatch(/^…000042\s*Steam ID$/);
         expect(cell.attributes('title')).toBe('76561198000000042');
+        expect(cell.get('.font-mono').text()).toBe('…000042');
 
         await cell.trigger('click');
         expect(wrapper.get('[data-testid="id-hll"]').text()).toBe('76561198000000042');

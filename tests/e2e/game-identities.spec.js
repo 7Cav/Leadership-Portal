@@ -47,7 +47,9 @@ test('a section leader links their troopers, hits a collision, then edits and re
     await page.getByTestId('view-needs').click();
     await expect(rows).toHaveCount(8);
     const first = rows.filter({ hasText: firstName });
-    await first.locator('[data-testid^="open-"]').click();
+    // Only the unit's game is a column (Story 10.14): the optional ones are added from the trooper's flyout.
+    await first.locator('[data-testid^="name-"]').click();
+    await page.getByTestId('panel-add').click();
     await expect(page.getByTestId('identity-game')).toHaveValue('arma');
     await page.getByTestId('identity-id').fill(steamId());
     await page.getByTestId('identity-save').click();

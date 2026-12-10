@@ -136,6 +136,8 @@ class GameIdentityController extends Controller
                 'displayName' => $trooper->display_name,
                 'billet' => $trooper->billet,
                 'section' => $this->designation($units->get($trooper->primary_section_id)),
+                // The unit's name in words ("1st Section"), which the Section column shows; the callsign stays in `section`.
+                'sectionName' => $units->get($trooper->primary_section_id)?->name,
                 // A staff grant shows the trooper but does not let the viewer change their links.
                 'editable' => $writable->has($trooper->primary_section_id),
                 // The game Add identity opens on while it is still missing: the game their unit plays, else the game most
@@ -144,6 +146,9 @@ class GameIdentityController extends Controller
                 // The game their line unit plays, as the roll call's missing-identity warning reads it: the row's first
                 // tab says whether they are linked on it. Null when their unit plays no game (or a retired one).
                 'mainGame' => $this->mainGame($units->get($trooper->primary_section_id), $unitGames, $gamesById),
+                // The unit that picked that game (the trooper's own, or the nearest one above it), by name, for the coverage
+                // tile ("Alpha Company's game"). Null with no main game.
+                'mainGameUnit' => $this->mainGameUnit($units->get($trooper->primary_section_id), $unitGames, $gamesById),
                 'identities' => ($identities->get($trooper->id) ?? collect())
                     ->mapWithKeys(fn (TrooperGameIdentity $identity) => [$identity->game->slug => [
                         'platformId' => $identity->platform_id,
@@ -445,6 +450,15 @@ class GameIdentityController extends Controller
         $game = $unit !== null && $unit->isLine() && isset($unitGames[$unit->id]) ? $gamesById->get($unitGames[$unit->id]->gameId) : null;
 
         return $game === null || $game->isRetired() ? null : $game->slug;
+    }
+
+    /**
+     * @param  array<int, UnitGame>  $unitGames  by unit id
+     * @param  Collection<int, Game>  $gamesById
+     */
+    private function mainGameUnit(?Unit $unit, array $unitGames, Collection $gamesById): ?string
+    {
+        return $this->mainGame($unit, $unitGames, $gamesById) === null ? null : ($unitGames[$unit->id]->from ?? $unit)->name;
     }
 
     private function designation(?Unit $unit): ?string

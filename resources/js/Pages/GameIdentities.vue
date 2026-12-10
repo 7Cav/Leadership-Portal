@@ -101,16 +101,30 @@ const slots = computed(() => props.troopers.filter((trooper) => mainOf(trooper))
 const linked = computed(() => props.troopers.filter((trooper) => mainOf(trooper) && mainLinked(trooper)).length);
 const percent = computed(() => (slots.value ? Math.round((linked.value / slots.value) * 100) : 0));
 
-// One coverage tile per active game (Story 10.14): of the troopers whose unit plays it, linked the way the roll call
-// reads it; a game no unit here plays counts everyone, and says it is optional.
+// The games the page shows as tiles and columns (Story 10.14): the ones the viewer's units play, the most played first,
+// then any other game someone here has linked. A scope where no unit plays a game shows every active game. The rest stay
+// reachable in the flyout (its game select and Not linked list).
+const shown = computed(() => {
+    const played = active.value
+        .map((game) => ({ game, players: props.troopers.filter((trooper) => trooper.mainGame === game.value).length }))
+        .filter((row) => row.players > 0)
+        .sort((a, b) => b.players - a.players)
+        .map((row) => row.game);
+    if (!played.length) return active.value;
+    const used = active.value.filter((game) => !played.includes(game) && props.troopers.some((trooper) => trooper.identities[game.value]));
+    return [...played, ...used];
+});
+
+// One coverage tile per shown game: of the troopers whose unit plays it, linked the way the roll call reads it; a game no
+// unit here plays counts everyone.
 const coverage = computed(() =>
-    active.value.map((game) => {
+    shown.value.map((game) => {
         const players = props.troopers.filter((trooper) => trooper.mainGame === game.value);
         const played = players.length > 0;
         const pool = played ? players : props.troopers;
         const count = pool.filter((trooper) => (played ? mainLinked(trooper) : Boolean(trooper.identities[game.value]))).length;
 
-        return { game, played, linked: count, total: pool.length, percent: pool.length ? Math.round((count * 100) / pool.length) : 0 };
+        return { game, played, unit: played ? players[0].mainGameUnit : null, linked: count, total: pool.length, percent: pool.length ? Math.round((count * 100) / pool.length) : 0 };
     }),
 );
 // The Read on the server tile: each active game read by a capture, as "HLL by CRCON".
@@ -411,7 +425,7 @@ function removeAccount(value) {
     <Head title="Game identities · 7Cav Leadership Portal" />
 
     <PageHeader title="Game identities">
-        <template #meta>Link each trooper's in-game ID once, so attendance at practice can be read from the server. Only the game a trooper's unit plays is needed.</template>
+        <template #meta>Link each trooper's in-game ID once, so attendance at practice can be read from the server.</template>
         <template #actions>
             <Button v-if="canImport && !viewAs" variant="secondary" data-testid="identity-import-open" @click="importOpen = true">
                 <PhUploadSimple aria-hidden="true" />Import identities
@@ -430,12 +444,12 @@ function removeAccount(value) {
 
         <template v-else>
             <!-- Coverage per game (Story 10.14): of the troopers whose unit plays it, or of everyone where no unit does. -->
-            <div class="mb-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3" data-testid="coverage">
+            <div class="mb-4 grid gap-3 sm:grid-cols-3" data-testid="coverage">
                 <div v-for="tile in coverage" :key="tile.game.value" class="min-w-0 rounded-md border border-border bg-card px-4 py-3" :data-testid="`coverage-${tile.game.value}`">
-                    <p class="text-[12px] text-muted-foreground">{{ tile.game.label }}<span v-if="tile.played"> · the unit's game</span></p>
+                    <p class="text-[12px] text-muted-foreground">{{ tile.game.label }}<span v-if="tile.played"> · {{ tile.unit ? `${tile.unit}'s game` : "the unit's game" }}</span></p>
                     <p class="mt-0.5 text-[18px] font-semibold tabular-nums">
                         {{ tile.percent }}%
-                        <span class="text-[13px] font-normal text-muted-foreground" :data-testid="`coverage-${tile.game.value}-count`">{{ tile.linked }} of {{ tile.total }} linked<template v-if="!tile.played"> · optional</template></span>
+                        <span class="text-[13px] font-normal text-muted-foreground" :data-testid="`coverage-${tile.game.value}-count`">{{ tile.linked }} of {{ tile.total }} linked</span>
                     </p>
                     <span class="mt-2 block h-1 overflow-hidden rounded-full bg-border" aria-hidden="true"><span class="block h-full bg-foreground/60" :style="{ width: `${tile.percent}%` }" /></span>
                 </div>
@@ -459,7 +473,7 @@ function removeAccount(value) {
                         <tr class="bg-muted">
                             <th scope="col" :class="TH">Trooper</th>
                             <th scope="col" :class="TH">Section</th>
-                            <th v-for="p in active" :key="p.value" scope="col" :class="TH" :data-testid="`column-${p.value}`">{{ p.label }}</th>
+                            <th v-for="p in shown" :key="p.value" scope="col" :class="TH" :data-testid="`column-${p.value}`">{{ p.label }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -481,8 +495,8 @@ function removeAccount(value) {
                                 </button>
                                 <span v-if="trooper.billet" class="ml-1.5 text-[12px] text-muted-foreground">{{ trooper.billet }}</span>
                             </td>
-                            <td class="px-4 align-middle text-muted-foreground">{{ trooper.section }}</td>
-                            <td v-for="p in active" :key="p.value" class="px-4 align-middle" :data-testid="`cell-${trooper.id}-${p.value}`">
+                            <td class="px-4 align-middle text-muted-foreground" :title="trooper.sectionName ? trooper.section : undefined">{{ trooper.sectionName ?? trooper.section }}</td>
+                            <td v-for="p in shown" :key="p.value" class="px-4 align-middle" :data-testid="`cell-${trooper.id}-${p.value}`">
                                 <button
                                     v-if="trooper.identities[p.value]"
                                     type="button"
@@ -492,7 +506,7 @@ function removeAccount(value) {
                                     @click="show(trooper, p.value)"
                                 >
                                     <span class="font-mono text-[12px]">{{ tail(trooper.identities[p.value].platformId) }}</span>
-                                    <span v-if="hasKinds(p)" class="text-[12px] text-muted-foreground">{{ trooper.identities[p.value].idKind ?? p.idKinds[0] }}</span>
+                                    <span class="text-[12px] text-muted-foreground">{{ trooper.identities[p.value].idKind ?? p.idKinds[0] }}</span>
                                     <span v-if="p.value === trooper.mainGame && !mainLinked(trooper)" class="text-[12px] text-warning">needs {{ p.requiredKind }}</span>
                                 </button>
                                 <button
@@ -517,7 +531,7 @@ function removeAccount(value) {
     <RecordFlyout
         :open="Boolean(selected)"
         :title="selected?.displayName ?? 'Game identities'"
-        :kind="selected ? [selected.billet, selected.section].filter(Boolean).join(' · ') : null"
+        :kind="selected ? [selected.billet, selected.sectionName ?? selected.section].filter(Boolean).join(' · ') : null"
         @update:open="(value) => !value && close()"
     >
         <p v-if="notice" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive" data-testid="notice">{{ notice }}</p>
