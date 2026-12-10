@@ -148,6 +148,23 @@ describe('Settings/StaffGrants', () => {
         expect(wrapper.find('[data-testid="person-u:14"]').text()).toContain('COL Mercer.T');
     });
 
+    it('keys a person by cav_id, so a login name that differs from the roster name still shows once', async () => {
+        const grant = { ...GRANTS[0], id: 106, user_id: 15, username: 'OldForumName', cav_id: 5150 };
+        const wrapper = mount(StaffGrants, {
+            props: {
+                grants: [grant],
+                units: UNITS,
+                users: USERS,
+                adminViaBillet: [{ id: 31, title: 'Regimental Chief of Staff', group: 'Regimental HQ', adminGroup: true, holders: ['COL Mercer.T'], holderCavIds: [5150], own: false }],
+                regimentalHq: [{ id: 7, cavId: 5150, name: 'COL Mercer.T', billet: 'Regimental Chief of Staff' }],
+                isAdmin: true,
+            },
+        });
+
+        expect(wrapper.findAll('[data-testid^="person-u:"], [data-testid^="person-n:"]')).toHaveLength(1);
+        expect(wrapper.find('[data-testid="person-admin-u:15"]').exists()).toBe(true);
+    });
+
     it('hides the grant form and every action for a non-Admin (AC #4 — UI mirrors the server gate)', async () => {
         const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: false } });
 

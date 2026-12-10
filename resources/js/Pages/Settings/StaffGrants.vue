@@ -51,8 +51,9 @@ const needsLook = (grant) => grantStatus(grant).soon || grant.holder_serving ===
 
 // Everyone with access beyond their own billet, by person. Grant holders come as portal users (a username, such as
 // Reyes.M); Admins by billet and Regimental HQ staff as troopers (a display name, such as PFC Reyes.M). All three are keyed
-// by the username, the display name's last word, so someone who is both shows once with all their access.
-const personKey = (name) => `n:${String(name ?? '').trim().split(/\s+/).pop().toLowerCase()}`;
+// by cav_id, which the server sends on every side, so someone who is both shows once with all their access even when their
+// login and roster names differ. Only a user with no cav_id falls back to the name's last word.
+const personKey = (cavId, name) => (cavId != null ? `c:${cavId}` : `n:${String(name ?? '').trim().split(/\s+/).pop().toLowerCase()}`);
 const people = computed(() => {
     const byKey = new Map();
     const add = (key, name) => {
@@ -62,22 +63,22 @@ const people = computed(() => {
     };
 
     for (const billet of props.adminViaBillet.filter((item) => item.adminGroup)) {
-        for (const holder of billet.holders) {
-            const person = add(personKey(holder), holder);
+        billet.holders.forEach((holder, index) => {
+            const person = add(personKey(billet.holderCavIds?.[index], holder), holder);
             person.admin = true;
             person.own ||= billet.own;
             person.billet ??= billet.title;
             person.access.push(`Admin, by billet (${billet.title || 'Not known yet'})`);
-        }
+        });
     }
     for (const trooper of props.regimentalHq) {
-        const person = add(personKey(trooper.name), trooper.name);
+        const person = add(personKey(trooper.cavId, trooper.name), trooper.name);
         person.billet ??= trooper.billet;
         person.hqId = trooper.id;
         person.access.push('The whole regiment, read-only, by placement on Regimental HQ');
     }
     for (const grant of sortGrants(props.grants)) {
-        const person = add(personKey(grant.username), grant.username);
+        const person = add(personKey(grant.cav_id, grant.username), grant.username);
         person.userId = grant.user_id;
         person.grants.push(grant);
     }
