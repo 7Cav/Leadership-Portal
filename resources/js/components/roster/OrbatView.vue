@@ -640,7 +640,6 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                             <td class="text-right">
                                 <RowMenu :label="`Actions for ${row.trooper.displayName}`">
                                     <DropdownMenuItem as-child><Link :href="trooperHref(row.trooper)" data-testid="row-open-page">Open trooper page</Link></DropdownMenuItem>
-                                    <DropdownMenuItem data-testid="row-quick-look" @select="emit('open', row.trooper.id)">Quick look</DropdownMenuItem>
                                     <DropdownMenuItem v-if="rollcallHref(row.trooper)" as-child><Link :href="rollcallHref(row.trooper)" data-testid="row-open-rollcall">Open roll call</Link></DropdownMenuItem>
                                 </RowMenu>
                             </td>

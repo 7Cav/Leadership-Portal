@@ -57,7 +57,6 @@ import PracticeGuestsPanel from "@/components/roster/PracticeGuestsPanel.vue";
 import AccountabilityPanel from "@/components/roster/AccountabilityPanel.vue";
 import PatchPanel from "@/components/roster/PatchPanel.vue";
 import PresenceMinimumPanel from "@/components/roster/PresenceMinimumPanel.vue";
-import TrooperSheet from "@/components/roster/TrooperSheet.vue";
 import { useNow } from "@/composables/useNow";
 import { useViewAs } from "@/composables/useViewAs";
 import { forumDate, forumDateTime, zuluTime } from "@/lib/forumDate";
@@ -69,8 +68,8 @@ import { usePageTrail } from "@/composables/usePageTrail";
 // The roster (Stories 2.8, 4.6, 4.7, 4.9; rebuilt in 10.7 as the picked rework/epic2 Variant A "Data grid"). One page,
 // tabs in its header kept in the URL (`?view=`): the order of battle (one grid grouped by section, under saved views
 // kept in `?show=`), the attendance matrix and the unit's strength by week; Admin opens from the header's More menu,
-// beside the unit picker, with the sync and the order of battle's folding. A trooper's name opens their
-// page; "Quick look" and the matrix still open the trooper Sheet until the trooper page carries it (10.10). Every number
+// beside the unit picker, with the sync and the order of battle's folding. A trooper's name opens their page, as does
+// a row of the attendance grid (10.10: the trooper page took over the side sheet). Every number
 // comes from RosterController, which reads the shared KPI service; nothing here re-derives a KPI.
 const props = defineProps({
     unit: { type: Object, default: null },
@@ -128,9 +127,17 @@ watch(
 );
 const query = ref("");
 const filter = ref("all");
-const openTrooperId = ref(Number(queryParam("trooper")) || null);
+// A trooper opens on their own page (10.10, where the roster's side sheet went). An old link that still names one in
+// `?trooper=` goes there too.
+function openTrooper(id) {
+    router.visit(`${props.links.trooper}${id}`);
+}
+onMounted(() => {
+    const old = Number(queryParam("trooper"));
+    if (old) openTrooper(old);
+});
 
-// The view and the open trooper live in the URL so a link or a reload lands on the same screen.
+// The view lives in the URL so a link or a reload lands on the same screen.
 // A client-side replace: switching views needs no new data from the server. Built from the address bar, so the saved
 // view (`?show=`, which SavedViews keeps there itself) stays.
 function syncUrl() {
@@ -138,16 +145,14 @@ function syncUrl() {
     const show = typeof window === "undefined" ? null : new URL(window.location.href).searchParams.get("show");
     if (show) url.searchParams.set("show", show);
     url.searchParams.set("view", view.value);
-    if (openTrooperId.value)
-        url.searchParams.set("trooper", openTrooperId.value);
-    else url.searchParams.delete("trooper");
+    url.searchParams.delete("trooper");
     router.replace({
         url: `${url.pathname}${url.search}`,
         preserveState: true,
         preserveScroll: true,
     });
 }
-watch([view, openTrooperId], syncUrl);
+watch(view, syncUrl);
 
 // The strength numbers are not part of the roster load: picking the tab, or a range on it, asks for
 // just that prop with a partial reload.
@@ -635,7 +640,7 @@ function syncNow() {
                     :loading="navigating"
                     :preset="savedView"
                     :links="links"
-                    @open="openTrooperId = $event"
+                    @open="openTrooper"
                 />
             </template>
             <section v-else-if="!strength && !troopers.length" class="rounded-md border border-border bg-card py-14">
@@ -655,7 +660,7 @@ function syncNow() {
                 :current-week="currentWeek"
                 :loading="navigating"
                 :loa-sync="loaSync"
-                @open="openTrooperId = $event"
+                @open="openTrooper"
             >
                 <!-- The way back up to the unit above waits in the attendance view's More menu, as the story has no toolbar. -->
                 <template v-if="parentCrumb" #more>
@@ -698,5 +703,4 @@ function syncNow() {
         </DialogContent>
     </Dialog>
 
-    <TrooperSheet :trooper-id="openTrooperId" :links="links" :sync-label="syncLabel" :loa-sync="loaSync" @close="openTrooperId = null" />
 </template>
