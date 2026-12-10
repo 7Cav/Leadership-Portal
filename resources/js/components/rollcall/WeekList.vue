@@ -81,15 +81,15 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                         :data-week="item.date"
                     >
                         <span class="flex items-center justify-between gap-2">
-                            <span :class="item.date === week.date && 'font-semibold'">{{ railLabel(item, index) }}</span>
+                            <span class="whitespace-nowrap" :class="item.date === week.date && 'font-semibold'">{{ railLabel(item, index) }}</span>
                             <span
-                                class="text-[12px]"
+                                class="text-[12px] whitespace-nowrap"
                                 :class="railNote(item).tone === 'bad' ? 'text-destructive' : railNote(item).tone === 'warn' ? 'text-warning' : 'text-muted-foreground'"
                                 data-testid="rail-note"
                                 >{{ railNote(item).text }}</span
                             >
                         </span>
-                        <span class="block text-[12px] text-muted-foreground">{{ weekLabel(item.date) }}</span>
+                        <span class="block truncate text-[12px] text-muted-foreground">{{ weekLabel(item.date) }}</span>
                     </Link>
                 </li>
             </ul>
@@ -135,6 +135,7 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                                 <span class="font-medium">{{ section.name }}</span>
                                 <span class="ml-2 font-mono text-[12px] text-muted-foreground">{{ section.designation }}</span>
                                 <span v-if="section.label" class="ml-2 rounded-sm border border-border px-1 text-[10px] font-semibold tracking-wide text-muted-foreground">{{ section.label }}</span>
+                                <span v-if="section.leader" class="block truncate text-[12px] text-muted-foreground" data-testid="list-leader">{{ section.leader }}</span>
                             </span>
                             <span class="tabular-nums" :class="!section.practiceAt && 'text-muted-foreground'" data-testid="list-practice">{{ practiceLabel(section.practiceAt) ?? '–' }}</span>
                             <span v-for="(pair, index) in [section.signed, section.marked]" :key="index" class="flex items-center gap-2 text-[12px] tabular-nums" :data-testid="index ? 'list-marked' : 'list-signed'">

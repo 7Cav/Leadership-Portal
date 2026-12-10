@@ -96,7 +96,7 @@ function onEdited(value) {
     <section aria-labelledby="step-4-title" class="max-w-[760px]" data-testid="rollcall-close">
         <h2 id="step-4-title" tabindex="-1" class="text-[18px] font-semibold outline-none">Close for review</h2>
         <p class="mt-1 text-muted-foreground tabular-nums" data-testid="close-attendance">
-            {{ counts.present + counts.makeup }} attended · {{ counts.missed }} not attended<template v-if="counts.unsigned"> · {{ counts.unsigned }} unsigned</template> · {{ counts.loa }} on
+            {{ counts.present }} attended<template v-if="counts.makeup"> · {{ counts.makeup }} make-up complete</template> · {{ counts.missed }} not attended<template v-if="counts.unsigned"> · {{ counts.unsigned }} unsigned</template> · {{ counts.loa }} on
             LOA. Two things before the report goes out.
         </p>
 
@@ -162,7 +162,8 @@ function onEdited(value) {
         </ol>
 
         <div class="mt-8 space-y-4 border-t border-border pt-5">
-            <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
+            <!-- The training card, when the page gives one, carries the date and topic itself, so they are not said twice. -->
+            <dl v-if="!$slots.training" class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
                 <dt class="text-muted-foreground">Training</dt>
                 <dd data-testid="close-training">{{ trainingLabel }}</dd>
             </dl>

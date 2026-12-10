@@ -1208,10 +1208,11 @@ const syncedLabel = computed(() => (props.roster?.syncedAt ? `${forumDateTime(pr
 
 // The page's title and its one line of context (Story 10.12): the section, then the week's practice once there is one.
 const sectionTitle = computed(() => (props.section ? (props.section.name && props.section.name !== props.section.designation ? props.section.name : props.section.designation) : ''));
+// The head says the practice once (Story 10.12 review): the practice slot line under it carries the time, and the
+// stage badge says when the week is not created yet, so this line is only for a week with no slot to show it.
 const practiceLine = computed(() => {
-    if (cycle.value && !created.value && !reportSent.value) return 'Not created yet';
     if (currentSlot.value?.week?.cancelled) return 'No practice this week';
-    if (!trainingStart.value) return null;
+    if (currentSlot.value || !trainingStart.value) return null;
     const at = new Date(trainingStart.value);
 
     return `Practice ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][at.getUTCDay()]} ${forumDateTime(at)}Z`;
@@ -1296,7 +1297,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
     <Head :title="section ? `Roll call ${section.designation} · 7Cav Leadership Portal` : 'Roll call · 7Cav Leadership Portal'" />
 
     <!-- No section chosen: the week list (Story 10.12), every section in scope and where its week stands. -->
-    <div v-if="!section" class="mx-auto max-w-[1240px]">
+    <div v-if="!section">
         <PageHeader title="Roll call">
             <template #meta>
                 <span data-testid="list-week">{{ weekTitle(week.start) }}</span> · threads close {{ closesLabel }}

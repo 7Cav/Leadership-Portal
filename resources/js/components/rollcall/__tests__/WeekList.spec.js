@@ -7,7 +7,7 @@ enableAutoUnmount(afterEach);
 const WEEK = { date: '2026-10-03', current: '2026-10-03', reporting: '2026-10-03' };
 const row = (extra) => ({ designation: '', name: '', platoon: '1/A/1-7', label: null, progress: {}, practiceAt: null, signed: null, marked: null, stage: 'open', ...extra });
 const SECTIONS = [
-    row({ id: 12, designation: '2/1/A/1-7', name: '2nd Section', practiceAt: '2026-10-08T20:00:00+00:00', signed: [3, 4], marked: [1, 4], stage: 'open' }),
+    row({ id: 12, designation: '2/1/A/1-7', name: '2nd Section', leader: 'SGT Okafor.B', practiceAt: '2026-10-08T20:00:00+00:00', signed: [3, 4], marked: [1, 4], stage: 'open' }),
     row({ id: 13, designation: '3/1/A/1-7', name: '3rd Section', stage: 'not_created' }),
     row({ id: 14, designation: '1/2/A/1-7', name: '1st Section', platoon: '2/A/1-7', stage: 'closed' }),
 ];
@@ -26,6 +26,8 @@ describe('WeekList (Story 10.12)', () => {
         expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['1/A/1-7', '2/A/1-7']);
         const open = wrapper.get('[data-section="12"]');
         expect(open.attributes('href')).toBe('/rollcall/12');
+        expect(open.get('[data-testid="list-leader"]').text()).toBe('SGT Okafor.B');
+        expect(wrapper.find('[data-section="13"] [data-testid="list-leader"]').exists()).toBe(false);
         expect(open.get('[data-testid="list-practice"]').text()).toBe('Thu 20 00Z');
         expect(open.get('[data-testid="list-signed"]').text()).toBe('3/4');
         expect(open.get('[data-testid="list-marked"]').text()).toBe('1/4');
