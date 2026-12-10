@@ -40,7 +40,6 @@ final class ReadinessMatrix
 
     /**
      * @return array{
-     *     crumb: string,
      *     unit: array{id: int, name: string, callsign: ?string, type: string},
      *     courses: list<array{id: int, code: string, name: string}>,
      *     troopers: list<array{id: int, displayName: string, rankShort: ?string, billet: ?string, role: ?string, sectionId: ?int, statuses: array<int, string>}>,
@@ -73,8 +72,6 @@ final class ReadinessMatrix
         ])->all();
 
         return [
-            // The page's last breadcrumb crumb (the shell reads `crumb` for a page nested under a nav item).
-            'crumb' => 'Training readiness',
             'unit' => ['id' => $unit->id, 'name' => $unit->name, 'callsign' => $unit->callsign, 'type' => $unit->type->value],
             'courses' => $courses->map(fn ($course) => ['id' => $course->id, 'code' => $course->code, 'name' => $course->name])->values()->all(),
             'troopers' => $rows,

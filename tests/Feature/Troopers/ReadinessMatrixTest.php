@@ -293,8 +293,8 @@ describe('the milpac deep link (6.7)', function () {
     });
 });
 
-it('names the page\'s breadcrumb crumb', function () {
-    readinessOpen($this->actingAs($this->leader), $this->section1)->assertInertia(fn ($page) => $page->where('crumb', 'Training readiness'));
+it('sends no crumb of its own: the page names its breadcrumb steps, so Training is not repeated (Story 10.11 review findings)', function () {
+    readinessOpen($this->actingAs($this->leader), $this->section1)->assertInertia(fn ($page) => $page->missing('crumb'));
 });
 
 it('reads in a constant number of queries however many troopers and courses there are', function () {
