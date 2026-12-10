@@ -167,14 +167,14 @@ final class TutorialSteps
                 'note' => null,
                 'guide' => 'read-your-roster',
                 'nav' => self::nav('Roster'),
-                // The Strength tab, then the way to a trooper's panel: Order of battle while no trooper rows are shown,
-                // Demo.K's row while no panel is open, and Open milpac in the panel.
+                // The Strength tab, then the way to a trooper's page: Order of battle while no trooper rows are shown,
+                // then Demo.K's row, or any trooper's name link when Demo.K is not there.
                 'highlight' => match (true) {
                     ! $strength => '[data-testid="view-strength"]',
                     ! $visited('/troopers/') => implode(', ', array_filter([
                         'body:not(:has([data-member], .tr-trooper)) [data-testid="view-orbat"]',
                         $demo === null ? null : 'body:not(:has([data-slot="sheet-content"])) :is([data-testid="trooper-'.$demo->id.'"], [data-testid="matrix-trooper-'.$demo->id.'"])',
-                        '[data-testid="sheet-open-trooper"]',
+                        $demo === null ? '[data-testid="trooper-link"]' : null,
                     ])),
                     default => null,
                 },

@@ -428,9 +428,10 @@ describe('Roster page', () => {
         wrapper.findComponent({ name: 'MatrixView' }).vm.$emit('open', 11);
         expect(visit).toHaveBeenLastCalledWith('/troopers/11');
 
+        // In place of the roster in the history, so Back does not land on the old link and forward again.
         mockPage.url = '/roster/1?view=orbat&trooper=12';
         factory();
-        expect(visit).toHaveBeenLastCalledWith('/troopers/12');
+        expect(visit).toHaveBeenLastCalledWith('/troopers/12', { replace: true });
     });
 
     it('offers All troopers, Leaders and Departed, and Unplaced with a warning count only when the server sends it (10.7)', async () => {

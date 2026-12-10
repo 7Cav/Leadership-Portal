@@ -128,13 +128,13 @@ watch(
 const query = ref("");
 const filter = ref("all");
 // A trooper opens on their own page (10.10, where the roster's side sheet went). An old link that still names one in
-// `?trooper=` goes there too.
+// `?trooper=` goes there too, in place of the roster in the history, so Back does not land on the link and forward again.
 function openTrooper(id) {
     router.visit(`${props.links.trooper}${id}`);
 }
 onMounted(() => {
     const old = Number(queryParam("trooper"));
-    if (old) openTrooper(old);
+    if (old) router.visit(`${props.links.trooper}${old}`, { replace: true });
 });
 
 // The view lives in the URL so a link or a reload lands on the same screen.
