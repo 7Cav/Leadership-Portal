@@ -12,6 +12,8 @@ use App\Commands\StaffPractices\RecordStaffPracticeHandler;
 use App\Kpi\AttendanceHistory;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
+use App\Kpi\TrooperAttendance;
+use App\Loa\UpcomingLeave;
 use App\Milpac\CounselingHistory;
 use App\Milpac\StaffPracticeHistory;
 use App\Milpac\TrooperMilpac;
@@ -59,6 +61,7 @@ class TrooperDetailController extends Controller
         private readonly CounselingFormParties $formParties,
         private readonly UnitGuidonRepository $guidons,
         private readonly PageAccess $pages,
+        private readonly UpcomingLeave $upcomingLeave,
     ) {}
 
     /**
@@ -73,16 +76,29 @@ class TrooperDetailController extends Controller
 
         // The subject says whether it opens only as the viewer's own page.
         $inScope = ! $this->pages->milpac($user, $trooper)->orAbort();
+        $week = WeekOf::start(CarbonImmutable::now());
+        $attendance = $this->attendanceNow($trooper, $week);
 
         return Inertia::render('TrooperDetail', [
-            ...$this->milpac->for($trooper, $this->scope->resolve($user), $this->missedWeeks($trooper)),
+            ...$this->milpac->for($trooper, $this->scope->resolve($user), $attendance?->missedWeeks ?? []),
+            // Their RC and SP over the KPI window, the practices missed in it and whether they are at risk or on leave
+            // this week (Story 10.10, what the roster Sheet showed): the shared KPI rows (AD-21). Null when not placed.
+            'kpis' => $attendance === null ? null : [
+                'rc' => [$attendance->rollcall->numerator, $attendance->rollcall->denominator],
+                'sp' => [$attendance->practice->numerator, $attendance->practice->denominator],
+                'missed' => $attendance->missed,
+                'atRisk' => $attendance->atRisk(),
+                'onLoa' => $attendance->onLoa,
+            ],
+            // The first day of a leave starting next Cav week, for the "Leave from" label; null with none (read-only).
+            'leaveFrom' => $this->upcomingLeave->startingAfter([$trooper->id], $week)[$trooper->id] ?? null,
             // Opened only because it is the viewer's own page (2026-10-28): the page leaves out what leads into their unit.
             'ownPage' => ! $inScope,
             // The guidon shown beside their section in the subtitle: the nearest one above it (their company's).
             'unitGuidon' => $this->unitGuidon($trooper),
             // Their attendance across every unit they were in (2026-10-27): anyone who may see the trooper now sees
             // the weeks from before a transfer too. Past weekly reports stay with the unit that sent them.
-            'attendance' => $this->history->forTrooper($trooper, WeekOf::start(CarbonImmutable::now())),
+            'attendance' => $this->history->forTrooper($trooper, $week),
             // Null while counseling is switched off (`portal.counseling`): the page then shows no panel.
             'counseling' => config('portal.counseling') ? $this->counseling($user, $trooper) : null,
             'staffPractices' => $this->staffPractices($user, $trooper),
@@ -187,19 +203,13 @@ class TrooperDetailController extends Controller
     }
 
     /**
-     * The weeks the trooper was marked missing a section practice in the current KPI window, oldest first. None
-     * for a trooper the sync has not placed: they have no section practice to miss.
-     *
-     * @return list<string>
+     * The trooper's row of the KPI window ending this week: their RC and SP, and the practices they were marked missing,
+     * oldest first. Null for a trooper the sync has not placed: they have no section practice to count.
      */
-    private function missedWeeks(Trooper $trooper): array
+    private function attendanceNow(Trooper $trooper, CarbonImmutable $week): ?TrooperAttendance
     {
         $section = $trooper->primary_section_id === null ? null : $this->units->findActive($trooper->primary_section_id);
 
-        if ($section === null) {
-            return [];
-        }
-
-        return $this->kpis->trooperAttendance($section, WeekOf::start(CarbonImmutable::now()))->get($trooper->id)?->missedWeeks ?? [];
+        return $section === null ? null : $this->kpis->trooperAttendance($section, $week)->get($trooper->id);
     }
 }

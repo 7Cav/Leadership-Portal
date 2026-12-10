@@ -606,6 +606,25 @@ describe('the makeup PM (Command Brief principle 2)', function () {
             ->where('makeup', ['username' => 'Reyes.M', 'missedWeeks' => ['2026-09-19', '2026-10-03']]));
     });
 
+    it('sends the KPI row the roster Sheet showed: RC, SP, missed, at risk and leave (Story 10.10)', function () {
+        $trooper = milpacTrooper($this->section1, ['username' => 'Reyes.M']);
+        milpacMark($trooper, $this->section1, 2, AttendanceStatus::Missed);
+        milpacMark($trooper, $this->section1, 1, AttendanceStatus::Missed);
+        Loa::factory()->create(['trooper_id' => $trooper->id, 'starts_at' => '2026-10-12', 'ends_at' => '2026-10-20']);
+
+        milpacOpen($this->actingAs($this->leader), $trooper)->assertInertia(fn ($page) => $page
+            ->where('kpis.missed', 2)
+            ->where('kpis.atRisk', true)
+            ->where('kpis.onLoa', false)
+            ->where('leaveFrom', '2026-10-12'));
+    });
+
+    it('sends no KPI row for a trooper the sync has not placed (Story 10.10)', function () {
+        $this->actingAs(User::factory()->admin()->create());
+
+        milpacOpen($this, Trooper::factory()->create())->assertInertia(fn ($page) => $page->where('kpis', null)->where('leaveFrom', null));
+    });
+
     it('offers none for a trooper who missed nothing in the window', function () {
         $trooper = milpacTrooper($this->section1, ['username' => 'Reyes.M']);
         milpacMark($trooper, $this->section1, 0, AttendanceStatus::Present);
