@@ -13,7 +13,7 @@ function factory(props = {}) {
     const { units, troopers } = roster();
 
     return mount(MatrixView, {
-        props: { units, troopers, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', ...props },
+        props: { units, troopers, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', expandAll: true, ...props },
         attachTo: document.body,
     });
 }
@@ -55,20 +55,22 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(wrapper.findAll('thead th.sum')).toHaveLength(0);
     });
 
-    it('rolls sections into aggregate rows at platoon scope, expandable', async () => {
-        const wrapper = factory();
+    it('rolls sections into folded summary rows at platoon scope, each opening on its own', async () => {
+        const wrapper = factory({ expandAll: false });
 
         expect(wrapper.find('[data-testid="agg-2"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="matrix-trooper-10"]').exists()).toBe(true); // ≤ 4 sections open
-        await wrapper.find('[data-testid="matrix-toggle-2"]').trigger('click');
+        expect(wrapper.find('[data-testid="matrix-toggle-2"]').attributes('aria-expanded')).toBe('false');
         expect(wrapper.find('[data-testid="matrix-trooper-10"]').exists()).toBe(false);
+        await wrapper.find('[data-testid="matrix-toggle-2"]').trigger('click');
+        expect(wrapper.find('[data-testid="matrix-trooper-10"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="matrix-toggle-3"]').attributes('aria-expanded')).toBe('false');
     });
 
     it("counts everyone in the week's roll call on a section row, an open roll call's unsigned too, and leaves LOA out", () => {
         const { units, troopers } = roster();
         // Section 3 this week: Reyes.M has not signed yet, Tanaka.H signed, and a third trooper is on LOA.
         const away = { ...troopers[3], id: 14, name: 'Okafor.B', displayName: 'PFC Okafor.B', loaWeeks: [CURRENT], weeks: WEEKS.map(() => ({ rollcall: 'unsigned', status: null, source: null, held: true })) };
-        const wrapper = mount(MatrixView, { props: { units, troopers: [...troopers, away], weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all' }, attachTo: document.body });
+        const wrapper = mount(MatrixView, { props: { units, troopers: [...troopers, away], weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', expandAll: true }, attachTo: document.body });
         const cells = wrapper.find('[data-testid="agg-3"]').findAll('.cc-focus');
 
         expect(cells[19].attributes('aria-label')).toContain('Roll call 1 of 2 signed.');
@@ -92,7 +94,7 @@ describe('Attendance matrix (roster-s3)', () => {
         const { units, troopers } = roster();
         const blank = (t) => ({ ...t, weeks: t.weeks.map(() => null) });
         const changed = troopers.map((t) => (t.id === 12 ? { ...blank(t), inSection: t.weeks.map(() => false) } : t.id === 10 ? { ...blank(t), departed: true, departedAt: '2026-09-01' } : t));
-        const mountWith = (filter) => mount(MatrixView, { props: { units, troopers: changed, weeks: WEEKS, currentWeek: CURRENT, query: '', filter }, attachTo: document.body });
+        const mountWith = (filter) => mount(MatrixView, { props: { units, troopers: changed, weeks: WEEKS, currentWeek: CURRENT, query: '', filter, expandAll: true }, attachTo: document.body });
 
         const staff = mountWith('all').find('[data-testid="matrix-trooper-12"]').findAll('.cc-focus');
         expect(staff[19].attributes('aria-label')).toContain('Roll call: No section that week. SP: No section that week.');
@@ -105,7 +107,7 @@ describe('Attendance matrix (roster-s3)', () => {
         const report = { attended: true, practiceType: 'sp', presenceType: 'office_hour', officeHour: { date: '2026-09-29' }, practices: ['1/1/A/1-7'] };
         const at = (i) => (i === 19 ? { state: 'open', hq: '1/A/1-7', sent: false, report: null } : i === 18 ? { state: 'met', hq: '1/A/1-7', sent: true, report } : i === 17 ? { state: 'loa', hq: '1/A/1-7', sent: false, report: null } : { state: 'notSent', hq: '1/A/1-7', sent: false, report: null });
         const staff = { ...troopers[2], kpis: null, weeks: WEEKS.map(() => null), inSection: WEEKS.map(() => false), staffWeeks: WEEKS.map((w, i) => at(i)), staffReports: { met: 1, due: 3, weeks: 4 } };
-        const wrapper = mount(MatrixView, { props: { units, troopers: [troopers[0], troopers[1], staff, troopers[3]], weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all' }, attachTo: document.body });
+        const wrapper = mount(MatrixView, { props: { units, troopers: [troopers[0], troopers[1], staff, troopers[3]], weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', expandAll: true }, attachTo: document.body });
         const row = wrapper.find('[data-testid="matrix-trooper-12"]');
         const cells = row.findAll('.cc-focus');
 
@@ -211,7 +213,7 @@ describe('Attendance matrix (roster-s3)', () => {
             trooper(15, 3, { name: 'Lind.K', weeks: WEEKS.map((w, i) => (i === 18 ? makeup : { rollcall: 'will_attend', status: 'present', source: 'manual', held: true })) }),
         ];
         const loaSync = { source: 'the forum LOA threads', lastSyncedAt: '2026-10-08T11:00:00+00:00', stale: false, neverSynced: false };
-        const wrapper = mount(MatrixView, { props: { units, troopers: rows, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', loaSync }, attachTo: document.body });
+        const wrapper = mount(MatrixView, { props: { units, troopers: rows, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', loaSync, expandAll: true }, attachTo: document.body });
         const status = (id) => wrapper.find(`[data-testid="matrix-trooper-${id}"] [data-testid="matrix-status"]`);
 
         expect(status(12).text()).toBe('At risk · 3 missed');

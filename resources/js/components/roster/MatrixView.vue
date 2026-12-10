@@ -45,6 +45,8 @@ import WeekCell from '@/components/patterns/WeekCell.vue';
 // outlined. Worst first by default. At platoon scope and wider, sections fold into aggregate rows. An ARIA grid: arrow
 // keys move between cells, Home/End jump along a row, Enter opens the trooper.
 const props = defineProps({
+    // Every section open from the start instead of the folded overview (Story 10.9 review findings; the specs use it).
+    expandAll: { type: Boolean, default: false },
     units: { type: Array, required: true },
     troopers: { type: Array, required: true },
     weeks: { type: Array, required: true },
@@ -100,7 +102,8 @@ const membersOf = computed(() => {
 });
 const activeMembers = (sectionId) => (membersOf.value.get(sectionId) ?? []).filter((t) => !t.departed);
 
-const expanded = ref(new Set(sections.value.length <= 4 ? sections.value.map((s) => s.id) : []));
+// A platoon or wider opens as an overview, one folded summary row per section (the picked story); a lone section opens.
+const expanded = ref(new Set(props.expandAll || sections.value.length === 1 ? sections.value.map((s) => s.id) : []));
 function toggle(id) {
     const next = new Set(expanded.value);
     next.has(id) ? next.delete(id) : next.add(id);
