@@ -28,7 +28,7 @@ export function rankIndex(rank) {
     return index === -1 ? -1 : index;
 }
 
-/** `officer`, `warrant`, `nco` or `enlisted` — the rank badge's tone. */
+/** `officer`, `warrant`, `nco` or `enlisted` — the tier `rankStatus` maps to a tone. */
 export function rankTier(rank) {
     const index = rankIndex(rank);
     if (index >= RANK_ORDER.indexOf('2LT')) return 'officer';
@@ -36,6 +36,14 @@ export function rankTier(rank) {
     if (index >= RANK_ORDER.indexOf('CPL')) return 'nco';
 
     return 'enlisted';
+}
+
+// A rank as a StatusLabel (Story 10.4, was RankBadge): commissioned officers solid, warrant officers and NCOs outlined
+// strong, enlisted muted, so seniority reads at a glance down a column. The hover names the rank in full.
+const RANK_TONES = { officer: 'solid', warrant: 'strong', nco: 'strong', enlisted: 'neutral' };
+
+export function rankStatus(rank, title = null) {
+    return { tone: RANK_TONES[rankTier(rank)] ?? 'neutral', hint: title || RANK_NAMES[rank] || rank || 'Rank unknown' };
 }
 
 // The command team in chain-of-command order (#444): the commanding billet, then the second in command, then the

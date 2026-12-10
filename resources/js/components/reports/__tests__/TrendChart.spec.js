@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import TrendChart from '../TrendChart.vue';
-import Sparkline from '../../home/Sparkline.vue';
+import Sparkline from '@/components/patterns/Sparkline.vue';
 
 const point = (week, reported, rc, sp = rc, current = false) => ({ week, current, reported, rc, sp });
 
@@ -46,7 +46,7 @@ describe('TrendChart ticks', () => {
     });
 });
 
-describe('Home Sparkline', () => {
+describe('Sparkline on a KPI series', () => {
     it('says "no data" for a reported week with no value', () => {
         const wrapper = mount(Sparkline, {
             props: {

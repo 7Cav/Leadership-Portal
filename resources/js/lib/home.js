@@ -1,4 +1,4 @@
-import { KPIS, kpiValue } from '@/lib/report';
+import { KPIS, changeTone, kpiValue } from '@/lib/report';
 
 // Presentation rules for the Home dashboard tiles (Story 5.9). The numbers come from the server
 // (KpiService and sent snapshots, AD-21); this only turns them into a series per KPI.
@@ -30,14 +30,14 @@ export function hasTrend(series) {
     return series.filter((point) => point.value !== null).length >= 2 && series.some((point) => !point.live && point.value !== null);
 }
 
-// The change since the latest sent week, in the shape `DeltaBadge` takes; null without a baseline.
+// The change since the latest sent week, in the shape `Delta` takes; null without a baseline.
 export function tileChange(kpi, series) {
     const now = series[series.length - 1].value;
     const before = [...series.slice(0, -1)].reverse().find((point) => point.value !== null)?.value;
     if (now === null || before === undefined) return null;
 
     const value = now - before;
-    const tone = value === 0 ? 'neutral' : (value > 0) === (kpi.polarity > 0) ? 'good' : 'bad';
+    const tone = changeTone(value, kpi);
 
     return {
         value,

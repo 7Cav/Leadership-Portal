@@ -4,7 +4,7 @@ import { PhCalendarBlank, PhWarning } from '@phosphor-icons/vue';
 import { forumDate, forumDateTime } from '@/lib/forumDate';
 
 // Where the leave data behind a screen's numbers comes from and when it last synced (Story 4.3, AD-20), for the
-// screens whose figures move with leave (on LOA, at-risk, the LOA weeks) but that draw no `LoaBadge` per trooper.
+// screens whose figures move with leave (on LOA, at-risk, the LOA weeks) but that draw no LOA label per trooper.
 // `sync` is `LoaSyncState::toArray()`, the same the badge's popover reads, so both say the same thing. A failed,
 // overdue or missing sync is said in words, with a warning icon, so a stale on-LOA count is never read as current.
 const props = defineProps({

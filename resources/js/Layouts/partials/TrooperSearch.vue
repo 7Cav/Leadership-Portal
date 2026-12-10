@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import RankBadge from '@/components/roster/RankBadge.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import { rankStatus } from '@/lib/roster';
 import { DEBOUNCE_MS, MAX_CHARS, MIN_CHARS, useTrooperSearch } from '@/composables/useTrooperSearch';
 import { reloadPage, sessionEnded } from '@/lib/postJson';
 
@@ -195,7 +196,7 @@ function choose(trooper) {
                             @select="choose(trooper)"
                         >
                             <RankInsignia :rank="trooper.rank" />
-                            <RankBadge :rank="trooper.rank" :title="trooper.rankFull" />
+                            <StatusLabel v-bind="rankStatus(trooper.rank, trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                             <span class="min-w-0 truncate font-medium" :class="trooper.departed && 'text-muted-foreground'">{{ trooper.name }}</span>
                             <Badge v-if="trooper.departed" variant="neutral" class="shrink-0 text-[11px]"><PhSignOut />Departed</Badge>
                             <span class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>

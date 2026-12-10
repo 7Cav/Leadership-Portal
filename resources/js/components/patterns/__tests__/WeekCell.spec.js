@@ -35,3 +35,20 @@ describe('WeekCell for a line HQ staff week', () => {
         expect(cell.find('[data-testid="staff-sent"]').exists()).toBe(false);
     });
 });
+
+// Story 10.4: merged with the Epic 4 mockup's cell.
+describe('WeekCell, shared', () => {
+    it('outlines this week and fades a week out of focus', () => {
+        const cell = mount(WeekCell, { props: { rc: 'ok', sp: 'ok', current: true, dim: true } });
+
+        expect(cell.classes()).toEqual(expect.arrayContaining(['outline-primary', 'opacity-55']));
+        expect(cell.attributes('data-current')).toBe('true');
+    });
+
+    it('says the week in words when given them, and is decoration otherwise', () => {
+        const spoken = mount(WeekCell, { props: { rc: 'ok', sp: 'bad', label: '03OCT26: roll call Will attend, SP Not attended' } });
+        expect(spoken.attributes()).toMatchObject({ role: 'img', 'aria-label': '03OCT26: roll call Will attend, SP Not attended', title: '03OCT26: roll call Will attend, SP Not attended' });
+
+        expect(mount(WeekCell, { props: { sp: 'ok' } }).attributes('role')).toBeUndefined();
+    });
+});

@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { KPIS, formatKpi, kpiChange, stamp, unitLabel } from '@/lib/report';
-import DeltaBadge from './DeltaBadge.vue';
+import Delta from '@/components/patterns/Delta.vue';
 
 // The pre-send overview (5.5): exactly what will freeze — the six KPIs with their change, the
 // training subject and the notes — plus anything still open or missing, and the reason the send
@@ -146,7 +146,7 @@ const blank = computed(() => !reason.value.trim());
                         <dt class="text-xs text-muted-foreground">{{ kpi.label }}</dt>
                         <dd class="flex items-baseline gap-1.5">
                             <span class="font-semibold tabular-nums">{{ formatKpi(kpis, kpi) }}</span>
-                            <DeltaBadge :change="kpiChange(delta, kpi)" />
+                            <Delta :change="kpiChange(delta, kpi)" />
                         </dd>
                     </div>
                 </dl>

@@ -10,12 +10,12 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Skeleton } from '@/components/ui/skeleton';
 import { forumDate } from '@/lib/forumDate';
 import { makeupPmUrl } from '@/lib/makeupPm';
-import { billetLine, percentLabel, percentTone, RC_STATES, sourceLabel, SP_STATES, trooperWeekCell, weekLabel } from '@/lib/roster';
+import { billetLine, percentLabel, percentTone, rankStatus, RC_STATES, sourceLabel, SP_STATES, trooperWeekCell, weekLabel } from '@/lib/roster';
 import { staffMetText, staffReportsText, staffReportsTone, staffSentText, staffTipRows, staffWeekText, withStaffWeek } from '@/lib/staffWeeks';
-import RankBadge from './RankBadge.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import StaffPracticeList from './StaffPracticeList.vue';
 import TransferList from './TransferList.vue';
-import WeekCell from './WeekCell.vue';
+import WeekCell from '@/components/patterns/WeekCell.vue';
 
 // The trooper Sheet both roster views open (roster-s2/s3 `openTrooper`): identity and billet, the
 // 20-week heatmap, the last 8 weeks' marks with their source, and the way out to rollcall and
@@ -120,7 +120,7 @@ const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted
         <SheetContent class="w-full gap-0 bg-card p-0 sm:max-w-[30rem]" data-testid="trooper-sheet">
             <template v-if="state === 'ready' && trooper">
                 <SheetHeader class="flex-row items-start gap-3 border-b border-border p-5 pr-12">
-                    <RankBadge :rank="trooper.rank" :title="trooper.rankFull" large />
+                    <StatusLabel v-bind="rankStatus(trooper.rank, trooper.rankFull)" class="h-9 min-w-12 justify-center px-2 text-[13px] tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                     <div class="min-w-0">
                         <SheetDescription class="text-xs" data-testid="sheet-billet">
                             {{ billetLine(trooper.billet, sectionLabel) }}

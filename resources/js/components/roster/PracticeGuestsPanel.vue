@@ -4,9 +4,9 @@ import RankInsignia from '@/components/RankInsignia.vue';
 import { PhInfo, PhMedal, PhUsers } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import RankBadge from '@/components/roster/RankBadge.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { weekLabel } from '@/lib/forumDate';
-import { percentLabel } from '@/lib/roster';
+import { percentLabel, rankStatus } from '@/lib/roster';
 
 // "Guests at our practices" (JSAM evidence, decided 2026-10-23): troopers from outside this unit who attended its
 // sections' practices, how often, when last, and whether they also attend their own section. The Joint Service
@@ -88,7 +88,7 @@ const candidates = computed(() => rows.value.filter((row) => row.candidate).leng
                         <td class="px-4 py-2">
                             <span class="flex items-center gap-2">
                                 <RankInsignia :rank="row.rank" />
-                                <RankBadge :rank="row.rank" :title="row.rankFull" />
+                                <StatusLabel v-bind="rankStatus(row.rank, row.rankFull)" class="w-12 justify-center tabular-nums">{{ row.rank || '?' }}</StatusLabel>
                                 <span class="truncate font-medium">{{ row.name }}</span>
                             </span>
                         </td>

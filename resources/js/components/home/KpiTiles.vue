@@ -4,10 +4,11 @@ import { PhArrowsClockwise, PhWarning } from '@phosphor-icons/vue';
 import { formatKpi } from '@/lib/report';
 import { hasTrend, tileChange, tileSeries, TILES } from '@/lib/home';
 import { forumDateTime } from '@/lib/forumDate';
-import DeltaBadge from '@/components/reports/DeltaBadge.vue';
+import Figure from '@/components/patterns/Figure.vue';
+import FiguresRow from '@/components/patterns/FiguresRow.vue';
 import LoaSyncNote from '@/components/LoaSyncNote.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
-import Sparkline from './Sparkline.vue';
+import Sparkline from '@/components/patterns/Sparkline.vue';
 
 // The six canonical KPIs for the viewer's scope (Story 5.9, shell-f.html "Last 30 days"): live
 // values from the shared KPI service, each with its trailing weeks of sent snapshots. Strength is
@@ -53,23 +54,18 @@ const rosterAt = computed(() => (roster.value.syncedAt && rosterText.value.lengt
 
 <template>
     <div>
-        <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3 xl:grid-cols-6" data-testid="kpi-tiles">
-            <div v-for="tile in tiles" :key="tile.kpi.key" class="flex min-w-0 flex-col bg-card p-3.5" :data-kpi="tile.kpi.key">
-                <dt class="text-xs text-muted-foreground">{{ tile.kpi.label }}</dt>
-                <dd class="mt-0.5 flex items-baseline gap-2">
-                    <span class="text-2xl font-semibold tracking-tight tabular-nums">{{ tile.value }}</span>
-                    <DeltaBadge :change="tile.change" />
-                </dd>
+        <FiguresRow class="sm:grid-cols-3 xl:grid-cols-6" data-testid="kpi-tiles">
+            <Figure v-for="tile in tiles" :key="tile.kpi.key" :label="tile.kpi.label" :value="tile.value" :change="tile.change" :data-kpi="tile.kpi.key">
                 <!-- The headcount with HQ staff and groups, labelled apart from the rollcall figure above (#424). -->
                 <dd v-if="tile.kpi.key === 'strength' && kpis.current.headcount != null" class="mt-0.5 text-[11px] text-muted-foreground" data-testid="headcount">
                     Headcount <b class="font-semibold text-foreground tabular-nums">{{ kpis.current.headcount }}</b>, with staff
                 </dd>
-                <dd class="mt-2 min-h-7">
+                <template #trend>
                     <Sparkline v-if="tile.trend" :series="tile.series" :label="tile.kpi.label" :format="tile.format" />
                     <span v-else class="text-[11px] text-muted-foreground" data-testid="building-history">Building history</span>
-                </dd>
-            </div>
-        </dl>
+                </template>
+            </Figure>
+        </FiguresRow>
         <p
             class="mt-2 flex items-center gap-1.5 text-xs"
             :class="rosterProblem ? 'text-warning' : 'text-muted-foreground'"

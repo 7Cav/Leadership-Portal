@@ -14,9 +14,9 @@ import {
 import { Button } from '@/components/ui/button';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { weekPhrase } from '@/lib/forumDate';
-import { dayTime, displayStatus, percent, points, TYPE_LABEL, unitLabel } from '@/lib/reportRollup';
+import { dayTime, displayStatus, STATUS, statusLabel, percent, points, TYPE_LABEL, unitLabel } from '@/lib/reportRollup';
 import SelfReportedNotice from '@/components/reports/SelfReportedNotice.vue';
-import StatusPill from './StatusPill.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 
 // The selected unit's report in the roll-up workspace (report-p2.html's right panel). A sent
 // report shows its frozen snapshot (AD-12); anything unsent is labelled live, so a reviewer never
@@ -88,7 +88,7 @@ function ratioLine(child) {
             <p class="text-xs text-muted-foreground">{{ TYPE_LABEL[node.type] }} report, {{ weekPhrase(week.start) }}</p>
             <div class="flex flex-wrap items-center gap-2">
                 <h2 :id="titleId" class="text-base leading-snug font-semibold">{{ unitLabel(node) }}</h2>
-                <StatusPill :status="status" />
+                <StatusLabel v-bind="statusLabel(status)" :data-status="status">{{ STATUS[status].label }}</StatusLabel>
             </div>
             <p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                 <PhLockSimple v-if="node.status === 'sent'" class="size-3.5" aria-hidden="true" />
@@ -133,7 +133,7 @@ function ratioLine(child) {
                         <button type="button" class="underline-offset-2 hover:underline" @click="emit('select', child.id)">
                             {{ unitLabel(child) }}
                         </button>
-                        <StatusPill :status="displayStatus(child)" />
+                        <StatusLabel v-bind="statusLabel(displayStatus(child))" :data-status="displayStatus(child)">{{ STATUS[displayStatus(child)].label }}</StatusLabel>
                         <Button variant="ghost" size="xs" class="ml-auto" data-testid="copy-reminder-child" :data-reminder-unit="child.id" @click="emit('copy-reminder', child)">
                             <PhCopy />Copy reminder
                         </Button>
@@ -195,7 +195,7 @@ function ratioLine(child) {
                             <span v-if="child.callsign" class="block truncate text-xs text-muted-foreground">{{ child.name }}</span>
                         </button>
                         <span class="text-xs text-muted-foreground tabular-nums">{{ ratioLine(child) }}</span>
-                        <StatusPill :status="displayStatus(child)" />
+                        <StatusLabel v-bind="statusLabel(displayStatus(child))" :data-status="displayStatus(child)">{{ STATUS[displayStatus(child)].label }}</StatusLabel>
                     </li>
                 </ul>
             </div>

@@ -45,7 +45,8 @@ describe('StaffHqHealth', () => {
 
         expect(value.text()).toBe('10 of 17');
         expect(value.classes()).toContain('whitespace-nowrap');
-        expect(strength.find('dd').classes()).toContain('flex-col');
+        // The sparkline sits in its own line under the value (Figure's trend slot), not beside it.
+        expect(strength.findAll('dd')[1].find('[data-testid="sparkline"]').exists()).toBe(true);
         expect(card.find('[data-testid="health-staff"] dd').classes()).toContain('whitespace-nowrap');
     });
 

@@ -25,7 +25,8 @@ describe('KPI formatting', () => {
     it('colours a change by what it means for that KPI (5.4)', () => {
         expect(kpiChange({ strength: 1 }, kpi('strength'))).toMatchObject({ text: '+1', tone: 'good', direction: 'up' });
         expect(kpiChange({ atRisk: 1 }, kpi('atRisk'))).toMatchObject({ text: '+1', tone: 'bad' });
-        expect(kpiChange({ onLoa: -1 }, kpi('onLoa'))).toMatchObject({ text: '-1', tone: 'good' });
+        expect(kpiChange({ onLoa: -1 }, kpi('onLoa'))).toMatchObject({ text: '-1', tone: 'neutral' });
+        expect(kpiChange({ makeups: 3 }, kpi('makeups'))).toMatchObject({ text: '+3', tone: 'neutral' });
         expect(kpiChange({ makeups: 0 }, kpi('makeups'))).toMatchObject({ text: '0', tone: 'neutral', direction: 'flat' });
     });
 

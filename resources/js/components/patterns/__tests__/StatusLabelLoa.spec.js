@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { computed, defineComponent } from 'vue';
 import { mount } from '@vue/test-utils';
-import LoaBadge from '../LoaBadge.vue';
+import { PhWarning } from '@phosphor-icons/vue';
+import StatusLabel from '../StatusLabel.vue';
+import { loaStatus } from '@/lib/loaStatus';
 
-// Story 4.5: the shared inline LOA badge. It draws the resolver's state (4.4) and the sync provenance (4.3);
-// it never decides coverage itself.
+// Story 4.5: the shared inline LOA label, drawn by StatusLabel from loaStatus() since Story 10.4. It draws the
+// resolver's state (4.4) and the sync provenance (4.3); it never decides coverage itself.
+
+// The label the way the roll call's TrooperCard renders it.
+const LoaBadge = defineComponent({
+    components: { StatusLabel },
+    props: { cover: { type: Object, default: null }, sync: { type: Object, default: null } },
+    setup(props) {
+        return { loa: computed(() => loaStatus(props.cover, props.sync)), PhWarning };
+    },
+    template: `
+        <StatusLabel v-if="loa" :tone="loa.tone" :dashed="loa.dashed" :icon="loa.needsAction ? PhWarning : null" :hint="loa.hint"
+            :details="loa.details" :data-state-kind="loa.state" data-testid="loa-badge" testid="loa">{{ loa.label }}</StatusLabel>`,
+});
 
 const covered = (overrides = {}) => ({
     state: 'covered',
@@ -46,7 +61,7 @@ const synced = (overrides = {}) => ({
 
 const badge = (props) => mount(LoaBadge, { props });
 
-describe('LoaBadge', () => {
+describe('LOA status label', () => {
     describe('a leave that was read', () => {
         it('shows the type and the end date in forum convention', () => {
             const wrapper = badge({ cover: covered(), sync: synced() });
@@ -232,7 +247,7 @@ describe('LoaBadge', () => {
         });
     });
 
-    it('uses no dots or dashes as separators in the pill', () => {
+    it('uses no dots or dashes as separators in the label', () => {
         for (const cover of [covered(), covered({ endsAt: null, ongoing: true }), needsReview()]) {
             expect(badge({ cover, sync: synced() }).get('[data-testid="loa-badge"]').text()).not.toMatch(/[·—–]/);
         }

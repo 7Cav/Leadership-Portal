@@ -7,8 +7,8 @@ import NoValue from '@/components/NoValue.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { forumDate, weekLabel, zuluTime } from '@/lib/forumDate';
 import WeekHeading from '@/components/week/WeekHeading.vue';
-import { KPIS, formatKpi, kpiValue, percent, sentenceDiff, stamp } from '@/lib/report';
-import DeltaBadge from './DeltaBadge.vue';
+import { KPIS, changeTone, formatKpi, kpiValue, percent, sentenceDiff, stamp } from '@/lib/report';
+import Delta from '@/components/patterns/Delta.vue';
 import KpiGrid from './KpiGrid.vue';
 
 // History (P3): the unit's sent reports, newest first, each exactly as frozen. "Changes" compares
@@ -48,7 +48,7 @@ function change(kpi) {
         value,
         text: `${value > 0 ? '+' : ''}${value}`,
         direction: value === 0 ? 'flat' : value > 0 ? 'up' : 'down',
-        tone: value === 0 ? 'neutral' : (value > 0) === (kpi.polarity > 0) ? 'good' : 'bad',
+        tone: changeTone(value, kpi),
         unit: kpi.rate ? 'points' : '',
     };
 }
@@ -147,7 +147,7 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                                         <TableCell>{{ kpi.label }}</TableCell>
                                         <TableCell class="text-right text-muted-foreground tabular-nums">{{ formatKpi(previous.kpis, kpi) }}</TableCell>
                                         <TableCell class="text-right font-medium tabular-nums">{{ formatKpi(current.kpis, kpi) }}</TableCell>
-                                        <TableCell class="text-right"><DeltaBadge :change="change(kpi)" /></TableCell>
+                                        <TableCell class="text-right"><Delta :change="change(kpi)" /></TableCell>
                                     </TableRow>
                                 </TableBody>
                             </Table>

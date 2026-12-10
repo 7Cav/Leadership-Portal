@@ -6,6 +6,11 @@
 // its practice ends (#634): the half shows the mark dimmed and dashed, as it doesn't count yet. A line HQ staff week
 // (`staff`, from `withStaffWeek()`) is their staff report: the top half whether it was sent, the bottom half whether
 // it met the rule, drawn like a roll call and an SP (solid when done, slashed when not, dashed while the week runs).
+//
+// Shared since Story 10.4 (merged with the Epic 4 mockup's cell): `current` outlines this week in gold, `dim` fades a
+// week outside the view's focus, and `label` says the week in words ("03OCT26: roll call Will attend, SP Attended"), which
+// makes the cell an image a screen reader announces and a mouse can hover. Without `label` the cell is decoration beside
+// text that says the same.
 defineProps({
     rc: { type: String, default: null },
     sp: { type: String, required: true },
@@ -13,11 +18,21 @@ defineProps({
     auto: { type: Boolean, default: false },
     pending: { type: String, default: null },
     staff: { type: Object, default: null },
+    current: { type: Boolean, default: false },
+    dim: { type: Boolean, default: false },
+    label: { type: String, default: null },
 });
 </script>
 
 <template>
-    <span class="roster-cc" :class="[`roster-cc--${size}`, { 'roster-cc--auto': auto }]">
+    <span
+        class="roster-cc"
+        :class="[`roster-cc--${size}`, { 'roster-cc--auto': auto, 'outline-2 outline-offset-1 outline-primary': current, 'opacity-55': dim }]"
+        :role="label ? 'img' : undefined"
+        :aria-label="label ?? undefined"
+        :title="label ?? undefined"
+        :data-current="current ? 'true' : undefined"
+    >
         <span v-if="rc" class="roster-h" :class="`roster-h--${rc}`" :data-testid="staff ? 'staff-sent' : undefined" />
         <span class="roster-h" :class="[`roster-h--${sp}`, { 'roster-h--waiting': pending }]" :title="pending ?? undefined" :data-testid="staff ? 'staff-accountability' : undefined" />
     </span>

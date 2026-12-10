@@ -6,7 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import RankBadge from '@/components/roster/RankBadge.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import { rankStatus } from '@/lib/roster';
 import { DEBOUNCE_MS, MAX_CHARS, MIN_CHARS } from '@/composables/useTrooperSearch';
 import { messageFor, unreachable } from '@/composables/useRollcallAutosave';
 import { postJson, reloadPage, sessionEnded } from '@/lib/postJson';
@@ -259,7 +260,7 @@ async function undo(guest) {
                         :data-testid="`guest-result-${trooper.id}`"
                         @click="add(trooper)"
                     >
-                        <RankBadge :rank="trooper.rank" />
+                        <StatusLabel v-bind="rankStatus(trooper.rank)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                         <span class="min-w-0 truncate font-medium">{{ trooper.name }}</span>
                         <span class="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
                             <template v-if="trooper.listed">Already listed</template>
@@ -274,7 +275,7 @@ async function undo(guest) {
 
         <ul v-if="list.length" class="divide-y divide-border" data-testid="guest-list">
             <li v-for="guest in list" :key="guest.trooperId" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-2.5" :data-testid="`guest-${guest.trooperId}`">
-                <RankBadge :rank="guest.rank" />
+                <StatusLabel v-bind="rankStatus(guest.rank)" class="w-12 justify-center tabular-nums">{{ guest.rank || '?' }}</StatusLabel>
                 <span class="min-w-0 truncate font-medium">{{ guest.name }}</span>
                 <span class="font-mono text-xs text-muted-foreground">{{ guest.section ?? 'No section' }}</span>
                 <Badge v-if="guest.source === 'capture'" variant="neutral" class="font-normal" data-testid="guest-source">
