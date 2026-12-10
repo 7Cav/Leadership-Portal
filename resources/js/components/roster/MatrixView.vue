@@ -330,8 +330,10 @@ function clearAll() {
                     <tr>
                         <td :colspan="range.length + 4" class="!py-12">
                             <div class="sticky left-0 flex w-[min(100%,calc(100vw-3rem))] flex-col items-center">
-                                <EmptyState :icon="PhMagnifyingGlass" title="No troopers match these filters">Clear the filters to see everyone in this unit.</EmptyState>
-                                <Button variant="secondary" size="sm" class="mt-3" @click="clearAll">Clear filters</Button>
+                                <EmptyState :icon="PhMagnifyingGlass" title="No troopers match these filters">
+                                    Clear the filters to see everyone in this unit.
+                                    <template #action><Button variant="secondary" size="sm" @click="clearAll">Clear filters</Button></template>
+                                </EmptyState>
                             </div>
                         </td>
                     </tr>

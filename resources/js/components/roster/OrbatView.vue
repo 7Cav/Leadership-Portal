@@ -400,8 +400,8 @@ function clearAll() {
                         <td colspan="8" class="py-14">
                             <EmptyState :icon="PhMagnifyingGlass" :title="query.trim() ? `No troopers match &quot;${query.trim()}&quot;` : 'No troopers match this filter'" class="sticky left-0 w-[min(100%,calc(100vw-3rem))]">
                                 Check the spelling, or try a rank like SGT or a billet like medic.
+                                <template #action><Button variant="secondary" size="sm" @click="clearAll">Clear filter</Button></template>
                             </EmptyState>
-                            <div class="mt-3 flex justify-center"><Button variant="secondary" size="sm" @click="clearAll">Clear filter</Button></div>
                         </td>
                     </tr>
                 </tbody>
