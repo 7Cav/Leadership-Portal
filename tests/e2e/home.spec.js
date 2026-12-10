@@ -21,10 +21,11 @@ test('a company commander reads the briefing and drills into a report', async ({
     // The two numbers are labelled apart: the rollcall figure the rates are over, and the headcount with staff (#424).
     await expect(tiles.locator('[data-kpi="strength"] dt')).toHaveText('Strength');
     await expect(tiles.getByTestId('headcount')).toHaveText(/Headcount \d+, with staff/);
-    // The roster's source and freshness is read with the figure, and in its tooltip.
+    // The roster's source and freshness is read with the figure, and in its tooltip. The seed has no sync run, so the
+    // tooltip says the roster has not synced yet; a synced one names its source ("Roster synced from milpac").
     await expect(page.getByTestId('roster-freshness')).toHaveCount(1);
     await tiles.getByTestId('kpi-note-strength').hover();
-    await expect(page.getByTestId('kpi-hint-strength')).toContainText('Roster');
+    await expect(page.getByTestId('kpi-hint-strength').first()).toContainText(/roster/i);
 
     // Needs you: the three sections still holding up the chain, numbered.
     const needs = page.getByTestId('needs-you');
