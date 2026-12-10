@@ -452,10 +452,13 @@ function pickUnit(id) {
 onBeforeUnmount(() => clearTimeout(highlightTimer));
 
 // `?unit=<id>` opens that unit, as the template preview's "no nickname found" note links here to where a section's
-// nickname is set.
+// nickname is set, so the Name line opens with it.
 onMounted(() => {
     const id = Number(new URLSearchParams(window.location.search).get('unit'));
-    if (Number.isInteger(id) && id > 0) pickUnit(id);
+    if (Number.isInteger(id) && id > 0) {
+        pickUnit(id);
+        nextTick(() => (lineOpen.name = true));
+    }
 });
 
 // Mirrors `UnitType::rank()` (app/Models/UnitType.php) — Regiment first, one rank per echelon.
@@ -682,7 +685,11 @@ function submitEdit() {
 }
 
 // The Under line's pencil opens the Move dialog, which picks the new parent itself; closing it puts the parent back.
+// The dialog shares the Name line's form, so a rename typed there and left unsaved is put back first: a move saves
+// the move alone (Story 10.20 review findings).
 function openMove() {
+    editForm.name = selectedUnit.value?.name ?? '';
+    editForm.callsign = selectedUnit.value?.callsign ?? '';
     editForm.parent_id = selectedUnit.value?.parent_id ?? null;
     editForm.clash = null;
     editForm.clash_ordinal = '';
@@ -706,6 +713,7 @@ function cancelEdit() {
     editForm.callsign = selectedUnit.value.callsign ?? '';
     editForm.parent_id = selectedUnit.value.parent_id;
     editForm.clearErrors();
+    lineOpen.name = false;
 }
 
 // What waits on an Admin, counted for the inbox row: billets, people in an inactive unit and unplaced troopers.

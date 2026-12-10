@@ -8,6 +8,7 @@ import { moveOutcome, movePreview, ordinalOf } from '@/lib/unitDesignation';
 // The Move dialog (2026-11-02): a move rebuilds the designation from the new parent, and a clash there is settled before
 // the save. The edit form is reactive here so the dialog follows the picked parent, as it does in the page.
 const sent = [];
+const sentNames = [];
 
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
@@ -24,6 +25,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
             clearErrors: vi.fn(),
             patch(url) {
                 sent.push({ url, parent_id: this.parent_id, clash: this.clash, clash_ordinal: this.clash_ordinal });
+                sentNames.push({ name: this.name, callsign: this.callsign });
             },
         }),
 }));
@@ -77,6 +79,7 @@ async function choose(value) {
 
 afterEach(() => {
     sent.length = 0;
+    sentNames.length = 0;
     document.body.innerHTML = '';
 });
 
@@ -120,6 +123,22 @@ describe('moveOutcome', () => {
 });
 
 describe('Settings/OrgStructure Move dialog', () => {
+    it('moves the unit alone, leaving out a rename typed on the Name line and not saved (10.20 review findings)', async () => {
+        const wrapper = mount(OrgStructure, { props: { units: units(), isAdmin: true }, attachTo: document.body });
+        await wrapper.find('[data-testid="unit-row-5"]').trigger('click');
+        await wrapper.find('[data-testid="edit-line-name"]').trigger('click');
+        await wrapper.find('[data-testid="edit-name"]').setValue('Renamed Platoon');
+        await wrapper.find('[data-testid="edit-line-under"]').trigger('click');
+        await flushPromises();
+        await chooseSearch(wrapper, 'edit-parent_id', 9);
+        await flushPromises();
+
+        inBody('move-confirm').click();
+        expect(sent[0].parent_id).toBe(9);
+        expect(sentNames[0]).toEqual({ name: '1st Platoon', callsign: '1/A/1-7' });
+        wrapper.unmount();
+    });
+
     it('saves straight away when nothing under the new parent holds the designation', async () => {
         const wrapper = await openMove(units(), 9);
 
