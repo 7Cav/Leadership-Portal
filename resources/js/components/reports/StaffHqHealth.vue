@@ -4,7 +4,6 @@ import { Link } from '@inertiajs/vue3';
 import Figure from '@/components/patterns/Figure.vue';
 import FiguresRow from '@/components/patterns/FiguresRow.vue';
 import Sparkline from '@/components/patterns/Sparkline.vue';
-import { Card } from '@/components/ui/card';
 import { weekEnding, weekLabel } from '@/lib/forumDate';
 
 // How an HQ's unit stood in one Cav week, beside its staff reports: SP and roll call over the KPI window (the numbers
@@ -16,6 +15,9 @@ const props = defineProps({
     health: { type: Object, required: true },
     // On the overview: the link to show another HQ's health, given its id. Absent on a single report.
     hqHref: { type: Function, default: null },
+    // `section`: on a single report, read under it as a document (Story 10.18, variant B): the heading over the strip,
+    // not in a card of its own.
+    variant: { type: String, default: 'card', validator: (value) => ['card', 'section'].includes(value) },
 });
 
 const pct = (v) => (v === null || v === undefined ? null : Math.round(v * 100));
@@ -30,6 +32,8 @@ const span = computed(() => {
     return `${weeks.length === 1 ? 'Last week' : `Last ${weeks.length} weeks`}, ${from} to ${to}`;
 });
 
+const withUnit = (value, unit) => (value === null || value === undefined ? null : `${value}${unit ?? ''}`);
+
 const tiles = computed(() => [
     {
         key: 'sp',
@@ -38,7 +42,7 @@ const tiles = computed(() => [
         unit: '%',
         series: trend.value.map((p) => pct(p.sp)),
         domain: [0, 100],
-        color: 'var(--chart-2)',
+        color: 'var(--muted-foreground)',
     },
     {
         key: 'rc',
@@ -47,7 +51,7 @@ const tiles = computed(() => [
         unit: '%',
         series: trend.value.map((p) => pct(p.rc)),
         domain: [0, 100],
-        color: 'var(--chart-1)',
+        color: 'var(--muted-foreground)',
     },
     {
         key: 'strength',
@@ -55,7 +59,7 @@ const tiles = computed(() => [
         value: props.health.inRollcall,
         unit: props.health.headcount === null || props.health.headcount === undefined ? '' : ` of ${props.health.headcount}`,
         series: trend.value.map((p) => p.inRollcall),
-        color: 'var(--chart-3)',
+        color: 'var(--muted-foreground)',
     },
     {
         key: 'atRisk',
@@ -63,7 +67,7 @@ const tiles = computed(() => [
         value: props.health.atRisk,
         unit: '',
         series: trend.value.map((p) => p.atRisk),
-        color: 'var(--chart-5)',
+        color: 'var(--muted-foreground)',
         warn: props.health.atRisk > 0,
     },
 ]);
@@ -78,45 +82,50 @@ function spoken(tile) {
 </script>
 
 <template>
-    <Card class="@container gap-0 py-0 text-[13px]" data-testid="staff-hq-health">
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5">
-            <h2 class="text-sm font-semibold">{{ health.unit.label }} health</h2>
-            <p class="text-xs text-muted-foreground">{{ span }}</p>
+    <section
+        class="@container text-[14px]"
+        :class="variant === 'card' ? 'overflow-hidden rounded-md border border-border bg-card' : ''"
+        :aria-label="`${health.unit.label} this week`"
+        data-testid="staff-hq-health"
+    >
+        <header class="flex flex-wrap items-center gap-x-3 gap-y-1" :class="variant === 'card' ? 'border-b border-border px-4 py-2.5' : 'mb-2'">
+            <h2 class="font-semibold" :class="variant === 'card' ? 'text-[14px]' : 'text-[16px]'">{{ health.unit.label }} this week</h2>
+            <p class="text-[12px] text-muted-foreground">{{ span }}</p>
             <nav v-if="hqHref && health.hqs?.length > 1" class="flex flex-wrap gap-1 sm:ml-auto" aria-label="Show the health of" data-testid="health-hqs">
                 <Link
                     v-for="hq in health.hqs"
                     :key="hq.id"
                     :href="hqHref(hq.id)"
                     preserve-scroll
-                    class="rounded-md px-2 py-0.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    :class="hq.id === health.unit.id ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'"
+                    class="inline-flex h-7 items-center rounded-md px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :class="hq.id === health.unit.id ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'"
                     :aria-current="hq.id === health.unit.id ? 'true' : undefined"
                 >
                     {{ hq.label }}
                 </Link>
             </nav>
-        </div>
-        <!-- Columns by the card's own width, not the screen's: the card is narrow on a single report. The value sits over
-        its sparkline so "10 of 17" never wraps. -->
-        <FiguresRow flush class="@2xl:grid-cols-5">
+        </header>
+        <!-- Columns by the strip's own width, not the screen's: five across as picked, two to a row when narrow. The value
+        sits over its 8-week line so "10 of 17" never wraps. -->
+        <FiguresRow flush class="@2xl:grid-cols-5" :class="variant === 'section' ? 'overflow-hidden rounded-md border border-border' : ''">
             <Figure
                 v-for="tile in tiles"
                 :key="tile.key"
                 :label="tile.label"
-                :value="tile.value"
-                :unit="tile.unit"
+                :value="withUnit(tile.value, tile.unit)"
                 :warn="tile.warn"
                 compact
+                :class="variant === 'section' ? '!px-3 [&_[data-slot=figure-value]]:!text-[14px]' : '[&_[data-slot=figure-value]]:!text-[18px]'"
                 :data-testid="`health-${tile.key}`"
             >
-                <template #trend><Sparkline :values="tile.series" :domain="tile.domain" :color="tile.color" :label="spoken(tile)" :height="24" /></template>
+                <template #trend>
+                    <Sparkline :values="tile.series" :domain="tile.domain" :color="tile.color" :label="spoken(tile)" :width="variant === 'section' ? 104 : 120" :height="22" />
+                </template>
             </Figure>
-            <div class="col-span-2 flex flex-col gap-1 bg-card px-4 py-3 @2xl:col-span-1" data-testid="health-staff">
-                <dt class="text-xs text-muted-foreground">Staff with 1 SP</dt>
-                <dd class="text-lg font-semibold whitespace-nowrap tabular-nums">
-                    {{ staffMet.met }}<span class="text-xs font-normal text-muted-foreground"> of {{ staffMet.total }}</span>
-                </dd>
+            <div class="col-span-2 flex flex-col gap-1 bg-card py-3 @2xl:col-span-1" :class="variant === 'section' ? 'px-3' : 'px-4'" data-testid="health-staff">
+                <dt class="text-[12px] text-muted-foreground">Staff on 1 SP</dt>
+                <dd class="font-semibold whitespace-nowrap tabular-nums" :class="variant === 'section' ? 'text-[14px]' : 'text-[18px]'">{{ staffMet.met }} of {{ staffMet.total }}</dd>
             </div>
         </FiguresRow>
-    </Card>
+    </section>
 </template>
