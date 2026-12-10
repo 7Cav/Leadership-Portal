@@ -61,7 +61,7 @@ describe('Settings/OrgStructure', () => {
         expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add a battalion under 7th Cavalry Regiment');
 
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-        expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add a company under 2nd Battalion');
+        expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add a company under it');
 
         await wrapper.find('[data-testid="add-unit-open"]').trigger('click');
         await flushPromises();
@@ -81,8 +81,9 @@ describe('Settings/OrgStructure', () => {
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
         const html = wrapper.html();
 
+        // Add sits with the unit's actions in its header, above the lines; the name form comes before the nickname.
+        expect(html.indexOf('data-testid="add-unit-open"')).toBeLessThan(html.indexOf('data-testid="edit-unit-form"'));
         expect(html.indexOf('data-testid="edit-unit-form"')).toBeLessThan(html.indexOf('data-testid="label-form"'));
-        expect(html.indexOf('data-testid="label-form"')).toBeLessThan(html.indexOf('data-testid="add-unit-open"'));
         expect(wrapper.find('label[for="edit-label"]').text()).toBe('Nickname');
     });
 
@@ -132,15 +133,14 @@ describe('Settings/OrgStructure', () => {
         const matchMedia = window.matchMedia;
         window.matchMedia = vi.fn(() => ({ matches: false }));
         const scrollIntoView = vi.fn();
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = scrollIntoView;
         const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: false }, attachTo: document.body });
-        const card = wrapper.find('[data-testid="detail-card"]');
-        card.element.scrollIntoView = scrollIntoView;
-
-        expect(card.classes()).toEqual(expect.arrayContaining(['lg:sticky', 'lg:overflow-y-auto']));
 
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
         await flushPromises();
 
+        expect(wrapper.get('[data-testid="detail-panel"]').classes()).toEqual(expect.arrayContaining(['lg:sticky', 'lg:overflow-y-auto']));
         expect(scrollIntoView).toHaveBeenCalledOnce();
 
         // Beside the tree (wide screen) the sticky details are already in view: nothing scrolls the page.
@@ -151,6 +151,7 @@ describe('Settings/OrgStructure', () => {
         expect(scrollIntoView).toHaveBeenCalledOnce();
         wrapper.unmount();
         window.matchMedia = matchMedia;
+        Element.prototype.scrollIntoView = original;
     });
 
     // AC #3: the tree must be collapsible. This is `OrgTreeNode`'s entire reason to exist, so
@@ -348,7 +349,8 @@ describe('Settings/OrgStructure', () => {
         });
         const wrapper = mountAttached();
 
-        await wrapper.find('[data-testid="tool-delete-2"]').trigger('click');
+        await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+        await wrapper.find('[data-testid="delete-unit"]').trigger('click');
         await flushPromises();
         inDialog('delete-dialog-confirm').click();
         await flushPromises();
@@ -374,26 +376,32 @@ describe('Settings/OrgStructure', () => {
         wrapper.unmount();
     });
 
-    // Story 1.9 AC #6 — hover tools per row, Admin-only. Battalion (id 2) is non-root and
-    // non-leaf, so it's the one row that should show all three tools.
-    it('shows all three inline tools for an Admin, hides them all for a non-Admin', () => {
+    // The rows carry no tools (Story 10.20): the selected unit's header holds Add, Deactivate and Delete, and its lines
+    // the edits, each for an Admin only.
+    it('puts no tools on the tree rows, and the unit\'s edits on its own lines for an Admin only', async () => {
         const adminWrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true } });
-        expect(adminWrapper.find('[data-testid="tool-edit-2"]').exists()).toBe(true);
-        expect(adminWrapper.find('[data-testid="tool-add-2"]').exists()).toBe(true);
-        expect(adminWrapper.find('[data-testid="tool-delete-2"]').exists()).toBe(true);
+        expect(adminWrapper.find('[data-testid="tool-edit-2"]').exists()).toBe(false);
+        expect(adminWrapper.find('[data-testid="tool-add-2"]').exists()).toBe(false);
+        expect(adminWrapper.find('[data-testid="tool-delete-2"]').exists()).toBe(false);
+        await adminWrapper.find('[data-testid="unit-row-2"]').trigger('click');
+        for (const line of ['under', 'name']) expect(adminWrapper.find(`[data-testid="edit-line-${line}"]`).exists()).toBe(true);
+        expect(adminWrapper.find('[data-testid="delete-unit"]').exists()).toBe(true);
 
         const nonAdminWrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: false } });
-        expect(nonAdminWrapper.find('[data-testid="tool-edit-2"]').exists()).toBe(false);
-        expect(nonAdminWrapper.find('[data-testid="tool-add-2"]').exists()).toBe(false);
-        expect(nonAdminWrapper.find('[data-testid="tool-delete-2"]').exists()).toBe(false);
+        await nonAdminWrapper.find('[data-testid="unit-row-2"]').trigger('click');
+        expect(nonAdminWrapper.find('[data-testid="edit-line-under"]').exists()).toBe(false);
+        expect(nonAdminWrapper.find('[data-testid="edit-line-name"]').exists()).toBe(false);
+        expect(nonAdminWrapper.find('[data-testid="delete-unit"]').exists()).toBe(false);
+        expect(nonAdminWrapper.get('[data-testid="detail-name"]').text()).toBe('2nd Battalion');
+        expect(nonAdminWrapper.get('[data-testid="detail-callsign"]').text()).toBe('2-7');
     });
 
-    it('gives the root only the rename tool — no add-child, no delete', () => {
+    it('gives the root no move: it has nothing to sit under', async () => {
         const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true } });
 
-        expect(wrapper.find('[data-testid="tool-edit-1"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="tool-add-1"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="tool-delete-1"]').exists()).toBe(false);
+        await wrapper.find('[data-testid="unit-row-1"]').trigger('click');
+        expect(wrapper.find('[data-testid="edit-line-under"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="detail-parent"]').text()).toBe('None, this is the root');
     });
 
     it('hides the detail panel\'s delete button for the root, matching the tree\'s tools', async () => {
@@ -404,30 +412,14 @@ describe('Settings/OrgStructure', () => {
         expect(wrapper.find('[data-testid="delete-unit"]').exists()).toBe(false);
     });
 
-    it('pre-fills the add-node form from a row\'s ＋ tool', async () => {
+    it('pre-fills the add-node form from the selected unit\'s Add', async () => {
         const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true } });
 
-        // Battalion (id 2) has no children yet, so its ＋ tool adds a Company under it.
-        await wrapper.find('[data-testid="tool-add-2"]').trigger('click');
+        // Battalion (id 2) has no children yet, so its Add adds a Company under it.
+        await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
 
         expect(wrapper.vm.form.type).toBe('company');
         expect(wrapper.vm.form.parent_id).toBe(2);
-    });
-
-    // The tree's own 🗑 tool must wire to the same delete flow as the detail panel's button —
-    // it emits a raw id (not `{ id }`, unlike `addChild`'s payload), so a mismatch there would
-    // silently no-op.
-    it('deletes from the tree\'s own 🗑 tool, not just the detail panel', async () => {
-        deleteSpy = vi.fn();
-        const wrapper = mountAttached();
-
-        await wrapper.find('[data-testid="tool-delete-2"]').trigger('click');
-        await flushPromises();
-        inDialog('delete-dialog-confirm').click();
-        await flushPromises();
-
-        expect(deleteSpy).toHaveBeenCalledWith('/settings/org-structure/2', expect.objectContaining({ preserveScroll: true }));
-        wrapper.unmount();
     });
 
     // Story 2.9 — import from the Cav position groups.
@@ -565,284 +557,65 @@ describe('Settings/OrgStructure', () => {
         });
     });
 
-    it('labels each unit trooper count as its headcount', () => {
+    it('says how many troopers a unit counts in its header, and how many the regiment counts in the page\'s', async () => {
         const units = [
             { id: 1, parent_id: null, type: 'regiment', name: '7th Cavalry Regiment', callsign: null, path: '1/', trooper_count: 1 },
             { id: 2, parent_id: 1, type: 'battalion', name: '2nd Battalion', callsign: '2-7', path: '1/2/', trooper_count: 0 },
         ];
+        const wrapper = mount(OrgStructure, { props: { units, isAdmin: false } });
 
-        const text = mount(OrgStructure, { props: { units, isAdmin: false } }).text();
-
-        expect(text).toContain('Headcount 1');
-        expect(text).toContain('Headcount 0');
-        expect(text).not.toContain('0 troopers');
+        expect(wrapper.text()).toContain('1 trooper in 2 units shown');
+        await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+        expect(wrapper.get('[data-testid="detail-panel"] header').text()).toContain('battalion · 0 troopers');
     });
 
-    // Story 2.6: troopers the roster sync could not place into a section.
-    describe('not yet placed panel', () => {
-        const trooper = (overrides = {}) => ({
-            id: 1,
-            cav_id: 3099,
-            username: 'Hollis.D',
-            rank: 'Private',
-            mos: '11B',
-            billet: 'Rifleman, 2nd Platoon',
-            position_id: 412,
-            ...overrides,
+    // Story 2.6: troopers the roster sync could not place. Since Story 10.20 they are placed on the roster's Unplaced
+    // view (Story 10.7); the inbox here counts them and links there.
+    describe('Needs a look', () => {
+        const trooper = (id) => ({ id, cav_id: id, username: `Doe${id}.J`, rank: 'PFC', mos: '11B', billet: 'Rifleman', position_id: id });
+        const billets = { byUnit: {}, conflicts: [], conflictsByUnit: {}, catalog: [], renamed: [], new: [] };
+
+        it('opens on its own while no unit is chosen, with the count beside its row', () => {
+            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true, billets, unplacedTroopers: [trooper(1), trooper(2)], unplacedTotal: 250, inactivePlaced: [] } });
+
+            expect(wrapper.get('[data-testid="needs-a-look-count"]').text()).toBe('250');
+            expect(wrapper.get('[data-testid="unplaced-count"]').text()).toBe('250 troopers the roster sync could not place');
+            expect(wrapper.get('[data-testid="unplaced-link"]').attributes('href')).toBe('/roster?show=unplaced');
+            expect(wrapper.find('[data-testid="unplaced-trooper"]').exists()).toBe(false);
         });
 
-        it('lists each unplaced trooper with name, rank, MOS and the billet Cav reported', () => {
-            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true, unplacedTroopers: [trooper()] } });
+        it('gives way to a unit when one is chosen, and comes back from its row', async () => {
+            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true, billets, unplacedTroopers: [trooper(1)], unplacedTotal: 1, inactivePlaced: [] } });
 
-            const row = wrapper.find('[data-testid="unplaced-trooper"]');
-            expect(row.text()).toContain('Private');
-            expect(row.text()).toContain('Hollis.D');
-            expect(row.text()).toContain('11B');
-            expect(row.text()).toContain('Rifleman, 2nd Platoon');
-            expect(wrapper.find('[data-testid="unplaced-count"]').text()).toContain('1 synced trooper not yet placed');
+            await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+            expect(wrapper.find('[data-testid="org-inbox"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="detail-panel"]').exists()).toBe(true);
+
+            await wrapper.find('[data-testid="needs-a-look"]').trigger('click');
+            expect(wrapper.find('[data-testid="org-inbox"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="unit-row-2"]').attributes('aria-selected')).toBe('false');
         });
 
-        it('counts several troopers in the plural', () => {
-            const wrapper = mount(OrgStructure, {
-                props: { units: UNITS, isAdmin: true, unplacedTroopers: [trooper(), trooper({ id: 2, cav_id: 3100, username: 'Vega.R' })] },
-            });
+        it('says so when everyone is placed, and waits for a unit to be chosen', () => {
+            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true, billets, unplacedTroopers: [], unplacedTotal: 0, inactivePlaced: [] } });
 
-            expect(wrapper.findAll('[data-testid="unplaced-trooper"]')).toHaveLength(2);
-            expect(wrapper.find('[data-testid="unplaced-count"]').text()).toContain('2 synced troopers not yet placed');
+            expect(wrapper.get('[data-testid="needs-a-look-count"]').text()).toBe('0');
+            expect(wrapper.find('[data-testid="org-inbox"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="detail-empty"]').exists()).toBe(true);
         });
 
-        it('falls back to the Cav id and the billet id when a name or title was not reported', () => {
-            const wrapper = mount(OrgStructure, {
-                props: { units: UNITS, isAdmin: true, unplacedTroopers: [trooper({ username: null, billet: null })] },
-            });
+        it('is not there for anyone but an Admin', () => {
+            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: false } });
 
-            expect(wrapper.find('[data-testid="unplaced-trooper"]').text()).toContain('Unknown (Cav #3099)');
-            expect(wrapper.find('[data-testid="unplaced-trooper"]').text()).toContain('Billet not mapped (position 412)');
+            expect(wrapper.find('[data-testid="needs-a-look"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="org-inbox"]').exists()).toBe(false);
         });
 
-        it('says so when no billet was reported at all', () => {
-            const wrapper = mount(OrgStructure, {
-                props: { units: UNITS, isAdmin: true, unplacedTroopers: [trooper({ billet: null, position_id: null })] },
-            });
+        it('says why nobody can be placed while the chain of command is empty, beside the import', () => {
+            const wrapper = mount(OrgStructure, { props: { units: [], isAdmin: true, unplacedTroopers: [trooper(1)], unplacedTotal: 1 } });
 
-            expect(wrapper.find('[data-testid="unplaced-trooper"]').text()).toContain('No billet on record');
-        });
-
-        it('shows an explicit empty state, not a blank panel, when everyone is placed', () => {
-            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true, unplacedTroopers: [] } });
-
-            expect(wrapper.find('[data-testid="unplaced-panel"]').text()).toContain('All synced troopers are placed');
-            expect(wrapper.findAll('[data-testid="unplaced-trooper"]')).toHaveLength(0);
-        });
-
-        it('explains why everyone is listed while the chain of command is still empty', () => {
-            const wrapper = mount(OrgStructure, { props: { units: [], isAdmin: true, unplacedTroopers: [trooper()] } });
-
-            expect(wrapper.find('[data-testid="unplaced-hint"]').text()).toContain('Import it from the Cav roster first');
-        });
-
-        it('leaves the hint out once the chain of command exists', () => {
-            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true, unplacedTroopers: [trooper()] } });
-
-            expect(wrapper.find('[data-testid="unplaced-hint"]').exists()).toBe(false);
-        });
-
-        it('shows a billet id of zero rather than claiming no billet was reported', () => {
-            const wrapper = mount(OrgStructure, {
-                props: { units: UNITS, isAdmin: true, unplacedTroopers: [trooper({ billet: null, position_id: 0 })] },
-            });
-
-            expect(wrapper.find('[data-testid="unplaced-trooper"]').text()).toContain('Billet not mapped (position 0)');
-        });
-
-        it('reports the true total and that the list is capped when more exist than were sent', () => {
-            const wrapper = mount(OrgStructure, {
-                props: { units: UNITS, isAdmin: true, unplacedTroopers: [trooper()], unplacedTotal: 250 },
-            });
-
-            expect(wrapper.find('[data-testid="unplaced-count"]').text()).toContain('250 synced troopers not yet placed');
-            expect(wrapper.find('[data-testid="unplaced-capped"]').text()).toContain('Showing the first 1');
-        });
-
-        it('shows the full billet on hover through a title', () => {
-            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true, unplacedTroopers: [trooper()] } });
-
-            expect(wrapper.find('[data-testid="unplaced-trooper"] [title]').attributes('title')).toBe('Rifleman, 2nd Platoon');
-        });
-
-        // Story 2.7: placing an unplaced trooper into a section from their chip.
-        describe('assigning a trooper', () => {
-            const WITH_SECTIONS = [
-                ...UNITS,
-                { id: 3, parent_id: 2, type: 'company', name: 'Alpha Company', callsign: 'A/2-7', path: '1/2/3/', trooper_count: 0 },
-                { id: 11, parent_id: 3, type: 'section', name: '2nd Section', callsign: '2/1/A/2-7', path: '1/2/3/11/', trooper_count: 0 },
-                { id: 4, parent_id: 3, type: 'section', name: '1st Section', callsign: '1/1/A/2-7', path: '1/2/3/4/', trooper_count: 0 },
-            ];
-
-            const mountAdmin = (props = {}) =>
-                mount(OrgStructure, {
-                    props: { units: WITH_SECTIONS, isAdmin: true, unplacedTroopers: [trooper(), trooper({ id: 2, cav_id: 3100, username: 'Vega.R' })], ...props },
-                });
-
-            const open = async (wrapper, index = 0) => {
-                await wrapper.findAll('[data-testid="assign-trooper"]')[index].trigger('click');
-            };
-
-            it('offers an Assign control on every chip', () => {
-                expect(mountAdmin().findAll('[data-testid="assign-trooper"]')).toHaveLength(2);
-            });
-
-            it('disables Assign, and says why, while the tree has no units', () => {
-                const wrapper = mountAdmin({ units: [] });
-
-                const button = wrapper.find('[data-testid="assign-trooper"]');
-                expect(button.attributes('disabled')).toBeDefined();
-                expect(wrapper.find('[data-testid="assign-disabled-reason"]').text()).toContain('no units');
-            });
-
-            // Since 2026-10-24 any unit takes a trooper: HQ staff sit on their HQ node, the rest in a group.
-            it('opens a form that lists every unit, in chain-of-command order', async () => {
-                const wrapper = mountAdmin();
-                await open(wrapper);
-
-                const options = searchLabels(wrapper, 'assign-section');
-                expect(searchSelect(wrapper, 'assign-section').text()).toBe('Select a unit');
-                expect(options).toEqual([
-                    '7th Cavalry Regiment',
-                    '2-7 · 2nd Battalion',
-                    'A/2-7 · Alpha Company (2nd Battalion)',
-                    '1/1/A/2-7 · 1st Section (2nd Battalion / Alpha Company)',
-                    '2/1/A/2-7 · 2nd Section (2nd Battalion / Alpha Company)',
-                ]);
-            });
-
-            it('keeps only one form open at a time', async () => {
-                const wrapper = mountAdmin();
-                await open(wrapper, 0);
-                // The open chip drops its Assign button, so the only one left belongs to the second chip.
-                await open(wrapper, 0);
-
-                expect(wrapper.findAll('[data-testid="assign-form"]')).toHaveLength(1);
-                expect(wrapper.findAll('[data-testid="assign-trooper"]')).toHaveLength(1);
-            });
-
-            it('cannot be submitted until a section and a reason are given', async () => {
-                const wrapper = mountAdmin();
-                await open(wrapper);
-                const submit = () => wrapper.find('[data-testid="assign-submit"]');
-                expect(submit().attributes('disabled')).toBeDefined();
-
-                await chooseSearch(wrapper, 'assign-section', 4);
-                expect(submit().attributes('disabled')).toBeDefined();
-
-                await wrapper.find('[data-testid="assign-reason"]').setValue('   ');
-                expect(submit().attributes('disabled')).toBeDefined();
-
-                await wrapper.find('[data-testid="assign-reason"]').setValue('Confirmed by the section leader');
-                expect(submit().attributes('disabled')).toBeUndefined();
-            });
-
-            it('posts the section and the trimmed reason to the placement route', async () => {
-                postSpy = vi.fn();
-                const wrapper = mountAdmin();
-                await open(wrapper);
-                await chooseSearch(wrapper, 'assign-section', 4);
-                await wrapper.find('[data-testid="assign-reason"]').setValue('  Confirmed by the section leader  ');
-
-                await wrapper.find('[data-testid="assign-form"]').trigger('submit');
-
-                expect(postSpy).toHaveBeenCalledWith(
-                    '/settings/org-structure/troopers/1/placement',
-                    { section_id: 4, reason: 'Confirmed by the section leader' },
-                    expect.objectContaining({ preserveScroll: true }),
-                );
-            });
-
-            it('closes the form once the placement succeeds', async () => {
-                postSpy = vi.fn((url, data, { onSuccess, onFinish }) => {
-                    onSuccess();
-                    onFinish();
-                });
-                const wrapper = mountAdmin();
-                await open(wrapper);
-                await chooseSearch(wrapper, 'assign-section', 4);
-                await wrapper.find('[data-testid="assign-reason"]').setValue('Confirmed');
-
-                await wrapper.find('[data-testid="assign-form"]').trigger('submit');
-
-                expect(wrapper.find('[data-testid="assign-form"]').exists()).toBe(false);
-                expect(toastSuccess).toHaveBeenCalledWith('Trooper placed');
-            });
-
-            it('says so, inside the form, when the server answers 403 rather than a validation error', async () => {
-                let onHttpException;
-                postSpy = vi.fn((url, data, options) => {
-                    onHttpException = options.onHttpException;
-                });
-                const wrapper = mountAdmin();
-                await open(wrapper);
-                await chooseSearch(wrapper, 'assign-section', 4);
-                await wrapper.find('[data-testid="assign-reason"]').setValue('Confirmed');
-                await wrapper.find('[data-testid="assign-form"]').trigger('submit');
-
-                expect(onHttpException({ status: 403 })).toBe(false);
-                await wrapper.vm.$nextTick();
-
-                expect(wrapper.find('[data-testid="assign-error"]').text()).toBe('Only an Admin can place a trooper.');
-            });
-
-            it('shows the server error and keeps the form open when the placement is refused', async () => {
-                postSpy = vi.fn((url, data, { onError, onFinish }) => {
-                    onError({ placement: 'Trooper 1 is already placed in a section.' });
-                    onFinish();
-                });
-                const wrapper = mountAdmin();
-                await open(wrapper);
-                await chooseSearch(wrapper, 'assign-section', 4);
-                await wrapper.find('[data-testid="assign-reason"]').setValue('Confirmed');
-
-                await wrapper.find('[data-testid="assign-form"]').trigger('submit');
-
-                expect(wrapper.find('[data-testid="assign-error"]').text()).toBe('Trooper 1 is already placed in a section.');
-                expect(wrapper.find('[data-testid="assign-form"]').exists()).toBe(true);
-            });
-
-            it('falls back to a field error, then to a generic message', async () => {
-                postSpy = vi.fn((url, data, { onError, onFinish }) => {
-                    onError({ reason: 'The reason field is required.' });
-                    onFinish();
-                });
-                const wrapper = mountAdmin();
-                await open(wrapper);
-                await chooseSearch(wrapper, 'assign-section', 4);
-                await wrapper.find('[data-testid="assign-reason"]').setValue('Confirmed');
-                await wrapper.find('[data-testid="assign-form"]').trigger('submit');
-                expect(wrapper.find('[data-testid="assign-error"]').text()).toBe('The reason field is required.');
-
-                postSpy = vi.fn((url, data, { onError, onFinish }) => {
-                    onError({});
-                    onFinish();
-                });
-                await wrapper.find('[data-testid="assign-form"]').trigger('submit');
-                expect(wrapper.find('[data-testid="assign-error"]').text()).toContain('The placement failed');
-            });
-
-            it('closes without posting when cancelled', async () => {
-                postSpy = vi.fn();
-                const wrapper = mountAdmin();
-                await open(wrapper);
-
-                await wrapper.find('[data-testid="assign-cancel"]').trigger('click');
-
-                expect(wrapper.find('[data-testid="assign-form"]').exists()).toBe(false);
-                expect(postSpy).not.toHaveBeenCalled();
-            });
-        });
-
-        it('is absent when the server withheld the list', () => {
-            const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: false, unplacedTroopers: null } });
-
-            expect(wrapper.find('[data-testid="unplaced-panel"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="first-run"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="unplaced-hint"]').text()).toContain('The chain of command is empty');
         });
     });
 

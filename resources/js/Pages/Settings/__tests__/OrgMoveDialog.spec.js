@@ -47,8 +47,10 @@ const inBody = (testid) => document.body.querySelector(`[data-testid="${testid}"
 async function openMove(list, parentId) {
     const wrapper = mount(OrgStructure, { props: { units: list, isAdmin: true }, attachTo: document.body });
     await wrapper.find('[data-testid="unit-row-5"]').trigger('click');
+    // The Under line's pencil opens the Move dialog, which picks the new parent itself.
+    await wrapper.find('[data-testid="edit-line-under"]').trigger('click');
+    await flushPromises();
     await chooseSearch(wrapper, 'edit-parent_id', parentId);
-    await wrapper.find('[data-testid="edit-unit-form"]').trigger('submit');
     await flushPromises();
     return wrapper;
 }

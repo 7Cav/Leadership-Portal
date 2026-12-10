@@ -59,6 +59,20 @@ describe('Settings/PlacementChanges', () => {
         expect(tabs.get('[data-tab="units"]').attributes('aria-current')).toBeUndefined();
     });
 
+    it('groups the moves by day and strikes through a move that was undone', () => {
+        const wrapper = factory();
+
+        expect(wrapper.findAll('[data-testid="placement-day-heading"]').map((cell) => cell.text())).toEqual(['14NOV26', '10NOV26']);
+        const rows = wrapper.findAll('[data-testid="placement-change"]');
+        expect(rows[1].get('[data-testid="change-move"]').classes()).toContain('line-through');
+        expect(rows[0].get('[data-testid="change-move"]').classes()).not.toContain('line-through');
+        expect(rows[0].text()).toMatch(/^19\u200A00Z/);
+    });
+
+    it('keeps the Admin only label', () => {
+        expect(factory().get('[data-testid="admin-only"]').text()).toBe('Admin only');
+    });
+
     it('says when nothing moved in the span', () => {
         expect(factory([]).text()).toContain('No placement changes in the last 14 days');
     });

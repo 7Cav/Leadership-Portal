@@ -60,7 +60,7 @@ describe('BilletNotices', () => {
     it('sums every billet waiting, and lists renames with old and new name and their unit', async () => {
         wrapper = mount(BilletNotices, { props: { renamed: RENAMED, conflicts: CONFLICTS, newBillets: NEW, unitOptions: UNITS } });
 
-        expect(wrapper.find('h2').text()).toBe('4 billets need an Admin');
+        expect(wrapper.find('h3').text()).toBe('4 billets need an Admin');
         const renamed = wrapper.find('[data-testid="billet-renamed"]');
         expect(renamed.text()).toContain('Assistant Section Leader 1/1/A/1-7 → ASL 1/1/A/1-7 (Acting)');
         expect(renamed.text()).toContain('in 1/1/A/1-7');

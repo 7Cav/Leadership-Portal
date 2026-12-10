@@ -114,7 +114,8 @@ describe('Settings/OrgStructure cards', () => {
         const staff = wrapper.find('[data-testid="staff-card"]');
 
         expect(staff.find('[data-testid="unit-row-14"]').exists()).toBe(false);
-        await staff.find('[data-testid="show-recruits"]').trigger('click');
+        expect(wrapper.get('[data-testid="hidden-footer"]').text()).toContain('New Recruits');
+        await wrapper.find('[data-testid="show-recruits"]').trigger('click');
         expect(wrapper.find('[data-testid="staff-card"] [data-testid="unit-row-14"]').exists()).toBe(true);
     });
 
@@ -154,18 +155,21 @@ describe('Settings/OrgStructure cards', () => {
 
         await wrapper.find('[data-testid="unit-ref-11-6"]').trigger('click');
 
-        expect(wrapper.find('[data-testid="detail-game"]').text()).toBe('Game: WARDOGS');
+        expect(wrapper.find('[data-testid="detail-game"]').text()).toBe('WARDOGS');
         expect(wrapper.find('[data-testid="edit-game"]').exists()).toBe(true);
     });
 
-    it('shows each battalion\'s overseer or vacant, and the Reservists\' overseer, in both cards', () => {
+    it('shows each battalion\'s overseer or vacant, and the Reservists\' overseer, on its Oversight line', async () => {
         const wrapper = mountPage();
+        const oversightOf = async (id) => {
+            await wrapper.find(`[data-testid="unit-row-${id}"]`).trigger('click');
+            return wrapper.find('[data-testid="detail-oversight"]');
+        };
 
-        expect(wrapper.find('[data-testid="oversight-2"]').text()).toBe('Oversight: MG Rob.Y');
-        expect(wrapper.find('[data-testid="oversight-3"]').text()).toBe('Oversight vacant');
-        expect(wrapper.find('[data-testid="oversight-13"]').text()).toBe('Oversight: COL Rogers.S');
-        expect(wrapper.find('[data-testid="ref-oversight-11-5"]').text()).toBe('Oversight vacant');
-        expect(wrapper.find('[data-testid="oversight-10"]').exists()).toBe(false);
+        expect((await oversightOf(2)).text()).toBe('MG Rob.Y');
+        expect((await oversightOf(3)).text()).toBe('Vacant');
+        expect((await oversightOf(13)).text()).toBe('COL Rogers.S');
+        expect((await oversightOf(10)).exists()).toBe(false);
     });
 
     it('says one combined label when a battalion\'s lead and oversight are both vacant', async () => {
@@ -173,26 +177,27 @@ describe('Settings/OrgStructure cards', () => {
         const withVacancy = (label, lead_standin) => UNITS.map((unit) => (unit.id === 3 ? { ...unit, lead_vacant: true, lead_vacant_label: label, lead_standin, vacancy_label: `Oversight & ${label}` } : unit));
         let wrapper = mountPage({ units: withVacancy('CO vacant', standin) });
 
-        expect(wrapper.find('[data-testid="lead-vacant-3"]').text()).toBe('Oversight & CO vacant');
-        expect(wrapper.find('[data-testid="oversight-3"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="lead-vacant-3"]').attributes('aria-label')).toBe('Oversight & CO vacant');
 
         await wrapper.find('[data-testid="unit-row-3"]').trigger('click');
 
-        expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('Lead: MAJ Dread.M (XO, acting CO)');
-        expect(wrapper.find('[data-testid="detail-oversight"]').text()).toBe('Oversight vacant');
+        expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('MAJ Dread.M (XO, acting CO)');
+        expect(wrapper.find('[data-testid="detail-oversight"]').text()).toBe('Vacant');
 
         wrapper = mountPage({ units: withVacancy('HQ vacant', null) });
-        expect(wrapper.find('[data-testid="lead-vacant-3"]').text()).toBe('Oversight & HQ vacant');
+        expect(wrapper.find('[data-testid="lead-vacant-3"]').attributes('aria-label')).toBe('Oversight & HQ vacant');
         await wrapper.find('[data-testid="unit-row-3"]').trigger('click');
         expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('Oversight & HQ vacant');
-        expect(wrapper.find('[data-testid="detail-oversight"]').exists()).toBe(false);
+        // A battalion keeps its Oversight line, as it can be given an overseer there.
+        expect(wrapper.find('[data-testid="detail-oversight"]').text()).toBe('Vacant');
     });
 
-    it('marks an overseer who is no longer serving', () => {
+    it('marks an overseer who is no longer serving', async () => {
         const units = UNITS.map((unit) => (unit.id === 2 ? { ...unit, oversight: { ...unit.oversight, serving: false } } : unit));
         const wrapper = mountPage({ units });
 
-        expect(wrapper.find('[data-testid="oversight-2"]').text()).toBe('Oversight: MG Rob.Y (not serving)');
+        await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+        expect(wrapper.find('[data-testid="detail-oversight"]').text()).toBe('MG Rob.Y (not serving)');
     });
 
     it('names the overseer in the details, with no controls for a non-Admin', async () => {
@@ -200,7 +205,7 @@ describe('Settings/OrgStructure cards', () => {
 
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
 
-        expect(wrapper.find('[data-testid="detail-oversight"]').text()).toBe('Oversight: MG Rob.Y');
+        expect(wrapper.find('[data-testid="detail-oversight"]').text()).toBe('MG Rob.Y');
         expect(wrapper.find('[data-testid="oversight"]').exists()).toBe(false);
     });
 

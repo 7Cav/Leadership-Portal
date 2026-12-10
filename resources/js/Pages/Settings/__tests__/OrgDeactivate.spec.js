@@ -60,7 +60,7 @@ describe('Settings/OrgStructure, inactive units', () => {
         expect(wrapper.find('[data-testid="unit-row-4"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="unit-row-5"]').exists()).toBe(true);
 
-        await wrapper.find('[data-testid="show-inactive-staff"]').trigger('click');
+        await wrapper.find('[data-testid="show-inactive"]').trigger('click');
 
         expect(wrapper.find('[data-testid="unit-row-3"]').classes()).toContain('opacity-60');
         expect(wrapper.find('[data-testid="unit-row-4"]').classes()).toContain('opacity-60');
@@ -73,7 +73,7 @@ describe('Settings/OrgStructure, inactive units', () => {
         const wrapper = mountPage({ units: UNITS.filter((unit) => !unit.inactive), inactivePlaced: [] });
 
         expect(wrapper.find('[data-testid="show-inactive"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="show-inactive-staff"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="show-inactive"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="inactive-placed-panel"]').exists()).toBe(false);
         wrapper.unmount();
     });
@@ -83,7 +83,7 @@ describe('Settings/OrgStructure, inactive units', () => {
         const wrapper = mountPage({ units: active, isAdmin: false, inactivePlaced: null });
 
         expect(wrapper.find('[data-testid="show-inactive"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="show-inactive-staff"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="show-inactive"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="inactive-placed-panel"]').exists()).toBe(false);
         expect(wrapper.find('.opacity-60').exists()).toBe(false);
 
@@ -114,7 +114,7 @@ describe('Settings/OrgStructure, inactive units', () => {
 
     it('reactivates a deactivated unit, and offers nothing on a unit only inactive through its parent', async () => {
         const wrapper = mountPage();
-        await wrapper.find('[data-testid="show-inactive-staff"]').trigger('click');
+        await wrapper.find('[data-testid="show-inactive"]').trigger('click');
 
         await wrapper.find('[data-testid="unit-row-4"]').trigger('click');
         expect(wrapper.find('[data-testid="inactive-note"]').text()).toContain('Inactive with Recruitment Oversight Office.');

@@ -78,7 +78,7 @@ describe('Settings/OrgStructure unit game', () => {
         const wrapper = mountPage();
 
         await wrapper.find('[data-testid="unit-row-6"]').trigger('click');
-        expect(wrapper.find('[data-testid="detail-game"]').text()).toBe('Game: Hell Let Loose: Vietnam, from 2-7');
+        expect(wrapper.find('[data-testid="detail-game"]').text()).toBe('Hell Let Loose: Vietnam, from 2-7');
 
         await wrapper.find('[data-testid="unit-row-1"]').trigger('click');
         expect(wrapper.find('[data-testid="detail-game"]').exists()).toBe(false);
@@ -234,17 +234,18 @@ describe('Settings/OrgStructure add unit dialog', () => {
         await wrapper.find('[data-testid="unit-row-6"]').trigger('click');
         expect(wrapper.find('[data-testid="add-unit-open"]').exists()).toBe(false);
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-        expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add a section under 2nd Platoon');
+        expect(wrapper.find('[data-testid="add-unit-open"]').text()).toBe('Add a section under it');
     });
 
-    it('gives a leader the row add tool only where they may add, and no rename or delete', () => {
+    it('gives a leader no tools on the tree rows and no delete, only Add on the unit they may add under', async () => {
         const units = UNITS.map((unit) => ({ ...unit, can_add_child: unit.id === 2 }));
         const wrapper = mountPage({ isAdmin: false }, units);
 
-        expect(wrapper.find('[data-testid="tool-add-2"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="tool-add-6"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="tool-edit-2"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="tool-delete-2"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="tool-add-2"]').exists()).toBe(false);
+        await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+        expect(wrapper.find('[data-testid="add-unit-open"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="delete-unit"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="edit-line-name"]').exists()).toBe(false);
     });
 
     it('puts the echelon first, the parent right under it, then the pick', async () => {
