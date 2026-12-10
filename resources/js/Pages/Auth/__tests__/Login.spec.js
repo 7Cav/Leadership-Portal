@@ -17,6 +17,8 @@ describe('Login page', () => {
         expect(sso[0].text()).toBe('Continue with 7Cav SSO');
         expect(sso[0].classes()).toContain('bg-primary');
         expect(wrapper.get('h1').text()).toBe('Sign in to Leadership Portal');
+        // The lock note: where the button goes, and what the portal reads.
+        expect(wrapper.text()).toContain('The portal reads only your forum identity, never your password.');
     });
 
     it('sets the panel off with a hairline border, never a shadow', () => {
@@ -39,6 +41,8 @@ describe('Login page', () => {
         expect(notice.text()).toContain('We couldn’t sign you in');
         expect(notice.text()).toContain('Sign-in was cancelled.');
         expect(notice.get('[data-testid="sign-in-retry"]').attributes('href')).toBe('/auth/redirect');
+        // The main button stays beside it.
+        expect(wrapper.get('[data-testid="sso-button"]').text()).toBe('Continue with 7Cav SSO');
     });
 
     it('keeps the trouble, recruitment and S6 links under the card', () => {

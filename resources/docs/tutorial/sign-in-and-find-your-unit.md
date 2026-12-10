@@ -13,7 +13,7 @@ You need your 7cav.us forum account and a serving milpac. Nobody has to set up y
 
 ## Sign in
 
-1. Open the portal and choose **Continue with 7Cav**.
+1. Open the portal and choose **Continue with 7Cav SSO**.
 2. Sign in to 7cav.us if the forum asks, and approve the portal.
 3. You land on **Home**.
 
