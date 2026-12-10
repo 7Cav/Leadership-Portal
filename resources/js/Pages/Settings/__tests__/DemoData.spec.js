@@ -94,20 +94,18 @@ describe('Settings/DemoData', () => {
 
         await pick(wrapper, 2);
 
-        expect(wrapper.find('[data-testid="selected-unit"]').text()).toBe('12 troopers placed in A/1-7 and the units under it');
+        expect(wrapper.find('[data-testid="selected-unit"]').text()).toBe('2 sections, 12 troopers');
         expect(wrapper.find('[data-testid="unit-picker"]').text()).toContain('Alpha Company · A/1-7');
         expect(wrapper.find('[data-testid="generate"]').attributes('disabled')).toBeUndefined();
     });
 
-    it('names the completed weeks a generation covers', async () => {
+    it('says how many weeks back a generation can go', async () => {
         const wrapper = render();
 
-        expect(wrapper.find('[data-testid="weeks-span"]').text()).toContain('Completed weeks 05SEP26 to 12SEP26');
         expect(wrapper.find('[data-testid="weeks-hint"]').text()).toBe('Up to 12');
 
         await wrapper.find('[data-testid="weeks"]').setValue(13);
         expect(wrapper.find('[data-testid="weeks-hint"]').text()).toBe('Choose 1 to 12');
-        expect(wrapper.find('[data-testid="weeks-span"]').exists()).toBe(false);
     });
 
     it('confirms, then posts the unit and weeks', async () => {
@@ -217,7 +215,7 @@ describe('Settings/DemoData', () => {
         expect(wrapper.find('[data-testid="existing"] thead').text()).toBe('UnitWeeksRoll callsSP marksReports');
         expect(wrapper.find('[data-testid="existing-practices"]').text()).toBe('9');
         expect(wrapper.find('[data-testid="existing-attendance"]').text()).toBe('4,200');
-        expect(wrapper.find('[data-testid="existing-weeks"]').text()).toBe('3');
+        expect(wrapper.find('[data-testid="existing-weeks"]').text()).toBe('3 weeks');
     });
 
     it('shows the last result, with the skipped weeks folded into its notice', () => {

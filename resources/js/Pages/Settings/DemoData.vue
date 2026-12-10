@@ -52,6 +52,23 @@ const selectedId = ref(null);
 const selected = computed(() => props.units.find((unit) => unit.id === selectedId.value) ?? null);
 const label = (unit) => unit.callsign || unit.name;
 const troopers = (count) => `${count} ${count === 1 ? 'trooper' : 'troopers'}`;
+// What a unit covers, as the story's hint reads it ("3 platoons, 8 sections, 118 troopers"): the pickable units under it
+// (their callsign ends in its own) and the troopers placed in its sections.
+const UNDER = [
+    ['company', 'company', 'companies'],
+    ['platoon', 'platoon', 'platoons'],
+    ['section', 'section', 'sections'],
+];
+const covers = computed(() => {
+    const unit = selected.value;
+    if (!unit) return null;
+    const under = unit.callsign ? props.units.filter((other) => other.callsign?.endsWith(`/${unit.callsign}`)) : [];
+    const parts = UNDER.map(([type, one, many]) => [under.filter((other) => other.type === type).length, one, many])
+        .filter(([n]) => n > 0)
+        .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+
+    return [...parts, troopers(unit.troopers)].join(', ');
+});
 
 function pickUnit(id) {
     selectedId.value = id;
@@ -124,23 +141,11 @@ const count = (value) => Number(value).toLocaleString('en-US');
 <template>
     <Head title="Settings · Demo data · 7Cav Leadership Portal" />
 
-    <PageHeader title="Demo data">
+    <!-- The story's header: title and one line, no rule under it; the last run sits at the top of the body. -->
+    <PageHeader title="Demo data" class="mb-5! border-b-0! pb-0!">
         <template #meta>
             Plausible past weeks of roll calls, SP marks and weekly reports for a unit’s real troopers, for a demo.
-            <span class="font-medium text-foreground" data-testid="demo-tools-on">Demo tools are on</span> in this environment.
-        </template>
-        <template v-if="result || readOnlyHint" #notice>
-            <NoticeStack>
-                <Notice v-if="readOnlyHint" tone="info" :icon="PhLockSimple" data-testid="read-only">{{ readOnlyHint }}.</Notice>
-                <Notice v-if="result" :tone="result.empty ? 'info' : 'success'" :title="resultTitle" data-testid="result">
-                    {{ result.summary }}
-                    <template v-if="generatedSpan"> Weeks {{ generatedSpan }}.</template>
-                    <span v-if="result.skipped_weeks?.length" class="mt-1 flex items-start gap-1.5" data-testid="skipped">
-                        <PhWarning class="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-                        <span>Skipped {{ result.skipped_weeks.map(forumDate).join(', ') }}: those weeks already hold real attendance or reports, which are never overwritten.</span>
-                    </span>
-                </Notice>
-            </NoticeStack>
+            <span data-testid="demo-tools-on">Demo tools are on</span> in this environment.
         </template>
     </PageHeader>
 
@@ -151,13 +156,25 @@ const count = (value) => Number(value).toLocaleString('en-US');
     </EmptyState>
 
     <div v-else class="max-w-[760px] space-y-6">
+        <NoticeStack v-if="result || readOnlyHint">
+                <Notice v-if="readOnlyHint" tone="info" :icon="PhLockSimple" data-testid="read-only">{{ readOnlyHint }}.</Notice>
+                <Notice v-if="result" :tone="result.empty ? 'info' : 'success'" :title="resultTitle" data-testid="result">
+                    {{ result.summary }}
+                    <span v-if="generatedSpan" class="text-muted-foreground">Weeks {{ generatedSpan }}.</span>
+                    <span v-if="result.skipped_weeks?.length" class="mt-1 flex items-start gap-1.5" data-testid="skipped">
+                        <PhWarning class="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+                        <span>Skipped {{ result.skipped_weeks.map(forumDate).join(', ') }}: those weeks already hold real attendance or reports, which are never overwritten.</span>
+                    </span>
+                </Notice>
+        </NoticeStack>
+
         <section class="rounded-md border border-border bg-card px-6 py-5" aria-labelledby="demo-form-title">
             <h2 id="demo-form-title" class="font-semibold">Generate or purge</h2>
             <p class="mb-4 text-[13px] text-muted-foreground">Covers the unit and everything under it.</p>
 
             <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_140px]">
                 <div class="min-w-0">
-                    <Label id="demo-unit-label" class="mb-1.5 text-[13px] font-semibold">Unit</Label>
+                    <Label id="demo-unit-label" class="mb-1.5 text-[13px] font-semibold text-foreground">Unit</Label>
                     <Popover v-model:open="pickerOpen">
                         <PopoverTrigger as-child>
                             <Button
@@ -168,7 +185,7 @@ const count = (value) => Number(value).toLocaleString('en-US');
                                 aria-labelledby="demo-unit-label"
                                 aria-describedby="demo-unit-hint"
                                 :aria-invalid="!!form.errors.unit_id || undefined"
-                                class="h-8 w-full justify-between bg-card px-2.5 text-[13px] font-normal"
+                                class="h-8 w-full justify-between border-input bg-card px-2 text-[14px] font-normal hover:bg-card"
                                 data-testid="unit-picker"
                             >
                                 <span class="truncate" :class="selected ? '' : 'text-muted-foreground'">
@@ -202,7 +219,7 @@ const count = (value) => Number(value).toLocaleString('en-US');
                         </PopoverContent>
                     </Popover>
                     <p id="demo-unit-hint" class="mt-1 text-[12px] text-muted-foreground" data-testid="selected-unit" aria-live="polite">
-                        <template v-if="selected">{{ troopers(selected.troopers) }} placed in {{ label(selected) }} and the units under it</template>
+                        <template v-if="selected">{{ covers }}</template>
                         <template v-else>Choose a unit to generate or purge its demo data.</template>
                     </p>
                     <p v-if="selected && selected.troopers === 0" class="mt-1 flex items-center gap-1.5 text-[12px] text-warning" data-testid="no-troopers-hint">
@@ -213,7 +230,7 @@ const count = (value) => Number(value).toLocaleString('en-US');
                 </div>
 
                 <div>
-                    <Label for="demo-weeks" class="mb-1.5 text-[13px] font-semibold">Weeks back</Label>
+                    <Label for="demo-weeks" class="mb-1.5 text-[13px] font-semibold text-foreground">Weeks back</Label>
                     <Input
                         id="demo-weeks"
                         v-model.number="form.weeks"
@@ -233,9 +250,6 @@ const count = (value) => Number(value).toLocaleString('en-US');
                 </div>
             </div>
 
-            <p v-if="span" class="mt-3 text-[12px] text-muted-foreground" data-testid="weeks-span">
-                Completed weeks <span class="whitespace-nowrap">{{ span.from }}</span> to <span class="whitespace-nowrap">{{ span.to }}</span>. The current week stays untouched.
-            </p>
 
             <div class="mt-4 flex flex-wrap gap-2">
                 <Tooltip :disabled="!readOnlyHint">
@@ -262,33 +276,31 @@ const count = (value) => Number(value).toLocaleString('en-US');
         <section aria-labelledby="demo-now-title" data-testid="existing">
             <h2 id="demo-now-title" class="mb-2 font-semibold">In the portal now</h2>
             <div v-if="hasDemoData" class="overflow-x-auto rounded-md border border-border bg-card">
-                <table class="w-full text-[14px]">
+                <table class="w-full border-collapse text-left text-[14px]">
                     <thead>
-                        <tr class="border-b border-border text-left text-[12px] text-muted-foreground">
-                            <th scope="col" class="h-9 px-3 font-medium">Unit</th>
-                            <th scope="col" class="h-9 px-3 font-medium">Weeks</th>
-                            <th scope="col" class="h-9 px-3 text-right font-medium">Roll calls</th>
-                            <th scope="col" class="h-9 px-3 text-right font-medium">SP marks</th>
-                            <th scope="col" class="h-9 px-3 text-right font-medium">Reports</th>
+                        <tr class="bg-muted">
+                            <th scope="col" class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Unit</th>
+                            <th scope="col" class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Weeks</th>
+                            <th scope="col" class="h-10 border-b border-border px-4 text-right text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Roll calls</th>
+                            <th scope="col" class="h-10 border-b border-border px-4 text-right text-[12px] font-semibold whitespace-nowrap text-muted-foreground">SP marks</th>
+                            <th scope="col" class="h-10 border-b border-border px-4 text-right text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Reports</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td class="px-3 py-2 font-medium">All units</td>
-                            <td class="px-3 py-2 text-[13px] tabular-nums" data-testid="existing-weeks">{{ count(existing.weeks) }}</td>
-                            <td class="px-3 py-2 text-right tabular-nums" data-testid="existing-practices">{{ count(existing.practices) }}</td>
-                            <td class="px-3 py-2 text-right tabular-nums" data-testid="existing-attendance">{{ count(existing.attendance) }}</td>
-                            <td class="px-3 py-2 text-right tabular-nums" data-testid="existing-reports">{{ count(existing.reports) }}</td>
+                        <tr class="h-11 hover:bg-muted/50">
+                            <td class="px-4 align-middle font-medium whitespace-nowrap">All units</td>
+                            <td class="px-4 align-middle text-[13px] whitespace-nowrap tabular-nums" data-testid="existing-weeks">{{ count(existing.weeks) }} {{ existing.weeks === 1 ? 'week' : 'weeks' }}</td>
+                            <td class="px-4 align-middle text-right tabular-nums" data-testid="existing-practices">{{ count(existing.practices) }}</td>
+                            <td class="px-4 align-middle text-right tabular-nums" data-testid="existing-attendance">{{ count(existing.attendance) }}</td>
+                            <td class="px-4 align-middle text-right tabular-nums" data-testid="existing-reports">{{ count(existing.reports) }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
             <EmptyState v-else :icon="PhFlask" title="No demo data yet" data-testid="no-demo-data">Generated weeks show up here, across every unit.</EmptyState>
-            <ul class="mt-2 space-y-1 text-[12px] text-muted-foreground">
-                <li>Uses the troopers synced from the roster and the sections imported from Cav. Troopers, units and users are never changed.</li>
-                <li>Re-running replaces earlier demo data for those weeks with the same pattern.</li>
-                <li>Platoon and company reports are sent for every week but the latest, so that week’s roll-up is left to demo live.</li>
-            </ul>
+            <p class="mt-2 text-[12px] text-muted-foreground">
+                Troopers, units and users are never changed; re-running replaces earlier demo data for those weeks.
+            </p>
         </section>
     </div>
 
@@ -298,11 +310,11 @@ const count = (value) => Number(value).toLocaleString('en-US');
                 <DialogTitle>
                     {{ confirming === 'purge' ? `Purge ${selected && label(selected)}’s demo data?` : `Generate demo data for ${selected && label(selected)}?` }}
                 </DialogTitle>
-                <DialogDescription v-if="confirming === 'purge'">
+                <DialogDescription v-if="confirming === 'purge'" class="text-foreground">
                     Every demo roll call, SP mark and weekly report in {{ selected && label(selected) }} and the units under it goes. Real roll calls, marks and
                     reports stay.
                 </DialogDescription>
-                <DialogDescription v-else>
+                <DialogDescription v-else class="text-foreground">
                     Writes {{ form.weeks }} {{ Number(form.weeks) === 1 ? 'week' : 'weeks' }} of demo history<template v-if="span">
                         (<span class="whitespace-nowrap">{{ span.from }}</span> to <span class="whitespace-nowrap">{{ span.to }}</span>)</template
                     >
