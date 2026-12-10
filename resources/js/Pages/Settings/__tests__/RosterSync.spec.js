@@ -58,7 +58,10 @@ function factory(over = {}) {
 }
 
 describe('Roster sync page (10.8)', () => {
-    beforeEach(() => (document.body.innerHTML = ''));
+    beforeEach(() => {
+        document.body.innerHTML = '';
+        post.mockClear();
+    });
 
     it('shows the figures strip: last good sync, next sync, troopers in the cache and those not placed', () => {
         const figures = factory().get('[data-testid="sync-figures"]').text();
@@ -82,13 +85,37 @@ describe('Roster sync page (10.8)', () => {
         expect(rows[1].find('a').attributes('href')).toBe('/settings/roster-sync?run=411');
     });
 
-    it('narrows the runs by period and status with a visit, keeping the other filter', async () => {
-        const wrapper = factory({ filters: { period: '30', status: null } });
+    it('lists no Troopers read column, as the runs do not record it', () => {
+        expect(factory().findAll('[data-testid="runs"] th').map((th) => th.text())).toEqual(['Started (Zulu)', 'Status', 'Changed', 'Took', 'Started by', 'Note']);
+    });
 
-        await wrapper.get('[data-testid="filter-status"]').setValue('failure');
+    it('narrows the runs by a period button and a dashed Status chip, each a visit keeping the other filter', async () => {
+        const wrapper = factory({ filters: { period: '30', status: null } });
+        const inBody = (selector) => document.body.querySelector(selector);
+
+        expect(wrapper.get('[data-testid="filter-period"]').text()).toBe('Last 30 days');
+        const chip = wrapper.get('[data-testid="filter-status"]');
+        expect(chip.text()).toBe('Status');
+        expect(chip.classes()).toContain('border-dashed');
+
+        await chip.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        inBody('[data-testid="filter-status-failure"]').click();
+        await flushPromises();
         expect(get.mock.calls.at(-1)[0]).toBe('/settings/roster-sync?period=30&status=failure');
-        await wrapper.get('[data-testid="filter-period"]').setValue('7');
+
+        await wrapper.get('[data-testid="filter-period"]').trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        inBody('[data-testid="filter-period-7"]').click();
+        await flushPromises();
         expect(get.mock.calls.at(-1)[0]).toBe('/settings/roster-sync');
+    });
+
+    it('fills the Status chip in once set', () => {
+        const chip = factory({ filters: { period: '7', status: 'failure' } }).get('[data-testid="filter-status"]');
+
+        expect(chip.text()).toBe('Status: Failed');
+        expect(chip.classes()).not.toContain('border-dashed');
     });
 
     it('opens the picked run in a flyout with its summary and the moves it wrote', async () => {
@@ -157,6 +184,17 @@ describe('Roster sync page (10.8)', () => {
         expect(panel.find('a').attributes('href')).toBe('https://forum.example/threads/812/');
         expect(panel.text()).toContain('2 more not listed.');
         expect(wrapper.find('[data-testid="roster-sync-now"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="loa-sync-now"]').text()).toBe('Sync now');
+        expect(wrapper.find('[data-testid="loa-sync"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Leave from');
+    });
+
+    it("starts an LOA sync from the LOA screen's Sync now", async () => {
+        const loa = run({ source: 'loa' });
+        const wrapper = factory({ tab: 'loa', runs: { data: [loa], page: 1, lastPage: 1, total: 1 }, selected: { ...loa, changes: null, loa: null }, review: { rows: [], total: 0 } });
+        await wrapper.get('[data-testid="loa-sync-now"]').trigger('click');
+
+        expect(post.mock.calls.at(-1)[0]).toBe('/settings/loa-sync');
     });
 
     it('starts a sync and an import through the existing endpoints', async () => {
@@ -165,5 +203,6 @@ describe('Roster sync page (10.8)', () => {
         await wrapper.find('[data-testid="import-from-cav"]').trigger('click');
 
         expect(post.mock.calls.map((call) => call[0])).toEqual(['/settings/roster-sync', '/settings/org-structure/import']);
+        expect(wrapper.find('[data-testid="import-from-cav"] svg').exists()).toBe(false);
     });
 });

@@ -2,14 +2,12 @@
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import { PhArrowSquareOut, PhArrowsClockwise, PhCheckCircle, PhCloudArrowDown, PhWarning } from '@phosphor-icons/vue';
+import { PhArrowSquareOut, PhArrowsClockwise, PhCaretDown, PhCheckCircle, PhPlus, PhWarning } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
-import { NativeSelect } from '@/components/ui/native-select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import EmptyState from '@/components/EmptyState.vue';
-import LoaSyncNote from '@/components/LoaSyncNote.vue';
+import NoValue from '@/components/NoValue.vue';
 import Notice from '@/components/Notice.vue';
-import Figure from '@/components/patterns/Figure.vue';
-import FiguresRow from '@/components/patterns/FiguresRow.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import Pagination from '@/components/patterns/Pagination.vue';
@@ -125,6 +123,7 @@ const PERIODS = [
     { value: '30', label: 'Last 30 days' },
     { value: 'all', label: 'All runs' },
 ];
+const periodLabel = computed(() => PERIODS.find((option) => option.value === props.filters.period)?.label ?? 'All runs');
 // The roster tab opens a run in a flyout; closing it drops the run from the address.
 const flyoutOpen = computed({
     get: () => props.tab === 'roster' && props.selected !== null,
@@ -173,6 +172,34 @@ function syncNow() {
     );
 }
 
+// The LOA screen's Sync now: the manual leave sync (Story 4.2). The server says what it did in a flashed notice.
+const syncingLoa = ref(false);
+function syncLoa() {
+    syncingLoa.value = true;
+    router.post(
+        '/settings/loa-sync',
+        {},
+        {
+            preserveScroll: true,
+            onHttpException: (response) => {
+                toast.error('Could not start the LOA sync', {
+                    description:
+                        response.status === 429
+                            ? 'Too many requests; wait a few minutes and try again.'
+                            : response.status === 419
+                              ? 'Your session expired; reload the page and try again.'
+                              : response.status === 403
+                                ? 'Only an Admin can start an LOA sync.'
+                                : `(error ${response.status}). Try again.`,
+                });
+
+                return false;
+            },
+            onFinish: () => (syncingLoa.value = false),
+        },
+    );
+}
+
 const importing = ref(false);
 const importError = ref(null);
 function runImport() {
@@ -201,14 +228,22 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
 
     <PageHeader :title="tab === 'loa' ? 'LOA sync' : 'Roster sync'">
         <template #meta>
-            <template v-if="tab === 'loa'">Forum LOA threads, every hour · last good {{ sync.loa.lastSyncedAt ? at(sync.loa.lastSyncedAt) : 'never' }}</template>
+            <template v-if="tab === 'loa'">
+                Forum LOA threads, every hour ·
+                <span :class="(sync.loa.stale || sync.loa.neverSynced) && 'font-semibold text-warning'" data-testid="loa-last-good">last good {{ sync.loa.lastSyncedAt ? at(sync.loa.lastSyncedAt) : 'never' }}</span>
+            </template>
             <template v-else>The portal copies the Cav roster every hour. The forum stays the record; nothing is written back.</template>
         </template>
-        <template v-if="tab === 'roster'" #actions>
-            <Button as-child data-testid="tab-loa"><Link :href="href({ tab: 'loa' })">LOA sync</Link></Button>
-            <Button :disabled="importing" data-testid="import-from-cav" @click="runImport"><PhCloudArrowDown />{{ importing ? 'Importing' : 'Import org structure' }}</Button>
-            <Button variant="primary" :disabled="syncing" data-testid="roster-sync-now" @click="syncNow">
-                <PhArrowsClockwise :class="syncing && 'motion-safe:animate-spin'" />{{ syncing ? 'Starting sync' : 'Sync now' }}
+        <template #actions>
+            <template v-if="tab === 'roster'">
+                <Button as-child data-testid="tab-loa"><Link :href="href({ tab: 'loa' })">LOA sync</Link></Button>
+                <Button :disabled="importing" data-testid="import-from-cav" @click="runImport">{{ importing ? 'Importing' : 'Import org structure' }}</Button>
+                <Button variant="primary" :disabled="syncing" data-testid="roster-sync-now" @click="syncNow">
+                    <PhArrowsClockwise :class="syncing && 'motion-safe:animate-spin'" />{{ syncing ? 'Starting sync' : 'Sync now' }}
+                </Button>
+            </template>
+            <Button v-else variant="primary" :disabled="syncingLoa" data-testid="loa-sync-now" @click="syncLoa">
+                <PhArrowsClockwise :class="syncingLoa && 'motion-safe:animate-spin'" />{{ syncingLoa ? 'Starting sync' : 'Sync now' }}
             </Button>
         </template>
         <template v-if="importError && tab === 'roster'" #notice>
@@ -218,26 +253,56 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
 
     <!-- Roster: the figures, one table of runs, a run in a flyout. -->
     <template v-if="tab === 'roster'">
-        <FiguresRow v-if="figures" plain class="mb-5 border-b border-border pb-5" data-testid="sync-figures">
-            <Figure compact label="Last successful sync" :value="lastGood" :warn="rosterState.stale" />
-            <Figure compact label="Next sync" :value="nextSync" />
-            <Figure compact label="Troopers in the cache" :value="figures.troopers.toLocaleString('en-US')" />
-            <Figure compact label="Not placed in a section" :value="figures.unplaced" :warn="figures.unplaced > 0" />
-        </FiguresRow>
+        <dl v-if="figures" class="mb-5 flex flex-wrap gap-x-10 gap-y-2 border-b border-border pb-5" data-testid="sync-figures">
+            <div>
+                <dt class="text-[12px] text-muted-foreground">Last successful sync</dt>
+                <dd class="font-semibold tabular-nums" :class="rosterState.stale && 'text-warning'">{{ lastGood }}</dd>
+            </div>
+            <div>
+                <dt class="text-[12px] text-muted-foreground">Next sync</dt>
+                <dd class="font-semibold tabular-nums"><NoValue v-if="!nextSync" /><template v-else>{{ nextSync }}</template></dd>
+            </div>
+            <div>
+                <dt class="text-[12px] text-muted-foreground">Troopers in the cache</dt>
+                <dd class="font-semibold tabular-nums">{{ figures.troopers.toLocaleString('en-US') }}</dd>
+            </div>
+            <div>
+                <dt class="text-[12px] text-muted-foreground">Not placed in a section</dt>
+                <dd class="font-semibold tabular-nums" :class="figures.unplaced > 0 && 'text-warning'">{{ figures.unplaced }}</dd>
+            </div>
+        </dl>
 
         <section class="overflow-clip rounded-md border border-border bg-card" aria-label="Roster sync runs" data-testid="runs">
-            <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-                <div class="w-40">
-                    <NativeSelect :model-value="filters.period" aria-label="Period" data-testid="filter-period" @update:model-value="(value) => setFilter('period', value)">
-                        <option v-for="option in PERIODS" :key="option.value" :value="option.value">{{ option.label }}</option>
-                    </NativeSelect>
-                </div>
-                <div class="w-40">
-                    <NativeSelect :model-value="filters.status ?? ''" aria-label="Status" data-testid="filter-status" @update:model-value="(value) => setFilter('status', value)">
-                        <option value="">Any status</option>
-                        <option v-for="(meta, value) in STATUS" :key="value" :value="value">{{ meta.label }}</option>
-                    </NativeSelect>
-                </div>
+            <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-[14px]">
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        class="flex h-8 items-center gap-1.5 rounded-md border border-input bg-muted px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label="Period"
+                        data-testid="filter-period"
+                    >
+                        {{ periodLabel }} <PhCaretDown class="size-3.5" aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                        <DropdownMenuItem v-for="option in PERIODS" :key="option.value" :data-testid="`filter-period-${option.value}`" @select="setFilter('period', option.value)">{{ option.label }}</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        class="flex h-8 items-center gap-1.5 rounded-md border px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        :class="filters.status ? 'border-input bg-muted text-foreground' : 'border-dashed border-input text-muted-foreground hover:border-solid hover:text-foreground'"
+                        data-testid="filter-status"
+                    >
+                        <template v-if="filters.status">Status: <span class="font-medium">{{ status({ status: filters.status }).label }}</span><PhCaretDown class="size-3.5" aria-hidden="true" /></template>
+                        <template v-else><PhPlus class="size-3.5" aria-hidden="true" />Status</template>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                        <DropdownMenuItem v-for="(meta, value) in STATUS" :key="value" :data-testid="`filter-status-${value}`" @select="setFilter('status', value)">{{ meta.label }}</DropdownMenuItem>
+                        <template v-if="filters.status">
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem data-testid="filter-status-clear" @select="setFilter('status', null)">Clear status</DropdownMenuItem>
+                        </template>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-[14px]">
@@ -412,7 +477,5 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
             </div>
         </section>
     </div>
-
-    <LoaSyncNote v-if="tab === 'loa'" :sync="sync.loa" class="mt-4" />
 
 </template>
