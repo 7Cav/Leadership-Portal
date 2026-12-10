@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import Rollup from '../Rollup.vue';
 
 const getSpy = vi.fn();
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
-const docked = ref(true);
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
@@ -15,7 +13,6 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     router: { get: (...args) => getSpy(...args) },
 }));
 vi.mock('vue-sonner', () => ({ toast: { success: (...a) => toastSuccess(...a), error: (...a) => toastError(...a) } }));
-vi.mock('@vueuse/core', async (importOriginal) => ({ ...(await importOriginal()), useMediaQuery: () => docked }));
 
 const kpis = (strength, rc, sp, atRisk = 0) => ({
     strength, rc: { numerator: rc[0], denominator: rc[1] }, sp: { numerator: sp[0], denominator: sp[1] }, atRisk, onLoa: 0, makeups: 0,
@@ -51,7 +48,12 @@ const WEEK = {
 
 let wrapper;
 function mountRollup(props = {}) {
-    wrapper = mount(Rollup, { props: { week: WEEK, scopeUnitId: null, roots: roots(), ...props }, attachTo: document.body });
+    wrapper = mount(Rollup, {
+        props: { week: WEEK, scopeUnitId: null, roots: roots(), ...props },
+        attachTo: document.body,
+        // The flyout teleports to the body; drawn in place here so the report can be read off the wrapper.
+        global: { stubs: { RecordFlyout: { props: ['open', 'title', 'kind'], template: '<section v-if="open" data-testid="flyout"><h2>{{ title }}</h2><p>{{ kind }}</p><slot /></section>' } } },
+    });
 
     return wrapper;
 }
@@ -59,9 +61,9 @@ function mountRollup(props = {}) {
 const rows = () => wrapper.findAll('[role="row"]');
 const rowIds = () => rows().map((row) => Number(row.attributes('data-row-id')));
 const panel = () => wrapper.find('[data-testid="report-panel"]');
+const flyoutTitle = () => wrapper.find('[data-testid="flyout"] h2').text();
 
 beforeEach(() => {
-    docked.value = true;
     getSpy.mockReset();
     toastSuccess.mockReset();
     toastError.mockReset();
@@ -83,7 +85,12 @@ describe('Reports/Rollup', () => {
         expect(rows()[2].attributes('aria-expanded')).toBeUndefined();
         expect(wrapper.find('[data-testid="progress-label"]').text()).toBe('Sections sent 1 of 2');
         expect(rows()[1].text()).toContain('Holding');
-        expect(rows()[1].text()).toContain('1 of 2 in');
+        // Each unit says in words who it is waiting on.
+        expect(rows()[0].find('[data-testid="outline-line"]').text()).toBe('Waiting on 1st Platoon (holding)');
+        expect(rows()[1].find('[data-testid="outline-line"]').text()).toBe('Waiting on 2nd Section (draft)');
+        expect(rows()[2].find('[data-testid="outline-line"]').text()).toBe('Draft, not sent · 8 troopers · RC 75% · SP 75% · 0 at risk, live');
+        // Nothing is open until a unit is chosen.
+        expect(wrapper.find('[data-testid="flyout"]').exists()).toBe(false);
     });
 
     it('shows every report under the All filter, with each status pill', async () => {
@@ -93,7 +100,7 @@ describe('Reports/Rollup', () => {
         expect(rowIds()).toEqual([1, 2, 11, 21]);
         expect(rows()[2].find('[data-status]').attributes('data-status')).toBe('sent');
         expect(rows()[3].find('[data-status]').attributes('data-status')).toBe('draft');
-        expect(rows()[2].text()).toContain('83%');
+        expect(rows()[2].find('[data-testid="outline-line"]').text()).toMatch(/^Sent Tue 06OCT26 22\u200A14Z · 6 troopers · RC 83% · SP 83% · 1 at risk$/);
     });
 
     it('moves and expands with the arrow keys and opens a report with Enter', async () => {
@@ -113,7 +120,8 @@ describe('Reports/Rollup', () => {
 
         await rows()[1].trigger('keydown', { key: 'Enter' });
         expect(rows()[1].attributes('aria-selected')).toBe('true');
-        expect(panel().find('h2').text()).toBe('1/A/1-7');
+        expect(flyoutTitle()).toBe('1/A/1-7');
+        expect(wrapper.get('[data-testid="flyout"] p').text()).toBe('Platoon report, week ending 09OCT26 (03OCT26 to 09OCT26)');
         expect(panel().find('[data-testid="holding"]').text()).toContain('Waiting on');
         expect(panel().find('[data-testid="holding"]').text()).toContain('2/1/A/1-7');
     });
@@ -228,13 +236,12 @@ describe('Reports/Rollup', () => {
         mountRollup();
         await wrapper.find('[data-testid="filter-all"]').trigger('click');
         await rows()[2].trigger('click'); // 1/1/A/1-7, sent
-        expect(panel().find('h2').text()).toBe('1/1/A/1-7');
+        expect(flyoutTitle()).toBe('1/1/A/1-7');
 
         await wrapper.setProps({ roots: roots() });
 
         expect(wrapper.find('[data-testid="filter-open"]').attributes('aria-pressed')).toBe('true');
-        expect(panel().find('h2').text()).toBe('A/1-7');
-        expect(rows()[0].attributes('aria-selected')).toBe('true');
+        expect(flyoutTitle()).toBe('A/1-7');
     });
 
     it('reveals a unit picked from the report panel in the tree', async () => {
@@ -258,7 +265,8 @@ describe('Reports/Rollup', () => {
     it('changes week through the selector and the arrows, keeping the unit in the URL', async () => {
         mountRollup({ scopeUnitId: 2 });
         // Each week reads by its end date, but its value, and so the URL, stays its start (#568).
-        expect(wrapper.find('h1').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+        expect(wrapper.find('h1').text()).toBe('Command roll-up');
+        expect(wrapper.get('[data-slot="page-header"]').text()).toContain('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
         expect(wrapper.findAll('[data-testid="week-select"] option').map((o) => [o.attributes('value'), o.text()])).toEqual([
             ['2026-10-03', 'This week, 03OCT26 to 09OCT26'],
             ['2026-09-26', '26SEP26 to 02OCT26'],
@@ -286,15 +294,17 @@ describe('Reports/Rollup', () => {
         expect(wrapper.text()).toContain('No units in your scope yet');
     });
 
-    it('opens the report in a sheet below 1280px', async () => {
-        docked.value = false;
+    it('copies a reminder straight from an unsent row, without opening it', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         mountRollup();
-        expect(panel().exists()).toBe(false);
-
-        await rows()[2].trigger('click');
+        await rows()[2].find('[data-testid="copy-reminder-row"]').trigger('click');
         await flushPromises();
 
-        expect(document.body.querySelector('[data-testid="report-panel"] h2')?.textContent).toBe('2/1/A/1-7');
+        expect(writeText.mock.calls[0][0]).toContain('/reports/21/2026-10-03');
+        expect(wrapper.find('[data-testid="flyout"]').exists()).toBe(false);
+        // A unit above a section keeps its reminder in the flyout, not on the row.
+        expect(rows()[1].find('[data-testid="copy-reminder-row"]').exists()).toBe(false);
     });
 
     it('shows a unit whose figures cannot be read as unavailable, in the row and the panel, never as zeros', async () => {
@@ -305,11 +315,11 @@ describe('Reports/Rollup', () => {
         mountRollup({ roots: tree });
 
         const row = wrapper.find('[data-row-id="2"]');
-        expect(row.find('[data-testid="kpis-unavailable"]').text()).toBe('Unavailable');
+        expect(row.find('[data-testid="kpis-unavailable"]').text()).toBe('Figures unavailable: a sent report below cannot be read');
         expect(wrapper.find('[data-row-id="21"]').find('[data-testid="kpis-unavailable"]').exists()).toBe(false);
 
         await row.trigger('click');
         expect(panel().find('[data-testid="kpis-unavailable"]').text()).toContain('cannot be read');
         expect(panel().find('[data-testid="kpis"]').exists()).toBe(false);
-        expect(panel().text()).toContain('Unavailable');
-    });});
+    });
+});
