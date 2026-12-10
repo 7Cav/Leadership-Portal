@@ -160,3 +160,25 @@ export function reminderText(node, { weekStart, reportDue, origin, now = Date.no
     return `Reminder: the ${unit} weekly report for the ${weekPhrase(weekStart)} ${deadline}. `
         + `Send it from the Leadership Portal: ${origin}${node.reportUrl}`;
 }
+
+// A unit's line in the roll-up outline (Story 10.16, the picked Epic 5 briefing): who a unit is still waiting on, or
+// when it sent and its key figures in words. An unsent unit with nothing missing below it says its own state, its
+// figures marked live. `byId` is `indexTree()`'s map. Null figures (a sent snapshot that cannot be read) are never words.
+export function outlineLine(node, byId) {
+    const missing = node.status === 'sent' ? [] : (node.coverage?.missing ?? []).map((id) => byId.get(id)?.node).filter(Boolean);
+    if (missing.length) {
+        return `Waiting on ${missing.map((child) => `${child.name} (${STATUS[displayStatus(child)].label.toLowerCase()})`).join(', ')}`;
+    }
+
+    const figures = node.kpis ? outlineFigures(node.kpis) : null;
+    if (node.status === 'sent') return [`Sent ${dayTime(node.sentAt)}`, figures].filter(Boolean).join(' · ');
+
+    return [node.status === 'draft' ? 'Draft, not sent' : 'Not started', figures && `${figures}, live`].filter(Boolean).join(' · ');
+}
+
+function outlineFigures(kpis) {
+    const rc = percent(kpis.rc);
+    const sp = percent(kpis.sp);
+
+    return [`${kpis.strength} ${kpis.strength === 1 ? 'trooper' : 'troopers'}`, `RC ${rc === null ? 'n/a' : `${rc}%`}`, `SP ${sp === null ? 'n/a' : `${sp}%`}`, `${kpis.atRisk} at risk`].join(' · ');
+}
