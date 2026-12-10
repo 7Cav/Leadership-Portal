@@ -32,6 +32,8 @@ const props = defineProps({
     ariaDescribedby: { type: String, default: undefined },
     title: { type: String, default: undefined },
     buttonClass: { type: [String, Array, Object], default: '' },
+    // A filter chip's name before the value in the button ("User: Anyone"), Story 10.22.
+    prefix: { type: String, default: null },
     contentClass: { type: [String, Array, Object], default: 'w-72' },
 });
 
@@ -116,7 +118,10 @@ function onCloseAutoFocus(event) {
                 :data-value="model ?? ''"
                 v-bind="$attrs"
             >
-                <span class="truncate" :class="selected ? '' : 'text-muted-foreground'">{{ shown }}</span>
+                <span v-if="prefix" class="truncate"
+                    >{{ prefix }}: <span class="font-medium" :class="selected ? '' : 'text-muted-foreground'">{{ shown }}</span></span
+                >
+                <span v-else class="truncate" :class="selected ? '' : 'text-muted-foreground'">{{ shown }}</span>
                 <PhCaretUpDown class="opacity-50" aria-hidden="true" />
             </Button>
         </PopoverTrigger>
