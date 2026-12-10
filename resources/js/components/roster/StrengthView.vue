@@ -1,12 +1,15 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { Card } from '@/components/ui/card';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import Figure from '@/components/patterns/Figure.vue';
+import FiguresRow from '@/components/patterns/FiguresRow.vue';
 import StrengthChart from '@/components/roster/StrengthChart.vue';
 
 // The roster's Strength tab: the unit's headcount and in roll call per Cav week over a chosen range, the change over it,
 // and its children's headcounts as small multiples on one scale. A battalion's companies also list their platoons as
 // sparkline rows under the company's chart, all on one shared scale. Read only; every number comes from StrengthTrends.
+// Story 10.25 builds it from the patterns: the range as a segmented control, the change as figures, hairline panels.
 const props = defineProps({
     unit: { type: Object, required: true },
     // { range, weeks, change, children }, or null while it loads.
@@ -64,49 +67,40 @@ const tabHref = (id) => `/roster/${id}?view=strength&range=${props.trends?.range
 
 <template>
     <div class="flex flex-col gap-4" data-testid="roster-strength" :aria-busy="loading || !trends">
-        <nav aria-label="Range" class="flex flex-wrap gap-1.5" data-testid="strength-ranges">
-            <button
-                v-for="r in RANGES"
-                :key="r.value"
-                type="button"
-                class="rounded-md border px-2.5 py-1 text-[13px]"
-                :class="r.value === trends?.range ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-muted'"
-                :aria-pressed="r.value === trends?.range"
-                :data-range="r.value"
-                :disabled="loading"
-                @click="emit('range', r.value)"
-            >
-                {{ r.label }}
-            </button>
-        </nav>
+        <ToggleGroup
+            type="single"
+            variant="segment"
+            class="w-fit"
+            :model-value="trends?.range"
+            :disabled="loading"
+            aria-label="Range"
+            data-testid="strength-ranges"
+            @update:model-value="(value) => value && emit('range', value)"
+        >
+            <ToggleGroupItem v-for="r in RANGES" :key="r.value" :value="r.value" :data-range="r.value">{{ r.label }}</ToggleGroupItem>
+        </ToggleGroup>
 
-        <Card v-if="!trends" class="p-4">
-            <p class="py-10 text-center text-xs text-muted-foreground" data-testid="strength-loading">Loading strength.</p>
-        </Card>
+        <div v-if="!trends" class="rounded-md border border-border bg-card p-4">
+            <p class="py-10 text-center text-[13px] text-muted-foreground" data-testid="strength-loading">Loading strength.</p>
+        </div>
 
         <template v-else>
-            <Card class="p-4">
-                <dl class="mb-4 flex flex-wrap gap-x-8 gap-y-2 text-[13px]" data-testid="strength-change">
-                    <div>
-                        <dt class="text-muted-foreground">Headcount change</dt>
-                        <dd class="text-lg font-semibold tabular-nums">{{ signed(trends.change.headcount) }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-muted-foreground">In roll call change</dt>
-                        <dd class="text-lg font-semibold tabular-nums">{{ signed(trends.change.strength) }}</dd>
-                    </div>
-                </dl>
+            <div class="rounded-md border border-border bg-card p-4">
+                <FiguresRow plain class="mb-4" data-testid="strength-change">
+                    <Figure compact label="Headcount change" :value="signed(trends.change.headcount)" />
+                    <Figure compact label="In roll call change" :value="signed(trends.change.strength)" />
+                </FiguresRow>
                 <StrengthChart :points="trends.weeks" :label="`${designation} headcount and in roll call by week`" />
-                <p class="mt-3 text-xs text-muted-foreground">
+                <p class="mt-3 text-[12px] text-muted-foreground">
                     Sent weeks show the numbers frozen in the report. Other weeks are rebuilt from where each trooper was
                     placed, from late October 2026 on. Weeks with neither are left blank.
                 </p>
-            </Card>
+            </div>
 
             <section v-if="children.length" aria-labelledby="strength-children">
-                <h2 id="strength-children" class="mb-2 text-[15px] font-semibold">Headcount by unit</h2>
+                <h2 id="strength-children" class="mb-2 text-[16px] font-semibold">Headcount by unit</h2>
                 <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="strength-children">
-                    <Card v-for="child in children" :key="child.id" class="min-w-0 p-3" :data-unit="child.id">
+                    <div v-for="child in children" :key="child.id" class="min-w-0 rounded-md border border-border bg-card p-3" :data-unit="child.id">
                         <div class="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
                             <Link :href="tabHref(child.id)" class="font-medium hover:underline">{{ child.designation }}</Link>
                             <span class="tabular-nums text-muted-foreground">{{ signed(change(child)) }}</span>
@@ -157,7 +151,7 @@ const tabHref = (id) => `/roster/${id}?view=strength&range=${props.trends?.range
                                 }}</span>
                             </li>
                         </ul>
-                    </Card>
+                    </div>
                 </div>
             </section>
         </template>

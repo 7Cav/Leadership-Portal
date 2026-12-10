@@ -4,7 +4,6 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { PhCaretRight, PhClockCounterClockwise, PhDownloadSimple, PhGear, PhPencilSimple, PhPlus, PhTrash, PhUploadSimple } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -14,6 +13,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import EmptyState from '@/components/EmptyState.vue';
+import Notice from '@/components/Notice.vue';
+import PageHeader from '@/components/patterns/PageHeader.vue';
 import ReasonDialog from '@/components/ReasonDialog.vue';
 import { toast } from 'vue-sonner';
 import { forumDate, forumDateTime } from '@/lib/forumDate';
@@ -139,6 +140,16 @@ const firstDate = computed(() => recordedDays.value[recordedDays.value.length - 
 // Whether the full changelog is open, remembered per viewer.
 const fullOpen = ref(readFlag('changelog.fullOpen'));
 watch(fullOpen, (value) => rememberFlag('changelog.fullOpen', value));
+// Major changes fold the same way (Story 10.25), open until the viewer folds them.
+function readOpen(key) {
+    try {
+        return typeof window === 'undefined' || window.localStorage.getItem(key) !== '0';
+    } catch {
+        return true;
+    }
+}
+const majorOpen = ref(readOpen('changelog.majorOpen'));
+watch(majorOpen, (value) => rememberFlag('changelog.majorOpen', value));
 
 // The Admin setting: make technical entries available to everyone, or to the editors only.
 const settingSaving = ref(false);
@@ -490,62 +501,58 @@ function runImport() {
 <template>
     <Head title="Changelog · 7Cav Leadership Portal" />
 
+    <PageHeader title="Changelog">
+        <template v-if="recordedCount > 0" #meta>
+            <span class="tabular-nums" data-testid="changelog-stat">{{ recordedCount === 1 ? '1 change' : `${recordedCount} changes` }} recorded since {{ forumDate(firstDate).toUpperCase() }}</span>
+        </template>
+        <template v-if="isEditor || technicalSetting" #actions>
+            <template v-if="isEditor">
+                <Button size="sm" variant="secondary" data-testid="changelog-import" @click="openImport"><PhUploadSimple aria-hidden="true" />Bulk import</Button>
+                <Button v-if="totalEntries > 0" as-child size="sm" variant="secondary">
+                    <a href="/changelog/export" download data-testid="changelog-export"><PhDownloadSimple aria-hidden="true" />Export</a>
+                </Button>
+                <Button v-if="totalEntries > 0" size="sm" variant="danger" data-testid="changelog-delete-all" @click="deleteAllOpen = true">
+                    <PhTrash aria-hidden="true" />Delete all
+                </Button>
+            </template>
+            <Popover v-if="technicalSetting">
+                <PopoverTrigger as-child>
+                    <Button size="icon-sm" variant="secondary" aria-label="Changelog settings" title="Changelog settings" data-testid="changelog-settings">
+                        <PhGear aria-hidden="true" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" class="w-72 space-y-1 p-3" data-testid="changelog-technical-setting">
+                    <label class="flex items-center gap-2 text-[13px] font-medium">
+                        <Checkbox
+                            :model-value="technicalSetting.enabled"
+                            :disabled="settingSaving"
+                            data-testid="changelog-technical-setting-toggle"
+                            @update:model-value="(value) => setTechnicalEnabled(value === true)"
+                        />
+                        Make technical and security items available to everyone
+                    </label>
+                    <p class="pl-6 text-xs text-muted-foreground">When off, only the changelog editors see them.</p>
+                    <p v-if="technicalSetting.deployedAt" class="mt-2 border-t border-border pt-2 text-xs text-muted-foreground tabular-nums" data-testid="changelog-last-deployed">
+                        Last deployed {{ zulu(technicalSetting.deployedAt) }}
+                    </p>
+                </PopoverContent>
+            </Popover>
+            <Button v-if="isEditor" variant="primary" size="sm" data-testid="changelog-add" @click="openAdd"><PhPlus aria-hidden="true" />Add</Button>
+        </template>
+    </PageHeader>
+
     <div class="max-w-6xl space-y-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h1 class="text-xl font-semibold tracking-tight">Changelog</h1>
-                <p v-if="recordedCount > 0" class="text-xs text-muted-foreground tabular-nums" data-testid="changelog-stat">
-                    {{ recordedCount === 1 ? '1 change' : `${recordedCount} changes` }} recorded since {{ forumDate(firstDate).toUpperCase() }}
-                </p>
-            </div>
-            <div v-if="isEditor || technicalSetting" class="flex flex-wrap gap-2">
-                <template v-if="isEditor">
-                    <Button variant="primary" size="sm" data-testid="changelog-add" @click="openAdd"><PhPlus aria-hidden="true" />Add</Button>
-                    <Button size="sm" variant="secondary" data-testid="changelog-import" @click="openImport"><PhUploadSimple aria-hidden="true" />Bulk import</Button>
-                    <Button v-if="totalEntries > 0" as-child size="sm" variant="secondary">
-                        <a href="/changelog/export" download data-testid="changelog-export"><PhDownloadSimple aria-hidden="true" />Export</a>
-                    </Button>
-                    <Button v-if="totalEntries > 0" size="sm" variant="secondary" class="text-destructive" data-testid="changelog-delete-all" @click="deleteAllOpen = true">
-                        <PhTrash aria-hidden="true" />Delete all
-                    </Button>
-                </template>
-                <Popover v-if="technicalSetting">
-                    <PopoverTrigger as-child>
-                        <Button size="icon-sm" variant="secondary" aria-label="Changelog settings" title="Changelog settings" data-testid="changelog-settings">
-                            <PhGear aria-hidden="true" />
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="end" class="w-72 space-y-1 p-3" data-testid="changelog-technical-setting">
-                        <label class="flex items-center gap-2 text-[13px] font-medium">
-                            <Checkbox
-                                :model-value="technicalSetting.enabled"
-                                :disabled="settingSaving"
-                                data-testid="changelog-technical-setting-toggle"
-                                @update:model-value="(value) => setTechnicalEnabled(value === true)"
-                            />
-                            Make technical and security items available to everyone
-                        </label>
-                        <p class="pl-6 text-xs text-muted-foreground">When off, only the changelog editors see them.</p>
-                        <p v-if="technicalSetting.deployedAt" class="mt-2 border-t border-border pt-2 text-xs text-muted-foreground tabular-nums" data-testid="changelog-last-deployed">
-                            Last deployed {{ zulu(technicalSetting.deployedAt) }}
-                        </p>
-                    </PopoverContent>
-                </Popover>
-            </div>
-        </div>
+        <Notice v-if="isEditor && pendingRestore" tone="info" :icon="PhClockCounterClockwise" class="max-w-3xl" data-testid="changelog-restore-bar">
+            <span data-testid="changelog-restore-text">
+                {{ entriesLabel(pendingRestore.count) }} deleted on {{ zulu(pendingRestore.deletedAt) }}. Restore until {{ zulu(pendingRestore.restoreUntil) }}.
+            </span>
+            <template #action>
+                <Button size="sm" variant="secondary" :disabled="restoring" data-testid="changelog-restore" @click="restoreAll">Restore</Button>
+            </template>
+        </Notice>
 
-        <Card v-if="isEditor && pendingRestore" class="max-w-3xl flex-row flex-wrap items-center justify-between gap-3 p-3" role="status" data-testid="changelog-restore-bar">
-            <p class="flex items-center gap-2 text-[13px]">
-                <PhClockCounterClockwise class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span data-testid="changelog-restore-text">
-                    {{ entriesLabel(pendingRestore.count) }} deleted on {{ zulu(pendingRestore.deletedAt) }}. Restore until {{ zulu(pendingRestore.restoreUntil) }}.
-                </span>
-            </p>
-            <Button size="sm" variant="secondary" :disabled="restoring" data-testid="changelog-restore" @click="restoreAll">Restore</Button>
-        </Card>
-
-        <Card v-if="isEditor && importOpen" class="max-w-3xl gap-3 p-4" data-testid="changelog-import-panel">
-            <h2 class="text-[15px] font-semibold">Bulk import</h2>
+        <section v-if="isEditor && importOpen" class="max-w-3xl space-y-3 rounded-md border border-border bg-card p-4" aria-labelledby="changelog-import-title" data-testid="changelog-import-panel">
+            <h2 id="changelog-import-title" class="text-[16px] font-semibold">Bulk import</h2>
             <p class="text-[13px] text-muted-foreground">
                 Start each date with a heading like "## 2026-10-29". Put each change under it on a line starting with "- ". Indent lines under a change
                 to add additional information. Start a change with "[major]" to also list it under Major changes, or with "[technical]" to mark
@@ -593,7 +600,7 @@ function runImport() {
                     </section>
                 </div>
             </template>
-        </Card>
+        </section>
 
         <div v-if="days.length" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-testid="changelog-filters">
             <div class="max-w-full overflow-x-auto">
@@ -615,8 +622,20 @@ function runImport() {
                 :aria-labelledby="`changelog-${column.key}-heading`"
                 :data-testid="`changelog-column-${column.key}`"
             >
-                <h2 v-if="column.key === 'major'" :id="`changelog-${column.key}-heading`" class="text-[15px] font-semibold">Major changes</h2>
-                <h2 v-else :id="`changelog-${column.key}-heading`" class="text-[15px] font-semibold">
+                <h2 v-if="column.key === 'major'" :id="`changelog-${column.key}-heading`" class="text-[16px] font-semibold">
+                    <button
+                        type="button"
+                        class="-ml-1 flex items-center gap-1.5 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        :aria-expanded="majorOpen"
+                        aria-controls="changelog-major-list"
+                        data-testid="changelog-major-toggle"
+                        @click="majorOpen = !majorOpen"
+                    >
+                        <PhCaretRight class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-90': majorOpen }" weight="bold" aria-hidden="true" />
+                        Major changes
+                    </button>
+                </h2>
+                <h2 v-else :id="`changelog-${column.key}-heading`" class="text-[16px] font-semibold">
                     <button
                         type="button"
                         class="-ml-1 flex items-center gap-1.5 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -630,15 +649,15 @@ function runImport() {
                         <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ entryCount === 1 ? '1 entry' : `${entryCount} entries` }}</span>
                     </button>
                 </h2>
-                <p v-if="column.key === 'major' && column.days.length === 0" class="mt-2 text-[13px] text-muted-foreground" data-testid="changelog-major-empty">
+                <p v-if="column.key === 'major' && majorOpen && column.days.length === 0" class="mt-2 text-[13px] text-muted-foreground" data-testid="changelog-major-empty">
                     {{ activeFilter === 'all' ? 'No major changes yet. Every change is in the full changelog.' : 'No major changes match this filter.' }}
                 </p>
                 <p v-else-if="column.key === 'full' && fullOpen && column.days.length === 0" class="mt-2 text-[13px] text-muted-foreground" data-testid="changelog-full-empty">
                     No changes match this filter.
                 </p>
                 <div
-                    v-else-if="column.key === 'major' || fullOpen"
-                    :id="column.key === 'full' ? 'changelog-full-list' : undefined"
+                    v-else-if="column.key === 'major' ? majorOpen : fullOpen"
+                    :id="column.key === 'full' ? 'changelog-full-list' : 'changelog-major-list'"
                     class="mt-3 space-y-5"
                     :data-testid="column.key === 'full' ? 'changelog-days' : 'changelog-major-days'"
                 >
