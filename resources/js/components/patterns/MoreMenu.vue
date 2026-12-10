@@ -58,7 +58,7 @@ defineExpose({ close });
         <div
             v-show="open"
             :id="id"
-            :class="['absolute top-full z-50 mt-1 w-max max-w-[22rem] min-w-56 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md', align === 'end' ? 'right-0' : 'left-0']"
+            :class="['absolute top-full z-50 mt-1 w-max max-w-[22rem] min-w-56 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-floating', align === 'end' ? 'right-0' : 'left-0']"
             @click="onPanelClick"
         >
             <slot :item="item" :close="close" />
