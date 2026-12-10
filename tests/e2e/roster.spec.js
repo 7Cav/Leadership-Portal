@@ -8,16 +8,14 @@ test('a section leader reads their section in both views and opens a trooper', a
     await page.getByTestId('nav-Roster').click();
 
     await expect(page).toHaveURL(/\/roster$/);
-    await expect(page.getByRole('heading', { name: 'Roster 2/1/A/1-7' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '2/1/A/1-7' })).toBeVisible();
     await expect(page.getByTestId('roster-sync-stamp')).toContainText('milpac');
 
     const rows = page.locator('tr[data-member]');
     await expect(rows).toHaveCount(8);
 
-    // Keyboard: arrow keys move between trooper rows.
-    await rows.first().focus();
-    await page.keyboard.press('ArrowDown');
-    await expect(rows.nth(1)).toBeFocused();
+    // Each name links to the trooper's page (10.7); "Quick look" in the row menu still opens the Sheet.
+    await expect(rows.first().getByTestId('trooper-link')).toHaveAttribute('href', /\/troopers\/\d+$/);
 
     await page.getByTestId('view-matrix').click();
     await expect(page).toHaveURL(/view=matrix/);

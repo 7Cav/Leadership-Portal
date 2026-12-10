@@ -7,8 +7,7 @@ import { expect, test } from '@playwright/test';
 
 async function openNovak(page, leader) {
     await page.goto(`/__e2e/login/${leader}?to=/roster`);
-    await page.locator('tr[data-member]').filter({ hasText: 'Novak.E' }).click();
-    await page.getByTestId('trooper-sheet').getByTestId('sheet-open-trooper').click();
+    await page.locator('tr[data-member]').filter({ hasText: 'Novak.E' }).getByTestId('trooper-link').click();
     await expect(page).toHaveURL(/\/troopers\/\d+$/);
 
     return page.getByTestId('counseling-panel');
