@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhCaretUpDown, PhCheck, PhFunnel, PhInfo, PhUsersThree } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhCaretUpDown, PhCheck, PhFunnel, PhInfo, PhUsersThree } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ReadinessMark from '@/components/milpac/ReadinessMark.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
@@ -31,7 +31,7 @@ const props = defineProps({
 const unitLabel = computed(() => (props.unit.callsign ? `${props.unit.callsign} ${props.unit.name}` : props.unit.name));
 
 // One breadcrumb (Story 10.11 review): the shell reads "Roster › 1st Platoon › Training", the unit linking back to its
-// roster, so the page needs no back button of its own.
+// roster. "Back to roster" stays in the header as well, as the story asks.
 usePageTrail(computed(() => [
     { label: props.unit.name, href: `/roster/${props.unit.id}` },
     { label: 'Training', href: null },
@@ -100,6 +100,9 @@ function clearFilters() {
             <span data-testid="matrix-meta"><span v-if="unit.callsign" class="font-mono">{{ unit.callsign }} · </span>{{ troopers.length }} trooper{{ troopers.length === 1 ? '' : 's' }} · {{ courses.length }} course{{ courses.length === 1 ? '' : 's' }}</span>
         </template>
         <template #actions>
+            <Button as-child variant="ghost" size="sm">
+                <Link :href="`/roster/${unit.id}`" data-testid="back-to-roster"><PhArrowLeft aria-hidden="true" />Back to roster</Link>
+            </Button>
             <DropdownMenu v-if="unitOptions.length > 1">
                 <DropdownMenuTrigger as-child>
                     <Button variant="ghost" data-testid="matrix-unit" :aria-label="`Unit: ${unit.name}. Change unit`">

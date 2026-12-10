@@ -188,13 +188,13 @@ describe('TrainingReadinessMatrix', () => {
         expect(legend.findAll('[data-status]')).toHaveLength(4);
     });
 
-    it('puts the unit and Training in the shell breadcrumb, the unit linking back to its roster, with no back button of its own', () => {
+    it('puts the unit and Training in the shell breadcrumb, the unit linking back to its roster, and keeps Back to roster', () => {
         const wrapper = page();
         expect(pageTrail.value).toEqual([
             { label: '1st Platoon', href: '/roster/4' },
             { label: 'Training', href: null },
         ]);
-        expect(wrapper.find('[data-testid="back-to-roster"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="back-to-roster"]').attributes('href')).toBe('/roster/4');
     });
 
     it('offers nothing that changes a trooper: its only controls filter the view', () => {
