@@ -171,9 +171,9 @@ Every option may be ticked.
 One section's week, in three steps. It opens on the last section you opened, else the section your billet commands,
 else a section you are acting lead of, else the first section of the first platoon in your scope. It only lands on a
 section with troopers, unless every section in your scope is empty. The section picker still lists empty sections,
-marked "No troopers", so a leader can open one that is being stood up. A week selector moves back through past weeks (down to the week floor) and flags unfinished ones.
+marked "No troopers", so a leader can open one that is being stood up. A week selector moves back through past weeks (down to the week floor). The week list (All sections) shows every section in scope with its practice, signed and marked tallies and stage, beside a rail of the last five weeks that says how many sections still need action or are not closed.
 Opened without a week, a section shows the closing week while its report is still due (until 2359Z on the
-Saturday after the week) and that section has not sent it; "Go to this week" opens the new week (grayed out while on it). A week chosen in the
+Saturday after the week) and that section has not sent it; "This week" opens the new week (grayed out while on it). A week chosen in the
 selector or a link always wins.
 
 Next week opens too (decided 2026-12-05, from the C/ACD and B/2-7 tests), one week ahead and no further, so a section

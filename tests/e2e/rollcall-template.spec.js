@@ -23,7 +23,7 @@ test('an Admin edits the company template and the section\'s rollcall post follo
     await leader.goto('/__e2e/login/Vasquez.R?to=/rollcall');
     await leader.getByRole('button', { name: /^Step 3, Review and post/ }).click();
 
-    await expect(leader.getByTestId('template-version')).toContainText(/Template version [2-9]/);
+    await expect(leader.getByTestId('template-version')).toContainText(/template version [2-9]/);
     await expect(leader.getByTestId('forum-bbcode')).toContainText(`${MARKER} 2/1/A/1-7`);
 
     // The leader has no way to edit it from here.

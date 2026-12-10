@@ -11,8 +11,8 @@ test('a section leader lands on their section\'s rollcall', async ({ page }) => 
     await page.goto('/__e2e/login/Vasquez.R?to=/rollcall');
 
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Roll call, week ending ');
-    await expect(page.getByText('2/1/A/1-7 weekly cycle')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('2/1/A/1-7');
+    await expect(page.getByTestId('week-heading')).toContainText('Week Ending ');
     await expect(page.getByRole('heading', { name: 'Signatures' })).toBeVisible();
 
     await page.getByRole('button', { name: /^Step 2, Section practice/ }).click();
