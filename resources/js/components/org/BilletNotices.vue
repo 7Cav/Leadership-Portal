@@ -4,12 +4,11 @@ import { PhWarning } from '@phosphor-icons/vue';
 import { toast } from 'vue-sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import ReasonDialog from '@/components/ReasonDialog.vue';
 import BilletAssignForm from './BilletAssignForm.vue';
 import { conflictHeading, holdersLabel, joinAnd, placementBadge, placementUnits, postBillet, sameNameSentence } from '@/lib/billets';
 
-// The billets waiting for an Admin at the top of Org structure (2026-11-13), the ones the sidebar counts: placed
+// The billets waiting for an Admin in Org structure's Needs a look inbox (2026-11-13, Story 10.20), the ones the sidebar counts: placed
 // billets the Cav renamed (confirm the unit still fits), billets in two units at once, and new billets nothing places
 // (assign a unit, or leave unplaced). Hidden when nothing waits.
 //
@@ -139,14 +138,14 @@ function assigned() {
 </script>
 
 <template>
-    <Card v-if="total" data-testid="billet-notices" class="gap-0 border-warning/40 bg-warning/6 p-4">
-        <h2 class="flex items-center gap-2 text-[15px] font-semibold">
+    <div v-if="total" data-testid="billet-notices" class="px-6 py-4">
+        <h3 class="flex items-center gap-2 text-[14px] font-semibold">
             <PhWarning class="size-4 text-warning" aria-hidden="true" />
             {{ total }} {{ total === 1 ? 'billet needs' : 'billets need' }} an Admin
-        </h2>
+        </h3>
 
         <section v-if="renamed.length" class="mt-3" aria-labelledby="billets-renamed-heading" data-testid="billets-renamed">
-            <h3 id="billets-renamed-heading" class="text-[13px] font-semibold">Renamed in the Cav</h3>
+            <h4 id="billets-renamed-heading" class="text-[13px] font-semibold">Renamed in the Cav</h4>
             <p class="text-xs text-muted-foreground">They stay in their unit. Confirm the unit still fits the new name, or move the billet.</p>
             <ul class="mt-1.5 space-y-1.5 text-[13px]">
                 <li v-for="billet in renamed" :key="billet.positionId" data-testid="billet-renamed" class="rounded-md border border-border bg-background px-3 py-2">
@@ -164,7 +163,7 @@ function assigned() {
         </section>
 
         <section v-if="conflicts.length" class="mt-3" aria-labelledby="billets-conflicts-heading" data-testid="billets-conflicts">
-            <h3 id="billets-conflicts-heading" class="text-[13px] font-semibold">In two units</h3>
+            <h4 id="billets-conflicts-heading" class="text-[13px] font-semibold">In two units</h4>
             <ul class="mt-1.5 space-y-1.5 text-[13px]">
                 <li v-for="conflict in conflicts" :key="conflict.key ?? conflict.positionId" data-testid="billet-conflict" class="rounded-md border border-border bg-background px-3 py-2">
                     <p class="font-medium" data-testid="billet-conflict-heading">{{ conflictHeading(conflict) }}</p>
@@ -216,7 +215,7 @@ function assigned() {
         </section>
 
         <section v-if="newBillets.length" class="mt-3" aria-labelledby="billets-new-heading" data-testid="billets-new">
-            <h3 id="billets-new-heading" class="text-[13px] font-semibold">New billets</h3>
+            <h4 id="billets-new-heading" class="text-[13px] font-semibold">New billets</h4>
             <p class="text-xs text-muted-foreground">Nothing places these yet, so their holders are in no unit. Assign a unit, or leave the billet unplaced.</p>
             <ul class="mt-1.5 max-h-72 space-y-1.5 overflow-y-auto text-[13px]">
                 <li v-for="billet in newBillets" :key="billet.positionId" data-testid="billet-new" class="rounded-md border border-border bg-background px-3 py-2">
@@ -270,5 +269,5 @@ function assigned() {
             @update:open="(value) => !value && (leaving = null)"
             @confirm="leave"
         />
-    </Card>
+    </div>
 </template>

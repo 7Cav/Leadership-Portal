@@ -119,7 +119,7 @@ function remove(reason) {
 </script>
 
 <template>
-    <section data-testid="unit-billets" aria-label="Billets" class="mb-4 rounded-lg border border-border p-3">
+    <section data-testid="unit-billets" aria-label="Billets">
         <button
             type="button"
             class="flex w-full items-center gap-1.5 text-left text-[13px] font-semibold"
