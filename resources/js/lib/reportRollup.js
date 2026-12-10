@@ -1,3 +1,4 @@
+import { PhCheckCircle, PhCircleDashed, PhPauseCircle, PhPencilSimple } from '@phosphor-icons/vue';
 import { forumDate, weekPhrase, zuluTime } from './forumDate';
 
 // Pure helpers behind the report roll-up workspace (Story 5.8). The server sends the chain as a
@@ -13,6 +14,15 @@ export const STATUS = {
     holding: { label: 'Holding', variant: 'info' },
     not_started: { label: 'Not started', variant: 'neutral' },
 };
+
+// A report's send status as a StatusLabel (Story 10.4, was Reports/StatusPill; report-p2.html `.pill`): sent, draft,
+// holding (waiting on the chain below it) or not started, which is dashed as nothing is settled yet. Text and icon both
+// carry the state, never colour alone. The word is `STATUS[status].label`.
+const STATUS_ICONS = { sent: PhCheckCircle, draft: PhPencilSimple, holding: PhPauseCircle, not_started: PhCircleDashed };
+
+export function statusLabel(status) {
+    return { tone: STATUS[status].variant, icon: STATUS_ICONS[status], dashed: status === 'not_started' };
+}
 
 export const TYPE_LABEL = {
     regiment: 'Regiment',

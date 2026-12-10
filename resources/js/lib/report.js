@@ -7,14 +7,14 @@ import { isLocked, owesMakeup, practiceOf, signatureOf } from '@/lib/rollcall';
 // highlights a leader reviews before sending.
 
 // The six KPIs in report order. `polarity` is what an increase means (5.4): +1 good, -1 needs
-// attention. `deltaKey` is the matching field of the server's delta (rates in basis points).
+// attention, 0 neither (see changeTone). `deltaKey` is the matching field of the server's delta (rates in basis points).
 export const KPIS = [
     { key: 'strength', label: 'In roll call', polarity: 1, deltaKey: 'strength' },
     { key: 'rc', label: 'RC % 30d', polarity: 1, deltaKey: 'rcBp', rate: true },
     { key: 'sp', label: 'SP % 30d', polarity: 1, deltaKey: 'spBp', rate: true },
     { key: 'atRisk', label: 'At-risk', polarity: -1, deltaKey: 'atRisk' },
-    { key: 'onLoa', label: 'On LOA', polarity: -1, deltaKey: 'onLoa' },
-    { key: 'makeups', label: 'Makeups', polarity: 1, deltaKey: 'makeups' },
+    { key: 'onLoa', label: 'On LOA', polarity: 0, deltaKey: 'onLoa' },
+    { key: 'makeups', label: 'Makeups', polarity: 0, deltaKey: 'makeups' },
 ];
 
 // A ratio as a whole percent, halves up, or null when nothing was eligible — rendered "—", never 0%. Worked in
@@ -38,6 +38,14 @@ export function formatKpi(kpis, kpi) {
     return kpi.rate ? `${value}%` : String(value);
 }
 
+// Whether a KPI's change is good, bad or neutral: no change is neutral, and so is any change of a KPI with no polarity
+// (LOA and make-ups, Epic 5: more leave or more make-ups is neither a win nor a worry, so it is never green or red).
+export function changeTone(value, kpi) {
+    if (value === 0 || !kpi.polarity) return 'neutral';
+
+    return (value > 0) === (kpi.polarity > 0) ? 'good' : 'bad';
+}
+
 // The change shown beside a KPI: a signed whole number (rates in percentage points), its
 // direction, and whether that direction is good, bad or neutral (no change). Null when there is
 // no change to report — a rate that had nothing eligible in either week.
@@ -46,7 +54,7 @@ export function kpiChange(delta, kpi) {
     if (raw === null || raw === undefined) return null;
 
     const value = kpi.rate ? Math.round(raw / 100) : raw;
-    const tone = value === 0 ? 'neutral' : (value > 0) === (kpi.polarity > 0) ? 'good' : 'bad';
+    const tone = changeTone(value, kpi);
 
     return {
         value,

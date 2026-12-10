@@ -1,8 +1,8 @@
 <script setup>
 import WeekCell from './WeekCell.vue';
 
-// What each half of a week cell means (roster-s3.html `#legend`). Shared by both roster views so
-// a cell reads the same in either.
+// What each half of a week cell means (roster-s3.html `#legend`, and the Epic 4 mockup's legend). Shared by every view
+// that draws week cells (Story 10.4), so a cell reads the same in each.
 defineProps({
     aggregate: { type: Boolean, default: false },
 });
@@ -73,6 +73,7 @@ const STAFF_MET = [
                 <span class="inline-flex items-center gap-1.5"><span class="roster-h roster-h--ex inline-block w-[1.125rem]" aria-hidden="true" />Excused</span>
                 <span class="inline-flex items-center gap-1.5"><span class="roster-h roster-h--out inline-block w-[1.125rem]" aria-hidden="true" />Not in the unit yet, no section that week, or left the Cav</span>
                 <span class="inline-flex items-center gap-1.5"><span class="roster-cc roster-cc--auto w-[1.125rem]" aria-hidden="true"><span class="roster-h roster-h--ok" /></span>Auto capture, game server</span>
+                <span class="inline-flex items-center gap-1.5" data-testid="legend-current"><WeekCell rc="nil" sp="nil" size="sm" current aria-hidden="true" />This week</span>
                 <span v-if="aggregate" class="inline-flex items-center gap-1.5">
                     <span class="roster-h roster-h--g4 inline-block w-3" aria-hidden="true" /><span class="roster-h roster-h--g3 inline-block w-3" aria-hidden="true" />
                     <span class="roster-h roster-h--g2 inline-block w-3" aria-hidden="true" /><span class="roster-h roster-h--g1 inline-block w-3" aria-hidden="true" />
