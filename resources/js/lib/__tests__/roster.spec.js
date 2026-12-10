@@ -117,6 +117,27 @@ describe('ordering and matching', () => {
     });
 
     // #444: the command team in chain-of-command order, whatever their ranks, then everyone by rank.
+    it('pins a lead the billet tags do not map by billet title: SL, ASL, then everyone by rank', () => {
+        const row = (name, rank, billet) => ({ name, rank, billet, role: null });
+        const sl = { ...row('Haddad.Y', 'CPL', 'Section Leader'), role: 'SL' };
+        const asl = row('McCullough.I', 'SGT', 'Assistant Section Leader');
+        const senior = row('Abshire.J', 'SGT', 'Trooper');
+        const pvt = row('Kuvalis.S', 'PVT', 'Trooper');
+        expect([senior, pvt, asl, sl].sort(compareBillet)).toEqual([sl, asl, senior, pvt]);
+    });
+
+    it('pins every echelon by billet title: CO, XO, 1SG; PL, PSG', () => {
+        const row = (name, rank, billet) => ({ name, rank, billet, role: null });
+        const co = row('a', 'CPT', 'Company Commander');
+        const xo = row('b', '1LT', 'Company Executive Officer');
+        const first = row('c', '1SG', 'First Sergeant');
+        const pl = row('d', '2LT', 'Platoon Leader');
+        const psg = row('e', 'SFC', 'Platoon Sergeant');
+        const staff = row('f', 'MSG', 'Staff NCO');
+        expect([staff, first, xo, co].sort(compareBillet)).toEqual([co, xo, first, staff]);
+        expect([staff, psg, pl].sort(compareBillet)).toEqual([pl, psg, staff]);
+    });
+
     describe('the command team', () => {
         const senior = { role: null, rank: 'COL', name: 'Abbott.A' };
 

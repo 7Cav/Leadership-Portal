@@ -52,21 +52,44 @@ export function rankStatus(rank, title = null) {
 // act as reads it: keep the two in step.
 const ROLE_ORDER = { CO: 0, PL: 0, SL: 0, XO: 1, PSG: 1, ASL: 1, '1SG': 2, SGM: 2, CSM: 2 };
 
-// A trooper's place by their billet tag (#443): an acting lead stands where the billet they act for does, and everyone
-// without a tag comes after the command team.
-function roleRank(role) {
-    if (!role) return 3;
+// A billet title's command role, for a lead the billet tags do not map (an ASL, for one): the leadership of every
+// echelon is pinned at the top of its unit even without a tag. Most specific first ("Assistant Section Leader" before
+// "Section Leader", "Command Sergeant Major" before "Sergeant Major").
+const TITLE_ROLES = [
+    [/assistant section leader/i, 'ASL'],
+    [/section leader/i, 'SL'],
+    [/platoon leader/i, 'PL'],
+    [/platoon sergeant/i, 'PSG'],
+    [/executive officer/i, 'XO'],
+    [/commanding officer|commander/i, 'CO'],
+    [/first sergeant/i, '1SG'],
+    [/command sergeant major/i, 'CSM'],
+    [/sergeant major/i, 'SGM'],
+];
+function roleOfTitle(billet) {
+    // A staff billet that only names a lead ("Assistant to the Commander", "Staff NCO") is not one.
+    if (!billet || /\b(assistant to|staff|NCO|clerk)\b/i.test(billet)) return null;
 
-    return ROLE_ORDER[role.replace(/^Acting /, '')] ?? 3;
+    return TITLE_ROLES.find(([pattern]) => pattern.test(billet))?.[1] ?? null;
+}
+
+// A trooper's place by their billet tag (#443), or else by their billet's title: an acting lead stands where the billet
+// they act for does, and everyone else comes after the command team.
+function roleRank(role, billet = null) {
+    const own = role ? role.replace(/^Acting /, '') : roleOfTitle(billet);
+    if (!own) return 3;
+
+    return ROLE_ORDER[own] ?? 3;
 }
 
 /**
- * Billet order, the roster's default: the command team (CO, XO, then 1SG, SGM or CSM; PL then PSG; SL then ASL), then
+ * Billet order, the roster's default: the command team pinned first (CO, XO, then 1SG, SGM or CSM; PL then PSG; SL then
+ * ASL), by billet tag or, without one, by billet title, then
  * everyone by rank (senior first), then name. A column sort replaces it and only falls back to it for ties.
  */
 export function compareBillet(a, b) {
     return (
-        roleRank(a.role) - roleRank(b.role) ||
+        roleRank(a.role, a.billet) - roleRank(b.role, b.billet) ||
         rankIndex(b.rank) - rankIndex(a.rank) ||
         (a.name ?? '').localeCompare(b.name ?? '')
     );
