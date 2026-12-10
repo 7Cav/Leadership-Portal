@@ -23,8 +23,9 @@ import {
 // then Operations, Administration and Help. An item with `href: null` has no screen yet: the sidebar renders it disabled
 // with a "Soon" hint instead of a link that would 404. Give it an href when its story ships the page.
 //
-// `crumb` is the breadcrumb's middle step after the scope: "Home" for the day-to-day screens, "Administration" for the
-// settings, so a trail reads 7CAV > Home > Roster or 7CAV > Administration > Audit log. Home itself has none.
+// `crumb` is the breadcrumb's step before the page: "Administration" for the settings, so a trail reads Administration >
+// Audit log; none for the day-to-day screens, whose trail starts at the page (Roster > Alpha Company, Story 10.7 story
+// match, as the Epic 1 shell draws it).
 export const NAV_GROUPS = [
     {
         id: 'home',
@@ -37,7 +38,7 @@ export const NAV_GROUPS = [
         id: 'operations',
         label: 'Operations',
         adminOnly: false,
-        crumb: 'Home',
+        crumb: null,
         items: [
             { label: 'Roll call', href: '/rollcall', icon: PhClipboardText },
             { label: 'Reports', href: '/reports', icon: PhFileText },
@@ -81,7 +82,7 @@ export const NAV_GROUPS = [
         id: 'help',
         label: 'Help',
         adminOnly: false,
-        crumb: 'Home',
+        crumb: null,
         items: [
             { label: 'Docs', href: '/docs', icon: PhBookOpenText, feature: 'docs' },
             // `dot` names a shared prop that, while true, puts a dot beside the item: here an entry newer than when the

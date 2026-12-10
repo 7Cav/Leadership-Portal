@@ -5,7 +5,9 @@ import { Link } from '@inertiajs/vue3';
 // (the crumbs), what this is (a 24px title), one line of context (`meta`), and the page's actions on the right, the gold
 // one last. Under it an optional `notice` (one Notice or NoticeStack, Story 10.3) and optional `tabs` (SavedViews).
 // `crumbs` is `[{ label, href }]`; the last one is where you are and has no link. `title-suffix` sits in the heading
-// after the title, for a mark that belongs to it (a unit's guidon and nickname).
+// after the title, for a mark that belongs to it (a unit's guidon and nickname). The actions share the title row, top
+// right, as in the Epic 1 shell (rework/foundation/AppShell.vue), with no rule under the header: a tab row draws its own
+// line. The actions drop under the title only when the row is too narrow for both (a phone).
 defineProps({
     title: { type: String, required: true },
     crumbs: { type: Array, default: () => [] },
@@ -13,9 +15,9 @@ defineProps({
 </script>
 
 <template>
-    <header data-slot="page-header" class="mb-6 border-b border-border" :class="$slots.tabs ? '' : 'pb-6'">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div class="min-w-0">
+    <header data-slot="page-header" class="mb-5">
+        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3" data-slot="page-title-row">
+            <div class="min-w-0 flex-[1_1_18rem]">
                 <nav v-if="crumbs.length" aria-label="Breadcrumb">
                     <ol class="flex flex-wrap items-center gap-1.5 text-[14px] text-muted-foreground">
                         <li v-for="(crumb, i) in crumbs" :key="i" class="flex items-center gap-1.5">
@@ -25,12 +27,12 @@ defineProps({
                         </li>
                     </ol>
                 </nav>
-                <h1 class="mt-1 text-[24px] leading-8 font-semibold">{{ title }}<slot name="title-suffix" /></h1>
+                <h1 :class="crumbs.length && 'mt-1'" class="text-[24px] leading-8 font-semibold">{{ title }}<slot name="title-suffix" /></h1>
                 <p v-if="$slots.meta" class="mt-1 text-[14px] text-muted-foreground"><slot name="meta" /></p>
             </div>
             <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2" data-slot="page-actions"><slot name="actions" /></div>
         </div>
-        <div v-if="$slots.notice" class="mt-4" :class="$slots.tabs ? '' : '-mb-2'"><slot name="notice" /></div>
+        <div v-if="$slots.notice" class="mt-4"><slot name="notice" /></div>
         <div v-if="$slots.tabs" class="mt-4"><slot name="tabs" /></div>
     </header>
 </template>

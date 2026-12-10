@@ -209,13 +209,22 @@ describe('AppLayout', () => {
             expect(wrapper.find('nav[aria-label="Breadcrumb"]').text().trim()).toMatch(/^Administration/);
         });
 
-        it('starts the trail with the scope, then Home linked, then the page, for a day-to-day screen', () => {
-            wrapper = mountLayout({ url: '/roster' });
+        it('starts a day-to-day trail at its nav item, with no scope and no Home step (Story 10.7 story match)', () => {
+            wrapper = mountLayout({ url: '/roster', extra: { scopeTop: [{ id: 4, designation: '1/A/1-7', name: '1st Platoon' }] } });
 
             const crumbs = wrapper.get('nav[aria-label="Breadcrumb"]');
-            expect(crumbs.text()).toMatch(/Home.*Roster/);
-            expect(crumbs.find('a[href="/home"]').exists()).toBe(true);
+            expect(crumbs.text().trim()).toBe('Roster');
+            expect(crumbs.find('a[href="/home"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="breadcrumb-scope"]').exists()).toBe(false);
             expect(wrapper.get('[data-testid="breadcrumb-current"]').text()).toBe('Roster');
+            // The scope stays in the sidebar's unit switcher.
+            expect(wrapper.find('[data-testid="scope-switcher"]').exists()).toBe(true);
+        });
+
+        it('draws no trail on Home, whose title says where you are', () => {
+            wrapper = mountLayout({ url: '/home' });
+
+            expect(wrapper.find('nav[aria-label="Breadcrumb"]').exists()).toBe(false);
         });
 
         it("adds a page's own steps after its nav item, linking Roster: Roster / Alpha Company / 1st Platoon (Story 10.7)", async () => {
@@ -271,13 +280,15 @@ describe('AppLayout', () => {
             expect(wrapper.find('nav[aria-label="Breadcrumb"]').text()).not.toContain('Help');
         });
 
-        it('sets the docs against the sidebar and centres every other page', () => {
-            wrapper = mountLayout({ url: '/docs/basics/sign-in', features: { docs: true } });
-            expect(wrapper.find('main#main').classes()).not.toContain('mx-auto');
-            wrapper.unmount();
-
-            wrapper = mountLayout({ url: '/home', features: { docs: true } });
-            expect(wrapper.find('main#main').classes()).toContain('mx-auto');
+        it('runs every page full width from the sidebar, docs included, with no centred column (Story 10.7 story match)', () => {
+            for (const url of ['/docs/basics/sign-in', '/home', '/roster/4']) {
+                wrapper = mountLayout({ url, features: { docs: true } });
+                const classes = wrapper.find('main#main').classes();
+                expect(classes).not.toContain('mx-auto');
+                expect(classes.some((name) => name.startsWith('max-w-'))).toBe(false);
+                wrapper.unmount();
+            }
+            wrapper = null;
         });
     });
 

@@ -114,6 +114,13 @@ describe('bookmarks', () => {
             expect(mockRouter.post).toHaveBeenCalledWith('/bookmarks', { route: 'roster.index', params: { unit: 41 } }, expect.any(Object));
         });
 
+        it('stays quiet beside the trail until the pointer is on that line or it has focus (Story 10.7 story match)', () => {
+            wrapper = mountLayout({ url: '/roster/41', bookmarks: shared({ current: rosterPage() }) });
+
+            const button = wrapper.get('[data-testid="page-trail"] [data-testid="bookmark-toggle"]');
+            expect(button.classes()).toEqual(expect.arrayContaining(['opacity-0', 'group-hover/trail:opacity-100', 'focus-visible:opacity-100']));
+        });
+
         it('is filled on a page already bookmarked, and removes it', async () => {
             wrapper = mountLayout({ url: '/roster/41', bookmarks: shared({ items: [ROSTER], current: rosterPage(11) }) });
 
