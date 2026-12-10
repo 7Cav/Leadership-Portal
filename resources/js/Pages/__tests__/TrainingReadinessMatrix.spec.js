@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import TrainingReadinessMatrix from '../TrainingReadinessMatrix.vue';
+import { pageTrail } from '@/composables/usePageTrail';
 
 // Story 6.9, rebuilt in 10.11: the matrix draws what the server shaped; it decides nothing about who may look.
 
@@ -46,8 +47,8 @@ const grouped = [
 
 describe('TrainingReadinessMatrix', () => {
     it('titles the page with the unit, and counts the troopers and courses in its meta', () => {
-        expect(page().get('h1').text()).toBe('Training readiness, 1/A/1-7');
-        expect(page().get('[data-testid="matrix-meta"]').text()).toBe('1st Platoon · 3 troopers · 3 courses');
+        expect(page().get('h1').text()).toBe('Training readiness, 1st Platoon');
+        expect(page().get('[data-testid="matrix-meta"]').text()).toBe('1/A/1-7 · 3 troopers · 3 courses');
     });
 
     it('has a column for every course, with the full name reachable without a mouse', () => {
@@ -187,8 +188,13 @@ describe('TrainingReadinessMatrix', () => {
         expect(legend.findAll('[data-status]')).toHaveLength(4);
     });
 
-    it('links back to the roster for the unit', () => {
-        expect(page().get('[data-testid="back-to-roster"]').attributes('href')).toBe('/roster/4');
+    it('puts the unit and Training in the shell breadcrumb, the unit linking back to its roster, with no back button of its own', () => {
+        const wrapper = page();
+        expect(pageTrail.value).toEqual([
+            { label: '1st Platoon', href: '/roster/4' },
+            { label: 'Training', href: null },
+        ]);
+        expect(wrapper.find('[data-testid="back-to-roster"]').exists()).toBe(false);
     });
 
     it('offers nothing that changes a trooper: its only controls filter the view', () => {
@@ -241,7 +247,7 @@ describe('TrainingReadinessMatrix', () => {
             ];
             const wrapper = grid({ unitOptions });
 
-            expect(wrapper.get('[data-testid="matrix-unit"]').text()).toContain('1/A/1-7');
+            expect(wrapper.get('[data-testid="matrix-unit"]').text()).toContain('1st Platoon');
             expect(page().find('[data-testid="matrix-unit"]').exists()).toBe(false);
         });
     });

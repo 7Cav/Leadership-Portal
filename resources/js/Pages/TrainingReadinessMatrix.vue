@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhArrowLeft, PhCaretUpDown, PhCheck, PhFunnel, PhInfo, PhUsersThree } from '@phosphor-icons/vue';
+import { PhCaretUpDown, PhCheck, PhFunnel, PhInfo, PhUsersThree } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ReadinessMark from '@/components/milpac/ReadinessMark.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { usePageTrail } from '@/composables/usePageTrail';
 import { compareBillet } from '@/lib/roster';
 import { vStickyHead } from '@/lib/stickyHead';
 
@@ -28,6 +29,13 @@ const props = defineProps({
 });
 
 const unitLabel = computed(() => (props.unit.callsign ? `${props.unit.callsign} ${props.unit.name}` : props.unit.name));
+
+// One breadcrumb (Story 10.11 review): the shell reads "Roster › 1st Platoon › Training", the unit linking back to its
+// roster, so the page needs no back button of its own.
+usePageTrail(computed(() => [
+    { label: props.unit.name, href: `/roster/${props.unit.id}` },
+    { label: 'Training', href: null },
+]));
 
 // The filters, read from and kept in the URL without a visit.
 const page = usePage();
@@ -87,18 +95,15 @@ function clearFilters() {
 <template>
     <Head :title="`Training readiness · ${unitLabel} · 7Cav Leadership Portal`" />
 
-    <PageHeader :title="`Training readiness, ${unit.callsign ?? unit.name}`">
+    <PageHeader :title="`Training readiness, ${unit.name}`">
         <template #meta>
-            <span data-testid="matrix-meta">{{ unit.name }} · {{ troopers.length }} trooper{{ troopers.length === 1 ? '' : 's' }} · {{ courses.length }} course{{ courses.length === 1 ? '' : 's' }}</span>
+            <span data-testid="matrix-meta"><span v-if="unit.callsign" class="font-mono">{{ unit.callsign }} · </span>{{ troopers.length }} trooper{{ troopers.length === 1 ? '' : 's' }} · {{ courses.length }} course{{ courses.length === 1 ? '' : 's' }}</span>
         </template>
         <template #actions>
-            <Button as-child variant="ghost" size="sm">
-                <Link :href="`/roster/${unit.id}`" data-testid="back-to-roster"><PhArrowLeft aria-hidden="true" />Back to roster</Link>
-            </Button>
             <DropdownMenu v-if="unitOptions.length > 1">
                 <DropdownMenuTrigger as-child>
-                    <Button data-testid="matrix-unit" :aria-label="`Unit: ${unit.callsign ?? unit.name}. Change unit`">
-                        <PhUsersThree /><span class="max-w-40 truncate">{{ unit.callsign ?? unit.name }}</span><PhCaretUpDown class="text-muted-foreground" />
+                    <Button variant="ghost" data-testid="matrix-unit" :aria-label="`Unit: ${unit.name}. Change unit`">
+                        <PhUsersThree /><span class="max-w-40 truncate">{{ unit.name }}</span><PhCaretUpDown class="text-muted-foreground" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="max-h-[min(28rem,calc(100dvh-6rem))] w-72 overflow-y-auto">
