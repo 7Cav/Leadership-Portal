@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhChartLine, PhTray, PhUserCheck } from '@phosphor-icons/vue';
+import { PhCaretDown, PhCaretRight, PhChartLine, PhTray } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -9,21 +9,24 @@ import { forumDate, forumDateTime, weekPhrase, zuluTime } from '@/lib/forumDate'
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Notice from '@/components/Notice.vue';
+import NoticeStack from '@/components/NoticeStack.vue';
+import PageHeader from '@/components/patterns/PageHeader.vue';
 import KpiTiles from '@/components/home/KpiTiles.vue';
 import StepLanes from '@/components/home/StepLanes.vue';
 import StepMatrix from '@/components/home/StepMatrix.vue';
 import SubordinateUnits from '@/components/home/SubordinateUnits.vue';
-import NeedsAttention from '@/components/home/NeedsAttention.vue';
+import NeedsYou from '@/components/home/NeedsYou.vue';
 import MissingIdentities from '@/components/home/MissingIdentities.vue';
 import Guidon from '@/components/Guidon.vue';
 import MissingPracticeSlots from '@/components/MissingPracticeSlots.vue';
 import WeekEvents from '@/components/rollcall/WeekEvents.vue';
 
-// The weekly-cycle home (Story 1.15, mockups/v2/shell-f.html) and the leader's dashboard (Stories
-// 5.9 to 5.11). The week bar's calendar comes from HomeController via WeekOf (AD-11); the step
-// lanes and matrix, worklist, KPI tiles and unit table are the viewer's scope as the server read
-// it. Where the scope or the data is missing each area is an honest empty state; nothing here
-// shows a number the portal does not have.
+// The weekly-cycle home (Story 1.15) and the leader's dashboard (Stories 5.9 to 5.11), read as a briefing since Story
+// 10.15 (the picked Epic 5 variant B): one sentence on where the week stands with the countdown, a numbered "Needs you"
+// list, the last 30 days in one band, the units below, and the week's steps (week bar, step lanes and matrix) folded
+// under them, open for a section leader, whose week it is. The page's warnings share one NoticeStack. The calendar comes
+// from HomeController via WeekOf (AD-11); the rest is the viewer's scope as the server read it. Where the scope or the
+// data is missing each area is an honest empty state; nothing here shows a number the portal does not have.
 const props = defineProps({
     // The guidon of the one unit in scope (or the nearest one above it) and that unit's designation; null for none.
     guidon: { type: Object, default: null },
@@ -119,128 +122,177 @@ const countdown = computed(() => {
     return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m left`;
 });
 
+// A section leader's own section is the one unit row (the server sends the root itself when it has no children).
+const ownSection = computed(() => props.units.length === 1 && props.units[0].type === 'section');
+
+// The week step by step: folded for anyone above a section, open for a section leader, whose week it is.
+const weekOpen = ref(ownSection.value);
+
+// Where the week stands, from the week's steps: how many section reports are still open. The countdown follows it.
+const standing = computed(() => {
+    const total = props.steps.length;
+    const open = props.steps.filter((step) => step.report !== 'sent');
+
+    if (!total) return { lead: 'No section reports this week yet.', word: null, tail: '' };
+    if (!open.length) {
+        return { lead: ownSection.value ? 'Your report is ' : total === 1 ? 'The section report is ' : `All ${total} section reports are `, word: 'sent', tail: '.' };
+    }
+    if (ownSection.value) return { lead: 'Your report is ', word: open[0].report === 'draft' ? 'a draft' : 'not started', tail: '.' };
+
+    return { lead: "This week's report is ", word: 'holding', tail: `: ${open.length} of ${total} section reports are still open.` };
+});
+
+const staffReportText = computed(() =>
+    props.staffReport
+        ? `Your staff report for the ${weekPhrase(props.staffReport.week + 'T00:00:00Z')} is not sent yet. It is due ${forumDateTime(props.staffReport.due)}Z.`
+        : null,
+);
+
+// The page's warnings fold into one NoticeStack under the header (Story 10.3); only the most urgent shows.
+const pressingIdentities = computed(() => props.missingIdentities.some((group) => group.automatic !== false));
+const hasNotice = computed(() => pressingIdentities.value || props.sectionsWithoutSlot.length > 0 || Boolean(profileUnavailable.value) || Boolean(props.staffReport));
 </script>
 
 <template>
     <Head title="Home · 7Cav Leadership Portal" />
 
-    <div class="space-y-5">
-        <!-- Not dismissible: it goes away once every trooper is linked. -->
-        <MissingIdentities :groups="missingIdentities" />
-        <!-- Not dismissible: it goes away once every section has a slot. -->
-        <MissingPracticeSlots :sections="sectionsWithoutSlot" />
-
-        <!--
-          Degraded-mode notice (Story 1.7, AC #2): distinct from a login error, since a Cav outage
-          never breaks the login itself. No dismiss control: it stays until enrichment succeeds on
-          a later login (AD-20, NFR8).
-        -->
-        <Notice v-if="profileUnavailable" tone="warning" data-testid="degraded-notice">
-            Roster enrichment is unavailable right now, so your rank, billet and MOS are missing for this session.
-            They return the next time you sign in while the Cav roster is reachable.
-        </Notice>
-
-        <!-- Week bar: the Cav week, Saturday to Friday, and the countdown to the report. -->
-        <Card role="region" class="gap-0 overflow-hidden py-0" aria-labelledby="week-title" data-testid="week-bar">
-            <div class="flex flex-wrap items-end gap-x-6 gap-y-3 px-4 pt-4 pb-3 sm:px-5">
+    <div>
+        <PageHeader title="This week">
+            <template v-if="guidon" #title-suffix>
                 <!-- The guidon of the unit in scope; the unit's name is not beside it, so it is named. -->
-                <Guidon v-if="guidon" :design="guidon" :height="32" :alt="`Guidon of ${guidonUnit}`" class="self-center" />
-                <div class="min-w-0">
-                    <p class="text-xs text-muted-foreground">Weekly cycle</p>
-                    <h1 id="week-title" class="text-xl font-semibold tracking-tight sm:text-[22px]"><WeekHeading :week="week.start" /></h1>
-                </div>
-                <div class="w-full sm:ml-auto sm:w-auto sm:text-right">
-                    <p class="text-xs text-muted-foreground">Report due {{ dueLabel }}</p>
-                    <p class="text-lg leading-tight font-semibold tabular-nums" data-testid="countdown">{{ countdown }}</p>
-                </div>
-            </div>
+                <Guidon :design="guidon" :height="28" :alt="`Guidon of ${guidonUnit}`" class="ml-3 inline-block align-[-6px]" />
+            </template>
+            <template #meta><WeekHeading :week="week.start" /></template>
 
-            <!-- Phone: one compact row of days. -->
-            <ol class="grid grid-cols-8 gap-1 border-t border-border px-4 py-3 text-center text-[11px] sm:hidden" aria-label="Days of the week">
-                <li
-                    v-for="day in days"
-                    :key="day.index"
-                    class="rounded-md py-1"
-                    :class="{
-                        'bg-primary font-semibold text-primary-foreground': day.index === todayIndex,
-                        'text-muted-foreground': day.index < todayIndex,
-                        'shadow-[inset_0_0_0_1px_var(--primary)]': day.index === 7 && todayIndex !== 7,
-                    }"
-                    :aria-current="day.index === todayIndex ? 'date' : undefined"
-                >
-                    <span class="block">{{ day.weekday }}</span>
-                    <span class="block tabular-nums">{{ day.day }}</span>
-                </li>
-            </ol>
+            <template v-if="hasNotice" #notice>
+                <NoticeStack>
+                    <!-- Not dismissible: it goes away once every trooper is linked. -->
+                    <MissingIdentities v-if="pressingIdentities" tone="warning" :groups="missingIdentities" />
+                    <!-- Not dismissible: it goes away once every section has a slot. -->
+                    <MissingPracticeSlots v-if="sectionsWithoutSlot.length" tone="critical" :sections="sectionsWithoutSlot" />
+                    <!--
+                      Degraded-mode notice (Story 1.7, AC #2): distinct from a login error, since a Cav outage never breaks
+                      the login itself. No dismiss control: it stays until enrichment succeeds on a later login (AD-20, NFR8).
+                    -->
+                    <Notice v-if="profileUnavailable" tone="warning" data-testid="degraded-notice">
+                        Roster enrichment is unavailable right now, so your rank, billet and MOS are missing for this session.
+                        They return the next time you sign in while the Cav roster is reachable.
+                    </Notice>
+                    <!-- A platoon or company HQ staff member's own staff report, until they send it. -->
+                    <Notice v-if="staffReport" tone="info" data-testid="home-staff-report">
+                        {{ staffReportText }}
+                        <template #action>
+                            <Button size="sm" variant="secondary" as-child>
+                                <Link :href="staffReport.href" data-testid="home-staff-report-link">Open staff report</Link>
+                            </Button>
+                        </template>
+                    </Notice>
+                </NoticeStack>
+            </template>
+        </PageHeader>
 
-            <!-- Wider screens: the day grid the step lanes will run across. -->
-            <div class="hidden border-t border-border sm:block">
-                <div class="grid grid-cols-[9.5rem_repeat(7,minmax(0,1fr))_minmax(0,0.9fr)] text-xs">
-                    <div class="flex items-end px-5 py-2 text-muted-foreground">Step</div>
-                    <div
-                        v-for="day in days"
-                        :key="day.index"
-                        class="border-l border-border px-2.5 py-2"
-                        :class="{ 'bg-primary/7': day.index === todayIndex }"
-                        :aria-current="day.index === todayIndex ? 'date' : undefined"
-                    >
-                        <div class="flex items-center gap-1.5" :class="day.index === todayIndex ? 'font-semibold' : 'font-medium'">
-                            {{ day.weekday }}
-                            <Badge variant="gold" v-if="day.index === todayIndex">Today</Badge>
-                        </div>
-                        <div class="text-muted-foreground tabular-nums">{{ day.date }}<template v-if="day.index === 7"> due</template></div>
-                    </div>
-                </div>
-            </div>
-
-            <StepLanes :steps="steps" />
-        </Card>
-
-        <!-- The week's calendar events for each game the units here play (moved from the roll call, 06DEC26). -->
-        <div v-if="events.length" class="grid gap-3 md:grid-cols-2" data-testid="home-week-events">
-            <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" />
-        </div>
-
-        <!-- A platoon or company HQ staff member's own staff report, until they send it. -->
-        <div
-            v-if="staffReport"
-            class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-4 py-3 text-[13px]"
-            data-testid="home-staff-report"
-        >
-            <PhUserCheck class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <p class="min-w-0 flex-1">
-                Your staff report for the {{ weekPhrase(staffReport.week + 'T00:00:00Z') }} is not sent yet. It is due
-                {{ forumDateTime(staffReport.due) }}Z.
+        <div class="max-w-[960px] space-y-10">
+            <p class="text-[18px] leading-7" data-testid="home-status">
+                {{ standing.lead }}<strong v-if="standing.word" class="font-semibold">{{ standing.word }}</strong>{{ standing.tail }} Due {{ dueLabel }},
+                <span class="tabular-nums" data-testid="countdown">{{ countdown }}</span>.
             </p>
-            <Button size="sm" variant="secondary" as-child>
-                <Link :href="staffReport.href" data-testid="home-staff-report-link">Open staff report</Link>
-            </Button>
-        </div>
 
-        <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,0.62fr)_minmax(0,1fr)]">
-            <NeedsAttention v-if="attention" :attention="attention" />
-            <Card v-else role="region" class="min-w-0 gap-0 py-0" aria-labelledby="attention-title">
-                <div class="flex items-center gap-2 px-4 pt-3.5">
-                    <h2 id="attention-title" class="text-[15px] font-semibold">Needs attention</h2>
-                </div>
-                <EmptyState :icon="PhTray" title="No units in your scope yet" class="py-12">
+            <NeedsYou v-if="attention" :attention="attention" />
+            <section v-else aria-labelledby="needs-you-title">
+                <h2 id="needs-you-title" class="mb-3 text-[16px] font-semibold">Needs you</h2>
+                <EmptyState :icon="PhTray" title="No units in your scope yet" class="rounded-xl border border-border py-10">
                     Reports holding up the chain and at-risk troopers show here once a unit is assigned to you.
                 </EmptyState>
-            </Card>
+            </section>
 
-            <StepMatrix :steps="steps" />
+            <section aria-labelledby="trends-title">
+                <h2 id="trends-title" class="mb-3 text-[16px] font-semibold">Last 30 days</h2>
+                <KpiTiles v-if="kpis" :kpis="kpis" />
+                <Card v-else class="gap-0 py-0">
+                    <EmptyState :icon="PhChartLine" title="No units in your scope yet" class="py-10">
+                        KPIs for your command appear here once a unit is assigned to you.
+                    </EmptyState>
+                </Card>
+            </section>
+
+            <SubordinateUnits :units="units" />
+
+            <!-- The week step by step: the week bar with its step lanes, the calendar events and the step matrix. -->
+            <section aria-labelledby="week-steps-title" data-testid="week-steps">
+                <h2 id="week-steps-title" class="text-[16px] font-semibold">
+                    <button
+                        type="button"
+                        class="flex items-center gap-2 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        :aria-expanded="weekOpen ? 'true' : 'false'"
+                        aria-controls="week-steps-panel"
+                        data-testid="week-steps-toggle"
+                        @click="weekOpen = !weekOpen"
+                    >
+                        <component :is="weekOpen ? PhCaretDown : PhCaretRight" class="size-4 text-muted-foreground" aria-hidden="true" />
+                        This week, step by step
+                    </button>
+                </h2>
+
+                <div v-show="weekOpen" id="week-steps-panel" class="mt-3 space-y-5">
+                    <!-- Week bar: the Cav week, Saturday to Friday, and when the report is due. -->
+                    <Card role="region" class="gap-0 overflow-hidden py-0" aria-labelledby="week-title" data-testid="week-bar">
+                        <div class="flex flex-wrap items-end gap-x-6 gap-y-3 px-4 pt-4 pb-3 sm:px-5">
+                            <div class="min-w-0">
+                                <p class="text-xs text-muted-foreground">Weekly cycle</p>
+                                <h3 id="week-title" class="text-[16px] font-semibold"><WeekHeading :week="week.start" /></h3>
+                            </div>
+                            <p class="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto sm:text-right">Report due {{ dueLabel }}</p>
+                        </div>
+
+                    <!-- Phone: one compact row of days. -->
+                    <ol class="grid grid-cols-8 gap-1 border-t border-border px-4 py-3 text-center text-[11px] sm:hidden" aria-label="Days of the week">
+                        <li
+                            v-for="day in days"
+                            :key="day.index"
+                            class="rounded-md py-1"
+                            :class="{
+                                'bg-primary font-semibold text-primary-foreground': day.index === todayIndex,
+                                'text-muted-foreground': day.index < todayIndex,
+                                'shadow-[inset_0_0_0_1px_var(--primary)]': day.index === 7 && todayIndex !== 7,
+                            }"
+                            :aria-current="day.index === todayIndex ? 'date' : undefined"
+                        >
+                            <span class="block">{{ day.weekday }}</span>
+                            <span class="block tabular-nums">{{ day.day }}</span>
+                        </li>
+                    </ol>
+
+                    <!-- Wider screens: the day grid the step lanes will run across. -->
+                    <div class="hidden border-t border-border sm:block">
+                        <div class="grid grid-cols-[9.5rem_repeat(7,minmax(0,1fr))_minmax(0,0.9fr)] text-xs">
+                            <div class="flex items-end px-5 py-2 text-muted-foreground">Step</div>
+                            <div
+                                v-for="day in days"
+                                :key="day.index"
+                                class="border-l border-border px-2.5 py-2"
+                                :class="{ 'bg-primary/7': day.index === todayIndex }"
+                                :aria-current="day.index === todayIndex ? 'date' : undefined"
+                            >
+                                <div class="flex items-center gap-1.5" :class="day.index === todayIndex ? 'font-semibold' : 'font-medium'">
+                                    {{ day.weekday }}
+                                    <Badge variant="gold" v-if="day.index === todayIndex">Today</Badge>
+                                </div>
+                                <div class="text-muted-foreground tabular-nums">{{ day.date }}<template v-if="day.index === 7"> due</template></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <StepLanes :steps="steps" />
+                    </Card>
+
+                    <!-- The week's calendar events for each game the units here play (moved from the roll call, 06DEC26). -->
+                    <div v-if="events.length" class="grid gap-3 md:grid-cols-2" data-testid="home-week-events">
+                        <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" />
+                    </div>
+
+                    <StepMatrix :steps="steps" />
+                </div>
+            </section>
         </div>
-
-        <section aria-labelledby="trends-title">
-            <h2 id="trends-title" class="mb-2 text-[15px] font-semibold">Last 30 days</h2>
-            <KpiTiles v-if="kpis" :kpis="kpis" />
-            <Card v-else class="gap-0 py-0">
-                <EmptyState :icon="PhChartLine" title="No units in your scope yet" class="py-10">
-                    KPIs for your command appear here once a unit is assigned to you.
-                </EmptyState>
-            </Card>
-        </section>
-
-        <SubordinateUnits :units="units" />
     </div>
 </template>

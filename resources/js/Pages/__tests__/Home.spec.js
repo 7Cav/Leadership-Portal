@@ -30,6 +30,7 @@ describe('Home page', () => {
     };
 
     beforeEach(() => {
+        mockProfileUnavailable = null;
         reload.mockReset();
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-10-08T16:20:30Z'));
@@ -52,8 +53,12 @@ describe('Home page', () => {
     });
 
     describe('week bar (real dates, no mock data)', () => {
-        it('titles the week by its Friday, its end date, in forum date convention', () => {
-            expect(factory().find('h1').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+        it('titles the page "This week" and names the week by its Friday, its end date, in forum date convention', () => {
+            const wrapper = factory();
+
+            expect(wrapper.find('h1').text()).toBe('This week');
+            expect(wrapper.get('[data-slot="page-header"]').text()).toContain('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+            expect(wrapper.get('#week-title').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
         });
 
         it('lays out Saturday to Friday plus the Saturday the report is due', () => {
@@ -112,7 +117,7 @@ describe('Home page', () => {
             const text = factory().text();
 
             expect(text).toContain('Step tracking starts with roll calls');
-            expect(text).toContain('Needs attention');
+            expect(text).toContain('Needs you');
             expect(text).toContain('No sections reporting yet');
             expect(text).toContain('No units in your scope yet');
         });
@@ -149,8 +154,66 @@ describe('Home page', () => {
 
             expect(wrapper.find('[data-testid="kpi-tiles"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="all-clear"]').exists()).toBe(true);
-            expect(wrapper.find('[data-testid="subordinate-units"] tbody tr').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="subordinate-units"] [data-unit]').exists()).toBe(true);
             expect(wrapper.text()).not.toContain('No units in your scope yet');
+        });
+    });
+
+    describe('the briefing (Story 10.15)', () => {
+        const step = (id, report) => ({ id, designation: `${id}/1/A/1-7`, name: `Section ${id}`, platoon: '1/A/1-7', strength: 5, postedAt: null, signed: 0, due: 5, onLoa: 0, excused: 0, held: false, marked: 0, report, sentAt: null, links: {} });
+        const section = { id: 5, designation: '2/1/A/1-7', name: '2nd Section', type: 'section', status: 'draft', holding: false, live: true, coverage: null, href: '/reports/5/2026-10-03', kpis: null };
+        const platoon = { ...section, id: 3, designation: '1/A/1-7', name: '1st Platoon', type: 'platoon' };
+
+        it('says in one sentence how many section reports are still open, with the countdown', () => {
+            const steps = [step(1, 'sent'), step(2, 'draft'), step(3, 'not_started')];
+            const status = mount(Home, { props: { week: WEEK, steps, units: [platoon] } }).get('[data-testid="home-status"]');
+
+            expect(status.text()).toBe("This week's report is holding: 2 of 3 section reports are still open. Due Sat 10OCT26 23\u200A59Z, 2d 07h 38m left.");
+            expect(status.get('strong').text()).toBe('holding');
+        });
+
+        it("speaks to a section leader about their own report", () => {
+            const status = (report) => mount(Home, { props: { week: WEEK, steps: [step(5, report)], units: [section] } }).get('[data-testid="home-status"]').text();
+
+            expect(status('draft')).toMatch(/^Your report is a draft\. Due /);
+            expect(status('not_started')).toMatch(/^Your report is not started\. Due /);
+            expect(status('sent')).toMatch(/^Your report is sent\. Due /);
+        });
+
+        it('says when every section report is sent, and when there is none this week', () => {
+            expect(mount(Home, { props: { week: WEEK, steps: [step(1, 'sent'), step(2, 'sent')], units: [platoon] } }).get('[data-testid="home-status"]').text()).toMatch(/^All 2 section reports are sent\./);
+            expect(factory().get('[data-testid="home-status"]').text()).toMatch(/^No section reports this week yet\. Due /);
+        });
+
+        it('folds the week step by step for a leader above a section, and opens it for a section leader', async () => {
+            const above = mount(Home, { props: { week: WEEK, units: [platoon, { ...platoon, id: 4 }] } });
+            const toggle = above.get('[data-testid="week-steps-toggle"]');
+
+            expect(toggle.attributes('aria-expanded')).toBe('false');
+            expect(above.get('#week-steps-panel').attributes('style')).toContain('display: none');
+            await toggle.trigger('click');
+            expect(toggle.attributes('aria-expanded')).toBe('true');
+            expect(above.get('#week-steps-panel').attributes('style') ?? '').not.toContain('display: none');
+
+            const own = mount(Home, { props: { week: WEEK, units: [section] } });
+            expect(own.get('[data-testid="week-steps-toggle"]').attributes('aria-expanded')).toBe('true');
+        });
+
+        it('shows the page warnings one at a time, the most urgent first, the rest folded', () => {
+            const staffReport = { week: '2026-10-03', due: '2026-10-10T23:59:00+00:00', href: '/staff-report/7/2026-10-03' };
+            mockProfileUnavailable = 'unreachable';
+            const wrapper = mount(Home, { props: { week: WEEK, staffReport, sectionsWithoutSlot: [{ id: 9, designation: '3/1/A/1-7' }] } });
+
+            expect(wrapper.findAll('[data-slot="notice-stack"]')).toHaveLength(1);
+            expect(wrapper.find('[data-testid="missing-slots-banner"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="degraded-notice"]').exists()).toBe(false);
+            expect(wrapper.get('[data-testid="notice-stack-more"]').text()).toBe('2 more');
+        });
+
+        it('leaves out the identities warning for a game marked by hand, as before', () => {
+            const wrapper = mount(Home, { props: { week: WEEK, missingIdentities: [{ game: 'Battlefield 6', count: 2, automatic: false, troopers: [] }] } });
+
+            expect(wrapper.find('[data-slot="notice-stack"]').exists()).toBe(false);
         });
     });
 
@@ -198,7 +261,8 @@ describe('Home page', () => {
         const flag = withGuidon.find('[data-testid="guidon"]');
 
         expect(flag.attributes('alt')).toBe('Guidon of B/ACD');
-        expect(flag.attributes('height')).toBe('32');
+        expect(flag.attributes('height')).toBe('28');
+        expect(withGuidon.find('h1 [data-testid="guidon"]').exists()).toBe(true);
         expect(decodeURIComponent(flag.attributes('src'))).toContain('data-text="ACD"');
         expect(mount(Home, { props: { week: WEEK } }).find('[data-testid="guidon"]').exists()).toBe(false);
     });
