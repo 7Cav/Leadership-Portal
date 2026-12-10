@@ -5,7 +5,6 @@ import { toast } from 'vue-sonner';
 import { PhArrowSquareOut, PhArrowsClockwise, PhCheckCircle, PhCloudArrowDown, PhWarning } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import EmptyState from '@/components/EmptyState.vue';
 import LoaSyncNote from '@/components/LoaSyncNote.vue';
 import Notice from '@/components/Notice.vue';
@@ -17,11 +16,13 @@ import Pagination from '@/components/patterns/Pagination.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { forumDate, forumDateTime, zuluTime } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
+import { usePageTrail } from '@/composables/usePageTrail';
 
 // Administration › Roster sync (Story 10.8). The Roster tab is the picked Epic 2 sync screen: a figures strip, one table
 // of the runs the portal records in `sync_runs` narrowed by period and status, a run opening in a flyout with the
-// placements it wrote, and the last org import. The LOA threads tab is the picked Epic 4 review screen: runs on the
-// left, the picked one on the right, and the leave posts kept for review. Everything is read from the server.
+// placements it wrote, and the last org import. Its LOA sync button opens the picked Epic 4 screen, Administration ›
+// Roster sync › LOA: runs on the left, the picked run on the right as a card with its counts and the leave posts kept
+// for review. The Roster sync crumb leads back. Everything is read from the server.
 const props = defineProps({
     tab: { type: String, required: true },
     // Roster tab: `{ period: '7' | '30' | 'all', status }`.
@@ -72,14 +73,8 @@ function startedBy(run) {
     return run.unit ? `${who}, for ${run.unit}` : who;
 }
 
-// The list's second line: how much it changed, or why it did not finish.
-function listNote(run) {
-    if (run.status === 'in_progress') return 'Still running';
-    if (run.status === 'failure') return run.error ? run.error.split('\n')[0] : 'Failed';
-    if (props.tab === 'loa') return `${run.inserted} new · ${run.updated} updated · ${run.needsReview} in review`;
-
-    return plural(changed(run), 'change');
-}
+// The LOA runs list's second line: who started the run, the schedule by its name.
+const listWho = (run) => (run.by ? startedBy(run) : `${STARTER[run.trigger] ?? 'Schedule'}${run.unit ? `, for ${run.unit}` : ''}`);
 
 // The roster table's note: why a run did not finish, what a partial one skipped, or whose unit a leader synced.
 function rosterNote(run) {
@@ -97,7 +92,8 @@ const summary = computed(() => {
     if (!run) return '';
     const took = duration(run.seconds);
     const head = run.status === 'in_progress' ? 'Running' : `${status(run).label}${took ? ` in ${took}` : ''}`;
-    if (props.tab === 'loa') return `${head} · ${run.inserted} new · ${run.updated} updated · ${run.needsReview} in review · started by ${startedBy(run)}`;
+    // The LOA run card's header, as the picked story counts it.
+    if (props.tab === 'loa') return run.status === 'in_progress' ? 'Still running' : `${run.inserted} new · ${run.updated} updated · ${run.needsReview} in review${took ? ` · took ${took}` : ''}`;
 
     return `${head} · ${plural(run.inserted, 'trooper')} added, ${run.updated} updated, ${run.inactivated} left · started by ${startedBy(run)}`;
 });
@@ -117,10 +113,8 @@ const href = (query) => {
 
     return `/settings/roster-sync${search ? `?${search}` : ''}`;
 };
-const tabModel = computed({
-    get: () => props.tab,
-    set: (value) => router.get(href({ tab: value })),
-});
+// The LOA screen is a step under Roster sync in the shell's breadcrumb, so the Roster sync crumb leads back.
+usePageTrail(computed(() => (props.tab === 'loa' ? [{ label: 'LOA', href: null }] : [])));
 // The roster tab's filters: a visit, as the server narrows the runs.
 function setFilter(key, value) {
     const next = { ...props.filters, [key]: value || null };
@@ -205,12 +199,13 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
 <template>
     <Head title="Roster sync · 7Cav Leadership Portal" />
 
-    <PageHeader title="Roster sync">
+    <PageHeader :title="tab === 'loa' ? 'LOA sync' : 'Roster sync'">
         <template #meta>
             <template v-if="tab === 'loa'">Forum LOA threads, every hour · last good {{ sync.loa.lastSyncedAt ? at(sync.loa.lastSyncedAt) : 'never' }}</template>
             <template v-else>The portal copies the Cav roster every hour. The forum stays the record; nothing is written back.</template>
         </template>
         <template v-if="tab === 'roster'" #actions>
+            <Button as-child data-testid="tab-loa"><Link :href="href({ tab: 'loa' })">LOA sync</Link></Button>
             <Button :disabled="importing" data-testid="import-from-cav" @click="runImport"><PhCloudArrowDown />{{ importing ? 'Importing' : 'Import org structure' }}</Button>
             <Button variant="primary" :disabled="syncing" data-testid="roster-sync-now" @click="syncNow">
                 <PhArrowsClockwise :class="syncing && 'motion-safe:animate-spin'" />{{ syncing ? 'Starting sync' : 'Sync now' }}
@@ -218,14 +213,6 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
         </template>
         <template v-if="importError && tab === 'roster'" #notice>
             <Notice tone="critical" data-testid="import-error">{{ importError }}</Notice>
-        </template>
-        <template #tabs>
-            <Tabs v-model="tabModel">
-                <TabsList aria-label="Sync">
-                    <TabsTrigger value="roster" data-testid="tab-roster">Roster</TabsTrigger>
-                    <TabsTrigger value="loa" data-testid="tab-loa">LOA threads</TabsTrigger>
-                </TabsList>
-            </Tabs>
         </template>
     </PageHeader>
 
@@ -347,22 +334,22 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
         </EmptyState>
     </section>
 
-    <div v-else class="grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <nav class="overflow-clip rounded-md border border-border bg-card" aria-labelledby="runs-title" data-testid="runs">
-            <h2 id="runs-title" class="border-b border-border px-4 py-3 text-[14px] font-semibold">Runs</h2>
-            <ul>
+    <!-- LOA: the runs on the left, the picked run on the right as a card with its counts and the posts kept for review. -->
+    <div v-else class="grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <nav class="self-start overflow-clip rounded-md border border-border bg-card" aria-label="Runs" data-testid="runs">
+            <ul class="py-1">
                 <li v-for="run in runs.data" :key="run.id">
                     <Link
                         :href="href({ tab, page: runs.page > 1 ? runs.page : null, run: run.id })"
                         preserve-scroll
-                        class="relative flex items-center gap-3 border-b border-border px-4 py-2.5 text-[14px] last:border-b-0"
-                        :class="run.id === selected?.id ? 'bg-muted before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r before:bg-primary' : 'hover:bg-muted/50'"
+                        class="relative flex items-center justify-between gap-2 px-4 py-2.5"
+                        :class="run.id === selected?.id ? 'bg-muted before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r before:bg-primary' : 'hover:bg-muted/60'"
                         :aria-current="run.id === selected?.id ? 'true' : undefined"
                         :data-testid="`run-${run.id}`"
                     >
-                        <span class="min-w-0 flex-1">
-                            <span class="block text-[13px] tabular-nums">{{ at(run.startedAt) }}</span>
-                            <span class="block truncate text-[12px] text-muted-foreground">{{ startedBy(run) }} · {{ listNote(run) }}</span>
+                        <span class="min-w-0">
+                            <span class="block font-mono text-[13px]">{{ at(run.startedAt) }}</span>
+                            <span class="block truncate text-[12px] text-muted-foreground">{{ listWho(run) }}</span>
                         </span>
                         <StatusLabel :tone="status(run).tone">{{ status(run).label }}</StatusLabel>
                     </Link>
@@ -371,22 +358,22 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
             <Pagination v-if="runs.lastPage > 1" v-model:page="listPage" :per-page="20" :sizes="[20]" :total="runs.total" />
         </nav>
 
-        <section v-if="selected" class="min-w-0" aria-labelledby="run-title" data-testid="run-detail">
-            <h2 id="run-title" class="text-[16px] font-semibold">{{ at(selected.startedAt) }}</h2>
-            <p class="text-[14px] text-muted-foreground" data-testid="run-summary">{{ summary }}</p>
+        <section class="min-w-0 rounded-md border border-border bg-card" aria-labelledby="run-title" data-testid="run-detail">
+            <header v-if="selected" class="flex flex-wrap items-baseline justify-between gap-3 border-b border-border px-5 py-3">
+                <h2 id="run-title" class="font-semibold">Run {{ at(selected.startedAt) }}</h2>
+                <p class="text-[12px] text-muted-foreground tabular-nums" data-testid="run-summary">{{ summary }}</p>
+            </header>
+            <h2 v-else id="run-title" class="sr-only">Kept for review</h2>
 
-            <Notice v-if="selected.status === 'failure' && selected.error" tone="critical" :title="selected.internal ? 'The portal broke while syncing' : 'The run stopped'" class="mt-4" data-testid="run-error">
-                {{ selected.error }}
-            </Notice>
-            <Notice v-else-if="selected.status === 'partial' && selected.error && tab === 'roster'" tone="warning" :title="`${plural(selected.errored, 'row')} skipped`" class="mt-4" data-testid="run-error">
-                {{ selected.error }}
-            </Notice>
+            <div class="px-5 py-4">
+                <Notice v-if="selected?.status === 'failure' && selected.error" tone="critical" :title="selected.internal ? 'The portal broke while syncing' : 'The run stopped'" class="mb-4" data-testid="run-error">
+                    {{ selected.error }}
+                </Notice>
 
-            <!-- LOA threads: what the run could not read, and the posts kept for review now. -->
-            <template v-if="tab === 'loa'">
-                <div v-if="selected.loa?.problems.length" class="mt-4 rounded-md border border-border bg-card" data-testid="loa-unread">
-                    <h3 class="border-b border-border px-4 py-2.5 text-[14px] font-semibold">Threads this run could not read</h3>
-                    <ul class="divide-y divide-border text-[14px]">
+                <!-- What the picked run could not read. -->
+                <div v-if="selected?.loa?.problems.length" class="mb-5" data-testid="loa-unread">
+                    <h3 class="mb-2 text-[14px] font-semibold">Threads this run could not read</h3>
+                    <ul class="divide-y divide-border rounded-md border border-border text-[14px]">
                         <li v-for="problem in selected.loa.problems" :key="problem.text" class="flex items-center gap-4 px-4 py-2">
                             <span class="min-w-0 flex-1">{{ problem.text }}</span>
                             <a v-if="threadHref(problem.threadId)" :href="threadHref(problem.threadId)" target="_blank" rel="noopener noreferrer" class="inline-flex shrink-0 items-center gap-1 text-[13px] underline underline-offset-2">
@@ -394,39 +381,38 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                             </a>
                         </li>
                     </ul>
-                    <p v-if="selected.loa.unread > selected.loa.problems.length" class="border-t border-border px-4 py-2 text-[12px] text-muted-foreground">{{ selected.loa.unread - selected.loa.problems.length }} more not listed.</p>
+                    <p v-if="selected.loa.unread > selected.loa.problems.length" class="mt-2 text-[12px] text-muted-foreground">{{ selected.loa.unread - selected.loa.problems.length }} more not listed.</p>
                 </div>
-            </template>
+
+                <!-- The posts kept for review now, whichever run read them. -->
+                <div v-if="review" data-testid="loa-review">
+                    <h3 class="flex items-center gap-2 font-semibold">
+                        <PhWarning v-if="review.total" class="size-4 text-warning" weight="fill" aria-hidden="true" />Not read, kept for review
+                        <span class="font-normal text-muted-foreground tabular-nums">{{ review.total }}</span>
+                    </h3>
+                    <p class="mt-0.5 mb-3 text-[12px] text-muted-foreground">Never guessed, never counted as absence. Fixed on the forum, they are read on the next run.</p>
+                    <EmptyState v-if="!review.rows.length" :icon="PhCheckCircle" title="Nothing kept for review" class="rounded-md border border-border py-10" data-testid="review-none">Every leave post the sync found could be read.</EmptyState>
+                    <div v-else class="divide-y divide-border rounded-md border border-border text-[14px]">
+                        <div v-for="row in review.rows" :key="row.id" class="grid grid-cols-1 items-center gap-2 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:gap-4" data-testid="review-row">
+                            <span>
+                                <span class="font-medium">{{ row.trooper }}</span>
+                                <span class="block font-mono text-[12px] text-muted-foreground">{{ [row.unit, row.type].filter(Boolean).join(' · ') }}</span>
+                            </span>
+                            <span>
+                                <span v-if="row.raw" class="font-mono text-[13px]">{{ row.raw }}</span>
+                                <span class="block text-[12px] text-muted-foreground">{{ row.why ?? 'The dates could not be read' }}</span>
+                            </span>
+                            <a v-if="threadHref(row.threadId)" :href="threadHref(row.threadId)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[13px] underline underline-offset-2">
+                                Thread <PhArrowSquareOut class="size-3.5" aria-hidden="true" />
+                            </a>
+                        </div>
+                    </div>
+                    <p v-if="review.total > review.rows.length" class="mt-2 text-[12px] text-muted-foreground">{{ review.total - review.rows.length }} more not listed.</p>
+                </div>
+            </div>
         </section>
     </div>
 
-    <!-- LOA: the posts kept for review, whichever run read them. -->
-    <section v-if="tab === 'loa' && review" class="mt-6 rounded-md border border-border bg-card" aria-labelledby="review-title" data-testid="loa-review">
-        <header class="border-b border-border px-4 py-3">
-            <h2 id="review-title" class="flex items-center gap-2 text-[14px] font-semibold">
-                <PhWarning v-if="review.total" class="size-4 text-warning" weight="fill" aria-hidden="true" />Not read, kept for review
-                <span class="font-normal text-muted-foreground tabular-nums">{{ review.total }}</span>
-            </h2>
-            <p class="mt-0.5 text-[12px] text-muted-foreground">LOAs are never guessed and never counted as absence. A thread fixed on the forum is read on the next run.</p>
-        </header>
-        <EmptyState v-if="!review.rows.length" :icon="PhCheckCircle" title="Nothing kept for review" class="py-10" data-testid="review-none">Every leave post the sync found could be read.</EmptyState>
-        <ul v-else class="divide-y divide-border text-[14px]">
-            <li v-for="row in review.rows" :key="row.id" class="grid grid-cols-1 items-center gap-2 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] sm:gap-4" data-testid="review-row">
-                <span>
-                    <span class="font-medium">{{ row.trooper }}</span>
-                    <span class="block font-mono text-[12px] text-muted-foreground">{{ [row.unit, row.type].filter(Boolean).join(' · ') }}</span>
-                </span>
-                <span>
-                    <span v-if="row.raw" class="font-mono text-[13px]">{{ row.raw }}</span>
-                    <span class="block text-[12px] text-muted-foreground">{{ row.why ?? 'The dates could not be read' }}</span>
-                </span>
-                <a v-if="threadHref(row.threadId)" :href="threadHref(row.threadId)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[13px] underline underline-offset-2">
-                    Thread <PhArrowSquareOut class="size-3.5" aria-hidden="true" />
-                </a>
-            </li>
-        </ul>
-        <p v-if="review.total > review.rows.length" class="border-t border-border px-4 py-2 text-[12px] text-muted-foreground">{{ review.total - review.rows.length }} more not listed.</p>
-    </section>
     <LoaSyncNote v-if="tab === 'loa'" :sync="sync.loa" class="mt-4" />
 
 </template>

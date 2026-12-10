@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import RosterSync from '../RosterSync.vue';
+import { pageTrail } from '@/composables/usePageTrail';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -126,14 +127,32 @@ describe('Roster sync page (10.8)', () => {
         expect(card).toContain('Ghost Position');
     });
 
+    it('opens the LOA screen from a button, with no tab row, and the LOA screen adds its step under Roster sync', () => {
+        const roster = factory();
+        expect(roster.find('[role="tablist"]').exists()).toBe(false);
+        expect(roster.find('[data-testid="tab-loa"]').attributes('href')).toBe('/settings/roster-sync?tab=loa');
+        expect(roster.find('h1').text()).toBe('Roster sync');
+        expect(pageTrail.value).toEqual([]);
+        roster.unmount();
+
+        const loa = run({ source: 'loa' });
+        const wrapper = factory({ tab: 'loa', runs: { data: [loa], page: 1, lastPage: 1, total: 1 }, selected: { ...loa, changes: null, loa: null }, review: { rows: [], total: 0 } });
+        expect(wrapper.find('h1').text()).toBe('LOA sync');
+        expect(pageTrail.value).toEqual([{ label: 'LOA', href: null }]);
+        expect(wrapper.find('[data-testid="run-detail"] h2').text()).toBe(`Run ${wrapper.find('[data-testid="run-412"] .font-mono').text()}`);
+        expect(wrapper.find('[data-testid="run-412"]').text()).toContain('Schedule');
+        expect(wrapper.find('[data-testid="run-412"]').text()).not.toContain('The schedule');
+        expect(wrapper.find('[data-testid="run-detail"] [data-testid="loa-review"]').exists()).toBe(true);
+    });
+
     it('lists the leave posts kept for review on the LOA tab, with the rule and a link to each thread', () => {
         const loa = run({ source: 'loa', inserted: 3, updated: 1, needsReview: 1 });
         const review = { rows: [{ id: 1, trooper: 'PVT Ferreira.N', matched: true, unit: '2/1/A/1-7', type: 'LOA', raw: 'after the holidays', why: 'No end date', threadId: 812, postedAt: null }], total: 3 };
         const wrapper = factory({ tab: 'loa', runs: { data: [loa], page: 1, lastPage: 1, total: 1 }, selected: { ...loa, changes: null, loa: { status: 'success', unread: 0, needsReview: 1, failure: null, problems: [] } }, review });
         const panel = wrapper.find('[data-testid="loa-review"]');
 
-        expect(wrapper.find('[data-testid="run-summary"]').text()).toContain('3 new · 1 updated · 1 in review');
-        expect(panel.text()).toContain('never guessed and never counted as absence');
+        expect(wrapper.find('[data-testid="run-summary"]').text()).toBe('3 new · 1 updated · 1 in review · took 41 s');
+        expect(panel.text()).toContain('Never guessed, never counted as absence.');
         expect(panel.find('[data-testid="review-row"]').text()).toContain('PVT Ferreira.N');
         expect(panel.find('a').attributes('href')).toBe('https://forum.example/threads/812/');
         expect(panel.text()).toContain('2 more not listed.');
