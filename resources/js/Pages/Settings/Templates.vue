@@ -4,12 +4,11 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { refDebounced } from '@vueuse/core';
 import { PhCaretDown, PhCheck, PhCircleNotch, PhCopy, PhFileCode, PhLockSimple, PhPlus } from '@phosphor-icons/vue';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { previewContext as withNicknameNote, render, sampleContext, templateLegend } from '@/lib/bbcode';
@@ -23,10 +22,19 @@ import EmptyState from '@/components/EmptyState.vue';
 import SearchSelect from '@/components/SearchSelect.vue';
 import { toast } from 'vue-sonner';
 import Notice from '@/components/Notice.vue';
+import NoticeStack from '@/components/NoticeStack.vue';
+import PageHeader from '@/components/patterns/PageHeader.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { forumDate } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
 import { copyText } from '@/lib/clipboard';
 
+// Story 10.23: the picked Templates (Rework/Templates/Recommended), the list and detail of Org structure and Staff grants.
+// On the left the company, whose templates (the company's or a section's own), and the list, the regiment default first,
+// with New template and Start from the default under it. On the right the open template: its name with Offer to sections
+// and Make company default, and two tabs, Edit (the editor beside the preview, the codes folded under them, a reason and
+// Save as version N) and Versions (View, Compare with active, Make active with its reason asked for in place).
+//
 // Rollcall template authoring (Story 3.5, #375, AD-17). Everything is shaped by `Settings\TemplatesController`. A
 // company keeps named templates, the regiment default always shows beside them, and the company's command chooses which
 // its sections may use. A section may keep templates of its own, for its rollcall only: choosing one of the company's
@@ -99,8 +107,26 @@ watch(
     },
 );
 
+// The open template's two tabs. Another template opens on Edit; a rollback keeps Versions open.
+const tab = ref('edit');
+watch(
+    () => [props.company, props.section, props.template, props.artifactType.value],
+    () => {
+        tab.value = 'edit';
+        target.value = null;
+    },
+);
+
 // Text typed into the editor that is not saved yet: the other company's template would replace it.
 const unsaved = computed(() => form.body !== (props.active?.body ?? '') || form.reason.trim() !== '');
+// Puts the editor back to the active version's text and clears the reason.
+function discard() {
+    form.body = props.active?.body ?? '';
+    form.reason = '';
+    form.clearErrors();
+}
+// A save is always the next version: one after the newest there is.
+const nextVersion = computed(() => Math.max(0, ...props.history.map((version) => version.version)) + 1);
 // Redraws the company picker on the company still open when the editor decides to stay.
 const pickerKey = ref(0);
 
@@ -202,8 +228,9 @@ const showEditor = computed(() => props.canManage || previewing.value);
 const showCompanyControls = computed(() => (props.section === null ? props.canManageCompany : props.canManageSection) || previewing.value);
 const readOnlyReason = computed(() => `Read-only while viewing as ${previewSubject.value}`);
 
-// A rollback needs its own reason (AD-16): it is asked for in a dialog with a labelled field, an inline error and a
-// pending state, and the confirm button stays disabled while the request runs so a double-click cannot send two.
+// A rollback needs its own reason (AD-16): it is asked for in place under the versions, with a labelled field, an inline
+// error and a pending state, and the confirm button stays disabled while the request runs so a double-click cannot send
+// two.
 const target = ref(null);
 const reason = ref('');
 const activateError = ref(null);
@@ -216,7 +243,7 @@ function requestActivate(version) {
     activateError.value = null;
 }
 
-function closeDialog() {
+function cancelActivate() {
     if (!activating.value) target.value = null;
 }
 
@@ -380,116 +407,113 @@ const nothingSwitchedOn = computed(() => props.section === null && props.templat
 const NO_TEXT_READER = computed(() => (props.section === null ? "The company's command can write it here." : "The section's command can write it here."));
 const openSection = computed(() => props.sections.find((item) => item.id === props.section) ?? null);
 
+// Where the open template stands, in words, for the line under its name and the list under the pickers.
+const offerText = (item) => {
+    if (item.isRegimentDefault) return 'always offered';
+    if (props.section !== null) return 'only this section';
+
+    return item.enabled ? 'sections may use it' : 'not offered to sections';
+};
+const ownerText = computed(() => {
+    if (!openTemplate.value) return null;
+    if (openTemplate.value.isRegimentDefault) return 'the regiment default';
+    if (openSection.value) return `${sectionLabel(openSection.value)}'s own`;
+
+    return openTemplate.value.isCompanyActive ? "the company's own, its default" : "the company's own";
+});
+// Offer to sections and Make company default: a company's own templates only, for whoever may manage the company.
+const companyOwn = computed(() => showCompanyControls.value && props.section === null && openTemplate.value && !openTemplate.value.isRegimentDefault);
+// The templates' own codes fold under the editor, closed until asked for.
+const codesOpen = ref(false);
+
 const companyLabel = (company) => (company.callsign ? `${company.callsign} ${company.name}` : company.name);
 </script>
+
 
 <template>
     <Head title="Settings · Templates · 7Cav Leadership Portal" />
 
-    <div class="space-y-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-                <h1 class="text-xl font-semibold tracking-tight">Templates</h1>
-                <p v-if="isIcs" class="mt-1 max-w-[80ch] text-[13px] text-muted-foreground" data-testid="ics-intro">
+    <div class="flex max-w-[1400px] flex-col" data-testid="templates-page">
+        <PageHeader title="Templates" :class="types.length ? '' : '!mb-5'">
+            <template #meta>
+                <span v-if="isIcs" data-testid="ics-intro">
                     The ICS message a section sends a trooper who has just arrived, one for each way they arrive: a new trooper, a re-enlistment and an
-                    incoming transfer. A company keeps its own and switches on the ones its sections may use, and a section can keep its own; a section
-                    uses its pick on the ICS page, else the company default, else the regiment default. An edit saves a new version.
-                </p>
-                <p v-else class="mt-1 max-w-[80ch] text-[13px] text-muted-foreground">
-                    The {{ artifactType.label }} a section's roll call post renders from. A company keeps its own templates and switches on the ones its
-                    sections may use, and a section can keep its own; a section uses its pick, else the company default, else the regiment default.
-                    An edit saves a new version and makes it the active one; older versions are kept as they were.
-                </p>
-            </div>
-            <Badge v-if="isAdmin" variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin</Badge>
-        </div>
+                    incoming transfer. A company picks the ones its sections may use.
+                </span>
+                <span v-else>How each roll call reads on the forum. A company picks the ones its sections may use.</span>
+            </template>
+            <template v-if="isAdmin" #actions>
+                <StatusLabel :icon="PhLockSimple">Admin</StatusLabel>
+            </template>
+            <template v-if="types.length" #tabs>
+                <Tabs :model-value="isIcs ? 'ics' : 'rollcall'" @update:model-value="(value) => chooseType(value === 'ics' ? 'ics_new_trooper' : 'rollcall_bbcode')">
+                    <TabsList aria-label="Kind of template" class="border-b-0" data-testid="template-tabs">
+                        <TabsTrigger value="rollcall" data-testid="template-tab-rollcall">Roll call</TabsTrigger>
+                        <TabsTrigger value="ics" data-testid="template-tab-ics">ICS</TabsTrigger>
+                    </TabsList>
+                </Tabs>
+            </template>
+        </PageHeader>
 
-        <nav v-if="types.length" class="space-y-2" aria-label="Kind of template" data-testid="template-tabs">
-            <div class="flex flex-wrap gap-1 border-b border-border">
-                <button
-                    v-for="tab in [{ value: 'rollcall_bbcode', label: 'Roll call', on: !isIcs }, { value: 'ics_new_trooper', label: 'ICS', on: isIcs }]"
-                    :key="tab.value"
-                    type="button"
-                    class="-mb-px border-b-2 px-3 py-1.5 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    :class="tab.on ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
-                    :aria-current="tab.on ? 'page' : undefined"
-                    :data-testid="`template-tab-${tab.label === 'ICS' ? 'ics' : 'rollcall'}`"
-                    @click="tab.on || chooseType(tab.value)"
-                >
-                    {{ tab.label }}
-                </button>
-            </div>
-            <div v-if="isIcs" class="flex flex-wrap gap-1.5" data-testid="ics-kinds">
-                <Button
-                    v-for="kind in icsTypes"
-                    :key="kind.value"
-                    type="button"
-                    size="sm"
-                    :variant="kind.value === artifactType.value ? 'primary' : 'secondary'"
-                    :aria-pressed="kind.value === artifactType.value"
-                    :title="kind.label"
-                    :data-testid="`ics-kind-${kind.value}`"
-                    @click="chooseType(kind.value)"
-                >
-                    {{ kind.short }}
-                </Button>
-            </div>
-        </nav>
-
-        <EmptyState v-if="!companies.length" :icon="PhFileCode" title="No companies yet" data-testid="no-companies">
-            Templates belong to a company. Add one in the org structure first.
+        <EmptyState v-if="!companies.length" :icon="PhFileCode" title="No companies yet" class="max-w-[640px]" data-testid="no-companies">
+            Templates belong to a company. Import the regiment on Org structure first; until then every roll call uses the regiment default.
+            <template #action>
+                <Button variant="secondary" as-child><a href="/settings/org-structure">Go to Org structure</a></Button>
+            </template>
         </EmptyState>
 
-        <template v-else>
-            <div class="flex flex-wrap items-end gap-3">
-                <div class="grid w-full max-w-sm gap-1.5">
-                    <Label for="template-company">Company</Label>
-                    <SearchSelect
-                        id="template-company"
-                        :key="pickerKey"
-                        testid="company-select"
-                        :model-value="String(company)"
-                        :options="companies.map((item) => ({ value: String(item.id), label: companyLabel(item) }))"
-                        search-placeholder="Search companies"
-                        empty-text="No company matches that search."
-                        @update:model-value="chooseCompany"
-                    />
+        <div v-else class="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <!-- The list: the company, whose templates, and the templates themselves. -->
+            <nav class="min-w-0 overflow-hidden rounded-md border border-border bg-card text-card-foreground" aria-label="Templates" data-testid="template-list">
+                <div v-if="isIcs" class="border-b border-border p-3">
+                    <p class="mb-1.5 text-xs font-semibold text-muted-foreground">Message for</p>
+                    <div class="flex flex-wrap gap-1.5" data-testid="ics-kinds">
+                        <Button
+                            v-for="kind in icsTypes"
+                            :key="kind.value"
+                            type="button"
+                            size="sm"
+                            :variant="kind.value === artifactType.value ? 'primary' : 'secondary'"
+                            :aria-pressed="kind.value === artifactType.value"
+                            :title="kind.label"
+                            :data-testid="`ics-kind-${kind.value}`"
+                            @click="chooseType(kind.value)"
+                        >
+                            {{ kind.short }}
+                        </Button>
+                    </div>
                 </div>
-                <div v-if="sections.length" class="grid w-full max-w-sm gap-1.5">
-                    <Label for="template-owner">Templates of</Label>
-                    <SearchSelect
-                        id="template-owner"
-                        :key="ownerKey"
-                        testid="owner-select"
-                        :model-value="section === null ? '' : String(section)"
-                        :options="sections.map((item) => ({ value: String(item.id), label: sectionLabel(item) }))"
-                        any-label="The company"
-                        any-value=""
-                        search-placeholder="Search sections"
-                        empty-text="No section matches that search."
-                        @update:model-value="chooseOwner"
-                    />
+                <div class="space-y-2.5 border-b border-border p-3">
+                    <div class="grid gap-1">
+                        <Label for="template-company" class="text-xs font-semibold text-muted-foreground">Company</Label>
+                        <SearchSelect
+                            id="template-company"
+                            :key="pickerKey"
+                            testid="company-select"
+                            :model-value="String(company)"
+                            :options="companies.map((item) => ({ value: String(item.id), label: companyLabel(item) }))"
+                            search-placeholder="Search companies"
+                            empty-text="No company matches that search."
+                            @update:model-value="chooseCompany"
+                        />
+                    </div>
+                    <div v-if="sections.length" class="grid gap-1">
+                        <Label for="template-owner" class="text-xs font-semibold text-muted-foreground">Templates of</Label>
+                        <SearchSelect
+                            id="template-owner"
+                            :key="ownerKey"
+                            testid="owner-select"
+                            :model-value="section === null ? '' : String(section)"
+                            :options="sections.map((item) => ({ value: String(item.id), label: sectionLabel(item) }))"
+                            any-label="The company"
+                            any-value=""
+                            search-placeholder="Search sections"
+                            empty-text="No section matches that search."
+                            @update:model-value="chooseOwner"
+                        />
+                    </div>
                 </div>
-            </div>
-
-            <Card class="min-w-0 gap-0 py-0" data-testid="template-list">
-                <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-2">
-                    <h2 class="text-[15px] font-semibold">Templates</h2>
-                    <template v-if="showCompanyControls">
-                        <TooltipProvider v-if="readOnlyPreview">
-                            <Tooltip>
-                                <TooltipTrigger as-child>
-                                    <Button variant="secondary" size="sm" aria-disabled="true" class="cursor-not-allowed opacity-60" data-testid="new-template" @click.prevent>
-                                        <PhLockSimple aria-hidden="true" />New template
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>{{ readOnlyReason }}</TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                        <Button v-else variant="secondary" size="sm" data-testid="new-template" @click="startCreate"><PhPlus aria-hidden="true" />New template</Button>
-                    </template>
-                </div>
-                <p v-if="openSection" class="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground" data-testid="section-note">
+                <p v-if="openSection" class="border-b border-border px-4 py-2.5 text-xs text-muted-foreground" data-testid="section-note">
                     <template v-if="isIcs">
                         {{ sectionLabel(openSection) }}'s own ICS templates. Only this section can use them, and its leaders pick one on the ICS page
                         beside the company's and the regiment default.
@@ -499,364 +523,446 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         beside the company's and the regiment default.
                     </template>
                 </p>
-                <p v-if="openSection && !templates.length" class="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground" data-testid="no-section-templates">
-                    This section has no templates of its own yet.
-                </p>
-                <ul v-if="templates.length" class="border-t border-border">
-                    <li
-                        v-for="item in templates"
-                        :key="item.id"
-                        class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 px-4 py-2.5 text-[13px] last:border-b-0"
-                        :class="item.id === template ? 'bg-muted/40' : ''"
-                        :data-testid="`template-row-${item.id}`"
-                    >
+                <ul v-if="templates.length">
+                    <li v-for="item in templates" :key="item.id" class="border-b border-border" :data-testid="`template-row-${item.id}`">
                         <button
                             type="button"
-                            class="rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                            class="relative flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                            :class="item.id === template ? 'bg-primary/8 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : ''"
                             :aria-current="item.id === template ? 'true' : undefined"
                             :data-testid="`open-template-${item.id}`"
                             @click="openOther(item)"
                         >
-                            {{ item.name }}
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate font-medium" :class="item.enabled ? '' : 'text-muted-foreground'">{{ item.name }}</span>
+                                <span class="block text-xs text-muted-foreground">
+                                    <template v-if="item.version">v{{ item.version }} · </template>
+                                    <span v-if="!item.enabled" data-testid="badge-off">not offered to sections</span>
+                                    <template v-else>{{ offerText(item) }}</template>
+                                </span>
+                            </span>
+                            <StatusLabel v-if="item.isCompanyActive" tone="gold" data-testid="badge-company-default">Company's</StatusLabel>
+                            <StatusLabel v-if="item.isRegimentDefault" data-testid="badge-regiment-default">Default</StatusLabel>
                         </button>
-                        <Badge v-if="item.isRegimentDefault" variant="neutral" data-testid="badge-regiment-default">Regiment default</Badge>
-                        <Badge v-if="item.isCompanyActive" variant="good" data-testid="badge-company-default">Company default</Badge>
-                        <Badge v-if="!item.enabled" variant="neutral" class="text-muted-foreground" data-testid="badge-off">Off for sections</Badge>
-                        <span v-if="item.version" class="text-xs text-muted-foreground">Version {{ item.version }}</span>
-                        <div v-if="showCompanyControls && section === null && !item.isRegimentDefault" class="ml-auto flex flex-wrap items-center gap-1">
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                :disabled="readOnlyPreview || busy !== null"
-                                :title="readOnlyPreview ? readOnlyReason : undefined"
-                                :data-testid="`switch-${item.id}`"
-                                @click="switchTemplate(item)"
-                            >
-                                {{ item.enabled ? 'Switch off' : 'Switch on' }}
-                            </Button>
-                            <!-- Only a switched-on template: a switched-off company default is passed over for the regiment's. -->
-                            <Button
-                                v-if="!item.isCompanyActive && item.enabled"
-                                variant="ghost"
-                                size="sm"
-                                :disabled="readOnlyPreview || busy !== null"
-                                :title="readOnlyPreview ? readOnlyReason : undefined"
-                                :data-testid="`make-default-${item.id}`"
-                                @click="makeCompanyDefault(item)"
-                            >
-                                Make company default
-                            </Button>
-                        </div>
                     </li>
                 </ul>
+                <template v-if="showCompanyControls">
+                    <TooltipProvider v-if="readOnlyPreview">
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <button
+                                    type="button"
+                                    aria-disabled="true"
+                                    class="flex w-full cursor-not-allowed items-center gap-2 px-4 py-2.5 text-[13px] font-medium opacity-60"
+                                    data-testid="new-template"
+                                    @click.prevent
+                                >
+                                    <PhLockSimple class="size-4" aria-hidden="true" />New template
+                                </button>
+                            </TooltipTrigger>
+                            <TooltipContent>{{ readOnlyReason }}</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                    <button
+                        v-else
+                        type="button"
+                        class="flex w-full items-center gap-2 px-4 py-2.5 text-[13px] font-medium outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                        data-testid="new-template"
+                        @click="startCreate"
+                    >
+                        <PhPlus class="size-4" aria-hidden="true" />New template
+                    </button>
+                </template>
+                <button
+                    v-if="showEditor && !readOnlyPreview && (section === null || template !== null)"
+                    type="button"
+                    class="flex w-full items-center gap-2 border-t border-border px-4 py-2.5 text-[13px] font-medium outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                    data-testid="use-starter"
+                    @click="useStarter"
+                >
+                    <PhFileCode class="size-4" aria-hidden="true" />Start from the default
+                </button>
                 <p v-if="nothingSwitchedOn" class="border-t border-border px-4 py-2.5 text-xs text-muted-foreground" data-testid="nothing-switched-on">
                     Nothing of this company's is switched on, so its sections use the regiment default.
                 </p>
-            </Card>
+            </nav>
 
-            <!-- The editor and the preview side by side (#704), so the post shows as it is typed; the versions below. -->
-            <div v-if="section === null || template !== null" class="space-y-5">
-                <div class="grid items-start gap-5 xl:grid-cols-2">
-                <Card class="min-w-0 gap-0 p-4">
-                    <div class="mb-3 flex items-center justify-between gap-2">
-                        <h2 class="text-[15px] font-semibold" data-testid="open-template-name">{{ openTemplate?.name ?? 'Active template' }}</h2>
-                        <Badge v-if="active" variant="good" data-testid="active-version">Version {{ active.version }}</Badge>
+            <!-- No template to open: a section with none of its own yet, or a company with none. -->
+            <EmptyState
+                v-if="!templates.length || (section !== null && template === null)"
+                :icon="PhFileCode"
+                :title="openSection ? 'This section has no templates of its own yet.' : 'This company has no templates yet.'"
+                :data-testid="openSection ? 'no-section-templates' : 'no-templates'"
+            >
+                <template v-if="openSection">Its roll call uses the company's templates and the regiment default until it has one.</template>
+                <template v-else>Its sections use the regiment default until it has one.</template>
+                <template v-if="showCompanyControls && !readOnlyPreview" #action>
+                    <Button variant="secondary" data-testid="empty-new-template" @click="startCreate"><PhPlus aria-hidden="true" />New template</Button>
+                </template>
+            </EmptyState>
+
+            <!-- The open template: its name, how it is offered, and Edit and Versions. -->
+            <section v-else class="min-w-0 rounded-md border border-border bg-card text-card-foreground" aria-labelledby="open-template-name" data-testid="open-template">
+                <header class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-6 pt-4">
+                    <div class="min-w-0">
+                        <h2 id="open-template-name" class="text-[18px] font-semibold" data-testid="open-template-name">{{ openTemplate?.name ?? 'Active template' }}</h2>
+                        <p class="text-[13px] text-muted-foreground" data-testid="open-template-meta">
+                            <template v-if="active"><span data-testid="active-version">Version {{ active.version }}</span>, active</template>
+                            <template v-else>No version yet</template>
+                            <template v-if="ownerText"> · {{ ownerText }}</template>
+                            <template v-if="openTemplate && !openTemplate.isRegimentDefault && section === null"> · {{ offerText(openTemplate) }}</template>
+                        </p>
                     </div>
-
-                    <p v-if="!active" class="mb-3 text-[13px] text-muted-foreground" data-testid="no-active">
-                        This template has no text yet. {{ canManage ? 'Write it below.' : NO_TEXT_READER }}
-                    </p>
-                    <p v-else-if="openTemplate?.isRegimentDefault && !canManage" class="mb-3 text-[13px] text-muted-foreground" data-testid="default-note">
-                        Every company can use the regiment default. Only an Admin edits it.
-                    </p>
-
-                    <form v-if="showEditor" class="space-y-3" data-testid="template-form" @submit.prevent="save">
-                        <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-                            <Label id="template-body-label" for="template-body" class="sr-only">Template</Label>
-                            <TemplateEditor
-                                ref="editor"
-                                v-model="form.body"
-                                :max-length="maxBodyLength"
-                                :disabled="readOnlyPreview"
-                                :history-key="`${template}-${active?.id ?? ''}`"
-                                :error-id="form.errors.body ? 'template-server-error' : null"
-                                :grammar="grammar"
+                    <div v-if="companyOwn" class="flex flex-wrap items-center gap-3">
+                        <!-- Only a switched-on template: a switched-off company default is passed over for the regiment's. -->
+                        <Button
+                            v-if="!openTemplate.isCompanyActive && openTemplate.enabled"
+                            variant="secondary"
+                            size="sm"
+                            :disabled="readOnlyPreview || busy !== null"
+                            :title="readOnlyPreview ? readOnlyReason : undefined"
+                            :data-testid="`make-default-${openTemplate.id}`"
+                            @click="makeCompanyDefault(openTemplate)"
+                        >
+                            Make company default
+                        </Button>
+                        <label class="flex items-center gap-2 text-[13px]" :title="readOnlyPreview ? readOnlyReason : undefined">
+                            <Checkbox
+                                :model-value="openTemplate.enabled"
+                                :disabled="readOnlyPreview || busy !== null"
+                                :data-testid="`switch-${openTemplate.id}`"
+                                @update:model-value="switchTemplate(openTemplate)"
                             />
-                            <Button v-if="!readOnlyPreview" type="button" variant="secondary" size="sm" class="justify-self-start" data-testid="use-starter" @click="useStarter">
-                                Start from the default
-                            </Button>
-                            <p v-if="form.errors.body" id="template-server-error" class="text-xs text-destructive" data-testid="error-body">{{ form.errors.body }}</p>
-                            <p v-if="form.errors.template_id" class="text-xs text-destructive" data-testid="error-template_id">{{ form.errors.template_id }}</p>
-                        </div>
-
-                        <div class="grid gap-1.5">
-                            <Label for="template-reason">Reason</Label>
-                            <Textarea id="template-reason" v-model="form.reason" data-testid="template-reason" rows="2" :disabled="readOnlyPreview" :aria-invalid="!!form.errors.reason" />
-                            <p class="text-xs text-muted-foreground">Recorded in the audit log with the new version.</p>
-                            <p v-if="form.errors.reason" class="text-xs text-destructive" data-testid="error-reason">{{ form.errors.reason }}</p>
-                        </div>
-
-                        <TooltipProvider v-if="readOnlyPreview">
-                            <Tooltip>
-                                <TooltipTrigger as-child>
-                                    <Button variant="primary" type="button" aria-disabled="true" class="cursor-not-allowed opacity-60" data-testid="save-template-readonly" @click.prevent>
-                                        <PhLockSimple aria-hidden="true" />Save as a new version
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>{{ readOnlyReason }}</TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                        <Button variant="primary" v-else type="submit" data-testid="save-template" :disabled="form.processing">Save as a new version</Button>
-                    </form>
-
-                    <pre v-else-if="active" class="overflow-x-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere" data-testid="template-readonly">{{ active.body }}</pre>
-                </Card>
-
-                <Card v-if="preview || showEditor" class="min-w-0 gap-0 p-4 xl:sticky xl:top-4">
-                    <p v-if="!preview" class="text-[13px] text-muted-foreground" data-testid="template-preview-empty">
-                        {{ isIcs ? 'The message shows here as you write it.' : 'The forum post shows here as you write the template.' }}
-                    </p>
-                    <section v-else aria-labelledby="template-preview-title" data-testid="template-preview">
-                        <div class="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                            <h2 id="template-preview-title" class="text-[15px] font-semibold">Preview</h2>
-                            <p class="text-xs text-muted-foreground" data-testid="template-preview-note">
-                                <template v-if="isIcs">As the forum shows it, filled in for a sample trooper.</template>
-                                <template v-else-if="realState === 'ready'">
-                                    As the forum shows it, filled with {{ realSection.unit }}'s {{ troopersLabel(realSection.troopers.length) }} and their marks this week.
-                                </template>
-                                <template v-else>As the forum shows it, filled with a sample section of {{ SAMPLE.troopers.length }} troopers.</template>
-                                Updates as you type.
-                            </p>
-                        </div>
-                        <div v-if="previewSections.length" class="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                            <Label for="template-preview-with" class="text-xs font-normal text-muted-foreground">Fill with</Label>
-                            <div class="min-w-0 flex-1 sm:max-w-xs">
-                                <SearchSelect
-                                    id="template-preview-with"
-                                    testid="template-preview-with"
-                                    button-class="text-xs"
-                                    :model-value="previewWith"
-                                    :options="previewRows"
-                                    any-label="Sample section"
-                                    any-value=""
-                                    search-placeholder="Search sections"
-                                    empty-text="No section matches that search."
-                                    :aria-busy="realState === 'loading'"
-                                    @update:model-value="choosePreview"
-                                />
-                            </div>
-                            <span v-if="realState === 'loading'" class="flex items-center gap-1.5 text-xs text-muted-foreground" role="status" data-testid="template-preview-loading">
-                                <PhCircleNotch class="size-3.5 animate-spin" aria-hidden="true" />Loading the section
-                            </span>
-                        </div>
-                        <Notice v-if="REAL_FAILURES[realState]" tone="warning" live="status" class="mb-3" data-testid="template-preview-section-error">
-                            {{ REAL_FAILURES[realState] }} The preview uses the sample section until then.
-                        </Notice>
-                        <div v-if="preview.ok" class="max-h-[28rem] overflow-auto rounded-md border border-border bg-background px-5 py-4" data-testid="template-preview-post">
-                            <BbcodePreview :source="preview.text" :nickname-href="nicknameHref" />
-                        </div>
-                        <Notice v-else tone="warning" live="status" data-testid="template-preview-error">
-                            The preview shows again once the template codes are valid. {{ preview.error }}
-                        </Notice>
-                    </section>
-                </Card>
-                </div>
-
-                <Card class="min-w-0 gap-0 py-0">
-                    <div class="px-4 pt-3.5 pb-2">
-                        <h2 class="text-[15px] font-semibold">Versions</h2>
+                            Offer to sections
+                        </label>
                     </div>
-                    <Table v-if="history.length" sticky-header class="text-[13px]">
-                        <TableHeader>
-                            <TableRow class="hover:bg-transparent">
-                                <TableHead class="h-8 px-4 text-xs font-medium text-muted-foreground">Version</TableHead>
-                                <TableHead class="h-8 text-xs font-medium text-muted-foreground">Saved</TableHead>
-                                <TableHead class="h-8 px-4"><span class="sr-only">Actions</span></TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            <template v-for="version in history" :key="version.id">
-                                <TableRow :data-testid="`version-row-${version.id}`">
-                                    <TableCell class="px-4 font-medium">
-                                        {{ version.version }}
-                                        <Badge v-if="version.isActive" variant="good" class="ml-1.5" data-testid="active-badge">Active</Badge>
-                                    </TableCell>
-                                    <TableCell class="text-muted-foreground">
-                                        {{ forumDate(version.createdAt) }}<template v-if="version.createdBy"> by {{ version.createdBy }}</template>
-                                    </TableCell>
-                                    <TableCell class="px-4 text-right">
-                                        <div class="flex flex-wrap items-center justify-end gap-x-1 gap-y-0.5">
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                :aria-expanded="viewing === version.id"
-                                                :aria-controls="`version-body-${version.id}`"
-                                                :data-testid="`view-${version.id}`"
-                                                @click="toggleView(version)"
-                                            >
-                                                {{ viewing === version.id ? 'Hide' : 'View' }}
-                                            </Button>
-                                            <Button
-                                                v-if="active && !version.isActive"
-                                                variant="ghost"
-                                                size="sm"
-                                                :aria-expanded="comparing === version.id"
-                                                :aria-controls="`version-compare-${version.id}`"
-                                                :data-testid="`compare-${version.id}`"
-                                                @click="toggleCompare(version)"
-                                            >
-                                                {{ comparing === version.id ? 'Hide comparison' : 'Compare with active' }}
-                                            </Button>
-                                            <template v-if="showEditor && !version.isActive">
-                                                <TooltipProvider v-if="readOnlyPreview">
-                                                    <Tooltip>
-                                                        <TooltipTrigger as-child>
-                                                            <Button variant="ghost" size="sm" aria-disabled="true" class="cursor-not-allowed opacity-60" :data-testid="`activate-${version.id}`" @click.prevent>
-                                                                <PhLockSimple aria-hidden="true" />Make active
-                                                            </Button>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent>{{ readOnlyReason }}</TooltipContent>
-                                                    </Tooltip>
-                                                </TooltipProvider>
-                                                <Button v-else variant="ghost" size="sm" :data-testid="`activate-${version.id}`" @click="requestActivate(version)">Make active</Button>
-                                            </template>
+                </header>
+
+                <NoticeStack v-if="!active || (openTemplate?.isRegimentDefault && !canManage)" class="mx-6 mt-3">
+                    <Notice v-if="!active" tone="info" data-testid="no-active">This template has no text yet. {{ canManage ? 'Write it below.' : NO_TEXT_READER }}</Notice>
+                    <Notice v-else-if="openTemplate?.isRegimentDefault && !canManage" tone="info" data-testid="default-note">
+                        Every company can use the regiment default. Only an Admin edits it.
+                    </Notice>
+                </NoticeStack>
+
+                <Tabs v-model="tab" :unmount-on-hide="false" class="mt-3 gap-0">
+                    <TabsList aria-label="Template" class="px-6">
+                        <TabsTrigger value="edit" data-testid="tab-edit">Edit</TabsTrigger>
+                        <TabsTrigger value="versions" :count="history.length" data-testid="tab-versions">Versions</TabsTrigger>
+                    </TabsList>
+
+                    <!-- Edit: the text beside the preview, the codes folded under them, then the reason and the save. -->
+                    <TabsContent value="edit" class="px-6 py-4" data-testid="tab-edit-panel">
+                        <div class="grid items-start gap-4 xl:grid-cols-2">
+                            <div class="min-w-0">
+                                <div class="mb-1.5 flex items-center justify-between gap-2">
+                                    <span id="template-body-label" class="text-[13px] font-semibold">Template</span>
+                                    <span v-if="showEditor && unsaved" class="text-xs text-warning" data-testid="template-unsaved">Not saved</span>
+                                </div>
+                                <form v-if="showEditor" id="template-form" class="grid grid-cols-[minmax(0,1fr)] gap-1.5" data-testid="template-form" @submit.prevent="save">
+                                    <Label for="template-body" class="sr-only">Template</Label>
+                                    <TemplateEditor
+                                        ref="editor"
+                                        v-model="form.body"
+                                        :max-length="maxBodyLength"
+                                        :disabled="readOnlyPreview"
+                                        :history-key="`${template}-${active?.id ?? ''}`"
+                                        :error-id="form.errors.body ? 'template-server-error' : null"
+                                        :grammar="grammar"
+                                    />
+                                    <p v-if="form.errors.body" id="template-server-error" class="text-xs text-destructive" data-testid="error-body">{{ form.errors.body }}</p>
+                                    <p v-if="form.errors.template_id" class="text-xs text-destructive" data-testid="error-template_id">{{ form.errors.template_id }}</p>
+                                </form>
+                                <pre
+                                    v-else-if="active"
+                                    class="overflow-x-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+                                    data-testid="template-readonly"
+                                >{{ active.body }}</pre>
+                            </div>
+
+                            <section class="min-w-0 xl:sticky xl:top-4" aria-labelledby="template-preview-title" data-testid="template-preview">
+                                <div class="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                    <h3 id="template-preview-title" class="text-[13px] font-semibold">Preview</h3>
+                                    <div v-if="previewSections.length" class="flex min-w-0 items-center gap-1.5">
+                                        <Label for="template-preview-with" class="shrink-0 text-xs font-normal text-muted-foreground">Filled with</Label>
+                                        <div class="min-w-0 sm:w-56">
+                                            <SearchSelect
+                                                id="template-preview-with"
+                                                testid="template-preview-with"
+                                                button-class="text-xs"
+                                                :model-value="previewWith"
+                                                :options="previewRows"
+                                                any-label="Sample section"
+                                                any-value=""
+                                                search-placeholder="Search sections"
+                                                empty-text="No section matches that search."
+                                                :aria-busy="realState === 'loading'"
+                                                @update:model-value="choosePreview"
+                                            />
                                         </div>
-                                    </TableCell>
-                                </TableRow>
-                                <TableRow v-if="viewing === version.id" class="hover:bg-transparent">
-                                    <TableCell colspan="3" class="px-4 pb-3">
-                                        <pre
-                                            :id="`version-body-${version.id}`"
-                                            class="max-h-72 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
-                                            :data-testid="`version-body-${version.id}`"
-                                        >{{ version.body }}</pre>
-                                    </TableCell>
-                                </TableRow>
-                                <TableRow v-if="active && comparing === version.id && !version.isActive" class="hover:bg-transparent">
-                                    <TableCell colspan="3" class="px-4 pb-3 whitespace-normal">
-                                        <section :id="`version-compare-${version.id}`" :aria-label="`Version ${version.version} compared with the active version ${active.version}`" :data-testid="`version-compare-${version.id}`">
-                                            <p class="mb-1.5 text-xs text-muted-foreground">
-                                                From the active version {{ active.version }} to version {{ version.version }}:
-                                                <span class="font-semibold text-success">+</span> lines are only in version {{ version.version }},
-                                                <span class="font-semibold text-destructive">&minus;</span> lines only in version {{ active.version }}.
-                                            </p>
-                                            <LineDiff :before="active.body" :after="version.body" />
-                                        </section>
-                                    </TableCell>
-                                </TableRow>
-                            </template>
-                        </TableBody>
-                    </Table>
-                    <EmptyState v-else :icon="PhFileCode" title="No versions yet" class="border-t border-border py-10" data-testid="no-versions" />
-                </Card>
-            </div>
-
-            <details open class="group rounded-xl border border-border bg-card" data-testid="syntax-help">
-                <summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-5 py-4 [&::-webkit-details-marker]:hidden">
-                    <h2 class="text-[15px] font-semibold">Template codes</h2>
-                    <PhCaretDown class="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
-                </summary>
-                <div class="border-t border-border px-5 pt-4 pb-6">
-                    <p v-if="isIcs" class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground" data-testid="ics-codes-help">
-                        Write the message as normal and put these codes where the trooper's details go. Each is filled in for the trooper the message goes
-                        to. A code that is not listed here is refused when you save.<template v-if="canInsert"> Click a code to put it in the message at
-                            the cursor.</template>
-                    </p>
-                    <p v-else class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground">
-                        Write the BBCode as normal and put these codes where the week's data goes.
-                        <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.print }}</code> prints a value,
-                        <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.loop }}</code> repeats for each trooper, and
-                        <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.inverted }}</code> shows when a value or flag
-                        is not set. A code that is not listed here is refused when you save.<template v-if="canInsert">
-                            Click a code to put it in the template at the cursor.</template>
-                    </p>
-
-                    <div class="mt-7 space-y-9">
-                        <section v-for="group in legend" :key="group.key" :aria-labelledby="`legend-title-${group.key}`" :data-testid="`legend-${group.key}`">
-                            <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-border pb-2">
-                                <h3 :id="`legend-title-${group.key}`" class="text-[13px] font-semibold tracking-tight">{{ group.title }}</h3>
-                                <span v-if="group.where" class="text-xs text-muted-foreground" data-testid="legend-where">{{ group.where }}</span>
-                            </div>
-                            <ul class="grid gap-x-10 lg:grid-cols-2">
-                                <li
-                                    v-for="entry in group.entries"
-                                    :key="entry.name"
-                                    :class="['border-b border-border/60 py-3.5 lg:[&:nth-last-child(2):nth-child(odd)]:border-b-0 last:border-b-0', entry.soon && 'opacity-55']"
-                                    :data-testid="`legend-entry-${entry.name}`"
-                                >
-                                    <div v-if="entry.soon" class="flex items-baseline gap-2">
-                                        <code class="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground" data-testid="legend-code">{{ entry.code }}</code>
-                                        <span class="text-xs text-muted-foreground" data-testid="legend-soon">(Coming soon)</span>
                                     </div>
-                                    <div v-else class="flex items-start justify-between gap-2">
-                                        <button
-                                            v-if="canInsert"
-                                            type="button"
-                                            class="rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                                            :aria-label="`Insert ${entry.code} in the template`"
-                                            :data-testid="`legend-insert-${entry.name}`"
-                                            @click="insertCode(entry)"
-                                        >
-                                            <code class="block cursor-pointer rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground transition-colors hover:border-ring hover:bg-accent" data-testid="legend-code">{{ entry.code }}</code>
-                                        </button>
-                                        <code v-else class="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground" data-testid="legend-code">{{
-                                            entry.code
-                                        }}</code>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            class="-my-1 size-7 shrink-0 text-muted-foreground hover:text-foreground"
-                                            :aria-label="copiedCode === entry.code ? `Copied ${entry.code}` : `Copy ${entry.code}`"
-                                            :data-testid="`legend-copy-${entry.name}`"
-                                            @click="copyCode(entry.code)"
-                                        >
-                                            <PhCheck v-if="copiedCode === entry.code" class="text-success" aria-hidden="true" />
-                                            <PhCopy v-else aria-hidden="true" />
-                                        </Button>
+                                </div>
+                                <p v-if="realState === 'loading'" class="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground" role="status" data-testid="template-preview-loading">
+                                    <PhCircleNotch class="size-3.5 animate-spin" aria-hidden="true" />Loading the section
+                                </p>
+                                <Notice v-if="REAL_FAILURES[realState]" tone="warning" live="status" class="mb-2" data-testid="template-preview-section-error">
+                                    {{ REAL_FAILURES[realState] }} The preview uses the sample section until then.
+                                </Notice>
+                                <p v-if="!preview" class="rounded-md border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="template-preview-empty">
+                                    {{ isIcs ? 'The message shows here as you write it.' : 'The forum post shows here as you write the template.' }}
+                                </p>
+                                <template v-else>
+                                    <div v-if="preview.ok" class="max-h-[28rem] overflow-auto rounded-md border border-border bg-background px-5 py-4" data-testid="template-preview-post">
+                                        <BbcodePreview :source="preview.text" :nickname-href="nicknameHref" />
                                     </div>
-                                    <p class="mt-2 text-[13px] leading-relaxed text-foreground/85" data-testid="legend-meaning">{{ entry.meaning }}.</p>
-                                    <p v-if="entry.example" class="mt-1.5 flex items-baseline gap-2 text-xs">
-                                        <span class="shrink-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Example</span>
-                                        <code class="font-mono break-all text-muted-foreground" data-testid="legend-example">{{ entry.example }}</code>
+                                    <Notice v-else tone="warning" live="status" data-testid="template-preview-error">
+                                        The preview shows again once the template codes are valid. {{ preview.error }}
+                                    </Notice>
+                                    <p class="mt-1.5 text-xs text-muted-foreground" data-testid="template-preview-note">
+                                        <template v-if="isIcs">As the forum shows it, filled in for a sample trooper.</template>
+                                        <template v-else-if="realState === 'ready'">
+                                            As the forum shows it, filled with {{ realSection.unit }}'s {{ troopersLabel(realSection.troopers.length) }} and their marks this week.
+                                        </template>
+                                        <template v-else>As the forum shows it, filled with a sample section of {{ SAMPLE.troopers.length }} troopers.</template>
+                                        Updates as you type.
                                     </p>
-                                </li>
-                            </ul>
+                                </template>
+                            </section>
+                        </div>
+
+                        <!-- Every code the template language accepts, folded until asked for. -->
+                        <div class="mt-3 rounded-md border border-border" data-testid="syntax-help">
+                            <button
+                                type="button"
+                                class="flex w-full items-center gap-1.5 rounded-md px-3 py-2 text-left text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                                :aria-expanded="codesOpen"
+                                aria-controls="template-codes"
+                                data-testid="syntax-help-toggle"
+                                @click="codesOpen = !codesOpen"
+                            >
+                                <PhCaretDown class="size-3.5 text-muted-foreground transition-transform" :class="codesOpen ? '' : '-rotate-90'" aria-hidden="true" />Template codes
+                            </button>
+                            <div v-show="codesOpen" id="template-codes" class="border-t border-border px-4 pt-3 pb-5">
+                                <p v-if="isIcs" class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground" data-testid="ics-codes-help">
+                                    Write the message as normal and put these codes where the trooper's details go. Each is filled in for the trooper the message goes
+                                    to. A code that is not listed here is refused when you save.<template v-if="canInsert"> Click a code to put it in the message at
+                                        the cursor.</template>
+                                </p>
+                                <p v-else class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground">
+                                    Write the BBCode as normal and put these codes where the week's data goes.
+                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.print }}</code> prints a value,
+                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.loop }}</code> repeats for each trooper, and
+                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.inverted }}</code> shows when a value or flag
+                                    is not set. A code that is not listed here is refused when you save.<template v-if="canInsert">
+                                        Click a code to put it in the template at the cursor.</template>
+                                </p>
+
+                                <div class="mt-6 space-y-8">
+                                    <section v-for="group in legend" :key="group.key" :aria-labelledby="`legend-title-${group.key}`" :data-testid="`legend-${group.key}`">
+                                        <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-border pb-2">
+                                            <h4 :id="`legend-title-${group.key}`" class="text-[13px] font-semibold tracking-tight">{{ group.title }}</h4>
+                                            <span v-if="group.where" class="text-xs text-muted-foreground" data-testid="legend-where">{{ group.where }}</span>
+                                        </div>
+                                        <ul class="grid gap-x-10 lg:grid-cols-2">
+                                            <li
+                                                v-for="entry in group.entries"
+                                                :key="entry.name"
+                                                :class="['border-b border-border/60 py-3.5 lg:[&:nth-last-child(2):nth-child(odd)]:border-b-0 last:border-b-0', entry.soon && 'opacity-55']"
+                                                :data-testid="`legend-entry-${entry.name}`"
+                                            >
+                                                <div v-if="entry.soon" class="flex items-baseline gap-2">
+                                                    <code class="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground" data-testid="legend-code">{{ entry.code }}</code>
+                                                    <span class="text-xs text-muted-foreground" data-testid="legend-soon">(Coming soon)</span>
+                                                </div>
+                                                <div v-else class="flex items-start justify-between gap-2">
+                                                    <button
+                                                        v-if="canInsert"
+                                                        type="button"
+                                                        class="rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                                                        :aria-label="`Insert ${entry.code} in the template`"
+                                                        :data-testid="`legend-insert-${entry.name}`"
+                                                        @click="insertCode(entry)"
+                                                    >
+                                                        <code class="block cursor-pointer rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground transition-colors hover:border-ring hover:bg-accent" data-testid="legend-code">{{ entry.code }}</code>
+                                                    </button>
+                                                    <code v-else class="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground" data-testid="legend-code">{{
+                                                        entry.code
+                                                    }}</code>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        class="-my-1 size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                                                        :aria-label="copiedCode === entry.code ? `Copied ${entry.code}` : `Copy ${entry.code}`"
+                                                        :data-testid="`legend-copy-${entry.name}`"
+                                                        @click="copyCode(entry.code)"
+                                                    >
+                                                        <PhCheck v-if="copiedCode === entry.code" class="text-success" aria-hidden="true" />
+                                                        <PhCopy v-else aria-hidden="true" />
+                                                    </Button>
+                                                </div>
+                                                <p class="mt-2 text-[13px] leading-relaxed text-foreground/85" data-testid="legend-meaning">{{ entry.meaning }}.</p>
+                                                <p v-if="entry.example" class="mt-1.5 flex items-baseline gap-2 text-xs">
+                                                    <span class="shrink-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Example</span>
+                                                    <code class="font-mono break-all text-muted-foreground" data-testid="legend-example">{{ entry.example }}</code>
+                                                </p>
+                                            </li>
+                                        </ul>
+                                    </section>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- The reason and the save: always a new version. -->
+                        <div v-if="showEditor" class="mt-4 flex flex-wrap items-end gap-3 border-t border-border pt-4">
+                            <div class="grid min-w-[16rem] flex-1 gap-1.5">
+                                <Label for="template-reason">Reason</Label>
+                                <Input
+                                    id="template-reason"
+                                    v-model="form.reason"
+                                    form="template-form"
+                                    data-testid="template-reason"
+                                    :disabled="readOnlyPreview"
+                                    :aria-invalid="!!form.errors.reason"
+                                    aria-describedby="template-reason-help"
+                                />
+                                <p id="template-reason-help" class="sr-only">Recorded in the audit log with the new version.</p>
+                            </div>
+                            <TooltipProvider v-if="readOnlyPreview">
+                                <Tooltip>
+                                    <TooltipTrigger as-child>
+                                        <Button variant="primary" type="button" aria-disabled="true" class="cursor-not-allowed opacity-60" data-testid="save-template-readonly" @click.prevent>
+                                            <PhLockSimple aria-hidden="true" />Save as version {{ nextVersion }}
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{{ readOnlyReason }}</TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                            <template v-else>
+                                <Button variant="primary" type="submit" form="template-form" data-testid="save-template" :disabled="form.processing">Save as version {{ nextVersion }}</Button>
+                                <Button v-if="unsaved" variant="ghost" type="button" data-testid="discard-template" @click="discard">Discard</Button>
+                            </template>
+                            <p v-if="form.errors.reason" class="w-full text-xs text-destructive" data-testid="error-reason">{{ form.errors.reason }}</p>
+                        </div>
+                    </TabsContent>
+
+                    <!-- Versions: each one to read, to compare with the active one, and to make active again. -->
+                    <TabsContent value="versions" class="px-6 py-4" data-testid="tab-versions-panel">
+                        <ol v-if="history.length" class="divide-y divide-border rounded-md border border-border">
+                            <li v-for="version in history" :key="version.id" class="px-4 py-2.5 text-[13px]" :data-testid="`version-row-${version.id}`">
+                                <div class="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[52px_minmax(0,1fr)_auto]">
+                                    <span class="font-mono font-semibold">v{{ version.version }}</span>
+                                    <span class="min-w-0 text-muted-foreground">Saved {{ forumDate(version.createdAt) }}<template v-if="version.createdBy"> by {{ version.createdBy }}</template></span>
+                                    <span v-if="version.isActive" class="col-span-2 flex items-center gap-1 text-success sm:col-span-1" data-testid="active-badge">
+                                        <PhCheck class="size-4" weight="bold" aria-hidden="true" />Active
+                                    </span>
+                                    <span v-else class="col-span-2 flex flex-wrap items-center gap-1 sm:col-span-1 sm:justify-end">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            :aria-expanded="viewing === version.id"
+                                            :aria-controls="`version-body-${version.id}`"
+                                            :data-testid="`view-${version.id}`"
+                                            @click="toggleView(version)"
+                                        >
+                                            {{ viewing === version.id ? 'Hide' : 'View' }}
+                                        </Button>
+                                        <Button
+                                            v-if="active"
+                                            variant="ghost"
+                                            size="sm"
+                                            :aria-expanded="comparing === version.id"
+                                            :aria-controls="`version-compare-${version.id}`"
+                                            :data-testid="`compare-${version.id}`"
+                                            @click="toggleCompare(version)"
+                                        >
+                                            {{ comparing === version.id ? 'Hide comparison' : 'Compare with active' }}
+                                        </Button>
+                                        <template v-if="showEditor">
+                                            <TooltipProvider v-if="readOnlyPreview">
+                                                <Tooltip>
+                                                    <TooltipTrigger as-child>
+                                                        <Button variant="ghost" size="sm" aria-disabled="true" class="cursor-not-allowed opacity-60" :data-testid="`activate-${version.id}`" @click.prevent>
+                                                            <PhLockSimple aria-hidden="true" />Make active
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>{{ readOnlyReason }}</TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                            <Button
+                                                v-else
+                                                :variant="target?.id === version.id ? 'secondary' : 'ghost'"
+                                                size="sm"
+                                                :data-testid="`activate-${version.id}`"
+                                                @click="requestActivate(version)"
+                                            >
+                                                Make active
+                                            </Button>
+                                        </template>
+                                    </span>
+                                </div>
+                                <pre
+                                    v-if="viewing === version.id"
+                                    :id="`version-body-${version.id}`"
+                                    class="mt-2 max-h-72 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+                                    :data-testid="`version-body-${version.id}`"
+                                >{{ version.body }}</pre>
+                                <section
+                                    v-if="active && comparing === version.id && !version.isActive"
+                                    :id="`version-compare-${version.id}`"
+                                    class="mt-2"
+                                    :aria-label="`Version ${version.version} compared with the active version ${active.version}`"
+                                    :data-testid="`version-compare-${version.id}`"
+                                >
+                                    <p class="mb-1.5 text-xs text-muted-foreground">
+                                        From the active version {{ active.version }} to version {{ version.version }}:
+                                        <span class="font-semibold text-success">+</span> lines are only in version {{ version.version }},
+                                        <span class="font-semibold text-destructive">&minus;</span> lines only in version {{ active.version }}.
+                                    </p>
+                                    <LineDiff :before="active.body" :after="version.body" />
+                                </section>
+                            </li>
+                        </ol>
+                        <EmptyState v-else :icon="PhFileCode" title="No versions yet" data-testid="no-versions">The first save makes version 1.</EmptyState>
+
+                        <!-- Making an older version active, confirmed in place with its reason. -->
+                        <section
+                            v-if="target"
+                            class="mt-3 rounded-md border border-primary/40 bg-primary/6 px-4 py-3"
+                            aria-labelledby="activate-title"
+                            data-testid="activate-panel"
+                        >
+                            <h3 id="activate-title" class="font-semibold">Make version {{ target.version }} active again?</h3>
+                            <p class="text-[13px] text-foreground/80">
+                                {{ isIcs ? 'Messages' : 'Roll calls' }} that use {{ openTemplate?.name ?? 'this template' }} read as version {{ target.version }} from now on.
+                                <template v-if="active">Version {{ active.version }} stays in the list and can be made active again.</template>
+                            </p>
+                            <form class="mt-2 flex flex-wrap items-end gap-2" @submit.prevent="confirmActivate">
+                                <div class="grid min-w-[14rem] flex-1 gap-1">
+                                    <Label for="activate-reason" class="text-xs font-semibold">Reason</Label>
+                                    <Input
+                                        id="activate-reason"
+                                        v-model="reason"
+                                        placeholder="Why go back"
+                                        data-testid="activate-reason"
+                                        aria-describedby="activate-reason-help"
+                                        :aria-invalid="!!activateError"
+                                    />
+                                    <p id="activate-reason-help" class="sr-only">Saved in the audit log with the change.</p>
+                                </div>
+                                <Button variant="primary" type="submit" :disabled="reasonBlank || activating" data-testid="activate-confirm">
+                                    <PhCircleNotch v-if="activating" class="animate-spin" aria-hidden="true" />
+                                    {{ activating ? 'Activating' : 'Make active' }}
+                                </Button>
+                                <Button variant="ghost" type="button" :disabled="activating" data-testid="activate-cancel" @click="cancelActivate">Cancel</Button>
+                                <p v-if="activateError" class="w-full text-xs text-destructive" role="alert" data-testid="activate-error">{{ activateError }}</p>
+                            </form>
                         </section>
-                    </div>
-                </div>
-            </details>
-        </template>
-        <AlertDialog :open="target !== null" @update:open="(open) => !open && closeDialog()">
-            <AlertDialogContent class="sm:max-w-md" data-testid="activate-dialog">
-                <AlertDialogTitle class="text-base leading-snug font-semibold">Make version {{ target?.version }} the active template?</AlertDialogTitle>
-                <AlertDialogDescription class="text-[13px] text-muted-foreground">
-                    Every section using this template renders from it. Nothing about the version changes, and the version that is active now is kept.
-                </AlertDialogDescription>
+                    </TabsContent>
+                </Tabs>
+            </section>
+        </div>
 
-                <div class="space-y-1.5">
-                    <Label for="activate-reason" class="text-[13px]">Reason for the record</Label>
-                    <Textarea
-                        id="activate-reason"
-                        v-model="reason"
-                        rows="2"
-                        data-testid="activate-reason"
-                        aria-describedby="activate-reason-help"
-                        :aria-invalid="!!activateError"
-                    />
-                    <p id="activate-reason-help" class="text-xs text-muted-foreground">Saved in the audit log with the change.</p>
-                    <p v-if="activateError" class="text-xs text-destructive" role="alert" data-testid="activate-error">{{ activateError }}</p>
-                </div>
-
-                <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
-                    <AlertDialogCancel :disabled="activating" class="mt-0">Cancel</AlertDialogCancel>
-                    <Button variant="primary" :disabled="reasonBlank || activating" data-testid="activate-confirm" @click="confirmActivate">
-                        <PhCircleNotch v-if="activating" class="animate-spin" aria-hidden="true" />
-                        {{ activating ? 'Activating' : 'Make active' }}
-                    </Button>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
         <AlertDialog :open="creating" @update:open="(open) => !open && !createForm.processing && (creating = false)">
             <AlertDialogContent class="sm:max-w-md" data-testid="create-dialog">
                 <AlertDialogTitle class="text-base leading-snug font-semibold">New template</AlertDialogTitle>
