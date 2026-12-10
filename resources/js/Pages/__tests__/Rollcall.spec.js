@@ -685,7 +685,7 @@ describe('Rollcall page', () => {
             const onLoa = wrapper.find('[role="group"][aria-label="On LOA"]');
             expect(onLoa.text()).toContain('Trooper5.A');
             expect(onLoa.find('[data-testid="loa-badge"]').text()).toBe('LOA ends 20OCT26');
-            expect(onLoa.find('[data-testid="loa-details"]').text()).toContain('Source: Forum thread');
+            expect(onLoa.find('[data-slot="status-details"]').text()).toContain('Source: Forum thread');
             expect(wrapper.find('[data-trooper="5"]').findAll('button[data-value]')).toHaveLength(0);
             expect(wrapper.find('[data-testid="use-last-week"]').text()).toBe("Use last week's marks (1)");
 

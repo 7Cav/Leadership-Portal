@@ -1,13 +1,14 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { PhArrowSquareOut, PhChatText, PhClockCounterClockwise, PhLockSimple, PhSignature } from '@phosphor-icons/vue';
+import { PhArrowSquareOut, PhChatText, PhClockCounterClockwise, PhLockSimple, PhSignature, PhWarning } from '@phosphor-icons/vue';
 import AttendanceSourceIndicator from '@/components/attendance/AttendanceSourceIndicator.vue';
-import LoaBadge from '@/components/LoaBadge.vue';
 import MissingIdentityIcon from '@/components/MissingIdentityIcon.vue';
 import RankAvatar from '@/components/RankAvatar.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import AttendanceStrip from '@/components/rollcall/AttendanceStrip.vue';
 import { Badge } from '@/components/ui/badge';
 import { forumDate } from '@/lib/forumDate';
+import { loaStatus } from '@/lib/loaStatus';
 import { cn } from '@/lib/utils';
 import {
     autoExcusesPractice,
@@ -54,6 +55,8 @@ const locked = computed(() => isLocked(props.trooper));
 // The trooper's leave this week as the server sent it (covered, or needs review: then the row stays markable and
 // only the badge says someone must look). A cover learned from a refused save has no dates to show, so it only locks.
 const cover = computed(() => (props.trooper.loa && !props.trooper.loa.fromSave ? props.trooper.loa : null));
+// The LOA label's words and look (Story 4.5); null when the trooper has no leave that week.
+const loa = computed(() => (cover.value ? loaStatus(cover.value, props.loaSync) : null));
 // A leave starting next Cav week (`leaveFrom`, `Y-m-d`), so the leader planning the next practice sees it coming.
 const leaveFrom = computed(() => (props.trooper.leaveFrom ? forumDate(`${props.trooper.leaveFrom}T00:00:00Z`) : null));
 const options = computed(() => optionsFor(props.kind));
@@ -188,7 +191,18 @@ const TONE = {
                         <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                             <AttendanceStrip v-if="trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />
                             <Badge v-if="note" variant="neutral" :title="note.title" data-testid="placement-note">{{ note.label }}</Badge>
-                            <LoaBadge v-if="cover" :cover="cover" :sync="loaSync" />
+                            <StatusLabel
+                                v-if="loa"
+                                :tone="loa.tone"
+                                :dashed="loa.dashed"
+                                :icon="loa.needsAction ? PhWarning : null"
+                                :hint="loa.hint"
+                                :details="loa.details"
+                                :data-state-kind="loa.state"
+                                data-testid="loa-badge"
+                            >
+                                {{ loa.label }}
+                            </StatusLabel>
                             <Badge v-if="autoExcused" variant="warn" :title="autoExcused" data-testid="auto-excused">Excused, automatic</Badge>
                             <Badge v-if="makeupFrom" variant="neutral" data-testid="makeup-from">{{ makeupFrom }}</Badge>
                             <Badge v-if="owes" variant="neutral" title="Make-up requested on the roll call, none recorded yet" data-testid="owes-makeup">Owes a make-up</Badge>

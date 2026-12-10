@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import TrendChart from '../TrendChart.vue';
-import Sparkline from '../../home/Sparkline.vue';
+import Sparkline from '@/components/patterns/Sparkline.vue';
 
 const point = (week, reported, rc, sp = rc, current = false) => ({ week, current, reported, rc, sp });
 

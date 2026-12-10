@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import WeekCell from '@/components/roster/WeekCell.vue';
+import WeekCell from '@/components/patterns/WeekCell.vue';
 import { SP_STATES, weekCell, weekLabel } from '@/lib/roster';
 
 // A trooper's Section Practice over the last completed Cav weeks, oldest first, as small squares

@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import NoValue from '@/components/NoValue.vue';
-import Sparkline from '@/components/reports/Sparkline.vue';
+import Figure from '@/components/patterns/Figure.vue';
+import Sparkline from '@/components/patterns/Sparkline.vue';
 import { Card } from '@/components/ui/card';
 import { weekEnding, weekLabel } from '@/lib/forumDate';
 
@@ -98,16 +98,19 @@ function spoken(tile) {
         <!-- Columns by the card's own width, not the screen's: the card is narrow on a single report. The value sits over
         its sparkline so "10 of 17" never wraps. -->
         <dl class="grid grid-cols-2 @2xl:grid-cols-5">
-            <div v-for="tile in tiles" :key="tile.key" class="flex min-w-0 flex-col gap-1 border-b px-4 py-3 odd:border-r @2xl:border-r @2xl:border-b-0" :data-testid="`health-${tile.key}`">
-                <dt class="text-xs text-muted-foreground">{{ tile.label }}</dt>
-                <dd class="flex flex-col items-start gap-1.5">
-                    <span class="text-lg font-semibold whitespace-nowrap tabular-nums" :class="{ 'text-warning': tile.warn }">
-                        <NoValue v-if="tile.value === null || tile.value === undefined" />
-                        <template v-else>{{ tile.value }}<span class="text-xs font-normal text-muted-foreground">{{ tile.unit }}</span></template>
-                    </span>
-                    <Sparkline :values="tile.series" :domain="tile.domain" :color="tile.color" :label="spoken(tile)" />
-                </dd>
-            </div>
+            <Figure
+                v-for="tile in tiles"
+                :key="tile.key"
+                :label="tile.label"
+                :value="tile.value"
+                :unit="tile.unit"
+                :warn="tile.warn"
+                compact
+                class="border-b odd:border-r @2xl:border-r @2xl:border-b-0"
+                :data-testid="`health-${tile.key}`"
+            >
+                <template #trend><Sparkline :values="tile.series" :domain="tile.domain" :color="tile.color" :label="spoken(tile)" :height="24" /></template>
+            </Figure>
             <div class="col-span-2 flex flex-col gap-1 px-4 py-3 @2xl:col-span-1" data-testid="health-staff">
                 <dt class="text-xs text-muted-foreground">Staff with 1 SP</dt>
                 <dd class="text-lg font-semibold whitespace-nowrap tabular-nums">

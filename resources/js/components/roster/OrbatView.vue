@@ -39,6 +39,7 @@ import {
     ORBAT_SORTS,
     percentLabel,
     percentTone,
+    rankStatus,
     RC_STATES,
     readOrbatSort,
     shortDuration,
@@ -51,11 +52,11 @@ import {
     writeOrbatSort,
 } from '@/lib/roster';
 import { staffReportsText, staffReportsTone, staffTipRows, withStaffWeek } from '@/lib/staffWeeks';
-import CellLegend from './CellLegend.vue';
+import CellLegend from '@/components/patterns/CellLegend.vue';
 import FilterChips from './FilterChips.vue';
 import FloatingTip from './FloatingTip.vue';
-import RankBadge from './RankBadge.vue';
-import WeekCell from './WeekCell.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import WeekCell from '@/components/patterns/WeekCell.vue';
 
 // Order of battle (binding mockup roster-s2.html): the subtree as platoon headers and collapsible
 // sections, the tagged leaders (SL, ASL, an acting lead) pinned on top, each trooper with an 8-week
@@ -496,7 +497,7 @@ function clearAll() {
                             <td class="sticky left-0">
                                 <div class="flex items-center gap-2.5" :class="root.type !== 'section' && 'pl-6'">
                                     <RankInsignia :rank="row.trooper.rank" />
-                                    <RankBadge :rank="row.trooper.rank" :title="row.trooper.rankFull" />
+                                    <StatusLabel v-bind="rankStatus(row.trooper.rank, row.trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ row.trooper.rank || '?' }}</StatusLabel>
                                     <span class="nm font-medium">
                                         <template v-for="(part, i) in highlightParts(displayName(row.trooper), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
                                     </span>

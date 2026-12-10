@@ -22,11 +22,13 @@ import {
     percent,
     progress as progressOf,
     reminderText,
+    STATUS,
+    statusLabel,
     unitLabel,
     visibleRows,
 } from '@/lib/reportRollup';
 import RollupReport from './RollupReport.vue';
-import StatusPill from './StatusPill.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 
 // The report roll-up workspace (Story 5.8, binding design mockups/v2/report-p2.html): the chain of
 // the viewer's scope as an accordion treegrid with each unit's KPIs and send status, and the
@@ -378,7 +380,7 @@ function pct(ratio) {
                                     {{ row.node.kpis.atRisk }}
                                 </div>
                             </template>
-                            <div role="gridcell"><StatusPill :status="displayStatus(row.node)" /></div>
+                            <div role="gridcell"><StatusLabel v-bind="statusLabel(displayStatus(row.node))" :data-status="displayStatus(row.node)">{{ STATUS[displayStatus(row.node)].label }}</StatusLabel></div>
                         </div>
                     </div>
                 </div>

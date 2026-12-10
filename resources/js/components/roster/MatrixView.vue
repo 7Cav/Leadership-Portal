@@ -30,10 +30,10 @@ import {
 } from '@/lib/roster';
 import { staffReportsText, staffReportsTone, staffTipRows, staffWeekText, withStaffWeek } from '@/lib/staffWeeks';
 import { vStickyHead } from '@/lib/stickyHead';
-import CellLegend from './CellLegend.vue';
+import CellLegend from '@/components/patterns/CellLegend.vue';
 import FilterChips from './FilterChips.vue';
 import FloatingTip from './FloatingTip.vue';
-import WeekCell from './WeekCell.vue';
+import WeekCell from '@/components/patterns/WeekCell.vue';
 
 // Attendance matrix (binding mockup roster-s3.html): one row per trooper, one split cell per Cav
 // week (top rollcall, bottom SP), the current week outlined, name column and the RC/SP/at-risk
