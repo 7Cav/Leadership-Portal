@@ -10,7 +10,7 @@ describe('Figure', () => {
 
         expect(wrapper.get('dt').text()).toBe('Strength');
         expect(wrapper.get('[data-slot="figure-value"]').text()).toBe('10 of 17');
-        expect(wrapper.get('[data-testid="delta"]').text()).toContain('+1');
+        expect(wrapper.get('[data-testid="delta"]').text()).toContain('▲1');
     });
 
     it('shows an en dash for no value, never a zero, and colours a value that needs attention', () => {

@@ -7,11 +7,12 @@ const kpi = (key) => KPIS.find((k) => k.key === key);
 const delta = (change) => mount(Delta, { props: { change } });
 
 describe('Delta', () => {
-    it('is green for a good move and red for one that needs attention, with the arrow and the sign', () => {
+    it('is green for a good move and red for one that needs attention, with the triangle and the size', () => {
         const up = delta(kpiChange({ rcBp: 500 }, kpi('rc')));
-        expect(up.text()).toContain('+5');
+        expect(up.get('[aria-hidden="true"]').text()).toBe('▲5pt');
         expect(up.classes()).toContain('text-success');
-        expect(up.find('svg').exists()).toBe(true);
+        expect(delta(kpiChange({ strength: -2 }, kpi('strength'))).get('[aria-hidden="true"]').text()).toBe('▼2');
+        expect(delta(kpiChange({ strength: 0 }, kpi('strength'))).get('[aria-hidden="true"]').text()).toBe('=');
 
         expect(delta(kpiChange({ atRisk: 2 }, kpi('atRisk'))).classes()).toContain('text-destructive');
     });
@@ -25,7 +26,7 @@ describe('Delta', () => {
     });
 
     it('says what it compares with for a screen reader, and shows nothing without a change', () => {
-        expect(delta(kpiChange({ spBp: -300 }, kpi('sp'))).get('.sr-only').text()).toBe('points compared with the last sent report');
+        expect(delta(kpiChange({ spBp: -300 }, kpi('sp'))).get('.sr-only').text()).toBe('down 3 points compared with the last sent report');
         expect(delta(null).find('[data-testid="delta"]').exists()).toBe(false);
     });
 });
