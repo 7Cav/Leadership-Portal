@@ -107,12 +107,21 @@ const keys = computed(() => ({
                 />
             </ul>
 
-            <details v-if="settled.length" class="col-span-full mt-5 grid-cols-subgrid open:grid" :open="foldOpen" data-testid="settled" @toggle="(event) => (foldOpen = event.target.open)">
-                <summary class="col-span-full flex cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
-                    <PhCaretRight class="size-4 text-muted-foreground transition-transform [details[open]_&]:rotate-90" aria-hidden="true" />Both chosen
+            <!-- A button rather than <details>: the rows line up with the open list through the grid's subgrid, which a
+                 <details> breaks (its contents sit in their own box, so each row shrinks to its widest choice). -->
+            <template v-if="settled.length">
+                <button
+                    type="button"
+                    class="col-span-full mt-5 flex cursor-pointer items-center gap-2 justify-self-start rounded-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :aria-expanded="foldOpen"
+                    aria-controls="settled-list"
+                    data-testid="settled"
+                    @click="foldOpen = !foldOpen"
+                >
+                    <PhCaretRight :class="['size-4 text-muted-foreground transition-transform', foldOpen && 'rotate-90']" aria-hidden="true" />Both chosen
                     <span class="font-normal text-muted-foreground tabular-nums" data-testid="settled-count">{{ settled.length }}</span>
-                </summary>
-                <ul class="col-span-full mt-2 grid grid-cols-subgrid divide-y divide-border overflow-hidden rounded-md border border-border" aria-label="Both chosen">
+                </button>
+                <ul v-show="foldOpen" id="settled-list" class="col-span-full mt-2 grid grid-cols-subgrid divide-y divide-border overflow-hidden rounded-md border border-border" aria-label="Both chosen">
                     <SignMarkRow
                         v-for="trooper in settled"
                         :key="trooper.id"
@@ -126,7 +135,7 @@ const keys = computed(() => ({
                         @set="(kind, value) => emit('set', trooper, kind, value)"
                     />
                 </ul>
-            </details>
+            </template>
         </div>
 
         <slot name="after" />

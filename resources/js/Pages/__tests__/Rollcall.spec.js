@@ -2528,6 +2528,12 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         });
 
         expect(wrapper.get('[data-testid="settled-count"]').text()).toBe('2');
+        // A button, not <details>, so the folded rows keep the open list's columns.
+        const fold = wrapper.get('[data-testid="settled"]');
+        expect(fold.element.tagName).toBe('BUTTON');
+        expect(fold.attributes('aria-expanded')).toBe('false');
+        await fold.trigger('click');
+        expect(fold.attributes('aria-expanded')).toBe('true');
         expect(wrapper.findAll('[data-testid="open-list"] [data-trooper]').map((li) => li.attributes('data-trooper'))).toEqual(['2']);
         const locked = wrapper.get('[data-trooper="4"] [data-slot="choice-locked"]');
         expect(locked.text()).toContain('signing and SP set from the leave');
