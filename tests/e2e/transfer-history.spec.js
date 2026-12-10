@@ -6,9 +6,11 @@ import { expect, test } from '@playwright/test';
 
 test('a section leader sees a transferred trooper\'s weeks at the old section and the move, on the Sheet and the milpac', async ({ page }) => {
     await page.goto('/__e2e/login/Okafor.B?to=/roster');
-    await expect(page.getByRole('heading', { name: 'Roster 1/1/E/1-7' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /1st Section/ })).toBeVisible();
+    await expect(page.getByTestId('scope-line')).toContainText('active troopers');
 
-    await page.locator('tr[data-member]').filter({ hasText: 'Brandt.L' }).click();
+    await page.locator('tr[data-member]').filter({ hasText: 'Brandt.L' }).getByRole('button', { name: /^Actions for/ }).click();
+    await page.getByRole('menuitem', { name: 'Quick look' }).click();
     const sheet = page.getByTestId('trooper-sheet');
     await expect(sheet.getByTestId('transfers')).toContainText(/Moved from 2\/1\/E\/1-7 to 1\/1\/E\/1-7, \d{2}[A-Z]{3}\d{2}/);
     await expect(sheet.getByTestId('sheet-week-section')).toHaveCount(2);

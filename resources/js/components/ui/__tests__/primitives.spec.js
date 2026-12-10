@@ -212,6 +212,21 @@ describe('Tabs', () => {
         expect(boxed.find('[data-slot="tabs-list"]').attributes('data-variant')).toBe('boxed');
         expect(underline.find('[data-slot="tabs-list"]').attributes('data-variant')).toBe('underline');
     });
+
+    // The marker sat a pixel past the row, so the row scrolled up and down by that pixel and showed a scrollbar nub
+    // (Story 10.7 story match): the row scrolls only sideways, and the marker sits inside it.
+    it('keeps the underline row from scrolling up and down', () => {
+        const underline = mount({
+            components: { Tabs, TabsList, TabsTrigger },
+            template: '<Tabs default-value="edit"><TabsList><TabsTrigger value="edit">Edit</TabsTrigger></TabsList></Tabs>',
+        });
+
+        const list = underline.get('[data-slot="tabs-list"]');
+        expect(list.classes()).toEqual(expect.arrayContaining(['overflow-x-auto', 'overflow-y-hidden']));
+        expect(list.classes()).not.toContain('border-b');
+        expect(underline.get('[data-slot="tabs-trigger"]').classes()).toContain('after:bottom-0');
+        expect(underline.get('[data-slot="tabs-trigger"]').classes()).not.toContain('after:-bottom-px');
+    });
 });
 
 // Every Button and Badge in the portal is on a name the primitives still have: a removed name renders with no look at

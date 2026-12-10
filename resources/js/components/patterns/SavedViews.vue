@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, watch } from 'vue';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 // Saved views over a list (Story 10.4): underline tabs, each with a count pill. A count can carry a tone (`warn` for
 // Unplaced, `bad`). The active view is kept in the URL query (`?view=unplaced`), so a reload or a shared link opens the
@@ -11,6 +12,9 @@ const props = defineProps({
     // The query parameter that holds the view.
     param: { type: String, default: 'view' },
     label: { type: String, default: 'Saved views' },
+    // `segment` draws the views as a segmented control, for a page whose header already has a row of tabs, so two
+    // rows of underline tabs never stack (Story 10.7).
+    variant: { type: String, default: 'tabs' },
 });
 const model = defineModel({ type: String, default: null });
 
@@ -33,7 +37,26 @@ watch(model, (key) => {
 </script>
 
 <template>
-    <Tabs v-model="model" data-slot="saved-views">
+    <ToggleGroup
+        v-if="variant === 'segment'"
+        :model-value="model"
+        type="single"
+        variant="segment"
+        :aria-label="label"
+        data-slot="saved-views"
+        @update:model-value="(key) => key && (model = key)"
+    >
+        <ToggleGroupItem v-for="view in views" :key="view.key" :value="view.key" :data-testid="`view-${view.key}`">
+            {{ view.label }}
+            <span
+                v-if="view.count !== undefined && view.count !== null"
+                class="tabular-nums"
+                :class="view.tone === 'warn' && view.count ? 'text-warning' : view.tone === 'bad' && view.count ? 'text-destructive' : 'text-muted-foreground'"
+                >{{ view.count }}</span
+            >
+        </ToggleGroupItem>
+    </ToggleGroup>
+    <Tabs v-else v-model="model" data-slot="saved-views">
         <TabsList :aria-label="label">
             <TabsTrigger
                 v-for="view in views"

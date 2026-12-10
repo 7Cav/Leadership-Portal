@@ -6,7 +6,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBookmarks } from '@/composables/useBookmarks';
 
 // The top bar's bookmark button, beside the breadcrumb: only on a page that can be bookmarked, filled when it already
-// is. Pressed again, it removes the bookmark. With every slot in use it adds nothing and says why.
+// is. Pressed again, it removes the bookmark. With every slot in use it adds nothing and says why. `quiet` (the shell's
+// trail line, Story 10.7 story match) keeps it out of sight until the pointer is on that line (`group/trail`) or it has
+// keyboard focus; a touch screen, with no hover, always shows it.
+defineProps({ quiet: { type: Boolean, default: false } });
 const { current, full, limit, add, remove } = useBookmarks();
 
 const bookmarked = computed(() => current.value?.bookmarkId != null);
@@ -32,6 +35,7 @@ function toggle() {
                 variant="ghost"
                 size="icon-sm"
                 class="shrink-0 text-muted-foreground"
+                :class="quiet && 'size-6 opacity-0 transition-opacity group-hover/trail:opacity-100 focus-visible:opacity-100 data-[state=delayed-open]:opacity-100 [@media(hover:none)]:opacity-100'"
                 data-testid="bookmark-toggle"
                 :aria-label="hint"
                 :aria-pressed="bookmarked"

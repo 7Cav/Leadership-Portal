@@ -28,4 +28,15 @@ describe('PageHeader', () => {
         expect(full.text()).toContain('Notice');
         expect(full.text()).toContain('Tabs');
     });
+
+    it('puts the actions on the title row, top right, with no rule under the header (Story 10.7 story match)', () => {
+        const wrapper = mount(PageHeader, { props: { title: '1st Platoon' }, slots: { meta: 'Synced', actions: '<button>Export</button>' } });
+
+        const row = wrapper.get('[data-slot="page-title-row"]');
+        expect(row.classes()).toContain('items-start');
+        expect(row.classes()).toContain('justify-between');
+        expect(row.find('h1').exists()).toBe(true);
+        expect(row.find('[data-slot="page-actions"]').exists()).toBe(true);
+        expect(wrapper.get('header').classes()).not.toContain('border-b');
+    });
 });

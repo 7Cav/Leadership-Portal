@@ -33,6 +33,7 @@ use App\Milpac\PlacementHistory;
 use App\Milpac\RosterProvenance;
 use App\Milpac\StaffPracticeHistory;
 use App\Milpac\StaffReportWeeks;
+use App\Models\PlacementSource;
 use App\Models\SyncRun;
 use App\Models\Trooper;
 use App\Models\Unit;
@@ -121,6 +122,9 @@ class RosterController extends Controller
      */
     private ?Collection $guidonsByUnit = null;
 
+    /** Most unplaced troopers sent per visit, as on Org structure: a fresh install can put the whole roster there. */
+    private const UNPLACED_LIMIT = 100;
+
     public function index(Request $request, ?int $unit = null): Response
     {
         $this->guidonsByUnit = null;
@@ -190,6 +194,9 @@ class RosterController extends Controller
             // What the latest LOA sync could not read, for an Admin (follows view-as, like `can.sync`). There is no
             // leave sync button yet, so this sits beside the leave note on the page that holds the roster sync.
             'loaSyncProblems' => $this->scope->actsAsAdmin($user) ? $this->loaSyncProblemsIn($scope) : null,
+            // The Unplaced view (Story 10.7): troopers the sync could not place, and every unit one can go in. Admin only,
+            // like the list on Org structure (2.6): a leader gets null and no view, never merely a hidden one (AD-8).
+            'unplaced' => $this->scope->actsAsAdmin($user) ? fn () => $this->unplacedProps($tree) : null,
             'can' => [
                 // Follows view-as: a preview of a non-Admin never offers an Admin action (1.13).
                 'sync' => $this->scope->actsAsAdmin($user),
@@ -217,6 +224,47 @@ class RosterController extends Controller
      *
      * @return array<string, mixed>|null
      */
+    /**
+     * A unit's name as the placement options shorten it: "1st Battalion" is "1st Bn", "Alpha Company" is "A Co",
+     * "1st Squadron" is "1st Sqn", "Bravo Troop" is "B Trp", "Headquarters Company" is "HQ Company". Any other name stays as it is.
+     */
+    private static function shortUnitName(string $name): string
+    {
+        $short = preg_replace(
+            ['/^Headquarters (Company|Troop)$/i', '/^(\S+) Battalion$/i', '/^(\S+) Squadron$/i', '/^(\pL)\pL* Company$/iu', '/^(\pL)\pL* Troop$/iu'],
+            ['HQ $1', '$1 Bn', '$1 Sqn', '$1 Co', '$1 Trp'],
+            $name,
+        );
+
+        return is_string($short) ? $short : $name;
+    }
+
+    /**
+     * The Unplaced view: the first {@see self::UNPLACED_LIMIT} unplaced troopers, their true count, and every active unit
+     * as a placement option in chain-of-command order. Since 2026-10-24 any unit takes a trooper, not only a section.
+     * Each option names the units above it (the regiment left out), since "1st Squad" repeats across platoons, in short
+     * form ("1st Bn, A Co, 1st Platoon") so the option fits the placement flyout.
+     *
+     * @param  Collection<int, Unit>  $tree
+     * @return array{rows: list<array<string, mixed>>, total: int, units: list<array{id: int, label: string}>}
+     */
+    private function unplacedProps(Collection $tree): array
+    {
+        $names = $tree->mapWithKeys(fn (Unit $u) => [$u->id => $u->name]);
+
+        return [
+            'rows' => $this->troopers->unplaced(self::UNPLACED_LIMIT)->values()->all(),
+            'total' => $this->troopers->unplacedCount(),
+            'units' => $tree->sortBy('path', SORT_NATURAL)->map(function (Unit $u) use ($names) {
+                $above = collect(explode('/', $u->path))->filter()->slice(1, -1)
+                    ->map(fn (string $id) => $names->get((int) $id))->filter()->map(self::shortUnitName(...))->values();
+                $own = $u->callsign ? "{$u->callsign} · {$u->name}" : $u->name;
+
+                return ['id' => $u->id, 'label' => $above->isEmpty() ? $own : "{$own} ({$above->join(', ')})"];
+            })->values()->all(),
+        ];
+    }
+
     private function strengthProps(Request $request, ?Unit $selected): ?array
     {
         if ($selected === null || $request->query('view') !== 'strength') {
@@ -477,12 +525,15 @@ class RosterController extends Controller
             'rank' => $t->rank_short ?? $t->rank,
             'rankFull' => $t->rank,
             'billet' => $t->billet,
+            'mos' => $t->mos,
             'status' => $t->status->value,
             'departed' => ! $t->status->isServing(),
             // When the sync saw them leave (#623), `Y-m-d`: their weeks from then on read "Left the Cav". Null while
             // serving, or for someone who left before the date was recorded.
             'departedAt' => $t->status->isServing() ? null : $t->departed_at?->toDateString(),
             'sectionId' => $t->primary_section_id,
+            // True when an Admin placed them by hand (2.7) because the sync could not; the status cell says so.
+            'placedByHand' => $t->placement_source === PlacementSource::Manual,
             // ELOA's "was" (2026-10-24): the line unit they left, when the sync saw them move.
             'was' => $t->relationLoaded('lastLineUnit') && $t->lastLineUnit !== null ? ($t->lastLineUnit->callsign ?? $t->lastLineUnit->name) : null,
             // The short name of the command billet they hold in their unit (`CO`, `PSG`, `SL`...), `Acting PL` and the

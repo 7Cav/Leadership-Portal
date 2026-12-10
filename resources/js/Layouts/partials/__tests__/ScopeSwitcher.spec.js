@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import AppLayout from '../../AppLayout.vue';
 
-// The sidebar's unit switcher and the breadcrumb's first crumb (#426): both start at the top of the viewer's scope as
+// The sidebar's unit switcher (#426; the breadcrumb no longer repeats the scope since the Story 10.7 story match) starts at the top of the viewer's scope as
 // the server shares it, and the menu lists the units it reads from /scope/units, each opening a page for that unit.
 const mockPage = reactive({ url: '/home', props: {} });
 const mockRouter = vi.hoisted(() => ({ post: vi.fn(), delete: vi.fn(), visit: vi.fn() }));
@@ -52,27 +52,28 @@ describe('the unit switcher', () => {
         mockRouter.visit.mockClear();
     });
 
-    it('names the top of the viewer\'s scope, not the regiment, on the switcher and the breadcrumb', () => {
+    it('names the top of the viewer\'s scope, not the regiment, on the switcher, and leaves it out of the breadcrumb', () => {
         wrapper = mountLayout();
 
         const switcher = wrapper.find('[data-testid="scope-switcher"]');
         expect(switcher.attributes('aria-label')).toBe('Scope: 1st Section');
         expect(switcher.text()).toContain('1/1/A/1-7');
         expect(switcher.text()).not.toContain('7th Cavalry Regiment');
-        expect(wrapper.find('[data-testid="breadcrumb-scope"]').text()).toBe('1/1/A/1-7');
+        expect(wrapper.find('[data-testid="scope-switcher-label"]').text()).toBe('1/1/A/1-7');
+        expect(wrapper.find('[data-testid="breadcrumb-scope"]').exists()).toBe(false);
     });
 
     it('names the first of several tops with how many more', () => {
         wrapper = mountLayout({ scopeTop: [SECTION_LEADER_TOP[0], { id: 9, designation: 'E/2-7', name: 'Echo Company' }] });
 
         expect(wrapper.find('[data-testid="scope-switcher"]').attributes('aria-label')).toBe('Scope: 2 units');
-        expect(wrapper.find('[data-testid="breadcrumb-scope"]').text()).toBe('1/1/A/1-7 +1');
+        expect(wrapper.find('[data-testid="scope-switcher-label"]').text()).toBe('1/1/A/1-7 +1');
     });
 
     it('names the regiment for an Admin, whose top it is', () => {
         wrapper = mountLayout({ scopeTop: [{ id: 1, designation: '7CAV', name: '7th Cavalry Regiment' }] });
 
-        expect(wrapper.find('[data-testid="breadcrumb-scope"]').text()).toBe('7CAV');
+        expect(wrapper.find('[data-testid="scope-switcher-label"]').text()).toBe('7Cav');
         expect(wrapper.find('[data-testid="scope-switcher"]').attributes('aria-label')).toBe('Scope: 7th Cavalry Regiment');
     });
 
@@ -137,7 +138,7 @@ describe('the unit switcher', () => {
         await openSwitcher(wrapper);
 
         expect(menu().textContent).toContain('No units in your scope.');
-        expect(wrapper.find('[data-testid="breadcrumb-scope"]').text()).toBe('7CAV');
+        expect(wrapper.find('[data-testid="scope-switcher-label"]').text()).toBe('7Cav');
     });
 
     it('says so when the list cannot be read', async () => {

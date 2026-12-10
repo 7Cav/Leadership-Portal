@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { PhList, PhMagnifyingGlass, PhQuestion } from '@phosphor-icons/vue';
+import { pageTrail } from '@/composables/usePageTrail';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
@@ -17,7 +18,6 @@ import { useViewAs } from '@/composables/useViewAs';
 import { zuluTime } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
 import { postJson } from '@/lib/postJson';
-import { scopeLabel } from '@/lib/scopeSwitch';
 import { isActive, locate } from './navigation';
 import 'vue-sonner/style.css';
 import AppSidebar from './partials/AppSidebar.vue';
@@ -46,22 +46,23 @@ const actingAs = computed(() => page.props.actingAs != null);
 // The hands-on tutorial (App\Tutorial): a blue frame round the whole portal, its notice and the coach card.
 const inTutorial = computed(() => page.props.tutorialMode != null);
 
-// The trail starts at the top of the viewer's scope as this request sees it (#426): 1/1/A/1-7 for a section leader,
-// 7CAV for an Admin. Then Home or Administration (the nav group's `crumb`), then the page, linked while it is not the
-// last step. Story 10.5 moved it from the header into the page body, above the page.
-const scopeCrumb = computed(() => scopeLabel(page.props.scopeTop));
-
+// The page's place (Story 10.5 moved it from the header into the page body): the nav item, linked while it is not the
+// last step, and whatever the page adds after it, as the Epic 1 shell draws it ("Roster › Alpha Company › 1st Platoon").
+// An Administration page starts at Administration (the nav group's `crumb`). No scope and no Home step (Story 10.7
+// story match): the scope already heads the sidebar, in its unit switcher, and Home is one click away there too. Home
+// itself has no trail: its title says where you are.
 const trail = computed(() => {
     const found = locate(page.url);
-    if (!found) return [];
+    if (!found || found.group.id === 'home') return [];
 
     const steps = [];
-    if (found.group.crumb === 'Home') steps.push({ label: 'Home', href: '/home' });
-    else if (found.group.crumb) steps.push({ label: found.group.crumb, href: null });
+    if (found.group.crumb) steps.push({ label: found.group.crumb, href: null });
     steps.push({ label: found.item.label, href: found.item.href });
 
     // A page nested under a nav item names its own last crumb (the trooper's name) in a `crumb` prop.
     if (found.nested && page.props.crumb) steps.push({ label: page.props.crumb, href: null });
+    // A page that adds its own steps (the roster's unit trail) puts them after its nav item (Story 10.7).
+    steps.push(...pageTrail.value);
 
     return steps;
 });
@@ -212,14 +213,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
             <AppSidebar />
 
             <SidebarInset class="min-w-0">
-                <div class="w-full max-w-[1440px] px-4 pt-5 sm:px-6" :class="onDocs ? '' : 'mx-auto'">
-                    <!-- The page's place: the scope, Home or Administration, then the page; and its bookmark button. -->
-                    <div v-if="trail.length" class="flex min-h-6 items-center gap-2">
+                <!-- Full width from the sidebar to the right edge, as the Epic 1 shell draws every page (Story 10.7 story
+                     match): no centred column. A page that reads better narrow (a guide) sets its own width. -->
+                <div class="w-full px-4 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+                    <!-- The page's place, and its bookmark button: quiet, shown while the pointer is on this line or the
+                         button has focus (always on a touch screen), so the line reads as the shell's short trail. -->
+                    <div v-if="trail.length" class="group/trail flex min-h-6 items-center gap-1" data-testid="page-trail">
                         <Breadcrumb class="min-w-0">
                             <BreadcrumbList class="flex-nowrap gap-1.5 text-[12px] whitespace-nowrap sm:gap-1.5">
-                                <BreadcrumbItem class="hidden sm:inline-flex" data-testid="breadcrumb-scope">{{ scopeCrumb }}</BreadcrumbItem>
                                 <template v-for="(crumb, index) in trail" :key="crumb.label">
-                                    <BreadcrumbSeparator class="hidden sm:block" />
+                                    <BreadcrumbSeparator v-if="index > 0" class="hidden sm:block" />
                                     <!-- On a phone only the current page shows; its trail and separators collapse. -->
                                     <BreadcrumbItem :class="index < trail.length - 1 ? 'hidden sm:inline-flex' : 'min-w-0'">
                                         <BreadcrumbPage v-if="index === trail.length - 1" class="truncate" data-testid="breadcrumb-current">{{ crumb.label }}</BreadcrumbPage>
@@ -229,8 +232,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                                 </template>
                             </BreadcrumbList>
                         </Breadcrumb>
-                        <!-- Bookmark the page on screen, beside its place; only where it can be bookmarked. -->
-                        <BookmarkToggle />
+                        <BookmarkToggle quiet />
                     </div>
 
                     <!-- The shell's messages go through the page's one notice (Story 10.3): the tutorial, the reports due
@@ -260,15 +262,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                     </NoticeStack>
                 </div>
 
-                <!-- The docs sit against the sidebar rather than centred: their own contents column is a second sidebar,
-                     and centring the page left a wide gap between the two on large screens. -->
-                <main
-                    id="main"
-                    ref="mainEl"
-                    class="w-full max-w-[1440px] flex-1 px-4 pt-4 pb-5 outline-none sm:px-6"
-                    :class="onDocs ? '' : 'mx-auto'"
-                    :data-docs-width="onDocs ? 'left' : null"
-                >
+                <main id="main" ref="mainEl" class="w-full flex-1 px-4 pt-2 pb-6 outline-none sm:px-6 lg:px-8">
                     <slot />
                 </main>
             </SidebarInset>

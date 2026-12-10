@@ -1,3 +1,4 @@
+import { pageTrail } from '@/composables/usePageTrail';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, nextTick } from 'vue';
@@ -203,15 +204,42 @@ describe('AppLayout', () => {
             expect(wrapper.find('nav[aria-label="Breadcrumb"]').text()).toContain('Administration');
             // In the page body now (Story 10.5), not the header.
             expect(wrapper.find('header nav[aria-label="Breadcrumb"]').exists()).toBe(false);
+            // An Administration page is about the portal, not a unit: no scope step before Administration.
+            expect(wrapper.find('[data-testid="breadcrumb-scope"]').exists()).toBe(false);
+            expect(wrapper.find('nav[aria-label="Breadcrumb"]').text().trim()).toMatch(/^Administration/);
         });
 
-        it('starts the trail with the scope, then Home linked, then the page, for a day-to-day screen', () => {
-            wrapper = mountLayout({ url: '/roster' });
+        it('starts a day-to-day trail at its nav item, with no scope and no Home step (Story 10.7 story match)', () => {
+            wrapper = mountLayout({ url: '/roster', extra: { scopeTop: [{ id: 4, designation: '1/A/1-7', name: '1st Platoon' }] } });
 
             const crumbs = wrapper.get('nav[aria-label="Breadcrumb"]');
-            expect(crumbs.text()).toMatch(/Home.*Roster/);
-            expect(crumbs.find('a[href="/home"]').exists()).toBe(true);
+            expect(crumbs.text().trim()).toBe('Roster');
+            expect(crumbs.find('a[href="/home"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="breadcrumb-scope"]').exists()).toBe(false);
             expect(wrapper.get('[data-testid="breadcrumb-current"]').text()).toBe('Roster');
+            // The scope stays in the sidebar's unit switcher.
+            expect(wrapper.find('[data-testid="scope-switcher"]').exists()).toBe(true);
+        });
+
+        it('draws no trail on Home, whose title says where you are', () => {
+            wrapper = mountLayout({ url: '/home' });
+
+            expect(wrapper.find('nav[aria-label="Breadcrumb"]').exists()).toBe(false);
+        });
+
+        it("adds a page's own steps after its nav item, linking Roster: Roster / Alpha Company / 1st Platoon (Story 10.7)", async () => {
+            pageTrail.value = [
+                { label: 'Alpha Company', href: '/roster/3' },
+                { label: '1st Platoon', href: null },
+            ];
+            wrapper = mountLayout({ url: '/roster/4' });
+
+            const crumbs = wrapper.get('nav[aria-label="Breadcrumb"]');
+            expect(crumbs.text()).toMatch(/Roster.*Alpha Company.*1st Platoon/);
+            expect(crumbs.find('a[href="/roster"]').exists()).toBe(true);
+            expect(crumbs.find('a[href="/roster/3"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="breadcrumb-current"]').text()).toBe('1st Platoon');
+            pageTrail.value = [];
         });
 
         it('reads a trooper page as a child of Roster: Roster / name, with Roster active in the sidebar', () => {
@@ -252,13 +280,15 @@ describe('AppLayout', () => {
             expect(wrapper.find('nav[aria-label="Breadcrumb"]').text()).not.toContain('Help');
         });
 
-        it('sets the docs against the sidebar and centres every other page', () => {
-            wrapper = mountLayout({ url: '/docs/basics/sign-in', features: { docs: true } });
-            expect(wrapper.find('main#main').classes()).not.toContain('mx-auto');
-            wrapper.unmount();
-
-            wrapper = mountLayout({ url: '/home', features: { docs: true } });
-            expect(wrapper.find('main#main').classes()).toContain('mx-auto');
+        it('runs every page full width from the sidebar, docs included, with no centred column (Story 10.7 story match)', () => {
+            for (const url of ['/docs/basics/sign-in', '/home', '/roster/4']) {
+                wrapper = mountLayout({ url, features: { docs: true } });
+                const classes = wrapper.find('main#main').classes();
+                expect(classes).not.toContain('mx-auto');
+                expect(classes.some((name) => name.startsWith('max-w-'))).toBe(false);
+                wrapper.unmount();
+            }
+            wrapper = null;
         });
     });
 

@@ -3,6 +3,7 @@
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
 use App\Models\Loa;
+use App\Models\PlacementSource;
 use App\Models\PortalRoleGrant;
 use App\Models\RollcallSignature;
 use App\Models\SectionPracticeSlot;
@@ -585,4 +586,34 @@ it('sends a mark recorded before the practice ends as pending, and drops it once
     expect($week()['status'])->toBe('present')
         ->and($week())->not->toHaveKey('pending')
         ->and($week())->not->toHaveKey('pendingUntil');
+});
+
+it('sends an Admin the Unplaced view, with every active unit as a placement named by the units above it, and nobody else (10.7)', function () {
+    $admin = User::factory()->admin()->create();
+    // The leader's serving() user already brings a trooper with no section, so the count is taken before Hollis.D.
+    $before = app(TrooperRepository::class)->unplacedCount();
+    $unplaced = Trooper::factory()->create(['primary_section_id' => null, 'username' => 'Hollis.D', 'billet' => 'Rifleman']);
+
+    $this->actingAs($admin)->get('/roster')->assertInertia(fn ($page) => $page
+        ->where('unplaced.total', $before + 1)
+        ->where('unplaced.rows', fn ($rows) => collect($rows)->firstWhere('id', $unplaced->id)['billet'] === 'Rifleman')
+        ->where('unplaced.units', fn ($units) => collect($units)->firstWhere('id', $this->section2->id)['label'] === '2/1/A/1-7 · 2nd Section (1st Bn, A Co, 1st Platoon)'));
+
+    $this->actingAs($this->leader)->get('/roster')->assertInertia(fn ($page) => $page->where('unplaced', null));
+});
+
+it("sends each trooper's MOS with their row (10.7)", function () {
+    rosterTrooper($this->section1, ['username' => 'Mos.T', 'mos' => '11B']);
+
+    $this->actingAs(User::factory()->admin()->create())->get("/roster/{$this->section1->id}")
+        ->assertInertia(fn ($page) => $page->where('troopers', fn ($rows) => collect($rows)->firstWhere('name', 'Mos.T')['mos'] === '11B'));
+});
+
+it('says which troopers an Admin placed by hand, for the status cell (10.7)', function () {
+    rosterTrooper($this->section1, ['username' => 'Hand.P'])->forceFill(['placement_source' => PlacementSource::Manual])->save();
+    rosterTrooper($this->section1, ['username' => 'Sync.P']);
+
+    $this->actingAs(User::factory()->admin()->create())->get("/roster/{$this->section1->id}")
+        ->assertInertia(fn ($page) => $page->where('troopers', fn ($rows) => collect($rows)->firstWhere('name', 'Hand.P')['placedByHand'] === true
+            && collect($rows)->firstWhere('name', 'Sync.P')['placedByHand'] === false));
 });

@@ -43,8 +43,8 @@ describe('scopeLabel', () => {
     it('names the top unit, the first with how many more, or the regiment with none', () => {
         expect(scopeLabel([{ designation: '1-7' }])).toBe('1-7');
         expect(scopeLabel([{ designation: '1-7' }, { designation: 'E/2-7' }, { designation: 'S1' }])).toBe('1-7 +2');
-        expect(scopeLabel([])).toBe('7CAV');
-        expect(scopeLabel(undefined)).toBe('7CAV');
+        expect(scopeLabel([])).toBe('7Cav');
+        expect(scopeLabel(undefined)).toBe('7Cav');
     });
 });
 

@@ -72,7 +72,7 @@ describe('navigation', () => {
 
         const found = locate('/docs/weekly-rollcall/run-rollcall');
         expect(found.item.label).toBe('Docs');
-        expect(found.group.crumb).toBe('Home');
+        expect(found.group.crumb).toBeNull();
         expect(found.nested).toBe(true);
     });
 
@@ -144,8 +144,9 @@ describe('resolveLayout', () => {
         expect(visibleGroups(true).map((group) => group.id)).toEqual(['home', 'operations', 'administration', 'help']);
     });
 
-    it('gives each page the breadcrumb step after the scope: Home, or Administration for the settings', () => {
-        expect(locate('/roster').group.crumb).toBe('Home');
+    it('gives the settings an Administration step before the page, and the day-to-day screens none', () => {
+        expect(locate('/roster').group.crumb).toBeNull();
+        expect(locate('/docs').group.crumb).toBeNull();
         expect(locate('/settings/audit-log').group.crumb).toBe('Administration');
         expect(locate('/home').group.crumb).toBeNull();
     });

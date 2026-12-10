@@ -33,7 +33,7 @@ const COUNT_TONES = {
     :class="cn(
       `inline-flex items-center gap-1.5 text-body font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4`,
       variant === 'underline'
-        ? 'relative h-10 after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-transparent data-[state=active]:after:bg-primary'
+        ? 'relative h-10 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent data-[state=active]:after:bg-primary'
         : 'h-7 rounded-sm px-2.5 text-caption data-[state=active]:bg-card data-[state=active]:shadow-[0_0_0_1px_var(--border)]',
       props.class,
     )"
