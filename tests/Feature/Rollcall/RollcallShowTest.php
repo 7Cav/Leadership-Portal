@@ -368,12 +368,37 @@ it('gives anyone else a picker of the sections in their scope, grouped by platoo
             ->component('Rollcall')
             ->where('section', null)
             ->where('sections', [
-                ['id' => $this->section->id, 'designation' => '2/1/A/1-7', 'name' => '2nd Section', 'platoon' => '1/A/1-7', 'label' => null, 'progress' => EMPTY_PROGRESS],
-                ['id' => $this->sibling->id, 'designation' => '3/1/A/1-7', 'name' => '3rd Section', 'platoon' => '1/A/1-7', 'label' => null, 'progress' => EMPTY_PROGRESS],
+                ['id' => $this->section->id, 'designation' => '2/1/A/1-7', 'name' => '2nd Section', 'platoon' => '1/A/1-7', 'label' => null, 'progress' => EMPTY_PROGRESS, ...EMPTY_LIST_ROW],
+                ['id' => $this->sibling->id, 'designation' => '3/1/A/1-7', 'name' => '3rd Section', 'platoon' => '1/A/1-7', 'label' => null, 'progress' => EMPTY_PROGRESS, ...EMPTY_LIST_ROW],
             ]));
 });
 
 const EMPTY_PROGRESS = ['strength' => 0, 'onLoa' => 0, 'unsigned' => 0, 'unmarked' => 0, 'started' => false, 'posted' => false];
+
+// A section with nobody to sign or mark, no slot and nothing posted yet, on the week list (Story 10.12).
+const EMPTY_LIST_ROW = ['practiceAt' => null, 'signed' => null, 'marked' => null, 'stage' => 'created'];
+
+it('gives the week list each section\'s tallies and stage, and a rail of weeks with what still needs doing (Story 10.12)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    rollcallTrooper($this->section);
+    rollcallTrooper($this->sibling);
+    $practice = SectionPractice::factory()->create(['section_id' => $this->section->id, 'week_start' => $this->week]);
+    $practice->forceFill(['rollcall_posted_at' => '2026-10-04 20:00:00'])->save();
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->sibling->id, 'week_start' => $this->week->subWeek()]);
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
+        ->assertInertia(fn ($page) => $page
+            ->where('sections.0.signed', [0, 1])
+            ->where('sections.0.marked', [0, 1])
+            ->where('sections.0.stage', 'open')
+            ->where('sections.1.stage', 'created')
+            ->where('weekRail.0', ['date' => '2026-10-03', 'needs' => 2, 'current' => true])
+            ->where('weekRail.1', ['date' => '2026-09-26', 'needs' => 1, 'current' => false]));
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1&week=2026-09-26')
+        ->assertInertia(fn ($page) => $page->where('sections.0.stage', 'late')->where('sections.1.stage', 'closed'));
+});
 
 it('tells the picker where each section stands for the week shown', function () {
     $platoonLeader = User::factory()->serving()->create();

@@ -73,6 +73,7 @@ use App\Repositories\GameRepository;
 use App\Repositories\PracticeCapturePlayerRepository;
 use App\Repositories\PracticeTiming;
 use App\Repositories\ReportEditWindow;
+use App\Repositories\RollcallFlow;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperGameIdentityRepository;
 use App\Repositories\TrooperRepository;
@@ -91,6 +92,7 @@ use App\Rollcall\SectionFireteams;
 use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateResolver;
 use App\Rollcall\WeekEvents;
+use App\Support\Time\PracticeWindow;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -223,10 +225,13 @@ class RollcallController extends Controller
                 return redirect()->route('rollcall.show', ['unit' => $landing->id, ...$weekQuery]);
             }
 
+            $options = $this->pickerOptions($sections, $weekStart);
+
             return Inertia::render('Rollcall', [
                 'section' => null,
-                'sections' => $this->pickerOptions($sections, $weekStart),
+                'sections' => $options,
                 'week' => $this->weekProps($weekStart, $currentWeek),
+                'weekRail' => $this->weekRail($sections, $currentWeek, $weekStart, $options),
             ]);
         }
 
@@ -902,7 +907,9 @@ class RollcallController extends Controller
     }
 
     /**
-     * The picker's sections ({@see RollcallRoster::options()}), each with where its rollcall stands for the week.
+     * The picker's sections ({@see RollcallRoster::options()}), each with where its rollcall stands for the week: the
+     * progress counts, and for the week list (Story 10.12) when practice starts (`practiceAt`, null with no slot or a
+     * cancelled week), the signed and marked tallies and the stage the week's cycle is at ({@see self::stage()}).
      *
      * @param  Collection<int, Unit>  $sections
      * @return list<array<string, mixed>>
@@ -922,22 +929,120 @@ class RollcallController extends Controller
             fn (LoaCover $cover) => $cover->isCovered(),
         )), ...array_keys($this->autoExcused->forTroopers(array_keys($rollcalls->sections), $weekStart))];
         $progress = $this->attendance->weekProgress($ids, $weekStart, $covered, $rollcalls->asPlaced ? $rollcalls->sections : null);
+        $practices = $this->practices->forSections($ids, $weekStart);
+        $slots = $this->schedule->slotsOf($ids);
+        $closed = $this->closedSections($ids, $weekStart);
+        $ended = $weekStart->addWeek()->lessThanOrEqualTo(CarbonImmutable::now());
 
-        return array_map(function (array $option) use ($progress) {
+        return array_map(function (array $option) use ($progress, $practices, $slots, $closed, $ended, $weekStart) {
             $week = $progress->get($option['id']);
+            $practice = $practices->get($option['id']);
+            $strength = $week?->strength ?? 0;
+            $onLoa = $week?->onLoa ?? 0;
+            $unsigned = $week?->unsigned ?? 0;
+            $unmarked = $week === null ? 0 : $week->strength - $week->marked;
+            $created = RollcallFlow::of($practice, $weekStart) === RollcallFlow::V1 || $practice?->rollcall_created_at !== null;
 
             return [
                 ...$option,
                 'progress' => [
-                    'strength' => $week?->strength ?? 0,
-                    'onLoa' => $week?->onLoa ?? 0,
-                    'unsigned' => $week?->unsigned ?? 0,
-                    'unmarked' => $week === null ? 0 : $week->strength - $week->marked,
+                    'strength' => $strength,
+                    'onLoa' => $onLoa,
+                    'unsigned' => $unsigned,
+                    'unmarked' => $unmarked,
                     'started' => $week !== null && ($week->signed > 0 || $week->marked > $week->onLoa),
                     'posted' => $week?->postedAt !== null,
                 ],
+                'practiceAt' => $this->practiceStart($practice, $slots[$option['id']] ?? null, $weekStart)?->toIso8601String(),
+                // Out of those with something to sign or mark: a trooper on leave counts as neither.
+                'signed' => $strength > $onLoa ? [$strength - $onLoa - $unsigned, $strength - $onLoa] : null,
+                'marked' => $strength > $onLoa ? [max(0, $strength - $onLoa - $unmarked), $strength - $onLoa] : null,
+                'stage' => self::stage(in_array($option['id'], $closed, true), $created, $week?->postedAt !== null, $ended, $unsigned + $unmarked === 0),
             ];
         }, $this->roster->options($sections));
+    }
+
+    /**
+     * Where a section's week stands on the week list (Story 10.12): `closed` once its report is sent, `not_created`
+     * before a flow 2 roll call is created, `created` until it is marked posted, `late` once the week ended without
+     * closing, `ready` when everyone has signed and is marked, else `open`.
+     */
+    private static function stage(bool $closed, bool $created, bool $posted, bool $ended, bool $settled): string
+    {
+        return match (true) {
+            $closed => 'closed',
+            ! $created => 'not_created',
+            ! $posted && ! $ended => 'created',
+            $ended => 'late',
+            $settled => 'ready',
+            default => 'open',
+        };
+    }
+
+    /**
+     * When the week's practice starts, from the one-off move or the slot as it stands now; null with no slot or a
+     * cancelled week. The list only names it: the roll call itself reads the slot the week had ({@see PracticeSchedule}).
+     *
+     * @param  array{weekday: int, startMinute: int}|null  $slot
+     */
+    private function practiceStart(?SectionPractice $practice, ?array $slot, CarbonImmutable $weekStart): ?CarbonImmutable
+    {
+        if ($practice?->slot_cancelled === true) {
+            return null;
+        }
+        if ($practice?->slot_moved_to !== null) {
+            return CarbonImmutable::instance($practice->slot_moved_to)->utc();
+        }
+
+        return $slot === null ? null : PracticeWindow::inWeek($weekStart, $slot['weekday'], $slot['startMinute'])->start;
+    }
+
+    /**
+     * The sections of `$ids` whose report for the week is sent and not reopened for an edit: the week is closed.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    private function closedSections(array $ids, CarbonImmutable $weekStart): array
+    {
+        return $this->reports->forUnits($ids, $weekStart)
+            ->filter(fn ($report) => ReportEditWindow::isFrozen($report) && ! $report->is_demo)
+            ->keys()
+            ->all();
+    }
+
+    /**
+     * The rail of weeks beside the week list (Story 10.12): this week and the four before it, newest first, each with
+     * how many sections still need something. This week counts the sections not yet ready to close; an earlier week
+     * the ones whose report is not sent. It replaces the unfinished-week flags the week arrows carried.
+     *
+     * @param  Collection<int, Unit>  $sections
+     * @param  list<array<string, mixed>>  $selected  the options of `$selectedWeek`, reused when it is this week
+     * @return list<array{date: string, needs: int, current: bool}>
+     */
+    private function weekRail(Collection $sections, CarbonImmutable $currentWeek, CarbonImmutable $selectedWeek, array $selected): array
+    {
+        $ids = $sections->modelKeys();
+        $rail = [];
+
+        for ($back = 0; $back < 5; $back++) {
+            $week = $currentWeek->subWeeks($back);
+
+            if (WeekOf::isBeforeFloor($week)) {
+                break;
+            }
+
+            if ($back === 0) {
+                $options = $week->equalTo($selectedWeek) ? $selected : $this->pickerOptions($sections, $week);
+                $needs = count(array_filter($options, fn (array $option) => ! in_array($option['stage'], ['ready', 'closed'], true)));
+            } else {
+                $needs = count($ids) - count($this->closedSections($ids, $week));
+            }
+
+            $rail[] = ['date' => $week->toDateString(), 'needs' => $needs, 'current' => $back === 0];
+        }
+
+        return $rail;
     }
 
     /**
