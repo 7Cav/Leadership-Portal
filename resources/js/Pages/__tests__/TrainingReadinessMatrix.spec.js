@@ -57,6 +57,16 @@ describe('TrainingReadinessMatrix', () => {
         expect(columns.map((c) => c.text())).toEqual(['BCT (Basic Combat Training)', 'NCOA-1 (NCOA Phase I)', 'AIR (Air Assault)']);
         expect(columns[1].get('.sr-only').text()).toBe('(NCOA Phase I)');
         expect(columns[1].get('[tabindex="0"]').exists()).toBe(true);
+        expect(columns[1].get('[tabindex="0"]').classes()).not.toContain('font-mono');
+    });
+
+    it('draws each trooper with the rank dim and inline and the name bold', () => {
+        const link = page().findAll('[data-testid="trooper-link"]')[0];
+
+        expect(link.text()).toBe('SGT Jay.JH');
+        expect(link.get('[data-testid="trooper-rank"]').text()).toBe('SGT');
+        expect(link.get('[data-testid="trooper-rank"]').classes()).toContain('text-muted-foreground');
+        expect(link.get('.font-semibold').text()).toBe('Jay.JH');
     });
 
     it('keeps the course header and the trooper column sticky inside a focusable, labelled scroll region', () => {
@@ -158,15 +168,15 @@ describe('TrainingReadinessMatrix', () => {
         expect(legend).toContain('Not held');
     });
 
-    it('says coverage is a plain ratio, not a reported KPI', () => {
-        expect(page().get('[data-testid="coverage-note"]').text()).toContain('not a reported KPI');
+    it('says coverage is a plain ratio, not a reported figure', () => {
+        expect(page().get('[data-testid="coverage-note"]').text()).toContain('not a reported figure');
     });
 
     it('with no troopers keeps the column headers, says so, and draws no coverage row', () => {
         const wrapper = page({ troopers: [], coverage: courses.map((c) => ({ courseId: c.id, qualified: 0, total: 0, percent: null })) });
 
         expect(wrapper.findAll('[data-testid="course-column"]')).toHaveLength(3);
-        expect(wrapper.get('[data-testid="matrix-empty"]').text()).toContain('No troopers in 1/A/1-7 yet');
+        expect(wrapper.get('[data-testid="matrix-empty"]').text()).toContain('No troopers in 1st Platoon yet');
         expect(wrapper.get('[data-testid="matrix-empty"]').text()).toContain('courses stay as columns');
         expect(wrapper.find('[data-testid="coverage-row"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('NaN');
@@ -247,7 +257,8 @@ describe('TrainingReadinessMatrix', () => {
             ];
             const wrapper = grid({ unitOptions });
 
-            expect(wrapper.get('[data-testid="matrix-unit"]').text()).toContain('1st Platoon');
+            expect(wrapper.get('[data-testid="matrix-unit"]').text()).toBe('1st Platoon');
+            expect(wrapper.get('[data-testid="matrix-unit"]').findAll('svg')).toHaveLength(1);
             expect(page().find('[data-testid="matrix-unit"]').exists()).toBe(false);
         });
     });

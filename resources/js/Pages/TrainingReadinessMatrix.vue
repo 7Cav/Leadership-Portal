@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhArrowLeft, PhCaretUpDown, PhCheck, PhFunnel, PhInfo, PhUsersThree } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhCaretDown, PhCheck, PhFunnel, PhUsersThree } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ReadinessMark from '@/components/milpac/ReadinessMark.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
@@ -56,6 +56,9 @@ const hasGap = (trooper) => props.courses.some((course) => ['required', 'in_prog
 
 // The leader, then the assistant leader, then everyone by rank and name, with the roster's own comparison: the server
 // decides who leads (`role`), so a billet such as "Training Leader" never sorts ahead of the real one.
+// The row's name as the story draws it: the rank dim and inline, the name bold. `displayName` is "rank username".
+const rankOf = (trooper) => (trooper.rankShort && trooper.displayName.startsWith(`${trooper.rankShort} `) ? trooper.rankShort : null);
+const nameOf = (trooper) => (rankOf(trooper) ? trooper.displayName.slice(trooper.rankShort.length + 1) : trooper.displayName);
 const ordered = (list) => list.map((trooper) => ({ ...trooper, rank: trooper.rankShort, name: trooper.displayName })).sort(compareBillet);
 const shown = computed(() => props.troopers.filter((t) => (section.value === ALL || String(t.sectionId) === section.value) && (!gapsOnly.value || hasGap(t))));
 // One group per section, in tree order; a trooper whose unit the server did not list goes in a last group with no heading,
@@ -100,13 +103,14 @@ function clearFilters() {
             <span data-testid="matrix-meta"><span v-if="unit.callsign" class="font-mono">{{ unit.callsign }} · </span>{{ troopers.length }} trooper{{ troopers.length === 1 ? '' : 's' }} · {{ courses.length }} course{{ courses.length === 1 ? '' : 's' }}</span>
         </template>
         <template #actions>
-            <Button as-child variant="ghost" size="sm">
-                <Link :href="`/roster/${unit.id}`" data-testid="back-to-roster"><PhArrowLeft aria-hidden="true" />Back to roster</Link>
-            </Button>
+            <!-- Kept (AC), but quiet: a plain muted link, not a button. -->
+            <Link :href="`/roster/${unit.id}`" class="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground hover:underline" data-testid="back-to-roster">
+                <PhArrowLeft class="size-3.5" aria-hidden="true" />Back to roster
+            </Link>
             <DropdownMenu v-if="unitOptions.length > 1">
                 <DropdownMenuTrigger as-child>
                     <Button variant="ghost" data-testid="matrix-unit" :aria-label="`Unit: ${unit.name}. Change unit`">
-                        <PhUsersThree /><span class="max-w-40 truncate">{{ unit.name }}</span><PhCaretUpDown class="text-muted-foreground" />
+                        <span class="max-w-40 truncate">{{ unit.name }}</span><PhCaretDown class="size-3.5" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="max-h-[min(28rem,calc(100dvh-6rem))] w-72 overflow-y-auto">
@@ -133,10 +137,10 @@ function clearFilters() {
     <div class="flex flex-col gap-3">
         <div v-if="courses.length" class="flex flex-wrap items-center gap-2" data-testid="matrix-toolbar">
             <!-- The select fills its wrapper, so the width sits here to keep the chevron inside the box. -->
-            <div v-if="sections.length > 1" class="w-[220px]">
+            <div v-if="sections.length > 1" class="w-[180px]">
                 <NativeSelect v-model="section" class="h-8" aria-label="Section" data-testid="filter-section">
                     <option :value="ALL">All sections</option>
-                    <option v-for="s in sections" :key="s.id" :value="String(s.id)">{{ s.callsign ?? s.name }}<template v-if="s.callsign"> · {{ s.name }}</template></option>
+                    <option v-for="s in sections" :key="s.id" :value="String(s.id)">{{ s.name }}</option>
                 </NativeSelect>
             </div>
             <Button v-if="troopers.length" size="sm" :variant="gapsOnly ? 'primary' : 'secondary'" :aria-pressed="gapsOnly" data-testid="filter-gaps" @click="gapsOnly = !gapsOnly">
@@ -147,7 +151,7 @@ function clearFilters() {
             </ul>
         </div>
 
-        <section class="overflow-hidden rounded-[10px] border border-border bg-card" data-testid="matrix">
+        <section class="overflow-hidden rounded-md border border-border bg-card" data-testid="matrix">
             <EmptyState v-if="!courses.length" :icon="PhUsersThree" title="No courses in the catalog yet" class="py-14" data-testid="matrix-no-courses">
                 Courses appear as columns once developed by S6.
             </EmptyState>
@@ -155,16 +159,16 @@ function clearFilters() {
             <TooltipProvider v-else :delay-duration="200">
                 <!-- Capped in height so a long unit scrolls inside the card with the course header in view; focusable so the keyboard can scroll it. -->
                 <div v-sticky-head="'box'" class="relative overflow-auto" style="--sticky-box-gap: 11rem" role="region" aria-labelledby="matrix-caption" tabindex="0">
-                    <table class="w-full border-separate border-spacing-0 text-[13px]" aria-label="Training readiness matrix">
+                    <table class="w-full border-separate border-spacing-0 text-[14px]" aria-label="Training readiness matrix">
                         <caption id="matrix-caption" class="sr-only">Training readiness of {{ unitLabel }}</caption>
                         <thead>
                             <tr>
-                                <th scope="col" class="sticky top-0 left-0 z-20 w-[260px] min-w-[200px] border-r border-b border-border bg-muted px-4 py-2 text-left text-xs font-medium text-muted-foreground">Trooper</th>
-                                <th v-for="course in courses" :key="course.id" scope="col" class="sticky top-0 z-10 border-b border-border bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground" data-testid="course-column">
+                                <th scope="col" class="sticky top-0 left-0 z-20 h-10 w-[260px] min-w-[200px] border-r border-b border-border bg-muted px-4 text-left text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Trooper</th>
+                                <th v-for="course in courses" :key="course.id" scope="col" class="sticky top-0 z-10 h-10 border-b border-border bg-muted px-2 text-center text-[12px] font-semibold whitespace-nowrap text-muted-foreground" data-testid="course-column">
                                     <!-- Focusable, so the full name is reachable by keyboard and touch; the name is also in the DOM for screen readers. -->
                                     <Tooltip>
                                         <TooltipTrigger as-child>
-                                            <span tabindex="0" class="cursor-help rounded-sm font-mono whitespace-nowrap underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                            <span tabindex="0" class="cursor-help rounded-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                                 {{ course.code }}<span class="sr-only"> ({{ course.name }})</span>
                                             </span>
                                         </TooltipTrigger>
@@ -176,14 +180,16 @@ function clearFilters() {
 
                         <tbody v-for="group in groups" :key="group.id" :data-testid="`section-${group.id}`">
                             <tr v-if="group.name">
-                                <th scope="rowgroup" :colspan="courses.length + 1" class="sticky left-0 border-b border-border bg-muted/40 px-4 py-1.5 text-left text-xs font-semibold">
-                                    {{ group.name }}<span v-if="group.callsign" class="ml-1.5 font-mono font-normal text-muted-foreground">{{ group.callsign }}</span>
+                                <th scope="rowgroup" :colspan="courses.length + 1" class="sticky left-0 h-8 border-b border-border bg-muted/40 px-4 text-left text-[12px] font-semibold">
+                                    {{ group.name }}<span v-if="group.callsign" class="ml-1 font-mono font-normal text-muted-foreground">{{ group.callsign }}</span>
                                 </th>
                             </tr>
                             <tr v-for="row in group.rows" :key="row.id" class="hover:bg-muted/50" data-testid="trooper-row">
                                 <th scope="row" class="sticky left-0 z-10 max-w-[260px] border-r border-b border-border bg-card px-4 py-1.5 text-left font-normal">
-                                    <Link :href="`/troopers/${row.id}`" class="block truncate font-medium hover:underline" data-testid="trooper-link">{{ row.displayName }}</Link>
-                                    <span class="block truncate text-xs text-muted-foreground" :title="row.billet ?? undefined">{{ row.billet ?? 'No billet on record' }}</span>
+                                    <Link :href="`/troopers/${row.id}`" class="block truncate hover:underline" data-testid="trooper-link">
+                                        <template v-if="rankOf(row)"><span class="text-muted-foreground" data-testid="trooper-rank">{{ rankOf(row) }}</span>{{ ' ' }}</template><span class="font-semibold">{{ nameOf(row) }}</span>
+                                    </Link>
+                                    <span class="block truncate text-[12px] leading-4 text-muted-foreground" :title="row.billet ?? undefined">{{ row.billet ?? 'No billet on record' }}</span>
                                 </th>
                                 <td v-for="course in courses" :key="course.id" class="border-b border-border px-2 text-center" data-testid="cell">
                                     <ReadinessMark :status="row.statuses[course.id] ?? 'none'" />
@@ -195,9 +201,9 @@ function clearFilters() {
                             <tr data-testid="coverage-row">
                                 <th scope="row" class="sticky left-0 z-10 border-r border-border bg-muted px-4 py-2.5 text-left text-[13px] font-semibold">Coverage</th>
                                 <td v-for="course in courses" :key="course.id" class="bg-muted/40 px-2 py-2.5 text-center" data-testid="coverage">
-                                    <span class="block font-mono text-xs tabular-nums" :class="coverageOf(course) < 30 ? 'font-semibold text-destructive' : 'text-muted-foreground'">{{ coverageOf(course) }}%</span>
+                                    <span class="block font-mono text-[12px] tabular-nums" :class="coverageOf(course) < 30 && 'font-semibold text-destructive'">{{ coverageOf(course) }}%</span>
                                     <span class="mx-auto mt-1 block h-1 w-10 overflow-hidden rounded-full bg-border" aria-hidden="true">
-                                        <span class="block h-full" :class="coverageOf(course) < 30 ? 'bg-destructive' : 'bg-foreground/60'" :style="{ width: `${coverageOf(course)}%` }" />
+                                        <span class="block h-full bg-foreground/60" :style="{ width: `${coverageOf(course)}%` }" />
                                     </span>
                                 </td>
                             </tr>
@@ -205,7 +211,7 @@ function clearFilters() {
                     </table>
                 </div>
 
-                <EmptyState v-if="!troopers.length" :icon="PhUsersThree" :title="`No troopers in ${unit.callsign ?? unit.name} yet`" class="border-t border-border py-12" data-testid="matrix-empty">
+                <EmptyState v-if="!troopers.length" :icon="PhUsersThree" :title="`No troopers in ${unit.name} yet`" class="border-t border-border py-12" data-testid="matrix-empty">
                     Rows appear once the Cav roster places troopers in its sections. The courses stay as columns so nothing drops out of sight.
                 </EmptyState>
                 <EmptyState v-else-if="!rowCount" :icon="PhFunnel" title="No troopers match these filters" class="border-t border-border py-12" data-testid="matrix-filtered-empty">
@@ -214,9 +220,8 @@ function clearFilters() {
             </TooltipProvider>
         </section>
 
-        <p class="flex items-start gap-2 text-xs text-muted-foreground" data-testid="coverage-note">
-            <PhInfo class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            Coverage is the share of the troopers shown who are qualified on each course. It is a plain ratio for spotting bottlenecks, not a reported KPI.
+        <p class="text-[12px] text-muted-foreground" data-testid="coverage-note">
+            Coverage is the share of the troopers shown who hold each course. A plain ratio for spotting bottlenecks, not a reported figure.
         </p>
         <span v-if="filtering" class="sr-only" aria-live="polite">{{ rowCount }} troopers shown</span>
     </div>
