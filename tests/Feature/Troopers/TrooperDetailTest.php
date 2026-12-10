@@ -189,15 +189,14 @@ describe('the ID block (6.3)', function () {
         milpacOpen($this->actingAs($this->leader), $trooper)->assertInertia(fn ($page) => $page->where('crumb', 'SPC Milkovic.D'));
     });
 
-    it('answers the same 404 for an out-of-scope trooper as for one that does not exist, on both routes', function () {
+    it('answers the same 404 for an out-of-scope trooper as for one that does not exist', function () {
         $outside = milpacTrooper($this->section2);
         $this->actingAs($this->leader);
 
         $page = $this->get("/troopers/{$outside->id}")->assertNotFound();
         $missing = $this->get('/troopers/999999')->assertNotFound();
-        $sheet = $this->getJson("/roster/troopers/{$outside->id}")->assertNotFound();
 
-        expect($page->status())->toBe($missing->status())->toBe($sheet->status());
+        expect($page->status())->toBe($missing->status());
     });
 
     it('renders a departed trooper from their last cached identity, not a 404', function () {

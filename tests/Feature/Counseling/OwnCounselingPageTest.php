@@ -59,14 +59,13 @@ it('never lets a trooper file on, correct or delete their own records', function
         ->and($this->dcs->fresh()->reason)->toBe($this->dcs->reason);
 });
 
-it('widens nothing else: another trooper, the roster sheet and other search results stay out of reach', function () {
+it('widens nothing else: another trooper and other search results stay out of reach', function () {
     $other = Trooper::factory()->create(['primary_section_id' => $this->tree['units']['section']->id, 'username' => 'Brandt.Z']);
     $otherDcs = CounselingRecord::factory()->create(['trooper_id' => $other->id, 'issuer_unit_id' => $this->tree['units']['section']->id]);
     Storage::disk('counseling')->put($otherDcs->document_path, counselingPdfBytes('other-dcs'));
 
     $this->actingAs($this->self)->get(route('troopers.show', $other->id))->assertNotFound();
     $this->actingAs($this->self)->get(route('counseling.document', $otherDcs->id))->assertNotFound();
-    $this->actingAs($this->self)->getJson("/roster/troopers/{$this->rifleman->id}")->assertNotFound();
     // The search finds them, as the page opens for them, and nobody else.
     expect(collect($this->actingAs($this->self)->getJson(route('troopers.search', ['q' => 'Brandt']))->assertOk()->json('troopers'))->pluck('id')->all())
         ->toBe([$this->rifleman->id]);

@@ -197,14 +197,3 @@ it('shows a peer the week\'s state but not what the report said', function () {
         ->and($below['report']['practices'])->toBe(['1/1/A/1-7'])
         ->and($own)->toMatchArray(['state' => 'notSent', 'report' => null]);
 });
-
-it('sends the staff weeks and the reports summary on the Sheet too', function () {
-    $xo = hqStaffIn($this->company, ['tis' => '2020-01-01']);
-    hqReport($xo, $this->company, 1, true, [$this->section]);
-
-    $this->actingAs($this->admin)->getJson("/roster/troopers/{$xo->id}")
-        ->assertOk()
-        ->assertJsonPath('trooper.staffWeeks.18.state', 'met')
-        ->assertJsonPath('trooper.staffWeeks.18.report.practices', ['1/1/A/1-7'])
-        ->assertJsonPath('trooper.staffReports', ['met' => 1, 'due' => 4, 'weeks' => 4]);
-});

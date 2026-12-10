@@ -168,7 +168,8 @@ final class TutorialSteps
                 'guide' => 'read-your-roster',
                 'nav' => self::nav('Roster'),
                 // The Strength tab, then the way to a trooper's page: Order of battle while no trooper rows are shown,
-                // then Demo.K's row, or any trooper's name link when Demo.K is not there.
+                // then Demo.K's row, or any trooper's name link when Demo.K is not there. The row's highlight waits while a
+                // flyout is open (RecordFlyout renders a sheet-content), so it never points under the overlay.
                 'highlight' => match (true) {
                     ! $strength => '[data-testid="view-strength"]',
                     ! $visited('/troopers/') => implode(', ', array_filter([

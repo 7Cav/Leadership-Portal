@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
     aggregateWeek,
-    billetLine,
     compareBillet,
     compareOrbat,
     FILTERS,
@@ -361,23 +360,6 @@ describe('aggregateWeek counts everyone in the roll call (4/1/C/ACD read "4 of 4
         const members = [{ weeks: [mark()] }, { weeks: [null], inSection: [false] }, { weeks: [null], departedAt: '2026-10-01', departed: true }];
 
         expect(aggregateWeek(members, 0, '2026-10-31', false)).toMatchObject({ signed: 1, due: 1 });
-    });
-});
-
-describe('billetLine', () => {
-    it('names the unit after the billet', () => {
-        expect(billetLine('Rifleman', '1/1/C/ACD')).toBe('Rifleman, 1/1/C/ACD');
-        expect(billetLine(null, '1/1/C/ACD')).toBe('No billet on record, 1/1/C/ACD');
-    });
-
-    it('does not name the unit twice when the billet already does', () => {
-        expect(billetLine('Trooper 1/1/C/ACD', '1/1/C/ACD')).toBe('Trooper 1/1/C/ACD');
-        expect(billetLine('Squad Leader, 1/1/c/acd', '1/1/C/ACD')).toBe('Squad Leader, 1/1/c/acd');
-    });
-
-    it('still names the unit when the billet names another one, or only part of it', () => {
-        expect(billetLine('Trooper 2/1/C/ACD', '1/1/C/ACD')).toBe('Trooper 2/1/C/ACD, 1/1/C/ACD');
-        expect(billetLine('Platoon Sergeant 1/C/ACD', '1/1/C/ACD')).toBe('Platoon Sergeant 1/C/ACD, 1/1/C/ACD');
     });
 });
 

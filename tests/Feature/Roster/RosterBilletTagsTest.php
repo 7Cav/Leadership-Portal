@@ -141,24 +141,6 @@ it('keeps an acting lead\'s own tag while a billet holder leads the unit', funct
         ->and($tags[$pl->id])->toBe('PL');
 });
 
-it('names the billet on the trooper sheet, for the lead and for the rest of the command team', function () {
-    $sl = btHolder($this->section, 'Section Leader 1/1/A/1-7');
-    $asl = btHolder($this->section, 'Assistant Section Leader 1/1/A/1-7');
-    $rifleman = btPlaced($this->section, ['billet' => 'Rifleman']);
-    $actingPl = btPlaced($this->platoon, ['billet' => 'Platoon Staff 1/A/1-7']);
-    app(UnitActingLeadRepository::class)->assign($this->platoon->id, $actingPl->id, $this->admin->id);
-
-    $sheet = fn (Trooper $t) => $this->actingAs($this->admin)->getJson("/roster/troopers/{$t->id}")->assertOk()->json('trooper');
-
-    expect($sheet($sl)['role'])->toBe('SL')
-        ->and($sheet($sl)['sectionLeader'])->toMatchArray(['id' => $sl->id, 'source' => 'billet'])
-        ->and($sheet($asl)['role'])->toBe('ASL')
-        ->and($sheet($asl)['sectionLeader']['id'])->toBe($sl->id)
-        ->and($sheet($rifleman)['role'])->toBeNull()
-        ->and($sheet($actingPl)['role'])->toBe('Acting PL')
-        ->and($sheet($actingPl)['sectionLeader'])->toMatchArray(['id' => $actingPl->id, 'source' => 'acting']);
-});
-
 it('tags the readiness matrix with the same rule', function () {
     $pl = btHolder($this->platoon, 'Platoon Leader 1/A/1-7');
     $psg = btHolder($this->platoon, 'Platoon Sergeant 1/A/1-7');

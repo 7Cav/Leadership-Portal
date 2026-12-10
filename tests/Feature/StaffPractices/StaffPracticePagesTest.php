@@ -150,18 +150,6 @@ it('shows no panel for a trooper who is not staff and has no entries', function 
     expect(staffPracticeProps($this, $this->tree['users']['pl'], $this->tree['troopers']['rifleman']))->toBeNull();
 });
 
-it('shows the attended practices on the roster sheet, read only', function () {
-    $psg = $this->tree['troopers']['psg'];
-    enterStaffPractice($this->tree['users']['pl'], $psg, $this->tree['units']['host']->id);
-
-    $this->actingAs($this->tree['users']['pl'])->getJson(route('roster.trooper', $psg->id))
-        ->assertOk()
-        ->assertJsonPath('trooper.staffPractices.0.section', '1/1/A/1-7')
-        ->assertJsonPath('trooper.staffPractices.0.enteredBy', 'Mercer.J')
-        ->assertJsonPath('trooper.staffPractices.0.source', 'entered')
-        ->assertJsonMissingPath('trooper.staffPractices.0.removable');
-});
-
 it('enters and removes through the routes, answering refusals on their field', function () {
     $psg = $this->tree['troopers']['psg'];
     $pl = $this->tree['users']['pl'];

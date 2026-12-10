@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
-use App\Authorization\StaffPracticeAccess;
 use App\Authorization\StaffReportAccess;
 use App\Bookmarks\BookmarkablePages;
 use App\Commands\Capture\AutomaticAttendance;
@@ -26,11 +25,8 @@ use App\Loa\LoaCover;
 use App\Loa\LoaCoverage;
 use App\Loa\LoaCoverageState;
 use App\Loa\LoaProvenance;
-use App\Loa\UpcomingLeave;
 use App\Milpac\BilletTags;
-use App\Milpac\PlacementHistory;
 use App\Milpac\RosterProvenance;
-use App\Milpac\StaffPracticeHistory;
 use App\Milpac\StaffReportWeeks;
 use App\Models\PlacementSource;
 use App\Models\SyncRun;
@@ -54,7 +50,6 @@ use App\Repositories\UnitRepository;
 use App\Rollcall\MissingGameIdentities;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -92,14 +87,10 @@ class RosterController extends Controller
         private readonly AccountabilityRules $accountability,
         private readonly UnitLeadRepository $leads,
         private readonly UnitActingLeadRepository $actingLeads,
-        private readonly PlacementHistory $placementHistory,
         private readonly Headcount $headcount,
         private readonly BilletTags $billetTags,
         private readonly UnitGuidonRepository $guidons,
         private readonly UnitPatchRepository $patches,
-        private readonly StaffPracticeAccess $staffAccess,
-        private readonly StaffPracticeHistory $staffHistory,
-        private readonly UpcomingLeave $upcomingLeave,
         private readonly StrengthTrends $strengthTrends,
         private readonly AutoExcused $autoExcused,
         private readonly MissingGameIdentities $missingIdentities,
@@ -271,57 +262,6 @@ class RosterController extends Controller
             'range' => $weeks === null ? 'all' : (string) $weeks,
             ...$this->strengthTrends->forUnit($selected, $weeks),
         ];
-    }
-
-    /**
-     * One trooper's detail for the roster Sheet: identity, section and leader, KPIs, and the
-     * 20-week marks with their source. In scope only if their primary section is.
-     */
-    public function trooper(Request $request, int $trooper): JsonResponse
-    {
-        $this->guidonsByUnit = null;
-        $found = $this->troopers->find($trooper);
-
-        // One answer for "no such trooper", "not placed" and "outside your scope" (AD-8): 404, the same gate the
-        // milpac page uses, so ids cannot be enumerated. The Sheet needs a section, so an unplaced trooper has none to show.
-        if ($found === null || $found->primary_section_id === null || ! $this->scope->canSee($request->user(), $found)) {
-            abort(404);
-        }
-
-        $section = $this->units->find($found->primary_section_id);
-        $week = WeekOf::start(CarbonImmutable::now());
-        $kpis = $this->kpis->trooperAttendance($section, $week)->get($found->id);
-        $marks = $this->historyMarks($section, $week)->get($found->id, collect());
-        // The unit's lead as its roster header names it, acting leads included, and the trooper's own billet tag (#443).
-        $lead = $this->leads->leadsOf([$section->id])->get($section->id);
-        $inSection = $this->inSectionWeeks([$found->id], $week);
-        $staff = $this->staffWeeks($request->user(), collect([$found->id => $found]), $inSection, collect([$found->id => $marks]), $week);
-        $row = $this->trooperRow($found, $kpis, $marks, $week, $this->billetTags->of(collect([$found]))->get($found->id), $this->excusedWeeks([$found->id], $week)[$found->id] ?? [], $inSection[$found->id] ?? null, $this->loaWeeks([$found->id], $week)[$found->id] ?? [], $staff[$found->id] ?? null);
-        // Each week's section by name, for the weeks they were somewhere else (2026-10-27).
-        $labels = $marks->pluck('sectionId')->filter()->unique()
-            ->mapWithKeys(fn (int $id) => [$id => ($unit = $this->units->find($id)) === null ? null : ($unit->callsign ?? $unit->name)]);
-        $row['weeks'] = array_map(fn (?array $w) => $w === null ? null : [...$w, 'section' => $labels->get($w['sectionId'])], $row['weeks']);
-
-        return response()->json([
-            'trooper' => [
-                ...$row,
-                'rankFull' => $found->rank,
-                'mos' => $found->mos,
-                'section' => $this->unitSummary($section),
-                'sectionLeader' => $lead ? [...$this->person($lead->trooper), 'source' => $lead->source] : null,
-                'milpacUrl' => $found->milpacUrl(),
-                // The weeks behind `kpis.missed`, oldest first, for the Sheet's makeup PM link.
-                'missedWeeks' => $kpis?->missedWeeks ?? [],
-                // Their moves between units, newest first (2026-10-27).
-                'transfers' => $this->placementHistory->transfersOf($found->id),
-                // The section practices a staff member attended (#448), read only here; entered on the milpac.
-                'staffPractices' => $this->staffHistory->for($found, $this->staffAccess->staffUnit($found) !== null),
-                // The first day of a leave starting next Cav week, for the "Leave from" chip; null with none (read-only).
-                'leaveFrom' => $this->upcomingLeave->startingAfter([$found->id], $week)[$found->id] ?? null,
-            ],
-            'weeks' => $this->weeks($week),
-            'currentWeek' => $week->toDateString(),
-        ]);
     }
 
     /**
