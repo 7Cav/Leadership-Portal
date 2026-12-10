@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import GameIdentities from '../GameIdentities.vue';
+
+// The identity form sits in the record flyout (Story 10.14); rendered in place while open.
+config.global.stubs = { ...config.global.stubs, RecordFlyout: { name: 'RecordFlyout', props: ['open', 'title', 'kind'], template: '<section v-if="open"><slot /></section>' } };
 
 // #428: a game can ask for several kinds of player ID; the form asks for the kind first and the ID field follows it.
 
@@ -106,8 +109,9 @@ describe('GameIdentities page, ID kinds', () => {
     it('prefills the kind of an identity being edited, and shows it beside the identity and in the list', async () => {
         const wrapper = await open(1);
 
-        expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Hell Let Loose: 0002105c01b748ada8d8cf5b32e70093 (Epic ID)');
-        expect(wrapper.get('[data-testid="row-1"]').text()).not.toContain('(Player ID)');
+        expect(wrapper.get('[data-testid="cell-1-hll"]').text()).toMatch(/^…e70093\s*Epic ID$/);
+        expect(wrapper.get('[data-testid="cell-1-hll"] button').attributes('title')).toBe('0002105c01b748ada8d8cf5b32e70093');
+        expect(wrapper.get('[data-testid="cell-1-arma"]').text()).not.toContain('Player ID');
         expect(wrapper.get('[data-testid="kind-hll"]').text()).toBe('Epic ID');
         expect(wrapper.find('[data-testid="kind-arma"]').exists()).toBe(false);
 

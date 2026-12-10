@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, config, mount } from '@vue/test-utils';
 import GameIdentities from '../GameIdentities.vue';
+
+// The identity form sits in the record flyout (Story 10.14); rendered in place while open.
+config.global.stubs = { ...config.global.stubs, RecordFlyout: { name: 'RecordFlyout', props: ['open', 'title', 'kind'], template: '<section v-if="open"><slot /></section>' } };
 
 // "Fill in from game server" and the gamertag: shown beside the ID with where it came from, typed on the form for a
 // console or Epic kind, and filled in from the game server's answer.

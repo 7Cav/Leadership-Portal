@@ -1,16 +1,20 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { PhGameController, PhLockSimple, PhUploadSimple, PhUsersThree } from '@phosphor-icons/vue';
-import { Badge } from '@/components/ui/badge';
+import { PhGameController, PhLockSimple, PhPlus, PhUploadSimple } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import EmptyState from '@/components/EmptyState.vue';
 import IdentityImportDialog from '@/components/IdentityImportDialog.vue';
 import KeptIdentitiesList from '@/components/KeptIdentitiesList.vue';
+import NoValue from '@/components/NoValue.vue';
+import Figure from '@/components/patterns/Figure.vue';
+import FiguresRow from '@/components/patterns/FiguresRow.vue';
+import PageHeader from '@/components/patterns/PageHeader.vue';
+import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
+import SavedViews from '@/components/patterns/SavedViews.vue';
 import { onHttpException } from '@/lib/httpError';
 import { postJson } from '@/lib/postJson';
 import { cn } from '@/lib/utils';
@@ -62,6 +66,9 @@ const removeProcessing = ref(false);
 const notice = ref(null);
 
 const form = useForm({ platform_id: '', id_kind: '', gamertag: '', gamertag_from_server: false });
+// The ID the server last refused (one ID belongs to one trooper): Link stays off until it is changed.
+const refusedId = ref(null);
+const collision = computed(() => Boolean(form.errors.platform_id) && refusedId.value !== null && form.platform_id === refusedId.value);
 
 // The kinds whose ID means nothing to a leader, so the form offers a gamertag: the player's in-game name, shown only.
 const GAMERTAG_KINDS = ['Xbox ID', 'PlayStation ID', 'Epic ID'];
@@ -95,6 +102,30 @@ const queue = computed(() => ({ needs: needsLink.value, main: mainMissing.value 
 const slots = computed(() => props.troopers.filter((trooper) => mainOf(trooper)).length);
 const linked = computed(() => props.troopers.filter((trooper) => mainOf(trooper) && mainLinked(trooper)).length);
 const percent = computed(() => (slots.value ? Math.round((linked.value / slots.value) * 100) : 0));
+
+// One coverage tile per active game (Story 10.14): of the troopers whose unit plays it, linked the way the roll call
+// reads it; a game no unit here plays counts everyone, and says it is optional.
+const coverage = computed(() =>
+    active.value.map((game) => {
+        const players = props.troopers.filter((trooper) => trooper.mainGame === game.value);
+        const played = players.length > 0;
+        const pool = played ? players : props.troopers;
+        const count = pool.filter((trooper) => (played ? mainLinked(trooper) : Boolean(trooper.identities[game.value]))).length;
+
+        return { game, played, linked: count, total: pool.length, percent: pool.length ? Math.round((count * 100) / pool.length) : 0 };
+    }),
+);
+// The unit game the first view is named after: the one most troopers here play, or a plain "unit game" for a mix.
+const mainGames = computed(() => [...new Set(props.troopers.map((trooper) => trooper.mainGame).filter(Boolean))]);
+const mainLabel = computed(() => (mainGames.value.length === 1 ? short(platformOf(mainGames.value[0]) ?? { label: 'unit game' }) : 'unit game'));
+const views = computed(() => [
+    ...(props.troopers.some((trooper) => trooper.mainGame) ? [{ key: 'main', label: `Missing ${mainLabel.value}`, count: mainMissing.value.length, tone: mainMissing.value.length ? 'bad' : null }] : []),
+    { key: 'needs', label: 'Missing any game', count: needsLink.value.length },
+    { key: 'everyone', label: 'Everyone', count: props.troopers.length },
+    ...(props.kept && !viewAs.value ? [{ key: 'kept', label: 'Kept identities', count: props.kept.length }] : []),
+]);
+// The end of an ID, enough to tell two apart at a glance; the full ID is in the cell's title and the flyout.
+const tail = (id) => (String(id).length > 8 ? `…${String(id).slice(-6)}` : String(id));
 // Whether the trooper still needs something here: a missing game, or a unit game linked by a kind that does not count.
 const wantsLink = (trooper) => missingOf(trooper).length > 0 || Boolean(mainOf(trooper) && !mainLinked(trooper));
 // The row's note: the unit game when it is missing, then every other missing game, marked optional.
@@ -223,9 +254,6 @@ function fillFromServer(value) {
 const panel = ref(null);
 const queueList = ref(null);
 
-// The panel sits beside the list from the `lg` breakpoint (sticky), and under it below that.
-const sideBySide = () => window.matchMedia?.('(min-width: 1024px)').matches ?? false;
-
 // The game Add identity opens on: the game their unit plays while it does not count as linked, else their unit's usual
 // game while it is still missing, else the first game they are
 // missing, else their first game when every one is filled in.
@@ -235,39 +263,21 @@ const startingGame = (trooper) => {
     return (missing.find((p) => p.value === trooper.game) ?? missing[0] ?? active.value[0])?.value ?? '';
 };
 
-// Open the panel on a trooper, on their starting game.
-// Then bring it into view: below `lg` it is under the whole list, so scroll to it; beside the list
-// it is sticky and already there. Focus goes to the first field (the panel when there is no form).
-function open(trooper) {
+// Add on a cell (or the trooper's first missing game): the flyout opens on the form for that game, its first field focused.
+function open(trooper, value = startingGame(trooper)) {
     selectedId.value = trooper.id;
     formOpen.value = true;
-    fill(trooper, startingGame(trooper));
-
-    nextTick(() => {
-        const el = panel.value;
-        if (!el) return;
-        // A panel left scrolled down for the last trooper starts from its top again, so the field is in sight.
-        el.scrollTop = 0;
-        const wide = sideBySide();
-        (el.querySelector('form select, form input, form textarea') ?? el).focus({ preventScroll: !wide });
-        if (!wide) el.scrollIntoView({ block: 'start' });
-    });
+    fill(trooper, value);
+    nextTick(() => panel.value?.querySelector('form select, form input, form textarea')?.focus());
 }
 
-// The trooper's name: their identities, with Edit, Remove and Fill in from game server, and no form until one is asked for.
-function show(trooper) {
+// The trooper's name or a linked cell: their identities, with Edit, Remove and Fill in from game server, no form until
+// one is asked for.
+function show(trooper, value = startingGame(trooper)) {
     selectedId.value = trooper.id;
     formOpen.value = false;
-    fill(trooper, startingGame(trooper));
-
-    nextTick(() => {
-        const el = panel.value;
-        if (!el) return;
-        el.scrollTop = 0;
-        const wide = sideBySide();
-        el.focus({ preventScroll: !wide });
-        if (!wide) el.scrollIntoView({ block: 'start' });
-    });
+    fill(trooper, value);
+    nextTick(() => panel.value?.focus());
 }
 
 // Edit on a linked identity, or Add identity in the panel: the form on that game.
@@ -298,6 +308,7 @@ function close(index = rowIndex(selectedId.value)) {
     selectedId.value = null;
     formOpen.value = false;
     removing.value = null;
+    refusedId.value = null;
     form.reset();
     form.clearErrors();
     returnTo(index);
@@ -339,6 +350,7 @@ function save() {
             else fill(fresh, platform.value);
         },
         onError: (errors) => {
+            refusedId.value = errors.platform_id ? form.platform_id : null;
             // Validation and collisions show on their fields; anything else (a refused or expired
             // request) gets a message of its own rather than a silent form.
             if (!errors.platform_id && !errors.id_kind) notice.value = 'Could not save the game identity. Reload the page and try again.';
@@ -394,330 +406,289 @@ function removeAccount(value) {
 </script>
 
 <template>
+    <div>
     <Head title="Game identities · 7Cav Leadership Portal" />
 
-    <div class="space-y-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-                <h1 class="text-xl font-semibold tracking-tight">Game identities</h1>
-                <p class="mt-1 text-[13px] text-muted-foreground">
-                    Linked once, used to pre-mark attendance from the game servers. Troopers without a link are marked by hand on that game.
-                    Only the game each trooper's unit plays is needed; other games are optional.
-                </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <Badge variant="neutral" class="gap-1" data-testid="scope-count">
-                    <PhUsersThree aria-hidden="true" />{{ troopers.length }} {{ troopers.length === 1 ? 'trooper' : 'troopers' }} in your scope
-                </Badge>
-                <Button v-if="canImport && !viewAs" variant="secondary" size="sm" data-testid="identity-import-open" @click="importOpen = true">
-                    <PhUploadSimple aria-hidden="true" />Import identities
-                </Button>
-            </div>
-        </div>
+    <PageHeader title="Game identities">
+        <template #meta>Linked once, so attendance at practice can be read from the game servers. Only the game a trooper's unit plays is needed.</template>
+        <template #actions>
+            <Button v-if="canImport && !viewAs" variant="secondary" size="sm" data-testid="identity-import-open" @click="importOpen = true">
+                <PhUploadSimple aria-hidden="true" />Import identities
+            </Button>
+        </template>
+    </PageHeader>
 
-        <IdentityImportDialog v-if="canImport && !viewAs" v-model:open="importOpen" :platforms="platforms" />
+    <IdentityImportDialog v-if="canImport && !viewAs" v-model:open="importOpen" :platforms="platforms" />
 
-        <p v-if="notice" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive" data-testid="notice">{{ notice }}</p>
+    <div class="space-y-4">
+        <p v-if="notice && !selected" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive" data-testid="notice">{{ notice }}</p>
 
         <EmptyState v-if="!troopers.length" :icon="PhGameController" title="No troopers in your scope" class="rounded-lg border border-border py-10">
             Troopers placed in the units you command appear here, ready to link to their game identities.
         </EmptyState>
 
-        <!-- overflow-clip, not -hidden: hidden makes the card a scroll container and the panel could not stick to the page. -->
-        <Card v-else class="min-w-0 gap-0 overflow-clip py-0">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-4 py-3.5" data-testid="coverage">
-                <p v-if="slots" class="text-[13px] text-muted-foreground">
-                    <b class="text-xl font-semibold text-foreground" data-testid="coverage-linked">{{ linked }}</b>
-                    of <span data-testid="coverage-slots">{{ slots }}</span> {{ slots === 1 ? 'trooper' : 'troopers' }} linked on their unit's game
-                </p>
-                <p v-else class="text-[13px] text-muted-foreground" data-testid="coverage-none">No unit here plays a game, so every link is optional.</p>
-                <div
-                    v-if="slots"
-                    class="h-2 min-w-[140px] flex-1 basis-56 overflow-hidden rounded-full bg-muted"
-                    role="progressbar"
-                    aria-label="Troopers linked on their unit's game"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                    :aria-valuenow="percent"
-                >
-                    <div class="h-full bg-success transition-all" :style="{ width: `${percent}%` }" />
-                </div>
-                <div class="flex flex-wrap gap-1" role="group" aria-label="View">
-                    <Button
-                        v-for="option in [
-                            { value: 'main', label: 'Unit game missing', count: mainMissing.length },
-                            { value: 'needs', label: 'Any game missing', count: needsLink.length },
-                            { value: 'everyone', label: 'Everyone', count: troopers.length },
-                        ]"
-                        :key="option.value"
-                        variant="secondary"
-                        size="sm"
-                        :data-testid="`view-${option.value}`"
-                        :aria-pressed="view === option.value"
-                        :class="view === option.value ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'"
-                        @click="setView(option.value)"
-                    >
-                        {{ option.label }} <span class="tabular-nums">{{ option.count }}</span>
-                    </Button>
-                </div>
-            </div>
+        <template v-else>
+            <!-- Coverage per game (Story 10.14): of the troopers whose unit plays it, or of everyone where no unit does. -->
+            <FiguresRow data-testid="coverage">
+                <Figure v-for="tile in coverage" :key="tile.game.value" compact :label="tile.game.label" :value="tile.percent" unit="%" :data-testid="`coverage-${tile.game.value}`">
+                    <dd class="text-xs text-muted-foreground tabular-nums" :data-testid="`coverage-${tile.game.value}-count`">
+                        {{ tile.linked }} of {{ tile.total }} linked<template v-if="!tile.played"> · optional</template>
+                    </dd>
+                    <dd class="mt-1.5 h-1 overflow-hidden rounded-full bg-border" aria-hidden="true"><span class="block h-full bg-foreground/60" :style="{ width: `${tile.percent}%` }" /></dd>
+                </Figure>
+                <Figure compact label="Read on the server" :value="null" data-testid="coverage-read">
+                    <dd class="text-xs text-muted-foreground">Read-only. Matching is by ID, never by name.</dd>
+                </Figure>
+            </FiguresRow>
 
-            <div class="grid lg:grid-cols-[minmax(0,1fr)_340px]">
-                <div ref="queueList" class="min-w-0 py-1" data-testid="queue">
-                    <EmptyState v-if="!queue.length" :icon="PhGameController" title="Everyone is linked" class="py-10" data-testid="queue-empty">
-                        <template v-if="view === 'main'">Every trooper in your scope is linked on their unit's game. Other games are optional: see Any game missing.</template>
-                        <template v-else>Every trooper in your scope has an identity on every game.</template>
-                    </EmptyState>
-                    <ul v-else class="divide-y divide-border">
-                        <li
+            <SavedViews v-model="view" :views="views" variant="segment" label="Show" />
+
+            <KeptIdentitiesList v-if="view === 'kept'" :kept="kept ?? []" />
+            <EmptyState v-else-if="!queue.length" :icon="PhGameController" title="Everyone is linked" class="rounded-lg border border-border py-10" data-testid="queue-empty">
+                <template v-if="view === 'main'">Every trooper in your scope is linked on their unit's game. Other games are optional: see Missing any game.</template>
+                <template v-else>Every trooper in your scope has an identity on every game.</template>
+            </EmptyState>
+            <div v-else ref="queueList" class="overflow-x-auto rounded-md border border-border bg-card" data-testid="queue">
+                <table class="w-full text-[13px]">
+                    <thead>
+                        <tr class="border-b border-border bg-muted text-left text-xs text-muted-foreground">
+                            <th scope="col" class="px-4 py-2 font-medium">Trooper</th>
+                            <th scope="col" class="px-4 py-2 font-medium">Section</th>
+                            <th v-for="p in active" :key="p.value" scope="col" class="px-4 py-2 font-medium" :data-testid="`column-${p.value}`">{{ p.label }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                        <tr
                             v-for="trooper in queue"
                             :key="trooper.id"
                             :data-testid="`row-${trooper.id}`"
-                            :class="cn('flex scroll-mt-[calc(var(--shell-top,3rem)+0.5rem)] items-center justify-between gap-3 px-4 py-2.5',selectedId === trooper.id && 'bg-muted shadow-[inset_3px_0_0_var(--primary)]')"
+                            :class="cn('hover:bg-muted/50', selectedId === trooper.id && 'bg-primary/8 hover:bg-primary/8')"
                         >
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                    <button
-                                        type="button"
-                                        class="truncate rounded-sm text-left text-[13px] font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                        :data-testid="`name-${trooper.id}`"
-                                        :aria-label="`Show game identities of ${trooper.displayName}`"
-                                        @click="show(trooper)"
-                                    >
-                                        {{ trooper.displayName }}
-                                    </button>
-                                    <span
-                                        v-if="mainOf(trooper)"
-                                        :class="cn('rounded px-1.5 py-px text-[11px] font-medium', mainLinked(trooper) ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning')"
-                                        :data-testid="`main-${trooper.id}`"
-                                    >
-                                        {{ short(mainOf(trooper)) }} {{ mainLinked(trooper) ? 'linked' : 'not linked' }}
-                                    </span>
-                                    <span
-                                        v-for="p in otherLinked(trooper)"
-                                        :key="p.value"
-                                        class="rounded border border-border px-1 text-[10px] text-muted-foreground"
-                                        :data-testid="`chip-${trooper.id}-${p.value}`"
-                                        :title="`Linked on ${p.label}`"
-                                    >
-                                        {{ short(p) }}
-                                    </span>
-                                </div>
-                                <p class="truncate text-xs text-muted-foreground">
-                                    <template v-if="view !== 'everyone'">{{ missingText(trooper) }}</template>
-                                    <template v-else-if="linkedOf(trooper).length">
-                                        <span v-for="(p, index) in linkedOf(trooper)" :key="p.value">
-                                            <template v-if="index">, </template>{{ p.label }}: <bdi class="font-mono">{{ trooper.identities[p.value].platformId }}</bdi><template v-if="hasKinds(p)"> ({{ trooper.identities[p.value].idKind }})</template>
-                                        </span>
-                                        <template v-if="missingText(trooper)"> · {{ missingText(trooper) }}</template>
-                                    </template>
-                                    <template v-else>{{ missingText(trooper) }}</template>
-                                    <template v-if="trooper.section"> · {{ trooper.section }}</template>
-                                </p>
-                            </div>
-                            <Badge v-if="selectedId === trooper.id" variant="neutral">Editing</Badge>
-                            <Button v-else-if="wantsLink(trooper)" variant="secondary" size="sm" :data-testid="`open-${trooper.id}`" @click="open(trooper)">
-                                Add identity
-                            </Button>
-                        </li>
-                    </ul>
-                </div>
-
-                <!-- The column carries the divider and runs the list's full height; the aside inside it sticks below the
-                     shell bar (--shell-top) while the list scrolls, and scrolls inside itself when taller than the screen.
-                     Below `lg` it sits under the list and open() scrolls to it, clear of the sticky bar. -->
-                <div class="border-t border-border lg:border-t-0 lg:border-l">
-                    <aside
-                        ref="panel"
-                        tabindex="-1"
-                        class="scroll-mt-[calc(var(--shell-top,3rem)+0.5rem)] bg-background p-4 outline-none lg:sticky lg:top-[calc(var(--shell-top,3rem)+0.5rem)] lg:max-h-[calc(100dvh-var(--shell-top,3rem)-1rem)] lg:overflow-y-auto lg:overscroll-contain"
-                        data-testid="panel"
-                        :aria-label="selected ? `Game identities for ${selected.displayName}` : 'Game identity details'"
-                    >
-                    <EmptyState v-if="!selected" :icon="PhGameController" title="Choose a trooper" class="py-8">
-                        Choose one from the list to add or change their game identities.
-                    </EmptyState>
-
-                    <div v-else class="grid content-start gap-3.5">
-                        <div>
-                            <h2 class="text-[15px] font-semibold" data-testid="panel-name">{{ selected.displayName }}</h2>
-                            <p class="font-mono text-xs text-muted-foreground">{{ [selected.billet, selected.section].filter(Boolean).join(', ') }}</p>
-                        </div>
-
-                        <p v-if="viewAs" class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="read-only">
-                            <PhLockSimple aria-hidden="true" />Read-only while viewing as {{ viewAs.label }}
-                        </p>
-                        <p v-else-if="!editable" class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="read-only">
-                            <PhLockSimple aria-hidden="true" />Read-only: a staff grant lets you view this trooper, not change their links
-                        </p>
-
-                        <ul v-if="linkedOf(selected).length" class="grid gap-2" data-testid="identities">
-                            <li
-                                v-for="p in linkedOf(selected)"
-                                :key="p.value"
-                                :data-testid="`identity-${p.value}`"
-                                class="rounded-md border border-border bg-card px-2.5 py-2"
-                            >
-                                <div class="flex flex-wrap items-start justify-between gap-2">
-                                    <!-- Wraps, never truncates: the full ID must be checkable against the game. flex-wrap drops Edit/Remove below the text when it is too narrow. -->
-                                    <div class="min-w-0 flex-1 basis-32">
-                                        <p class="text-xs text-muted-foreground">
-                                            {{ p.label }}<template v-if="p.retired"> (retired)</template> ·
-                                            <span :data-testid="`source-${p.value}`">{{ sourceLabel(selected.identities[p.value].source) }}</span>
-                                        </p>
-                                        <p v-if="hasKinds(p)" class="text-xs text-muted-foreground" :data-testid="`kind-${p.value}`">{{ selected.identities[p.value].idKind }}</p>
-                                        <p class="font-mono text-[13px] font-medium break-all" :data-testid="`id-${p.value}`">{{ selected.identities[p.value].platformId }}</p>
-                                        <p v-if="selected.identities[p.value].gamertag" class="text-xs text-muted-foreground" :data-testid="`gamertag-${p.value}`">
-                                            {{ gamertagLabel(selected.identities[p.value]) }}: <bdi class="text-foreground">{{ selected.identities[p.value].gamertag }}</bdi>
-                                        </p>
-                                    </div>
-                                    <div v-if="removing !== p.value && removingAccount !== p.value" class="flex shrink-0 flex-wrap gap-1">
-                                        <Button v-if="!p.retired" variant="secondary" size="xs" :data-testid="`edit-${p.value}`" @click="edit(selected, p.value)">Edit</Button>
-                                        <Button
-                                            v-if="canFill(p, selected.identities[p.value])"
-                                            variant="secondary"
-                                            size="xs"
-                                            :data-testid="`fill-${p.value}`"
-                                            :disabled="!editable"
-                                            @click="fillFromServer(p.value)"
-                                        >
-                                            Fill in from game server
-                                        </Button>
-                                        <Button
-                                            variant="secondary"
-                                            size="xs"
-                                            class="text-destructive hover:text-destructive"
-                                            :data-testid="`remove-${p.value}`"
-                                            :disabled="!editable"
-                                            @click="removing = p.value"
-                                        >
-                                            Remove
-                                        </Button>
-                                        <Button
-                                            v-if="accountGames(selected, p.value).length > 1"
-                                            variant="secondary"
-                                            size="xs"
-                                            class="text-destructive hover:text-destructive"
-                                            :data-testid="`remove-account-${p.value}`"
-                                            :disabled="!editable"
-                                            @click="removingAccount = p.value"
-                                        >
-                                            Remove {{ selected.identities[p.value].idKind }} everywhere
-                                        </Button>
-                                    </div>
-                                </div>
-                                <div v-if="removing === p.value" class="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid="remove-confirm">
-                                    <span class="text-muted-foreground">Remove this link? Past attendance is unchanged.</span>
-                                    <Button variant="danger" size="xs" :data-testid="`confirm-remove-${p.value}`" :disabled="removeProcessing" @click="remove(p.value)">Remove</Button>
-                                    <Button variant="secondary" size="xs" @click="removing = null">Keep</Button>
-                                </div>
-                                <div v-if="removingAccount === p.value" class="mt-2 grid gap-2 text-xs" data-testid="remove-account-confirm">
-                                    <span class="text-muted-foreground">
-                                        Remove this ID from {{ joinNames(accountGames(selected, p.value)) }}? Past attendance is unchanged.
-                                    </span>
-                                    <div class="flex gap-2">
-                                        <Button variant="danger" size="xs" :data-testid="`confirm-remove-account-${p.value}`" :disabled="removeProcessing" @click="removeAccount(p.value)">
-                                            Remove {{ selected.identities[p.value].idKind }} everywhere
-                                        </Button>
-                                        <Button variant="secondary" size="xs" @click="removingAccount = null">Keep</Button>
-                                    </div>
-                                </div>
-                            </li>
-                        </ul>
-
-                        <p v-if="!active.length" class="text-xs text-muted-foreground" data-testid="no-active-games">
-                            Every game is retired, so no identity can be linked. An Admin can add or bring back a game under Settings, Games.
-                        </p>
-                        <template v-else-if="!formOpen">
-                            <p v-if="!linkedOf(selected).length" class="text-xs text-muted-foreground" data-testid="no-identities">No game identities yet.</p>
-                            <Button
-                                v-if="missingOf(selected).length && editable"
-                                variant="secondary"
-                                size="sm"
-                                class="justify-self-start"
-                                data-testid="panel-add"
-                                @click="edit(selected, startingGame(selected))"
-                            >
-                                Add identity
-                            </Button>
-                        </template>
-                        <form v-else class="grid gap-3" data-testid="identity-form" @submit.prevent="save">
-                            <div class="grid gap-1.5">
-                                <Label for="identity-game">Game</Label>
-                                <NativeSelect id="identity-game" :model-value="platform" data-testid="identity-game" @update:model-value="fill(selected, $event)">
-                                    <option v-for="p in active" :key="p.value" :value="p.value">{{ p.label }}{{ selected.identities[p.value] ? ' (linked)' : '' }}</option>
-                                </NativeSelect>
-                            </div>
-                            <div v-if="kinds.length > 1" class="grid gap-1.5">
-                                <Label for="identity-kind">ID kind</Label>
-                                <NativeSelect id="identity-kind" v-model="form.id_kind" data-testid="identity-kind" :aria-invalid="!!form.errors.id_kind">
-                                    <option v-for="kind in kinds" :key="kind" :value="kind">{{ kind }}</option>
-                                </NativeSelect>
-                                <p v-if="form.errors.id_kind" class="text-xs text-destructive" data-testid="error-id_kind">{{ form.errors.id_kind }}</p>
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="identity-id">{{ form.id_kind || kinds[0] }}</Label>
-                                <Input
-                                    id="identity-id"
-                                    v-model="form.platform_id"
-                                    data-testid="identity-id"
-                                    :placeholder="`Paste the ${form.id_kind || kinds[0]}`"
-                                    autocomplete="off"
-                                    class="font-mono"
-                                    :aria-invalid="!!form.errors.platform_id"
-                                    :aria-describedby="form.errors.platform_id ? 'identity-id-error' : idHint ? 'identity-id-hint' : undefined"
-                                />
-                                <p v-if="idHint && !form.errors.platform_id" id="identity-id-hint" class="text-xs text-muted-foreground" data-testid="identity-id-hint">{{ idHint }}</p>
-                                <p
-                                    v-if="form.errors.platform_id"
-                                    id="identity-id-error"
-                                    role="alert"
-                                    class="rounded-md bg-destructive/10 px-2.5 py-1.5 text-[13px] text-destructive"
-                                    data-testid="error-platform_id"
+                            <td class="px-4 py-2">
+                                <button
+                                    type="button"
+                                    class="rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    :data-testid="`name-${trooper.id}`"
+                                    :aria-label="`Show game identities of ${trooper.displayName}`"
+                                    @click="show(trooper)"
                                 >
-                                    {{ form.errors.platform_id }}
+                                    {{ trooper.displayName }}
+                                </button>
+                                <span v-if="trooper.billet" class="ml-1.5 text-xs text-muted-foreground">{{ trooper.billet }}</span>
+                            </td>
+                            <td class="px-4 py-2 text-muted-foreground">{{ trooper.section }}</td>
+                            <td v-for="p in active" :key="p.value" class="px-4 py-2" :data-testid="`cell-${trooper.id}-${p.value}`">
+                                <button
+                                    v-if="trooper.identities[p.value]"
+                                    type="button"
+                                    class="flex items-center gap-2 rounded-sm text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    :title="trooper.identities[p.value].platformId"
+                                    :aria-label="`${p.label} identity of ${trooper.displayName}`"
+                                    @click="show(trooper, p.value)"
+                                >
+                                    <span class="font-mono text-xs">{{ tail(trooper.identities[p.value].platformId) }}</span>
+                                    <span v-if="hasKinds(p)" class="text-xs text-muted-foreground">{{ trooper.identities[p.value].idKind ?? p.idKinds[0] }}</span>
+                                    <span v-if="p.value === trooper.mainGame && !mainLinked(trooper)" class="text-xs text-warning">needs {{ p.requiredKind }}</span>
+                                </button>
+                                <button
+                                    v-else-if="trooper.editable && !viewAs"
+                                    type="button"
+                                    :class="cn('inline-flex items-center gap-1 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none', p.value === trooper.mainGame ? 'text-destructive underline underline-offset-2' : 'text-muted-foreground hover:text-foreground')"
+                                    :data-testid="p.value === startingGame(trooper) ? `open-${trooper.id}` : `add-${trooper.id}-${p.value}`"
+                                    :aria-label="`Add a ${p.label} identity for ${trooper.displayName}`"
+                                    @click="open(trooper, p.value)"
+                                >
+                                    <PhPlus class="size-3.5" aria-hidden="true" />Add
+                                </button>
+                                <NoValue v-else />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </template>
+    </div>
+
+    <RecordFlyout
+        :open="Boolean(selected)"
+        :title="selected?.displayName ?? 'Game identities'"
+        :kind="selected ? [selected.billet, selected.section].filter(Boolean).join(' · ') : null"
+        @update:open="(value) => !value && close()"
+    >
+        <p v-if="notice" role="alert" class="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive" data-testid="notice">{{ notice }}</p>
+            <div v-if="selected" ref="panel" tabindex="-1" class="grid content-start gap-3.5 outline-none" data-testid="panel">
+                <p class="sr-only" data-testid="panel-name">{{ selected.displayName }}</p>
+
+                <p v-if="viewAs" class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="read-only">
+                    <PhLockSimple aria-hidden="true" />Read-only while viewing as {{ viewAs.label }}
+                </p>
+                <p v-else-if="!editable" class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="read-only">
+                    <PhLockSimple aria-hidden="true" />Read-only: a staff grant lets you view this trooper, not change their links
+                </p>
+
+                <ul v-if="linkedOf(selected).length" class="grid gap-2" data-testid="identities">
+                    <li
+                        v-for="p in linkedOf(selected)"
+                        :key="p.value"
+                        :data-testid="`identity-${p.value}`"
+                        class="rounded-md border border-border bg-card px-2.5 py-2"
+                    >
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <!-- Wraps, never truncates: the full ID must be checkable against the game. flex-wrap drops Edit/Remove below the text when it is too narrow. -->
+                            <div class="min-w-0 flex-1 basis-32">
+                                <p class="text-xs text-muted-foreground">
+                                    {{ p.label }}<template v-if="p.retired"> (retired)</template> ·
+                                    <span :data-testid="`source-${p.value}`">{{ sourceLabel(selected.identities[p.value].source) }}</span>
+                                </p>
+                                <p v-if="hasKinds(p)" class="text-xs text-muted-foreground" :data-testid="`kind-${p.value}`">{{ selected.identities[p.value].idKind }}</p>
+                                <p class="font-mono text-[13px] font-medium break-all" :data-testid="`id-${p.value}`">{{ selected.identities[p.value].platformId }}</p>
+                                <p v-if="selected.identities[p.value].gamertag" class="text-xs text-muted-foreground" :data-testid="`gamertag-${p.value}`">
+                                    {{ gamertagLabel(selected.identities[p.value]) }}: <bdi class="text-foreground">{{ selected.identities[p.value].gamertag }}</bdi>
                                 </p>
                             </div>
-                            <div v-if="canLookUp" class="grid gap-1.5">
-                                <Button type="button" variant="secondary" size="sm" class="justify-self-start" data-testid="identity-lookup" :disabled="lookingUp || !editable" @click="lookUp">
+                            <div v-if="removing !== p.value && removingAccount !== p.value" class="flex shrink-0 flex-wrap gap-1">
+                                <Button v-if="!p.retired" variant="secondary" size="xs" :data-testid="`edit-${p.value}`" @click="edit(selected, p.value)">Edit</Button>
+                                <Button
+                                    v-if="canFill(p, selected.identities[p.value])"
+                                    variant="secondary"
+                                    size="xs"
+                                    :data-testid="`fill-${p.value}`"
+                                    :disabled="!editable"
+                                    @click="fillFromServer(p.value)"
+                                >
                                     Fill in from game server
                                 </Button>
+                                <Button
+                                    variant="secondary"
+                                    size="xs"
+                                    class="text-destructive hover:text-destructive"
+                                    :data-testid="`remove-${p.value}`"
+                                    :disabled="!editable"
+                                    @click="removing = p.value"
+                                >
+                                    Remove
+                                </Button>
+                                <Button
+                                    v-if="accountGames(selected, p.value).length > 1"
+                                    variant="secondary"
+                                    size="xs"
+                                    class="text-destructive hover:text-destructive"
+                                    :data-testid="`remove-account-${p.value}`"
+                                    :disabled="!editable"
+                                    @click="removingAccount = p.value"
+                                >
+                                    Remove {{ selected.identities[p.value].idKind }} everywhere
+                                </Button>
                             </div>
-                            <p v-if="lookupNote" class="text-xs text-muted-foreground" role="status" data-testid="identity-lookup-note">{{ lookupNote }}</p>
-                            <div v-if="wantsGamertag" class="grid gap-1.5">
-                                <Label for="identity-gamertag">Gamertag (optional)</Label>
-                                <Input
-                                    id="identity-gamertag"
-                                    v-model="form.gamertag"
-                                    data-testid="identity-gamertag"
-                                    autocomplete="off"
-                                    maxlength="100"
-                                    :aria-invalid="!!form.errors.gamertag"
-                                    @input="form.gamertag_from_server = false"
-                                />
-                                <p class="text-xs text-muted-foreground">Shown beside the ID only. It can change, so the ID is what attendance is matched on.</p>
-                                <p v-if="form.errors.gamertag" class="text-xs text-destructive" data-testid="error-gamertag">{{ form.errors.gamertag }}</p>
-                            </div>
-                            <label v-if="account && otherCovered.length" for="every-game-input" class="flex items-start gap-2 text-[13px]" data-testid="every-game">
-                                <Checkbox id="every-game-input" v-model="everyGame" class="mt-0.5" data-testid="every-game-input" />
-                                <span>
-                                    Link to every game
-                                    <span class="block text-xs text-muted-foreground" data-testid="every-game-hint">
-                                        Also links this {{ ACCOUNT_LABELS[account] }} ID on {{ joinNames(otherCovered) }}.
-                                    </span>
-                                </span>
-                            </label>
+                        </div>
+                        <div v-if="removing === p.value" class="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid="remove-confirm">
+                            <span class="text-muted-foreground">Remove this link? Past attendance is unchanged.</span>
+                            <Button variant="danger" size="xs" :data-testid="`confirm-remove-${p.value}`" :disabled="removeProcessing" @click="remove(p.value)">Remove</Button>
+                            <Button variant="secondary" size="xs" @click="removing = null">Keep</Button>
+                        </div>
+                        <div v-if="removingAccount === p.value" class="mt-2 grid gap-2 text-xs" data-testid="remove-account-confirm">
+                            <span class="text-muted-foreground">
+                                Remove this ID from {{ joinNames(accountGames(selected, p.value)) }}? Past attendance is unchanged.
+                            </span>
                             <div class="flex gap-2">
-                                <Button variant="primary" type="submit" data-testid="identity-save" :disabled="form.processing || !editable">{{ existing ? 'Save changes' : 'Save identity' }}</Button>
-                                <Button type="button" variant="secondary" data-testid="identity-cancel" @click="close()">Cancel</Button>
+                                <Button variant="danger" size="xs" :data-testid="`confirm-remove-account-${p.value}`" :disabled="removeProcessing" @click="removeAccount(p.value)">
+                                    Remove {{ selected.identities[p.value].idKind }} everywhere
+                                </Button>
+                                <Button variant="secondary" size="xs" @click="removingAccount = null">Keep</Button>
                             </div>
-                        </form>
-                    </div>
-                    </aside>
-                </div>
-            </div>
-        </Card>
+                        </div>
+                    </li>
+                </ul>
 
-        <KeptIdentitiesList v-if="kept && !viewAs" :kept="kept" />
+                <p v-if="!active.length" class="text-xs text-muted-foreground" data-testid="no-active-games">
+                    Every game is retired, so no identity can be linked. An Admin can add or bring back a game under Settings, Games.
+                </p>
+                <template v-else-if="!formOpen">
+                    <p v-if="!linkedOf(selected).length" class="text-xs text-muted-foreground" data-testid="no-identities">No game identities yet.</p>
+                    <Button
+                        v-if="wantsLink(selected) && editable"
+                        variant="secondary"
+                        size="sm"
+                        class="justify-self-start"
+                        data-testid="panel-add"
+                        @click="edit(selected, startingGame(selected))"
+                    >
+                        Add identity
+                    </Button>
+                </template>
+                <form v-else class="grid gap-3" data-testid="identity-form" @submit.prevent="save">
+                    <div class="grid gap-1.5">
+                        <Label for="identity-game">Game</Label>
+                        <NativeSelect id="identity-game" :model-value="platform" data-testid="identity-game" @update:model-value="fill(selected, $event)">
+                            <option v-for="p in active" :key="p.value" :value="p.value">{{ p.label }}{{ selected.identities[p.value] ? ' (linked)' : '' }}</option>
+                        </NativeSelect>
+                    </div>
+                    <div v-if="kinds.length > 1" class="grid gap-1.5">
+                        <Label for="identity-kind">ID kind</Label>
+                        <NativeSelect id="identity-kind" v-model="form.id_kind" data-testid="identity-kind" :aria-invalid="!!form.errors.id_kind">
+                            <option v-for="kind in kinds" :key="kind" :value="kind">{{ kind }}</option>
+                        </NativeSelect>
+                        <p v-if="form.errors.id_kind" class="text-xs text-destructive" data-testid="error-id_kind">{{ form.errors.id_kind }}</p>
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="identity-id">{{ form.id_kind || kinds[0] }}</Label>
+                        <Input
+                            id="identity-id"
+                            v-model="form.platform_id"
+                            data-testid="identity-id"
+                            :placeholder="`Paste the ${form.id_kind || kinds[0]}`"
+                            autocomplete="off"
+                            class="font-mono"
+                            :aria-invalid="!!form.errors.platform_id"
+                            :aria-describedby="form.errors.platform_id ? 'identity-id-error' : idHint ? 'identity-id-hint' : undefined"
+                        />
+                        <p v-if="idHint && !form.errors.platform_id" id="identity-id-hint" class="text-xs text-muted-foreground" data-testid="identity-id-hint">{{ idHint }}</p>
+                        <p
+                            v-if="form.errors.platform_id"
+                            id="identity-id-error"
+                            role="alert"
+                            class="rounded-md bg-destructive/10 px-2.5 py-1.5 text-[13px] text-destructive"
+                            data-testid="error-platform_id"
+                        >
+                            {{ form.errors.platform_id }}
+                        </p>
+                    </div>
+                    <div v-if="canLookUp" class="grid gap-1.5">
+                        <Button type="button" variant="secondary" size="sm" class="justify-self-start" data-testid="identity-lookup" :disabled="lookingUp || !editable" @click="lookUp">
+                            Fill in from game server
+                        </Button>
+                    </div>
+                    <p v-if="lookupNote" class="text-xs text-muted-foreground" role="status" data-testid="identity-lookup-note">{{ lookupNote }}</p>
+                    <div v-if="wantsGamertag" class="grid gap-1.5">
+                        <Label for="identity-gamertag">Gamertag (optional)</Label>
+                        <Input
+                            id="identity-gamertag"
+                            v-model="form.gamertag"
+                            data-testid="identity-gamertag"
+                            autocomplete="off"
+                            maxlength="100"
+                            :aria-invalid="!!form.errors.gamertag"
+                            @input="form.gamertag_from_server = false"
+                        />
+                        <p class="text-xs text-muted-foreground">Shown beside the ID only. It can change, so the ID is what attendance is matched on.</p>
+                        <p v-if="form.errors.gamertag" class="text-xs text-destructive" data-testid="error-gamertag">{{ form.errors.gamertag }}</p>
+                    </div>
+                    <label v-if="account && otherCovered.length" for="every-game-input" class="flex items-start gap-2 text-[13px]" data-testid="every-game">
+                        <Checkbox id="every-game-input" v-model="everyGame" class="mt-0.5" data-testid="every-game-input" />
+                        <span>
+                            Also link it on every game that uses this {{ ACCOUNT_LABELS[account] }} account
+                            <span class="block text-xs text-muted-foreground" data-testid="every-game-hint">
+                                Also links this {{ ACCOUNT_LABELS[account] }} ID on {{ joinNames(otherCovered) }}.
+                            </span>
+                        </span>
+                    </label>
+                    <div class="flex gap-2">
+                        <Button variant="primary" type="submit" data-testid="identity-save" :disabled="form.processing || !editable || collision">{{ existing ? 'Save changes' : 'Link identity' }}</Button>
+                        <Button type="button" variant="secondary" data-testid="identity-cancel" @click="close()">Cancel</Button>
+                    </div>
+                </form>
+                <p class="text-xs text-muted-foreground" data-testid="audit-note">Every link, edit and removal is written to the audit log.</p>
+            </div>
+    </RecordFlyout>
     </div>
 </template>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import GameIdentities from '../GameIdentities.vue';
 
 const page = reactive({ url: '/game-identities', props: { viewAs: null } });
@@ -53,7 +53,10 @@ const TROOPERS = [
     trooper(3, 'SPC Halvorsen.K', { hll: { platformId: '8765' }, arma: { platformId: 'a41f' } }),
 ];
 
-const factory = (troopers = TROOPERS) => mount(GameIdentities, { props: { platforms: PLATFORMS, troopers } });
+// The flyout renders its content in place while open, so the tests read the form beside the table.
+const RecordFlyout = { name: 'RecordFlyout', props: ['open', 'title', 'kind'], emits: ['update:open'], template: '<section v-if="open" data-testid="flyout" :aria-label="title"><slot /></section>' };
+config.global.stubs = { ...config.global.stubs, RecordFlyout };
+const factory = (troopers = TROOPERS, props = {}) => mount(GameIdentities, { props: { platforms: PLATFORMS, troopers, ...props } });
 
 describe('GameIdentities page', () => {
     beforeEach(() => {
@@ -61,9 +64,11 @@ describe('GameIdentities page', () => {
         del.mockReset();
         formState.errors = {};
         page.props.viewAs = null;
+        // Saved views keep the view in the URL; each test starts from a bare one.
+        window.history.replaceState(null, '', '/game-identities');
     });
 
-    it('counts troopers linked on their unit game, not every game slot (C/ACD feedback)', () => {
+    it('gives each game a coverage tile of the troopers whose unit plays it, and a Read on the server tile (Story 10.14)', () => {
         const wrapper = factory([
             { ...TROOPERS[0], mainGame: 'hll' },
             { ...TROOPERS[1], mainGame: 'hll' },
@@ -71,39 +76,39 @@ describe('GameIdentities page', () => {
             { ...trooper(4, 'CPL Abara.T', { arma: { platformId: 'b2' } }), mainGame: null },
         ]);
 
-        // Ortega and Halvorsen are linked on their unit's game; Dube is not; Abara's unit plays none, so is not counted.
-        expect(wrapper.get('[data-testid="coverage-linked"]').text()).toBe('2');
-        expect(wrapper.get('[data-testid="coverage-slots"]').text()).toBe('3');
-        expect(wrapper.get('[data-testid="coverage"]').text()).toContain("of 3 troopers linked on their unit's game");
-        expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('67');
+        // Ortega is linked on Hell Let Loose, Dube is not; Halvorsen is the one Arma player and is linked; Abara's unit plays none.
+        expect(wrapper.get('[data-testid="coverage-hll"]').text()).toContain('50%');
+        expect(wrapper.get('[data-testid="coverage-hll-count"]').text()).toBe('1 of 2 linked');
+        expect(wrapper.get('[data-testid="coverage-arma-count"]').text()).toBe('1 of 1 linked');
+        expect(wrapper.get('[data-testid="coverage-read"]').text()).toContain('Matching is by ID, never by name.');
     });
 
-    it('opens on the unit-game queue, and marks the other games optional', async () => {
+    it('opens on the troopers missing their unit game, the Add for that game in red, the others plain', async () => {
         const wrapper = factory([
             { ...TROOPERS[0], mainGame: 'hll' },
             { ...TROOPERS[1], mainGame: 'hll' },
             { ...TROOPERS[2], mainGame: 'arma' },
         ]);
 
-        expect(wrapper.get('[data-testid="view-main"]').attributes('aria-pressed')).toBe('true');
-        expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Unit game missing');
+        expect(wrapper.get('[data-testid="view-main"]').attributes('data-state')).toBe('on');
+        expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Missing unit game');
         expect(wrapper.find('[data-testid="row-1"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="row-2"]').text()).toContain('Missing Hell Let Loose · Optional: Arma Reforger');
+        expect(wrapper.get('[data-testid="open-2"]').classes()).toContain('text-destructive');
+        expect(wrapper.get('[data-testid="add-2-arma"]').classes()).not.toContain('text-destructive');
 
         await wrapper.get('[data-testid="view-needs"]').trigger('click');
 
-        expect(wrapper.get('[data-testid="view-needs"]').text()).toContain('Any game missing');
-        expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Optional: Arma Reforger');
-        expect(wrapper.get('[data-testid="row-1"]').text()).not.toContain('Missing');
+        expect(wrapper.get('[data-testid="view-needs"]').text()).toContain('Missing any game');
+        expect(wrapper.get('[data-testid="cell-1-hll"]').text()).toContain('7656');
+        expect(wrapper.get('[data-testid="cell-1-arma"]').text()).toContain('Add');
     });
 
-    it('says every link is optional where no unit plays a game, and opens on Any game missing', () => {
+    it('says every link is optional where no unit plays a game, and opens on Missing any game', () => {
         const wrapper = factory();
 
-        expect(wrapper.find('[data-testid="coverage-linked"]').exists()).toBe(false);
-        expect(wrapper.find('[role="progressbar"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="coverage-none"]').text()).toContain('every link is optional');
-        expect(wrapper.get('[data-testid="view-needs"]').attributes('aria-pressed')).toBe('true');
+        expect(wrapper.get('[data-testid="coverage-hll-count"]').text()).toBe('2 of 3 linked · optional');
+        expect(wrapper.find('[data-testid="view-main"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('on');
     });
 
     it('counts a unit game that names a kind as linked only by that kind (EOS on HLL Vietnam)', async () => {
@@ -118,11 +123,13 @@ describe('GameIdentities page', () => {
             },
         });
 
-        expect(wrapper.get('[data-testid="coverage-linked"]').text()).toBe('1');
-        expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Missing Hell Let Loose: Vietnam (needs EOS ID)');
+        expect(wrapper.get('[data-testid="coverage-hllv-count"]').text()).toBe('1 of 2 linked');
+        expect(wrapper.get('[data-testid="cell-1-hllv"]').text()).toContain('needs EOS ID');
+        expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Missing HLLV');
         expect(wrapper.find('[data-testid="row-2"]').exists()).toBe(false);
 
-        await wrapper.get('[data-testid="open-1"]').trigger('click');
+        await wrapper.get('[data-testid="name-1"]').trigger('click');
+        await wrapper.get('[data-testid="panel-add"]').trigger('click');
 
         expect(wrapper.get('[data-testid="identity-game"]').element.value).toBe('hllv');
     });
@@ -139,7 +146,7 @@ describe('GameIdentities page', () => {
         ];
         const wrapper = mount(GameIdentities, { props: { platforms, troopers } });
 
-        expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Missing Hell Let Loose: Vietnam');
+        expect(wrapper.get('[data-testid="cell-1-hll-vietnam"]').text()).toContain('Add');
         expect(wrapper.find('[data-testid="row-2"]').exists()).toBe(false);
 
         await wrapper.get('[data-testid="open-1"]').trigger('click');
@@ -153,9 +160,9 @@ describe('GameIdentities page', () => {
         const troopers = [trooper(1, 'SGT Ortega.M', { hll: { platformId: '7656' }, squad: { platformId: 'eos' } })];
         const wrapper = mount(GameIdentities, { props: { platforms, troopers } });
 
-        expect(wrapper.get('[data-testid="coverage-none"]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Missing Arma Reforger');
-        expect(wrapper.get('[data-testid="row-1"]').text()).not.toContain('Squad');
+        expect(wrapper.find('[data-testid="coverage-squad"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="column-squad"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="cell-1-arma"]').text()).toContain('Add');
 
         await wrapper.get('[data-testid="open-1"]').trigger('click');
 
@@ -180,13 +187,13 @@ describe('GameIdentities page', () => {
         expect(wrapper.find('[data-testid="remove-hll"]').exists()).toBe(true);
     });
 
-    it('queues only troopers missing a game, saying which, and defaults to that view where no unit plays a game', () => {
+    it('lists only troopers missing a game, with an Add in each missing cell, where no unit plays a game', () => {
         const wrapper = factory();
 
-        expect(wrapper.get('[data-testid="view-needs"]').attributes('aria-pressed')).toBe('true');
+        expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('on');
         expect(wrapper.find('[data-testid="row-3"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="row-1"]').text()).toContain('Missing Arma Reforger');
-        expect(wrapper.get('[data-testid="row-2"]').text()).toContain('Missing Hell Let Loose and Arma Reforger');
+        expect(wrapper.get('[data-testid="row-1"]').findAll('button').map((b) => b.text())).toEqual(['SGT Ortega.M', '…7656'.slice(1), 'Add']);
+        expect(wrapper.get('[data-testid="row-2"]').findAll('[data-testid^="open-"], [data-testid^="add-"]')).toHaveLength(2);
     });
 
     it('lists everyone, linked or not, in the Everyone view', async () => {
@@ -198,30 +205,19 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="name-3"]').text()).toBe('SPC Halvorsen.K');
     });
 
-    it('tabs each row with their main game, linked or not, then chips the other games they are linked on', async () => {
-        const platforms = [
-            { value: 'hll', label: 'Hell Let Loose', abbreviation: 'HLL', idKinds: ['Steam ID'] },
-            { value: 'hllv', label: 'Hell Let Loose: Vietnam', abbreviation: 'HLLV', idKinds: ['Steam ID'] },
-        ];
-        const troopers = [
-            { ...trooper(1, 'SGT Ortega.M', { hll: { platformId: '7656' }, hllv: { platformId: '9' } }), mainGame: 'hllv' },
-            { ...trooper(2, 'PFC Dube.R', { hll: { platformId: '8' } }), mainGame: 'hllv' },
-            { ...trooper(3, 'SPC Halvorsen.K', { hll: { platformId: '7' } }), mainGame: null },
-        ];
+    it('shows each linked cell as the ID tail, and the kind where a game has several, the full ID in its title', async () => {
+        const platforms = [{ value: 'hll', label: 'Hell Let Loose', idKinds: ['Steam ID', 'Epic ID'] }];
+        const troopers = [trooper(1, 'SGT Ortega.M', { hll: { platformId: '76561198000000042', idKind: 'Steam ID' } })];
         const wrapper = mount(GameIdentities, { props: { platforms, troopers } });
         await wrapper.get('[data-testid="view-everyone"]').trigger('click');
 
-        expect(wrapper.get('[data-testid="main-1"]').text()).toBe('HLLV linked');
-        expect(wrapper.get('[data-testid="main-1"]').classes()).toContain('text-success');
-        expect(wrapper.get('[data-testid="chip-1-hll"]').text()).toBe('HLL');
-        expect(wrapper.find('[data-testid="chip-1-hllv"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="main-2"]').text()).toBe('HLLV not linked');
-        expect(wrapper.get('[data-testid="main-2"]').classes()).toContain('text-warning');
-        expect(wrapper.find('[data-testid="main-3"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="chip-3-hll"]').text()).toBe('HLL');
+        const cell = wrapper.get('[data-testid="cell-1-hll"] button');
+        expect(cell.text()).toMatch(/^…000042\s*Steam ID$/);
+        expect(cell.attributes('title')).toBe('76561198000000042');
 
-        await wrapper.get('[data-testid="view-main"]').trigger('click');
-        expect(wrapper.findAll('[data-testid^="row-"]').map((row) => row.attributes('data-testid'))).toEqual(['row-2']);
+        await cell.trigger('click');
+        expect(wrapper.get('[data-testid="id-hll"]').text()).toBe('76561198000000042');
+        expect(wrapper.find('[data-testid="identity-form"]').exists()).toBe(false);
     });
 
     it('shows the identities of a trooper from their name without the form, and Add identity opens it', async () => {
@@ -301,6 +297,33 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="identity-id"]').attributes('aria-invalid')).toBe('true');
     });
 
+    it('keeps Link off while the ID the server refused as already linked is unchanged (Story 10.14)', async () => {
+        const wrapper = factory();
+        await wrapper.get('[data-testid="open-2"]').trigger('click');
+        await wrapper.get('[data-testid="identity-id"]').setValue('7656');
+        await wrapper.get('[data-testid="identity-form"]').trigger('submit');
+        formState.errors = { platform_id: 'This Steam ID is already linked to SGT Ortega.M since 02NOV26. One ID belongs to one trooper.' };
+        put.mock.lastCall[1].onError(formState.errors);
+        await nextTick();
+
+        expect(wrapper.get('[data-testid="identity-save"]').text()).toBe('Link identity');
+        expect(wrapper.get('[data-testid="identity-save"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[data-testid="audit-note"]').text()).toContain('audit log');
+
+        await wrapper.get('[data-testid="identity-id"]').setValue('7657');
+        expect(wrapper.get('[data-testid="identity-save"]').attributes('disabled')).toBeUndefined();
+    });
+
+    it('lists kept identities as a fourth view for Admins', async () => {
+        const wrapper = factory(TROOPERS, { kept: [] });
+
+        expect(wrapper.get('[data-testid="view-kept"]').text()).toContain('Kept identities');
+        await wrapper.get('[data-testid="view-kept"]').trigger('click');
+        expect(wrapper.findComponent({ name: 'KeptIdentitiesList' }).exists()).toBe(true);
+        expect(wrapper.find('[data-testid="queue"]').exists()).toBe(false);
+        expect(factory().find('[data-testid="view-kept"]').exists()).toBe(false);
+    });
+
     it('prefills an existing identity for editing', async () => {
         const wrapper = factory();
         await wrapper.get('[data-testid="view-everyone"]').trigger('click');
@@ -346,7 +369,7 @@ describe('GameIdentities page', () => {
         const wrapper = factory();
         await wrapper.get('[data-testid="view-everyone"]').trigger('click');
 
-        expect(wrapper.get('[data-testid="row-3"]').text()).toContain('Hell Let Loose: 8765');
+        expect(wrapper.get('[data-testid="cell-3-hll"]').text()).toContain('8765');
         await wrapper.get('[data-testid="name-3"]').trigger('click');
         expect(wrapper.get('[data-testid="id-hll"]').text()).toBe('8765');
         expect(wrapper.find('[data-testid="identity-name"]').exists()).toBe(false);
@@ -360,21 +383,25 @@ describe('GameIdentities page', () => {
         expect(wrapper.find('[data-testid="identity-form"]').exists()).toBe(false);
     });
 
-    it('is read-only while viewing as someone else', async () => {
+    it('is read-only while viewing as someone else: no Add in the table, no Add identity in the flyout', async () => {
         page.props.viewAs = { label: 'Vasquez.R' };
         const wrapper = factory();
-        await wrapper.get('[data-testid="open-2"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="open-2"]').exists()).toBe(false);
+        await wrapper.get('[data-testid="name-2"]').trigger('click');
 
         expect(wrapper.get('[data-testid="read-only"]').text()).toContain('Vasquez.R');
-        expect(wrapper.get('[data-testid="identity-save"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.find('[data-testid="panel-add"]').exists()).toBe(false);
     });
 
     it('is read-only for a trooper the viewer only sees through a staff grant', async () => {
         const wrapper = factory([trooper(1, 'SGT Ortega.M', { hll: { platformId: '7656' } }, false), trooper(2, 'PFC Dube.R')]);
-        await wrapper.get('[data-testid="open-1"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="open-1"]').exists()).toBe(false);
+        await wrapper.get('[data-testid="name-1"]').trigger('click');
 
         expect(wrapper.get('[data-testid="read-only"]').text()).toContain('a staff grant lets you view this trooper');
-        expect(wrapper.get('[data-testid="identity-save"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.find('[data-testid="panel-add"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="remove-hll"]').attributes('disabled')).toBeDefined();
 
         await wrapper.get('[data-testid="open-2"]').trigger('click');
@@ -422,6 +449,7 @@ describe('GameIdentities panel in view', () => {
         formState.errors = {};
         page.props.viewAs = null;
         scrolled.mockReset();
+        window.history.replaceState(null, '', '/game-identities');
         wide = false;
         Element.prototype.scrollIntoView = scrolled;
         window.matchMedia = vi.fn(() => ({ matches: wide }));
@@ -431,39 +459,17 @@ describe('GameIdentities panel in view', () => {
 
     afterEach(() => host.remove());
 
-    it('sticks the panel below the shell bar on wide screens and lets it scroll inside itself', () => {
-        const classes = mountAttached().get('[data-testid="panel"]').classes();
-
-        expect(classes).toContain('lg:sticky');
-        expect(classes).toContain('lg:top-[calc(var(--shell-top,3rem)+0.5rem)]');
-        expect(classes).toContain('lg:max-h-[calc(100dvh-var(--shell-top,3rem)-1rem)]');
-        expect(classes).toContain('lg:overflow-y-auto');
-    });
-
-    it('does not clip the card with overflow-hidden, which would stop the panel sticking', () => {
-        const card = mountAttached().get('[data-testid="coverage"]').element.parentElement;
-
-        expect(card.classList.contains('overflow-hidden')).toBe(false);
-    });
-
-    it('scrolls the panel to the top on narrow screens when a trooper is picked, clear of the shell bar', async () => {
+    it('opens the trooper in the record flyout, titled with their name and billet', async () => {
         const wrapper = mountAttached();
         await wrapper.get('[data-testid="open-2"]').trigger('click');
-        await settle();
 
-        expect(scrolledEls()).toEqual(['panel']);
-        expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
-        expect(wrapper.get('[data-testid="panel"]').classes()).toContain('scroll-mt-[calc(var(--shell-top,3rem)+0.5rem)]');
+        const flyout = wrapper.findComponent({ name: 'RecordFlyout' });
+        expect(flyout.props('title')).toBe('PFC Dube.R');
+        expect(flyout.props('kind')).toBe('Rifleman · 1/A');
     });
 
-    it('leaves the page alone on wide screens, where the panel is already beside the list', async () => {
-        wide = true;
-        const wrapper = mountAttached();
-        await wrapper.get('[data-testid="open-2"]').trigger('click');
-        await settle();
 
-        expect(scrolled).not.toHaveBeenCalled();
-    });
+
 
     it('moves focus to the first form field when the panel opens', async () => {
         const wrapper = mountAttached();
@@ -513,17 +519,6 @@ describe('GameIdentities panel in view', () => {
         expect(scrolledEls()).toEqual(['row-1']);
     });
 
-    it('starts the panel from its top when a trooper is picked, so the first field is in sight', async () => {
-        const wrapper = mountAttached();
-        await wrapper.get('[data-testid="open-2"]').trigger('click');
-        await settle();
-        wrapper.get('[data-testid="panel"]').element.scrollTop = 120;
-        await wrapper.get('[data-testid="identity-cancel"]').trigger('click');
-        await wrapper.get('[data-testid="open-2"]').trigger('click');
-        await settle();
-
-        expect(wrapper.get('[data-testid="panel"]').element.scrollTop).toBe(0);
-    });
 
     it('returns to the row when removing a link finds the trooper gone from scope', async () => {
         del.mockReset();

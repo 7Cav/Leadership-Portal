@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import GameIdentities from '../GameIdentities.vue';
+
+// The identity form sits in the record flyout (Story 10.14); rendered in place while open.
+config.global.stubs = { ...config.global.stubs, RecordFlyout: { name: 'RecordFlyout', props: ['open', 'title', 'kind'], template: '<section v-if="open"><slot /></section>' } };
 
 // #174: a Steam or Epic ID can be linked to every game that asks for it, and removed from every game it is linked on.
 
