@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { PhList, PhMagnifyingGlass, PhQuestion } from '@phosphor-icons/vue';
+import { pageTrail } from '@/composables/usePageTrail';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
@@ -62,6 +63,8 @@ const trail = computed(() => {
 
     // A page nested under a nav item names its own last crumb (the trooper's name) in a `crumb` prop.
     if (found.nested && page.props.crumb) steps.push({ label: page.props.crumb, href: null });
+    // A page that adds its own steps (the roster's unit trail) puts them after its nav item (Story 10.7).
+    steps.push(...pageTrail.value);
 
     return steps;
 });

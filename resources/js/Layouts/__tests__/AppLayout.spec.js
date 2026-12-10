@@ -1,3 +1,4 @@
+import { pageTrail } from '@/composables/usePageTrail';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, nextTick } from 'vue';
@@ -212,6 +213,21 @@ describe('AppLayout', () => {
             expect(crumbs.text()).toMatch(/Home.*Roster/);
             expect(crumbs.find('a[href="/home"]').exists()).toBe(true);
             expect(wrapper.get('[data-testid="breadcrumb-current"]').text()).toBe('Roster');
+        });
+
+        it("adds a page's own steps after its nav item, linking Roster: Roster / Alpha Company / 1st Platoon (Story 10.7)", async () => {
+            pageTrail.value = [
+                { label: 'Alpha Company', href: '/roster/3' },
+                { label: '1st Platoon', href: null },
+            ];
+            wrapper = mountLayout({ url: '/roster/4' });
+
+            const crumbs = wrapper.get('nav[aria-label="Breadcrumb"]');
+            expect(crumbs.text()).toMatch(/Roster.*Alpha Company.*1st Platoon/);
+            expect(crumbs.find('a[href="/roster"]').exists()).toBe(true);
+            expect(crumbs.find('a[href="/roster/3"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="breadcrumb-current"]').text()).toBe('1st Platoon');
+            pageTrail.value = [];
         });
 
         it('reads a trooper page as a child of Roster: Roster / name, with Roster active in the sidebar', () => {
