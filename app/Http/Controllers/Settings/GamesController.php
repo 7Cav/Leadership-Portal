@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
+use App\Commands\Capture\CaptureSources;
 use App\Commands\GameIdentities\GameRetiredException;
 use App\Commands\Games\AddGame;
 use App\Commands\Games\ApplySharedAccountLinks;
@@ -20,9 +21,13 @@ use App\Models\IdKindFormat;
 use App\Models\SharedAccount;
 use App\Models\TelemetryInterface;
 use App\Models\TrooperGameIdentity;
+use App\Models\UnitType;
 use App\Repositories\GameInUseException;
 use App\Repositories\GameRepository;
+use App\Repositories\TelemetryConnectionRepository;
 use App\Repositories\TrooperGameIdentityRepository;
+use App\Repositories\UnitGame;
+use App\Repositories\UnitRepository;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -51,17 +56,33 @@ class GamesController extends Controller
         private readonly PageAccess $pages,
     ) {}
 
-    public function index(Request $request, ScopeResolver $scope, TrooperGameIdentityRepository $identities): Response
-    {
+    public function index(
+        Request $request,
+        ScopeResolver $scope,
+        TrooperGameIdentityRepository $identities,
+        UnitRepository $units,
+        ServersController $servers,
+        CaptureSources $sources,
+        TelemetryConnectionRepository $connections,
+    ): Response {
         // Open to everyone signed in (PageAccess::openSetting); the page shows a non-Admin only what is theirs.
         $this->pages->openSetting($request->user())->orAbort();
         $inUse = array_flip($this->games->inUseIds());
         $isAdmin = $scope->actsAsAdmin($request->user());
         $all = $isAdmin ? $identities->all() : null;
+        $identityCounts = $identities->countsByGame();
+        $sectionCounts = $this->sectionsByGame($units);
 
-        return Inertia::render('Settings/Games', [
+        // Games and servers (Story 10.19): the games, and for an Admin the Servers tab and how each game's reading
+        // stands. The servers stay Admin-only, as on their own page before: nobody else is sent any of it.
+        return Inertia::render('Settings/GamesAndServers', [
+            'tab' => $isAdmin && $request->query('tab') === 'servers' ? 'servers' : 'games',
+            'telemetry' => $isAdmin ? $servers->telemetry($request, $sources, $connections) : null,
             'games' => $this->games->all()->map(fn (Game $game) => [
                 'id' => $game->id,
+                // How many identities are linked for it and how many active sections play it, own or inherited.
+                'identities' => $identityCounts[$game->id] ?? 0,
+                'sections' => $sectionCounts[$game->id] ?? 0,
                 'slug' => $game->slug,
                 'name' => $game->name,
                 'abbreviation' => $game->abbreviation,
@@ -101,6 +122,21 @@ class GamesController extends Controller
                     'problems' => $row['problems'],
                 ])->values()->all() : [],
         ]);
+    }
+
+    /**
+     * How many active sections play each game, by game id: a section's own game, else the one it inherits.
+     *
+     * @return array<int, int>
+     */
+    private function sectionsByGame(UnitRepository $units): array
+    {
+        $tree = $units->tree()->keyBy('id');
+
+        return collect(UnitGame::resolve($tree))
+            ->filter(fn (UnitGame $game) => $tree->get($game->unitId)?->type === UnitType::Section)
+            ->countBy(fn (UnitGame $game) => $game->gameId)
+            ->all();
     }
 
     public function store(Request $request, AddGame $command, SetGameEventTags $setTags, SetGameEventCalendars $setCalendars): RedirectResponse

@@ -25,8 +25,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Inertia\Inertia;
-use Inertia\Response;
 
 /**
  * The game servers the telemetry APIs list (#389): an Admin fetches them, selects the ones the portal should know
@@ -36,6 +34,9 @@ use Inertia\Response;
  * and when and why it last failed (#183), as recorded by the capture runs and "Test connection", so an Admin can tell
  * "the feed is down" from "nobody played". Reads the repositories directly; the writes and the test are Commands, the
  * Admin's choices audited (AD-16); a test only reads, so it is not.
+ *
+ * Since Story 10.19 the servers are the Servers tab of Games and servers: GamesController renders that page with
+ * {@see telemetry()}, and the old address redirects there.
  *
  * The whole screen is Admin-only, like the audit log. Viewing follows a view-as preview (an Admin previewing a leader
  * sees what that leader would: a 403); the writes check the real Admin rule, `ScopeResolver::isAdmin()` (AD-6), before anything else, so a
@@ -51,14 +52,30 @@ class ServersController extends Controller
         private readonly PageAccess $pages,
     ) {}
 
-    public function index(Request $request, ScopeResolver $scope, CaptureSources $sources, TelemetryConnectionRepository $connections): Response
+    /**
+     * The old address of the screen: since Story 10.19 the servers are the Servers tab of Games and servers. Still
+     * Admin-only, so a non-Admin gets the same 403 as before rather than a redirect to a tab they cannot see.
+     */
+    public function index(Request $request): RedirectResponse
     {
         $this->pages->adminSetting($request->user(), 'Only an Admin may manage game servers.')->orAbort();
 
+        return redirect()->route('settings.games', ['tab' => 'servers']);
+    }
+
+    /**
+     * What Games and servers shows an Admin about reading attendance (Story 10.19): the fetched servers, each game's
+     * sources and how they last went, the interfaces and their credentials, and the last fetch and test, flashed once.
+     * The caller has already checked the viewer is an Admin.
+     *
+     * @return array<string, mixed>
+     */
+    public function telemetry(Request $request, CaptureSources $sources, TelemetryConnectionRepository $connections): array
+    {
         $recorded = $connections->allByGame();
         $servers = $this->servers->all();
 
-        return Inertia::render('Settings/Servers', [
+        return [
             'servers' => $servers->map(fn (GameServer $server) => [
                 'id' => $server->id,
                 'interface' => $server->interface->value,
@@ -104,14 +121,14 @@ class ServersController extends Controller
             'types' => array_map(fn (GameServerType $type) => ['value' => $type->value, 'label' => $type->label()], GameServerType::cases()),
             'fetchResult' => $request->session()->get('servers_fetch'),
             'testResult' => $request->session()->get('connection_test'),
-        ]);
+        ];
     }
 
     public function fetch(Request $request, FetchGameServers $command): RedirectResponse
     {
         $this->authorizeAdmin($request);
 
-        return redirect()->route('settings.servers')->with('servers_fetch', $command->handle());
+        return redirect()->route('settings.games', ['tab' => 'servers'])->with('servers_fetch', $command->handle());
     }
 
     public function update(Request $request, int $server, UpdateGameServer $command): RedirectResponse
@@ -137,7 +154,7 @@ class ServersController extends Controller
             throw ValidationException::withMessages(['server' => $e->getMessage()]);
         }
 
-        return redirect()->route('settings.servers');
+        return redirect()->route('settings.games', ['tab' => 'servers']);
     }
 
     /** Reads each source of the game once, read-only, and records the outcome like a capture run would (#183). */
@@ -146,7 +163,7 @@ class ServersController extends Controller
         $this->authorizeAdmin($request);
         $game = $this->games->find($game) ?? abort(404);
 
-        return redirect()->route('settings.servers')->with('connection_test', ['gameId' => $game->id, 'outcomes' => $command->handle($game)]);
+        return redirect()->route('settings.games')->with('connection_test', ['gameId' => $game->id, 'outcomes' => $command->handle($game)]);
     }
 
     /** @return array{lastSucceededAt: string|null, lastFailedAt: string|null, lastFailureReason: string|null} */
