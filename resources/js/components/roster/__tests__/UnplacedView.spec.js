@@ -36,6 +36,18 @@ describe('Unplaced view (10.7)', () => {
         expect(factory({ rows: [], total: 0 }).find('[data-testid="unplaced-none"]').text()).toContain('All synced troopers are placed');
     });
 
+    it('says a search only covers the rows sent when the list is capped (review findings)', async () => {
+        const capped = factory({ total: 140 });
+        capped.vm.$.setupState.search = 'nobody';
+        await capped.vm.$nextTick();
+        expect(capped.find('[data-testid="unplaced-no-match"]').text()).toBe('None of the first 3 of 140 unplaced troopers matches "nobody". Place some to bring the rest in.');
+
+        const whole = factory();
+        whole.vm.$.setupState.search = 'nobody';
+        await whole.vm.$nextTick();
+        expect(whole.find('[data-testid="unplaced-no-match"]').text()).toBe('No unplaced trooper matches "nobody".');
+    });
+
     it('opens the flyout on Place… and writes through the placement endpoint with the unit and the reason', async () => {
         const wrapper = factory();
         await wrapper.find('[data-testid="assign-trooper"]').trigger('click');

@@ -131,7 +131,11 @@ function submit() {
                             </td>
                         </tr>
                         <tr v-if="!rows.length">
-                            <td colspan="4" class="px-3 py-8 text-center text-muted-foreground">No unplaced trooper matches "{{ search.trim() }}".</td>
+                            <td colspan="4" class="px-3 py-8 text-center text-muted-foreground" data-testid="unplaced-no-match">
+                                <!-- Only the first rows are sent, so the search cannot say a trooper further down is not there. -->
+                                <template v-if="capped">None of the first {{ unplaced.rows.length }} of {{ unplaced.total }} unplaced troopers matches "{{ search.trim() }}". Place some to bring the rest in.</template>
+                                <template v-else>No unplaced trooper matches "{{ search.trim() }}".</template>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
