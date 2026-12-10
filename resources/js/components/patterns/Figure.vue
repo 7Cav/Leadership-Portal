@@ -5,7 +5,7 @@ import NoValue from '@/components/NoValue.vue';
 // One figure, usually in a FiguresRow (Story 10.4; the staff HQ strip sets its own grid): its label, the value (an en dash when there is none, never a zero), an
 // optional unit and change against the last sent report, then whatever sits under it: a Sparkline in `trend`, a
 // second line in the default slot. `warn` colours the value when it alone needs attention; `compact` is the smaller
-// value of a strip inside a card.
+// value of a strip inside a card. The `label` slot replaces the label's text, e.g. with a tooltip trigger for its source.
 defineProps({
     label: { type: String, required: true },
     value: { type: [String, Number], default: null },
@@ -18,7 +18,7 @@ defineProps({
 
 <template>
     <div class="flex min-w-0 flex-col bg-card" :class="compact ? 'gap-1 px-4 py-3' : 'p-3.5'" data-slot="figure">
-        <dt class="text-xs text-muted-foreground">{{ label }}</dt>
+        <dt class="text-xs text-muted-foreground"><slot name="label">{{ label }}</slot></dt>
         <dd class="flex items-baseline gap-2" :class="compact ? '' : 'mt-0.5'">
             <span class="font-semibold whitespace-nowrap tabular-nums" :class="[compact ? 'text-lg' : 'text-2xl tracking-tight', { 'text-warning': warn }]" data-slot="figure-value">
                 <NoValue v-if="value === null || value === undefined" />

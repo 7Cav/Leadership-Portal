@@ -82,3 +82,34 @@ export function loaStatus(cover, sync = null) {
         details,
     };
 }
+
+// The LoaSyncNote sentence (Story 4.3, AD-20): where the leave data comes from and when it last synced, for the screens
+// whose figures move with leave. Also the Home figures' tooltip (Story 10.15), so both say the same thing. A failed,
+// overdue or missing sync is said in words, so a stale on-LOA count is never read as current.
+export function loaSyncText(sync) {
+    const { source, lastSyncedAt } = sync;
+    const at = lastSyncedAt ? `${forumDateTime(lastSyncedAt)}Z` : null;
+    // The latest finished run was a failure or only partial: the stale state names that rather than "overdue".
+    const failed = Boolean(sync.latestStatus) && sync.latestStatus !== 'success';
+
+    // No sync yet does not mean no leave on the page (tutorial and demo leave, rows kept from before), and `sync` says
+    // nothing about the rows, so the note never claims nobody is on LOA.
+    let status;
+    if (!at) {
+        status = failed
+            ? `Leave from ${source}: the sync failed and has never succeeded, so leave shown may be incomplete`
+            : `Leave from ${source} has not synced yet, so leave shown may be incomplete`;
+    } else if (!sync.stale) {
+        status = `Leave from ${source}, synced ${at}`;
+    } else {
+        status = failed
+            ? `Leave from ${source}: the latest sync did not succeed, so on LOA and at-risk use the last good sync, ${at}`
+            : `Leave from ${source}, last synced ${at}, overdue. On LOA and at-risk may be out of date`;
+    }
+
+    // While the sync's first read of the year is still going back through older posts (a few pages each run), say how far
+    // back it has got. Recent leave is read first, so this is a note, not a warning: only older weeks can miss leave.
+    if (!sync.backfilling) return status;
+
+    return `${status}. ${sync.backfilledTo ? `Older leave is still being read, back to ${forumDate(sync.backfilledTo)} so far` : 'Older leave is still being read'}`;
+}

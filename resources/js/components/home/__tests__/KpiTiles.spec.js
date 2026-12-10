@@ -31,14 +31,14 @@ describe('KpiTiles', () => {
     it('renders the six KPIs in report order with their current values', () => {
         const tiles = mountTiles().findAll('[data-kpi]');
 
-        expect(tiles.map((tile) => tile.find('dt').text())).toEqual(['In roll call', 'RC % · 30d', 'SP % · 30d', 'At-risk', 'On LOA', 'Makeups']);
+        expect(tiles.map((tile) => tile.find('dt').text())).toEqual(['Strength', 'RC % 30d', 'SP % 30d', 'At risk', 'On LOA', 'Make-ups']);
         expect(tiles.map((tile) => tile.find('dd span').text())).toEqual(['24', '92%', '90%', '3', '2', '4']);
     });
 
     it('labels the headcount with staff apart from the rollcall figure, on the strength tile only', () => {
         const wrapper = mountTiles({ current: { ...kpis(24, [88, 96], [36, 40]), headcount: 31 } });
 
-        expect(wrapper.find('[data-kpi="strength"] dt').text()).toBe('In roll call');
+        expect(wrapper.find('[data-kpi="strength"] dt').text()).toBe('Strength');
         expect(wrapper.find('[data-kpi="strength"] dd span').text()).toBe('24');
         expect(wrapper.find('[data-testid="headcount"]').text()).toBe('Headcount 31, with staff');
         expect(wrapper.findAll('[data-testid="headcount"]')).toHaveLength(1);
@@ -67,7 +67,7 @@ describe('KpiTiles', () => {
 
         expect(wrapper.findAll('[data-testid="sparkline"]')).toHaveLength(6);
         expect(wrapper.find('[data-kpi="rc"] [data-testid="sparkline"]').attributes('aria-label')).toBe(
-            'RC % · 30d over the last 4 weeks: 75%, 76%, 83%, 84%, 92%',
+            'RC % 30d over the last 4 weeks: 75%, 76%, 83%, 84%, 92%',
         );
     });
 
@@ -75,7 +75,7 @@ describe('KpiTiles', () => {
         const history = [full[0], { week: '2026-09-12', kpis: null }, full[2], full[3]];
         const label = mountTiles({ history }).find('[data-kpi="strength"] [data-testid="sparkline"]').attributes('aria-label');
 
-        expect(label).toBe('In roll call over the last 4 weeks: 20, no sent report, 21, 22, 24');
+        expect(label).toBe('Strength over the last 4 weeks: 20, no sent report, 21, 22, 24');
     });
 
     it('colours a change by whether it is good for that KPI', () => {
@@ -85,6 +85,24 @@ describe('KpiTiles', () => {
         expect(wrapper.find('[data-kpi="strength"] [data-testid="delta"]').text()).toContain('+2');
         expect(wrapper.find('[data-kpi="strength"] [data-testid="delta"]').classes().join(' ')).toContain('text-success');
         expect(wrapper.find('[data-kpi="atRisk"] [data-testid="delta"]').classes().join(' ')).toContain('text-destructive');
+    });
+
+    it('names the source of strength, at risk and on LOA from the figure itself, and of no other figure', () => {
+        const wrapper = mountTiles({ loaSync: { source: 'Forum thread', lastSyncedAt: '2026-10-08T09:14:00+00:00', stale: false, neverSynced: false, latestStatus: 'success' } });
+        const notes = wrapper.findAll('[data-testid^="kpi-note-"]');
+
+        expect(notes.map((note) => note.attributes('data-testid'))).toEqual(['kpi-note-strength', 'kpi-note-atRisk', 'kpi-note-onLoa']);
+        // Read with the figure: each label is described by its source line, which sits out of sight while all is well.
+        expect(wrapper.find(`#${notes[0].attributes('aria-describedby')}`).text()).toContain('Roster synced from milpac');
+        expect(wrapper.find(`#${notes[2].attributes('aria-describedby')}`).text()).toContain('Leave from Forum thread, synced');
+        expect(wrapper.get('[data-testid="kpi-sources"]').classes()).toContain('sr-only');
+    });
+
+    it('says a source in trouble under the band, not only in the tooltip', () => {
+        const wrapper = mountTiles({ roster: { ...ROSTER, state: 'failed' } });
+
+        expect(wrapper.get('[data-testid="kpi-sources"]').classes()).not.toContain('sr-only');
+        expect(wrapper.get('[data-testid="roster-freshness"]').attributes('role')).toBe('status');
     });
 
     describe('leave source and freshness (4.3, AD-20)', () => {

@@ -1,17 +1,18 @@
 import { KPIS, changeTone, kpiValue } from '@/lib/report';
+import { forumDate, weekLabel } from '@/lib/forumDate';
 
 // Presentation rules for the Home dashboard tiles (Story 5.9). The numbers come from the server
 // (KpiService and sent snapshots, AD-21); this only turns them into a series per KPI.
 
-// The tile labels of dashboard-v1-tiles.html. `KPIS` carries the order, polarity and delta keys.
+// The figure labels of the picked Home briefing (Story 10.15). `KPIS` carries the order, polarity and delta keys.
 const LABELS = {
     // The rollcall population the rates are over; the headcount with staff sits beside it (#424).
-    strength: 'In roll call',
-    rc: 'RC % · 30d',
-    sp: 'SP % · 30d',
-    atRisk: 'At-risk',
+    strength: 'Strength',
+    rc: 'RC % 30d',
+    sp: 'SP % 30d',
+    atRisk: 'At risk',
     onLoa: 'On LOA',
-    makeups: 'Makeups',
+    makeups: 'Make-ups',
 };
 
 export const TILES = KPIS.map((kpi) => ({ ...kpi, label: LABELS[kpi.key] }));
@@ -108,4 +109,44 @@ export function laneTotals(steps) {
         lane('Attendance marked', sum('marked'), sum('strength'), `${sum('marked')} of ${sum('strength')} marked`),
         lane('Report sent', sent, steps.length, `${sent} sent, ${draft} draft, ${steps.length - sent - draft} not started`),
     ];
+}
+
+// One "Needs you" line on Home (Story 10.15): what the item is, the detail under it and the action its link takes. The
+// same five kinds and links as the grouped Needs attention list, said as a sentence for the numbered briefing list.
+export function attentionLine(item) {
+    const where = item.section ? ` in ${item.section.designation}` : '';
+    const weeks = (list) => `${list.length === 1 ? 'the week' : 'the weeks'} ${list.map(weekLabel).join(', ')}`;
+
+    switch (item.kind) {
+        case 'clock_change':
+            return {
+                label: `${item.unit.designation}: confirm the practice slot`,
+                detail: `Clocks ${item.phase === 'before' ? 'change' : 'changed'} on ${forumDate(item.at)}: keep or move the practice slot`,
+                action: 'Open roll call',
+            };
+        case 'holding':
+            return {
+                label: `${item.unit.designation} report ${item.status === 'draft' ? 'is a draft' : 'is not started'}`,
+                detail: `Holding up ${item.holds.designation}`,
+                action: 'Open report',
+            };
+        case 'loa_review':
+            return {
+                label: `${item.trooper.displayName}: ${item.typeLabel ?? 'LOA'} post needs review`,
+                detail: [`The LOA sync could not read it${where}`, item.reviewReason].filter(Boolean).join('. '),
+                action: item.section ? 'Open roll call' : 'Open roster',
+            };
+        case 'makeup_owed':
+            return {
+                label: `${item.trooper.displayName} owes a make-up`,
+                detail: `Make-up requested for ${weeks(item.weeks)}${where}`,
+                action: item.section ? 'Open roll call' : 'Open roster',
+            };
+        default:
+            return {
+                label: `${item.trooper.displayName} is at risk`,
+                detail: `Missed ${item.missed} of the last ${item.windowWeeks} weeks${where}`,
+                action: 'Open roster',
+            };
+    }
 }
