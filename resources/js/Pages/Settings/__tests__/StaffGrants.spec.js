@@ -16,8 +16,8 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     // The form is reactive like the real one, so a field change re-renders what depends on it.
     ...(await importOriginal()),
     Head: { template: '<head></head>' },
-    router: { delete: (...args) => deleteSpy(...args), post: (...args) => postSpy(...args) },
-    useForm: (initial) => reactive({ ...initial, ...grantFormState, post: grantSubmit, patch: (...a) => patchSpy(...a), reset: vi.fn(), clearErrors: vi.fn() }),
+    router: { delete: (...args) => deleteSpy(...args), post: (...args) => postSpy(...args), patch: (...args) => patchSpy(...args) },
+    useForm: (initial) => reactive({ ...initial, ...grantFormState, post: grantSubmit, reset: vi.fn(), clearErrors: vi.fn() }),
 }));
 
 const UNITS = [
@@ -51,41 +51,62 @@ describe('Settings/StaffGrants', () => {
     };
     const attached = (props) => mount(StaffGrants, { props, attachTo: document.body });
 
-    it('keeps the column headers in view while the list scrolls', () => {
+    // The grant form opens from the page's Grant scope button; with no grants it is what an Admin sees first.
+    const openForm = async (wrapper) => {
+        await wrapper.find('[data-testid="new-grant"]').trigger('click');
+    };
+    // Revoke, Renew and Change end open in place on the grant's card, with the reason.
+    const typeIn = async (wrapper, testid, text) => {
+        await wrapper.find(`[data-testid="${testid}"]`).setValue(text);
+    };
+
+    it('lists the people with grants, one grant holder open on the right with each grant as a card', async () => {
         const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: false } });
 
-        expect(wrapper.find('[data-slot="table-container"]').attributes('data-sticky-head')).toBeDefined();
-    });
-
-    it('renders every current grant', () => {
-        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: false } });
-
-        expect(wrapper.text()).toContain('jsmith');
-        expect(wrapper.text()).toContain('2nd Battalion');
+        expect(wrapper.find('h1').text()).toBe('Staff grants');
+        expect(wrapper.find('[data-testid="person-u:10"]').text()).toContain('jsmith');
+        expect(wrapper.find('[data-testid="person-u:10"]').text()).toContain('1 grant · 2nd Battalion');
+        expect(wrapper.find('[data-testid="person-u:10"]').attributes('aria-current')).toBe('page');
+        expect(wrapper.find('[data-testid="person-panel"] h2').text()).toBe('jsmith');
+        expect(wrapper.find('[data-testid="grant-row-100"]').text()).toContain('2nd Battalion');
         expect(wrapper.find('[data-testid="lapsed-100"]').exists()).toBe(false);
     });
 
-    it('tags a grant on an inactive unit, still listed', () => {
+    it('searches the people by name or unit', async () => {
+        const other = { ...GRANTS[0], id: 103, user_id: 11, username: 'kdoe', unit_id: 1, unit_label: '7th Cavalry Regiment' };
+        const wrapper = mount(StaffGrants, { props: { grants: [...GRANTS, other], units: UNITS, users: USERS, isAdmin: false } });
+
+        await wrapper.find('[data-testid="people-search"]').setValue('cavalry');
+        expect(wrapper.find('[data-testid="person-u:11"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="person-u:10"]').exists()).toBe(false);
+
+        await wrapper.find('[data-testid="person-u:11"]').trigger('click');
+        expect(wrapper.find('[data-testid="person-panel"] h2').text()).toBe('kdoe');
+    });
+
+    it('tags a grant on an inactive unit, still listed, and dots its holder', async () => {
         const inactive = { ...GRANTS[0], id: 102, unit_inactive: true };
         const wrapper = mount(StaffGrants, { props: { grants: [...GRANTS, inactive], units: UNITS, users: USERS, isAdmin: true } });
 
         expect(wrapper.find('[data-testid="unit-inactive-102"]').text()).toContain('Inactive unit');
         expect(wrapper.find('[data-testid="unit-inactive-102"] .sr-only').text()).toContain('gives no scope while its unit is inactive');
         expect(wrapper.find('[data-testid="unit-inactive-100"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="person-flag-u:10"]').text()).toBe('Needs a look');
     });
 
-    it('marks a grant whose holder is not serving as lapsed, still listed and revocable', () => {
-        const lapsed = { ...GRANTS[0], id: 101, username: 'gone.k', holder_serving: false };
+    it('marks a grant whose holder is not serving as lapsed, still listed and revocable', async () => {
+        const lapsed = { ...GRANTS[0], id: 101, user_id: 12, username: 'gone.k', holder_serving: false };
         const wrapper = mount(StaffGrants, { props: { grants: [...GRANTS, lapsed], units: UNITS, users: USERS, isAdmin: true } });
 
-        expect(wrapper.find('[data-testid="grant-row-101"]').text()).toContain('gone.k');
+        // Needing a look, gone.k comes first and opens first.
+        expect(wrapper.findAll('[data-testid^="person-u:"]')[0].attributes('data-testid')).toBe('person-u:12');
+        expect(wrapper.find('[data-testid="grant-row-101"]').text()).toContain('2nd Battalion');
         expect(wrapper.find('[data-testid="lapsed-101"]').text()).toContain('Lapsed: not serving');
         expect(wrapper.find('[data-testid="lapsed-101"] .sr-only').text()).toContain('gives no scope while its holder is not on a serving Cav roster');
-        expect(wrapper.find('[data-testid="lapsed-100"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="revoke-101"]').exists()).toBe(true);
     });
 
-    it('tells two same-named units apart by their chain in the picker and the grants list', () => {
+    it('tells two same-named units apart by their chain in the picker and on the grant', async () => {
         const units = [
             { id: 3, name: '1st Platoon', label: 'Alpha Company › 1st Platoon' },
             { id: 4, name: '1st Platoon', label: 'Bravo Company › 1st Platoon' },
@@ -93,34 +114,55 @@ describe('Settings/StaffGrants', () => {
         const grants = [{ ...GRANTS[0], unit_id: 4, unit_name: '1st Platoon', unit_label: 'Bravo Company › 1st Platoon' }];
         const wrapper = mount(StaffGrants, { props: { grants, units, users: USERS, isAdmin: true } });
 
-        expect(searchLabels(wrapper, 'grant-unit_id')).toEqual(['Alpha Company › 1st Platoon', 'Bravo Company › 1st Platoon']);
         expect(wrapper.find('[data-testid="grant-row-100"]').text()).toContain('Bravo Company › 1st Platoon');
+        await openForm(wrapper);
+        expect(searchLabels(wrapper, 'grant-unit_id')).toEqual(['Alpha Company › 1st Platoon', 'Bravo Company › 1st Platoon']);
     });
 
-    it('shows an empty state when there are no grants', () => {
+    it('shows an empty state to a non-Admin when there are no grants', async () => {
         const wrapper = mount(StaffGrants, { props: { grants: [], units: UNITS, users: USERS, isAdmin: false } });
 
-        expect(wrapper.text()).toContain('No staff grants yet');
-    });
-
-    it('hides the grant form and revoke controls for a non-Admin (AC #4 — UI mirrors the server gate)', () => {
-        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: false } });
-
+        expect(wrapper.find('[data-testid="grants-empty"]').text()).toContain('No staff grants yet');
         expect(wrapper.find('[data-testid="grant-form"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="revoke-100"]').exists()).toBe(false);
     });
 
-    it('shows the grant form and revoke controls for an Admin', () => {
-        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
+    it('opens on the grant form and the Admins for an Admin when there are no grants', async () => {
+        const wrapper = mount(StaffGrants, {
+            props: { grants: [], units: UNITS, users: USERS, adminViaBillet: [{ id: 31, title: 'Regimental Chief of Staff', group: 'Regimental HQ', adminGroup: true, holders: ['COL Mercer.T'], own: false }], isAdmin: true },
+        });
 
         expect(wrapper.find('[data-testid="grant-form"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="person-n:COL Mercer.T"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="person-admin-n:COL Mercer.T"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="no-grants-note"]').text()).toBe('Nobody has a grant yet; these are the Admins.');
+    });
+
+    it('hides the grant form and every action for a non-Admin (AC #4 — UI mirrors the server gate)', async () => {
+        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: false } });
+
+        expect(wrapper.find('[data-testid="new-grant"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="add-grant"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="revoke-100"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="edit-100"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="admin-billets-entry"]').exists()).toBe(false);
+    });
+
+    it('shows the grant form and the grant actions for an Admin, Add a grant picking the person', async () => {
+        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
+
         expect(wrapper.find('[data-testid="revoke-100"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="edit-100"]').text()).toBe('Change end');
+        await wrapper.find('[data-testid="add-grant"]').trigger('click');
+        expect(wrapper.find('[data-testid="grant-form"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="grant-form"]').text()).toContain('Staff member');
+        expect(wrapper.find('[data-testid="grant-form"]').text()).toContain('Scope over');
     });
 
     it('submits the grant form to the staff-grants store route', async () => {
         grantFormState = { user_id: 10, unit_id: 1, reason: 'S1 staff, no line billet', processing: false, errors: {} };
         const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
 
+        await openForm(wrapper);
         await wrapper.find('[data-testid="grant-form"]').trigger('submit');
 
         expect(grantSubmit).toHaveBeenCalledWith('/settings/staff-grants', expect.objectContaining({ preserveScroll: true }));
@@ -129,13 +171,14 @@ describe('Settings/StaffGrants', () => {
     it('says why a grant was refused instead of showing the raw error page', async () => {
         const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
 
+        await openForm(wrapper);
         await wrapper.find('[data-testid="grant-form"]').trigger('submit');
 
         expect(grantSubmit.mock.lastCall[1].onHttpException({ status: 419 })).toBe(false);
         expect(toastError).toHaveBeenCalledWith('The grant was not added. Your session expired; reload the page and try again.');
     });
 
-    it('renders a server-side validation error next to its field', () => {
+    it('renders a server-side validation error next to its field', async () => {
         grantFormState = {
             user_id: null,
             unit_id: 1,
@@ -145,65 +188,59 @@ describe('Settings/StaffGrants', () => {
         };
         const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
 
+        await openForm(wrapper);
         expect(wrapper.find('[data-testid="error-user_id"]').text()).toBe('User #10 is already an Admin and cannot receive a staff grant.');
     });
 
-    it('asks for a reason in a dialog and calls router.delete with it when revoking', async () => {
+    it('revokes in place on the grant card, with a reason, through router.delete', async () => {
         deleteSpy = vi.fn();
-        const wrapper = attached({ grants: GRANTS, units: UNITS, users: USERS, isAdmin: true });
+        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
 
-        await open(wrapper, 'revoke-100');
-        expect(dialog().textContent).toContain("Revoke jsmith's grant at 2nd Battalion?");
-        expect(dialog().querySelector('label[for="staff-grants-dialog-reason"]').textContent).toContain('Reason for the record');
+        await wrapper.find('[data-testid="revoke-100"]').trigger('click');
+        const form = wrapper.find('[data-testid="grant-row-100"] [data-testid="revoke-form"]');
+        expect(form.text()).toContain("They lose 2nd Battalion from their next page load. Their own billet's scope stays.");
 
-        await typeReason('no longer staff');
-        await confirmDialog();
+        await typeIn(wrapper, 'revoke-reason', 'no longer staff');
+        await form.trigger('submit');
 
-        expect(deleteSpy).toHaveBeenCalledWith(
-            '/settings/staff-grants/100',
-            expect.objectContaining({ data: { reason: 'no longer staff' }, preserveScroll: true }),
-        );
-        wrapper.unmount();
+        expect(deleteSpy).toHaveBeenCalledWith('/settings/staff-grants/100', expect.objectContaining({ data: { reason: 'no longer staff' }, preserveScroll: true }));
     });
 
-    it('does not revoke when the dialog is cancelled, and shows no error (a deliberate no-op)', async () => {
+    it('does not revoke on Cancel, and closes the form (a deliberate no-op)', async () => {
         deleteSpy = vi.fn();
-        const wrapper = attached({ grants: GRANTS, units: UNITS, users: USERS, isAdmin: true });
+        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
 
-        await open(wrapper, 'revoke-100');
-        [...dialog().querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel').click();
-        await flushPromises();
+        await wrapper.find('[data-testid="revoke-100"]').trigger('click');
+        await wrapper.find('[data-testid="cancel-revoke"]').trigger('click');
 
         expect(deleteSpy).not.toHaveBeenCalled();
-        expect(dialog()).toBeNull();
-        wrapper.unmount();
+        expect(wrapper.find('[data-testid="revoke-form"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="revoke-100"]').exists()).toBe(true);
     });
 
-    // A blank reason cannot be sent: the confirm stays disabled until there is one, so it is never a silent no-op.
+    // A blank reason cannot be sent: the revoke stays disabled until there is one, so it is never a silent no-op.
     it('keeps the revoke disabled until a reason is typed', async () => {
         deleteSpy = vi.fn();
-        const wrapper = attached({ grants: GRANTS, units: UNITS, users: USERS, isAdmin: true });
+        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
 
-        await open(wrapper, 'revoke-100');
-        expect(field('staff-grants-dialog-confirm').disabled).toBe(true);
-        await typeReason('   ');
-        expect(field('staff-grants-dialog-confirm').disabled).toBe(true);
-        await confirmDialog();
+        await wrapper.find('[data-testid="revoke-100"]').trigger('click');
+        expect(wrapper.find('[data-testid="submit-revoke"]').element.disabled).toBe(true);
+        await typeIn(wrapper, 'revoke-reason', '   ');
+        expect(wrapper.find('[data-testid="submit-revoke"]').element.disabled).toBe(true);
+        await wrapper.find('[data-testid="revoke-form"]').trigger('submit');
 
         expect(deleteSpy).not.toHaveBeenCalled();
-        wrapper.unmount();
     });
 
-    it("shows the server's reason inside the dialog when a revoke is refused", async () => {
+    it("shows the server's reason in the card when a revoke is refused", async () => {
         deleteSpy = vi.fn((url, { onError }) => onError({ reason: 'The action "portal_role_grant.revoked" requires a reason before it can be recorded.' }));
-        const wrapper = attached({ grants: GRANTS, units: UNITS, users: USERS, isAdmin: true });
+        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
 
-        await open(wrapper, 'revoke-100');
-        await typeReason('no longer staff');
-        await confirmDialog();
+        await wrapper.find('[data-testid="revoke-100"]').trigger('click');
+        await typeIn(wrapper, 'revoke-reason', 'no longer staff');
+        await wrapper.find('[data-testid="revoke-form"]').trigger('submit');
 
-        expect(field('staff-grants-dialog-error').textContent).toBe('The action "portal_role_grant.revoked" requires a reason before it can be recorded.');
-        wrapper.unmount();
+        expect(wrapper.find('[data-testid="revoke-error"]').text()).toBe('The action "portal_role_grant.revoked" requires a reason before it can be recorded.');
         deleteSpy = vi.fn();
     });
 
@@ -212,15 +249,14 @@ describe('Settings/StaffGrants', () => {
         deleteSpy = vi.fn((url, { onHttpException }) => {
             handled = onHttpException({ status: 403 });
         });
-        const wrapper = attached({ grants: GRANTS, units: UNITS, users: USERS, isAdmin: true });
+        const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
 
-        await open(wrapper, 'revoke-100');
-        await typeReason('no longer staff');
-        await confirmDialog();
+        await wrapper.find('[data-testid="revoke-100"]').trigger('click');
+        await typeIn(wrapper, 'revoke-reason', 'no longer staff');
+        await wrapper.find('[data-testid="revoke-form"]').trigger('submit');
 
         expect(handled).toBe(false);
-        expect(field('staff-grants-dialog-error').textContent).toBe('The grant was not revoked. You are not allowed to do that; reload the page, or exit view as first.');
-        wrapper.unmount();
+        expect(wrapper.find('[data-testid="revoke-error"]').text()).toBe('The grant was not revoked. You are not allowed to do that; reload the page, or exit view as first.');
         deleteSpy = vi.fn();
     });
 
@@ -267,15 +303,20 @@ describe('Settings/StaffGrants', () => {
             { id: 7, name: 'COL Mercer.T', billet: 'Regimental Chief of Staff' },
             { id: 8, name: 'MAJ #4410', billet: null },
         ];
-        const mountAdmin = (props = {}) =>
-            attached({ grants: GRANTS, units: UNITS, users: USERS, adminViaBillet: APPROVED, regimentalHq: HQ, isAdmin: true, ...props });
+        const mountAdmin = async (props = {}) => {
+            const wrapper = attached({ grants: GRANTS, units: UNITS, users: USERS, adminViaBillet: APPROVED, regimentalHq: HQ, isAdmin: true, ...props });
+            const entry = wrapper.find('[data-testid="admin-billets-entry"]');
+            if (entry.exists()) await entry.trigger('click');
 
-        it('lists each approved billet with its names, every holder, and who approved it and when', () => {
-            const wrapper = mountAdmin();
+            return wrapper;
+        };
+
+        it('lists each approved billet with its names, every holder, and who approved it and when', async () => {
+            const wrapper = await mountAdmin();
             const section = wrapper.find('[data-testid="admin-via-billet"]');
 
-            expect(section.find('h2').text()).toBe('Admin via billet');
-            expect(section.text()).toContain('Whoever holds one of these billets is an Admin because of the billet, not a grant');
+            expect(section.find('h2').text()).toBe('Admins by billet');
+            expect(section.text()).toContain('Whoever holds one of these billets is an Admin while they hold it and serve, because of the billet, not a grant');
 
             const chief = wrapper.find('[data-testid="admin-via-billet-31"]');
             expect(chief.text()).toContain('Regimental Chief of Staff');
@@ -288,31 +329,32 @@ describe('Settings/StaffGrants', () => {
             expect(wrapper.find('[data-testid="admin-via-billet-approved-33"]').text()).toBe('Not known');
         });
 
-        it('shows no "Approved as" line or Renamed tag when the names match, and flags a group that cannot make an Admin', () => {
-            const wrapper = mountAdmin();
+        it('shows no "Approved as" line or Renamed tag when the names match, and flags a group that cannot make an Admin', async () => {
+            const wrapper = await mountAdmin();
 
             expect(wrapper.find('[data-testid="admin-via-billet-approved-as-31"]').exists()).toBe(false);
             expect(wrapper.find('[data-testid="admin-via-billet-renamed-31"]').exists()).toBe(false);
-            expect(wrapper.text()).not.toContain('Approved as:');
+            expect(wrapper.text()).not.toContain('approved as');
             expect(wrapper.find('[data-testid="admin-via-billet-not-admin-31"]').exists()).toBe(false);
             expect(wrapper.find('[data-testid="admin-via-billet-not-admin-33"]').text()).toContain('Not an Admin billet');
         });
 
-        it('shows the approved names under the billet, with the Renamed tag, when they differ from the names now', () => {
-            const wrapper = mountAdmin({
+        it('shows the approved names under the billet, with the Renamed tag, when they differ from the names now', async () => {
+            const wrapper = await mountAdmin({
                 adminViaBillet: [{ ...APPROVED[0], approvedAs: { title: 'Chief of Staff', group: 'Regimental HQ' } }],
             });
 
-            expect(wrapper.find('[data-testid="admin-via-billet-approved-as-31"]').text()).toBe('Approved as: Chief of Staff in Regimental HQ');
+            expect(wrapper.find('[data-testid="admin-via-billet-approved-as-31"]').text()).toBe('approved as Chief of Staff in Regimental HQ');
             expect(wrapper.find('[data-testid="admin-via-billet-renamed-31"]').text()).toBe('Renamed');
         });
 
         it("offers revoke on every approved billet but the viewer's own, and posts the reject with a reason", async () => {
             postSpy = vi.fn();
-            const wrapper = mountAdmin();
+            const wrapper = await mountAdmin();
 
             expect(wrapper.find('[data-testid="admin-via-billet-revoke-32"]').exists()).toBe(false);
-            expect(wrapper.find('[data-testid="admin-via-billet-own-32"]').text()).toBe('Your billet');
+            expect(wrapper.find('[data-testid="admin-via-billet-own-32"]').text()).toBe('Your own');
+            expect(wrapper.find('[data-testid="admin-via-billet-32"]').text()).toContain('(you)');
 
             await open(wrapper, 'admin-via-billet-revoke-31');
             expect(dialog().textContent).toContain('Revoke Regimental Chief of Staff as an Admin billet?');
@@ -329,7 +371,7 @@ describe('Settings/StaffGrants', () => {
 
         it("posts no revoke without a reason, and shows the server's refusal in the dialog", async () => {
             postSpy = vi.fn((url, data, { onError }) => onError({ adminBillet: 'You hold this billet, so another Admin has to decide on it.' }));
-            const wrapper = mountAdmin();
+            const wrapper = await mountAdmin();
 
             await open(wrapper, 'admin-via-billet-revoke-31');
             await confirmDialog();
@@ -341,22 +383,30 @@ describe('Settings/StaffGrants', () => {
             wrapper.unmount();
         });
 
-        it('notes the Regimental HQ staff who read the whole regiment from their placement', () => {
-            const note = mountAdmin().find('[data-testid="regimental-hq"]');
+        it('lists the Admins by billet and the Regimental HQ staff as people, their placement in what their billet gives', async () => {
+            const wrapper = await mountAdmin();
 
-            expect(note.text()).toContain('Placed on the regiment, so they read all of it, read-only');
-            expect(note.find('[data-testid="regimental-hq-7"]').text()).toBe('COL Mercer.T (Regimental Chief of Staff)');
-            expect(note.find('[data-testid="regimental-hq-8"]').text()).toBe('MAJ #4410');
-            expect(note.find('button').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="admin-billets-entry"]').text()).toContain('3 approved');
+            // Holders of an Admin group's billet are Admins; a billet in a group that cannot make an Admin is not.
+            expect(wrapper.find('[data-testid="person-admin-n:COL Mercer.T"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="person-admin-n:MAJ #4410"]').exists()).toBe(false);
 
-            expect(mountAdmin({ regimentalHq: [] }).find('[data-testid="regimental-hq"]').exists()).toBe(false);
+            await wrapper.find('[data-testid="person-n:COL Mercer.T"]').trigger('click');
+            const billet = wrapper.find('[data-testid="person-billet"]');
+            expect(billet.text()).toContain('Admin, by billet (Regimental Chief of Staff)');
+            expect(billet.find('[data-testid="regimental-hq-7"]').text()).toBe('The whole regiment, read-only, by placement on Regimental HQ');
+            expect(wrapper.find('[data-testid="add-grant"]').exists()).toBe(false);
+
+            await wrapper.find('[data-testid="person-n:MAJ #4410"]').trigger('click');
+            expect(wrapper.find('[data-testid="regimental-hq-8"]').exists()).toBe(true);
+            wrapper.unmount();
         });
 
-        it('says so when nothing is approved, and is not shown to a non-Admin', () => {
-            expect(mountAdmin({ adminViaBillet: [] }).find('[data-testid="admin-via-billet-empty"]').text()).toBe(
-                'No billet is approved yet. Approve one below to make whoever holds it an Admin.',
+        it('says so when nothing is approved, and is not shown to a non-Admin', async () => {
+            expect((await mountAdmin({ adminViaBillet: [] })).find('[data-testid="admin-via-billet-empty"]').text()).toContain(
+                'No billet is approved yet. Approve one above to make whoever holds it an Admin.',
             );
-            expect(mountAdmin({ isAdmin: false }).find('[data-testid="admin-via-billet"]').exists()).toBe(false);
+            expect((await mountAdmin({ isAdmin: false })).find('[data-testid="admin-via-billet"]').exists()).toBe(false);
         });
     });
 
@@ -423,10 +473,19 @@ describe('Settings/StaffGrants', () => {
                 decidedBy: 'Hale.S',
             },
         ];
-        const mountAdmin = () => attached({ grants: GRANTS, units: UNITS, users: USERS, adminBillets: BILLETS, isAdmin: true });
+        const mountAdmin = async () => {
+            const wrapper = attached({ grants: GRANTS, units: UNITS, users: USERS, adminBillets: BILLETS, isAdmin: true });
+            await wrapper.find('[data-testid="admin-billets-entry"]').trigger('click');
 
-        it('lists each pending or rejected billet with its names now, its holder and its status, and no "Confirmed as" column', () => {
-            const wrapper = mountAdmin();
+            return wrapper;
+        };
+
+        it('lists each pending or rejected billet with its names now, its holder and its status, and no "Confirmed as" column', async () => {
+            const wrapper = await mountAdmin();
+
+            // The entry under the people counts the ones waiting, not the rejected ones.
+            expect(wrapper.find('[data-testid="admin-billets-waiting"]').text()).toBe('3 waiting');
+            expect(wrapper.find('[data-testid="admin-billets-entry"]').attributes('aria-current')).toBe('page');
 
             const first = wrapper.find('[data-testid="admin-billet-21"]');
             expect(first.text()).toContain('Regimental Chief of Staff');
@@ -439,10 +498,10 @@ describe('Settings/StaffGrants', () => {
             expect(wrapper.find('[data-testid="admin-billets"]').text()).not.toContain('Not confirmed yet');
         });
 
-        it('shows "Approved as" with the Renamed tag only when the approved names differ from the names now', () => {
-            const wrapper = mountAdmin();
+        it('shows "Approved as" with the Renamed tag only when the approved names differ from the names now', async () => {
+            const wrapper = await mountAdmin();
 
-            expect(wrapper.find('[data-testid="admin-billet-approved-as-22"]').text()).toBe('Approved as: Adjutant General in Regimental HQ');
+            expect(wrapper.find('[data-testid="admin-billet-approved-as-22"]').text()).toBe('approved as Adjutant General in Regimental HQ');
             expect(wrapper.find('[data-testid="admin-billet-renamed-22"]').text()).toBe('Renamed');
             for (const id of [21, 23, 25]) {
                 expect(wrapper.find(`[data-testid="admin-billet-approved-as-${id}"]`).exists()).toBe(false);
@@ -450,20 +509,20 @@ describe('Settings/StaffGrants', () => {
             }
         });
 
-        it('shows a billet moved out of the Admin billet groups as such, with no approve', () => {
-            const wrapper = mountAdmin();
+        it('shows a billet moved out of the Admin billet groups as such, with no approve', async () => {
+            const wrapper = await mountAdmin();
 
             expect(wrapper.find('[data-testid="admin-billet-24"]').text()).toContain('S6 1IC');
             expect(wrapper.find('[data-testid="admin-billet-group-24"]').text()).toBe('Support Attachment');
-            expect(wrapper.find('[data-testid="admin-billet-approved-as-24"]').text()).toBe('Approved as: S6 1IC in Support Attachment');
+            expect(wrapper.find('[data-testid="admin-billet-approved-as-24"]').text()).toBe('approved as S6 1IC in Support Attachment');
             expect(wrapper.find('[data-testid="admin-billet-not-admin-24"]').text()).toContain('Not an Admin billet');
             expect(wrapper.find('[data-testid="admin-billet-approve-24"]').exists()).toBe(false);
             expect(wrapper.find('[data-testid="admin-billet-reject-24"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="admin-billet-not-admin-21"]').exists()).toBe(false);
         });
 
-        it("offers approve and reject by status, and neither on the viewer's own billet", () => {
-            const wrapper = mountAdmin();
+        it("offers approve and reject by status, and neither on the viewer's own billet", async () => {
+            const wrapper = await mountAdmin();
 
             expect(wrapper.find('[data-testid="admin-billet-approve-21"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="admin-billet-reject-21"]').exists()).toBe(true);
@@ -476,7 +535,7 @@ describe('Settings/StaffGrants', () => {
 
         it('asks for a reason in a dialog and posts the decision with it', async () => {
             postSpy = vi.fn();
-            const wrapper = mountAdmin();
+            const wrapper = await mountAdmin();
 
             await open(wrapper, 'admin-billet-approve-21');
             expect(dialog().textContent).toContain('as an Admin billet?');
@@ -507,7 +566,7 @@ describe('Settings/StaffGrants', () => {
 
         it("posts nothing without a reason, shows the server's refusal, and puts an HTTP error in plain words", async () => {
             postSpy = vi.fn((url, data, { onError }) => onError({ adminBillet: 'You hold this billet, so another Admin has to decide on it.' }));
-            const wrapper = mountAdmin();
+            const wrapper = await mountAdmin();
 
             await open(wrapper, 'admin-billet-approve-21');
             expect(field('staff-grants-dialog-confirm').disabled).toBe(true);
@@ -524,9 +583,11 @@ describe('Settings/StaffGrants', () => {
             wrapper.unmount();
         });
 
-        it('says so when no billet waits, and is not shown to a non-Admin', () => {
+        it('says so when no billet waits, and is not shown to a non-Admin', async () => {
             const empty = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, adminBillets: [], isAdmin: true } });
-            expect(empty.find('[data-testid="admin-billets-empty"]').text()).toBe(
+            expect(empty.find('[data-testid="admin-billets-waiting"]').exists()).toBe(false);
+            await empty.find('[data-testid="admin-billets-entry"]').trigger('click');
+            expect(empty.find('[data-testid="admin-billets-empty"]').text()).toContain(
                 'No billet is waiting for a decision. The org import lists every Regimental HQ, S6 1IC and S6 2IC billet here.',
             );
 
@@ -540,18 +601,29 @@ describe('Settings/StaffGrants', () => {
             { ...GRANTS[0], id: 102, mode: 'renew', expires_at: '2026-10-31T23:59:59Z', renew_every_days: 30, past_end: true },
         ];
 
-        it('shows each grant status and lists a lapsed one first', () => {
-            const wrapper = mount(StaffGrants, { props: { grants: [...GRANTS, ...DATED], units: UNITS, users: USERS, isAdmin: false } });
+        it('shows each grant status, its holder dotted and listed first when one is lapsing', async () => {
+            const other = { ...GRANTS[0], id: 104, user_id: 11, username: 'kdoe' };
+            const lapsing = DATED.map((grant) => ({ ...grant, user_id: 12, username: 'late.r' }));
+            const wrapper = mount(StaffGrants, { props: { grants: [other, ...lapsing], units: UNITS, users: USERS, isAdmin: false } });
 
+            const people = wrapper.findAll('[data-testid^="person-u:"]');
+            expect(people.map((item) => item.attributes('data-testid'))).toEqual(['person-u:12', 'person-u:11']);
+            expect(wrapper.find('[data-testid="person-flag-u:12"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="person-flag-u:11"]').exists()).toBe(false);
+
+            // late.r opens first, the lapsed grant on top.
+            expect(wrapper.findAll('article')[0].attributes('data-testid')).toBe('grant-row-102');
             expect(wrapper.find('[data-testid="grant-status-101"]').text()).toBe('Ends 30NOV99');
             expect(wrapper.find('[data-testid="grant-status-102"]').text()).toBe('Lapsed since 31OCT26, renew to restore');
-            expect(wrapper.find('[data-testid="grant-status-100"]').text()).toBe('None');
-            expect(wrapper.findAll('tbody tr')[0].attributes('data-testid')).toBe('grant-row-102');
             expect(wrapper.find('[data-testid="renew-102"]').exists()).toBe(false);
+
+            await wrapper.find('[data-testid="person-u:11"]').trigger('click');
+            expect(wrapper.find('[data-testid="grant-status-104"]').text()).toBe('No end');
         });
 
         it('offers quick picks for the end date only once a mode is chosen', async () => {
             const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
+            await openForm(wrapper);
             expect(wrapper.find('[data-testid="grant-date"]').exists()).toBe(false);
 
             await wrapper.find('[data-testid="grant-mode"]').setValue('renew');
@@ -564,26 +636,61 @@ describe('Settings/StaffGrants', () => {
             expect(wrapper.find('[data-testid="grant-preset-30"]').attributes('aria-pressed')).toBe('false');
         });
 
-        it('renews a lapsing grant with a reason', async () => {
+        it('renews a lapsing grant in place by its period, with a reason', async () => {
             postSpy = vi.fn();
-            const wrapper = attached({ grants: DATED, units: UNITS, users: USERS, isAdmin: true });
+            const wrapper = mount(StaffGrants, { props: { grants: DATED, units: UNITS, users: USERS, isAdmin: true } });
 
-            await open(wrapper, 'renew-102');
-            expect(dialog().textContent).toContain('It moves on by 30 days from today and works again at once.');
-            await typeReason('still on staff');
-            await confirmDialog();
+            expect(wrapper.find('[data-testid="renew-102"]').text()).toBe('Renew 30 days');
+            await wrapper.find('[data-testid="renew-102"]').trigger('click');
+            const form = wrapper.find('[data-testid="grant-row-102"] [data-testid="edit-form"]');
+            expect(form.text()).toContain('With no date it moves on by 30 days from today and works again at once.');
+            expect(wrapper.find('[data-testid="edit-mode"]').element.value).toBe('renew');
+            expect(wrapper.find('[data-testid="submit-edit"]').element.disabled).toBe(true);
+
+            await typeIn(wrapper, 'edit-reason', 'still on staff');
+            expect(wrapper.find('[data-testid="submit-edit"]').text()).toBe('Renew grant');
+            await form.trigger('submit');
             expect(postSpy.mock.calls[0][0]).toBe('/settings/staff-grants/102/renew');
-            expect(postSpy.mock.calls[0][1]).toEqual({ reason: 'still on staff' });
-            wrapper.unmount();
+            expect(postSpy.mock.calls[0][1]).toEqual({ ends_on: null, reason: 'still on staff' });
         });
 
-        it('edits an end date in the side card', async () => {
+        it('renews to a picked date, and changes the end instead when another mode is picked', async () => {
+            postSpy = vi.fn();
+            patchSpy = vi.fn();
+            const wrapper = mount(StaffGrants, { props: { grants: DATED, units: UNITS, users: USERS, isAdmin: true } });
+
+            await wrapper.find('[data-testid="renew-102"]').trigger('click');
+            await wrapper.find('[data-testid="edit-ends-on"]').setValue('2099-01-31');
+            await typeIn(wrapper, 'edit-reason', 'one more month');
+            await wrapper.find('[data-testid="edit-form"]').trigger('submit');
+            expect(postSpy.mock.calls[0][1]).toEqual({ ends_on: '2099-01-31', reason: 'one more month' });
+
+            await wrapper.find('[data-testid="edit-mode"]').setValue('none');
+            expect(wrapper.find('[data-testid="submit-edit"]').text()).toBe('Save end date');
+            await wrapper.find('[data-testid="edit-form"]').trigger('submit');
+            expect(patchSpy).toHaveBeenCalledWith('/settings/staff-grants/102', { mode: 'none', ends_on: null, reason: 'one more month' }, expect.objectContaining({ preserveScroll: true }));
+        });
+
+        it('changes an end date in place, closing on success, with a refusal in plain words', async () => {
+            patchSpy = vi.fn();
             const wrapper = mount(StaffGrants, { props: { grants: DATED, units: UNITS, users: USERS, isAdmin: true } });
 
             await wrapper.find('[data-testid="edit-101"]').trigger('click');
-            expect(wrapper.find('[data-testid="edit-form"]').text()).toContain('End date for jsmith at 2nd Battalion');
-            await wrapper.find('[data-testid="edit-form"]').trigger('submit');
+            const form = wrapper.find('[data-testid="grant-row-101"] [data-testid="edit-form"]');
+            expect(wrapper.find('[data-testid="edit-mode"]').element.value).toBe('ends');
+            expect(wrapper.find('[data-testid="edit-ends-on"]').element.value).toBe('2099-11-30');
+            await typeIn(wrapper, 'edit-reason', 'longer tour');
+            await form.trigger('submit');
             expect(patchSpy.mock.calls[0][0]).toBe('/settings/staff-grants/101');
+            expect(patchSpy.mock.calls[0][1]).toEqual({ mode: 'ends', ends_on: '2099-11-30', reason: 'longer tour' });
+
+            patchSpy.mock.calls[0][2].onHttpException({ status: 500 });
+            await nextTick();
+            expect(wrapper.find('[data-testid="edit-error"]').text()).toBe('The end date was not saved (error 500). Try again.');
+
+            patchSpy.mock.calls[0][2].onSuccess();
+            await nextTick();
+            expect(wrapper.find('[data-testid="edit-form"]').exists()).toBe(false);
         });
     });
 });
