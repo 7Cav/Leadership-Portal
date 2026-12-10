@@ -1282,7 +1282,7 @@ const hasNotice = computed(() =>
             slotMissing.value ||
             clockChangeState.value ||
             deadline.value ||
-            (missingPressing.value && !cycle.value) ||
+            (missingPressing.value && panel.value !== 'sign') ||
             previewReason.value ||
             lockedReason.value ||
             props.week.upcoming ||
@@ -1551,7 +1551,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <Link :href="report.href" class="font-medium underline underline-offset-2 hover:decoration-2" data-testid="report-deadline-link">Open report</Link>
                         </template>
                     </Notice>
-                    <MissingIdentities v-if="missingPressing && !cycle" tone="warning" :groups="missingGroups" :own="false" />
+                    <MissingIdentities v-if="missingPressing && panel !== 'sign'" tone="warning" :groups="missingGroups" :own="false" />
                     <Notice v-if="previewReason" tone="info" :icon="PhEye" data-testid="read-only-notice">
                         {{ previewReason }}.<template v-if="viewAs"> Exit view as to mark attendance.</template>
                     </Notice>

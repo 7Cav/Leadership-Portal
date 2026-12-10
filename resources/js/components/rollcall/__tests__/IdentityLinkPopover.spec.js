@@ -82,6 +82,37 @@ describe('IdentityLinkPopover', () => {
 
         expect(put.mock.calls[0][0]).toBe('/game-identities/3/hll');
         expect(put.mock.calls[0][1]).toEqual({ platform_id: '7656119000000009' });
+        // A partial reload of the roster, so the roll call's autosave does not ask "Leave anyway?" (review findings).
+        expect(put.mock.calls[0][2].only).toEqual(['troopers']);
+    });
+
+    it('saves the pending marks before a typed ID, and holds the ID back when they do not save', async () => {
+        const beforeLink = vi.fn().mockResolvedValueOnce(false);
+        await opened({ players: [], beforeLink });
+        const input = inBody('[data-testid="identity-typed"]');
+        input.value = '7656119000000009';
+        input.dispatchEvent(new Event('input'));
+        await flushPromises();
+        inBody('[data-testid="identity-link"]').click();
+        await flushPromises();
+
+        expect(beforeLink).toHaveBeenCalledWith(3);
+        expect(put).not.toHaveBeenCalled();
+        expect(inBody('[data-testid="identity-error"]').textContent).toContain('the ID was not saved');
+        expect(inBody('[data-testid="identity-link"]').disabled).toBe(false);
+    });
+
+    it('says why a replace failed instead of only stopping the spinner', async () => {
+        post.mockResolvedValueOnce({ ok: false, status: 409, data: { reason: 'has_other_identity', current: { platformId: '999' } } });
+        post.mockResolvedValueOnce({ ok: false, status: 500, data: {} });
+        await opened();
+
+        inBody('[data-testid="identity-link"]').click();
+        await flushPromises();
+        inBody('[data-testid="identity-replace-confirm"]').click();
+        await flushPromises();
+
+        expect(inBody('[data-testid="identity-replace"] [data-testid="identity-error"]')).not.toBeNull();
     });
 
     it('shows nothing for a trooper with every identity', () => {

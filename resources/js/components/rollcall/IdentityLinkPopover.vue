@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { messageFor, unreachable } from '@/composables/useRollcallAutosave';
+import { onHttpException } from '@/lib/httpError';
 import { postJson } from '@/lib/postJson';
 import { fullName } from '@/lib/rollcall';
 import { similarity } from '@/lib/unmatched';
@@ -96,19 +97,29 @@ async function linkPlayer(replace = null) {
     }
 }
 
-function saveTyped() {
+// A typed ID saves as on Game identities. The leader's pending marks go first, as for a link, and the save is a
+// partial reload of the roster, so the autosave does not take it for leaving the page (Story 10.13 review findings).
+async function saveTyped() {
     const id = typedId.value.trim();
     if (!id || busy.value || !props.editable || !props.trooper.missingPlatform) return;
     busy.value = true;
     error.value = null;
+    if (props.beforeLink && !(await props.beforeLink(props.trooper.id))) {
+        error.value = 'Your marks are not saved yet, so the ID was not saved. Retry saving them, then save it again.';
+        busy.value = false;
+
+        return;
+    }
     router.put(
         `/game-identities/${props.trooper.id}/${props.trooper.missingPlatform}`,
         { platform_id: id },
         {
+            only: ['troopers'],
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => (open.value = false),
             onError: (errors) => (error.value = Object.values(errors)[0] ?? 'Could not save the ID.'),
+            onHttpException: onHttpException('The ID was not saved', (message) => (error.value = message)),
             onFinish: () => (busy.value = false),
         },
     );
@@ -148,6 +159,7 @@ function submit() {
                             <Button type="button" size="sm" variant="ghost" @click="asking = null">Cancel</Button>
                             <Button type="button" size="sm" variant="primary" :disabled="busy" data-testid="identity-replace-confirm" @click="linkPlayer(asking.platformId)">Replace</Button>
                         </div>
+                        <p v-if="error" class="mt-2 text-[12px] text-destructive" role="alert" data-testid="identity-error">{{ error }}</p>
                     </div>
                 </template>
                 <template v-else>
