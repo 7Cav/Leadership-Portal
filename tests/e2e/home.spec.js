@@ -12,7 +12,7 @@ test('a company commander reads the briefing and drills into a report', async ({
 
     // One sentence on where the week stands: three of the eight section reports still open, and the countdown.
     await expect(page.getByTestId('home-status')).toContainText("This week's report is holding: 3 of 8 section reports are still open.");
-    await expect(page.getByTestId('countdown')).toHaveText(/left$|^Deadline passed$/);
+    await expect(page.getByTestId('countdown')).toHaveText(/^\d+d \d{2}h \d{2}m$|^Deadline passed$/);
 
     // The figures band: the six canonical KPIs, with history from last week's sent snapshots.
     const tiles = page.getByTestId('kpi-tiles');

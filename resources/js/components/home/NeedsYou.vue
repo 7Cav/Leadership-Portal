@@ -37,11 +37,11 @@ const makeupHref = (item) =>
 
         <p v-if="!attention.items.length" class="flex items-center gap-3 text-muted-foreground" data-testid="all-clear">
             <PhCheckCircle class="size-5 shrink-0 text-success" weight="fill" aria-hidden="true" />
-            Nothing needs you this week. No report is holding up the chain, nobody is at risk or owes a make-up, and no LOA post needs review.
+            All clear. Nothing needs you this week: nothing is holding the chain, nobody is at risk or owes a make-up, and no LOA post needs review.
         </p>
 
         <template v-else-if="!all">
-            <ol class="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            <ol class="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
                 <li v-for="({ item, line }, index) in top" :key="item.id" class="flex items-center">
                     <Link
                         :href="item.href"

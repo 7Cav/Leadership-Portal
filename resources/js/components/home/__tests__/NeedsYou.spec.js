@@ -38,7 +38,7 @@ describe('NeedsYou', () => {
     it('says nothing needs you, with no list, when the worklist is empty', () => {
         const wrapper = mountList([]);
 
-        expect(wrapper.get('[data-testid="all-clear"]').text()).toContain('Nothing needs you this week');
+        expect(wrapper.get('[data-testid="all-clear"]').text()).toContain('All clear. Nothing needs you this week');
         expect(wrapper.find('ol').exists()).toBe(false);
         expect(wrapper.find('[data-testid="needs-you-more"]').exists()).toBe(false);
     });

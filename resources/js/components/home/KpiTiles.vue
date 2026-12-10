@@ -69,8 +69,10 @@ const noteId = useId();
 
 <template>
     <div>
-        <FiguresRow class="sm:grid-cols-3 xl:grid-cols-6" data-testid="kpi-tiles">
-            <Figure v-for="tile in tiles" :key="tile.kpi.key" :label="tile.kpi.label" :value="tile.value" :change="tile.change" :data-kpi="tile.kpi.key">
+        <!-- One quiet band, as the briefing draws it: a hairline panel, the figures at 18px with the change beside them. -->
+        <div class="overflow-hidden rounded-md border border-border bg-card">
+        <FiguresRow flush class="sm:grid-cols-3 lg:grid-cols-6" data-testid="kpi-tiles">
+            <Figure v-for="tile in tiles" :key="tile.kpi.key" compact :label="tile.kpi.label" :value="tile.value" :change="tile.change" :data-kpi="tile.kpi.key">
                 <template v-if="tile.note" #label>
                     <TooltipProvider :delay-duration="200">
                         <Tooltip>
@@ -92,11 +94,14 @@ const noteId = useId();
                     Headcount <b class="font-semibold text-foreground tabular-nums">{{ kpis.current.headcount }}</b>, with staff
                 </dd>
                 <template #trend>
-                    <Sparkline v-if="tile.trend" :series="tile.series" :label="tile.kpi.label" :format="tile.format" />
-                    <span v-else class="text-[11px] text-muted-foreground" data-testid="building-history">Building history</span>
+                    <span class="mt-1 block h-6">
+                        <Sparkline v-if="tile.trend" :series="tile.series" :label="tile.kpi.label" :format="tile.format" :width="96" :height="22" color="var(--muted-foreground)" />
+                        <span v-else class="text-[12px] text-muted-foreground" data-testid="building-history">Building history</span>
+                    </span>
                 </template>
             </Figure>
         </FiguresRow>
+        </div>
 
         <!-- The sources: said under the band while one is in trouble, otherwise read with the figure (its tooltip). -->
         <div :class="rosterProblem || loaProblem ? 'mt-2 space-y-1' : 'sr-only'" data-testid="kpi-sources">

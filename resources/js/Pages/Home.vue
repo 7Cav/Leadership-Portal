@@ -121,8 +121,10 @@ const countdown = computed(() => {
     seconds -= h * 3600;
     const m = Math.floor(seconds / 60);
 
-    return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m left`;
+    return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
 });
+
+const passed = computed(() => now.value >= new Date(props.week.reportDue).getTime());
 
 // A section leader's Home: the server says so, as one unit row cannot tell a section from a one-section platoon.
 const ownSection = computed(() => props.ownSection ?? (props.units.length === 1 && props.units[0].type === 'section'));
@@ -135,13 +137,16 @@ const standing = computed(() => {
     const total = props.steps.length;
     const open = props.steps.filter((step) => step.report !== 'sent');
 
-    if (!total) return { lead: 'No section reports this week yet.', word: null, tail: '' };
-    if (!open.length) {
-        return { lead: ownSection.value ? 'Your report is ' : total === 1 ? 'The section report is ' : `All ${total} section reports are `, word: 'sent', tail: '.' };
-    }
-    if (ownSection.value) return { lead: 'Your report is ', word: open[0].report === 'draft' ? 'a draft' : 'not started', tail: '.' };
+    const one = ownSection.value || total === 1;
+    const subject = !total ? 'Reports are' : passed.value ? (one ? 'It was' : 'They were') : one ? 'It is' : 'They are';
 
-    return { lead: "This week's report is ", word: 'holding', tail: `: ${open.length} of ${total} section reports are still open.` };
+    if (!total) return { lead: 'No section reports this week yet.', word: null, tail: '', subject: passed.value ? 'Reports were' : subject };
+    if (!open.length) {
+        return { lead: ownSection.value ? 'Your report is ' : total === 1 ? 'The section report is ' : `All ${total} section reports are `, word: 'sent', tail: '.', subject };
+    }
+    if (ownSection.value) return { lead: 'Your report is ', word: open[0].report === 'draft' ? 'a draft' : 'not started', tail: '.', subject };
+
+    return { lead: "This week's report is ", word: 'holding', tail: `: ${open.length} of ${total} section reports are still open.`, subject };
 });
 
 const staffReportText = computed(() =>
@@ -193,34 +198,35 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
             </template>
         </PageHeader>
 
-        <div class="max-w-[960px] space-y-10">
+        <div class="max-w-[820px]">
             <p class="text-[18px] leading-7" data-testid="home-status">
-                {{ standing.lead }}<strong v-if="standing.word" class="font-semibold">{{ standing.word }}</strong>{{ standing.tail }} Due {{ dueLabel }},
-                <span class="tabular-nums" data-testid="countdown">{{ countdown }}</span>.
+                {{ standing.lead }}<strong v-if="standing.word" class="font-semibold">{{ standing.word }}</strong>{{ standing.tail }}
+                <template v-if="passed">{{ standing.subject }} due {{ dueLabel }}: <span data-testid="countdown">Deadline passed</span>.</template>
+                <template v-else>{{ standing.subject }} due {{ dueLabel }}, in <span class="tabular-nums" data-testid="countdown">{{ countdown }}</span>.</template>
             </p>
 
-            <NeedsYou v-if="attention" :attention="attention" />
-            <section v-else aria-labelledby="needs-you-title">
+            <NeedsYou v-if="attention" class="mt-8" :attention="attention" />
+            <section v-else class="mt-8" aria-labelledby="needs-you-title">
                 <h2 id="needs-you-title" class="mb-3 text-[16px] font-semibold">Needs you</h2>
-                <EmptyState :icon="PhTray" title="No units in your scope yet" class="rounded-xl border border-border py-10">
+                <EmptyState :icon="PhTray" title="No units in your scope yet" class="rounded-md border border-border bg-card py-10">
                     Reports holding up the chain and at-risk troopers show here once a unit is assigned to you.
                 </EmptyState>
             </section>
 
-            <section aria-labelledby="trends-title">
+            <section class="mt-10" aria-labelledby="trends-title">
                 <h2 id="trends-title" class="mb-3 text-[16px] font-semibold">Last 30 days</h2>
                 <KpiTiles v-if="kpis" :kpis="kpis" />
-                <Card v-else class="gap-0 py-0">
+                <Card v-else class="gap-0 rounded-md py-0 shadow-none">
                     <EmptyState :icon="PhChartLine" title="No units in your scope yet" class="py-10">
                         KPIs for your command appear here once a unit is assigned to you.
                     </EmptyState>
                 </Card>
             </section>
 
-            <SubordinateUnits :units="units" />
+            <SubordinateUnits class="mt-10" :units="units" />
 
             <!-- The week step by step: the week bar with its step lanes, the calendar events and the step matrix. -->
-            <section aria-labelledby="week-steps-title" data-testid="week-steps">
+            <section class="mt-10" aria-labelledby="week-steps-title" data-testid="week-steps">
                 <h2 id="week-steps-title" class="text-[16px] font-semibold">
                     <button
                         type="button"

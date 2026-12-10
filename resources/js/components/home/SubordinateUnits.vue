@@ -120,14 +120,14 @@ const title = computed(() => {
             </div>
         </div>
 
-        <EmptyState v-if="!units.length" :icon="PhUsersThree" title="No units in your scope yet" class="rounded-xl border border-border py-10" data-testid="no-units">
+        <EmptyState v-if="!units.length" :icon="PhUsersThree" title="No units in your scope yet" class="rounded-md border border-border bg-card py-10" data-testid="no-units">
             The units under your command, with their KPIs and report status, are compared here once one is assigned to you.
         </EmptyState>
 
         <template v-else>
             <ul class="divide-y divide-border border-y border-border">
-                <li v-for="row in sorted" :key="row.unit.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-3" :data-unit="row.unit.id">
-                    <span class="flex min-w-0 items-center gap-3 sm:w-[260px]">
+                <li v-for="row in sorted" :key="row.unit.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 hover:bg-muted/40" :data-unit="row.unit.id">
+                    <span class="flex min-w-0 items-center gap-3 sm:w-[220px]">
                         <Guidon v-if="row.unit.guidon" :design="row.unit.guidon" :height="18" class="shrink-0" />
                         <span class="min-w-0">
                             <Link

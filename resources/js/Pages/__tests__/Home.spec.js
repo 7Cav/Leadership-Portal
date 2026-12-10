@@ -81,7 +81,7 @@ describe('Home page', () => {
             const wrapper = factory();
 
             expect(wrapper.text()).toContain('Report due Sat 10OCT26 23\u200A59Z');
-            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('2d 07h 38m left');
+            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('2d 07h 38m');
         });
 
         it('keeps the countdown ticking', async () => {
@@ -89,7 +89,7 @@ describe('Home page', () => {
 
             await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
 
-            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('2d 06h 38m left');
+            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('2d 06h 38m');
         });
 
         it('says the deadline has passed, never a negative time', () => {
@@ -168,16 +168,16 @@ describe('Home page', () => {
             const steps = [step(1, 'sent'), step(2, 'draft'), step(3, 'not_started')];
             const status = mount(Home, { props: { week: WEEK, steps, units: [platoon] } }).get('[data-testid="home-status"]');
 
-            expect(status.text()).toBe("This week's report is holding: 2 of 3 section reports are still open. Due Sat 10OCT26 23\u200A59Z, 2d 07h 38m left.");
+            expect(status.text()).toBe("This week's report is holding: 2 of 3 section reports are still open. They are due Sat 10OCT26 23\u200A59Z, in 2d 07h 38m.");
             expect(status.get('strong').text()).toBe('holding');
         });
 
         it("speaks to a section leader about their own report", () => {
             const status = (report) => mount(Home, { props: { week: WEEK, steps: [step(5, report)], units: [section] } }).get('[data-testid="home-status"]').text();
 
-            expect(status('draft')).toMatch(/^Your report is a draft\. Due /);
-            expect(status('not_started')).toMatch(/^Your report is not started\. Due /);
-            expect(status('sent')).toMatch(/^Your report is sent\. Due /);
+            expect(status('draft')).toMatch(/^Your report is a draft\. It is due /);
+            expect(status('not_started')).toMatch(/^Your report is not started\. It is due /);
+            expect(status('sent')).toMatch(/^Your report is sent\. It is due /);
         });
 
         it('does not speak to a platoon leader of a one-section platoon as that section\'s leader (review findings)', () => {
@@ -188,7 +188,7 @@ describe('Home page', () => {
 
         it('says when every section report is sent, and when there is none this week', () => {
             expect(mount(Home, { props: { week: WEEK, steps: [step(1, 'sent'), step(2, 'sent')], units: [platoon] } }).get('[data-testid="home-status"]').text()).toMatch(/^All 2 section reports are sent\./);
-            expect(factory().get('[data-testid="home-status"]').text()).toMatch(/^No section reports this week yet\. Due /);
+            expect(factory().get('[data-testid="home-status"]').text()).toMatch(/^No section reports this week yet\. Reports are due /);
         });
 
         it('folds the week step by step for a leader above a section, and opens it for a section leader', async () => {
