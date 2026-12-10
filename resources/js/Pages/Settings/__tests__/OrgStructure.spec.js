@@ -120,6 +120,16 @@ describe('Settings/OrgStructure', () => {
         expect(wrapper.find('[data-testid="detail-panel"]').text()).toContain('2nd Battalion');
     });
 
+    it('unfolds the Name line with the nickname form for an Admin opening ?unit=', async () => {
+        window.history.replaceState({}, '', '/settings/org-structure?unit=2');
+        const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: true } });
+        await flushPromises();
+        window.history.replaceState({}, '', '/');
+
+        expect(wrapper.get('[data-testid="edit-line-name"]').attributes('aria-expanded')).toBe('true');
+        expect(wrapper.get('[data-testid="editor-name"]').isVisible()).toBe(true);
+    });
+
     it('shows the detail panel for the selected unit', async () => {
         const wrapper = mount(OrgStructure, { props: { units: UNITS, isAdmin: false } });
 

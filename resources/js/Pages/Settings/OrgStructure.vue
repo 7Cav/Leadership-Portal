@@ -452,13 +452,17 @@ function pickUnit(id) {
 onBeforeUnmount(() => clearTimeout(highlightTimer));
 
 // `?unit=<id>` opens that unit, as the template preview's "no nickname found" note links here to where a section's
-// nickname is set, so the Name line opens with it.
-onMounted(() => {
+// nickname is set. For an Admin it also unfolds the Name line, where the nickname form sits, and puts the cursor in it.
+onMounted(async () => {
     const id = Number(new URLSearchParams(window.location.search).get('unit'));
-    if (Number.isInteger(id) && id > 0) {
-        pickUnit(id);
-        nextTick(() => (lineOpen.name = true));
-    }
+    if (!Number.isInteger(id) || id <= 0) return;
+    pickUnit(id);
+    if (!props.isAdmin) return;
+    // After the watcher that folds every line on a new unit has run.
+    await nextTick();
+    lineOpen.name = true;
+    await nextTick();
+    document.getElementById('edit-label')?.focus();
 });
 
 // Mirrors `UnitType::rank()` (app/Models/UnitType.php) — Regiment first, one rank per echelon.
