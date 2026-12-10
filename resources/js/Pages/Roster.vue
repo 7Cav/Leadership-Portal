@@ -596,24 +596,22 @@ function syncNow() {
 
         <template v-else>
             <!-- The Strength tab has no toolbar, so its way back sits above the charts. -->
-            <Link
-                v-if="view === 'strength' && parentCrumb"
-                :href="unitHref(parentCrumb.id)"
-                class="inline-flex h-8 w-fit items-center gap-1 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                data-testid="roster-up"
-                ><PhCaretRight class="size-3.5 rotate-180" aria-hidden="true" />Return to {{ parentCrumb.callsign ?? parentCrumb.name }}</Link
-            >
+            <Button v-if="view === 'strength' && parentCrumb" variant="secondary" size="sm" as-child class="w-fit">
+                <Link :href="unitHref(parentCrumb.id)" data-testid="roster-up"
+                    ><PhCaretRight class="rotate-180" aria-hidden="true" />Return to {{ parentCrumb.callsign ?? parentCrumb.name }}</Link
+                >
+            </Button>
             <section v-if="view === 'admin'" class="grid gap-3" data-testid="roster-admin">
                 <div v-if="can.editGuidon" class="flex items-center gap-3 rounded-md border border-border bg-card p-4">
-                    <h2 class="text-[16px] font-semibold">Guidon</h2>
+                    <h2 class="text-[16px] leading-6 font-semibold">Guidon</h2>
                     <Guidon v-if="unit.guidon" :design="unit.guidon" :height="16" />
-                    <Button size="sm" data-testid="roster-guidon" @click="guidonOpen = true"><PhFlag />Edit guidon</Button>
+                    <Button size="sm" variant="secondary" class="ml-auto" data-testid="roster-guidon" @click="guidonOpen = true"><PhFlag />Edit guidon</Button>
                 </div>
                 <PatchPanel v-if="can.editPatch && patch" :patch="patch" :unit-id="unit.id" />
                 <AccountabilityPanel v-if="accountability" :accountability="accountability" :unit-id="unit.id" />
                 <template v-for="group in [{ key: 'platoons', title: 'Platoon HQ' }, { key: 'sections', title: 'Sections' }]" :key="group.key">
                     <div v-if="accountabilityUnits?.[group.key]?.length" class="rounded-md border border-border bg-card p-4" :data-testid="`accountability-${group.key}`">
-                        <h2 class="text-[16px] font-semibold">{{ group.title }}</h2>
+                        <h2 class="text-[16px] leading-6 font-semibold">{{ group.title }}</h2>
                         <div v-for="child in accountabilityUnits[group.key]" :key="child.unitId" class="mt-2 border-t border-border pt-2" :data-testid="`accountability-unit-${child.unitId}`">
                             <button
                                 type="button"

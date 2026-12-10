@@ -81,7 +81,7 @@ const tabHref = (id) => `/roster/${id}?view=strength&range=${props.trends?.range
         </ToggleGroup>
 
         <div v-if="!trends" class="rounded-md border border-border bg-card p-4">
-            <p class="py-10 text-center text-[13px] text-muted-foreground" data-testid="strength-loading">Loading strength.</p>
+            <p class="py-10 text-center text-muted-foreground" data-testid="strength-loading">Loading strength.</p>
         </div>
 
         <template v-else>
@@ -98,11 +98,11 @@ const tabHref = (id) => `/roster/${id}?view=strength&range=${props.trends?.range
             </div>
 
             <section v-if="children.length" aria-labelledby="strength-children">
-                <h2 id="strength-children" class="mb-2 text-[16px] font-semibold">Headcount by unit</h2>
+                <h2 id="strength-children" class="mb-3 text-[16px] leading-6 font-semibold">Headcount by unit</h2>
                 <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="strength-children">
-                    <div v-for="child in children" :key="child.id" class="min-w-0 rounded-md border border-border bg-card p-3" :data-unit="child.id">
-                        <div class="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
-                            <Link :href="tabHref(child.id)" class="font-medium hover:underline">{{ child.designation }}</Link>
+                    <div v-for="child in children" :key="child.id" class="min-w-0 rounded-md border border-border bg-card p-4" :data-unit="child.id">
+                        <div class="mb-2 flex items-baseline justify-between gap-2">
+                            <Link :href="tabHref(child.id)" class="font-semibold hover:underline">{{ child.designation }}</Link>
                             <span class="tabular-nums text-muted-foreground">{{ signed(change(child)) }}</span>
                         </div>
                         <StrengthChart
@@ -115,14 +115,14 @@ const tabHref = (id) => `/roster/${id}?view=strength&range=${props.trends?.range
                         />
                         <ul
                             v-if="child.children?.length"
-                            class="mt-2 divide-y divide-border border-t border-border"
+                            class="mt-3 divide-y divide-border border-t border-border"
                             :aria-label="`Platoons of ${child.designation}`"
                             data-testid="strength-subunits"
                         >
                             <li
                                 v-for="sub in child.children"
                                 :key="sub.id"
-                                class="grid grid-cols-[minmax(0,1fr)_auto_2.5rem] items-center gap-2 py-1 text-xs"
+                                class="grid h-9 grid-cols-[minmax(0,1fr)_auto_2.5rem] items-center gap-2 text-[13px]"
                                 :data-subunit="sub.id"
                             >
                                 <Link :href="tabHref(sub.id)" class="truncate hover:underline">{{ sub.designation }}</Link>

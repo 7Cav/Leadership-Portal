@@ -149,19 +149,19 @@ function sendBack() {
             <EmptyState v-if="!platoons.length" :icon="PhUsersThree" title="No platoons" class="border-0 py-10">There are no platoons under this unit, so there are no plans to review.</EmptyState>
             <Table v-else class="text-[14px]">
                 <TableHeader>
-                    <TableRow class="hover:bg-transparent">
-                        <TableHead class="h-9 px-3 text-[12px] font-medium text-muted-foreground">Platoon</TableHead>
-                        <TableHead class="h-9 text-[12px] font-medium text-muted-foreground">Plan</TableHead>
-                        <TableHead class="h-9 text-right text-[12px] font-medium text-muted-foreground">Weeks planned</TableHead>
-                        <TableHead class="h-9 px-3"><span class="sr-only">Open</span></TableHead>
+                    <TableRow>
+                        <TableHead>Platoon</TableHead>
+                        <TableHead>Plan</TableHead>
+                        <TableHead class="text-right">Weeks planned</TableHead>
+                        <TableHead class="w-12"><span class="sr-only">Open</span></TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     <TableRow v-for="platoon in platoons" :key="platoon.id" :data-testid="`platoon-${platoon.id}`">
-                        <TableCell class="px-3 font-medium">{{ unitLabel(platoon) }}</TableCell>
+                        <TableCell class="font-semibold">{{ unitLabel(platoon) }}</TableCell>
                         <TableCell><StatusLabel :tone="planStatus(platoon.status).variant">{{ planStatus(platoon.status).label }}</StatusLabel></TableCell>
                         <TableCell class="text-right tabular-nums">{{ platoon.weeksPlanned }}</TableCell>
-                        <TableCell class="px-3 text-right">
+                        <TableCell class="text-right">
                             <Button variant="ghost" size="sm" as-child>
                                 <Link :href="`/reports/${platoon.id}/plans/${month.value}`">Open<PhArrowRight aria-hidden="true" /></Link>
                             </Button>
@@ -174,20 +174,20 @@ function sendBack() {
         <!-- A platoon: its plan for the month, one row per Cav week. -->
         <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <section class="min-w-0" aria-labelledby="weeks-title">
-                <h2 id="weeks-title" class="mb-2 text-[16px] font-semibold">Training subject for each week</h2>
+                <h2 id="weeks-title" class="mb-3 text-[16px] leading-6 font-semibold">Training subject for each week</h2>
                 <div class="overflow-clip rounded-md border border-border bg-card">
-                    <table class="w-full text-[14px]">
+                    <table class="w-full border-collapse text-left text-[14px]">
                         <thead>
-                            <tr class="border-b border-border text-left text-[12px] text-muted-foreground">
-                                <th scope="col" class="h-9 w-48 px-3 font-medium">Cav week</th>
-                                <th scope="col" class="h-9 px-3 font-medium">Subject</th>
-                                <th scope="col" class="h-9 w-28 px-3"><span class="sr-only">Report</span></th>
+                            <tr class="bg-muted text-[12px] text-muted-foreground">
+                                <th scope="col" class="h-10 w-48 border-b border-border px-4 font-semibold whitespace-nowrap">Cav week</th>
+                                <th scope="col" class="h-10 border-b border-border px-4 font-semibold whitespace-nowrap">Subject</th>
+                                <th scope="col" class="h-10 w-28 border-b border-border px-4"><span class="sr-only">Report</span></th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="week in weeks" :key="week.start" class="border-b border-border align-top last:border-b-0" :data-testid="`plan-week-${week.start}`">
-                                <td class="px-3 py-2.5"><Label :for="`week-${week.start}`" class="font-normal tabular-nums">{{ weekLabel(week.start) }}</Label></td>
-                                <td class="px-3 py-2">
+                            <tr v-for="week in weeks" :key="week.start" class="border-b border-border align-top last:border-b-0 hover:bg-muted/50" :data-testid="`plan-week-${week.start}`">
+                                <td class="px-4 py-3"><Label :for="`week-${week.start}`" class="font-normal tabular-nums">{{ weekLabel(week.start) }}</Label></td>
+                                <td class="px-4 py-1.5">
                                     <Input
                                         :id="`week-${week.start}`"
                                         v-model="values[week.start]"
@@ -198,8 +198,8 @@ function sendBack() {
                                     />
                                     <p v-if="week.locked" :id="`week-${week.start}-note`" class="mt-1 text-[12px] text-muted-foreground">{{ lockedNote(week.locked) }}</p>
                                 </td>
-                                <td class="px-3 py-2.5 text-right">
-                                    <Link v-if="week.reportUrl" :href="week.reportUrl" class="text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground">Open report</Link>
+                                <td class="px-4 py-3 text-right">
+                                    <Link v-if="week.reportUrl" :href="week.reportUrl" class="font-semibold hover:underline">Open report</Link>
                                 </td>
                             </tr>
                         </tbody>
@@ -225,7 +225,7 @@ function sendBack() {
 
             <section v-if="reviewing" class="space-y-3 rounded-md border border-border bg-card p-4" aria-labelledby="review-title" data-testid="plan-review">
                 <div>
-                    <h2 id="review-title" class="text-[16px] font-semibold">Review for {{ unitLabel(company) || 'the company' }}</h2>
+                    <h2 id="review-title" class="text-[16px] leading-6 font-semibold">Review for {{ unitLabel(company) || 'the company' }}</h2>
                     <p class="text-[13px] text-muted-foreground">
                         Approving fills in each week's subject on the platoon's section reports. A week whose report is already sent keeps its subject.
                     </p>

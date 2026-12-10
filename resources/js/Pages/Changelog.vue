@@ -541,7 +541,7 @@ function runImport() {
         </template>
     </PageHeader>
 
-    <div class="max-w-6xl space-y-5">
+    <div class="space-y-5">
         <Notice v-if="isEditor && pendingRestore" tone="info" :icon="PhClockCounterClockwise" class="max-w-3xl" data-testid="changelog-restore-bar">
             <span data-testid="changelog-restore-text">
                 {{ entriesLabel(pendingRestore.count) }} deleted on {{ zulu(pendingRestore.deletedAt) }}. Restore until {{ zulu(pendingRestore.restoreUntil) }}.
@@ -552,8 +552,8 @@ function runImport() {
         </Notice>
 
         <section v-if="isEditor && importOpen" class="max-w-3xl space-y-3 rounded-md border border-border bg-card p-4" aria-labelledby="changelog-import-title" data-testid="changelog-import-panel">
-            <h2 id="changelog-import-title" class="text-[16px] font-semibold">Bulk import</h2>
-            <p class="text-[13px] text-muted-foreground">
+            <h2 id="changelog-import-title" class="text-[16px] leading-6 font-semibold">Bulk import</h2>
+            <p class="text-muted-foreground">
                 Start each date with a heading like "## 2026-10-29". Put each change under it on a line starting with "- ". Indent lines under a change
                 to add additional information. Start a change with "[major]" to also list it under Major changes, or with "[technical]" to mark
                 behind-the-scenes or security work. Wrap a feature name in asterisks to italicize it, like *Act as*. To reword
@@ -622,7 +622,7 @@ function runImport() {
                 :aria-labelledby="`changelog-${column.key}-heading`"
                 :data-testid="`changelog-column-${column.key}`"
             >
-                <h2 v-if="column.key === 'major'" :id="`changelog-${column.key}-heading`" class="text-[16px] font-semibold">
+                <h2 v-if="column.key === 'major'" :id="`changelog-${column.key}-heading`" class="text-[16px] leading-6 font-semibold">
                     <button
                         type="button"
                         class="-ml-1 flex items-center gap-1.5 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -635,7 +635,7 @@ function runImport() {
                         Major changes
                     </button>
                 </h2>
-                <h2 v-else :id="`changelog-${column.key}-heading`" class="text-[16px] font-semibold">
+                <h2 v-else :id="`changelog-${column.key}-heading`" class="text-[16px] leading-6 font-semibold">
                     <button
                         type="button"
                         class="-ml-1 flex items-center gap-1.5 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -646,13 +646,13 @@ function runImport() {
                     >
                         <PhCaretRight class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-90': fullOpen }" weight="bold" aria-hidden="true" />
                         Full changelog
-                        <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ entryCount === 1 ? '1 entry' : `${entryCount} entries` }}</span>
+                        <span class="rounded-full bg-muted px-1.5 text-[12px] font-normal text-muted-foreground tabular-nums">{{ entryCount === 1 ? '1 entry' : `${entryCount} entries` }}</span>
                     </button>
                 </h2>
-                <p v-if="column.key === 'major' && majorOpen && column.days.length === 0" class="mt-2 text-[13px] text-muted-foreground" data-testid="changelog-major-empty">
+                <p v-if="column.key === 'major' && majorOpen && column.days.length === 0" class="mt-2 text-muted-foreground" data-testid="changelog-major-empty">
                     {{ activeFilter === 'all' ? 'No major changes yet. Every change is in the full changelog.' : 'No major changes match this filter.' }}
                 </p>
-                <p v-else-if="column.key === 'full' && fullOpen && column.days.length === 0" class="mt-2 text-[13px] text-muted-foreground" data-testid="changelog-full-empty">
+                <p v-else-if="column.key === 'full' && fullOpen && column.days.length === 0" class="mt-2 text-muted-foreground" data-testid="changelog-full-empty">
                     No changes match this filter.
                 </p>
                 <div
@@ -662,16 +662,16 @@ function runImport() {
                     :data-testid="column.key === 'full' ? 'changelog-days' : 'changelog-major-days'"
                 >
                     <section v-for="day in column.days" :key="day.date" :data-testid="`${column.prefix}changelog-day-${day.date}`">
-                        <h3 class="border-b border-border pb-1 text-[13px] font-semibold tabular-nums">
+                        <h3 class="border-b border-border pb-1.5 text-[12px] font-semibold text-muted-foreground tabular-nums">
                             <time :datetime="day.date">{{ forumDate(day.date).toUpperCase() }}</time>
                         </h3>
-                        <ul class="mt-1.5 space-y-0.5">
+                        <ul class="mt-2 space-y-1">
                             <li v-for="entry in day.entries" :key="entry.id" class="group" :data-testid="`${column.prefix}changelog-entry-${entry.id}`">
-                                <div class="flex items-start gap-2 rounded-sm py-0.5 text-[13px] leading-5">
+                                <div class="flex items-start gap-2 rounded-sm py-0.5 text-[14px] leading-6">
                                     <button
                                         v-if="entry.detailsHtml"
                                         type="button"
-                                        class="mt-0.5 -ml-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                                        class="mt-1 -ml-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                                         :aria-expanded="open.has(column.prefix + entry.id)"
                                         :aria-controls="`${column.prefix}changelog-details-${entry.id}`"
                                         :aria-label="open.has(column.prefix + entry.id) ? 'Hide additional information' : 'Show additional information'"
@@ -680,28 +680,28 @@ function runImport() {
                                     >
                                         <PhCaretRight class="size-3.5 transition-transform" :class="{ 'rotate-90': open.has(column.prefix + entry.id) }" weight="bold" />
                                     </button>
-                                    <span v-else class="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+                                    <span v-else class="mt-1 flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
                                         <span class="size-1.5 rounded-full bg-muted-foreground/60" />
                                     </span>
                                     <span class="min-w-0 flex-1 break-words" data-testid="changelog-entry-body" v-html="emphasisHtml(entry.body)" />
-                                    <Badge v-if="column.key === 'full' && entry.major" variant="neutral" class="h-5 shrink-0 px-1.5 text-[11px]" :data-testid="`changelog-major-${entry.id}`">Major</Badge>
-                                    <Badge v-if="kindOf(entry) === 'Security'" variant="neutral" class="h-5 shrink-0 px-1.5 text-[11px]" :data-testid="`${column.prefix}changelog-security-${entry.id}`">Security</Badge>
+                                    <Badge v-if="column.key === 'full' && entry.major" variant="gold" class="mt-px" :data-testid="`changelog-major-${entry.id}`">Major</Badge>
+                                    <Badge v-if="kindOf(entry) === 'Security'" variant="neutral" class="mt-px" :data-testid="`${column.prefix}changelog-security-${entry.id}`">Security</Badge>
                                     <Badge
                                         v-if="entry.technical"
                                         variant="neutral"
-                                        class="h-5 shrink-0 px-1.5 text-[11px] text-muted-foreground"
+                                        class="mt-px"
                                         :data-testid="`changelog-technical-${entry.id}`"
                                     >
                                         Technical
                                     </Badge>
-                                    <span v-if="isEditor" class="flex shrink-0 gap-0.5 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-                                        <Button variant="ghost" size="icon" class="size-6" aria-label="Edit entry" :data-testid="`${column.prefix}changelog-edit-${entry.id}`" @click="edit(day.date, entry)">
+                                    <span v-if="isEditor" class="-my-0.5 flex shrink-0 gap-0.5 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+                                        <Button variant="ghost" size="icon-sm" aria-label="Edit entry" :data-testid="`${column.prefix}changelog-edit-${entry.id}`" @click="edit(day.date, entry)">
                                             <PhPencilSimple class="size-3.5" />
                                         </Button>
                                         <Button
                                             variant="ghost"
-                                            size="icon"
-                                            class="size-6 text-destructive"
+                                            size="icon-sm"
+                                            class="text-destructive"
                                             aria-label="Delete entry"
                                             :data-testid="`${column.prefix}changelog-delete-${entry.id}`"
                                             @click="requestDelete(entry)"
@@ -714,7 +714,7 @@ function runImport() {
                                 <div
                                     v-if="entry.detailsHtml && open.has(column.prefix + entry.id)"
                                     :id="`${column.prefix}changelog-details-${entry.id}`"
-                                    class="docs-prose mb-1.5 ml-6 border-l-2 border-border pl-3 text-[13px] text-muted-foreground"
+                                    class="docs-prose mb-2 ml-6 border-l-2 border-border pl-3 text-[13px] text-muted-foreground"
                                     :data-testid="`${column.prefix}changelog-details-${entry.id}`"
                                     v-html="entry.detailsHtml"
                                 />
