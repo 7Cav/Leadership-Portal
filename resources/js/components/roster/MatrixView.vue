@@ -1,6 +1,5 @@
 <script setup>
 import { slotLabel } from '@/lib/practiceSlot';
-import RankInsignia from '@/components/RankInsignia.vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { PhArrowSquareIn, PhArrowsOutLineVertical, PhArrowsInLineVertical, PhCaretDown, PhCaretRight, PhCaretUpDown, PhLockSimple, PhMagnifyingGlass, PhSortAscending } from '@phosphor-icons/vue';
@@ -19,7 +18,6 @@ import {
     FILTERS,
     matchesQuery,
     percentLabel,
-    percentTone,
     RC_STATES,
     sourceLabel,
     SORTS,
@@ -260,13 +258,16 @@ watch(() => props.weeks.length, scrollToNow);
 const inReview = computed(() => props.troopers.filter((t) => !t.departed && t.loa?.state === 'needs_review').length);
 const loaNever = computed(() => !!props.loaSync?.neverSynced);
 const wide = computed(() => win.value === '20');
-const columnCount = computed(() => range.value.length + (wide.value ? 4 : 2));
+const columnCount = computed(() => range.value.length + (wide.value ? 4 : 2) + 1);
+// In the 20-week view the weeks before the last eight are dimmed, as in the picked grid, so the recent ones read first.
+const dimmed = (k) => wide.value && k < range.value.length - 8;
 
 // Month ticks over the week columns: the month's name on its first week, nothing on the others (each still has its
 // full week in the hover). The first column always says where it starts.
 const endMonth = (week) => weekEndTick(week).slice(2);
 function monthTick(i, k) {
-    if (k === 0) return endMonth(props.weeks[i]);
+    // The first week names its month only when the next month starts at least three weeks on, so two names never touch.
+    if (k === 0) return [1, 2].some((n) => props.weeks[i + n] && endMonth(props.weeks[i + n]) !== endMonth(props.weeks[i])) ? '' : endMonth(props.weeks[i]);
 
     return endMonth(props.weeks[i]) !== endMonth(props.weeks[i - 1]) ? endMonth(props.weeks[i]) : '';
 }
@@ -289,7 +290,7 @@ function clearAll() {
 
 <template>
     <div class="space-y-4">
-        <FiguresRow class="sm:grid-cols-5" data-testid="matrix-figures">
+        <FiguresRow plain data-testid="matrix-figures">
             <Figure label="Strength" :value="root.kpis.strength" />
             <Figure label="RC 30d" :value="percentLabel(root.kpis.rc)" />
             <Figure label="SP 30d" :value="percentLabel(root.kpis.sp)" />
@@ -354,12 +355,13 @@ function clearAll() {
                                 :key="weeks[i]"
                                 scope="col"
                                 class="wk"
-                                :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first']"
+                                :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first', monthTick(i, k) && 'has-tick']"
                                 :title="`Week ending ${weekEndTick(weeks[i])} (${weekLabel(weeks[i])})${weeks[i] === currentWeek ? ', this week' : ''}`"
                             >
-                                <span aria-hidden="true">{{ monthTick(i, k) }}</span>
+                                <span class="tick" aria-hidden="true">{{ monthTick(i, k) }}</span>
                                 <span class="sr-only">Week ending {{ weekEndTick(weeks[i]) }}</span>
                             </th>
+                            <th class="fill" aria-hidden="true" />
                         </tr>
                     </thead>
 
@@ -371,7 +373,8 @@ function clearAll() {
                                 <td class="sum sum-rc"><Skeleton class="ml-auto h-3.5 w-8" /></td>
                                 <td class="sum sum-sp"><Skeleton class="ml-auto h-3.5 w-8" /></td>
                             </template>
-                            <td v-for="(i, k) in range" :key="i" class="wk" :class="k === 0 && 'wk-first'"><Skeleton class="mx-auto h-7 w-[1.625rem]" /></td>
+                            <td v-for="(i, k) in range" :key="i" class="wk" :class="k === 0 && 'wk-first'"><Skeleton class="mx-auto h-7 w-[0.8125rem]" /></td>
+                            <td class="fill" />
                         </tr>
                     </tbody>
 
@@ -416,7 +419,8 @@ function clearAll() {
                                         >
                                             <span class="flex items-center gap-1.5">
                                                 <component :is="row.open ? PhCaretDown : PhCaretRight" class="size-3.5 text-muted-foreground" aria-hidden="true" />
-                                                <span class="font-medium">{{ row.unit.callsign ?? row.unit.name }}</span>
+                                                <span class="font-medium">{{ row.unit.name }}</span>
+                                                <span v-if="row.unit.callsign" class="font-mono text-xs text-muted-foreground">{{ row.unit.callsign }}</span>
                                                 <span v-if="showNicknames && row.unit.label" class="truncate text-xs text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                                 <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" />
                                             </span>
@@ -446,8 +450,8 @@ function clearAll() {
                                     </span>
                                 </td>
                                 <template v-if="wide">
-                                    <td class="sum sum-rc font-medium" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</td>
-                                    <td class="sum sum-sp font-medium" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
+                                    <td class="sum sum-rc font-medium">{{ percentLabel(row.unit.kpis.rc) }}</td>
+                                    <td class="sum sum-sp font-medium">{{ percentLabel(row.unit.kpis.sp) }}</td>
                                 </template>
                                 <td v-for="(i, k) in range" :key="i" class="wk" :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first']" role="gridcell">
                                     <span
@@ -459,9 +463,10 @@ function clearAll() {
                                         :data-tip="`s:${row.unit.id}:${i}`"
                                         :aria-label="aggregateLabel(row, i)"
                                     >
-                                        <WeekCell :rc="row.agg[i].rc" :sp="row.agg[i].sp" />
+                                        <WeekCell :rc="row.agg[i].rc" :sp="row.agg[i].sp" size="xs" :dim="dimmed(k)" />
                                     </span>
                                 </td>
+                                <td class="fill" />
                             </tr>
 
                             <tr
@@ -484,13 +489,12 @@ function clearAll() {
                                         @click.stop="emit('open', row.trooper.id)"
                                     >
                                         <span class="flex items-center gap-1">
-                                            <RankInsignia :rank="row.trooper.rank" />
                                             <span class="rank">{{ row.trooper.rank }}</span>
                                             <span class="nm-name truncate font-medium">{{ displayName(row.trooper) }}</span>
                                             <PhLockSimple v-if="row.trooper.kpis?.onLoa" class="text-muted-foreground" aria-label="On LOA" />
                                             <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" />
                                         </span>
-                                        <span class="block max-w-[12rem] truncate pl-[2.35rem] text-xs text-muted-foreground">{{ row.trooper.departed ? 'Departed' : row.trooper.billet ?? 'No billet on record' }}</span>
+                                        <span v-if="row.trooper.departed" class="block pl-[2.35rem] text-xs text-muted-foreground">Departed</span>
                                     </button>
                                 </td>
                                 <td class="st" :data-status="statuses.get(row.trooper.id).key" data-testid="matrix-status">
@@ -513,8 +517,8 @@ function clearAll() {
                                     >
                                 </td>
                                 <template v-if="wide">
-                                    <td class="sum sum-rc" :class="toneClass[percentTone(row.trooper.kpis?.rc)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
-                                    <td class="sum sum-sp" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
+                                    <td class="sum sum-rc"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
+                                    <td class="sum sum-sp"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
                                 </template>
                                 <td v-for="(i, k) in range" :key="i" class="wk" :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first']" role="gridcell">
                                     <span
@@ -527,9 +531,10 @@ function clearAll() {
                                         :data-tip="`m:${row.trooper.id}:${i}`"
                                         :aria-label="cellLabel(row.trooper, i)"
                                     >
-                                        <WeekCell v-bind="cell(row.trooper, i)" :auto="row.trooper.weeks[i]?.source === 'auto'" />
+                                        <WeekCell v-bind="cell(row.trooper, i)" :auto="row.trooper.weeks[i]?.source === 'auto'" size="xs" :dim="dimmed(k)" />
                                     </span>
                                 </td>
+                                <td class="fill" />
                             </tr>
                         </template>
                     </tbody>
@@ -537,7 +542,7 @@ function clearAll() {
             </div>
 
             <div class="border-t border-border">
-                <CellLegend aggregate />
+                <CellLegend aggregate compact />
                 <p v-if="grouped" class="px-4 pb-3 text-xs text-muted-foreground" data-testid="matrix-hq-note">Platoon HQ files a staff report instead of a roll call.</p>
             </div>
             <FloatingTip :container="wrap" :resolve="resolveTip" />
@@ -590,8 +595,8 @@ function clearAll() {
     z-index: 5;
 }
 .rm .wk {
-    width: 2.875rem;
-    min-width: 2.875rem;
+    width: 1.0625rem;
+    min-width: 1.0625rem;
     padding-left: 0;
     padding-right: 0;
     text-align: center;
@@ -676,9 +681,25 @@ function clearAll() {
 }
 .rm th.wk {
     text-align: left;
+    overflow: visible;
+}
+/* A month name runs over the next weeks' headers rather than widening its own column, above them. */
+.rm th.wk.has-tick {
+    z-index: 4;
+}
+.rm th.wk .tick {
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+/* Takes the width the weeks leave, so the cells stay their picked size rather than stretching across the card. */
+.rm .fill {
+    width: 100%;
+    padding: 0;
 }
 .rm .is-risk td {
-    background-color: color-mix(in oklab, var(--destructive) 5%, var(--card));
+    background-color: color-mix(in oklab, var(--destructive) 8%, var(--card));
 }
 .rm .tr-trooper {
     cursor: pointer;

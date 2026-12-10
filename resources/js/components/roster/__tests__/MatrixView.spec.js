@@ -23,14 +23,28 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(factory().find('thead').element.parentElement.parentElement.dataset.stickyHead).toBe('box');
     });
 
+    it('names a trooper by rank and name only, without the billet, and dims the weeks before the last eight (Story 10.9)', () => {
+        const wrapper = factory();
+        const row = wrapper.get('[data-testid="matrix-trooper-11"]');
+
+        expect(row.get('td.sl').text()).not.toContain('Combat Medic');
+        const cells = row.findAll('td.wk .roster-cc');
+        expect(cells.slice(0, 12).every((c) => c.classes('opacity-55'))).toBe(true);
+        expect(cells.slice(12).some((c) => c.classes('opacity-55'))).toBe(false);
+    });
+
     it('shows the status, RC and SP 30d, then 20 week columns with month ticks and the current week outlined', () => {
         const head = factory().findAll('thead th');
 
-        expect(head).toHaveLength(1 + 3 + 20);
+        // The trooper, status, RC and SP, 20 weeks, and the filler that keeps the cells their size.
+        expect(head).toHaveLength(1 + 3 + 20 + 1);
         expect(head.slice(1, 4).map((th) => th.text())).toEqual(['Status', 'RC 30d', 'SP 30d']);
         expect(head[23].classes()).toContain('is-now');
         expect(head[23].text()).toContain('Week ending 09OCT');
-        expect(head[4].find('[aria-hidden="true"]').text()).toMatch(/^[A-Z]{3}$/);
+        // The first week is a week before June starts, so its May is left out rather than touch JUN.
+        const ticks = head.slice(4, 24).map((th) => th.find('.tick').text());
+        expect(ticks[0]).toBe('');
+        expect(ticks.filter(Boolean)[0]).toMatch(/^[A-Z]{3}$/);
     });
 
     it('drops RC and SP 30d in the 8-week view, as the mockup does', async () => {
