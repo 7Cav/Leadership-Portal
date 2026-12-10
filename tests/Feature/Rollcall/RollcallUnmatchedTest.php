@@ -75,7 +75,8 @@ it('lists the unmatched players of a captured practice, with the capture seam fo
     capturedPlayer($this->practice, 'Linked Elsewhere', '76561190000000009', unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section]))->id);
 
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
-        ->where('capture', ['source' => 'crcon', 'capturedAt' => '2026-10-08T12:00:00+00:00'])
+        // Two players seen: one linked to a trooper, one waiting for one (Story 10.13's status line).
+        ->where('capture', ['source' => 'crcon', 'capturedAt' => '2026-10-08T12:00:00+00:00', 'seen' => 2, 'matched' => 1])
         ->has('unmatched', 1)
         ->where('unmatched.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null]));
 });

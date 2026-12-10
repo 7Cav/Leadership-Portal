@@ -1034,6 +1034,8 @@ class RollcallController extends Controller
                 'excused' => $excused[$row['id']] ?? null,
                 'history' => $history[$row['id']],
                 'missingGame' => ($missingGame[$row['id']] ?? null)?->name,
+                // The game's slug, for linking an identity from the row (Story 10.13).
+                'missingPlatform' => ($missingGame[$row['id']] ?? null)?->slug,
                 // Whether that game's server is read automatically; the warning leaves out what the capture misses when not.
                 'missingGameAutomatic' => isset($missingGame[$row['id']]) && $this->automatic->reads($missingGame[$row['id']]),
             ], $week->troopers),
@@ -1188,7 +1190,7 @@ class RollcallController extends Controller
      * "Dismissed" list and its Undo (#176), in the same shape. `departed` are the players linked to a trooper who has
      * left, with that trooper's name: listed so they are not lost, with nothing to link or mark.
      *
-     * @return array{capture: ?array{source: string, capturedAt: string}, unmatched: list<array<string, string>>, dismissed: list<array<string, string>>, departed: list<array<string, ?string>>}
+     * @return array{capture: ?array{source: string, capturedAt: string, seen: int, matched: int}, unmatched: list<array<string, string>>, dismissed: list<array<string, string>>, departed: list<array<string, ?string>>}
      */
     private function captureProps(?SectionPractice $practice): array
     {
@@ -1212,10 +1214,21 @@ class RollcallController extends Controller
             'minutes' => $player->minutes,
         ];
 
+        $unmatched = $this->capturePlayers->unmatchedFor($practice->id)->map($shape)->values()->all();
+        $dismissed = $this->capturePlayers->dismissedFor($practice->id)->map($shape)->values()->all();
+        $seen = $this->capturePlayers->seenCountFor($practice->id);
+
         return [
-            'capture' => ['source' => $practice->capture_source, 'capturedAt' => $practice->captured_at->toIso8601String()],
-            'unmatched' => $this->capturePlayers->unmatchedFor($practice->id)->map($shape)->values()->all(),
-            'dismissed' => $this->capturePlayers->dismissedFor($practice->id)->map($shape)->values()->all(),
+            // `seen` and `matched` for the status line (Story 10.13): every player the run saw, and those now linked
+            // to a trooper (not waiting for one, not dismissed as not ours).
+            'capture' => [
+                'source' => $practice->capture_source,
+                'capturedAt' => $practice->captured_at->toIso8601String(),
+                'seen' => $seen,
+                'matched' => max(0, $seen - count($unmatched) - count($dismissed)),
+            ],
+            'unmatched' => $unmatched,
+            'dismissed' => $dismissed,
             'departed' => $this->capturePlayers->departedFor($practice->id)
                 ->map(fn (PracticeCapturePlayer $player) => [...$shape($player), 'trooperName' => $player->trooper?->display_name])
                 ->values()->all(),

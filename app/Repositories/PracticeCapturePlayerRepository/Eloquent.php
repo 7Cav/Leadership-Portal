@@ -41,6 +41,11 @@ class Eloquent implements PracticeCapturePlayerRepository
         });
     }
 
+    public function seenCountFor(int $practiceId): int
+    {
+        return PracticeCapturePlayer::query()->where('section_practice_id', $practiceId)->count();
+    }
+
     public function unmatchedFor(int $practiceId): Collection
     {
         return PracticeCapturePlayer::query()->with('game')

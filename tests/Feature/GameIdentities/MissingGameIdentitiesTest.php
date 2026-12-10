@@ -141,6 +141,7 @@ it('flags the trooper row on the roll call and the roster', function () {
     $this->actingAs($leader)->get("/rollcall/{$this->section->id}?week=".WeekOf::start(CarbonImmutable::now())->toDateString())->assertInertia(function (Assert $page) use ($missing, $name) {
         $rows = collect($page->toArray()['props']['troopers'])->keyBy('id');
         expect($rows[$missing->id]['missingGame'])->toBe($name)
+            ->and($rows[$missing->id]['missingPlatform'])->toBe('hll-vietnam')
             ->and($rows->except($missing->id)->pluck('missingGame')->filter()->all())->toBe([]);
     });
 
