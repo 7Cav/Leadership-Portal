@@ -11,7 +11,7 @@ audience: everyone
 ## Open the portal
 
 1. Go to the portal's address.
-2. Choose **Continue with 7Cav**.
+2. Choose **Continue with 7Cav SSO**.
 
 ## Approve on the forum
 
