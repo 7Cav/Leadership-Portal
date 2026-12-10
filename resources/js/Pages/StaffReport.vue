@@ -24,7 +24,7 @@ import {
     PhXCircle,
 } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
-import ReportDeadlineBanner from '@/components/reports/ReportDeadlineBanner.vue';
+import Notice from '@/components/Notice.vue';
 import { useDueCountdown } from '@/composables/useDueCountdown';
 import StaffHqHealth from '@/components/reports/StaffHqHealth.vue';
 import StaffReportConflict from '@/components/reports/StaffReportConflict.vue';
@@ -41,6 +41,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { forumDate, weekLabel, weekPhrase } from '@/lib/forumDate';
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
+import { useReportDeadline } from '@/composables/useReportDeadline';
 import { onHttpException } from '@/lib/httpError';
 import { stamp } from '@/lib/report';
 import ReportEditRequestPanel from '@/components/reports/ReportEditRequestPanel.vue';
@@ -403,7 +404,10 @@ function submit() {
 }
 
 const weekUrl = (date) => `/staff-report/${props.trooper.id}/${date}`;
-// The deadline banner already says overdue when it shows, so the Due line only does without it.
+// The report-deadline notice, for the one who can send this report.
+const deadline = useReportDeadline(() => (props.canSend ? props.week.due : null), { sent: () => !!props.report, overdueUntil: () => props.week.overdueUntil ?? null });
+
+// The deadline notice already says overdue when it shows, so the Due line only does without it.
 const dueNote = useDueCountdown(() => props.week.due, { sent: () => !!props.report, showOverdue: () => !props.canSend });
 
 const hqLabel = computed(() => (props.hq ? `${props.hq.label} HQ` : null));
@@ -455,7 +459,9 @@ function entryNote(id) {
             <template v-if="canSend && !report">This page sends the report for {{ weekLabel(week.start) }}.</template>
         </OwedWeekNotice>
 
-        <ReportDeadlineBanner v-if="canSend" :due="week.due" :overdue-until="week.overdueUntil" :sent="!!report" />
+        <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
+            (due {{ deadline.dueLabel }})
+        </Notice>
 
         <StaffReportConflict v-if="report" :name="trooper.displayName" :sections="conflict" />
 

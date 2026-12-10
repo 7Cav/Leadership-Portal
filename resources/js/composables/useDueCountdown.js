@@ -4,7 +4,7 @@ import { useNow } from '@/composables/useNow';
 
 // The `(in 6h)` note for a Due line, on the shared once-a-minute clock (which stops when the page
 // unmounts). `sent` hides it; `showOverdue: false` drops the overdue note where the page already
-// says so, e.g. under a deadline banner.
+// says so, e.g. under the report-deadline notice.
 export function useDueCountdown(due, { sent = false, showOverdue = true } = {}) {
     const now = useNow();
 

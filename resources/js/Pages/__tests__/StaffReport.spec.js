@@ -792,4 +792,32 @@ describe('StaffReport page', () => {
     it('says when there is no report for the week', () => {
         expect(page({ hq: null, canSend: false }).find('[data-testid="staff-report-none"]').text()).toContain('You were not on a platoon, company or battalion HQ when this week ended');
     });
+
+    // Story 10.3: for the one who can send it, the deadline notice is the only place that says the report is overdue.
+    describe('report-deadline notice', () => {
+        afterEach(() => vi.useRealTimers());
+
+        it('warns a day out and turns critical once overdue', async () => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-10-10T18:30:00Z'));
+            const notice = page().get('[data-testid="report-deadline"]');
+
+            expect(notice.text()).toContain('Report due in 5 h');
+            expect(notice.attributes('data-state')).toBe('due');
+            expect(notice.attributes('data-tone')).toBe('warning');
+
+            vi.setSystemTime(new Date('2026-10-11T02:00:00Z'));
+            const late = page().get('[data-testid="report-deadline"]');
+            expect(late.text()).toContain('Report overdue by 2 h');
+            expect(late.attributes('data-tone')).toBe('critical');
+        });
+
+        it('is not shown to someone who cannot send it, nor once it is sent', () => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-10-10T18:30:00Z'));
+
+            expect(page({ canSend: false }).find('[data-testid="report-deadline"]').exists()).toBe(false);
+            expect(page({ report: { sentAt: '2026-10-10T12:00:00+00:00', attended: false, practices: [] } }).find('[data-testid="report-deadline"]').exists()).toBe(false);
+        });
+    });
 });

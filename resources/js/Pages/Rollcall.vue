@@ -23,6 +23,7 @@ import {
     PhCopy,
     PhEye,
     PhPaperPlaneTilt,
+    PhPlugsConnected,
     PhUsersThree,
     PhUserCircleDashed,
     PhWarning,
@@ -35,13 +36,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import EmptyState from '@/components/EmptyState.vue';
-import MissingIdentityNotice from '@/components/MissingIdentityNotice.vue';
+import MissingIdentities from '@/components/home/MissingIdentities.vue';
+import { missingIdentityGroups } from '@/lib/missingIdentities';
 import FireteamPanel from '@/components/rollcall/FireteamPanel.vue';
 import GuestsPanel from '@/components/rollcall/GuestsPanel.vue';
 import AttendanceSourceLegend from '@/components/attendance/AttendanceSourceLegend.vue';
 import SectionPicker from '@/components/rollcall/SectionPicker.vue';
-import ReportDeadlineBanner from '@/components/reports/ReportDeadlineBanner.vue';
-import TelemetryBanner from '@/components/rollcall/TelemetryBanner.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import StepReview from '@/components/rollcall/StepReview.vue';
 import TrooperCard from '@/components/rollcall/TrooperCard.vue';
@@ -54,10 +54,11 @@ import PracticeSlot from '@/components/rollcall/PracticeSlot.vue';
 import TrainingCard from '@/components/rollcall/TrainingCard.vue';
 import RollcallClose from '@/components/rollcall/RollcallClose.vue';
 import RollcallCreate from '@/components/rollcall/RollcallCreate.vue';
-import WarningBanner from '@/components/WarningBanner.vue';
+import Notice from '@/components/Notice.vue';
 import ClockChangeCard from '@/components/rollcall/ClockChangeCard.vue';
 import { copyText } from '@/lib/clipboard';
 import { messageFor, unreachable, useRollcallAutosave, whenLeft } from '@/composables/useRollcallAutosave';
+import { useReportDeadline } from '@/composables/useReportDeadline';
 import { takeHistoryRestore } from '@/lib/historyRestore';
 import { orderTroopers } from '@/lib/fireteams';
 import { postJson } from '@/lib/postJson';
@@ -133,7 +134,7 @@ const props = defineProps({
     capture: { type: Object, default: null },
     // Why there is no capture, when the server could not be read or is not set up (7.9):
     // `{ state: 'failed' | 'not_configured', platformLabel, feeds, lastAttemptAt, canRetry }`, else null. `feeds` are the
-    // game's sources a capture tries (`crcon`, ...), so the banner names the feed that is down (#176).
+    // game's sources a capture tries (`crcon`, ...), so the telemetry notice names the feed that is down (#176). `detail` is `no_server`, `impossible` or `internal_error`.
     telemetry: { type: Object, default: null },
     // `[{ platform, platformLabel, playerName, platformId }]`: players the capture saw that no
     // trooper is linked to (7.7).
@@ -157,7 +158,7 @@ const props = defineProps({
     canWrite: { type: Boolean, default: false },
     // The section's weekly report for this week has been sent (AD-12): the rollcall is read-only.
     locked: { type: Boolean, default: false },
-    // The section's report for this week: `{ due, overdueUntil, sent, href }`, for the deadline banner. Null for the picker.
+    // The section's report for this week: `{ due, overdueUntil, sent, href }`, for the report-deadline notice. Null for the picker.
     report: { type: Object, default: null },
     // How the post shows fireteams and who may change it (`SectionFireteams::options()` on the server). Null for the picker.
     fireteams: { type: Object, default: null },
@@ -312,6 +313,13 @@ const autosave = props.section
 const weekLocked = computed(() => props.locked || Boolean(autosave?.locked.value));
 const lockedReason = computed(() => (weekLocked.value ? (autosave?.lockedMessage.value ?? LOCKED_MESSAGE) : null));
 const editable = computed(() => !previewReason.value && !weekLocked.value);
+
+// The report-deadline notice: not for next week, whose report is a week off. Its Open report link is left out when the
+// page is not editable (a preview or a locked week).
+const deadline = useReportDeadline(() => (props.report && !props.week.upcoming ? props.report.due : null), {
+    sent: () => !!props.report?.sent,
+    overdueUntil: () => props.report?.overdueUntil ?? null,
+});
 const readOnlyReason = computed(() => previewReason.value ?? lockedReason.value);
 
 function set(trooper, kind, value, options = {}) {
@@ -905,7 +913,18 @@ async function confirmPractice(held = true) {
     }
 }
 
-// "Try again" on the telemetry banner (7.9): queue a fresh capture, then poll the practice's state
+// Why a practice has no server data (Story 7.9): the game server could not be read (with when, AD-20), or telemetry is
+// not set up for the game. `detail` is `no_server` when no training server is selected for the game (#389), `impossible`
+// when the game's attendance can never be read automatically, `internal_error` when the last capture broke on the
+// portal's own error rather than a feed. Either way nothing was pre-filled and the leader marks by hand. Not dismissible:
+// a failed capture shows until a capture succeeds; a game without capture shows until a server is set up (never, for
+// `impossible`). The feed that is down is named by game and source (#176): "Hell Let Loose server
+// (CRCON)", never a bare "server" that could read as nobody having been online.
+const telemetryFailed = computed(() => props.telemetry?.state === 'failed');
+const telemetryFeed = computed(() => (props.telemetry ? feedLabel(props.telemetry) : null));
+const telemetryTried = computed(() => (props.telemetry?.lastAttemptAt ? `${forumDateTime(props.telemetry.lastAttemptAt)}Z` : null));
+
+// "Try again" on the telemetry notice (7.9): queue a fresh capture, then poll the practice's state
 // until the run reports back. The run is asynchronous, so a failure is said out loud when it arrives
 // and a success reloads the page to show the pre-filled marks; the leader can mark by hand throughout.
 const RETRY_POLL_MS = 2500;
@@ -1378,7 +1397,12 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             </div>
         </div>
 
-        <ReportDeadlineBanner v-if="report && !week.upcoming" class="mt-3" :due="report.due" :overdue-until="report.overdueUntil" :sent="report.sent" :href="report.href" :read-only="!editable" />
+        <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" class="mt-3" data-testid="report-deadline" :data-state="deadline.state">
+            (due {{ deadline.dueLabel }})
+            <template v-if="report.href && editable" #action>
+                <Link :href="report.href" class="font-medium underline underline-offset-2 hover:decoration-2" data-testid="report-deadline-link">Open report</Link>
+            </template>
+        </Notice>
 
         <!-- On the new flow the create step asks for the date and topic first; the card follows once it is created. -->
         <TrainingCard
@@ -1533,10 +1557,9 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             </nav>
         </div>
 
-        <MissingIdentityNotice :troopers="rows" />
+        <MissingIdentities :groups="missingIdentityGroups(rows)" :own="false" class="mt-3" />
         <!-- Not dismissible: it goes away once the section has a slot. -->
-        <WarningBanner v-if="slotMissing" level="critical" class="mt-3" data-testid="slot-missing-banner">
-            <p class="font-semibold">This section has no practice slot set</p>
+        <Notice v-if="slotMissing" tone="critical" title="This section has no practice slot set" class="mt-3" data-testid="slot-missing-banner">
             <p v-if="practiceSlotAutomatic" data-testid="slot-missing-consequence">Without a slot, its practices aren't captured automatically and make-ups aren't given from the game server.</p>
             <template v-if="canWrite" #action>
                 <Button
@@ -1551,7 +1574,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     Set the practice slot
                 </Button>
             </template>
-        </WarningBanner>
+        </Notice>
         <ClockChangeCard
             v-if="clockChangeState"
             :section-id="section.id"
@@ -1736,7 +1759,36 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         <AttendanceSourceLegend class="w-full sm:w-auto" />
                     </div>
 
-                    <TelemetryBanner v-if="telemetry" :telemetry="telemetry" :retrying="retrying" :editable="editable" @retry="retryCapture" />
+                    <Notice
+                        v-if="telemetry"
+                        tone="warning"
+                        :icon="telemetryFailed ? null : PhPlugsConnected"
+                        class="mt-3"
+                        data-testid="telemetry-banner"
+                        :data-state="telemetry.state"
+                    >
+                        <template v-if="telemetryFailed && telemetry.detail === 'internal_error'">
+                            The portal hit an error capturing this practice<template v-if="telemetryTried">, last tried <TimeAgo :at="telemetry.lastAttemptAt" quiet>{{ telemetryTried }}</TimeAgo></template>. Nothing was pre-filled. Mark attendance by hand.
+                        </template>
+                        <template v-else-if="telemetryFailed">
+                            {{ telemetryFeed }} could not be read<template v-if="telemetryTried">, last tried <TimeAgo :at="telemetry.lastAttemptAt" quiet>{{ telemetryTried }}</TimeAgo></template>. Nothing was pre-filled. Mark attendance by hand.
+                        </template>
+                        <template v-else-if="telemetry.detail === 'impossible'">
+                            Server data can't be read automatically for {{ telemetry.platformLabel }}. Mark attendance by hand.
+                        </template>
+                        <template v-else-if="telemetry.detail === 'no_server'">
+                            The portal can read who joined {{ telemetry.platformLabel }} practice from a game server, but no server is set up for it yet, so nobody was
+                            marked for you. Mark attendance by hand. Nothing is wrong with your roll call: an Admin picks the server under Settings, Servers.
+                        </template>
+                        <template v-else>
+                            Capture is not set up yet<template v-if="telemetry.platformLabel"> for {{ telemetry.platformLabel }}</template>, so nothing was pre-filled. Mark attendance by hand.
+                        </template>
+                        <template v-if="telemetry.canRetry" #action>
+                            <Button variant="secondary" size="sm" :disabled="!editable || retrying" data-testid="telemetry-retry" @click="retryCapture">
+                                <PhCircleNotch v-if="retrying" class="animate-spin" aria-hidden="true" />{{ retrying ? 'Trying' : 'Try again' }}
+                            </Button>
+                        </template>
+                    </Notice>
 
                     <div
                         role="status"

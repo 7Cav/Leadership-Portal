@@ -1,8 +1,8 @@
 <script setup>
 import { ref } from 'vue';
-import { PhCode, PhEye, PhWarning } from '@phosphor-icons/vue';
+import { PhCode, PhEye } from '@phosphor-icons/vue';
 import BbcodePreview from '@/components/BbcodePreview.vue';
-import InlineNotice from '@/components/InlineNotice.vue';
+import Notice from '@/components/Notice.vue';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // The rollcall's forum post (Stories 3.10, 3.11): the BBCode the company's active template makes of this week's marks,
@@ -45,7 +45,7 @@ const view = ref('preview');
             </TabsContent>
         </Tabs>
         <div v-else class="p-4 pt-3">
-            <InlineNotice :icon="PhWarning" tone="warning" role="status" data-testid="forum-post-unavailable">{{ post.message }}</InlineNotice>
+            <Notice tone="warning" data-testid="forum-post-unavailable">{{ post.message }}</Notice>
         </div>
     </section>
 </template>

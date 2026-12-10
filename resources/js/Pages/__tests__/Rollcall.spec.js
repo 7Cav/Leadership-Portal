@@ -2704,4 +2704,31 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         expect(wrapper.find('[data-testid="close-sent"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="close-send"]').exists()).toBe(false);
     });
+
+    // Story 10.3: the slot-missing and missing-identity messages are Notices, wired by the page itself.
+    describe('page notices', () => {
+        it('says a section with no slot is critical, with the slot button for a writer only', () => {
+            const notice = factory({ practiceSlotMissing: true }).get('[data-testid="slot-missing-banner"]');
+
+            expect(notice.attributes('role')).toBe('alert');
+            expect(notice.attributes('data-tone')).toBe('critical');
+            expect(notice.text()).toContain('This section has no practice slot set');
+            expect(notice.find('[data-testid="slot-missing-set"]').text()).toBe('Set the practice slot');
+            expect(notice.find('[data-testid="slot-missing-consequence"]').exists()).toBe(true);
+
+            const reader = factory({ practiceSlotMissing: true, canWrite: false, practiceSlotAutomatic: false });
+            expect(reader.find('[data-testid="slot-missing-set"]').exists()).toBe(false);
+            expect(reader.find('[data-testid="slot-missing-consequence"]').exists()).toBe(false);
+
+            expect(factory().find('[data-testid="slot-missing-banner"]').exists()).toBe(false);
+        });
+
+        it('names the troopers missing a game identity from the page rows', () => {
+            const wrapper = factory({ troopers: [trooper(1, 'will_attend', 'present', { missingGame: 'Arma Reforger' }), trooper(2, 'unsigned', null)] });
+            const notice = wrapper.get('[data-testid="missing-identities-banner"]');
+
+            expect(notice.text()).toContain('1 trooper has no Arma Reforger identity linked');
+            expect(factory().find('[data-testid="missing-identities-banner"]').exists()).toBe(false);
+        });
+    });
 });

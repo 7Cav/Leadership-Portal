@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { PhClockClockwise } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
-import WarningBanner from '@/components/WarningBanner.vue';
+import Notice from '@/components/Notice.vue';
 import { forumDate } from '@/lib/forumDate';
 import { localLabel, slotLabel } from '@/lib/practiceSlot';
 import { postJson } from '@/lib/postJson';
@@ -79,10 +79,14 @@ async function confirm(move) {
 </script>
 
 <template>
-    <WarningBanner :level="change.confirmed ? 'medium' : 'critical'" class="mt-3" data-testid="clock-change">
-        <p class="flex items-center gap-1.5 font-medium">
-            <PhClockClockwise class="size-4" aria-hidden="true" />Clocks {{ change.phase === 'before' ? 'change' : 'changed' }} on {{ when }}
-        </p>
+    <Notice
+        :tone="change.confirmed ? 'warning' : 'critical'"
+        :mild="change.confirmed"
+        :icon="PhClockClockwise"
+        :title="`Clocks ${change.phase === 'before' ? 'change' : 'changed'} on ${when}`"
+        class="mt-3"
+        data-testid="clock-change"
+    >
         <p v-if="before" data-testid="clock-change-times">
             In {{ place }}, where your platoon leader is, practice at {{ current }} was {{ there(before) }} and is {{ there(after) }} from
             {{ change.phase === 'before' ? 'next week' : 'this week' }}. Move it to {{ moved }} to keep it at {{ there(before) }} there.
@@ -106,5 +110,5 @@ async function confirm(move) {
             </Button>
         </div>
         <p v-else class="mt-1" data-testid="clock-change-waiting">Your platoon leader confirms the slot here. The weekly report waits for it.</p>
-    </WarningBanner>
+    </Notice>
 </template>

@@ -210,7 +210,7 @@ export function captureSourceLabel(source) {
         .join(' + ');
 }
 
-// Which feed could not be read, for the telemetry banner and its retry (7.9, #176): "Hell Let Loose server (CRCON)",
+// Which feed could not be read, for the telemetry notice and its retry (7.9, #176): "Hell Let Loose server (CRCON)",
 // so a down feed never reads as an empty server. With no game known for the section it is the plain "Game server".
 export function feedLabel(telemetry) {
     if (!telemetry?.platformLabel) return 'Game server';
