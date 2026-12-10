@@ -5,23 +5,27 @@ section: admin
 order: 1
 audience: admin
 page: /settings/org-structure
-updated: 2026-11-13
+updated: 2026-12-10
 ---
 
 > [!why] Everyone's access comes from where their billet sits in this tree. A unit in the wrong place gives the wrong people access to it, and a missing acting lead leaves a unit with nobody who can run its roll call.
 
 ## Read the page
 
-The page has two cards. **Chain of command** holds the regiment, its battalions (ACD and DEVCOM, Development Command, included) and everything under them. **Regimental staff** holds the portfolios, their departments and the holding groups. ACD and DEVCOM also show under Reserve & Development Command, 1-7 under the Chief of Staff, 3-7 and 2-7 under the two Deputy Chiefs of Staff, and DEVCOM Staff under DEVCOM, as reference rows. Choose one to open the unit where it really sits.
+The units are on the left. Find one by name or callsign in **Find a unit**, or open it in the tree. **Chain of command** holds the regiment, its battalions (ACD and DEVCOM, Development Command, included) and everything under them. **Regimental staff** holds the portfolios, their departments and the holding groups. ACD and DEVCOM also show under Reserve & Development Command, 1-7 under the Chief of Staff, 3-7 and 2-7 under the two Deputy Chiefs of Staff, and DEVCOM Staff under DEVCOM, as reference rows. Choose one to open the unit where it really sits.
 
-> [!good-to-know] A line unit with nobody in it or under it is hidden. Tick **Show empty units** to see it, for example to rename, move or delete it. It shows again on its own once someone is placed in it.
+The unit you choose opens on the right: its actions at the top (**Add a ... under it**, **Deactivate**, **Delete**), then one line each for **Under**, **Name**, **Lead**, **Oversight** and **Game**. The pencil on a line opens its form in place.
 
-> [!good-to-know] A unit whose lead billet is empty says so on its row: **CO vacant**, **PL vacant**, **SL vacant** or **HQ vacant**. A battalion with no overseer says **Oversight vacant**, or **Oversight & CO vacant** when its lead is empty too. Select the unit to see who stands in on its **Lead** line, such as "Lead: MAJ Dread.M (XO, acting CO)". The stand-in is the first one serving of the CO, XO and SGM on a battalion, the Commander, XO and 1SG on a company, the PL and PSG on a platoon, and the SL and ASL on a section. This is only shown: the stand-in gets no extra rights.
+> [!good-to-know] A line unit with nobody in it or under it is hidden, and so are inactive units and New Recruits. The line under the tree says what is hidden, such as "Hidden: 12 empty, 2 inactive, New Recruits". Choose **Show** there and tick **Show empty units**, **Show inactive** or **Show New Recruits**. An empty unit shows again on its own once someone is placed in it.
+
+> [!good-to-know] A unit whose lead billet is empty has a dot on its row. Hover it for **CO vacant**, **PL vacant**, **SL vacant**, **HQ vacant**, or **Oversight & CO vacant** when a battalion has no overseer either. Select the unit to see who stands in on its **Lead** line, such as "MAJ Dread.M (XO, acting CO)". The stand-in is the first one serving of the CO, XO and SGM on a battalion, the Commander, XO and 1SG on a company, the PL and PSG on a platoon, and the SL and ASL on a section. This is only shown: the stand-in gets no extra rights.
 
 ## Import from the Cav roster
 
-1. Open **Settings**, then **Org structure**.
+1. Open **Settings**, then **Org structure**. On a portal with nothing imported yet, the page shows "Import the regiment".
 2. Choose **Import from Cav roster**. It adds units the roster has and the portal does not, and maps billets to units. When Cav has moved a billet to another unit, the import moves its mapping too, so the next roster sync places the holder in the new unit. A mapping someone corrected by hand is kept, and the import says how many it kept.
+
+The page then says what the import did. **Roster sync** keeps each import run with when it ran and who started it.
 
 The import also builds the whole regimental staff tree: every portfolio and department exists after it runs, even one no Cav billet maps to yet, such as JAG under the Executive Officer. The Office of the Commanding Officer, led by the Regimental Commanding Officer, holds the Executive Officer. A group that already exists stays where it is, so on a tree imported before the Office of the Commanding Officer existed, move the Executive Officer under it yourself.
 
@@ -29,7 +33,7 @@ The import also builds the whole regimental staff tree: every portfolio and depa
 
 ## Billets
 
-Every billet places its holder in one unit. Select a unit and open **Billets** in its details to see each billet that lands there, how many troopers hold it now, and why:
+Every billet places its holder in one unit. Select a unit and open **Billets** under its lines to see each billet that lands there, how many troopers hold it now, and why:
 
 - **Rule**, with the rule in words, such as "line billet in A/1-7" or "staff billet of S6": the import placed it from the Cav roster.
 - **Placed by an Admin**: someone placed it by hand. It stays there even if the Cav would put it elsewhere: the import keeps it and the roster sync places the holder there.
@@ -45,9 +49,9 @@ The holders move on the next roster sync.
 
 > [!good-to-know] A billet whose title names a unit level belongs in a unit of that level: "Trooper 1/1/A/1-7" and "Section Leader 1/1/A/1-7" in a section, "Platoon Leader 1/A/1-7" in a platoon, "Commander A/1-7" or "First Sergeant A/1-7" in a company, "1-7 Commanding Officer" or "1-7 Sergeant Major" in a battalion. Placed in a unit of any other level, higher or lower, the regiment or a group included, the portal asks first, such as "Platoon Leader 1/A/1-7 is a platoon billet. Place it in A/1-7, a company, anyway?" Choose **Place it anyway** or **Cancel**. A section billet placed in a platoon is asked about too. A billet whose title names no level, such as a start-up or regimental staff billet, goes anywhere without asking.
 
-### Billets that need an Admin
+### Needs a look
 
-A card at the top of the page lists what waits, and the sidebar shows the count beside **Org structure**:
+**Needs a look**, above the tree, lists what waits, with its count; the sidebar shows the billets' count beside **Org structure**. It opens on its own while no unit is selected. It lists the billets below, the people still placed in an inactive unit, and how many troopers the roster sync could not place, with **Place them on the roster**, which opens the roster's **Unplaced** view:
 
 - **Renamed in the Cav**: the Cav renamed a placed billet, shown as old name → new name with its unit. It stays in its unit. Choose **Confirm name** once the unit still fits the new name, or move the billet.
 - **In two units**: two different cases, each in its own row.
@@ -55,7 +59,7 @@ A card at the top of the page lists what waits, and the sidebar shows the count 
   - **Billet placed in two units**: one billet an Admin placed in one unit while its automatic placement (the import's rules, or the unit it commands) puts it in another. Each unit is marked **placed by Admin** or **automatic**. Its holder can only be in one, the Admin's unit. Choose **Keep in** the Admin's unit to leave it there, or **Keep in** the automatic unit to remove the Admin's placement, so the holder moves there on the next roster sync. The reason starts as "Kept in" the unit; change it if you like.
 - **New billets**: billets nothing places yet, held or vacant, such as a start-up game's. Choose **Assign** to pick a unit, or **Leave unplaced** with a reason. A billet left unplaced comes back when the Cav renames it or lists it in another group.
 
-A billet marked fine, or kept in the Admin's unit, leaves the card and the sidebar count. Each unit's **Billets** list shows a quiet line such as "Regimental Deputy Chief of Staff: also in DCOS2 · marked fine", with **Flag again** to bring it back. It stays marked fine only while its billets sit where they were: if one is added to another unit, moved, or taken out of one, or another billet takes the same name, it shows again.
+A billet marked fine, or kept in the Admin's unit, leaves **Needs a look** and the sidebar count. Each unit's **Billets** list shows a quiet line such as "Regimental Deputy Chief of Staff: also in DCOS2 · marked fine", with **Flag again** to bring it back. It stays marked fine only while its billets sit where they were: if one is added to another unit, moved, or taken out of one, or another billet takes the same name, it shows again.
 
 Billets in Cav groups for troopers who no longer serve, such as Retired or Discharged, are never listed as new. A renamed billet that makes its holder an Admin is also confirmed on **Staff grants**, which decides the Admin rights. This page only decides the unit.
 
@@ -63,11 +67,11 @@ Billets in Cav groups for troopers who no longer serve, such as Retired or Disch
 
 ## Add, rename or move a unit
 
-1. To add a unit, select the unit it goes under and choose the button under its details, such as "Add a platoon under Alpha Company". A separate **Add a unit** window opens with the **Echelon** and, under it, the **Parent**. With nothing selected the button adds a battalion under the regiment.
+1. To add a unit, select the unit it goes under and choose the button at the top of it, such as "Add a platoon under it". A separate **Add a unit** window opens with the **Echelon** and, under it, the **Parent**. On a section, which takes no units under it, the button adds a battalion under the regiment.
 2. Pick which one it is from the list, such as "2nd Section" or "Bravo Company". The list only offers the ones the parent does not have yet, so a platoon with a 1st and 3rd Section still offers the 2nd. The name and callsign follow from your pick and the parent's callsign, the same way the import names units (2nd Section under 1/A/3-7 is 2/1/A/3-7), and cannot be typed in. Choose **Add unit**. The new unit is selected in the tree. It has nobody in it yet, so **Show empty units** is ticked for you.
 > [!good-to-know] Who can add: for now only Admins add and move units. Everyone else does not see the button. Added the wrong unit? Delete it while it is still empty.
 
-3. To rename or move a unit, select it and change it in the details panel. To move it, pick its new **Parent** and choose **Save unit**. A window lists what changes, each unit under Now and After with its name, its parent and its callsign, such as 1st Platoon, Alpha Company, 1/A/1-7 becoming 1st Platoon, Golf Company, 1/G/1-7. The units under it are listed in a section you can open, such as "Its 2 sections", each with its callsign before and after. Confirm with **Move unit**.
+3. To rename a unit, select it, choose the pencil on its **Name** line, change **Name** or **Callsign** and choose **Save unit**. To move it, choose the pencil on its **Under** line. The **Move** window opens: pick its new parent in **Move under**. It shows the callsign before and after, and lists what changes, each unit under Now and After with its name, its parent and its callsign, such as 1st Platoon, Alpha Company, 1/A/1-7 becoming 1st Platoon, Golf Company, 1/G/1-7. The units under it are listed in a section you can open, such as "Its 2 sections", each with its callsign before and after. Confirm with **Move unit**.
 4. To add a staff group, such as a department, select the regiment or the staff group it goes under and choose "Add a staff group under ...". Give it a name and choose **Add group**. It has no callsign. Add the billets it holds from its **Billets** list.
 
 > [!good-to-know] A moved unit takes its callsign from its new parent and keeps its number or letter: 1st Platoon 1/A/1-7 moved under Golf Company becomes 1/G/1-7, and its sections follow, so 1/1/A/1-7 becomes 1/1/G/1-7. A name that was the standard one, such as 1st Platoon, follows a new number; a name you chose is kept. Units without a callsign of that shape, such as groups or ACD, keep theirs.
@@ -84,19 +88,19 @@ Billets in Cav groups for troopers who no longer serve, such as Retired or Disch
 
 Deactivate a unit or staff group that no longer exists in the real org, such as an office that was closed. Nothing is deleted, so it can come back.
 
-1. Select the unit and choose **Deactivate** in its details panel.
+1. Select the unit and choose **Deactivate** at the top of it.
 2. The window says how many people are placed in it or under it. Give a reason if you like and choose **Deactivate**.
 
 The unit and everything under it are then hidden everywhere else: the roster and its unit pickers, Home, the reports and roll-ups (a roll-up no longer waits on it), staff reports, the Staff grants unit picker, the unit switcher and the headcounts. Reports already sent keep what they show. A staff grant on it stays on Staff grants for Admins, tagged **Inactive unit**, and gives no access until the unit is reactivated.
 
-> [!warning] People still placed in an inactive unit count nowhere, and their milpac page shows them as unplaced. Org structure lists them under the details panel, with the unit each one is in. Move each one, or reactivate the unit. If the roster sync places someone there, they show in that list too.
+> [!warning] People still placed in an inactive unit count nowhere, and their milpac page shows them as unplaced. **Needs a look** lists them, with the unit each one is in. Move each one, or reactivate the unit. If the roster sync places someone there, they show in that list too.
 
-> [!good-to-know] Only Admins see inactive units. Tick **Show inactive** to see them, greyed, with the one you deactivated tagged **Inactive**. To bring one back, select it and choose **Reactivate**. Everything under it comes back with it. A unit is never added or moved under an inactive one. **Import from Cav roster** does not reactivate a unit or make it again. Both changes are in the audit log.
+> [!good-to-know] Only Admins see inactive units. Choose **Show** under the tree and tick **Show inactive** to see them, greyed, with the one you deactivated tagged **Inactive**. To bring one back, select it and choose **Reactivate**. Everything under it comes back with it. A unit is never added or moved under an inactive one. **Import from Cav roster** does not reactivate a unit or make it again. Both changes are in the audit log.
 
 ## Make someone acting lead
 
-1. Select the unit and choose **Make acting lead**.
-2. Pick the trooper, give a reason, and save. They get exactly a platoon leader's rights over that unit and everything under it.
+1. Select the unit and choose the pencil on its **Lead** line.
+2. Search for the trooper, pick them, give a reason, and save. They get exactly a platoon leader's rights over that unit and everything under it.
 
 Both Deputy Chiefs of Staff hold the same billet, so the import cannot tell whose portfolio is whose. Make each one acting lead of theirs: Deputy Chief of Staff 1 (S5, RRD, RTC) and Deputy Chief of Staff 2 (S3, S7). On the regimental staff, only a portfolio takes an acting lead, never a department or holding group.
 
@@ -106,8 +110,8 @@ Both Deputy Chiefs of Staff hold the same billet, so the import cannot tell whos
 
 ## Set the game a unit plays
 
-1. Select a unit, pick its **Game** from the list, and choose **Save game**. Any unit can have its own game while no unit above it has one. The list has the games kept on the Games page that are not retired.
-2. Every unit under it plays the same game. That unit's row shows the game's abbreviation as a chip, such as HLLV; the units under it show no game in the tree, and their details panel shows it locked, such as "Hell Let Loose: Vietnam (from 2-7)".
+1. Select a unit, choose the pencil on its **Game** line, pick the game from the list, and choose **Save game**. Any unit can have its own game while no unit above it has one. The list has the games kept on the Games page that are not retired.
+2. Every unit under it plays the same game. That unit's row shows the game's abbreviation as a chip, such as HLLV; the units under it show no game in the tree, and their **Game** line shows it, such as "Hell Let Loose: Vietnam, from 2-7", locked in its form.
 
 Admins and Regimental HQ staff can change any unit's game. An overseer can change the games of the units they oversee and those under them, and DEVCOM's 1IC and 2IC those of DEVCOM and its units. Nobody else sees the control.
 
@@ -120,11 +124,11 @@ Admins and Regimental HQ staff can change any unit's game. An overseer can chang
 
 ## Set a nickname
 
-1. Select the unit, fill in **Nickname**, such as Jaegers, and choose **Save nickname**. It shows next to the unit's name on the rosters of that unit and of the company or platoon above it, not in the Org structure tree or across a battalion. It is free text and changes nothing else; to rename the unit itself, change **Name** above it.
+1. Select the unit, choose the pencil on its **Name** line, fill in **Nickname**, such as Jaegers, and choose **Save nickname**. It shows next to the unit's name on the rosters of that unit and of the company or platoon above it, not in the Org structure tree or across a battalion. It is free text and changes nothing else; to rename the unit itself, change **Name** in the same form.
 
 ## Set who oversees a battalion
 
-1. Select a battalion or the Reservists. Under **Oversight**, search for the trooper.
+1. Select a battalion or the Reservists, choose the pencil on its **Oversight** line, and search for the trooper.
 2. Pick them, give a reason, and choose **Set overseer**. Only a trooper on the active duty roster can be picked. They can then see that unit and everything under it, read only, while they serve.
 
 > [!good-to-know] What this changes, and how to undo it: to change the overseer, pick someone else and choose **Set overseer** again. To remove them, choose **Clear overseer** with a reason. Their access ends on their next page load. Every change is in the audit log. The portal sets none of these itself; an Admin enters each one.

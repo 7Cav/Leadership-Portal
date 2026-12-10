@@ -10,8 +10,8 @@ audience: admin
 
 ## Place them
 
-1. Open **Settings**, then **Org structure**. Troopers the sync could not place are listed, with the billet the roster reported for them.
-2. Choose **Place trooper** next to them.
-3. Pick their section and confirm. They are on that section's roll call from now on.
+1. Open **Settings**, then **Org structure**. **Needs a look** says how many troopers the sync could not place.
+2. Choose **Place them on the roster**. The roster opens on its **Unplaced** view, with the billet the roster reported for each one.
+3. Place each one in their unit with a reason. They are on that unit's roll call from now on.
 
 > [!good-to-know] What this changes, and how to undo it: place them again in another section to correct it. Every placement is in the audit log.
