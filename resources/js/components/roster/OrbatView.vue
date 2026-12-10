@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import RankInsignia from '@/components/RankInsignia.vue';
 import {
     PhArrowDown,
@@ -10,13 +11,11 @@ import {
     PhCaretUpDown,
     PhLockSimple,
     PhMagnifyingGlass,
-    PhSignOut,
     PhUserPlus,
     PhWarning,
-    PhX,
 } from '@phosphor-icons/vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { forumDate } from '@/lib/forumDate';
 import { vStickyHead } from '@/lib/stickyHead';
@@ -30,7 +29,6 @@ import {
     aggregateWeek,
     compareOrbat,
     displayName,
-    FILTERS,
     highlightParts,
     isNewRecruit,
     matchesQuery,
@@ -53,24 +51,35 @@ import {
 } from '@/lib/roster';
 import { staffReportsText, staffReportsTone, staffTipRows, withStaffWeek } from '@/lib/staffWeeks';
 import CellLegend from '@/components/patterns/CellLegend.vue';
-import FilterChips from './FilterChips.vue';
-import FloatingTip from './FloatingTip.vue';
+import GridToolbar from '@/components/patterns/GridToolbar.vue';
+import RowMenu from '@/components/patterns/RowMenu.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import WeekCell from '@/components/patterns/WeekCell.vue';
+import FloatingTip from './FloatingTip.vue';
 
-// Order of battle (binding mockup roster-s2.html): the subtree as platoon headers and collapsible
-// sections, the tagged leaders (SL, ASL, an acting lead) pinned on top, each trooper with an 8-week
-// rollcall/SP strip, RC/SP 30d and flags. Searching highlights hits and opens every section that has one.
+// Order of battle as the picked data grid (Story 10.7, rework/epic2 Variant A "Data grid"): one table grouped by
+// section, under the page's saved views and a toolbar (search, filters, Columns). Companies and platoons are group rows,
+// each section a collapsible group header with its counts; the tagged leaders (SL, ASL, an acting lead) are pinned on
+// top. Trooper, Billet, MOS and Status show by default; TIS, TIG, the 8-week strip, RC and SP 30d and Flags are in
+// Columns. A trooper's name opens their page; "⋯" holds the rest. Searching highlights hits and opens every section
+// that has one.
 const props = defineProps({
     units: { type: Array, required: true },
     troopers: { type: Array, required: true },
     weeks: { type: Array, required: true },
     currentWeek: { type: String, required: true },
     loading: { type: Boolean, default: false },
+    // The saved view picked above the grid: `all` (serving), `leaders` (tagged command billets) or `departed`.
+    preset: { type: String, default: 'all' },
+    // `{ trooper, rollcall }` link bases; the row appends the trooper's or the section's id.
+    links: { type: Object, default: () => ({}) },
+    // Whether the subtree holds a New Recruits group, so the toolbar offers to show it.
+    hasRecruits: { type: Boolean, default: false },
 });
 const emit = defineEmits(['open']);
 const query = defineModel('query', { type: String, default: '' });
-const filter = defineModel('filter', { type: String, default: 'all' });
+// New Recruits are hidden until asked for (2026-10-24); the page owns the switch, since the matrix reads it too.
+const showRecruits = defineModel('showRecruits', { type: Boolean, default: false });
 
 const STRIP = 8;
 const stripStart = computed(() => props.weeks.length - STRIP);
@@ -102,7 +111,107 @@ function sectionsUnder(unit) {
 
     return [unit.id, ...(childrenOf.value.get(unit.id) ?? []).flatMap(sectionsUnder)];
 }
+const unitById = computed(() => new Map(props.units.map((u) => [u.id, u])));
+const unitName = (unit) => unit.callsign ?? unit.name;
 
+// ── Columns ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// The Columns menu hides any but Trooper. TIS, TIG, the strip, RC, SP and Flags start hidden; the toolbar remembers the
+// reader's own choice per browser, which then wins.
+const COLUMNS = [
+    { key: 'billet', label: 'Billet' },
+    { key: 'mos', label: 'MOS' },
+    { key: 'status', label: 'Status' },
+    { key: 'tis', label: 'Time in service' },
+    { key: 'tig', label: 'Time in grade' },
+    { key: 'weeks', label: 'Last 8 weeks' },
+    { key: 'rc', label: 'RC 30d' },
+    { key: 'sp', label: 'SP 30d' },
+    { key: 'flags', label: 'Flags' },
+];
+const DEFAULT_HIDDEN = ['tis', 'tig', 'weeks', 'rc', 'sp', 'flags'];
+// Read here as well as in the toolbar, so the first render already has the reader's columns and nothing flashes.
+function storedHidden() {
+    try {
+        const stored = JSON.parse(globalThis.localStorage?.getItem('portal.columns.roster') ?? 'null');
+
+        return Array.isArray(stored) ? stored.filter((key) => COLUMNS.some((column) => column.key === key)) : DEFAULT_HIDDEN;
+    } catch {
+        return DEFAULT_HIDDEN;
+    }
+}
+const hidden = ref(storedHidden());
+const shows = (key) => !hidden.value.includes(key);
+// The shown columns between Trooper and the strip, which a section header row leaves blank.
+const middleSpan = computed(() => ['billet', 'mos', 'status', 'tis', 'tig'].filter(shows).length);
+// Trooper and the "⋯" column, plus whatever is shown.
+const span = computed(() => 2 + COLUMNS.filter((column) => shows(column.key)).length);
+
+// ── Filters ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// Today's filter chips (At-risk, On LOA, Joined recently) and "Show New Recruits" are toolbar filters beside Section,
+// MOS and Status.
+const values = ref({});
+const STATUS = {
+    active: { label: 'Active', test: (t) => t.status === 'combat' && !t.kpis?.onLoa },
+    reserve: { label: 'Reserve', test: (t) => t.status === 'reserve' },
+    eloa: { label: 'ELOA', test: (t) => t.status === 'eloa' },
+    loa: { label: 'On LOA', test: (t) => !!t.kpis?.onLoa },
+};
+const filters = computed(() => {
+    const placedIn = new Set(props.troopers.map((t) => t.sectionId));
+    const sections = props.units.filter((u) => u.id !== root.value.id && (u.type === 'section' || placedIn.has(u.id)));
+    const mos = [...new Set(props.troopers.map((t) => t.mos).filter(Boolean))].sort();
+    const list = [
+        { key: 'section', label: 'Section', options: sections.map((u) => ({ value: u.id, label: unitName(u) })) },
+        { key: 'mos', label: 'MOS', options: mos.map((value) => ({ value, label: value })) },
+        { key: 'status', label: 'Status', options: Object.entries(STATUS).map(([value, { label }]) => ({ value, label })) },
+        { key: 'risk', label: 'At risk', options: [{ value: 'yes', label: 'At risk only' }] },
+        { key: 'loa', label: 'On LOA', options: [{ value: 'yes', label: 'On LOA only' }] },
+        { key: 'fresh', label: 'Joined recently', options: [{ value: 'yes', label: 'Joined recently only' }] },
+    ];
+    if (props.hasRecruits) list.push({ key: 'recruits', label: 'New Recruits', options: [{ value: 'show', label: 'Show' }] });
+
+    return list.filter((filter) => filter.key !== 'section' || filter.options.length > 1).filter((filter) => filter.key !== 'mos' || filter.options.length);
+});
+watch(
+    () => values.value.recruits,
+    (value) => (showRecruits.value = value === 'show'),
+);
+watch(
+    showRecruits,
+    (on) => {
+        if (on !== (values.value.recruits === 'show')) values.value = { ...values.value, recruits: on ? 'show' : null };
+    },
+    { immediate: true },
+);
+
+const PRESETS = {
+    all: (t) => !t.departed,
+    leaders: (t) => !t.departed && !!t.role,
+    departed: (t) => t.departed,
+};
+const sectionFilter = computed(() => {
+    const id = values.value.section;
+    if (id === null || id === undefined) return null;
+    const unit = unitById.value.get(id);
+
+    return unit ? new Set(sectionsUnder(unit)) : null;
+});
+function visible(t) {
+    const v = values.value;
+    if (!(PRESETS[props.preset] ?? PRESETS.all)(t)) return false;
+    if (sectionFilter.value && !sectionFilter.value.has(t.sectionId)) return false;
+    if (v.mos && t.mos !== v.mos) return false;
+    if (v.status && !STATUS[v.status]?.test(t)) return false;
+    if (v.risk && !t.kpis?.atRisk) return false;
+    if (v.loa && !t.kpis?.onLoa) return false;
+    if (v.fresh && (t.departed || !isNewRecruit(t, props.currentWeek))) return false;
+
+    return matchesQuery(t, query.value);
+}
+const filtering = computed(() => ['section', 'mos', 'status', 'risk', 'loa', 'fresh'].some((key) => values.value[key] !== null && values.value[key] !== undefined));
+const searching = computed(() => query.value.trim() !== '' || filtering.value || props.preset !== 'all');
+
+// ── Sort ────────────────────────────────────────────────────────────────────────────────────────────────────────
 // A column sort orders the troopers inside each section; the sections themselves keep the order of battle. Null is
 // the default billet order (the command team in chain-of-command order, then rank). The choice is remembered per
 // browser.
@@ -134,9 +243,6 @@ const membersBySection = computed(() => {
 const today = new Date().toISOString().slice(0, 10);
 const tenure = (trooper, date) => (trooper.departed ? '—' : shortDuration(monthsSince(date, today)));
 
-const searching = computed(() => query.value.trim() !== '' || filter.value !== 'all');
-const visible = (t) => FILTERS[filter.value](t, props.currentWeek) && matchesQuery(t, query.value);
-
 const sectionIds = computed(() => props.units.filter((u) => u.type === 'section').map((u) => u.id));
 // A big subtree opens folded so its structure reads first; a company or smaller opens unfolded.
 const collapsed = ref(new Set(sectionIds.value.length > 8 ? sectionIds.value : []));
@@ -157,7 +263,7 @@ function counts(list) {
     };
 }
 
-// The table as a flat row list: group headers, section rows, and trooper rows.
+// The table as a flat row list: group headers (company, platoon), section headers, and trooper rows.
 const rows = computed(() => {
     const out = [];
     for (const unit of props.units) {
@@ -192,9 +298,10 @@ const rows = computed(() => {
 });
 
 const shownCount = computed(() => rows.value.filter((r) => r.kind === 'member').length);
-const scopedCount = computed(() => props.troopers.filter((t) => !t.departed).length);
+const scopedCount = computed(() => props.troopers.filter((PRESETS[props.preset] ?? PRESETS.all)).length);
 const sectionsShown = computed(() => rows.value.filter((r) => r.kind === 'section').length);
 
+// ── The 8-week strip ────────────────────────────────────────────────────────────────────────────────────────────
 // A line HQ staff member's week reads their staff report instead of "No section that week".
 function cellAt(trooper, index) {
     const week = props.weeks[index];
@@ -205,12 +312,7 @@ function cellsFor(trooper) {
     return stripWeeks.value.map((week, i) => {
         const index = stripStart.value + i;
 
-        return {
-            week,
-            index,
-            ...cellAt(trooper, index),
-            auto: trooper.weeks[index]?.source === 'auto',
-        };
+        return { week, index, ...cellAt(trooper, index), auto: trooper.weeks[index]?.source === 'auto' };
     });
 }
 function aggregateCells(members) {
@@ -240,7 +342,6 @@ function stripLabel(trooper) {
 
 // Floating tip content, keyed `m:<trooperId>:<weekIndex>` or `s:<sectionId>:<weekIndex>`.
 const byId = computed(() => new Map(props.troopers.map((t) => [t.id, t])));
-const unitById = computed(() => new Map(props.units.map((u) => [u.id, u])));
 function resolveTip(key) {
     const [kind, id, indexText] = key.split(':');
     const index = Number(indexText);
@@ -259,7 +360,7 @@ function resolveTip(key) {
     const agg = aggregateWeek((membersBySection.value.get(unit.id) ?? []).filter((t) => !t.departed), index, week, current);
 
     return {
-        title: `${unit.callsign ?? unit.name}, ${title.toLowerCase()}`,
+        title: `${unitName(unit)}, ${title.toLowerCase()}`,
         rows: [
             ['Roll call', agg.due ? `${agg.signed} of ${agg.due} signed` : RC_STATES[agg.rc] ?? 'n/a'],
             ['SP', agg.marked ? `${agg.attended} of ${agg.marked} attended` : SP_STATES[agg.sp] ?? 'n/a'],
@@ -270,88 +371,78 @@ function resolveTip(key) {
 const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted: 'text-muted-foreground' };
 const STAFF_TONE = { ok: 'good', warn: 'warn', bad: 'bad', muted: 'neutral' };
 
-const table = ref(null);
-const search = ref(null);
-function onRowKey(event, trooper) {
-    if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        emit('open', trooper.id);
+// The trooper's standing in one word: departed (with the date), on LOA, ELOA, Reserve, or Active.
+function statusOf(trooper) {
+    if (trooper.departed) return { label: 'Departed', tone: 'neutral', hint: trooper.departedAt ? `Left ${forumDate(trooper.departedAt)}` : null };
+    if (trooper.kpis?.onLoa) return { label: 'On LOA', tone: 'neutral', icon: PhLockSimple };
+    if (trooper.status === 'eloa') return { label: 'ELOA', tone: 'neutral' };
+    if (trooper.status === 'reserve') return { label: 'Reserve', tone: 'neutral' };
 
-        return;
-    }
-    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
-    event.preventDefault();
-    const all = [...table.value.querySelectorAll('tr[data-member]')];
-    const at = all.indexOf(event.currentTarget);
-    all[at + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+    return { label: 'Active', tone: 'good' };
 }
 
-// On the roster `/` filters this table, as it always has; the shell's trooper search takes the key back elsewhere.
-useSlashClaim(() => search.value?.focus());
+// The roll call a row's "⋯" opens: the trooper's own section's, where they have one.
+const rollcallHref = (trooper) => (props.links.rollcall && unitById.value.get(trooper.sectionId)?.type === 'section' ? `${props.links.rollcall}${trooper.sectionId}` : null);
+const trooperHref = (trooper) => `${props.links.trooper ?? '/troopers/'}${trooper.id}`;
+
+const table = ref(null);
+const toolbar = ref(null);
+// On the roster `/` goes to this grid's search, as it always has; the shell's trooper search takes the key back elsewhere.
+useSlashClaim(() => toolbar.value?.focus());
 
 function clearAll() {
     query.value = '';
-    filter.value = 'all';
+    values.value = {};
 }
 </script>
 
 <template>
-    <section class="overflow-clip rounded-[10px] border border-border bg-card" aria-label="Order of battle" data-testid="roster-orbat">
-        <div class="flex flex-wrap items-center gap-2 border-b border-border p-3">
-            <div class="relative w-full sm:w-72">
-                <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <label for="roster-q" class="sr-only">Filter roster by name, rank or billet</label>
-                <input
-                    id="roster-q"
-                    ref="search"
-                    v-model="query"
-                    type="search"
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="Filter by name, rank or billet"
-                    class="h-8 w-full rounded-md border border-input bg-card px-8 text-[13px] placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
-                    data-testid="roster-search"
-                    @keydown.esc="query = ''"
-                />
-                <kbd v-if="!query" class="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm border border-border bg-muted px-1 font-mono text-[11px] text-muted-foreground" aria-hidden="true">/</kbd>
-                <Button v-else variant="ghost" size="icon-sm" class="absolute top-1/2 right-0.5 size-7 -translate-y-1/2" aria-label="Clear filter" @click="query = ''">
-                    <PhX />
-                </Button>
-            </div>
-            <!-- The page can put a control before the chips, such as the way back up to the unit above. -->
+    <section class="overflow-clip rounded-md border border-border bg-card" aria-label="Order of battle" data-testid="roster-orbat">
+        <GridToolbar
+            ref="toolbar"
+            v-model:search="query"
+            v-model:values="values"
+            v-model:hidden="hidden"
+            :filters="filters"
+            :columns="COLUMNS"
+            :column-count="COLUMNS.length + 2"
+            columns-key="roster"
+            placeholder="Search troopers"
+        >
+            <!-- The way back up to the unit above, from the page. -->
             <slot name="before-filters" />
-            <FilterChips v-model="filter" :troopers="troopers" :current-week="currentWeek" />
-            <div class="ml-auto flex items-center gap-1">
-                <Button v-if="sort" variant="ghost" size="sm" data-testid="sort-reset" @click="resetSort">Billet order</Button>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    :disabled="searching || loading"
-                    :title="searching ? 'Sections with matches stay open while a filter is active' : undefined"
-                    @click="expandAll"
-                >
-                    <PhArrowsOutLineVertical />Expand all
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    :disabled="searching || loading"
-                    :title="searching ? 'Sections with matches stay open while a filter is active' : undefined"
-                    @click="collapseAll"
-                >
-                    <PhArrowsInLineVertical />Collapse all
-                </Button>
-            </div>
-        </div>
+            <Button v-if="sort" variant="ghost" size="sm" data-testid="sort-reset" @click="resetSort">Billet order</Button>
+            <Button
+                variant="ghost"
+                size="sm"
+                :disabled="searching || loading"
+                :title="searching ? 'Sections with matches stay open while a filter is active' : undefined"
+                data-testid="expand-all"
+                @click="expandAll"
+            >
+                <PhArrowsOutLineVertical />Expand all
+            </Button>
+            <Button
+                variant="ghost"
+                size="sm"
+                :disabled="searching || loading"
+                :title="searching ? 'Sections with matches stay open while a filter is active' : undefined"
+                data-testid="collapse-all"
+                @click="collapseAll"
+            >
+                <PhArrowsInLineVertical />Collapse all
+            </Button>
+        </GridToolbar>
 
-        <CellLegend class="border-b border-border" />
+        <CellLegend v-if="shows('weeks')" class="border-b border-border" />
 
         <div ref="table" v-sticky-head class="overflow-x-auto">
-            <table class="orbat w-full min-w-[1000px] border-separate border-spacing-0 text-[13px]" aria-describedby="orbat-showing" :aria-busy="loading || undefined">
+            <table class="orbat w-full border-separate border-spacing-0 text-[14px]" :class="span > 6 && 'min-w-[1000px]'" aria-describedby="orbat-showing" :aria-busy="loading || undefined">
                 <thead>
                     <tr>
-                        <th class="sticky left-0 z-[4]" :aria-sort="ariaSort('rank', 'name')" data-testid="th-trooper">
+                        <th scope="col" class="sticky left-0 z-[4]" :aria-sort="ariaSort('rank', 'name')" data-testid="th-trooper">
                             <span class="inline-flex items-center gap-2">
+                                Trooper
                                 <button type="button" class="sort-btn" data-testid="sort-rank" title="Sort by rank, most senior first" @click="sortBy('rank')">
                                     {{ ORBAT_SORTS.rank.label }}<component :is="sortIcon('rank')" class="size-3" aria-hidden="true" />
                                 </button>
@@ -360,48 +451,53 @@ function clearAll() {
                                 </button>
                             </span>
                         </th>
-                        <th>Billet</th>
-                        <th v-for="key in ['tis', 'tig']" :key="key" class="text-right" :aria-sort="ariaSort(key)" :data-testid="`th-${key}`">
-                            <button type="button" class="sort-btn ml-auto" :data-testid="`sort-${key}`" :title="`Sort by ${ORBAT_SORTS[key].label.toLowerCase()}`" @click="sortBy(key)">
-                                <abbr :title="ORBAT_SORTS[key].label" class="no-underline">{{ key.toUpperCase() }}</abbr><component :is="sortIcon(key)" class="size-3" aria-hidden="true" />
-                            </button>
-                        </th>
-                        <th>
+                        <th v-if="shows('billet')" scope="col">Billet</th>
+                        <th v-if="shows('mos')" scope="col">MOS</th>
+                        <th v-if="shows('status')" scope="col">Status</th>
+                        <template v-for="key in ['tis', 'tig']" :key="key">
+                            <th v-if="shows(key)" scope="col" class="text-right" :aria-sort="ariaSort(key)" :data-testid="`th-${key}`">
+                                <button type="button" class="sort-btn ml-auto" :data-testid="`sort-${key}`" :title="`Sort by ${ORBAT_SORTS[key].label.toLowerCase()}`" @click="sortBy(key)">
+                                    <abbr :title="ORBAT_SORTS[key].label" class="no-underline">{{ key.toUpperCase() }}</abbr><component :is="sortIcon(key)" class="size-3" aria-hidden="true" />
+                                </button>
+                            </th>
+                        </template>
+                        <th v-if="shows('weeks')" scope="col">
                             <span class="block">Last 8 weeks</span>
-                            <!-- Week ending, as the matrix and the reports label weeks; the full ranges are in the titles, as they would run together in the strip's width. -->
+                            <!-- Week ending, as the matrix and the reports label weeks; the full ranges are in the titles. -->
                             <span class="mt-0.5 flex w-[104px] justify-between gap-2 text-[10px] font-normal tabular-nums" data-testid="strip-ends">
                                 <span :title="weekTitle(stripWeeks[0])">{{ weekEndTick(stripWeeks[0]) }}</span
                                 ><span :title="weekTitle(stripWeeks[STRIP - 1])">{{ weekEndTick(stripWeeks[STRIP - 1]) }}</span>
                             </span>
                         </th>
-                        <th v-for="key in ['rc', 'sp']" :key="key" class="text-right" :aria-sort="ariaSort(key)" :data-testid="`th-${key}`">
-                            <button type="button" class="sort-btn ml-auto" :data-testid="`sort-${key}`" :title="`Sort by ${ORBAT_SORTS[key].label}, lowest first`" @click="sortBy(key)">
-                                {{ ORBAT_SORTS[key].label }}<component :is="sortIcon(key)" class="size-3" aria-hidden="true" />
-                            </button>
-                        </th>
-                        <th>Flags</th>
+                        <template v-for="key in ['rc', 'sp']" :key="key">
+                            <th v-if="shows(key)" scope="col" class="text-right" :aria-sort="ariaSort(key)" :data-testid="`th-${key}`">
+                                <button type="button" class="sort-btn ml-auto" :data-testid="`sort-${key}`" :title="`Sort by ${ORBAT_SORTS[key].label}, lowest first`" @click="sortBy(key)">
+                                    {{ ORBAT_SORTS[key].label }}<component :is="sortIcon(key)" class="size-3" aria-hidden="true" />
+                                </button>
+                            </th>
+                        </template>
+                        <th v-if="shows('flags')" scope="col">Flags</th>
+                        <th scope="col" class="w-12"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
 
                 <tbody v-if="loading" aria-hidden="true">
                     <tr v-for="n in 9" :key="n">
                         <td class="sticky left-0"><div class="flex items-center gap-2.5" :class="n % 5 && 'pl-6'"><Skeleton class="h-[22px] w-12" /><Skeleton class="h-3.5 w-24" /></div></td>
-                        <td><Skeleton class="h-3.5 w-32" /></td>
-                        <td><Skeleton class="ml-auto h-3.5 w-9" /></td>
-                        <td><Skeleton class="ml-auto h-3.5 w-9" /></td>
-                        <td><Skeleton class="h-[18px] w-[104px]" /></td>
-                        <td><Skeleton class="ml-auto h-3.5 w-9" /></td>
-                        <td><Skeleton class="ml-auto h-3.5 w-9" /></td>
-                        <td><Skeleton class="h-5 w-16" /></td>
+                        <td v-for="c in span - 1" :key="c"><Skeleton class="h-3.5 w-16" /></td>
                     </tr>
                 </tbody>
 
                 <tbody v-else-if="!shownCount">
                     <tr>
-                        <td colspan="8" class="py-14">
-                            <EmptyState :icon="PhMagnifyingGlass" :title="query.trim() ? `No troopers match &quot;${query.trim()}&quot;` : 'No troopers match this filter'" class="sticky left-0 w-[min(100%,calc(100vw-3rem))]">
-                                Check the spelling, or try a rank like SGT or a billet like medic.
-                                <template #action><Button variant="secondary" size="sm" @click="clearAll">Clear filter</Button></template>
+                        <td :colspan="span" class="py-14">
+                            <EmptyState
+                                :icon="PhMagnifyingGlass"
+                                :title="query.trim() ? `No troopers match &quot;${query.trim()}&quot;` : preset === 'leaders' && !filtering ? 'No leaders tagged in this unit' : preset === 'departed' && !filtering ? 'Nobody has left this unit' : 'No troopers match this filter'"
+                                class="sticky left-0 w-[min(100%,calc(100vw-3rem))]"
+                            >
+                                <template v-if="query.trim() || filtering">Check the spelling, or try a rank like SGT or a billet like medic.</template>
+                                <template v-if="query.trim() || filtering" #action><Button variant="secondary" size="sm" @click="clearAll">Clear filter</Button></template>
                             </EmptyState>
                         </td>
                     </tr>
@@ -409,36 +505,35 @@ function clearAll() {
 
                 <tbody v-else>
                     <template v-for="row in rows" :key="`${row.kind}-${row.unit?.id ?? row.trooper.id}`">
+                        <!-- A company or platoon: its name, guidon and figures across the grid. -->
                         <tr v-if="row.kind === 'group'" class="group-row" :data-testid="`group-${row.unit.id}`">
-                            <td colspan="8">
+                            <th :colspan="span" scope="colgroup">
                                 <div class="sticky left-2.5 inline-flex flex-nowrap items-center gap-7" :style="{ paddingLeft: `${Math.max(row.depth - 1, 0) * 1.25}rem` }">
                                     <div class="flex min-w-[17rem] items-center gap-2.5">
                                         <!-- The company's or platoon's guidon, or the nearest one above; the name beside it says whose. -->
                                         <Guidon v-if="['company', 'platoon'].includes(row.unit.type)" :design="row.unit.headerGuidon" :height="12" />
-                                        <span>
-                                            <span class="block text-[13px] leading-tight font-semibold">
-                                                {{ row.unit.name }} <span class="font-normal text-muted-foreground">{{ row.unit.callsign }}</span>
-                                                <span v-if="showNicknames && row.unit.label" class="text-xs font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
-                                            </span>
+                                        <span class="text-[14px] leading-tight font-semibold">
+                                            {{ row.unit.name }} <span class="font-mono text-[12px] font-normal text-muted-foreground">{{ row.unit.callsign }}</span>
+                                            <span v-if="showNicknames && row.unit.label" class="text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                         </span>
                                     </div>
-                                    <dl class="flex items-center gap-6">
+                                    <dl class="flex items-center gap-6 font-normal">
                                         <div title="Everyone serving in the unit and under it, HQ staff included. New Recruits, ELOA and Reservists count on their own group."><dt class="text-[11px] leading-tight text-muted-foreground">Headcount</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums">{{ row.unit.kpis.strength }}</dd></div>
                                         <div><dt class="text-[11px] leading-tight text-muted-foreground">RC 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</dd></div>
                                         <div><dt class="text-[11px] leading-tight text-muted-foreground">SP 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</dd></div>
                                     </dl>
-                                    <span class="inline-flex gap-1">
-                                        <Badge v-if="row.counts.risk" variant="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</Badge>
-                                        <Badge v-if="row.counts.loa" variant="neutral" class="tabular-nums"><PhLockSimple />{{ row.counts.loa }} LOA</Badge>
-                                        <Badge v-if="row.counts.fresh" variant="info" class="tabular-nums">{{ row.counts.fresh }} joined recently</Badge>
-                                        <span v-if="!row.counts.risk && !row.counts.loa && !row.counts.fresh" class="text-xs text-muted-foreground">No flags</span>
+                                    <span class="inline-flex gap-1 font-normal">
+                                        <StatusLabel v-if="row.counts.risk" tone="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</StatusLabel>
+                                        <StatusLabel v-if="row.counts.loa" :icon="PhLockSimple" class="tabular-nums">{{ row.counts.loa }} LOA</StatusLabel>
+                                        <StatusLabel v-if="row.counts.fresh" tone="info" class="tabular-nums">{{ row.counts.fresh }} joined recently</StatusLabel>
                                     </span>
                                 </div>
-                            </td>
+                            </th>
                         </tr>
 
+                        <!-- A section: a collapsible group header with its designation, count and counts. -->
                         <tr v-else-if="row.kind === 'section'" class="section-row" :data-testid="`section-${row.unit.id}`">
-                            <td class="sticky left-0">
+                            <th scope="colgroup" class="sticky left-0">
                                 <button
                                     type="button"
                                     class="flex items-center gap-2 rounded-sm py-0.5 pr-1 text-left"
@@ -451,97 +546,97 @@ function clearAll() {
                                     <PhCaretRight class="size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none" :class="row.open && 'rotate-90'" aria-hidden="true" />
                                     <span>
                                         <span class="block leading-tight font-semibold">
-                                            <template v-for="(part, i) in highlightParts(row.unit.callsign ?? row.unit.name, query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
-                                            <span v-if="showNicknames && row.unit.label" class="ml-1 text-xs font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
+                                            <template v-for="(part, i) in highlightParts(unitName(row.unit), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+                                            <span class="ml-2 font-normal text-muted-foreground tabular-nums" data-testid="section-count">{{ searching ? `${row.shown} of ${row.total}` : row.total }}</span>
+                                            <span v-if="showNicknames && row.unit.label" class="ml-1 text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                             <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" class="ml-1 align-[-2px]" />
                                         </span>
-                                        <span class="mt-0.5 block text-xs leading-tight text-muted-foreground">
+                                        <span class="mt-0.5 block text-[12px] leading-tight font-normal text-muted-foreground">
                                             {{ row.unit.name }}<template v-if="row.unit.leader">, {{ row.unit.leader.displayName }}</template>
                                         </span>
                                     </span>
                                 </button>
-                            </td>
-                            <td class="text-xs text-muted-foreground tabular-nums">{{ searching ? `${row.shown} of ${row.total}` : row.total }} troopers</td>
-                            <td></td>
-                            <td></td>
-                            <td>
-                                <span class="inline-flex gap-[3px] rounded-sm px-[3px] py-0.5" role="img" :aria-label="`${row.unit.callsign ?? row.unit.name}, last 8 weeks by section`">
+                                <span v-if="row.counts.risk || row.counts.loa || row.counts.fresh" class="mt-1 ml-5.5 flex gap-1 font-normal" data-testid="section-counts">
+                                    <StatusLabel v-if="row.counts.risk" tone="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</StatusLabel>
+                                    <StatusLabel v-if="row.counts.loa" :icon="PhLockSimple" class="tabular-nums">{{ row.counts.loa }} LOA</StatusLabel>
+                                    <StatusLabel v-if="row.counts.fresh" tone="info" class="tabular-nums">{{ row.counts.fresh }} joined recently</StatusLabel>
+                                </span>
+                            </th>
+                            <td v-if="middleSpan" :colspan="middleSpan"></td>
+                            <td v-if="shows('weeks')">
+                                <span class="inline-flex gap-[3px] rounded-sm px-[3px] py-0.5" role="img" :aria-label="`${unitName(row.unit)}, last 8 weeks by section`">
                                     <span v-for="cell in aggregateCells(row.members)" :key="cell.week" :data-tip="`s:${row.unit.id}:${cell.index}`" :class="cell.week === currentWeek && 'is-now'" class="strip-wk">
                                         <WeekCell :rc="cell.rc" :sp="cell.sp" size="sm" />
                                     </span>
                                 </span>
                             </td>
-                            <td class="text-right font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</td>
-                            <td class="text-right font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
-                            <td>
-                                <span class="inline-flex gap-1">
-                                    <Badge v-if="row.counts.risk" variant="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</Badge>
-                                    <Badge v-if="row.counts.loa" variant="neutral" class="tabular-nums"><PhLockSimple />{{ row.counts.loa }} LOA</Badge>
-                                    <Badge v-if="row.counts.fresh" variant="info" class="tabular-nums">{{ row.counts.fresh }} joined recently</Badge>
-                                    <span v-if="!row.counts.risk && !row.counts.loa && !row.counts.fresh" class="text-xs text-muted-foreground">None</span>
-                                </span>
-                            </td>
+                            <td v-if="shows('rc')" class="text-right font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</td>
+                            <td v-if="shows('sp')" class="text-right font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
+                            <td v-if="shows('flags')"></td>
+                            <td></td>
                         </tr>
 
                         <tr
                             v-else
-                            class="member-row cursor-pointer"
+                            class="member-row"
                             :class="[row.pinned && 'is-pin', row.pinnedLast && 'is-pin-last', (row.trooper.kpis?.onLoa || row.trooper.departed) && 'is-muted']"
-                            tabindex="0"
                             data-member
                             :data-testid="`trooper-${row.trooper.id}`"
-                            :aria-label="`${row.trooper.displayName}, ${row.trooper.billet ?? 'no billet on record'}${row.trooper.kpis?.atRisk ? ', at-risk' : ''}. Open details.`"
-                            @click="emit('open', row.trooper.id)"
-                            @keydown="onRowKey($event, row.trooper)"
                         >
                             <td class="sticky left-0">
                                 <div class="flex items-center gap-2.5" :class="root.type !== 'section' && 'pl-6'">
                                     <RankInsignia :rank="row.trooper.rank" />
                                     <StatusLabel v-bind="rankStatus(row.trooper.rank, row.trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ row.trooper.rank || '?' }}</StatusLabel>
-                                    <span class="nm font-medium">
+                                    <Link :href="trooperHref(row.trooper)" class="nm font-semibold hover:underline" data-testid="trooper-link">
                                         <template v-for="(part, i) in highlightParts(displayName(row.trooper), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
-                                    </span>
+                                    </Link>
                                     <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" />
                                 </div>
                             </td>
-                            <td>
-                                <span class="inline-flex items-center gap-1.5 text-muted-foreground">
+                            <td v-if="shows('billet')">
+                                <span class="inline-flex items-center gap-1.5">
                                     <span v-if="row.trooper.role" class="inline-flex h-[1.0625rem] items-center rounded-sm bg-foreground px-1.5 text-[10px] font-semibold tracking-wide text-background">{{ row.trooper.role }}</span>
                                     <span><template v-for="(part, i) in highlightParts(row.trooper.billet ?? 'No billet on record', query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was">,</template></span>
-                                    <span v-if="row.trooper.was" class="font-mono text-[11px]" :data-testid="`was-${row.trooper.id}`">was: {{ row.trooper.was }}</span>
+                                    <span v-if="row.trooper.was" class="font-mono text-[12px] text-muted-foreground" :data-testid="`was-${row.trooper.id}`">was: {{ row.trooper.was }}</span>
                                 </span>
                             </td>
-                            <td class="text-right text-muted-foreground tabular-nums" :title="row.trooper.joined ? `Joined ${forumDate(row.trooper.joined)}` : undefined" data-testid="tis">{{ tenure(row.trooper, row.trooper.joined) }}</td>
-                            <td class="text-right text-muted-foreground tabular-nums" :title="row.trooper.tig ? `In grade since ${forumDate(row.trooper.tig)}` : undefined" data-testid="tig">{{ tenure(row.trooper, row.trooper.tig) }}</td>
-                            <td>
+                            <td v-if="shows('mos')" class="font-mono text-[13px] text-muted-foreground" data-testid="mos"><template v-if="row.trooper.mos">{{ row.trooper.mos }}</template><NoValue v-else /></td>
+                            <td v-if="shows('status')">
+                                <span class="inline-flex flex-wrap items-center gap-1.5" data-testid="status">
+                                    <StatusLabel :tone="statusOf(row.trooper).tone" :icon="statusOf(row.trooper).icon ?? null" :hint="statusOf(row.trooper).hint ?? null">{{ statusOf(row.trooper).label }}</StatusLabel>
+                                    <span v-if="row.trooper.departed && row.trooper.departedAt" class="text-[12px] text-muted-foreground">{{ forumDate(row.trooper.departedAt) }}</span>
+                                    <StatusLabel v-if="row.trooper.kpis?.atRisk" tone="bad" :icon="PhWarning" data-testid="flag-at-risk">At risk, {{ row.trooper.kpis.missed }} missed</StatusLabel>
+                                </span>
+                            </td>
+                            <td v-if="shows('tis')" class="text-right text-muted-foreground tabular-nums" :title="row.trooper.joined ? `Joined ${forumDate(row.trooper.joined)}` : undefined" data-testid="tis">{{ tenure(row.trooper, row.trooper.joined) }}</td>
+                            <td v-if="shows('tig')" class="text-right text-muted-foreground tabular-nums" :title="row.trooper.tig ? `In grade since ${forumDate(row.trooper.tig)}` : undefined" data-testid="tig">{{ tenure(row.trooper, row.trooper.tig) }}</td>
+                            <td v-if="shows('weeks')">
                                 <span class="inline-flex gap-[3px] rounded-sm px-[3px] py-0.5" role="img" :aria-label="stripLabel(row.trooper)">
-                                    <span
-                                        v-for="cell in cellsFor(row.trooper)"
-                                        :key="cell.week"
-                                        :data-tip="`m:${row.trooper.id}:${cell.index}`"
-                                        :class="cell.week === currentWeek && 'is-now'"
-                                        class="strip-wk"
-                                    >
+                                    <span v-for="cell in cellsFor(row.trooper)" :key="cell.week" :data-tip="`m:${row.trooper.id}:${cell.index}`" :class="cell.week === currentWeek && 'is-now'" class="strip-wk">
                                         <WeekCell :rc="cell.rc" :sp="cell.sp" :staff="cell.staff" size="sm" />
                                     </span>
                                 </span>
                             </td>
-                            <td class="text-right tabular-nums" :class="toneClass[percentTone(row.trooper.kpis?.rc)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
-                            <td class="text-right tabular-nums" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
-                            <td>
+                            <td v-if="shows('rc')" class="text-right tabular-nums" :class="toneClass[percentTone(row.trooper.kpis?.rc)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
+                            <td v-if="shows('sp')" class="text-right tabular-nums" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
+                            <td v-if="shows('flags')">
                                 <span class="inline-flex gap-1">
-                                    <Badge v-if="row.trooper.kpis?.atRisk" variant="bad" data-testid="flag-at-risk"><PhWarning />At-risk, {{ row.trooper.kpis.missed }} missed</Badge>
-                                    <Badge v-if="row.trooper.kpis?.onLoa" variant="neutral"><PhLockSimple />LOA</Badge>
-                                    <Badge
+                                    <StatusLabel
                                         v-if="staffReportsText(row.trooper.staffReports)"
-                                        :variant="STAFF_TONE[staffReportsTone(row.trooper.staffReports)]"
-                                        :title="`Staff reports for the last ${row.trooper.staffReports.weeks} finished Cav weeks, in place of RC and SP 30d`"
+                                        :tone="STAFF_TONE[staffReportsTone(row.trooper.staffReports)]"
+                                        :hint="`Staff reports for the last ${row.trooper.staffReports.weeks} finished Cav weeks, in place of RC and SP 30d`"
                                         data-testid="flag-staff-reports"
-                                        >{{ staffReportsText(row.trooper.staffReports) }}</Badge
+                                        >{{ staffReportsText(row.trooper.staffReports) }}</StatusLabel
                                     >
-                                    <Badge v-if="!row.trooper.departed && isNewRecruit(row.trooper, currentWeek)" variant="info" :title="`Joined ${forumDate(row.trooper.joined)}`"><PhUserPlus />Joined recently</Badge>
-                                    <Badge v-if="row.trooper.departed" variant="neutral"><PhSignOut />Departed</Badge>
+                                    <StatusLabel v-if="!row.trooper.departed && isNewRecruit(row.trooper, currentWeek)" tone="info" :icon="PhUserPlus" :hint="`Joined ${forumDate(row.trooper.joined)}`">Joined recently</StatusLabel>
                                 </span>
+                            </td>
+                            <td class="text-right">
+                                <RowMenu :label="`Actions for ${row.trooper.displayName}`">
+                                    <DropdownMenuItem as-child><Link :href="trooperHref(row.trooper)" data-testid="row-open-page">Open trooper page</Link></DropdownMenuItem>
+                                    <DropdownMenuItem data-testid="row-quick-look" @select="emit('open', row.trooper.id)">Quick look</DropdownMenuItem>
+                                    <DropdownMenuItem v-if="rollcallHref(row.trooper)" as-child><Link :href="rollcallHref(row.trooper)" data-testid="row-open-rollcall">Open roll call</Link></DropdownMenuItem>
+                                </RowMenu>
                             </td>
                         </tr>
                     </template>
@@ -549,21 +644,23 @@ function clearAll() {
             </table>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
             <span id="orbat-showing" class="tabular-nums" aria-live="polite">
                 <template v-if="loading">Loading roster</template>
-                <template v-else-if="searching">{{ shownCount }} of {{ scopedCount }} troopers match<template v-if="sectionsShown"> in {{ sectionsShown }} section{{ sectionsShown === 1 ? '' : 's' }}</template></template>
+                <template v-else-if="searching">{{ shownCount }} of {{ scopedCount }} troopers<template v-if="query.trim() || filtering"> match</template><template v-if="sectionsShown"> in {{ sectionsShown }} section{{ sectionsShown === 1 ? '' : 's' }}</template></template>
                 <template v-else>Showing {{ shownCount }} trooper{{ shownCount === 1 ? '' : 's' }}</template>
             </span>
+            <slot name="footer" />
         </div>
 
-        <FloatingTip :container="table" :resolve="resolveTip" />
+        <FloatingTip v-if="shows('weeks')" :container="table" :resolve="resolveTip" />
     </section>
 </template>
 
 <style scoped>
-.orbat th {
-    padding: 0.5rem 0.625rem;
+.orbat th,
+.orbat thead th {
+    padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--border);
     background: var(--card);
     color: var(--muted-foreground);
@@ -589,47 +686,48 @@ function clearAll() {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
 }
-.orbat th[aria-sort] {
+.orbat thead th[aria-sort] {
     color: var(--foreground);
 }
 .orbat td {
-    padding: 0.4375rem 0.625rem;
+    padding: 0.5rem 0.75rem;
     border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
     background: var(--card);
     white-space: nowrap;
     vertical-align: middle;
 }
-.orbat .member-row:hover td,
-.orbat .member-row:focus-visible td {
-    background: color-mix(in oklab, var(--accent) 70%, var(--card));
-}
-.orbat .member-row:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: -2px;
+.orbat .member-row:hover td {
+    background: color-mix(in oklab, var(--muted) 60%, var(--card));
 }
 .orbat .member-row.is-pin td {
-    background: color-mix(in oklab, var(--muted) 50%, var(--card));
+    background: color-mix(in oklab, var(--muted) 40%, var(--card));
 }
 .orbat .member-row.is-pin-last td {
     border-bottom-color: var(--border);
 }
 .orbat .member-row.is-muted .nm {
     color: var(--muted-foreground);
+    font-weight: 500;
 }
-.orbat .group-row td {
-    padding: 0.625rem;
+.orbat .group-row th {
+    padding: 0.625rem 0.75rem;
     background: var(--muted);
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    vertical-align: middle;
 }
-.orbat tbody tr:first-child.group-row td {
+.orbat tbody tr:first-child.group-row th {
     border-top: 0;
 }
+.orbat .section-row th,
 .orbat .section-row td {
+    background: color-mix(in oklab, var(--muted) 60%, var(--card));
     border-bottom: 1px solid var(--border);
-}
-.orbat .section-row:hover td {
-    background: color-mix(in oklab, var(--accent) 45%, var(--card));
+    color: var(--foreground);
+    font-size: 0.875rem;
+    vertical-align: middle;
 }
 .orbat .strip-wk {
     position: relative;

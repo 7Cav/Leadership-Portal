@@ -126,7 +126,7 @@ describe('Roster page', () => {
         const guidon = { primary: '#1f2a44', secondary: '#ffffff', topLeft: '2/7', bottomRight: 'A' };
         const withGuidon = factory({ unit: { id: 1, type: 'company', name: 'Alpha Company', callsign: 'A/2-7', guidon } });
 
-        expect(withGuidon.find('#roster-title [data-testid="guidon"]').exists()).toBe(true);
+        expect(withGuidon.find('h1 [data-testid="guidon"]').exists()).toBe(true);
         expect(factory().find('[data-testid="guidon"]').exists()).toBe(false);
     });
 
@@ -181,7 +181,7 @@ describe('Roster page', () => {
     });
 
     it('summarises the unit with KPIs from the server', () => {
-        expect(factory().find('[data-testid="scope-line"]').text()).toBe('1st Platoon. Headcount 4, in 2 sections. RC 30d 83%, SP 30d 80%.');
+        expect(factory().find('[data-testid="scope-line"]').text()).toBe('1st Platoon · 4 active troopers in 2 sections · RC 30d 83% · SP 30d 80%');
     });
 
     it('shows the roster source and last successful sync, flagging a failed attempt (AD-20)', () => {
@@ -291,9 +291,9 @@ describe('Roster page', () => {
     });
 
     it('links in-scope ancestors only', () => {
-        const crumbs = factory().find('nav[aria-label="Unit"]');
+        const crumbs = factory().find('nav[aria-label="Breadcrumb"]');
 
-        expect(crumbs.text()).toContain('A/1-7');
+        expect(crumbs.findAll('li').map((li) => li.text().replace('/', '').trim())).toEqual(['Roster', 'A/1-7', '1/A/1-7']);
         expect(crumbs.find('a').exists()).toBe(false);
     });
 
@@ -310,11 +310,35 @@ describe('Roster page', () => {
         expect(factory({ units: empty, troopers: [] }).text()).toContain('No troopers in 1/A/1-7 yet');
     });
 
-    it('opens the trooper sheet for a clicked row and records it in the URL', async () => {
+    it("opens the trooper sheet from a row's Quick look and records it in the URL", async () => {
         const wrapper = factory();
-        await wrapper.find('[data-testid="trooper-11"]').trigger('click');
+        wrapper.findComponent({ name: 'OrbatView' }).vm.$emit('open', 11);
+        await wrapper.vm.$nextTick();
 
         expect(wrapper.find('[data-testid="sheet-stub"]').text()).toBe('11');
         expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/roster/1?view=orbat&trooper=11' }));
+    });
+
+    it('offers All troopers, Leaders and Departed, and Unplaced with a warning count only when the server sends it (10.7)', async () => {
+        const views = (wrapper) => wrapper.findAll('[data-slot="saved-views"] [role="tab"]').map((tab) => tab.text());
+        expect(views(factory())).toEqual(['All troopers4', 'Leaders1', 'Departed0']);
+
+        const unplaced = { rows: [{ id: 99, cav_id: 9001, username: 'Hollis.D', rank: 'PVT', mos: null, billet: null, position_id: null }], total: 1, units: [] };
+        const admin = factory({ unplaced });
+        expect(views(admin)).toEqual(['All troopers4', 'Leaders1', 'Departed0', 'Unplaced1']);
+        expect(admin.find('[data-testid="view-unplaced"] [data-slot="tabs-count"]').attributes('data-tone')).toBe('warn');
+
+        await admin.find('[data-testid="view-unplaced"]').trigger('mousedown', { button: 0 });
+        expect(admin.find('[data-testid="roster-unplaced"]').exists()).toBe(true);
+        expect(admin.find('[data-testid="roster-orbat"]').exists()).toBe(false);
+    });
+
+    it('puts a stale roster in the page notice, with the last good copy and what the last sync did', () => {
+        const sync = { source: 'milpac', lastSuccessAt: '2026-10-08T09:14:00+00:00', stale: true, lastAttempt: { at: '2026-10-08T13:14:00+00:00', status: 'failure' } };
+        const notice = factory({ sync }).find('[data-testid="roster-stale"]');
+
+        expect(notice.text()).toContain('Showing the roster from');
+        expect(notice.text()).toContain('failed');
+        expect(factory().find('[data-testid="roster-stale"]').exists()).toBe(false);
     });
 });

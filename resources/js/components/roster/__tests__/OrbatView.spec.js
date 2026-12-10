@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import OrbatView from '../OrbatView.vue';
+import GridToolbar from '@/components/patterns/GridToolbar.vue';
 import { handleSlash } from '@/composables/useSlashShortcut';
 import { CURRENT, roster, trooper, WEEKS } from './fixture';
 
@@ -9,6 +10,11 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
 }));
 
+// TIS, TIG, the strip, RC, SP and Flags start hidden (10.7); most tests read them, so the Columns menu's stored choice
+// shows every column unless a test clears it.
+const SHOW_ALL = () => localStorage.setItem('portal.columns.roster', '[]');
+beforeEach(SHOW_ALL);
+
 // Every mounted table holds the `/` key while it lives, so each test's tables are unmounted after it.
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.vm.$.isUnmounted || wrapper.unmount()));
@@ -16,7 +22,7 @@ afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.vm.$.isUnmounted 
 function factory(props = {}) {
     const { units, troopers } = roster();
     const wrapper = mount(OrbatView, {
-        props: { units, troopers, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', ...props },
+        props: { units, troopers, weeks: WEEKS, currentWeek: CURRENT, query: '', links: { trooper: '/troopers/', rollcall: '/rollcall/' }, ...props },
         attachTo: document.body,
     });
     mounted.push(wrapper);
@@ -155,8 +161,17 @@ describe('Order of battle (roster-s2)', () => {
         expect(wrapper.find('#orbat-showing').text()).toContain('1 of 4 troopers match in 1 section');
     });
 
+    it('starts with Trooper, Billet, MOS and Status, the rest in the Columns menu', () => {
+        localStorage.clear();
+        const heads = factory().findAll('thead th').map((th) => th.text());
+
+        expect(heads).toEqual([expect.stringContaining('Trooper'), 'Billet', 'MOS', 'Status', 'Actions']);
+    });
+
     it('filters to at-risk troopers', async () => {
-        const wrapper = factory({ filter: 'risk' });
+        const wrapper = factory();
+        wrapper.findComponent(GridToolbar).vm.$emit('update:values', { risk: 'yes' });
+        await wrapper.vm.$nextTick();
 
         expect(wrapper.findAll('[data-member]').map((tr) => tr.attributes('data-testid'))).toEqual(['trooper-12']);
     });
@@ -169,18 +184,18 @@ describe('Order of battle (roster-s2)', () => {
         expect(wrapper.emitted('update:query').at(-1)).toEqual(['']);
     });
 
-    it('opens a trooper by click or keyboard, and moves between rows with the arrows', async () => {
+    it("links each trooper's name to their page, with the section's roll call in the row menu", () => {
         const wrapper = factory();
-        const row = wrapper.find('[data-testid="trooper-10"]');
 
-        await row.trigger('click');
-        await row.trigger('keydown', { key: 'Enter' });
-        expect(wrapper.emitted('open')).toEqual([[10], [10]]);
+        expect(wrapper.find('[data-testid="trooper-10"] [data-testid="trooper-link"]').attributes('href')).toBe('/troopers/10');
+        expect(wrapper.find('[data-testid="trooper-10"] [data-slot="row-menu"]').attributes('aria-label')).toContain('Actions for');
+    });
 
-        row.element.focus();
-        await row.trigger('keydown', { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(wrapper.find('[data-testid="trooper-11"]').element);
-        wrapper.unmount();
+    it('lists only the tagged leaders in the Leaders view, and the departed in their own', () => {
+        const members = (wrapper) => wrapper.findAll('[data-member]').map((tr) => tr.attributes('data-testid'));
+
+        expect(members(factory({ preset: 'leaders' }))).toEqual(['trooper-10']);
+        expect(members(factory({ preset: 'departed' }))).toEqual([]);
     });
 
     it('focuses the search on /, but not while a dialog is open', () => {
@@ -188,7 +203,7 @@ describe('Order of battle (roster-s2)', () => {
         const shell = (event) => handleSlash(event, () => {});
         document.addEventListener('keydown', shell);
         const wrapper = factory();
-        const search = wrapper.find('[data-testid="roster-search"]').element;
+        const search = wrapper.find('[data-testid="grid-search"]').element;
 
         const dialog = document.createElement('div');
         dialog.setAttribute('role', 'dialog');
@@ -217,7 +232,7 @@ describe('Order of battle (roster-s2)', () => {
         const wrapper = factory();
 
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }));
-        expect(document.activeElement).toBe(wrapper.find('[data-testid="roster-search"]').element);
+        expect(document.activeElement).toBe(wrapper.find('[data-testid="grid-search"]').element);
         expect(openSearch).not.toHaveBeenCalled();
 
         wrapper.unmount();
@@ -247,6 +262,7 @@ describe('sortable columns', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        SHOW_ALL();
         vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-03T12:00:00Z') });
     });
 
