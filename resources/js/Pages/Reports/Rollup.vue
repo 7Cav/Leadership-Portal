@@ -1,7 +1,7 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
-import { PhCaretDown, PhCaretLeft, PhCaretRight, PhChecks, PhCopy, PhTreeStructure } from '@phosphor-icons/vue';
+import { PhCaretDown, PhCaretRight, PhChecks, PhTreeStructure } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import EmptyState from '@/components/EmptyState.vue';
@@ -10,8 +10,6 @@ import { copyText } from '@/lib/clipboard';
 import { weekLabel, weekPhrase } from '@/lib/forumDate';
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import {
-    countNodes,
-    dayTime,
     defaultExpanded,
     displayStatus,
     indexTree,
@@ -48,9 +46,8 @@ const props = defineProps({
 
 const byId = computed(() => indexTree(props.roots));
 const expanded = ref(defaultExpanded(props.roots));
-// "Not sent" while anything is, so a fully sent chain never opens on an empty tree.
-const defaultFilter = (roots) => (countNodes(roots, (node) => node.open) > 0 ? 'open' : 'all');
-const filter = ref(defaultFilter(props.roots));
+// The briefing shows the whole chain, sent units included (Story 10.16 story match).
+const filter = ref('all');
 const selectedId = ref(props.roots[0]?.id ?? null);
 const focusedId = ref(selectedId.value);
 const flyoutOpen = ref(false);
@@ -59,19 +56,16 @@ const treeEl = ref(null);
 const rows = computed(() => visibleRows(props.roots, { expanded: expanded.value, filter: filter.value }));
 const selected = computed(() => byId.value.get(selectedId.value)?.node ?? null);
 const progress = computed(() => progressOf(props.roots));
-const openCount = computed(() => countNodes(props.roots, (node) => node.status !== 'sent'));
-const allCount = computed(() => countNodes(props.roots));
 
 const scopeName = computed(() => (props.roots.length === 1 ? unitLabel(props.roots[0]) : null));
 const weekKey = computed(() => props.week.start.slice(0, 10));
-const weekIndex = computed(() => props.week.options.indexOf(weekKey.value));
 
 // A new visit (another week or unit) brings a new chain: reset the view onto it.
 watch(
     () => props.roots,
     (roots) => {
         expanded.value = defaultExpanded(roots);
-        filter.value = defaultFilter(roots);
+        filter.value = 'all';
         // Keep the selection only while its row is on screen under the reset filter.
         const kept = byId.value.get(selectedId.value)?.node;
         if (!kept || (filter.value === 'open' && !kept.open)) selectedId.value = roots[0]?.id ?? null;
@@ -88,25 +82,6 @@ function goToWeek(date) {
     const path = props.scopeUnitId === null ? '/reports' : `/reports/${props.scopeUnitId}`;
     router.get(path, date === props.week.options[0] ? {} : { week: date }, { preserveScroll: true });
 }
-
-// ── Countdown to the deadline, for the running week only ──
-const now = ref(Date.now());
-let timer = null;
-onMounted(() => {
-    timer = setInterval(() => (now.value = Date.now()), 30_000);
-});
-onBeforeUnmount(() => clearInterval(timer));
-
-const countdown = computed(() => {
-    let seconds = Math.floor((new Date(props.week.reportDue).getTime() - now.value) / 1000);
-    if (seconds <= 0) return 'Deadline passed';
-    const d = Math.floor(seconds / 86400);
-    seconds -= d * 86400;
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds - h * 3600) / 60);
-
-    return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m left`;
-});
 
 // ── Selection and the treegrid's keyboard model (WAI-ARIA treegrid, row focus) ──
 function select(id) {
@@ -189,8 +164,6 @@ async function copyReminder(node) {
     });
 }
 
-const SEGMENT_COLOR = { sent: 'bg-success', draft: 'bg-info', not_started: 'bg-border' };
-
 // The briefing's outline (epic5/VBBriefing.vue, the roll-up): the top unit is a header (px-5 py-4); each unit with units
 // under it is a ruled row with a caret (py-3); a section sits under its parent's name (py-2, no rule), its group closing
 // with a little air. One caret (size-4 and gap-3, 1.75rem) per level.
@@ -218,51 +191,23 @@ function rowClass(row, next) {
             </template>
             <template #meta><WeekHeading :week="week.start" /> · a unit reports once everything under it has sent</template>
             <template #actions>
-                <div class="flex items-center gap-1 text-muted-foreground">
-                    <Button variant="ghost" size="icon-sm" aria-label="Previous week" :disabled="weekIndex >= week.options.length - 1" @click="goToWeek(week.options[weekIndex + 1])">
-                        <PhCaretLeft />
-                    </Button>
-                    <label for="week-select" class="sr-only">Week</label>
-                    <NativeSelect id="week-select" class="h-8 w-auto text-[13px]" :model-value="weekKey" data-testid="week-select" @update:model-value="goToWeek">
-                        <NativeSelectOption v-for="(option, index) in week.options" :key="option" :value="option">
-                            {{ index === 0 ? `This week, ${weekLabel(option)}` : weekLabel(option) }}
-                        </NativeSelectOption>
-                    </NativeSelect>
-                    <Button variant="ghost" size="icon-sm" aria-label="Next week" :disabled="weekIndex <= 0" @click="goToWeek(week.options[weekIndex - 1])">
-                        <PhCaretRight />
-                    </Button>
-                </div>
+                <!-- The briefing's plain week picker ("Week of Sat 5 Dec"): every week, this one first. -->
+                <label for="week-select" class="sr-only">Week</label>
+                <NativeSelect
+                    id="week-select"
+                    class="h-8 w-auto border-transparent bg-transparent text-[13px] font-medium shadow-none hover:bg-muted"
+                    :model-value="weekKey"
+                    data-testid="week-select"
+                    @update:model-value="goToWeek"
+                >
+                    <NativeSelectOption v-for="(option, index) in week.options" :key="option" :value="option">
+                        {{ index === 0 ? `This week, ${weekLabel(option)}` : weekLabel(option) }}
+                    </NativeSelectOption>
+                </NativeSelect>
             </template>
             <template v-if="roots.length" #details>
-                <!-- The week's working state, kept out of the outline: the deadline, where the chain stands and the
-                     Not sent / All filter. -->
-                <span>Due {{ dayTime(week.reportDue) }}</span>
-                <span v-if="week.isCurrent" class="font-medium text-foreground tabular-nums" data-testid="countdown">{{ countdown }}</span>
-                <span v-else class="font-medium">Closed week</span>
-                <span id="progress-label" class="font-medium text-foreground tabular-nums" data-testid="progress-label">{{ progress.label }}</span>
-                <span class="tabular-nums">{{ [...progress.echelons, progress.rootStatus && `${unitLabel(roots[0])} ${progress.rootStatus}`].filter(Boolean).join(', ') }}</span>
-                <span class="flex flex-wrap gap-x-3 text-xs" data-testid="progress-counts">
-                    <span v-for="segment in progress.segments" :key="segment.status" class="inline-flex items-center gap-1.5 tabular-nums">
-                        <span class="inline-block size-2 rounded-full" :class="SEGMENT_COLOR[segment.status]" aria-hidden="true" />
-                        {{ segment.label }} {{ segment.count }}
-                    </span>
-                </span>
-                <span class="ml-auto inline-flex rounded-md border border-border bg-card p-0.5" role="group" aria-label="Filter reports">
-                    <button
-                        v-for="option in [
-                            { value: 'open', label: 'Not sent', count: openCount },
-                            { value: 'all', label: 'All', count: allCount },
-                        ]"
-                        :key="option.value"
-                        type="button"
-                        class="inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
-                        :aria-pressed="filter === option.value"
-                        :data-testid="`filter-${option.value}`"
-                        @click="filter = option.value"
-                    >
-                        {{ option.label }} <span class="tabular-nums opacity-70">{{ option.count }}</span>
-                    </button>
-                </span>
+                <!-- The briefing draws no summary bar: the outline is the state. Screen readers still get it in one line. -->
+                <span id="progress-label" class="sr-only" data-testid="progress-label">{{ progress.label }}</span>
             </template>
         </PageHeader>
 
@@ -327,20 +272,6 @@ function rowClass(row, next) {
                                 </span>
                             </div>
                             <div role="gridcell" class="flex flex-none items-center gap-2">
-                                <!-- A leader to chase: the section's own reminder, on the row while it is pointed at (and in the
-                                     flyout, like every unsent unit's). -->
-                                <Button
-                                    v-if="row.node.status !== 'sent' && !row.hasChildren"
-                                    variant="ghost"
-                                    size="xs"
-                                    class="text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-focus:opacity-100 focus-visible:opacity-100"
-                                    tabindex="-1"
-                                    data-testid="copy-reminder-row"
-                                    :aria-label="`Copy a reminder for ${unitLabel(row.node)}`"
-                                    @click.stop="copyReminder(row.node)"
-                                >
-                                    <PhCopy />Copy reminder
-                                </Button>
                                 <StatusLabel v-bind="statusLabel(displayStatus(row.node))" :data-status="displayStatus(row.node)">{{ STATUS[displayStatus(row.node)].label }}</StatusLabel>
                             </div>
                         </div>
@@ -348,8 +279,7 @@ function rowClass(row, next) {
                 </section>
 
                 <p class="mt-3 text-[12px] text-muted-foreground">
-                    A unit's figures come from the sent reports below it only. Live drafts never stand in for them. RC and SP are 30-day
-                    rates; figures marked live follow attendance until the report is sent.
+                    A unit's figures come from the sent reports below it only. Live drafts never stand in for them.
                 </p>
             </template>
         </div>

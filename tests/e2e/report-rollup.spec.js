@@ -9,18 +9,14 @@ test('a commander walks the chain, opens a report and copies a reminder', async 
 
     await expect(page.getByRole('heading', { name: 'Command roll-up', level: 1 })).toBeVisible();
     await expect(page.getByText(/^Week Ending \d{2}[A-Z]{3}\d{2} \(\d{2}[A-Z]{3}\d{2} to /).first()).toBeVisible();
-    await expect(page.getByTestId('progress-label')).toHaveText('Sections sent 5 of 8');
+    await expect(page.getByTestId('progress-label')).toHaveText('Sections sent 5 of 8'); // screen-reader summary
 
     const tree = page.getByRole('treegrid');
     // A unit's row, by its callsign (other rows name it too, in "Waiting on ...").
     const row = (callsign) => tree.getByRole('row').filter({ has: page.getByTestId('outline-callsign').getByText(callsign, { exact: true }) });
-    // "Not sent" is the default filter: sent sections are hidden, the unsent ones and their chain show.
+    // The whole chain shows, sent sections and unsent ones alike.
     await expect(row('2/2/A/1-7')).toBeVisible();
-    await expect(row('1/1/A/1-7')).toHaveCount(0);
-
-    await page.getByTestId('filter-all').click();
-    const sent = row('1/1/A/1-7');
-    await expect(sent).toBeVisible();
+    await expect(row('1/1/A/1-7')).toBeVisible();
 
     // Keyboard: focus the company row, arrow down into the first platoon, Enter opens its report.
     await tree.getByRole('row').first().focus();
