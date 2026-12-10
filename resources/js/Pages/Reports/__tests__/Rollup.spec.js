@@ -88,7 +88,7 @@ describe('Reports/Rollup', () => {
         // Each unit says in words who it is waiting on.
         expect(rows()[0].find('[data-testid="outline-line"]').text()).toBe('Waiting on 1st Platoon (holding)');
         expect(rows()[1].find('[data-testid="outline-line"]').text()).toBe('Waiting on 2nd Section (draft)');
-        expect(rows()[2].find('[data-testid="outline-line"]').text()).toBe('Draft, not sent · 8 troopers · RC 75% · SP 75% · 0 at risk, live');
+        expect(rows()[2].find('[data-testid="outline-line"]').text()).toBe('Leader vacant · not sent yet');
         // Nothing is open until a unit is chosen.
         expect(wrapper.find('[data-testid="flyout"]').exists()).toBe(false);
     });

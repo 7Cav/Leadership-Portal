@@ -164,7 +164,7 @@ export function reminderText(node, { weekStart, reportDue, origin, now = Date.no
 
 // A unit's line in the roll-up outline (Story 10.16, the picked Epic 5 briefing): who a unit is still waiting on, or
 // when it sent and its key figures in words. An unsent unit with nothing missing below it says its own state, its
-// figures marked live. `byId` is `indexTree()`'s map. Null figures (a sent snapshot that cannot be read) are never words.
+// leader and its state. `byId` is `indexTree()`'s map. Null figures (a sent snapshot that cannot be read) are never words.
 // With `{ summary: true }` (the outline's top unit) a unit waiting on every one of two or more children says so in a
 // sentence, as the briefing's header does: "Waiting on both platoons.", "Waiting on all 3 sections.".
 export function outlineLine(node, byId, { summary = false } = {}) {
@@ -180,10 +180,15 @@ export function outlineLine(node, byId, { summary = false } = {}) {
         return `Waiting on ${missing.map((child) => `${child.name} (${STATUS[displayStatus(child)].label.toLowerCase()})`).join(', ')}`;
     }
 
-    const figures = node.kpis ? outlineFigures(node.kpis) : null;
-    if (node.status === 'sent') return [`Sent ${dayTime(node.sentAt)}`, figures].filter(Boolean).join(' · ');
+    if (node.status === 'sent') {
+        const figures = node.kpis ? outlineFigures(node.kpis) : null;
 
-    return [node.status === 'draft' ? 'Draft, not sent' : 'Not started', figures && `${figures}, live`].filter(Boolean).join(' · ');
+        return [`Sent ${dayTime(node.sentAt)}`, figures].filter(Boolean).join(' · ');
+    }
+
+    // The briefing's unsent line: who leads it and where it stands ("SGT Miller.J · not sent yet"). Its live figures
+    // stay in the report flyout, never standing in for a sent report's.
+    return `${node.leader ?? 'Leader vacant'} · ${node.status === 'draft' ? 'not sent yet' : 'not started'}`;
 }
 
 function outlineFigures(kpis) {

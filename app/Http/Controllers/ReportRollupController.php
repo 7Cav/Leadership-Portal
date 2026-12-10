@@ -14,6 +14,7 @@ use App\Milpac\SelfReportedGame;
 use App\Models\Unit;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportStatus;
+use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
@@ -52,6 +53,7 @@ class ReportRollupController extends Controller
         private readonly WeeklyReportRepository $reports,
         private readonly UnitGuidonRepository $guidons,
         private readonly PageAccess $pages,
+        private readonly UnitCommandMappingRepository $commands,
     ) {}
 
     public function index(Request $request, SelfReportedGame $selfReported, ?int $unit = null): Response|RedirectResponse
@@ -76,6 +78,9 @@ class ReportRollupController extends Controller
         }
 
         $senders = $this->users->usernamesByIds($chains->flatMap(fn (ChainNode $node) => self::senderIds($node))->unique()->values()->all());
+        // Each unit's leader, for the outline's "SGT Miller.J · not sent yet" line (Story 10.16). Two queries in all.
+        $leaders = $this->commands->commandersOf($chains->flatMap(fn (ChainNode $node) => self::unitIds($node))->unique()->values()->all())
+            ->map(fn ($trooper) => $trooper->display_name);
 
         return Inertia::render('Reports/Rollup', [
             'week' => [
@@ -91,7 +96,7 @@ class ReportRollupController extends Controller
             // chain with several tops.
             'guidon' => $roots->count() === 1 ? $this->guidons->designsFor($roots, inherit: true)[$roots->first()->id] : null,
             'guidonUnit' => $roots->count() === 1 ? ($roots->first()->callsign ?? $roots->first()->name) : null,
-            'roots' => $chains->map(fn (ChainNode $node) => $this->present($node, $week, $senders, $selfReported))->values()->all(),
+            'roots' => $chains->map(fn (ChainNode $node) => $this->present($node, $week, $senders, $selfReported, $leaders))->values()->all(),
         ]);
     }
 
@@ -155,6 +160,18 @@ class ReportRollupController extends Controller
     }
 
     /** @return list<int> */
+    private static function unitIds(ChainNode $node): array
+    {
+        $ids = [$node->unit->id];
+
+        foreach ($node->children as $child) {
+            array_push($ids, ...self::unitIds($child));
+        }
+
+        return $ids;
+    }
+
+    /** @return list<int> */
     private static function senderIds(ChainNode $node): array
     {
         $ids = array_values(array_filter([$node->report?->sent_by, $node->report?->sent_by_admin]));
@@ -168,14 +185,17 @@ class ReportRollupController extends Controller
 
     /**
      * @param  Collection<int, string>  $senders
+     * @param  Collection<int, string>  $leaders
      * @return array<string, mixed>
      */
-    private function present(ChainNode $node, CarbonImmutable $week, Collection $senders, SelfReportedGame $selfReported): array
+    private function present(ChainNode $node, CarbonImmutable $week, Collection $senders, SelfReportedGame $selfReported, Collection $leaders): array
     {
         return [
             'id' => $node->unit->id,
             'name' => $node->unit->name,
             'callsign' => $node->unit->callsign,
+            // Who leads the unit (its commanding billet's holder), or null when the billet is vacant.
+            'leader' => $leaders->get($node->unit->id),
             'type' => $node->unit->type->value,
             'status' => $node->status->value,
             'holding' => $node->isHolding(),
@@ -202,7 +222,7 @@ class ReportRollupController extends Controller
             'reportUrl' => '/reports/'.$node->unit->id.'/'.$week->toDateString(),
             // The unit's game when its attendance can never be read: the report panel says all of it is self-reported.
             'selfReported' => $selfReported->for($node->unit->id),
-            'children' => array_map(fn (ChainNode $child) => $this->present($child, $week, $senders, $selfReported), $node->children),
+            'children' => array_map(fn (ChainNode $child) => $this->present($child, $week, $senders, $selfReported, $leaders), $node->children),
         ];
     }
 

@@ -119,9 +119,9 @@ describe('outlineLine (Story 10.16)', () => {
         expect(outlineLine(some, indexTree([some]), { summary: true })).toBe('Waiting on 2nd Section (not started)');
     });
 
-    it('says when a report was sent and its figures, and marks an unsent one live', () => {
+    it('says when a report was sent and its figures, and an unsent one by its leader and state', () => {
         expect(outlineLine(leaf(1, 'A', 'sent', { sentAt: '2026-12-07T09:12:00Z' }), new Map())).toBe('Sent Mon 07DEC26 09 12Z · 9 troopers · RC 75% · SP n/a · 2 at risk');
-        expect(outlineLine(leaf(1, 'A', 'draft'), new Map())).toBe('Draft, not sent · 9 troopers · RC 75% · SP n/a · 2 at risk, live');
-        expect(outlineLine(leaf(1, 'A', 'not_started', { kpis: null }), new Map())).toBe('Not started');
+        expect(outlineLine({ ...leaf(1, 'A', 'draft'), leader: 'SGT Miller.J' }, new Map())).toBe('SGT Miller.J · not sent yet');
+        expect(outlineLine(leaf(1, 'A', 'not_started', { kpis: null }), new Map())).toBe('Leader vacant · not started');
     });
 });
