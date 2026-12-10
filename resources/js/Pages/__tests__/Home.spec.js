@@ -53,11 +53,11 @@ describe('Home page', () => {
     });
 
     describe('week bar (real dates, no mock data)', () => {
-        it('titles the page "This week" and names the week by its Friday, its end date, in forum date convention', () => {
+        it('titles the page "This week" with its dates as the briefing gives them, and names the week in the week bar', () => {
             const wrapper = factory();
 
             expect(wrapper.find('h1').text()).toBe('This week');
-            expect(wrapper.get('[data-slot="page-header"]').text()).toContain('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+            expect(wrapper.get('[data-testid="home-week"]').text()).toBe('Sat 3 Oct – Fri 9 Oct 2026');
             expect(wrapper.get('#week-title').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
         });
 
@@ -77,19 +77,21 @@ describe('Home page', () => {
             expect(wrapper.find('[data-testid="week-bar"]').text()).toContain('Today');
         });
 
-        it('counts down to the report deadline in UTC', () => {
+        it('says how far off the report deadline is in whole days, in UTC', () => {
             const wrapper = factory();
 
             expect(wrapper.text()).toContain('Report due Sat 10OCT26 23\u200A59Z');
-            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('2d 07h 38m');
+            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('in 2 days');
         });
 
-        it('keeps the countdown ticking', async () => {
+        it('keeps the time left current, in hours on the last day', async () => {
             const wrapper = factory();
 
-            await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+            await vi.advanceTimersByTimeAsync(12 * 60 * 60 * 1000);
+            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('in 1 day');
 
-            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('2d 06h 38m');
+            await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+            expect(wrapper.find('[data-testid="countdown"]').text()).toBe('in 19 hours');
         });
 
         it('says the deadline has passed, never a negative time', () => {
@@ -164,12 +166,20 @@ describe('Home page', () => {
         const section = { id: 5, designation: '2/1/A/1-7', name: '2nd Section', type: 'section', status: 'draft', holding: false, live: true, coverage: null, href: '/reports/5/2026-10-03', kpis: null };
         const platoon = { ...section, id: 3, designation: '1/A/1-7', name: '1st Platoon', type: 'platoon' };
 
-        it('says in one sentence how many section reports are still open, with the countdown', () => {
+        it('says in one sentence how many section reports are still open, and in how many days they are due', () => {
             const steps = [step(1, 'sent'), step(2, 'draft'), step(3, 'not_started')];
             const status = mount(Home, { props: { week: WEEK, steps, units: [platoon] } }).get('[data-testid="home-status"]');
 
-            expect(status.text()).toBe("This week's report is holding: 2 of 3 section reports are still open. They are due Sat 10OCT26 23\u200A59Z, in 2d 07h 38m.");
+            expect(status.text()).toBe("This week's report is holding: 2 of 3 section reports are still open. They are due Sat 10OCT26 23\u200A59Z, in 2 days.");
             expect(status.get('strong').text()).toBe('holding');
+        });
+
+        it('names the unit in scope in words when there is one', () => {
+            const steps = [step(1, 'sent'), step(2, 'draft')];
+            const status = (unitName) => mount(Home, { props: { week: WEEK, steps, units: [platoon], unitName } }).get('[data-testid="home-status"]').text();
+
+            expect(status('Alpha Company')).toMatch(/^Alpha Company's report is holding: 1 of 2 section reports are still open\./);
+            expect(status('Headquarters')).toMatch(/^Headquarters' report is holding/);
         });
 
         it("speaks to a section leader about their own report", () => {

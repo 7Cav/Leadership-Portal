@@ -148,6 +148,10 @@ describe('KPI tiles (Story 5.9)', function () {
         dashboard($this->commander)(fn ($page) => $page->where('ownSection', false));
     });
 
+    it('names the unit in scope in words for the sentence on where the week stands (Story 10.15)', function () {
+        dashboard($this->commander)(fn ($page) => $page->where('unitName', 'Alpha Company'));
+    });
+
     it('gives a viewer with no scope no tiles rather than zeros', function () {
         dashboard(User::factory()->serving()->create())(fn ($page) => $page->where('kpis', null));
     });
@@ -267,8 +271,12 @@ describe('Needs attention (Story 5.10)', function () {
             ->where('attention.totals', ['holding' => 2, 'atRisk' => 0, 'loaReview' => 0, 'makeupOwed' => 0, 'clockChange' => 0])
             ->where('attention.items.0.kind', 'holding')
             ->where('attention.items.0.unit.designation', '2/1/A/1-7')
+            // Named in words with the unit above it, since two sections share a name across platoons (Story 10.15).
+            ->where('attention.items.0.unit.name', '2nd Section')
+            ->where('attention.items.0.unit.parent', '1st Platoon')
             ->where('attention.items.0.status', 'draft')
             ->where('attention.items.0.holds.designation', '1/A/1-7')
+            ->where('attention.items.0.holds.parent', 'Alpha Company')
             ->where('attention.items.0.href', route('reports.show', ['unit' => $this->s21->id, 'week' => '2026-10-03']))
             ->where('attention.items.1.unit.designation', '1/1/A/1-7')
             ->where('attention.items.1.status', 'not_started')

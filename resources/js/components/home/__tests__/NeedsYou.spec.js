@@ -9,12 +9,12 @@ vi.mock('@inertiajs/vue3', () => ({
     usePage: () => mockPage,
 }));
 
-const section = { id: 5, designation: '1/1/A/1-7', name: '1st Section' };
+const section = { id: 5, designation: '1/1/A/1-7', name: '1st Section', parent: '1st Platoon' };
 const trooper = (id, name, username = 'x') => ({ id, displayName: name, rankShort: 'PFC', username });
 
 const clock = { kind: 'clock_change', id: 'clock-change-5', unit: section, at: '2026-10-25T01:00:00Z', phase: 'before', href: '/rollcall/5?week=2026-10-24' };
 const holding = (id, status, unit = '2/1/A/1-7') => ({
-    kind: 'holding', id: `holding-${id}`, unit: { id, designation: unit, name: unit }, status, holds: { id: 99, designation: '1/A/1-7', name: '1st Platoon' }, href: `/reports/${id}/2026-10-03`,
+    kind: 'holding', id: `holding-${id}`, unit: { id, designation: unit, name: '2nd Section', parent: '1st Platoon' }, status, holds: { id: 99, designation: '1/A/1-7', name: '1st Platoon' }, href: `/reports/${id}/2026-10-03`,
 });
 const risk = (id, name, extra = {}) => ({ kind: 'at_risk', id: `at-risk-${id}`, trooper: trooper(id, name), section, missed: 3, windowWeeks: 4, href: `/roster/5?trooper=${id}`, ...extra });
 const review = (id, name) => ({
@@ -50,20 +50,24 @@ describe('NeedsYou', () => {
         expect(rows.map((row) => row.find('a').attributes('data-item'))).toEqual(['clock_change', 'holding', 'at_risk', 'loa_review']);
         expect(rows.map((row) => row.find('a').attributes('href'))).toEqual(['/rollcall/5?week=2026-10-24', '/reports/1/2026-10-03', '/roster/5?trooper=7', '/rollcall/5?week=2026-10-03&focus=8']);
         expect(rows[0].text()).toContain('1');
-        expect(rows[0].text()).toContain('1/1/A/1-7: confirm the practice slot');
-        expect(rows[1].text()).toContain('2/1/A/1-7 report is a draft');
-        expect(rows[1].text()).toContain('Holding up 1/A/1-7');
+        expect(rows[0].text()).toContain('1st Section, 1st Platoon: confirm the practice slot');
+        expect(rows[0].text()).toContain('Open roll call');
+        expect(rows[1].text()).toContain('2nd Section report is a draft');
+        expect(rows[1].text()).toContain('Holding up 1st Platoon');
+        expect(rows[1].text()).toContain('Open report');
         expect(rows[2].text()).toContain('Brandt.L is at risk');
-        expect(rows[2].text()).toContain('Missed 3 of the last 4 weeks in 1/1/A/1-7');
+        expect(rows[2].text()).toContain('Missed 3 of the last 4 practices');
+        expect(rows[2].text()).toContain('Open trooper');
         expect(rows[3].text()).toContain('Rossi.F: LOA post needs review');
+        expect(rows[3].text()).toContain('in 1st Section, 1st Platoon');
     });
 
-    it('keeps the make-up PM on an at-risk row and the forum thread on an LOA review row, beside the row link', () => {
-        const rows = mountList(FIVE).findAll('ol > li');
+    it('says a not-started report in words, and keeps the side links off the numbered rows', () => {
+        const rows = mountList([holding(2, 'not_started'), ...FIVE]).findAll('ol > li');
 
-        expect(rows[2].get('[data-testid="makeup-pm"]').attributes('href')).toContain('https://7cav.us/conversations/add');
-        expect(rows[2].get('[data-testid="makeup-pm"]').element.closest('a[data-item]')).toBeNull();
-        expect(rows[3].get('[data-testid="loa-thread"]').attributes('href')).toBe('https://7cav.us/threads/loa.9/');
+        expect(rows[0].text()).toContain('2nd Section report not started');
+        expect(rows.every((row) => row.findAll('a').length === 1)).toBe(true);
+        expect(rows.some((row) => row.find('[data-testid="makeup-pm"]').exists() || row.find('[data-testid="loa-thread"]').exists())).toBe(false);
     });
 
     it('counts the rest as "N more", from the totals, and opens the full list grouped by kind', async () => {

@@ -22,7 +22,7 @@ import MissingPracticeSlots from '@/components/MissingPracticeSlots.vue';
 import WeekEvents from '@/components/rollcall/WeekEvents.vue';
 
 // The weekly-cycle home (Story 1.15) and the leader's dashboard (Stories 5.9 to 5.11), read as a briefing since Story
-// 10.15 (the picked Epic 5 variant B): one sentence on where the week stands with the countdown, a numbered "Needs you"
+// 10.15 (the picked Epic 5 variant B): one sentence on where the week stands and how many days are left, a numbered "Needs you"
 // list, the last 30 days in one band, the units below, and the week's steps (week bar, step lanes and matrix) folded
 // under them, open for a section leader, whose week it is. The page's warnings share one NoticeStack. The calendar comes
 // from HomeController via WeekOf (AD-11); the rest is the viewer's scope as the server read it. Where the scope or the
@@ -31,6 +31,8 @@ const props = defineProps({
     // The guidon of the one unit in scope (or the nearest one above it) and that unit's designation; null for none.
     guidon: { type: Object, default: null },
     guidonUnit: { type: String, default: null },
+    // The unit in scope in words ("Alpha Company"), for the sentence on where the week stands; null for several units.
+    unitName: { type: String, default: null },
     // `{ start, reportDue }`, ISO-8601 UTC. `start` is the Saturday 0000Z that opens the week.
     week: { type: Object, required: true },
     // The six KPIs for the viewer's scope with their sent-snapshot history (Story 5.9); null when
@@ -69,7 +71,7 @@ const profileUnavailable = computed(() => {
 const DAY = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// Ticks the countdown and the "today" marker. Thirty seconds is plenty for a minutes display.
+// Ticks the days left and the "today" marker. Thirty seconds is plenty for a minutes display.
 const now = ref(Date.now());
 let timer = null;
 let reloading = false;
@@ -111,17 +113,25 @@ const dueLabel = computed(() => {
     return `${WEEKDAYS[due.getUTCDay()]} ${forumDate(due)} ${zuluTime(due)}`;
 });
 
-const countdown = computed(() => {
-    let seconds = Math.floor((new Date(props.week.reportDue).getTime() - now.value) / 1000);
-    if (seconds <= 0) return 'Deadline passed';
+// How far off the deadline is, in words as the briefing says it: "in 4 days", "in 5 hours", "in under an hour".
+const dueIn = computed(() => {
+    const left = new Date(props.week.reportDue).getTime() - now.value;
+    const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+    const days = Math.floor(left / DAY);
+    const hours = Math.floor(left / (60 * 60 * 1000));
 
-    const d = Math.floor(seconds / 86400);
-    seconds -= d * 86400;
-    const h = Math.floor(seconds / 3600);
-    seconds -= h * 3600;
-    const m = Math.floor(seconds / 60);
+    return days >= 1 ? `in ${plural(days, 'day')}` : hours >= 1 ? `in ${plural(hours, 'hour')}` : 'in under an hour';
+});
 
-    return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
+// The week's dates under the title, as the briefing gives them: "Sat 5 Dec – Fri 11 Dec 2026".
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayOf = (at) => `${WEEKDAYS[at.getUTCDay()]} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}`;
+const weekRange = computed(() => {
+    const start = new Date(weekStart.value);
+    const end = new Date(weekStart.value + 6 * DAY);
+    const startYear = start.getUTCFullYear() === end.getUTCFullYear() ? '' : ` ${start.getUTCFullYear()}`;
+
+    return `${dayOf(start)}${startYear} – ${dayOf(end)} ${end.getUTCFullYear()}`;
 });
 
 const passed = computed(() => now.value >= new Date(props.week.reportDue).getTime());
@@ -132,7 +142,7 @@ const ownSection = computed(() => props.ownSection ?? (props.units.length === 1 
 // The week step by step: folded for anyone above a section, open for a section leader, whose week it is.
 const weekOpen = ref(ownSection.value);
 
-// Where the week stands, from the week's steps: how many section reports are still open. The countdown follows it.
+// Where the week stands, from the week's steps: how many section reports are still open. When it is due follows it.
 const standing = computed(() => {
     const total = props.steps.length;
     const open = props.steps.filter((step) => step.report !== 'sent');
@@ -146,7 +156,10 @@ const standing = computed(() => {
     }
     if (ownSection.value) return { lead: 'Your report is ', word: open[0].report === 'draft' ? 'a draft' : 'not started', tail: '.', subject };
 
-    return { lead: "This week's report is ", word: 'holding', tail: `: ${open.length} of ${total} section reports are still open.`, subject };
+    // Named in words when the scope is one unit: "Alpha Company's report is holding".
+    const whose = props.unitName ? `${props.unitName}${props.unitName.endsWith('s') ? "'" : "'s"}` : "This week's";
+
+    return { lead: `${whose} report is `, word: 'holding', tail: `: ${open.length} of ${total} section reports are still open.`, subject };
 });
 
 const staffReportText = computed(() =>
@@ -169,7 +182,7 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                 <!-- The guidon of the unit in scope; the unit's name is not beside it, so it is named. -->
                 <Guidon :design="guidon" :height="28" :alt="`Guidon of ${guidonUnit}`" class="ml-3 inline-block align-[-6px]" />
             </template>
-            <template #meta><WeekHeading :week="week.start" /></template>
+            <template #meta><span data-testid="home-week">{{ weekRange }}</span></template>
 
             <template v-if="hasNotice" #notice>
                 <NoticeStack>
@@ -202,7 +215,7 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
             <p class="text-[18px] leading-7" data-testid="home-status">
                 {{ standing.lead }}<strong v-if="standing.word" class="font-semibold">{{ standing.word }}</strong>{{ standing.tail }}
                 <template v-if="passed">{{ standing.subject }} due {{ dueLabel }}: <span data-testid="countdown">Deadline passed</span>.</template>
-                <template v-else>{{ standing.subject }} due {{ dueLabel }}, in <span class="tabular-nums" data-testid="countdown">{{ countdown }}</span>.</template>
+                <template v-else>{{ standing.subject }} due {{ dueLabel }}, <span data-testid="countdown">{{ dueIn }}</span>.</template>
             </p>
 
             <NeedsYou v-if="attention" class="mt-8" :attention="attention" />

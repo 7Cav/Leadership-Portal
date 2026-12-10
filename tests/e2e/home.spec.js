@@ -8,17 +8,19 @@ test('a company commander reads the briefing and drills into a report', async ({
     await page.goto('/__e2e/login/Hale.S?to=/home');
 
     await expect(page.getByRole('heading', { name: 'This week', level: 1 })).toBeVisible();
-    await expect(page.getByText(/^Week Ending \d{2}[A-Z]{3}\d{2} \(\d{2}[A-Z]{3}\d{2} to /).first()).toBeVisible();
+    await expect(page.getByTestId('home-week')).toHaveText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2}( \d{4})? – Fri \d{1,2} [A-Z][a-z]{2} \d{4}$/);
 
-    // One sentence on where the week stands: three of the eight section reports still open, and the countdown.
-    await expect(page.getByTestId('home-status')).toContainText("This week's report is holding: 3 of 8 section reports are still open.");
-    await expect(page.getByTestId('countdown')).toHaveText(/^\d+d \d{2}h \d{2}m$|^Deadline passed$/);
+    // One sentence on where the week stands, naming the company: three of the eight section reports still open, and how
+    // far off the deadline is.
+    await expect(page.getByTestId('home-status')).toContainText("Alpha Company's report is holding: 3 of 8 section reports are still open.");
+    await expect(page.getByTestId('countdown')).toHaveText(/^in (\d+ days?|\d+ hours?|under an hour)$|^Deadline passed$/);
 
     // The figures band: the six canonical KPIs, with history from last week's sent snapshots.
     const tiles = page.getByTestId('kpi-tiles');
     await expect(tiles.locator('[data-kpi]')).toHaveCount(6);
     await expect(tiles.locator('[data-kpi="strength"] [data-slot="figure-value"]')).toHaveText('47');
-    // The two numbers are labelled apart: the rollcall figure the rates are over, and the headcount with staff (#424).
+    // The two numbers are labelled apart: the rollcall figure the rates are over, and the headcount with staff (#424),
+    // which is read in the strength tooltip and by a screen reader, out of the band.
     await expect(tiles.locator('[data-kpi="strength"] dt')).toHaveText('Strength');
     await expect(tiles.getByTestId('headcount')).toHaveText(/Headcount \d+, with staff/);
     // The roster's source and freshness is read with the figure, and in its tooltip. The seed has no sync run, so the
@@ -30,7 +32,8 @@ test('a company commander reads the briefing and drills into a report', async ({
     // Needs you: the three sections still holding up the chain, numbered.
     const needs = page.getByTestId('needs-you');
     await expect(needs.locator('[data-item="holding"]')).toHaveCount(3);
-    await expect(needs.locator('[data-item="holding"]').first()).toContainText('2/1/A/1-7');
+    await expect(needs.locator('[data-item="holding"]').first()).toContainText('2nd Section report is a draft');
+    await expect(needs.locator('[data-item="holding"]').first()).toContainText('Holding up 1st Platoon');
 
     // The units: both platoons, each holding on its sections.
     const units = page.getByTestId('subordinate-units');

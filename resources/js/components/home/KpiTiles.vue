@@ -77,22 +77,22 @@ const noteId = useId();
                     <TooltipProvider :delay-duration="200">
                         <Tooltip>
                             <TooltipTrigger as-child>
-                                <button type="button" class="cursor-help underline decoration-dotted underline-offset-2" :aria-describedby="`${noteId}-${tile.note}`" :data-testid="`kpi-note-${tile.kpi.key}`">
+                                <button type="button" class="cursor-help rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" :aria-describedby="`${noteId}-${tile.note}`" :data-testid="`kpi-note-${tile.kpi.key}`">
                                     {{ tile.kpi.label }}
                                 </button>
                             </TooltipTrigger>
                             <TooltipContent class="max-w-xs space-y-1 text-xs" :data-testid="`kpi-hint-${tile.kpi.key}`">
                                 <p>{{ ABOUT[tile.kpi.key] }}</p>
+                                <p v-if="tile.kpi.key === 'strength' && kpis.current.headcount != null">Headcount {{ kpis.current.headcount }}, with staff.</p>
                                 <p v-if="tile.note === 'roster'">{{ rosterText[0] }}<template v-if="rosterAt">{{ rosterAt }}Z{{ rosterText[1] }}</template></p>
                                 <p v-else-if="kpis.loaSync">{{ loaSyncText(kpis.loaSync) }}</p>
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
                 </template>
-                <!-- The headcount with HQ staff and groups, labelled apart from the rollcall figure above (#424). -->
-                <dd v-if="tile.kpi.key === 'strength' && kpis.current.headcount != null" class="mt-0.5 text-[11px] text-muted-foreground" data-testid="headcount">
-                    Headcount <b class="font-semibold text-foreground tabular-nums">{{ kpis.current.headcount }}</b>, with staff
-                </dd>
+                <!-- The headcount with HQ staff and groups, labelled apart from the rollcall figure (#424): read in the tooltip, and
+                     by a screen reader here, out of the briefing's quiet band (Story 10.15). -->
+                <dd v-if="tile.kpi.key === 'strength' && kpis.current.headcount != null" class="sr-only" data-testid="headcount">Headcount {{ kpis.current.headcount }}, with staff</dd>
                 <template #trend>
                     <span class="mt-1 block h-6">
                         <Sparkline v-if="tile.trend" :series="tile.series" :label="tile.kpi.label" :format="tile.format" :width="96" :height="22" color="var(--muted-foreground)" />

@@ -31,17 +31,18 @@ describe('KpiTiles', () => {
     it('renders the six KPIs in report order with their current values', () => {
         const tiles = mountTiles().findAll('[data-kpi]');
 
-        expect(tiles.map((tile) => tile.find('dt').text())).toEqual(['Strength', 'RC % 30d', 'SP % 30d', 'At risk', 'On LOA', 'Make-ups']);
+        expect(tiles.map((tile) => tile.find('dt').text())).toEqual(['Strength', 'RC % · 30d', 'SP % · 30d', 'At risk', 'On LOA', 'Make-ups']);
         expect(tiles.map((tile) => tile.find('dd span').text())).toEqual(['24', '92%', '90%', '3', '2', '4']);
     });
 
-    it('labels the headcount with staff apart from the rollcall figure, on the strength tile only', () => {
+    it('labels the headcount with staff apart from the rollcall figure, on the strength tile only and out of view', () => {
         const wrapper = mountTiles({ current: { ...kpis(24, [88, 96], [36, 40]), headcount: 31 } });
 
         expect(wrapper.find('[data-kpi="strength"] dt').text()).toBe('Strength');
         expect(wrapper.find('[data-kpi="strength"] dd span').text()).toBe('24');
         expect(wrapper.find('[data-testid="headcount"]').text()).toBe('Headcount 31, with staff');
         expect(wrapper.findAll('[data-testid="headcount"]')).toHaveLength(1);
+        expect(wrapper.get('[data-testid="headcount"]').classes()).toContain('sr-only');
     });
 
     it('draws no headcount when the server sent none', () => {
@@ -67,7 +68,7 @@ describe('KpiTiles', () => {
 
         expect(wrapper.findAll('[data-testid="sparkline"]')).toHaveLength(6);
         expect(wrapper.find('[data-kpi="rc"] [data-testid="sparkline"]').attributes('aria-label')).toBe(
-            'RC % 30d over the last 4 weeks: 75%, 76%, 83%, 84%, 92%',
+            'RC % · 30d over the last 4 weeks: 75%, 76%, 83%, 84%, 92%',
         );
     });
 
@@ -82,7 +83,7 @@ describe('KpiTiles', () => {
         const wrapper = mountTiles({ history: full });
 
         // Strength 22 to 24 is up and good; at-risk 1 to 3 is up and bad.
-        expect(wrapper.find('[data-kpi="strength"] [data-testid="delta"]').text()).toContain('+2');
+        expect(wrapper.find('[data-kpi="strength"] [data-testid="delta"]').text()).toContain('▲2');
         expect(wrapper.find('[data-kpi="strength"] [data-testid="delta"]').classes().join(' ')).toContain('text-success');
         expect(wrapper.find('[data-kpi="atRisk"] [data-testid="delta"]').classes().join(' ')).toContain('text-destructive');
     });

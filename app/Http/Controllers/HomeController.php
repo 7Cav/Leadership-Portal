@@ -122,6 +122,9 @@ class HomeController extends Controller
             // several units, or a unit with no guidon above it.
             'guidon' => $roots->count() === 1 ? $this->guidons->designsFor($roots, inherit: true)[$roots->first()->id] : null,
             'guidonUnit' => $roots->count() === 1 ? ($roots->first()->callsign ?? $roots->first()->name) : null,
+            // The unit in scope in words, for the sentence on where the week stands ("Alpha Company's report is holding",
+            // Story 10.15). None for a scope of several units.
+            'unitName' => $roots->count() === 1 ? $roots->first()->name : null,
             // A section leader's Home: the viewer's whole scope is one section. A platoon leader of a one-section platoon
             // also gets one unit row, so the page cannot tell from the rows alone (Story 10.15 review findings).
             'ownSection' => $roots->count() === 1 && $roots->first()->type === UnitType::Section,
@@ -131,7 +134,7 @@ class HomeController extends Controller
                 'reportDue' => WeekOf::reportDue($weekStart)->toIso8601String(),
             ],
             'kpis' => $roots->isEmpty() ? null : $this->kpiProps($attendance, $roots, $scope, $weekStart),
-            'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart),
+            'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart, $tree),
             'steps' => $this->stepProps($scope, $weekStart, $reports, $sent),
             'staffReport' => $this->staffReportProps($request),
             // Troopers in scope with no identity linked for the game their unit plays, by game (read-only). Leaders only
@@ -351,10 +354,16 @@ class HomeController extends Controller
      * @param  Collection<int, Collection<int, TrooperAttendance>>  $attendance  each root's per-trooper rows
      * @param  Collection<int, ChainNode>  $chains
      * @param  Collection<int, int>  $scope
+     * @param  Collection<int, Unit>  $tree
      * @return array{items: list<array<string, mixed>>, totals: array{holding: int, atRisk: int, loaReview: int, makeupOwed: int, clockChange: int}}
      */
-    private function attentionProps(Collection $attendance, Collection $chains, Collection $scope, CarbonImmutable $weekStart): array
+    private function attentionProps(Collection $attendance, Collection $chains, Collection $scope, CarbonImmutable $weekStart, Collection $tree): array
     {
+        // Each unit with the name of the unit above it, so a line names it in words ("2nd Section, 1st Platoon", Story
+        // 10.15): two sections share a name across platoons. Read off the tree, never a lazy load.
+        $byId = $tree->keyBy('id');
+        $named = fn (Unit $unit) => [...self::unitProps($unit), 'parent' => $byId->get($unit->parent_id)?->name];
+
         $holding = $chains
             ->flatMap(fn (ChainNode $chain) => $this->holdingBlockers($chain))
             ->sortBy(fn (array $blocker) => [$blocker['child']->status === ChildReportStatus::Draft ? 0 : 1, $blocker['child']->unit->id])
@@ -405,7 +414,7 @@ class HomeController extends Controller
                 ...$clockChanges->take(self::WORKLIST_LIMIT)->map(fn (array $row) => [
                     'kind' => 'clock_change',
                     'id' => "clock-change-{$row['section']->id}",
-                    'unit' => self::unitProps($row['section']),
+                    'unit' => $named($row['section']),
                     'at' => $row['notice']['at'],
                     'phase' => $row['notice']['phase'],
                     'href' => route('rollcall.show', ['unit' => $row['section']->id, 'week' => $row['week']->toDateString()]),
@@ -413,12 +422,12 @@ class HomeController extends Controller
                 ...$holding->take(self::WORKLIST_LIMIT)->map(fn (array $blocker) => [
                     'kind' => 'holding',
                     'id' => "holding-{$blocker['child']->unit->id}",
-                    'unit' => self::unitProps($blocker['child']->unit),
+                    'unit' => $named($blocker['child']->unit),
                     'status' => $blocker['child']->status->value,
-                    'holds' => self::unitProps($blocker['holds']),
+                    'holds' => $named($blocker['holds']),
                     'href' => route('reports.show', ['unit' => $blocker['child']->unit->id, 'week' => $date]),
                 ])->all(),
-                ...$atRisk->take(self::WORKLIST_LIMIT)->map(function (array $row) use ($troopers, $sections) {
+                ...$atRisk->take(self::WORKLIST_LIMIT)->map(function (array $row) use ($troopers, $sections, $named) {
                     $trooper = $troopers->get($row['trooperId']);
                     $section = $sections->get($trooper->primary_section_id);
 
@@ -431,7 +440,7 @@ class HomeController extends Controller
                             'rankShort' => $trooper->rank_short,
                             'username' => $trooper->username,
                         ],
-                        'section' => $section ? self::unitProps($section) : null,
+                        'section' => $section ? $named($section) : null,
                         'missed' => $row['missed'],
                         // The weeks behind `missed`, oldest first, for the makeup PM's title.
                         'missedWeeks' => $row['missedWeeks'],
@@ -439,7 +448,7 @@ class HomeController extends Controller
                         'href' => route('roster.index', array_filter(['unit' => $trooper->primary_section_id, 'trooper' => $trooper->id])),
                     ];
                 })->all(),
-                ...$review->take(self::WORKLIST_LIMIT)->map(function (array $found, int $trooperId) use ($troopers, $sections) {
+                ...$review->take(self::WORKLIST_LIMIT)->map(function (array $found, int $trooperId) use ($troopers, $sections, $named) {
                     $trooper = $troopers->get($trooperId);
                     // The section whose rollcall lists them in the week they were found on, which is in the scope.
                     $section = $sections->get($found['section']);
@@ -454,7 +463,7 @@ class HomeController extends Controller
                             'rankShort' => $trooper->rank_short,
                             'username' => $trooper->username,
                         ],
-                        'section' => $section ? self::unitProps($section) : null,
+                        'section' => $section ? $named($section) : null,
                         'typeLabel' => $cover->type?->label(),
                         'reviewReason' => $cover->reviewReason,
                         'sourceThread' => $cover->sourceThread,
@@ -463,7 +472,7 @@ class HomeController extends Controller
                             : route('roster.index', ['trooper' => $trooper->id]),
                     ];
                 })->values()->all(),
-                ...$owed->take(self::WORKLIST_LIMIT)->map(function (array $row) use ($troopers, $sections) {
+                ...$owed->take(self::WORKLIST_LIMIT)->map(function (array $row) use ($troopers, $sections, $named) {
                     $trooper = $troopers->get($row['trooperId']);
                     $section = $row['sectionId'] === null ? null : $sections->get($row['sectionId']);
 
@@ -476,7 +485,7 @@ class HomeController extends Controller
                             'rankShort' => $trooper->rank_short,
                             'username' => $trooper->username,
                         ],
-                        'section' => $section ? self::unitProps($section) : null,
+                        'section' => $section ? $named($section) : null,
                         // The weeks still owed, oldest first; the row opens the roll call of the latest one.
                         'weeks' => $row['weeks'],
                         'href' => $section
