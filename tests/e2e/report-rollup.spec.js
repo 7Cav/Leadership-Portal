@@ -38,7 +38,11 @@ test('a commander walks the chain, opens a report and copies a reminder', async 
     await expect(panel).toContainText('Frozen snapshot');
     await expect(panel).toContainText('Full house for the AT drill.');
 
+    // The flyout is modal: close it before picking another row of the outline.
+    await page.keyboard.press('Escape');
+    await expect(flyout).toBeHidden();
     await row('2/1/A/1-7').click();
+    await expect(flyout.getByRole('heading', { name: '2/1/A/1-7' })).toBeVisible();
     await expect(panel.getByTestId('live-label')).toContainText('Live draft, not sent');
     await expect(panel.getByTestId('open-report')).toHaveAttribute('href', /^\/reports\/\d+\/\d{4}-\d{2}-\d{2}$/);
 
