@@ -12,7 +12,7 @@ updated: 2026-12-10
 
 ## Find someone's access
 
-The page lists everyone with access beyond their own billet down the left: the staff with a grant, the Admins by billet (marked with a shield) and the Regimental HQ staff. Search by name or unit above the list. A dot marks someone who needs a look: a grant that ends or lapses within 7 days or already has, a holder who no longer serves, or a grant on an inactive unit. They are listed first.
+The page lists everyone with access beyond their own billet down the left: the staff with a grant, the Admins by billet (marked with a shield) and the Regimental HQ staff. Search by name or unit above the list. A dot marks someone who needs a look: a grant that ends or lapses within 7 days or already has, a holder who no longer serves, a grant on an inactive unit, or an Admin billet they hold waiting for a decision. The Admins and Regimental HQ staff come first, then the grant holders, those needing a look first.
 
 Choose a person to see their access on the right: what their billet gives them (Admin by billet, or the whole regiment from Regimental HQ), then each grant as a card with its unit, when it was granted and how it ends.
 
@@ -32,7 +32,7 @@ A grant with an end date counts until 23 59Z on that day. From then on it gives 
 - **Ends on a date**: the grant is revoked for good, and the audit log records it. Give a new grant if they need it again.
 - **Lapses until renewed**: the grant stops working and shows **Lapsed since** the date until someone renews it. Choose **Renew** on its card: it opens there, with a reason. Leave the date empty and it moves on by the same number of days, counted from today if it had already lapsed, or pick the date it lapses next.
 
-To change or remove an end date, choose **Change end** on the grant's card, pick the new one or **No end**, and give a reason. Grants that end or lapse within 7 days are listed first, marked in amber, and their holder is listed first.
+To change or remove an end date, choose **Change end** on the grant's card, pick the new one or **No end**, and give a reason. Grants that end or lapse within 7 days are listed first, marked in amber, and their holder comes first among the grant holders.
 
 > [!good-to-know] A grant only counts while its holder is a serving trooper. When they leave the Cav, it stops counting at once and is shown as lapsed.
 

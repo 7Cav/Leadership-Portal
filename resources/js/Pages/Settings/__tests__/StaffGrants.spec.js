@@ -72,6 +72,24 @@ describe('Settings/StaffGrants', () => {
         expect(wrapper.find('[data-testid="lapsed-100"]').exists()).toBe(false);
     });
 
+    it('lists the Admins first, then the grant holders, and dots a holder of an Admin billet waiting for a decision', async () => {
+        const wrapper = mount(StaffGrants, {
+            props: {
+                grants: [{ ...GRANTS[0], cav_id: 77 }],
+                units: UNITS,
+                users: USERS,
+                isAdmin: true,
+                adminViaBillet: [{ id: 31, title: 'Regimental Chief of Staff', group: 'Regimental HQ', adminGroup: true, holders: ['COL Mercer.T'], holderCavIds: [5150], own: false }],
+                adminBillets: [{ id: 41, title: 'S6 1IC', group: 'S6', status: 'pending', adminGroup: true, holders: ['SGT jsmith'], holderCavIds: [77], own: false }],
+            },
+        });
+
+        const ids = wrapper.findAll('[data-testid^="person-u:"], [data-testid^="person-n:"]').map((item) => item.attributes('data-testid'));
+        expect(ids).toEqual(['person-n:COL Mercer.T', 'person-u:10']);
+        expect(wrapper.find('[data-testid="person-flag-u:10"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="person-flag-n:COL Mercer.T"]').exists()).toBe(false);
+    });
+
     it('searches the people by name or unit', async () => {
         const other = { ...GRANTS[0], id: 103, user_id: 11, username: 'kdoe', unit_id: 1, unit_label: '7th Cavalry Regiment' };
         const wrapper = mount(StaffGrants, { props: { grants: [...GRANTS, other], units: UNITS, users: USERS, isAdmin: false } });
@@ -344,7 +362,7 @@ describe('Settings/StaffGrants', () => {
             const section = wrapper.find('[data-testid="admin-via-billet"]');
 
             expect(section.find('h2').text()).toBe('Admins by billet');
-            expect(section.text()).toContain('Whoever holds one of these billets is an Admin while they hold it and serve, because of the billet, not a grant');
+            expect(section.text()).toContain('Whoever holds one of these billets is an Admin while they hold it and serve');
 
             const chief = wrapper.find('[data-testid="admin-via-billet-31"]');
             expect(chief.text()).toContain('Regimental Chief of Staff');
@@ -372,7 +390,7 @@ describe('Settings/StaffGrants', () => {
                 adminViaBillet: [{ ...APPROVED[0], approvedAs: { title: 'Chief of Staff', group: 'Regimental HQ' } }],
             });
 
-            expect(wrapper.find('[data-testid="admin-via-billet-approved-as-31"]').text()).toBe('approved as Chief of Staff in Regimental HQ');
+            expect(wrapper.find('[data-testid="admin-via-billet-approved-as-31"]').text()).toBe('approved as Chief of Staff');
             expect(wrapper.find('[data-testid="admin-via-billet-renamed-31"]').text()).toBe('Renamed');
         });
 
@@ -529,7 +547,7 @@ describe('Settings/StaffGrants', () => {
         it('shows "Approved as" with the Renamed tag only when the approved names differ from the names now', async () => {
             const wrapper = await mountAdmin();
 
-            expect(wrapper.find('[data-testid="admin-billet-approved-as-22"]').text()).toBe('approved as Adjutant General in Regimental HQ');
+            expect(wrapper.find('[data-testid="admin-billet-approved-as-22"]').text()).toBe('approved as Adjutant General');
             expect(wrapper.find('[data-testid="admin-billet-renamed-22"]').text()).toBe('Renamed');
             for (const id of [21, 23, 25]) {
                 expect(wrapper.find(`[data-testid="admin-billet-approved-as-${id}"]`).exists()).toBe(false);
@@ -542,7 +560,7 @@ describe('Settings/StaffGrants', () => {
 
             expect(wrapper.find('[data-testid="admin-billet-24"]').text()).toContain('S6 1IC');
             expect(wrapper.find('[data-testid="admin-billet-group-24"]').text()).toBe('Support Attachment');
-            expect(wrapper.find('[data-testid="admin-billet-approved-as-24"]').text()).toBe('approved as S6 1IC in Support Attachment');
+            expect(wrapper.find('[data-testid="admin-billet-approved-as-24"]').text()).toBe('approved as S6 1IC');
             expect(wrapper.find('[data-testid="admin-billet-not-admin-24"]').text()).toContain('Not an Admin billet');
             expect(wrapper.find('[data-testid="admin-billet-approve-24"]').exists()).toBe(false);
             expect(wrapper.find('[data-testid="admin-billet-reject-24"]').exists()).toBe(true);

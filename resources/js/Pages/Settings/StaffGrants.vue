@@ -8,7 +8,6 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Textarea } from '@/components/ui/textarea';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
@@ -83,11 +82,25 @@ const people = computed(() => {
         person.grants.push(grant);
     }
 
-    // Test ids keep the user id for a grant holder and the name for anyone else.
-    const all = [...byKey.values()].map((person) => ({ ...person, tid: person.userId ? `u:${person.userId}` : `n:${person.name}`, flag: person.grants.some(needsLook) }));
+    // Someone holding an Admin billet that waits for a decision needs a look too.
+    const waiting = new Set(
+        props.adminBillets
+            .filter((billet) => billet.status === 'pending')
+            .flatMap((billet) => billet.holders.map((holder, index) => personKey(billet.holderCavIds?.[index], holder))),
+    );
 
-    // Grants due within a week (and anyone else needing a look) first, then the Admins and Regimental HQ, then the rest.
-    return [...all.filter((person) => person.flag), ...all.filter((person) => !person.flag && !person.grants.length), ...all.filter((person) => !person.flag && person.grants.length)];
+    // Test ids keep the user id for a grant holder and the name for anyone else.
+    const all = [...byKey.values()].map((person) => ({
+        ...person,
+        tid: person.userId ? `u:${person.userId}` : `n:${person.name}`,
+        flag: person.grants.some(needsLook) || waiting.has(person.key),
+    }));
+
+    // As on the picked mockup: the Admins and Regimental HQ first, then the grant holders, those needing a look (grants due
+    // within a week) first.
+    const holders = all.filter((person) => person.grants.length);
+
+    return [...all.filter((person) => !person.grants.length), ...holders.filter((person) => person.flag), ...holders.filter((person) => !person.flag)];
 });
 
 const search = ref('');
@@ -193,6 +206,13 @@ const STATUS_LABELS = { pending: 'Waiting for an Admin', rejected: 'Rejected' };
 
 function names(title, group) {
     return [title, group].filter(Boolean).join(' in ') || 'Not known yet';
+}
+
+// The names it was approved under: the group only when it moved.
+function approvedName(billet) {
+    const { title, group } = billet.approvedAs;
+
+    return group && group !== billet.group ? names(title, group) : title || 'Not known yet';
 }
 
 function approvedOn(billet) {
@@ -322,24 +342,20 @@ const entryClass = (active) => [
             <!-- The Admin billets: waiting for a decision, then the approved ones. -->
             <section v-if="view === 'billets'" aria-label="Admin billets" class="min-w-0 space-y-8">
                 <section data-testid="admin-billets" aria-labelledby="waiting-heading">
-                    <h2 id="waiting-heading" class="text-[16px] font-semibold">Waiting for a decision</h2>
-                    <p class="mb-2 text-[13px] text-muted-foreground">
-                        Approve a Regimental HQ, S6 1IC or S6 2IC billet to make whoever holds it an Admin. A renamed or moved billet waits here again. You cannot
-                        decide on a billet you hold.
-                    </p>
+                    <h2 id="waiting-heading" class="mb-2 text-[16px] font-semibold">Waiting for a decision</h2>
                     <Card v-if="adminBillets.length" class="gap-0 overflow-hidden py-0">
-                        <Table class="text-[13px]">
+                        <Table class="text-[14px]">
                             <TableHeader>
                                 <TableRow class="hover:bg-transparent">
                                     <TableHead class="px-4">Billet</TableHead>
                                     <TableHead class="px-4">Held by</TableHead>
                                     <TableHead class="px-4">Status</TableHead>
-                                    <TableHead class="px-4"><span class="sr-only">Actions</span></TableHead>
+                                    <TableHead class="w-[200px] px-4"><span class="sr-only">Actions</span></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                <TableRow v-for="billet in adminBillets" :key="billet.id" :data-testid="`admin-billet-${billet.id}`">
-                                    <TableCell class="px-4">
+                                <TableRow v-for="billet in adminBillets" :key="billet.id" class="h-14" :data-testid="`admin-billet-${billet.id}`">
+                                    <TableCell class="px-4 whitespace-normal">
                                         <p class="flex flex-wrap items-center gap-1.5 font-medium">
                                             {{ billet.title || 'Not known yet' }}
                                             <Badge v-if="billet.approvedAs" variant="warn" :data-testid="`admin-billet-renamed-${billet.id}`">Renamed</Badge>
@@ -351,7 +367,7 @@ const entryClass = (active) => [
                                         <p class="text-[12px] text-muted-foreground">
                                             <span v-if="billet.group" :data-testid="`admin-billet-group-${billet.id}`">{{ billet.group }}</span>
                                             <template v-if="billet.group && billet.approvedAs"> · </template>
-                                            <span v-if="billet.approvedAs" :data-testid="`admin-billet-approved-as-${billet.id}`">approved as {{ names(billet.approvedAs.title, billet.approvedAs.group) }}</span>
+                                            <span v-if="billet.approvedAs" :data-testid="`admin-billet-approved-as-${billet.id}`">approved as {{ approvedName(billet) }}</span>
                                         </p>
                                     </TableCell>
                                     <TableCell class="px-4">{{ billet.holders.length ? billet.holders.join(', ') : 'Vacant' }}</TableCell>
@@ -377,23 +393,20 @@ const entryClass = (active) => [
 
                 <section data-testid="admin-via-billet" aria-labelledby="admins-heading">
                     <h2 id="admins-heading" class="text-[16px] font-semibold">Admins by billet</h2>
-                    <p class="mb-2 text-[13px] text-muted-foreground">
-                        Whoever holds one of these billets is an Admin while they hold it and serve, because of the billet, not a grant. You cannot revoke a billet
-                        you hold.
-                    </p>
+                    <p class="mb-2 text-[14px] text-muted-foreground">Whoever holds one of these billets is an Admin while they hold it and serve.</p>
                     <Card v-if="adminViaBillet.length" class="gap-0 overflow-hidden py-0">
-                        <Table class="text-[13px]">
+                        <Table class="text-[14px]">
                             <TableHeader>
                                 <TableRow class="hover:bg-transparent">
                                     <TableHead class="px-4">Billet</TableHead>
                                     <TableHead class="px-4">Held by</TableHead>
                                     <TableHead class="px-4">Approved</TableHead>
-                                    <TableHead class="px-4"><span class="sr-only">Actions</span></TableHead>
+                                    <TableHead class="w-[120px] px-4"><span class="sr-only">Actions</span></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                <TableRow v-for="billet in adminViaBillet" :key="billet.id" :data-testid="`admin-via-billet-${billet.id}`">
-                                    <TableCell class="px-4">
+                                <TableRow v-for="billet in adminViaBillet" :key="billet.id" class="h-14" :data-testid="`admin-via-billet-${billet.id}`">
+                                    <TableCell class="px-4 whitespace-normal">
                                         <p class="flex flex-wrap items-center gap-1.5 font-medium">
                                             {{ billet.title || 'Not known yet' }}
                                             <Badge v-if="billet.approvedAs" variant="warn" :data-testid="`admin-via-billet-renamed-${billet.id}`">Renamed</Badge>
@@ -405,11 +418,11 @@ const entryClass = (active) => [
                                         <p class="text-[12px] text-muted-foreground">
                                             <span v-if="billet.group" :data-testid="`admin-via-billet-group-${billet.id}`">{{ billet.group }}</span>
                                             <template v-if="billet.group && billet.approvedAs"> · </template>
-                                            <span v-if="billet.approvedAs" :data-testid="`admin-via-billet-approved-as-${billet.id}`">approved as {{ names(billet.approvedAs.title, billet.approvedAs.group) }}</span>
+                                            <span v-if="billet.approvedAs" :data-testid="`admin-via-billet-approved-as-${billet.id}`">approved as {{ approvedName(billet) }}</span>
                                         </p>
                                     </TableCell>
                                     <TableCell class="px-4">{{ billet.holders.length ? billet.holders.join(', ') : 'Vacant' }}<span v-if="billet.own" class="text-muted-foreground"> (you)</span></TableCell>
-                                    <TableCell class="px-4 text-muted-foreground" :data-testid="`admin-via-billet-approved-${billet.id}`">{{ approvedOn(billet) }}</TableCell>
+                                    <TableCell class="px-4 text-[13px] text-muted-foreground" :data-testid="`admin-via-billet-approved-${billet.id}`">{{ approvedOn(billet) }}</TableCell>
                                     <TableCell class="px-4 text-right whitespace-nowrap">
                                         <span v-if="billet.own" class="text-[12px] text-muted-foreground" :data-testid="`admin-via-billet-own-${billet.id}`">Your own</span>
                                         <Button v-else variant="ghost" size="sm" :data-testid="`admin-via-billet-revoke-${billet.id}`" @click="decideBillet(billet, false, true)">Revoke</Button>
@@ -427,10 +440,10 @@ const entryClass = (active) => [
             <!-- Granting. -->
             <Card v-else-if="view === 'new'" class="min-w-0 gap-0 px-6 py-5" aria-labelledby="grant-heading">
                 <h2 id="grant-heading" class="text-[16px] font-semibold">Grant scope</h2>
-                <p class="mb-4 text-[13px] text-muted-foreground">For a staff department officer or a dual-hatted leader whose billet does not reach the unit. It covers the unit and everything under it, read-only.</p>
-                <form data-testid="grant-form" class="grid max-w-[640px] gap-4 sm:grid-cols-2" @submit.prevent="submitGrant">
+                <p class="mb-4 text-[13px] text-muted-foreground">For a staff department officer or a dual-hatted leader whose billet does not reach the unit.</p>
+                <form data-testid="grant-form" class="grid max-w-[600px] gap-4 sm:grid-cols-2" @submit.prevent="submitGrant">
                     <div class="grid content-start gap-1.5">
-                        <Label for="grant-user">Staff member</Label>
+                        <Label for="grant-user" class="text-[13px] font-semibold">Staff member</Label>
                         <SearchSelect
                             id="grant-user"
                             v-model="form.user_id"
@@ -445,7 +458,7 @@ const entryClass = (active) => [
                     </div>
 
                     <div class="grid content-start gap-1.5">
-                        <Label for="grant-unit">Scope over</Label>
+                        <Label for="grant-unit" class="text-[13px] font-semibold">Scope over</Label>
                         <SearchSelect
                             id="grant-unit"
                             v-model="form.unit_id"
@@ -465,13 +478,13 @@ const entryClass = (active) => [
                     </div>
 
                     <div class="grid content-start gap-1.5">
-                        <Label for="grant-reason">Reason</Label>
-                        <Textarea id="grant-reason" v-model="form.reason" data-testid="grant-reason" rows="2" placeholder="For the audit log" :aria-invalid="!!form.errors.reason" />
+                        <Label for="grant-reason" class="text-[13px] font-semibold">Reason</Label>
+                        <Input id="grant-reason" v-model="form.reason" data-testid="grant-reason" placeholder="For the audit log" :aria-invalid="!!form.errors.reason" />
                         <p v-if="form.errors.reason" class="text-xs text-destructive" data-testid="error-reason">{{ form.errors.reason }}</p>
                     </div>
 
                     <div class="sm:col-span-2">
-                        <Button variant="primary" type="submit" data-testid="submit-grant" :disabled="form.processing">Grant scope</Button>
+                        <Button variant="primary" type="submit" data-testid="submit-grant" :disabled="form.processing || !form.reason.trim()">Grant scope</Button>
                     </div>
                 </form>
             </Card>
@@ -491,7 +504,7 @@ const entryClass = (active) => [
                     <ul v-if="person.access.length" class="space-y-1 text-[14px]">
                         <li v-for="line in person.access" :key="line" :data-testid="line.startsWith('The whole regiment') ? `regimental-hq-${person.hqId}` : undefined">{{ line }}</li>
                     </ul>
-                    <p v-else class="text-[14px] text-muted-foreground">Their own billet's scope, as everywhere in the portal. A grant adds to it and never takes from it.</p>
+                    <p v-else class="text-[14px] text-muted-foreground">Their own billet's scope, as everywhere in the portal.</p>
                 </div>
 
                 <div class="border-t border-border px-6 py-4">
@@ -537,8 +550,8 @@ const entryClass = (active) => [
                                 </p>
                                 <GrantExpiryFields v-model:mode="act.mode" v-model:ends-on="act.ends_on" id-prefix="edit" :errors="act.errors" />
                                 <div class="grid gap-1.5">
-                                    <Label for="edit-reason">Reason</Label>
-                                    <Textarea id="edit-reason" v-model="act.reason" data-testid="edit-reason" rows="2" placeholder="For the audit log" :aria-invalid="!!act.errors.reason" />
+                                    <Label for="edit-reason" class="text-[13px] font-semibold">Reason</Label>
+                                    <Input id="edit-reason" v-model="act.reason" data-testid="edit-reason" placeholder="For the audit log" :aria-invalid="!!act.errors.reason" />
                                     <p v-if="act.errors.reason || act.errors.http" class="text-xs text-destructive" data-testid="edit-error">{{ act.errors.reason ?? act.errors.http }}</p>
                                 </div>
                                 <div class="flex gap-2">
@@ -550,10 +563,10 @@ const entryClass = (active) => [
                             </form>
 
                             <!-- Revoke, in place. -->
-                            <form v-else-if="isAdmin && isActing(grant, 'revoke')" class="mt-3 grid max-w-[520px] gap-2 border-t border-border pt-3" data-testid="revoke-form" @submit.prevent="submitAct(grant)">
+                            <form v-else-if="isAdmin && isActing(grant, 'revoke')" class="mt-3 grid gap-2 border-t border-border pt-3" data-testid="revoke-form" @submit.prevent="submitAct(grant)">
                                 <p class="text-[13px]">They lose {{ grant.unit_label }} from their next page load. Their own billet's scope stays.</p>
-                                <div class="grid gap-1.5">
-                                    <Label for="revoke-reason">Reason</Label>
+                                <div class="grid max-w-[440px] gap-1.5">
+                                    <Label for="revoke-reason" class="text-[13px] font-semibold">Reason</Label>
                                     <Input id="revoke-reason" v-model="act.reason" data-testid="revoke-reason" placeholder="For the audit log" :aria-invalid="!!act.errors.reason" />
                                     <p v-if="act.errors.reason || act.errors.http" class="text-xs text-destructive" data-testid="revoke-error">{{ act.errors.reason ?? act.errors.http }}</p>
                                 </div>

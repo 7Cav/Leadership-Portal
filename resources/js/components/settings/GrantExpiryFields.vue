@@ -26,7 +26,7 @@ function pick(days) {
 
 <template>
     <div class="grid gap-1.5">
-        <Label :for="`${props.idPrefix}-mode`">Ends</Label>
+        <Label :for="`${props.idPrefix}-mode`" class="text-[13px] font-semibold">Ends</Label>
         <NativeSelect :id="`${props.idPrefix}-mode`" v-model="mode" :data-testid="`${props.idPrefix}-mode`" :aria-invalid="!!errors.mode">
             <option value="none">No end</option>
             <option value="ends">Ends on a date</option>
