@@ -7,7 +7,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { forumDate } from '@/lib/forumDate';
 import { EXPIRY_PRESETS, endsOnIn, todayZulu } from '@/lib/grantExpiry';
 
-// A grant's end date: none, ends for good, or lapses until renewed, with quick picks for 7, 30 and 90 days or any
+// Story 10.21: labelled "Ends", as on the picked Staff grants. A grant's end date: none, ends for good, or lapses until renewed, with quick picks for 7, 30 and 90 days or any
 // date. The date is a Zulu day; the grant counts until 23 59Z on it.
 const mode = defineModel('mode', { type: String, default: 'none' });
 const endsOn = defineModel('endsOn', { type: String, default: null });
@@ -26,11 +26,11 @@ function pick(days) {
 
 <template>
     <div class="grid gap-1.5">
-        <Label :for="`${props.idPrefix}-mode`">End date</Label>
+        <Label :for="`${props.idPrefix}-mode`">Ends</Label>
         <NativeSelect :id="`${props.idPrefix}-mode`" v-model="mode" :data-testid="`${props.idPrefix}-mode`" :aria-invalid="!!errors.mode">
-            <option value="none">No end date</option>
+            <option value="none">No end</option>
             <option value="ends">Ends on a date</option>
-            <option value="renew">Needs renewing by a date</option>
+            <option value="renew">Lapses until renewed</option>
         </NativeSelect>
         <p v-if="errors.mode" class="text-xs text-destructive">{{ errors.mode }}</p>
     </div>
