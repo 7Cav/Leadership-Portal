@@ -935,8 +935,10 @@ class RollcallController extends Controller
         $ended = $weekStart->addWeek()->lessThanOrEqualTo(CarbonImmutable::now());
         // Who leads each section, named under it on the week list (Story 10.12 review): the trooper its billet maps to.
         $leaders = $this->commands->commandersOf($ids);
+        // A section with no practice row yet takes the week's own flow: read once, not once per section.
+        $weekFlow = RollcallFlow::forWeek($weekStart);
 
-        return array_map(function (array $option) use ($progress, $practices, $slots, $closed, $ended, $weekStart, $leaders) {
+        return array_map(function (array $option) use ($progress, $practices, $slots, $closed, $ended, $weekStart, $leaders, $weekFlow) {
             $week = $progress->get($option['id']);
             $practice = $practices->get($option['id']);
             $strength = $week?->strength ?? 0;
@@ -944,7 +946,7 @@ class RollcallController extends Controller
             $unsigned = $week?->unsigned ?? 0;
             $unmarked = $week === null ? 0 : $week->strength - $week->marked;
             // The three-step flow has no create or post step, so its week is open from the start.
-            $v1 = RollcallFlow::of($practice, $weekStart) === RollcallFlow::V1;
+            $v1 = ($practice === null ? $weekFlow : (int) $practice->flow_version) === RollcallFlow::V1;
             $created = $v1 || $practice?->rollcall_created_at !== null;
 
             return [

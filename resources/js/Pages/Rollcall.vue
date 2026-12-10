@@ -88,6 +88,7 @@ import {
     stepsOf,
     unlinkedLabel,
     unrecognisedReplies,
+    weeksNeedingWork,
 } from '@/lib/rollcall';
 import { cn } from '@/lib/utils';
 import Guidon from '@/components/Guidon.vue';
@@ -1200,6 +1201,17 @@ const weekQuery = computed(() => (props.week.isCurrent && (bareWeek.value || !pr
 // The picker itself, even for a leader the server would land on a section (`?pick`).
 const pickerHref = computed(() => `/rollcall?pick=1${weekQuery.value ? `&week=${weekQuery.value}` : ''}`);
 const weekRange = computed(() => weekLabel(props.week.start));
+
+// Past weeks left unfinished are flagged on the arrow that leads to them, so none is forgotten.
+const unfinished = computed(() => weeksNeedingWork(props.weekStatus, props.week.date));
+function unfinishedLabel(weeks, direction) {
+    if (!weeks.length) return null;
+    const list = weeks.map((week) => `${weekLabel(week.date)} (${week.what})`).join(', ');
+
+    return `${weeks.length} ${direction} ${weeks.length === 1 ? 'week needs' : 'weeks need'} work: ${list}`;
+}
+const earlierLabel = computed(() => unfinishedLabel(unfinished.value.earlier, 'earlier'));
+const laterLabel = computed(() => unfinishedLabel(unfinished.value.later, 'later'));
 const closesLabel = computed(() => {
     const at = new Date(props.week.closes);
 
@@ -1342,9 +1354,9 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <Guidon :design="guidon" :height="16" />
                     <!-- The week arrows sit around the week itself, so the head keeps one line. -->
                     <span class="inline-flex items-center gap-0.5">
-                        <Link :href="weekHref(week.previous)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" aria-label="Previous week" data-testid="previous-week" preserve-scroll><PhCaretLeft class="size-3.5" /></Link>
+                        <Link :href="weekHref(week.previous)" class="relative grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="earlierLabel ? `Previous week. ${earlierLabel}` : 'Previous week'" :title="earlierLabel ?? undefined" data-testid="previous-week" preserve-scroll><PhCaretLeft class="size-3.5" /><span v-if="earlierLabel" class="absolute top-0 right-0 size-1.5 rounded-full bg-warning ring-2 ring-background" aria-hidden="true" data-testid="earlier-weeks-flag" /></Link>
                         <span data-testid="week-heading"><WeekHeading :week="week.start" /></span>
-                        <Link v-if="week.next" :href="weekHref(week.next)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" aria-label="Next week" data-testid="next-week" preserve-scroll><PhCaretRight class="size-3.5" /></Link>
+                        <Link v-if="week.next" :href="weekHref(week.next)" class="relative grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="laterLabel ? `Next week. ${laterLabel}` : 'Next week'" :title="laterLabel ?? undefined" data-testid="next-week" preserve-scroll><PhCaretRight class="size-3.5" /><span v-if="laterLabel" class="absolute top-0 right-0 size-1.5 rounded-full bg-warning ring-2 ring-background" aria-hidden="true" data-testid="later-weeks-flag" /></Link>
                         <span v-else class="grid size-6 place-items-center opacity-40" aria-hidden="true"><PhCaretRight class="size-3.5" /></span>
                     </span>
                     <Link v-if="!week.isCurrent" :href="weekHref(week.current)" class="underline underline-offset-2 hover:text-foreground" data-testid="go-to-this-week">This week</Link>
