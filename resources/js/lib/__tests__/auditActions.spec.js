@@ -167,6 +167,8 @@ describe('auditActions', () => {
     it('falls back to the raw key for an action it does not know', () => {
         expect(actionLabel('something.new')).toBe('something.new');
         expect(actionPhrase('something.new')).toBe('something.new');
+        expect(actionLabel('constructor')).toBe('constructor');
+        expect(actionPhrase('toString')).toBe('toString');
     });
 
     it('names a day with its weekday in the portal format, read in UTC', () => {

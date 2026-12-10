@@ -165,6 +165,15 @@ describe('Settings/AuditLog', () => {
         expect(getSpy).toHaveBeenCalledWith('/settings/audit-log', expect.any(Object), expect.objectContaining({ preserveState: true }));
     });
 
+    it('names the applied dates on the chip, not a From typed in the fold and not yet applied', async () => {
+        const wrapper = makeWrapper({ filters: {} });
+
+        await wrapper.get('[data-testid="dates-chip"]').trigger('click');
+        await wrapper.get('[data-testid="dates-fold"] input').setValue('2026-11-30');
+
+        expect(wrapper.get('[data-testid="dates-chip"]').text()).toBe('Any date');
+    });
+
     it('folds the dates and the target type and ID under their chips, and names what is set on the chip', async () => {
         const wrapper = makeWrapper({ filters: { date_from: '2026-11-30', date_to: '2026-12-07', target_type: 'Unit', target_id: '7' } });
 

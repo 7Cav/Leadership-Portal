@@ -49,9 +49,11 @@ function clearFilters() {
 const datesOpen = ref(false);
 const day = (value) => forumDate(`${value}T00:00:00Z`);
 const datesChip = computed(() => {
-    if (filters.date_from && filters.date_to) return `${day(filters.date_from)} – ${day(filters.date_to)}`;
-    if (filters.date_from) return `From ${day(filters.date_from)}`;
-    if (filters.date_to) return `To ${day(filters.date_to)}`;
+    // The chip says what the list is filtered by: the applied dates, not ones typed in the fold and not yet applied.
+    const { date_from: from, date_to: to } = props.filters;
+    if (from && to) return `${day(from)} – ${day(to)}`;
+    if (from) return `From ${day(from)}`;
+    if (to) return `To ${day(to)}`;
     return 'Any date';
 });
 

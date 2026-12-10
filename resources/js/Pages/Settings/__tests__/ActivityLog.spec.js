@@ -110,7 +110,8 @@ describe('Settings/ActivityLog', () => {
         await wrapper.get('[data-testid="dates-chip"]').trigger('click');
         await wrapper.get('[data-testid="filter-date_from"]').setValue('2026-10-01');
         await wrapper.get('[data-testid="filter-date_to"]').setValue('2026-10-28');
-        expect(wrapper.get('[data-testid="dates-chip"]').text()).toBe('01OCT26 – 28OCT26');
+        // Not applied yet, so the chip still names what the list shows.
+        expect(wrapper.get('[data-testid="dates-chip"]').text()).toBe('Any date');
         await wrapper.get('[data-testid="filter-form"]').trigger('submit');
 
         expect(getSpy).toHaveBeenLastCalledWith(
