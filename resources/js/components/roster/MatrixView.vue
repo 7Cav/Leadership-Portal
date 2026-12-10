@@ -132,14 +132,16 @@ const rows = computed(() => {
         return out;
     }
 
+    // Only "At-risk first" reorders the sections (and so drops the platoon labels). The default "Worst first" sorts the
+    // troopers inside each section and keeps the sections in org order under their labels (review findings).
     let order = sections.value;
-    if (sortKey.value === 'risk' || sortKey.value === 'status') order = [...order].sort((a, b) => b.kpis.atRisk - a.kpis.atRisk);
+    if (sortKey.value === 'risk') order = [...order].sort((a, b) => b.kpis.atRisk - a.kpis.atRisk);
     const labelled = new Set();
     for (const section of order) {
         const members = sorted((membersOf.value.get(section.id) ?? []).filter(visible));
         if (filtering.value && !members.length) continue;
         const parent = unitById.value.get(section.parentId);
-        if (sortKey.value !== 'risk' && sortKey.value !== 'status' && parent && parent.id !== root.value.id && !labelled.has(parent.id)) {
+        if (sortKey.value !== 'risk' && parent && parent.id !== root.value.id && !labelled.has(parent.id)) {
             labelled.add(parent.id);
             out.push({ kind: 'label', unit: parent });
         }

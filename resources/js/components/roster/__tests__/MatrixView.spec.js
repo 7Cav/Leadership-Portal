@@ -151,9 +151,19 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(wrapper.find('[data-testid="window-20"]').attributes('data-state')).toBe('on');
     });
 
-    it('sorts worst first, the at-risk section and trooper on top, and back to it from the status header', async () => {
+    it('sorts worst first inside each section, keeping the sections in org order, and back to it from the status header', async () => {
         const wrapper = factory();
         await wrapper.find('[data-testid="sort-status-header"]').trigger('click');
+
+        const order = wrapper.findAll('tbody tr').map((tr) => tr.attributes('data-testid')).filter(Boolean);
+        expect(order.indexOf('agg-2')).toBeLessThan(order.indexOf('agg-3'));
+        expect(order[order.indexOf('agg-3') + 1]).toBe('matrix-trooper-12');
+    });
+
+    it('puts the at-risk section on top only for At-risk first (review findings)', async () => {
+        const wrapper = factory();
+        wrapper.vm.$.setupState.sortKey = 'risk';
+        await nextTick();
 
         const order = wrapper.findAll('tbody tr').map((tr) => tr.attributes('data-testid')).filter(Boolean);
         expect(order[0]).toBe('agg-3');
@@ -173,8 +183,8 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(document.activeElement.dataset.r).toBe('1');
 
         await wrapper.find('[data-nav][data-r="1"][data-c="20"]').trigger('keydown', { key: 'Enter' });
-        // Worst first: the at-risk trooper is the first row under the section.
-        expect(wrapper.emitted('open')).toEqual([[12]]);
+        // Worst first inside the first section in org order.
+        expect(wrapper.emitted('open')).toEqual([[10]]);
         wrapper.unmount();
     });
 
