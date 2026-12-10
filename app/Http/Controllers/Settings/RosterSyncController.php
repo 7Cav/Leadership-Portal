@@ -13,6 +13,7 @@ use App\Milpac\RosterProvenance;
 use App\Models\Loa;
 use App\Models\SyncRun;
 use App\Models\SyncRunStatus;
+use App\Models\Unit;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\LoaRepository;
 use App\Repositories\SyncRunRepository;
@@ -22,6 +23,7 @@ use App\Repositories\UserRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -93,8 +95,10 @@ class RosterSyncController extends Controller
                 ->map(fn ($by) => (int) $by)
                 ->unique()->values()->all(),
         );
+        // Every unit in one query, for the runs' unit names and the LOA review rows' sections.
+        $unitsById = $units->treeWithInactive()->keyBy('id');
         $unitNames = $runs->pluck('unit_id')->push($selected?->unit_id)->filter()->unique()
-            ->mapWithKeys(fn (int $id) => [$id => ($unit = $units->find($id)) === null ? null : ($unit->callsign ?? $unit->name)]);
+            ->mapWithKeys(fn (int $id) => [$id => ($unit = $unitsById->get($id)) === null ? null : ($unit->callsign ?? $unit->name)]);
         $row = fn (SyncRun $run) => $this->runRow($run, $starters->all(), $unitNames->all());
 
         $lastImport = $audit->filtered(action: 'org_structure.imported', perPage: 1)->first();
@@ -127,7 +131,7 @@ class RosterSyncController extends Controller
             ],
             // The posts kept for review are the leave cache's current state, not one run's.
             'review' => $tab === 'loa' ? [
-                'rows' => $loas->inReview(self::REVIEW_LIMIT)->map(fn (Loa $loa) => $this->reviewRow($loa, $units))->values()->all(),
+                'rows' => $loas->inReview(self::REVIEW_LIMIT)->map(fn (Loa $loa) => $this->reviewRow($loa, $unitsById))->values()->all(),
                 'total' => $loas->inReviewCount(),
             ] : null,
             'lastImport' => $lastImport === null ? null : [
@@ -207,8 +211,8 @@ class RosterSyncController extends Controller
         $from = CarbonImmutable::instance($run->started_at)->utc();
         $until = CarbonImmutable::instance($run->finished_at ?? CarbonImmutable::now())->utc();
 
-        return collect($placements->changesSince($from))
-            ->filter(fn (array $change) => $change['source'] === 'sync' && CarbonImmutable::parse($change['at'])->lte($until))
+        return collect($placements->changesSince($from, $until))
+            ->filter(fn (array $change) => $change['source'] === 'sync')
             ->map(fn (array $change) => [
                 'kind' => $change['from'] === null ? 'joined' : ($change['to'] === null ? 'left' : 'moved'),
                 'trooperId' => $change['trooperId'],
@@ -221,12 +225,13 @@ class RosterSyncController extends Controller
     }
 
     /**
+     * @param  Collection<int, Unit>  $units  every unit, by id
      * @return array<string, mixed>
      */
-    private function reviewRow(Loa $loa, UnitRepository $units): array
+    private function reviewRow(Loa $loa, Collection $units): array
     {
         $trooper = $loa->trooper;
-        $section = $trooper?->primary_section_id === null ? null : $units->find($trooper->primary_section_id);
+        $section = $trooper?->primary_section_id === null ? null : $units->get($trooper->primary_section_id);
 
         return [
             'id' => $loa->id,

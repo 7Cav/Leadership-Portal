@@ -54,6 +54,8 @@ const STATUS = {
 };
 const status = (run) => STATUS[run.status] ?? { label: run.status, tone: 'neutral' };
 const TRIGGER = { schedule: 'the schedule', admin: 'an Admin', leader: 'a unit leader' };
+// The table's Started by cell when the starter's account is gone: who kind of starter it was, so a deleted Admin does not read as the schedule.
+const STARTER = { schedule: 'Schedule', admin: 'An Admin', leader: 'A unit leader' };
 
 const at = (iso) => (iso ? `${forumDateTime(iso)}Z` : '');
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -270,7 +272,7 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                             <td class="px-3 py-2"><StatusLabel :tone="status(run).tone">{{ status(run).label }}</StatusLabel></td>
                             <td class="px-3 py-2 text-right tabular-nums" :title="changedTitle(run)">{{ changed(run).toLocaleString('en-US') }}</td>
                             <td class="px-3 py-2 whitespace-nowrap text-muted-foreground">{{ duration(run.seconds) ?? '' }}</td>
-                            <td class="px-3 py-2 whitespace-nowrap">{{ run.by ?? 'Schedule' }}</td>
+                            <td class="px-3 py-2 whitespace-nowrap">{{ run.by ?? STARTER[run.trigger] ?? 'Schedule' }}</td>
                             <td class="px-3 py-2 text-muted-foreground">{{ rosterNote(run) }}</td>
                         </tr>
                         <tr v-if="!runs.data.length">

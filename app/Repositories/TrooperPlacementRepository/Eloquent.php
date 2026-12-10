@@ -116,12 +116,14 @@ class Eloquent implements TrooperPlacementRepository
         return $arrivals;
     }
 
-    public function historiesChangedSince(CarbonInterface $since): Collection
+    public function historiesChangedSince(CarbonInterface $since, ?CarbonInterface $until = null): Collection
     {
         $since = CarbonImmutable::instance($since)->utc();
+        $until = $until === null ? null : CarbonImmutable::instance($until)->utc();
+        $within = fn (Builder $query, string $column) => $query->where($column, '>=', $since)->when($until !== null, fn (Builder $query) => $query->where($column, '<=', $until));
         $changed = TrooperPlacement::query()
             ->select('trooper_id')
-            ->where(fn (Builder $query) => $query->where('placed_from', '>=', $since)->orWhere('placed_until', '>=', $since));
+            ->where(fn (Builder $query) => $query->where(fn (Builder $query) => $within($query, 'placed_from'))->orWhere(fn (Builder $query) => $within($query, 'placed_until')));
 
         return TrooperPlacement::query()
             ->with(['unit', 'trooper', 'placedBy', 'closedBy'])

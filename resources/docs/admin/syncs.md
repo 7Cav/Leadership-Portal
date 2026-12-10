@@ -29,7 +29,7 @@ updated: 2026-12-10
 ## See how the runs went
 
 1. Open **Administration**, then **Roster sync**. The **Roster** tab lists every roster sync, newest first: when it started, who started it, and whether it succeeded. Pick one to see the troopers it moved between units, or the error that stopped it.
-2. **Import org structure** reads the units and billets from the Cav roster again, as on **Org structure**. After it runs, **Open import report** shows what it created and skipped.
+2. **Import org structure** reads the units and billets from the Cav roster again, as on **Org structure**. After it runs, the Last org import section shows what it created and skipped.
 
 ## When leave looks wrong
 

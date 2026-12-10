@@ -61,13 +61,13 @@ interface TrooperPlacementRepository
     public function arrivalsIn(int $unitId, array $trooperIds): array;
 
     /**
-     * {@see historyOf()} for every trooper whose placement changed at or after `$since`, with their whole history so a
-     * move can be read against the one before it: trooper id => their rows, oldest first, each with its unit and
-     * trooper loaded. Two queries, however many troopers. What the Admin's list of placement changes reads.
+     * {@see historyOf()} for every trooper whose placement changed at or after `$since` (and at or before `$until`, when
+     * given), with their whole history so a move can be read against the one before it: trooper id => their rows,
+     * oldest first, each with its unit and trooper loaded. Two queries, however many troopers. What the Admin's list of placement changes reads.
      *
      * @return Collection<int, Collection<int, TrooperPlacement>>
      */
-    public function historiesChangedSince(CarbonInterface $since): Collection;
+    public function historiesChangedSince(CarbonInterface $since, ?CarbonInterface $until = null): Collection;
 
     /**
      * The units, of any type, one trooper was placed in at any moment of the Cav week starting `$weekStart` (audit
