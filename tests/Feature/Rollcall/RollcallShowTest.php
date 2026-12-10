@@ -406,11 +406,23 @@ it('gives the week list each section\'s tallies and stage, and a rail of weeks w
             ->where('sections.0.marked', [0, 1])
             ->where('sections.0.stage', 'open')
             ->where('sections.1.stage', 'open')
-            ->where('weekRail.0', ['date' => '2026-10-03', 'needs' => 2, 'current' => true])
-            ->where('weekRail.1', ['date' => '2026-09-26', 'needs' => 1, 'current' => false]));
+            ->where('weekRail.0', ['date' => '2026-10-03', 'needs' => 2, 'current' => true, 'overdue' => false])
+            ->where('weekRail.1', ['date' => '2026-09-26', 'needs' => 1, 'current' => false, 'overdue' => true]));
 
     $this->actingAs($platoonLeader)->get('/rollcall?pick=1&week=2026-09-26')
         ->assertInertia(fn ($page) => $page->where('sections.0.stage', 'late')->where('sections.1.stage', 'closed'));
+});
+
+it('does not call last week late on reporting Saturday, before its report is due at 2359Z (Story 10.12 review findings)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    rollcallTrooper($this->section);
+    Carbon::setTestNow(CarbonImmutable::parse('2026-10-10 12:00:00', 'UTC'));
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1&week=2026-10-03')
+        ->assertInertia(fn ($page) => $page
+            ->where('sections.0.stage', 'open')
+            ->where('weekRail.1.overdue', false));
 });
 
 it('tells the picker where each section stands for the week shown', function () {

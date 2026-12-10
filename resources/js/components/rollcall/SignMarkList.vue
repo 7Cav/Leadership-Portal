@@ -43,6 +43,8 @@ watch(
 );
 
 const open = computed(() => props.troopers.filter((trooper) => !isLocked(trooper) && kept.value.has(trooper.id)));
+// The count goes down as rows are settled, though a settled row stays in the open list on this visit (Story 10.12 review findings).
+const stillOpen = computed(() => open.value.filter(needsChoice).length);
 const settled = computed(() => props.troopers.filter((trooper) => isLocked(trooper) || !kept.value.has(trooper.id)));
 const foldOpen = ref(false);
 watch(filter, (value) => (foldOpen.value = value === 'all'));
@@ -65,7 +67,7 @@ const keys = computed(() => ({
     <div data-testid="sign-mark">
         <div v-if="editable" class="mt-4 flex flex-wrap items-center gap-2" data-testid="sign-mark-toolbar">
             <ToggleGroup :model-value="filter" type="single" variant="segment" aria-label="Show" data-testid="sign-mark-filter" @update:model-value="(value) => value && (filter = value)">
-                <ToggleGroupItem value="open" data-testid="filter-open">Needs a look <span class="ml-1 text-muted-foreground tabular-nums">{{ open.length }}</span></ToggleGroupItem>
+                <ToggleGroupItem value="open" data-testid="filter-open">Needs a look <span class="ml-1 text-muted-foreground tabular-nums" data-testid="needs-look-count">{{ stillOpen }}</span></ToggleGroupItem>
                 <ToggleGroupItem value="all" data-testid="filter-all">All <span class="ml-1 text-muted-foreground tabular-nums">{{ troopers.length }}</span></ToggleGroupItem>
             </ToggleGroup>
             <div class="flex flex-wrap gap-2 sm:ml-auto">

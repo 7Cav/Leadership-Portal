@@ -932,7 +932,9 @@ class RollcallController extends Controller
         $practices = $this->practices->forSections($ids, $weekStart);
         $slots = $this->schedule->slotsOf($ids);
         $closed = $this->closedSections($ids, $weekStart);
-        $ended = $weekStart->addWeek()->lessThanOrEqualTo(CarbonImmutable::now());
+        // Late only once the report is overdue (2359Z the Saturday after the week), not all through reporting Saturday
+        // (Story 10.12 review findings).
+        $ended = WeekOf::reportDue($weekStart)->lessThan(CarbonImmutable::now());
         // Who leads each section, named under it on the week list (Story 10.12 review): the trooper its billet maps to.
         $leaders = $this->commands->commandersOf($ids);
         // A section with no practice row yet takes the week's own flow: read once, not once per section.
@@ -1025,7 +1027,7 @@ class RollcallController extends Controller
      *
      * @param  Collection<int, Unit>  $sections
      * @param  list<array<string, mixed>>  $selected  the options of `$selectedWeek`, reused when it is this week
-     * @return list<array{date: string, needs: int, current: bool}>
+     * @return list<array{date: string, needs: int, current: bool, overdue: bool}>
      */
     private function weekRail(Collection $sections, CarbonImmutable $currentWeek, CarbonImmutable $selectedWeek, array $selected): array
     {
@@ -1046,7 +1048,8 @@ class RollcallController extends Controller
                 $needs = count($ids) - count($this->closedSections($ids, $week));
             }
 
-            $rail[] = ['date' => $week->toDateString(), 'needs' => $needs, 'current' => $back === 0];
+            // A past week is overdue only once its report is: last week is still due through reporting Saturday.
+            $rail[] = ['date' => $week->toDateString(), 'needs' => $needs, 'current' => $back === 0, 'overdue' => $back > 0 && WeekOf::reportDue($week)->lessThan(CarbonImmutable::now())];
         }
 
         return $rail;

@@ -55,6 +55,8 @@ const railLabel = (item, index) => (item.current ? 'This week' : index === 1 ? '
 const railNote = (item) => {
     if (!item.needs) return { text: 'All closed', tone: null };
     if (item.current) return { text: `${item.needs} need action`, tone: 'warn' };
+    // A past week still inside its reporting Saturday is due, not late (Story 10.12 review findings).
+    if (item.overdue === false) return { text: `${item.needs} to close`, tone: 'warn' };
 
     return { text: `${item.needs} not closed`, tone: 'bad' };
 };

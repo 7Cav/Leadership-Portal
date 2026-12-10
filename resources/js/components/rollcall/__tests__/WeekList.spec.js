@@ -49,6 +49,13 @@ describe('WeekList (Story 10.12)', () => {
         expect(items[1].attributes('href')).toBe('/rollcall?pick=1&week=2026-09-26');
     });
 
+    it('calls last week due, not late, while its report is not overdue yet (Story 10.12 review findings)', () => {
+        const rail = RAIL.map((item, index) => (index === 1 ? { ...item, overdue: false } : item));
+        const notes = factory({ rail }).findAll('[data-testid="rail-note"]').map((note) => note.text());
+
+        expect(notes[1]).toBe('1 to close');
+    });
+
     it('names the week in a section link when it is not the running one', () => {
         const wrapper = factory({ week: { ...WEEK, date: '2026-09-26' } });
 
