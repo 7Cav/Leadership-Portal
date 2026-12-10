@@ -12,8 +12,9 @@ test('an Admin sees the pages they opened in the activity log, filterable by use
     await expect(page.getByRole('heading', { name: 'Activity log' })).toBeVisible();
     await expect(page).toHaveTitle('Settings · Activity log · 7Cav Leadership Portal');
 
+    // Every user until one is picked, so each visit names who opened it.
     const visit = page.locator('[data-testid^="visit-row-"]').filter({ hasText: '/roster?probe=activity-log' }).first();
-    await expect(visit).toContainText('Pike.S');
+    await expect(visit.getByTestId('visit-user')).toHaveText('Pike.S');
     await expect(visit.getByTestId('visit-url')).toHaveText('/roster?probe=activity-log');
     await expect(page.getByText('e2e-secret')).toHaveCount(0);
 
@@ -23,9 +24,11 @@ test('an Admin sees the pages they opened in the activity log, filterable by use
     await page.getByTestId('apply-filters').click();
     await expect(page).toHaveURL(/user_id=\d+/);
 
+    // One user picked: the chip names them and the rows drop the user column.
+    await expect(page.getByTestId('filter-user_id')).toHaveText('User: Pike.S');
     const rows = page.locator('[data-testid^="visit-row-"]');
-    await expect(rows.first()).toBeVisible();
-    for (const text of await rows.allInnerTexts()) expect(text).toContain('Pike.S');
+    await expect(rows.filter({ hasText: '/roster?probe=activity-log' }).first()).toBeVisible();
+    await expect(page.getByTestId('visit-user')).toHaveCount(0);
 });
 
 test('a section leader is refused the activity log', async ({ page }) => {
