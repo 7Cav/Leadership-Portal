@@ -336,7 +336,7 @@ function clearAll() {
                     <thead>
                         <tr>
                             <th class="sl" scope="col">Trooper</th>
-                            <th class="st" scope="col">
+                            <th class="st" scope="col" :aria-sort="sortKey === 'status' ? 'descending' : 'none'">
                                 <button type="button" class="inline-flex items-center gap-1 hover:text-foreground" title="Sort worst first" data-testid="sort-status-header" @click="sortKey = 'status'">
                                     Status<component :is="sortKey === 'status' ? PhCaretDown : PhCaretUpDown" class="size-3" />
                                 </button>
