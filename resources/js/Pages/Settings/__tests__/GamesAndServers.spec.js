@@ -204,6 +204,14 @@ describe('Games and servers, the Games tab', () => {
         expect(wrapper.find('[data-testid="retired-hll"]').exists()).toBe(false);
     });
 
+    it('shows the identities and sections line only when the counts are sent, to an Admin', () => {
+        const games = [game(1, 'hll', 'Hell Let Loose', { identities: null, sections: null })];
+        const wrapper = factory({ games, isAdmin: false, telemetry: null });
+
+        expect(wrapper.find('[data-testid="game-row-hll"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="usage-hll"]').exists()).toBe(false);
+    });
+
     it('lists a game\'s several ID kinds, and the ones whose shape is checked', () => {
         const games = [{ ...GAMES[0], idKinds: ['Steam ID', 'Epic ID', 'Xbox ID'], checkedKinds: ['Steam ID'] }];
         const wrapper = factory({ games });

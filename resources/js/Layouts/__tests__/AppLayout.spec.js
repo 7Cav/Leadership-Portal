@@ -264,6 +264,16 @@ describe('AppLayout', () => {
             expect(help.attributes('aria-label')).toBe('Help for this page');
         });
 
+        it('points Help at the tab in the address bar when the page changed it without a visit', async () => {
+            wrapper = mountLayout({ url: '/settings/games', features: { docs: true } });
+            window.history.replaceState(window.history.state, '', '/settings/games?tab=servers');
+
+            const help = wrapper.find('[data-testid="help-trigger"]');
+            await help.trigger('pointerdown');
+            expect(help.attributes('href')).toBe('/docs/help?from=%2Fsettings%2Fgames%3Ftab%3Dservers');
+            window.history.replaceState(window.history.state, '', '/');
+        });
+
         it('shows no Help and no Docs entry while the docs are off', () => {
             wrapper = mountLayout({ features: { docs: false } });
 

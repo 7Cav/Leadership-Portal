@@ -91,7 +91,7 @@ function serverNote(game) {
                             <span v-if="game.abbreviation" :data-testid="`abbreviation-${game.slug}`" class="font-mono text-[11px] font-semibold text-muted-foreground">{{ game.abbreviation }}</span>
                             <Badge v-if="game.retired" variant="neutral" :data-testid="`retired-${game.slug}`">Retired</Badge>
                         </p>
-                        <p class="text-[12px] text-muted-foreground" :data-testid="`usage-${game.slug}`">
+                        <p v-if="game.identities != null" class="text-[12px] text-muted-foreground" :data-testid="`usage-${game.slug}`">
                             {{ plural(game.identities ?? 0, 'identity', 'identities') }} · {{ plural(game.sections ?? 0, 'section', 'sections') }}
                         </p>
                         <p class="text-[12px] text-muted-foreground">

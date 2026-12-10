@@ -5,7 +5,7 @@ section: admin
 order: 10
 updated: 2026-12-10
 audience: admin
-page: /settings/servers
+page: /settings/games?tab=servers
 ---
 
 > [!why] The practice capture only reads a server that is selected, set to a game and marked as training. A server left out, or set to the wrong game, means its practices are not captured.

@@ -45,7 +45,7 @@ final class BookmarkablePages
         'settings.staff-grants' => 'Staff grants',
         'settings.templates' => 'Templates',
         'settings.games' => 'Games and servers',
-        'settings.servers' => 'Servers',
+        'settings.servers' => 'Servers (Games and servers)',
         'settings.audit-log' => 'Audit log',
         'settings.activity-log' => 'Activity log',
         'settings.placement-changes' => 'Placement changes',

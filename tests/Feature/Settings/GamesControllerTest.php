@@ -94,7 +94,10 @@ it('opens the Servers tab for an Admin only, and sends nobody else the servers (
 it('shows the list to anyone signed in, with the authoring controls hidden', function () {
     $this->actingAs(User::factory()->serving()->create())->get('/settings/games')
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('isAdmin', false)->has('games', 4));
+        ->assertInertia(fn (Assert $page) => $page->where('isAdmin', false)->has('games', 4)
+            // The regiment-wide counts are an Admin's (Story 10.19 review findings).
+            ->where('games.0.identities', null)
+            ->where('games.0.sections', null));
 });
 
 it('adds a game with a slug made from its name, audited', function () {

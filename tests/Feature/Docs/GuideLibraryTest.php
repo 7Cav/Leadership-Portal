@@ -189,6 +189,17 @@ it('finds the guide the "?" help opens on a portal path', function () {
         ->and($library->guideFor(Audience::Everyone, '/rollcall'))->toBeNull();
 });
 
+it('opens the guide for a tab when the page names its query', function () {
+    docWrite($this->docs, 'admin/games.md', docMeta('admin', 'admin', ['page' => '/settings/games']));
+    docWrite($this->docs, 'admin/servers.md', docMeta('admin', 'admin', ['order' => 2, 'page' => '/settings/games?tab=servers']));
+    $library = docLibrary($this);
+
+    expect($library->guideFor(Audience::Admin, '/settings/games?tab=servers'))->toBe('/docs/admin/servers')
+        ->and($library->guideFor(Audience::Admin, '/settings/games?tab=servers#x'))->toBe('/docs/admin/servers')
+        ->and($library->guideFor(Audience::Admin, '/settings/games'))->toBe('/docs/admin/games')
+        ->and($library->guideFor(Audience::Admin, '/settings/games?tab=games'))->toBe('/docs/admin/games');
+});
+
 it('names every broken guide and leaves it out', function (string $path, array $meta, string $body, string $problem) {
     docWrite($this->docs, 'basics/fine.md', docMeta('basics'));
     docWrite($this->docs, $path, $meta, $body);

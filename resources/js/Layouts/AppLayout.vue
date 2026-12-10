@@ -69,7 +69,14 @@ const trail = computed(() => {
 
 // The "?" help (#411): the server opens the viewer's guide for this page, or docs home when none matches.
 const docsOn = computed(() => page.props.features?.docs === true);
-const helpHref = computed(() => `/docs/help?from=${encodeURIComponent(page.url)}`);
+// A page that keeps a tab in its URL without a visit (Games and servers' ?tab=servers) leaves page.url behind, so the
+// link reads the address bar again just before it is used (Story 10.19 review findings).
+const helpFrom = ref(null);
+watch(() => page.url, () => (helpFrom.value = null));
+function refreshHelpFrom() {
+    helpFrom.value = window.location.pathname + window.location.search;
+}
+const helpHref = computed(() => `/docs/help?from=${encodeURIComponent(helpFrom.value ?? page.url)}`);
 const onDocs = computed(() => isActive(page.url, '/docs'));
 
 // The shell's own notices, in one NoticeStack above the page (Story 10.3). The reports the signed-in user still owes on the
@@ -199,7 +206,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 <div class="flex shrink-0 items-center gap-1">
                     <!-- Help (#411): this page's guide, only while the docs are on. -->
                     <Button v-if="docsOn" as-child variant="ghost" size="icon-sm" :class="onDocs ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'">
-                        <Link :href="helpHref" data-testid="help-trigger" title="Help for this page" aria-label="Help for this page">
+                        <Link :href="helpHref" data-testid="help-trigger" @pointerdown="refreshHelpFrom" @focus="refreshHelpFrom" title="Help for this page" aria-label="Help for this page">
                             <PhQuestion class="size-[18px]" />
                         </Link>
                     </Button>

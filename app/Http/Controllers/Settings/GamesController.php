@@ -70,8 +70,9 @@ class GamesController extends Controller
         $inUse = array_flip($this->games->inUseIds());
         $isAdmin = $scope->actsAsAdmin($request->user());
         $all = $isAdmin ? $identities->all() : null;
-        $identityCounts = $identities->countsByGame();
-        $sectionCounts = $this->sectionsByGame($units);
+        // The regiment-wide counts are for an Admin deciding what a game change touches: nobody else is sent them.
+        $identityCounts = $isAdmin ? $identities->countsByGame() : null;
+        $sectionCounts = $isAdmin ? $this->sectionsByGame($units) : null;
 
         // Games and servers (Story 10.19): the games, and for an Admin the Servers tab and how each game's reading
         // stands. The servers stay Admin-only, as on their own page before: nobody else is sent any of it.
@@ -80,9 +81,9 @@ class GamesController extends Controller
             'telemetry' => $isAdmin ? $servers->telemetry($request, $sources, $connections) : null,
             'games' => $this->games->all()->map(fn (Game $game) => [
                 'id' => $game->id,
-                // How many identities are linked for it and how many active sections play it, own or inherited.
-                'identities' => $identityCounts[$game->id] ?? 0,
-                'sections' => $sectionCounts[$game->id] ?? 0,
+                // Admin only: how many identities are linked for it and how many active sections play it, own or inherited.
+                'identities' => $identityCounts === null ? null : ($identityCounts[$game->id] ?? 0),
+                'sections' => $sectionCounts === null ? null : ($sectionCounts[$game->id] ?? 0),
                 'slug' => $game->slug,
                 'name' => $game->name,
                 'abbreviation' => $game->abbreviation,
