@@ -127,6 +127,9 @@ class GameIdentityController extends Controller
                 'retired' => $game->isRetired(),
                 // Whether "Fill in from game server" can ask this game's servers: it is read through CRCON.
                 'lookup' => $game->interface === TelemetryInterface::Crcon,
+                // How the capture reads the game's servers (CRCON, BattleMetrics), or null when it reads none: the Read on
+                // the server tile names it (Story 10.14).
+                'readBy' => $game->interface?->reads() ? $game->interface->label() : null,
             ])->values()->all(),
             'troopers' => $troopers->map(fn (Trooper $trooper) => [
                 'id' => $trooper->id,
