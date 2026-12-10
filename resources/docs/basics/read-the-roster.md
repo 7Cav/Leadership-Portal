@@ -73,7 +73,7 @@ The presence minimum is how many minutes a trooper must be on the practice's ser
 
 ## Open a trooper
 
-1. Choose a trooper to open their details on the side: their section, leader, numbers and 20 weeks of marks, with where each mark came from.
+1. Choose a trooper's name to open their page: their section, leader, numbers and 20 weeks of marks, with where each mark came from.
 2. From there, open their milpac page, or their section's roll call when they are placed in a section.
 3. **Leave from** and a date under their name means their leave starts next Cav week.
 

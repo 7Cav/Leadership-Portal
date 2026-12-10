@@ -22,4 +22,4 @@ The roster is the portal's copy of the Cav roster for the units you lead. A sche
 1. A warning icon next to a section means it has no practice slot yet. You set one in step 4.
 2. A warning icon next to a name means the trooper has no identity for your unit's game. You fix that in step 5.
 
-> [!good-to-know] Choose a trooper to open their details on the side: their section, their leader and 20 weeks of marks, with where each mark came from.
+> [!good-to-know] Choose a trooper's name to open their page: their section, their leader and 20 weeks of marks, with where each mark came from.
