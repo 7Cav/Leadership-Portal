@@ -158,14 +158,14 @@ describe('the unit switcher', () => {
             const crest = wrapper.find('[data-testid="scope-switcher-guidon"] img');
             expect(crest.attributes('alt')).toBe('Guidon of 1/1/A/1-7');
             expect(crest.attributes('height')).toBe('23');
-            expect(wrapper.find('img[src="/assets/cav-shield.png"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="scope-switcher"] img[src="/assets/cav-shield.png"]').exists()).toBe(false);
         });
 
         it('keeps the shield for a top with no guidon, or several tops', () => {
             wrapper = mountLayout({ scopeTop: [{ ...SECTION_LEADER_TOP[0], guidon: GUIDON }, { id: 9, designation: 'E/2-7', name: 'Echo Company', guidon: GUIDON }] });
 
             expect(wrapper.find('[data-testid="scope-switcher-guidon"]').exists()).toBe(false);
-            expect(wrapper.find('img[src="/assets/cav-shield.png"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="scope-switcher"] img[src="/assets/cav-shield.png"]').exists()).toBe(true);
         });
 
         it('shows each listed unit\'s own guidon, decorative beside its name', async () => {

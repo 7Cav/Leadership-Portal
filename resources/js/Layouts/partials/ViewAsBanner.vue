@@ -7,10 +7,11 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { Button } from '@/components/ui/button';
 import { useViewAs } from '@/composables/useViewAs';
 import { onPreviewHttpException } from '@/lib/httpError';
+import ShellBar from './ShellBar.vue';
 
-// The view-as banner (Story 1.13, binding design: mockups/v2/shell-f.html `#viewAsBanner`). It
-// rides in the sticky top bar, above the header, so it stays on screen however far the page
-// scrolls: a leader must never forget they are looking through someone else's eyes.
+// The view-as bar (Story 1.13; the Enterprise console's gold impersonation bar since Story 10.5). It rides in the sticky
+// top, above the header, so it stays on screen however far the page scrolls: a leader must never forget they are
+// looking through someone else's eyes.
 const { viewAs, subject, exit } = useViewAs();
 const leaving = ref(false);
 
@@ -55,44 +56,21 @@ function actAs() {
 </script>
 
 <template>
-    <div
-        v-if="viewAs"
-        role="status"
-        data-testid="view-as-banner"
-        class="flex h-9 items-center gap-2.5 bg-primary px-3 text-[13px] text-primary-foreground sm:px-4"
-    >
-        <PhEye class="size-4 shrink-0" weight="bold" aria-hidden="true" />
-        <p class="min-w-0 flex-1 truncate">
-            Viewing as <strong class="font-semibold">{{ subject }}</strong>
-            <!-- A person is named with their billet (Chief of Staff), or the callsign of the unit they lead without one. -->
-            <template v-if="viewAs.kind !== 'unit' && (viewAs.billet || viewAs.designation)">
-                <span data-testid="view-as-billet"> ({{ viewAs.billet ?? viewAs.designation }})</span>
-            </template>
-            <template v-else-if="viewAs.kind === 'unit' && viewAs.unitName !== viewAs.designation">
-                <span class="hidden sm:inline"> ({{ viewAs.unitName }})</span>
-            </template>
-            <span class="md:hidden" data-testid="view-as-read-only-short">. Read only.</span>
-            <span class="hidden md:inline" data-testid="view-as-read-only">. This view is read only and nothing can be changed while viewing as.</span>
-        </p>
-        <button
-            v-if="canActAs"
-            type="button"
-            data-testid="act-as-open"
-            class="shrink-0 rounded-sm font-medium whitespace-nowrap underline underline-offset-2 outline-none hover:decoration-2 focus-visible:ring-2 focus-visible:ring-primary-foreground/70"
-            @click="confirming = true"
-        >
-            {{ actLabel }}
-        </button>
-        <button
-            type="button"
-            data-testid="view-as-exit"
-            class="shrink-0 rounded-sm font-medium whitespace-nowrap underline underline-offset-2 outline-none hover:decoration-2 focus-visible:ring-2 focus-visible:ring-primary-foreground/70 disabled:opacity-60"
-            :disabled="leaving"
-            @click="leave"
-        >
-            Exit view as
-        </button>
-    </div>
+    <ShellBar v-if="viewAs" :icon="PhEye" data-testid="view-as-banner">
+        You are viewing as <strong class="font-semibold">{{ subject }}</strong>
+        <!-- A person is named with their billet (Chief of Staff), or the callsign of the unit they lead without one. -->
+        <template v-if="viewAs.kind !== 'unit' && (viewAs.billet || viewAs.designation)">
+            <span data-testid="view-as-billet"> ({{ viewAs.billet ?? viewAs.designation }})</span>
+        </template>
+        <template v-else-if="viewAs.kind === 'unit' && viewAs.unitName !== viewAs.designation">
+            <span class="hidden sm:inline"> ({{ viewAs.unitName }})</span>
+        </template>
+        <span data-testid="view-as-read-only">. Changes are disabled.</span>
+        <template #actions>
+            <button v-if="canActAs" type="button" data-testid="act-as-open" @click="confirming = true">{{ actLabel }}</button>
+            <button type="button" data-testid="view-as-exit" :disabled="leaving" @click="leave">Exit view</button>
+        </template>
+    </ShellBar>
 
     <AlertDialog :open="confirming" @update:open="(open) => (confirming = open)">
         <AlertDialogContent class="sm:max-w-md" data-testid="act-as-dialog">

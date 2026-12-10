@@ -285,9 +285,9 @@ describe('Settings/Games', () => {
         expect(help).not.toContain("battalion's row");
     });
 
-    it('is in the Settings navigation', () => {
+    it('is in the Administration navigation', () => {
         expect(locate('/settings/games').item.label).toBe('Games');
-        expect(locate('/settings/games').group.id).toBe('settings');
+        expect(locate('/settings/games').group.id).toBe('administration');
     });
 });
 

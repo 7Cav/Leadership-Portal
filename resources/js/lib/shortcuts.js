@@ -22,6 +22,8 @@ export const SHORTCUT_GROUPS = [
             // AppLayout.vue `onKeydown` (composables/useSlashShortcut.js). A page with a search of its own can claim
             // the key while it is mounted; the list then says so on this entry (`claimed`).
             { id: 'search', keys: ['/'], label: 'Find a trooper', claimed: 'This page uses it for its own search' },
+            // AppLayout.vue `onKeydown` (`isSearchChord`): ⌘K on a Mac, Ctrl K elsewhere, even while typing (Story 10.5).
+            { id: 'searchChord', keys: ['⌘K', 'Ctrl K'], label: 'Find a trooper, from anywhere (the docs search, on a docs page)' },
             { id: 'close', keys: ['Escape'], label: 'Close a dialog, menu or side panel' },
         ],
     },
@@ -118,6 +120,11 @@ export function isShortcut(event, id) {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return false;
 
     return SHORTCUTS[id].keys.includes(event.key);
+}
+
+// ⌘K or Ctrl K: the console's search chord. The one shortcut that takes a modifier, so `isShortcut` cannot match it.
+export function isSearchChord(event) {
+    return (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key?.toLowerCase() === 'k';
 }
 
 // Which of a shortcut's keys was pressed, by position (the rollcall's number keys pick a button).

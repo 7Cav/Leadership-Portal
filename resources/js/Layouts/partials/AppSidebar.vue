@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { PhCaretUpDown, PhCheck } from '@phosphor-icons/vue';
+import { PhCaretUpDown, PhCheck, PhSidebarSimple } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import Guidon from '@/components/Guidon.vue';
 import {
@@ -25,14 +25,20 @@ import {
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useIdentity } from '@/composables/useIdentity';
+import { useViewAs } from '@/composables/useViewAs';
 import { currentUnitId, scopeLabel, unitHref } from '@/lib/scopeSwitch';
 import { isActive, visibleGroups } from '../navigation';
-import UserMenu from './UserMenu.vue';
 import SidebarBookmarks from './SidebarBookmarks.vue';
 
 const page = usePage();
 const { isAdmin } = useIdentity();
-const { isMobile, setOpenMobile } = useSidebar();
+const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
+const { active: viewingAs } = useViewAs();
+const groups = computed(() => visibleGroups(isAdmin.value, page.props.features, page.props, viewingAs.value));
+
+// Collapsed to icons, an item's name and its count are in its tooltip, as the badge beside it is hidden.
+const counted = (item) => (item.count && page.props[item.count] > 0 ? page.props[item.count] : null);
+const tip = (item) => (counted(item) ? `${item.label}, ${counted(item)} waiting for an Admin` : item.label);
 
 // The top of the scope, shared on every page; the full list is read only when the menu opens, since an Admin's is the
 // whole regiment. Read again on each opening: view as or act as may have changed the scope since.
@@ -83,8 +89,9 @@ function closeOnMobile() {
 </script>
 
 <template>
-    <Sidebar collapsible="icon">
-        <SidebarHeader class="border-b border-sidebar-border p-2">
+    <!-- Under the global header and the bars above it (`--shell-top`, set by AppLayout), not over them. -->
+    <Sidebar collapsible="icon" class="!top-(--shell-top) h-[calc(100svh-var(--shell-top))]">
+        <SidebarHeader class="border-b border-sidebar-border p-2" data-testid="unit-switcher">
             <!--
               The unit switcher (shell-f.html `#unitSwitcher`, #426): the top of the viewer's scope as this request
               sees it (view as and act as included), and a menu of every unit in that scope to open a page for.
@@ -141,19 +148,15 @@ function closeOnMobile() {
         </SidebarHeader>
 
         <SidebarContent class="py-2">
-            <!-- The primary-navigation landmark (the sidebar itself renders plain divs). -->
-            <nav aria-label="Primary" class="flex flex-col gap-2">
-                <template v-for="group in visibleGroups(isAdmin, page.props.features, page.props)" :key="group.id">
+            <!-- The primary-navigation landmark (the sidebar itself renders plain divs). The active item carries the gold
+                 marker on its left edge (app.css, `[data-slot=primary-nav]`). -->
+            <nav aria-label="Primary" class="flex flex-col gap-3" data-slot="primary-nav">
+                <template v-for="group in groups" :key="group.id">
                     <SidebarGroup :data-testid="`nav-group-${group.id}`" class="py-0">
-                        <SidebarGroupLabel class="h-7 text-xs font-normal text-muted-foreground">{{ group.label }}</SidebarGroupLabel>
+                        <SidebarGroupLabel v-if="group.label" class="h-7 text-xs font-semibold text-muted-foreground">{{ group.label }}</SidebarGroupLabel>
                         <SidebarMenu class="gap-0.5">
                             <SidebarMenuItem v-for="item in group.items" :key="item.label">
-                                <SidebarMenuButton
-                                    v-if="item.href"
-                                    as-child
-                                    :is-active="isActive(page.url, item.href)"
-                                    :tooltip="item.label"
-                                >
+                                <SidebarMenuButton v-if="item.href" as-child :is-active="isActive(page.url, item.href)" :tooltip="tip(item)">
                                     <Link
                                         :href="item.href"
                                         :aria-current="isActive(page.url, item.href) ? 'page' : undefined"
@@ -165,17 +168,13 @@ function closeOnMobile() {
                                         <!-- Something new on that screen since the viewer last opened it (the changelog). -->
                                         <span
                                             v-if="item.dot && page.props[item.dot] === true"
-                                            class="ml-auto size-2 shrink-0 rounded-full bg-info group-data-[collapsible=icon]:hidden"
+                                            class="ml-auto size-2 shrink-0 rounded-full bg-info group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1.5 group-data-[collapsible=icon]:right-1.5"
                                             :data-testid="`nav-dot-${item.label}`"
-                                        ><span class="sr-only">New entries</span></span>
-                                        <!-- Something on that screen waits for an Admin (the Admin billets to confirm). -->
-                                        <Badge
-                                            v-if="item.count && page.props[item.count] > 0"
-                                            variant="warn"
-                                            class="ml-auto group-data-[collapsible=icon]:hidden"
-                                            :data-testid="`nav-count-${item.label}`"
+                                            ><span class="sr-only">New entries</span></span
                                         >
-                                            {{ page.props[item.count] }}<span class="sr-only"> waiting for an Admin</span>
+                                        <!-- Something on that screen waits for an Admin (the billets to confirm). -->
+                                        <Badge v-if="counted(item)" variant="warn" class="ml-auto group-data-[collapsible=icon]:hidden" :data-testid="`nav-count-${item.label}`">
+                                            {{ counted(item) }}<span class="sr-only"> waiting for an Admin</span>
                                         </Badge>
                                     </Link>
                                 </SidebarMenuButton>
@@ -191,7 +190,7 @@ function closeOnMobile() {
                                             type="button"
                                             aria-disabled="true"
                                             :data-testid="`nav-${item.label}`"
-                                            class="cursor-not-allowed aria-disabled:pointer-events-auto hover:bg-transparent"
+                                            class="cursor-not-allowed hover:bg-transparent aria-disabled:pointer-events-auto"
                                             @click.prevent
                                         >
                                             <component :is="item.icon" />
@@ -204,14 +203,29 @@ function closeOnMobile() {
                             </SidebarMenuItem>
                         </SidebarMenu>
                     </SidebarGroup>
-                    <!-- The person's bookmarks, right after Leadership. -->
-                    <SidebarBookmarks v-if="group.id === 'leadership'" @navigate="closeOnMobile" />
+                    <!-- The person's bookmarks, a group of their own right under Operations. -->
+                    <SidebarBookmarks v-if="group.id === 'operations'" @navigate="closeOnMobile" />
                 </template>
             </nav>
         </SidebarContent>
 
-        <SidebarFooter class="border-t border-sidebar-border p-2">
-            <UserMenu />
+        <!-- Collapse to icons (or back); the choice is remembered as before (the sidebar_state cookie). Not on a phone,
+             where the nav is a sheet the header's menu button opens. -->
+        <SidebarFooter v-if="!isMobile" class="border-t border-sidebar-border p-2">
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        :tooltip="state === 'collapsed' ? 'Expand' : undefined"
+                        :aria-expanded="state === 'expanded'"
+                        class="text-muted-foreground hover:text-foreground"
+                        data-testid="sidebar-collapse"
+                        @click="toggleSidebar"
+                    >
+                        <PhSidebarSimple />
+                        <span>{{ state === 'collapsed' ? 'Expand' : 'Collapse' }}</span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
         </SidebarFooter>
     </Sidebar>
 </template>

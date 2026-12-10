@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useBookmarks } from '@/composables/useBookmarks';
 
-// The sidebar's Bookmarks section, between Leadership and Help: the person's bookmarks in their order. Not shown with
+// The sidebar's Bookmarks group, right under Operations: the person's bookmarks in their order. Not shown with
 // none, nor during view as, act as or the tutorial. Each has a small menu to move it or remove it.
 defineEmits(['navigate']);
 
@@ -26,7 +26,7 @@ function pathOf(url) {
 
 <template>
     <SidebarGroup v-if="items.length" data-testid="nav-group-bookmarks" class="py-0">
-        <SidebarGroupLabel class="h-7 text-xs font-normal text-muted-foreground">Bookmarks</SidebarGroupLabel>
+        <SidebarGroupLabel class="h-7 text-xs font-semibold text-muted-foreground">Bookmarks</SidebarGroupLabel>
         <SidebarMenu class="gap-0.5">
             <SidebarMenuItem v-for="(item, index) in items" :key="item.id" :data-bookmark="item.id">
                 <SidebarMenuButton as-child :is-active="pathOf(page.url) === item.href" :tooltip="item.label">

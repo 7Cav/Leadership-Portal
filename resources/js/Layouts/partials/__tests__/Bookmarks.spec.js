@@ -56,7 +56,7 @@ describe('bookmarks', () => {
     });
 
     describe('the sidebar section', () => {
-        it('lists the bookmarks in their order, after Leadership and before Help', () => {
+        it('lists the bookmarks in their order, right under Operations', () => {
             wrapper = mountLayout({ bookmarks: shared({ items: [ROSTER, REPORT] }) });
 
             const group = wrapper.get('[data-testid="nav-group-bookmarks"]');
@@ -66,7 +66,7 @@ describe('bookmarks', () => {
             expect(links[0].attributes('href')).toBe('/roster/41');
 
             const order = [...document.querySelectorAll('[data-testid^="nav-group-"]')].map((node) => node.dataset.testid);
-            expect(order.indexOf('nav-group-bookmarks')).toBe(order.indexOf('nav-group-leadership') + 1);
+            expect(order.indexOf('nav-group-bookmarks')).toBe(order.indexOf('nav-group-operations') + 1);
         });
 
         it('marks the bookmark of the page on screen', () => {
