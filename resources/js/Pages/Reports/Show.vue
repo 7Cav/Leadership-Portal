@@ -649,18 +649,6 @@ function useSuggestion() {
             <div class="grid grid-cols-1 gap-6" :class="sent ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'">
                 <!-- Left: what the leader still has to do and fill in. -->
                 <div v-if="!sent" class="flex min-w-0 flex-col gap-5" data-testid="report-inputs">
-                    <!-- The section's roll call in one place (#703, mockup 703-5), above the checks. -->
-                    <RollcallSummary
-                        v-if="unit.isLeaf && rollcall"
-                        :rollcall="rollcall"
-                        :subject="content.trainingSubject || null"
-                        :enforced="Boolean(topic?.enforced)"
-                        :troopers="rollcall.troopers ?? troopers ?? []"
-                        :unaccounted="chosen.unaccounted"
-                        :names="names"
-                        :reason-labels="reasonLabels"
-                    />
-
                     <ReadinessChecklist
                         :checks="checks"
                         :troopers="troopers ?? []"
@@ -763,22 +751,22 @@ function useSuggestion() {
                             </div>
                         </div>
                     </div>
+
+                    <!-- The section's roll call in one place (#703), below the inputs the picked console lists first (Story 10.17). -->
+                    <RollcallSummary
+                        v-if="unit.isLeaf && rollcall"
+                        :rollcall="rollcall"
+                        :subject="content.trainingSubject || null"
+                        :enforced="Boolean(topic?.enforced)"
+                        :troopers="rollcall.troopers ?? troopers ?? []"
+                        :unaccounted="chosen.unaccounted"
+                        :names="names"
+                        :reason-labels="reasonLabels"
+                    />
                 </div>
 
                 <!-- Right: the report as command will see it; a sent report is the frozen record on its own. -->
                 <div class="flex min-w-0 flex-col gap-5" :class="sent && 'max-w-[760px]'" data-testid="report-preview-column">
-                    <!-- A sent section report keeps its roll call card above the record (#703, Story 10.17 review findings). -->
-                    <RollcallSummary
-                        v-if="sent && unit.isLeaf && rollcall"
-                        live
-                        :rollcall="rollcall"
-                        :subject="report.trainingSubject"
-                        :enforced="Boolean(topic?.enforced)"
-                        :troopers="rollcall.troopers ?? troopers ?? []"
-                        :unaccounted="report.unaccounted ?? []"
-                        :names="names"
-                        :reason-labels="reasonLabels"
-                    />
                     <ReportPreview
                         :unit="unit"
                         :week="week"
@@ -802,6 +790,19 @@ function useSuggestion() {
                         :loa-sync="loaSync"
                         :computed-at="computedAt"
                         :self-reported="selfReported"
+                        :practice-at="unit.isLeaf ? (rollcall?.trainingStart ?? null) : null"
+                    />
+                    <!-- A sent section report keeps its roll call card below the record (#703, Story 10.17 review findings). -->
+                    <RollcallSummary
+                        v-if="sent && unit.isLeaf && rollcall"
+                        live
+                        :rollcall="rollcall"
+                        :subject="report.trainingSubject"
+                        :enforced="Boolean(topic?.enforced)"
+                        :troopers="rollcall.troopers ?? troopers ?? []"
+                        :unaccounted="report.unaccounted ?? []"
+                        :names="names"
+                        :reason-labels="reasonLabels"
                     />
                     <!-- A platoon leader still sets the sections' topic once the platoon's own report is sent. -->
                     <PlatoonTopicField v-if="sent && unit.type === 'platoon' && (topic || canSetTopic)" :topic="topic" :can-set="canSetTopic" :read-only="readOnly" :url="`${baseUrl}/topic`" />

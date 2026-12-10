@@ -1,9 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { PhCircleNotch, PhPaperPlaneTilt, PhWarning } from '@phosphor-icons/vue';
+import { PhCheck, PhCircleNotch, PhWarning, PhX } from '@phosphor-icons/vue';
+import { AlertDialogCancel as CancelPrimitive } from 'reka-ui';
 import {
     AlertDialog,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
@@ -80,13 +80,17 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
     <AlertDialog :open="open" @update:open="emit('update:open', $event)">
         <AlertDialogContent class="gap-0 p-0 sm:max-w-[560px]" data-testid="send-dialog">
             <div class="max-h-[70dvh] overflow-y-auto px-6 pt-5 pb-4">
-                <AlertDialogTitle class="text-[18px] leading-snug font-semibold">{{ again ? `Send the ${unitName} report again?` : `Send the ${unitName} report?` }}</AlertDialogTitle>
-                <AlertDialogDescription class="mt-1 text-muted-foreground">
-                    These numbers and notes freeze as they are. {{ destination === 'command' ? 'Command' : destination }} sees exactly this, in the portal; nothing is
-                    posted outside it.<template v-if="due"> You can edit it until {{ stamp(due) }}.</template>
-                </AlertDialogDescription>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <AlertDialogTitle class="text-[18px] leading-snug font-semibold">{{ again ? `Send the ${unitName} report again?` : `Send the ${unitName} report?` }}</AlertDialogTitle>
+                        <AlertDialogDescription class="mt-1 text-muted-foreground">
+                            These numbers and notes freeze as they are. {{ destination === 'command' ? 'Command' : destination }} sees exactly this.
+                        </AlertDialogDescription>
+                    </div>
+                    <CancelPrimitive :disabled="processing" class="grid size-7 shrink-0 place-items-center rounded hover:bg-muted" aria-label="Cancel"><PhX class="size-4" aria-hidden="true" /></CancelPrimitive>
+                </div>
 
-                <dl v-if="kpis" class="mt-4 grid grid-cols-2 gap-3 rounded-md border border-border px-4 py-3 text-[13px] sm:grid-cols-3" data-testid="send-kpis">
+                <dl v-if="kpis" class="mt-4 grid grid-cols-2 gap-3 rounded-md border border-border px-4 py-3 sm:grid-cols-3" data-testid="send-kpis">
                     <div v-for="kpi in KPIS" :key="kpi.key">
                         <dt class="text-xs text-muted-foreground">{{ kpi.label }}</dt>
                         <dd class="flex items-baseline gap-1.5">
@@ -96,11 +100,12 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
                     </div>
                 </dl>
 
-                <p v-if="unit.isLeaf" class="mt-3 text-[13px]"><span class="text-muted-foreground">Trained:</span> {{ content.trainingSubject?.trim() || 'Not filled in' }}</p>
-                <p class="mt-1 line-clamp-2 text-[13px] whitespace-pre-line wrap-anywhere" data-testid="send-notes">
-                    <span class="text-muted-foreground">Notes:</span> {{ content.notes?.trim() || 'None' }}
+                <p v-if="unit.isLeaf" class="mt-3 text-muted-foreground">Trained: {{ content.trainingSubject?.trim() || 'Not filled in' }}</p>
+                <p class="line-clamp-2 whitespace-pre-line text-muted-foreground wrap-anywhere" :class="unit.isLeaf ? 'mt-1' : 'mt-3'" data-testid="send-notes">Notes: {{ content.notes?.trim() || 'None' }}</p>
+                <p class="mt-1 text-[12px] text-muted-foreground">
+                    {{ again ? 'Replaces the version sent before, which the portal keeps.' : 'Read-only once sent. Later roll call edits do not change it.' }} It stays in the portal; nothing
+                    is posted outside it.<template v-if="due"> You can edit it until {{ stamp(due) }}.</template>
                 </p>
-                <p class="mt-1 text-xs text-muted-foreground">{{ again ? 'Replaces the version sent before, which the portal keeps.' : 'Read-only once sent. Later roll call edits do not change it.' }}</p>
 
                 <fieldset v-if="makeupOwed.length" class="mt-4 rounded-md border border-border px-3 py-2.5" data-testid="makeup-checks">
                     <legend class="px-1 text-[13px] font-semibold">Make-ups still owed</legend>
@@ -142,7 +147,7 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
                     </div>
                 </div>
 
-                <label class="mt-4 flex items-start gap-2 text-[13px]" data-testid="send-reviewed">
+                <label class="mt-4 flex items-start gap-2" data-testid="send-reviewed">
                     <Checkbox :model-value="reviewed" class="mt-0.5" @update:model-value="emit('update:reviewed', $event === true)" />
                     <span>I have read the preview and my notes as command will see them</span>
                 </label>
@@ -155,11 +160,11 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
                 </div>
             </div>
 
-            <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2 border-t border-border px-6 py-3">
-                <AlertDialogCancel :disabled="processing" class="mt-0">Keep as draft</AlertDialogCancel>
+            <AlertDialogFooter class="mt-1 flex-row flex-wrap justify-end gap-2 border-t border-border px-6 py-3">
+                <CancelPrimitive as-child :disabled="processing"><Button variant="ghost" :disabled="processing">Keep as draft</Button></CancelPrimitive>
                 <Button variant="primary" :disabled="blank || processing || unanswered > 0" data-testid="send-confirm" @click="confirm">
                     <PhCircleNotch v-if="processing" class="animate-spin" aria-hidden="true" />
-                    <PhPaperPlaneTilt v-else aria-hidden="true" />
+                    <PhCheck v-else aria-hidden="true" />
                     {{ processing ? 'Freezing' : anyway ? 'Send anyway' : 'Send report' }}
                 </Button>
             </AlertDialogFooter>

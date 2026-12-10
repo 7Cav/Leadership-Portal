@@ -381,7 +381,7 @@ describe('Reports/Show', () => {
         // The frozen record stands alone (10.17): no inputs, the subject in the preview.
         expect(wrapper.find('#training-subject').exists()).toBe(false);
         expect(wrapper.find('[data-testid="report-inputs"]').exists()).toBe(false);
-        expect(wrapper.get('#preview').text()).toContain('Trained: Land nav');
+        expect(wrapper.get('#preview').text()).toContain('Land nav');
         expect(wrapper.get('[data-testid="sent-panel"]').text()).toContain('Sent and frozen');
     });
 
