@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { PhArrowCounterClockwise, PhChatText, PhDownloadSimple, PhEye, PhFilePdf, PhLock, PhPencilSimple, PhPlus, PhTrash, PhWarning } from '@phosphor-icons/vue';
-import InlineNotice from '@/components/InlineNotice.vue';
+import Notice from '@/components/Notice.vue';
 import MilpacPanel from '@/components/milpac/MilpacPanel.vue';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -316,20 +316,13 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
         </template>
 
         <div v-if="counseling.departed || counseling.warnings?.length || canFile.length" class="flex flex-col gap-3 border-b border-border px-4 py-3">
-            <InlineNotice v-if="counseling.departed" :icon="PhLock" role="status" data-testid="counseling-departed">
+            <Notice v-if="counseling.departed" quiet :icon="PhLock" data-testid="counseling-departed">
                 This trooper is no longer serving, so their counseling records are read-only. Nobody can file, correct or delete a record. The records on file can still be downloaded.
-            </InlineNotice>
+            </Notice>
 
-            <InlineNotice
-                v-for="warning in counseling.warnings"
-                :key="warning.key"
-                tone="warning"
-                :icon="PhWarning"
-                role="status"
-                :data-testid="`counseling-warning-${warning.key}`"
-            >
+            <Notice v-for="warning in counseling.warnings" :key="warning.key" tone="warning" :data-testid="`counseling-warning-${warning.key}`">
                 {{ warning.message }}
-            </InlineNotice>
+            </Notice>
 
             <div v-if="canFile.length && !filing">
                 <Button variant="secondary" size="sm" data-testid="counseling-file-open" @click="openFiling"><PhPlus aria-hidden="true" />File a record</Button>

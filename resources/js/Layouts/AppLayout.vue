@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { PhMagnifyingGlass, PhMoon, PhQuestion, PhSun, PhUserSwitch } from '@phosphor-icons/vue';
 import {
     Breadcrumb,
@@ -9,6 +9,8 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
+import Notice from '@/components/Notice.vue';
+import NoticeStack from '@/components/NoticeStack.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
@@ -18,6 +20,8 @@ import { handleSlash, slashClaimed } from '@/composables/useSlashShortcut';
 import { useTheme } from '@/composables/useTheme';
 import { useTrooperSearch } from '@/composables/useTrooperSearch';
 import { useViewAs } from '@/composables/useViewAs';
+import { zuluTime } from '@/lib/forumDate';
+import { onHttpException } from '@/lib/httpError';
 import { postJson } from '@/lib/postJson';
 import { scopeLabel } from '@/lib/scopeSwitch';
 import { isActive, locate } from './navigation';
@@ -28,8 +32,6 @@ import TrooperSearch from './partials/TrooperSearch.vue';
 import ActAsPicker from './partials/ActAsPicker.vue';
 import ActingAsBanner from './partials/ActingAsBanner.vue';
 import ViewAsBanner from './partials/ViewAsBanner.vue';
-import ChangelogOutdatedBanner from './partials/ChangelogOutdatedBanner.vue';
-import ReportDueBanner from './partials/ReportDueBanner.vue';
 import ViewAsPicker from './partials/ViewAsPicker.vue';
 import TutorialBanner from './partials/TutorialBanner.vue';
 import TutorialCoach from './partials/TutorialCoach.vue';
@@ -65,6 +67,28 @@ const trail = computed(() => {
 const docsOn = computed(() => page.props.features?.docs === true);
 const helpHref = computed(() => `/docs/help?from=${encodeURIComponent(page.url)}`);
 const onDocs = computed(() => isActive(page.url, '/docs'));
+
+// The shell's own notices, folded into one above the page (Story 10.3). The reports the signed-in user still owes on the
+// Saturday they fall due (`reportsDue`, null outside that window and while viewing or acting as someone), one line each
+// linking to it. And, for a changelog editor only, a redeploy nobody has written an entry for or dismissed: adding an
+// entry (an import counts) or dismissing it clears it for every editor.
+const reportsDue = computed(() => (page.props.reportsDue?.reports?.length ? page.props.reportsDue : null));
+const reportsDueAt = computed(() => (reportsDue.value ? zuluTime(reportsDue.value.due) : ''));
+const changelogOutdated = computed(() => page.props.changelogOutdated === true);
+const dismissingChangelog = ref(false);
+
+function dismissChangelog() {
+    dismissingChangelog.value = true;
+    router.post(
+        '/changelog/outdated/dismiss',
+        {},
+        {
+            preserveScroll: true,
+            onHttpException: onHttpException('The notice was not dismissed', (message) => toast.error(message)),
+            onFinish: () => (dismissingChangelog.value = false),
+        },
+    );
+}
 
 // A one-line outcome the server flashed for this render (`flash.notice`), such as where a leave sync request went.
 // Watched by the whole object, which is new on every response, so the same notice twice in a row still shows twice.
@@ -127,13 +151,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 
         <!-- `--shell-top` is the sticky bar's height (header h-12, plus the h-9 view-as banner when it
              shows). A page's own sticky parts offset from it so they stop below the bar, not under it. -->
-        <SidebarInset class="min-w-0" :style="{ '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0) + (page.props.changelogOutdated ? 2.25 : 0) + (inTutorial ? 2.25 : 0)}rem` }">
+        <SidebarInset class="min-w-0" :style="{ '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0) + (inTutorial ? 2.25 : 0)}rem` }">
             <!-- The banner shares the sticky bar with the header, so a view-as preview stays in sight. -->
             <div class="sticky top-0 z-30">
                 <TutorialBanner />
                 <ActingAsBanner />
                 <ViewAsBanner />
-                <ChangelogOutdatedBanner />
                 <header class="flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:px-4">
                     <SidebarTrigger aria-label="Toggle sidebar" />
                     <Separator orientation="vertical" class="mx-1 data-[orientation=vertical]:h-4" />
@@ -218,7 +241,30 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 </header>
             </div>
 
-            <ReportDueBanner />
+            <div class="w-full max-w-[1440px] px-4 pt-5 empty:hidden sm:px-6" :class="onDocs ? '' : 'mx-auto'">
+                <NoticeStack>
+                    <Notice v-if="reportsDue" tone="warning" data-testid="report-due-banner">
+                        <ul class="space-y-0.5">
+                            <li v-for="report in reportsDue.reports" :key="report.href" data-testid="report-due-item">
+                                <Link :href="report.href" class="underline underline-offset-2 hover:decoration-2">
+                                    <template v-if="report.kind === 'staff'">Your staff report</template>
+                                    <template v-else>Your {{ report.label }} weekly report</template>
+                                </Link>
+                                is due at {{ reportsDueAt }} today.
+                            </li>
+                        </ul>
+                    </Notice>
+                    <Notice v-if="changelogOutdated" title="Changelog outdated" data-testid="changelog-outdated-banner">
+                        A new version is live with no entry for it.
+                        <template #action>
+                            <Button variant="secondary" size="sm" as-child>
+                                <Link href="/changelog?add=1" data-testid="changelog-outdated-add">Add entry</Link>
+                            </Button>
+                            <Button variant="ghost" size="sm" :disabled="dismissingChangelog" data-testid="changelog-outdated-dismiss" @click="dismissChangelog">Dismiss</Button>
+                        </template>
+                    </Notice>
+                </NoticeStack>
+            </div>
 
             <!-- The docs sit against the sidebar rather than centred: their own contents column is a second sidebar,
                  and centring the page left a wide gap between the two on large screens. -->

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
-import WarningBanner from '@/components/WarningBanner.vue';
+import Notice from '@/components/Notice.vue';
 
 // The warning for sections that play a game and have troopers but no practice slot (#392): without one their practice
 // is never captured and nobody gets an automatic make-up there. Home and the roster; each callsign opens its roll call,
@@ -32,8 +32,7 @@ const headline = computed(() => {
 </script>
 
 <template>
-    <WarningBanner v-if="sections.length" level="critical" data-testid="missing-slots-banner">
-        <p class="font-semibold">{{ headline }}</p>
+    <Notice v-if="sections.length" tone="critical" :title="headline" data-testid="missing-slots-banner">
         <p class="text-muted-foreground">
             <template v-for="(section, i) in shown" :key="section.id">
                 <template v-if="i">, </template>
@@ -50,7 +49,7 @@ const headline = computed(() => {
                 {{ expanded ? 'Show fewer' : `Show all ${sections.length}` }}
             </button>
         </p>
-        <p v-if="automatic.length" data-testid="missing-slots-consequence">
+        <p v-if="automatic.length" class="mt-1" data-testid="missing-slots-consequence">
             Without a slot, {{ automatic.length === 1 ? "its practices aren't" : "their practices aren't" }} captured automatically and make-ups aren't given from the game
             server.
         </p>
@@ -59,5 +58,5 @@ const headline = computed(() => {
                 <Link :href="`/rollcall/${sections[0].id}`" data-testid="missing-slots-link">Set it on the section's roll call</Link>
             </Button>
         </template>
-    </WarningBanner>
+    </Notice>
 </template>

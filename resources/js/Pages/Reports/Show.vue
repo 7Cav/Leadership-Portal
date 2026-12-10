@@ -28,7 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import HistoryPanel from '@/components/reports/HistoryPanel.vue';
 import PlatoonTopicField from '@/components/reports/PlatoonTopicField.vue';
 import ReadinessChecklist from '@/components/reports/ReadinessChecklist.vue';
-import ReportDeadlineBanner from '@/components/reports/ReportDeadlineBanner.vue';
+import Notice from '@/components/Notice.vue';
 import { reportDeadline } from '@/lib/reportDeadline';
 import ReportPreview from '@/components/reports/ReportPreview.vue';
 import EditReportDialog from '@/components/reports/EditReportDialog.vue';
@@ -43,6 +43,7 @@ import Guidon from '@/components/Guidon.vue';
 import { weekLabel, weekPhrase } from '@/lib/forumDate';
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
+import { useReportDeadline } from '@/composables/useReportDeadline';
 import {
     defaultSendReason,
     frozenHighlights,
@@ -109,6 +110,7 @@ const page = usePage();
 // but nothing is saved until it is sent again: its sent version stays the record until then.
 const editing = computed(() => !!props.report.editing);
 const sent = computed(() => props.report.status === 'sent' && !editing.value);
+const deadline = useReportDeadline(() => props.week.due, { sent, overdueUntil: () => props.week.overdueUntil ?? null });
 // View-as (1.13) and a staff grant are read-only: every write is refused server-side, so say so
 // here rather than let a save fail.
 const viewAs = computed(() => page.props.viewAs ?? null);
@@ -553,7 +555,9 @@ function useSuggestion() {
             </div>
         </section>
 
-        <ReportDeadlineBanner :due="week.due" :overdue-until="week.overdueUntil" :sent="sent" />
+        <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
+            (due {{ deadline.dueLabel }})
+        </Notice>
 
         <!-- The section's roll call in one place (#703, mockup 703-5): the review below is unchanged. -->
         <RollcallSummary

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { refDebounced } from '@vueuse/core';
-import { PhCaretDown, PhCheck, PhCircleNotch, PhCopy, PhFileCode, PhLockSimple, PhPlus, PhWarning } from '@phosphor-icons/vue';
+import { PhCaretDown, PhCheck, PhCircleNotch, PhCopy, PhFileCode, PhLockSimple, PhPlus } from '@phosphor-icons/vue';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,7 @@ import LineDiff from '@/components/LineDiff.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import SearchSelect from '@/components/SearchSelect.vue';
 import { toast } from 'vue-sonner';
-import InlineNotice from '@/components/InlineNotice.vue';
+import Notice from '@/components/Notice.vue';
 import { forumDate } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
 import { copyText } from '@/lib/clipboard';
@@ -649,15 +649,15 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <PhCircleNotch class="size-3.5 animate-spin" aria-hidden="true" />Loading the section
                             </span>
                         </div>
-                        <InlineNotice v-if="REAL_FAILURES[realState]" :icon="PhWarning" tone="warning" role="status" class="mb-3" data-testid="template-preview-section-error">
+                        <Notice v-if="REAL_FAILURES[realState]" tone="warning" class="mb-3" data-testid="template-preview-section-error">
                             {{ REAL_FAILURES[realState] }} The preview uses the sample section until then.
-                        </InlineNotice>
+                        </Notice>
                         <div v-if="preview.ok" class="max-h-[28rem] overflow-auto rounded-md border border-border bg-background px-5 py-4" data-testid="template-preview-post">
                             <BbcodePreview :source="preview.text" :nickname-href="nicknameHref" />
                         </div>
-                        <InlineNotice v-else :icon="PhWarning" tone="warning" role="status" data-testid="template-preview-error">
+                        <Notice v-else tone="warning" data-testid="template-preview-error">
                             The preview shows again once the template codes are valid. {{ preview.error }}
-                        </InlineNotice>
+                        </Notice>
                     </section>
                 </Card>
                 </div>

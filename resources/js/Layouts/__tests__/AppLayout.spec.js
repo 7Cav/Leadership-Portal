@@ -534,6 +534,11 @@ describe('AppLayout', () => {
 
             wrapper = mountLayout({ viewAs: AS_PERSON });
             expect(shellTop()).toBe('5.25rem');
+            wrapper.unmount();
+
+            // The changelog notice sits with the page now (Story 10.3), so it no longer adds to the bar.
+            wrapper = mountLayout({ changelogOutdated: true });
+            expect(shellTop()).toBe('3rem');
         });
 
         it('exits view-as from the banner with a DELETE', async () => {
@@ -672,5 +677,71 @@ describe('AppLayout', () => {
 
             expect(mockToast).toHaveBeenCalledTimes(2);
         });
+    });
+});
+
+// The shell's own notices (Story 10.3): the reports due today and the outdated changelog fold into one Notice above the page.
+describe('AppLayout notices', () => {
+    let wrapper;
+
+    afterEach(() => {
+        wrapper?.unmount();
+        mockRouter.post.mockClear();
+    });
+
+    const DUE = {
+        due: '2026-10-10T23:59:00+00:00',
+        reports: [
+            { kind: 'unit', label: '1/A/1-7', href: '/reports/4/2026-10-03' },
+            { kind: 'staff', label: null, href: '/staff-reports/9/2026-10-03' },
+        ],
+    };
+
+    it('lists each report still owed, linked, with the 2359Z deadline, as a warning', async () => {
+        wrapper = mountLayout();
+        mockPage.props.reportsDue = DUE;
+        await nextTick();
+
+        const notice = wrapper.get('[data-testid="report-due-banner"]');
+        const items = wrapper.findAll('[data-testid="report-due-item"]');
+
+        expect(notice.attributes('role')).toBe('alert');
+        expect(items).toHaveLength(2);
+        expect(items[0].text()).toBe('Your 1/A/1-7 weekly report is due at 23 59Z today.');
+        expect(items[0].get('a').attributes('href')).toBe('/reports/4/2026-10-03');
+        expect(items[1].text()).toBe('Your staff report is due at 23 59Z today.');
+        expect(items[1].get('a').attributes('href')).toBe('/staff-reports/9/2026-10-03');
+    });
+
+    it('shows no report notice when nothing is due', () => {
+        wrapper = mountLayout();
+
+        expect(wrapper.find('[data-testid="report-due-banner"]').exists()).toBe(false);
+    });
+
+    it('shows the outdated changelog as info with Add entry and Dismiss, and dismisses it for every editor', async () => {
+        wrapper = mountLayout({ changelogOutdated: true });
+
+        const notice = wrapper.get('[data-testid="changelog-outdated-banner"]');
+        expect(notice.attributes('role')).toBe('status');
+        expect(notice.text()).toContain('Changelog outdated');
+        expect(notice.text()).toContain('A new version is live with no entry for it.');
+        expect(wrapper.get('[data-testid="changelog-outdated-add"]').attributes('href')).toBe('/changelog?add=1');
+
+        await wrapper.get('[data-testid="changelog-outdated-dismiss"]').trigger('click');
+        expect(mockRouter.post).toHaveBeenCalledWith('/changelog/outdated/dismiss', {}, expect.objectContaining({ preserveScroll: true }));
+    });
+
+    it('folds the changelog under a due report, which is the more urgent', async () => {
+        wrapper = mountLayout({ changelogOutdated: true });
+        mockPage.props.reportsDue = DUE;
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="report-due-banner"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="changelog-outdated-banner"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="notice-stack-more"]').text()).toBe('1 more');
+
+        await wrapper.get('[data-testid="notice-stack-more"]').trigger('click');
+        expect(wrapper.find('[data-testid="changelog-outdated-banner"]').exists()).toBe(true);
     });
 });

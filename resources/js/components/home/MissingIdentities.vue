@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
-import WarningBanner from '@/components/WarningBanner.vue';
+import Notice from '@/components/Notice.vue';
 
 // The top-of-page warning for troopers with no identity linked for the game their unit plays. A missing identity breaks
 // the capture, presence, automatic make-ups and the staff report's server check, so this is loud and not dismissible:
@@ -40,8 +40,8 @@ function headline(group) {
 </script>
 
 <template>
-    <WarningBanner v-if="pressing.length" data-testid="missing-identities-banner">
-        <div v-for="group in pressing" :key="group.game" data-testid="missing-identity-group">
+    <Notice v-if="pressing.length" tone="warning" data-testid="missing-identities-banner">
+        <div v-for="group in pressing" :key="group.game" class="[&+&]:mt-2" data-testid="missing-identity-group">
             <p class="font-semibold">{{ headline(group) }}</p>
             <p class="text-muted-foreground">
                 {{ shown(group).map((t) => t.name).join(', ') }}
@@ -63,5 +63,5 @@ function headline(group) {
                 <Link href="/game-identities" data-testid="missing-identities-link">{{ total === 1 ? 'Link it on Game identities' : 'Link them on Game identities' }}</Link>
             </Button>
         </template>
-    </WarningBanner>
+    </Notice>
 </template>

@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { PhArrowsClockwise, PhArrowSquareOut, PhClipboardText, PhEnvelopeSimple, PhIdentificationCard, PhLockSimple, PhSignOut, PhWarning } from '@phosphor-icons/vue';
-import InlineNotice from '@/components/InlineNotice.vue';
+import { PhArrowsClockwise, PhArrowSquareOut, PhClipboardText, PhEnvelopeSimple, PhIdentificationCard, PhLockSimple, PhSignOut } from '@phosphor-icons/vue';
+import Notice from '@/components/Notice.vue';
 import LoaSyncNote from '@/components/LoaSyncNote.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -131,21 +131,16 @@ const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted
                 </SheetHeader>
 
                 <div class="flex-1 space-y-5 overflow-y-auto p-5 text-[13px]">
-                    <InlineNotice v-if="trooper.departed" :icon="PhSignOut">
-                        <p class="font-medium">Departed</p>
-                        <p class="mt-0.5 text-muted-foreground">No longer on any Cav roster. Kept here with their history; not counted in strength.</p>
-                    </InlineNotice>
-                    <InlineNotice v-if="trooper.kpis?.onLoa" :icon="PhLockSimple">
-                        <p class="font-medium">On LOA this week</p>
-                        <p class="mt-0.5 text-muted-foreground">LOA weeks are left out of RC and SP, and never count as a miss.</p>
-                    </InlineNotice>
-                    <InlineNotice v-if="trooper.kpis?.atRisk" tone="warning" :icon="PhWarning" data-testid="sheet-at-risk">
-                        <p class="font-medium">At-risk</p>
-                        <p class="mt-0.5 text-muted-foreground">
-                            Missed {{ trooper.kpis.missed }} section practices in the last 4 Cav weeks. A trooper is flagged at 2 missed
-                            practices; LOA weeks never count.
-                        </p>
-                    </InlineNotice>
+                    <Notice v-if="trooper.departed" quiet :icon="PhSignOut" title="Departed">
+                        No longer on any Cav roster. Kept here with their history; not counted in strength.
+                    </Notice>
+                    <Notice v-if="trooper.kpis?.onLoa" quiet :icon="PhLockSimple" title="On LOA this week">
+                        LOA weeks are left out of RC and SP, and never count as a miss.
+                    </Notice>
+                    <Notice v-if="trooper.kpis?.atRisk" tone="warning" title="At-risk" data-testid="sheet-at-risk">
+                        Missed {{ trooper.kpis.missed }} section practices in the last 4 Cav weeks. A trooper is flagged at 2 missed
+                        practices; LOA weeks never count.
+                    </Notice>
 
                     <dl v-if="trooper.kpis" class="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-border bg-border">
                         <div class="bg-card p-3">

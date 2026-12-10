@@ -1,13 +1,14 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhChartLine, PhTray, PhUserCheck, PhWarning } from '@phosphor-icons/vue';
+import { PhChartLine, PhTray, PhUserCheck } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { forumDate, forumDateTime, weekPhrase, zuluTime } from '@/lib/forumDate';
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import Notice from '@/components/Notice.vue';
 import KpiTiles from '@/components/home/KpiTiles.vue';
 import StepLanes from '@/components/home/StepLanes.vue';
 import StepMatrix from '@/components/home/StepMatrix.vue';
@@ -134,17 +135,10 @@ const countdown = computed(() => {
           never breaks the login itself. No dismiss control: it stays until enrichment succeeds on
           a later login (AD-20, NFR8).
         -->
-        <div
-            v-if="profileUnavailable"
-            role="alert"
-            class="flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning/8 px-4 py-3 text-[13px] leading-normal"
-        >
-            <PhWarning class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            <p>
-                Roster enrichment is unavailable right now, so your rank, billet and MOS are missing for this session.
-                They return the next time you sign in while the Cav roster is reachable.
-            </p>
-        </div>
+        <Notice v-if="profileUnavailable" tone="warning" data-testid="degraded-notice">
+            Roster enrichment is unavailable right now, so your rank, billet and MOS are missing for this session.
+            They return the next time you sign in while the Cav roster is reachable.
+        </Notice>
 
         <!-- Week bar: the Cav week, Saturday to Friday, and the countdown to the report. -->
         <Card role="region" class="gap-0 overflow-hidden py-0" aria-labelledby="week-title" data-testid="week-bar">

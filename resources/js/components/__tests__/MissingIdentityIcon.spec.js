@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import MissingIdentityIcon from '../MissingIdentityIcon.vue';
-import MissingIdentityNotice from '../MissingIdentityNotice.vue';
+import MissingIdentities from '../home/MissingIdentities.vue';
+import { missingIdentityGroups } from '@/lib/missingIdentities';
 import TrooperCard from '../rollcall/TrooperCard.vue';
 
 vi.mock('@inertiajs/vue3', () => ({
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
 }));
+
+// The roll call's and roster's notice: MissingIdentities fed from the page's own rows.
+const rowsNotice = (troopers) => mount(MissingIdentities, { props: { groups: missingIdentityGroups(troopers), own: false } });
 
 const row = (extra = {}) => ({ id: 1, cavId: 1, rankShort: 'PFC', username: 'Ortega.M', rollcall: 'unsigned', status: null, source: null, ...extra });
 
@@ -27,7 +31,7 @@ describe('MissingIdentityIcon', () => {
 
     it('marks a roll call row on a hand-marked game but gives the page no banner for it', () => {
         const card = mount(TrooperCard, { props: { trooper: row({ missingGame: 'Battlefield 6', missingGameAutomatic: false }), kind: 'signature' } });
-        const notice = mount(MissingIdentityNotice, { props: { troopers: [row({ missingGame: 'Battlefield 6', missingGameAutomatic: false })] } });
+        const notice = rowsNotice([row({ missingGame: 'Battlefield 6', missingGameAutomatic: false })]);
 
         expect(card.find('[data-testid="missing-identity"]').exists()).toBe(true);
         expect(notice.find('[data-testid="missing-identities-banner"]').exists()).toBe(false);
@@ -48,9 +52,9 @@ describe('TrooperCard missing identity', () => {
     });
 });
 
-describe('MissingIdentityNotice', () => {
+describe('missing identities from the page rows', () => {
     it('counts the troopers missing an identity and links to Game identities', () => {
-        const wrapper = mount(MissingIdentityNotice, { props: { troopers: [row({ missingGame: 'Arma Reforger' }), row({ id: 2, missingGame: 'Arma Reforger' }), row({ id: 3 })] } });
+        const wrapper = rowsNotice([row({ missingGame: 'Arma Reforger' }), row({ id: 2, missingGame: 'Arma Reforger' }), row({ id: 3 })]);
         const notice = wrapper.find('[data-testid="missing-identities-banner"]');
 
         expect(notice.text()).toContain('2 troopers have no Arma Reforger identity linked');
@@ -58,12 +62,12 @@ describe('MissingIdentityNotice', () => {
     });
 
     it('stays hidden when everyone is linked', () => {
-        expect(mount(MissingIdentityNotice, { props: { troopers: [row()] } }).find('[data-testid="missing-identities-banner"]').exists()).toBe(false);
+        expect(rowsNotice([row()]).find('[data-testid="missing-identities-banner"]').exists()).toBe(false);
     });
 
     it('drops the consequence for a game the server does not read', () => {
-        const manual = mount(MissingIdentityNotice, { props: { troopers: [row({ missingGame: 'Arma Reforger', missingGameAutomatic: false })] } });
-        const read = mount(MissingIdentityNotice, { props: { troopers: [row({ missingGame: 'Arma Reforger', missingGameAutomatic: true })] } });
+        const manual = rowsNotice([row({ missingGame: 'Arma Reforger', missingGameAutomatic: false })]);
+        const read = rowsNotice([row({ missingGame: 'Arma Reforger', missingGameAutomatic: true })]);
 
         expect(manual.find('[data-testid="missing-identity-consequence"]').exists()).toBe(false);
         expect(read.find('[data-testid="missing-identity-consequence"]').exists()).toBe(true);

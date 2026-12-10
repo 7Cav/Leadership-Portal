@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { PhArrowLeft, PhArrowSquareOut, PhEnvelopeSimple, PhSignOut, PhWarning } from '@phosphor-icons/vue';
-import InlineNotice from '@/components/InlineNotice.vue';
+import { PhArrowLeft, PhArrowSquareOut, PhEnvelopeSimple, PhSignOut } from '@phosphor-icons/vue';
+import Notice from '@/components/Notice.vue';
 import CounselingPanel from '@/components/milpac/CounselingPanel.vue';
 import MilpacPanel from '@/components/milpac/MilpacPanel.vue';
 import StaffPracticesPanel from '@/components/milpac/StaffPracticesPanel.vue';
@@ -159,7 +159,7 @@ const staleNotice = computed(() => {
             </div>
         </div>
 
-        <InlineNotice v-if="staleNotice" tone="warning" :icon="PhWarning" role="status" data-testid="stale-notice">{{ staleNotice }}</InlineNotice>
+        <Notice v-if="staleNotice" tone="warning" data-testid="stale-notice">{{ staleNotice }}</Notice>
 
         <!-- Links the server already limited to this viewer's scope. Hiding one is cosmetic (AD-6): its route authorizes the request itself. -->
         <nav v-if="actions.length || makeupHref" aria-label="Leadership actions" class="flex flex-wrap items-center gap-2" data-testid="quick-actions">
