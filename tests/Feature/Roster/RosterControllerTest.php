@@ -3,6 +3,7 @@
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
 use App\Models\Loa;
+use App\Models\PlacementSource;
 use App\Models\PortalRoleGrant;
 use App\Models\RollcallSignature;
 use App\Models\SectionPracticeSlot;
@@ -606,4 +607,13 @@ it("sends each trooper's MOS with their row (10.7)", function () {
 
     $this->actingAs(User::factory()->admin()->create())->get("/roster/{$this->section1->id}")
         ->assertInertia(fn ($page) => $page->where('troopers', fn ($rows) => collect($rows)->firstWhere('name', 'Mos.T')['mos'] === '11B'));
+});
+
+it('says which troopers an Admin placed by hand, for the status cell (10.7)', function () {
+    rosterTrooper($this->section1, ['username' => 'Hand.P'])->forceFill(['placement_source' => PlacementSource::Manual])->save();
+    rosterTrooper($this->section1, ['username' => 'Sync.P']);
+
+    $this->actingAs(User::factory()->admin()->create())->get("/roster/{$this->section1->id}")
+        ->assertInertia(fn ($page) => $page->where('troopers', fn ($rows) => collect($rows)->firstWhere('name', 'Hand.P')['placedByHand'] === true
+            && collect($rows)->firstWhere('name', 'Sync.P')['placedByHand'] === false));
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { pageTrail } from '@/composables/usePageTrail';
 import Roster from '../Roster.vue';
@@ -51,7 +51,18 @@ function props(over = {}) {
 enableAutoUnmount(afterEach);
 
 // The shell's SidebarProvider supplies the tooltip context on a real page.
-const factory = (over) => mount({ render: () => h(TooltipProvider, () => h(Roster, props(over))) });
+const factory = (over) => mount({ render: () => h(TooltipProvider, () => h(Roster, props(over))) }, { attachTo: document.body });
+
+// The header's More menu renders in a portal on <body>, only while open.
+async function openMore(wrapper) {
+    await wrapper.get('[data-testid="roster-more"]').trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+}
+const inBody = (selector) => document.body.querySelector(selector);
+async function choose(testid) {
+    inBody(`[data-testid="${testid}"]`).click();
+    await flushPromises();
+}
 
 describe('Roster page', () => {
     beforeEach(() => {
@@ -123,7 +134,7 @@ describe('Roster page', () => {
         expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['strengthTrends'], data: { view: 'strength', range: '52' } }));
     });
 
-    it('shows a saved guidon next to the unit and in the picker, and nothing for a unit with none (#446)', () => {
+    it('shows a saved guidon next to the unit, and nothing for a unit with none (#446)', () => {
         const guidon = { primary: '#1f2a44', secondary: '#ffffff', topLeft: '2/7', bottomRight: 'A' };
         const withGuidon = factory({ unit: { id: 1, type: 'company', name: 'Alpha Company', callsign: 'A/2-7', guidon } });
 
@@ -140,18 +151,66 @@ describe('Roster page', () => {
         expect(admin.find('[data-testid="accountability"]').exists()).toBe(false);
     });
 
-    it('shows the Admin tab only with `can.admin`, and falls back to the order of battle without it', () => {
+    it('keeps the tab row to Order of battle, Attendance and Strength (Story 10.7 story match)', () => {
+        const tabs = factory({ can: { sync: false, admin: true } }).findAll('[role="tablist"][aria-label="Roster view"] [role="tab"]');
+
+        expect(tabs.map((tab) => tab.text())).toEqual(['Order of battle', 'Attendance', 'Strength']);
+    });
+
+    it('offers Admin in the More menu only with `can.admin`, and falls back to the order of battle without it', async () => {
         mockPage.url = '/roster/1?view=admin';
         const reader = factory();
-        expect(reader.find('[data-testid="view-admin"]').exists()).toBe(false);
+        await openMore(reader);
+        expect(inBody('[data-testid="view-admin"]')).toBeNull();
         expect(reader.find('[data-testid="roster-admin"]').exists()).toBe(false);
+        reader.unmount();
 
         const accountability = { unitId: 1, type: 'platoon', kind: 'staff', options: ['ftx'], source: 'default', from: null, choices: [{ key: 'ftx', label: 'FTX' }], canEdit: true };
         const leader = factory({ can: { sync: false, admin: true }, accountability });
-        expect(leader.find('[data-testid="view-admin"]').exists()).toBe(true);
+        await openMore(leader);
+        expect(inBody('[data-testid="view-admin"]')).not.toBeNull();
         expect(leader.find('[data-testid="roster-admin"] [data-testid="accountability"]').exists()).toBe(true);
         expect(leader.find('[data-testid="accountability-sections"]').exists()).toBe(false);
         expect(leader.find('[data-testid="roster-guidon"]').exists()).toBe(false);
+    });
+
+    it('opens the Admin view from the More menu and keeps it in the URL', async () => {
+        const wrapper = factory({ can: { sync: false, admin: true } });
+        await openMore(wrapper);
+        await choose('view-admin');
+
+        expect(wrapper.find('[data-testid="roster-admin"]').exists()).toBe(true);
+        expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/roster/1?view=admin' }));
+    });
+
+    it('reads the unit in words on the picker, under the unit above it, with no icon before it', () => {
+        const picker = factory().get('[data-testid="roster-scope"]');
+
+        expect(picker.text()).toBe('Alpha Company › 1st Platoon');
+        expect(picker.findAll('svg')).toHaveLength(1);
+    });
+
+    it('keeps the order of battle\'s folding, way up and New Recruits in the More menu', async () => {
+        const { units, troopers } = roster();
+        const recruits = { id: 7, type: 'section', kind: 'recruit', name: 'New Recruits', callsign: 'NR/1-7', parentId: 1, leader: null, kpis: units[1].kpis };
+        const inScope = [{ id: 8, type: 'company', name: 'Alpha Company', callsign: 'A/1-7', inScope: true }, props().trail[1]];
+        const wrapper = factory({ units: [...units, recruits], troopers: [...troopers, { ...troopers[1], id: 70, name: 'Recruit.N', displayName: 'PVT Recruit.N', sectionId: 7 }], trail: inScope });
+
+        expect(wrapper.find('[data-testid="roster-orbat"] [data-testid="roster-up"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="trooper-70"]').exists()).toBe(false);
+        await openMore(wrapper);
+        expect(inBody('[data-testid="roster-up"]').textContent).toBe('Return to Alpha Company');
+        expect(inBody('[data-testid="roster-up"]').getAttribute('href')).toBe('/roster/8?view=orbat');
+        expect(inBody('[data-testid="expand-all"]')).not.toBeNull();
+
+        await choose('collapse-all');
+        expect(wrapper.find('[data-testid="trooper-10"]').exists()).toBe(false);
+
+        await openMore(wrapper);
+        // The switch keeps the menu open, so the next choice is in the same menu.
+        await choose('show-recruits-menu');
+        await choose('expand-all');
+        expect(wrapper.find('[data-testid="trooper-70"]').exists()).toBe(true);
     });
 
     it('groups the platoons and sections under the unit on its Admin tab, each folded under its callsign', () => {
@@ -181,12 +240,15 @@ describe('Roster page', () => {
         expect(factory().find('[data-testid="roster-matrix"]').exists()).toBe(true);
     });
 
-    it('summarises the unit with KPIs from the server', () => {
+    it('says the strength and sections on the order of battle, as the picked grid does, and the KPIs elsewhere', () => {
+        expect(factory().find('[data-testid="scope-line"]').text()).toBe('4 active troopers in 2 sections');
+
+        mockPage.url = '/roster/1?view=strength';
         expect(factory().find('[data-testid="scope-line"]').text()).toBe('1/A/1-7 · 4 active troopers in 2 sections · RC 30d 83% · SP 30d 80%');
     });
 
     it('shows the roster source and last successful sync, flagging a failed attempt (AD-20)', () => {
-        expect(factory().find('[data-testid="roster-sync-stamp"]').text()).toContain('milpac, synced');
+        expect(factory().find('[data-testid="roster-sync-stamp"]').text()).toContain('Cav roster, synced');
 
         const stale = factory({ sync: { source: 'milpac', lastSuccessAt: '2026-10-08T09:14:00+00:00', stale: true, lastAttempt: { status: 'failure', at: '2026-10-08T10:14:00+00:00' } } });
         expect(stale.find('[data-testid="roster-sync-stamp"]').text()).toContain('last attempt failed');
@@ -217,7 +279,21 @@ describe('Roster page', () => {
         expect(factory().find('[data-testid="loa-sync-problems"]').exists()).toBe(false);
     });
 
-    it('adds how long ago the last sync was, and keeps it current', async () => {
+    it('words the order of battle stamp as the picked grid does: "Cav roster, synced 0914Z today"', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2026-10-08T11:20:00Z'));
+            expect(factory().find('[data-testid="roster-sync-stamp"]').text()).toBe('Cav roster, synced 09\u200A14Z today');
+
+            vi.setSystemTime(new Date('2026-10-09T11:20:00Z'));
+            expect(factory().find('[data-testid="roster-sync-stamp"]').text()).toBe('Cav roster, synced 08OCT26 09\u200A14Z');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('adds how long ago the last sync was on the other tabs, and keeps it current', async () => {
+        mockPage.url = '/roster/1?view=strength';
         vi.useFakeTimers();
         try {
             vi.setSystemTime(new Date('2026-10-08T11:20:00Z'));
@@ -231,23 +307,28 @@ describe('Roster page', () => {
         }
     });
 
-    it('offers Sync now only to an Admin, posting to the roster sync route', async () => {
-        expect(factory().find('[data-testid="roster-sync-now"]').exists()).toBe(false);
+    it('offers Sync now in the More menu only to an Admin, posting to the roster sync route', async () => {
+        const reader = factory();
+        await openMore(reader);
+        expect(inBody('[data-testid="roster-sync-now"]')).toBeNull();
+        reader.unmount();
 
         const wrapper = factory({ can: { sync: true } });
-        await wrapper.find('[data-testid="roster-sync-now"]').trigger('click');
+        await openMore(wrapper);
+        await choose('roster-sync-now');
         expect(post).toHaveBeenCalledWith('/settings/roster-sync', {}, expect.any(Object));
     });
 
     it('offers a unit leader a sync of just the echelon on screen, and an Admin keeps the whole-roster one', async () => {
         const leader = factory({ can: { sync: false, syncUnit: true } });
-        const button = leader.find('[data-testid="roster-sync-now"]');
-        expect(button.text()).toContain('Sync this unit');
-        await button.trigger('click');
+        await openMore(leader);
+        expect(inBody('[data-testid="roster-sync-now"]').textContent).toContain('Sync this unit');
+        await choose('roster-sync-now');
         expect(post).toHaveBeenCalledWith('/units/1/roster-sync', {}, expect.any(Object));
     });
 
-    it('shows a unit leader the result of their own unit sync next to the roster stamp', () => {
+    it('shows a unit leader the result of their own unit sync next to the roster stamp, on the order of battle only when it did not succeed', () => {
+        mockPage.url = '/roster/1?view=strength';
         const base = { source: 'milpac', lastSuccessAt: '2026-10-08T09:14:00+00:00', stale: false, lastAttempt: null };
         expect(factory().find('[data-testid="roster-unit-sync"]').exists()).toBe(false);
         expect(factory({ sync: { ...base, unit: null } }).find('[data-testid="roster-unit-sync"]').exists()).toBe(false);
@@ -264,11 +345,16 @@ describe('Roster page', () => {
 
         const failed = factory({ sync: { ...base, unit: { status: 'failure', at: '2026-10-08T10:20:00+00:00' } } });
         expect(failed.find('[data-testid="roster-unit-sync"]').text()).toContain("This unit's sync failed");
+
+        mockPage.url = '/roster/1';
+        expect(factory({ sync: { ...base, unit: { status: 'success', at: '2026-10-08T10:20:00+00:00' } } }).find('[data-testid="roster-unit-sync"]').exists()).toBe(false);
+        expect(factory({ sync: { ...base, unit: { status: 'failure', at: '2026-10-08T10:20:00+00:00' } } }).find('[data-testid="roster-unit-sync"]').text()).toContain("This unit's sync failed");
     });
 
     it('says why Sync now failed instead of showing a raw error page', async () => {
         const wrapper = factory({ can: { sync: true } });
-        await wrapper.find('[data-testid="roster-sync-now"]').trigger('click');
+        await openMore(wrapper);
+        await choose('roster-sync-now');
         const options = post.mock.calls[0][2];
 
         expect(options.onHttpException({ status: 403 })).toBe(false);
@@ -286,9 +372,12 @@ describe('Roster page', () => {
     it('makes Sync now read-only while viewing as someone else', async () => {
         mockPage.props = { viewAs: { kind: 'unit', designation: '2/1/A/1-7', label: 'SGT Vasquez.R', admin: true } };
         const wrapper = factory({ can: { sync: true } });
+        await openMore(wrapper);
+        await choose('roster-sync-now');
 
-        expect(wrapper.find('[data-testid="roster-sync-now"]').exists()).toBe(false);
-        expect(wrapper.find('[aria-disabled="true"]').text()).toContain('Sync now');
+        expect(inBody('[data-testid="roster-sync-now"]').hasAttribute('data-disabled')).toBe(true);
+        expect(inBody('[data-testid="roster-sync-now"]').textContent).toContain('Sync now');
+        expect(post).not.toHaveBeenCalled();
     });
 
     it('puts the unit trail in the shell breadcrumb by name, linking in-scope ancestors only, and titles the page by name', () => {
@@ -323,7 +412,7 @@ describe('Roster page', () => {
     });
 
     it('offers All troopers, Leaders and Departed, and Unplaced with a warning count only when the server sends it (10.7)', async () => {
-        // A segmented control under the header's own tabs, so two rows of underline tabs never stack.
+        // Underline tabs, as in the picked grid.
         const views = (wrapper) => wrapper.findAll('[data-slot="saved-views"] button').map((item) => item.text().replace(/\s+(\d)/, '$1').trim());
         expect(views(factory())).toEqual(['All troopers4', 'Leaders1', 'Departed0']);
 
@@ -332,7 +421,7 @@ describe('Roster page', () => {
         expect(views(admin)).toEqual(['All troopers4', 'Leaders1', 'Departed0', 'Unplaced1']);
         expect(admin.find('[data-testid="view-unplaced"] .text-warning').text()).toBe('1');
 
-        await admin.find('[data-testid="view-unplaced"]').trigger('click');
+        await admin.find('[data-testid="view-unplaced"]').trigger('mousedown', { button: 0 });
         expect(admin.find('[data-testid="roster-unplaced"]').exists()).toBe(true);
         expect(admin.find('[data-testid="roster-orbat"]').exists()).toBe(false);
     });

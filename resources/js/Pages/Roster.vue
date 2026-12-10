@@ -4,11 +4,15 @@ import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import { toast } from "vue-sonner";
 import {
     PhArrowsClockwise,
+    PhArrowsInLineVertical,
+    PhArrowsOutLineVertical,
+    PhCaretDown,
     PhCaretRight,
-    PhCaretUpDown,
     PhCheck,
+    PhDotsThree,
     PhFlag,
     PhLockSimple,
+    PhSliders,
     PhUsersThree,
     PhWarning,
 } from "@phosphor-icons/vue";
@@ -21,9 +25,11 @@ import {
 } from "@/components/ui/dialog";
 import {
     DropdownMenu,
+    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -63,7 +69,8 @@ import { usePageTrail } from "@/composables/usePageTrail";
 
 // The roster (Stories 2.8, 4.6, 4.7, 4.9; rebuilt in 10.7 as the picked rework/epic2 Variant A "Data grid"). One page,
 // tabs in its header kept in the URL (`?view=`): the order of battle (one grid grouped by section, under saved views
-// kept in `?show=`), the attendance matrix and the unit's strength by week, plus Admin. A trooper's name opens their
+// kept in `?show=`), the attendance matrix and the unit's strength by week; Admin opens from the header's More menu,
+// beside the unit picker, with the sync and the order of battle's folding. A trooper's name opens their
 // page; "Quick look" and the matrix still open the trooper Sheet until the trooper page carries it (10.10). Every number
 // comes from RosterController, which reads the shared KPI service; nothing here re-derives a KPI.
 const props = defineProps({
@@ -260,6 +267,17 @@ watch(scopeMenuOpen, async (open) => {
     document.querySelector('[data-testid="roster-scope-menu"] [aria-current="true"]')?.scrollIntoView({ block: 'center' });
 });
 
+// The picker reads the unit in words, under the unit above it: "Alpha Company › 1st Platoon".
+const pickerLabel = computed(() =>
+    props.trail
+        .slice(-2)
+        .map((crumb) => crumb.name ?? crumb.callsign)
+        .join(" › ") || (props.unit?.name ?? "Choose a unit"),
+);
+
+// The order of battle, for the More menu's Expand all and Collapse all.
+const orbat = ref(null);
+
 function unitHref(id) {
     return `/roster/${id}?view=${view.value}`;
 }
@@ -308,6 +326,15 @@ const staleReason = computed(() => {
 // While previewing someone else (1.13) the server refuses every write, so the control says so up
 // front instead of failing on click.
 const { active: viewAs, subject: viewAsSubject } = useViewAs();
+
+// The order of battle's stamp, as the picked grid words it: "Cav roster, synced 1702Z today". A stale roster still warns.
+const orbatSyncLabel = computed(() => {
+    const at = props.sync.lastSuccessAt;
+    if (!at) return "Cav roster, never synced";
+    const today = new Date().toISOString().slice(0, 10) === at.slice(0, 10);
+
+    return `Cav roster, synced ${today ? `${zuluTime(new Date(at))} today` : clock(at)}`;
+});
 
 // The unit leader's own last sync of this echelon, apart from the roster-wide stamp.
 const unitSyncLabel = computed(() => {
@@ -385,11 +412,14 @@ function syncNow() {
         <template v-if="unit" #meta>
             <span class="lg:whitespace-nowrap"
             ><span data-testid="scope-line"
-                ><span class="font-mono text-[13px]">{{ unit.callsign ?? unit.name }}</span><template v-if="strength"
+                ><!-- The order of battle says what the picked grid says: strength and sections, then the sync. -->
+                <template v-if="view === 'orbat'"><template v-if="strength"><span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template></template
+                    ><template v-else>No troopers assigned yet</template></template
+                ><template v-else><span class="font-mono text-[13px]">{{ unit.callsign ?? unit.name }}</span><template v-if="strength"
                     >{{ " · " }}<span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template
                     >{{ " · " }}<span class="whitespace-nowrap">RC 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.rc) }}</span></span
                     >{{ " · " }}<span class="whitespace-nowrap">SP 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.sp) }}</span></span></template
-                ><template v-else>{{ " · " }}No troopers assigned yet</template></span
+                ><template v-else>{{ " · " }}No troopers assigned yet</template></template></span
             >
             ·
             <Tooltip>
@@ -400,12 +430,13 @@ function syncNow() {
                         :class="sync.stale && 'font-semibold text-warning'"
                         data-testid="roster-sync-stamp"
                     >
-                        <PhWarning v-if="sync.stale" class="size-3.5" aria-hidden="true" />{{ syncLabel }}<template v-if="sync.stale">, {{ staleReason }}</template>
+                        <PhWarning v-if="sync.stale" class="size-3.5" aria-hidden="true" />{{ view === "orbat" ? orbatSyncLabel : syncLabel }}<template v-if="sync.stale">, {{ staleReason }}</template>
                     </span>
                 </TooltipTrigger>
                 <TooltipContent class="max-w-72">{{ syncDetail }}</TooltipContent>
             </Tooltip>
-            <template v-if="unitSyncLabel">
+            <!-- On the order of battle only a failed or partial unit sync shows; the roster-wide stamp says the rest. -->
+            <template v-if="unitSyncLabel && (view !== 'orbat' || sync.unit.status !== 'success')">
                 ·
                 <span :class="sync.unit.status !== 'success' && 'text-warning'" :data-variant="sync.unit.status === 'success' ? 'neutral' : 'warn'" data-testid="roster-unit-sync">{{ unitSyncLabel }}</span>
             </template></span
@@ -419,11 +450,9 @@ function syncNow() {
             </label>
             <DropdownMenu v-if="scopeOptions.length" v-model:open="scopeMenuOpen">
                 <DropdownMenuTrigger as-child>
-                    <Button data-testid="roster-scope" :aria-label="`Unit: ${unit?.callsign ?? unit?.name}. Change unit`">
-                        <Guidon v-if="unit?.guidon" :design="unit.guidon" :height="12" />
-                        <PhUsersThree v-else />
-                        <span class="max-w-40 truncate">{{ unit?.callsign ?? unit?.name ?? "Choose a unit" }}</span>
-                        <PhCaretUpDown class="text-muted-foreground" />
+                    <Button data-testid="roster-scope" :aria-label="`Unit: ${pickerLabel}. Change unit`">
+                        <span class="max-w-72 truncate">{{ pickerLabel }}</span>
+                        <PhCaretDown class="size-3.5 text-muted-foreground" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="max-h-[min(28rem,calc(100dvh-6rem))] w-72 overflow-y-auto" data-testid="roster-scope-menu">
@@ -446,17 +475,33 @@ function syncNow() {
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            <template v-if="can.sync || can.syncUnit">
-                <Tooltip v-if="viewAs">
-                    <TooltipTrigger as-child>
-                        <Button aria-disabled="true" class="cursor-not-allowed opacity-60" @click.prevent><PhLockSimple />{{ can.sync ? "Sync now" : "Sync this unit" }}</Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Read-only while viewing as {{ viewAsSubject }}</TooltipContent>
-                </Tooltip>
-                <Button v-else :disabled="syncing" data-testid="roster-sync-now" @click="syncNow">
-                    <PhArrowsClockwise :class="syncing && 'motion-safe:animate-spin'" />{{ syncing ? "Starting sync" : can.sync ? "Sync now" : "Sync this unit" }}
-                </Button>
-            </template>
+            <!-- Less used actions, as the picked grid has none beside the picker: the sync, the Admin view, and the
+                 order of battle's folding, way up and New Recruits switch. -->
+            <DropdownMenu v-if="unit && (can.sync || can.syncUnit || can.admin || view === 'orbat')">
+                <DropdownMenuTrigger as-child>
+                    <Button size="icon" aria-label="More roster actions" data-testid="roster-more"><PhDotsThree weight="bold" /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" class="w-60" data-testid="roster-more-menu">
+                    <template v-if="can.sync || can.syncUnit">
+                        <DropdownMenuItem v-if="viewAs" disabled :title="`Read-only while viewing as ${viewAsSubject}`" data-testid="roster-sync-now">
+                            <PhLockSimple />{{ can.sync ? "Sync now" : "Sync this unit" }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem v-else :disabled="syncing" data-testid="roster-sync-now" @select="syncNow">
+                            <PhArrowsClockwise :class="syncing && 'motion-safe:animate-spin'" />{{ syncing ? "Starting sync" : can.sync ? "Sync now" : "Sync this unit" }}
+                        </DropdownMenuItem>
+                    </template>
+                    <DropdownMenuItem v-if="can.admin" data-testid="view-admin" @select="view = 'admin'"><PhSliders />Admin</DropdownMenuItem>
+                    <template v-if="view === 'orbat'">
+                        <DropdownMenuSeparator v-if="can.sync || can.syncUnit || can.admin" />
+                        <DropdownMenuItem :disabled="!orbat?.canFold" data-testid="expand-all" @select="orbat?.expandAll()"><PhArrowsOutLineVertical />Expand all</DropdownMenuItem>
+                        <DropdownMenuItem :disabled="!orbat?.canFold" data-testid="collapse-all" @select="orbat?.collapseAll()"><PhArrowsInLineVertical />Collapse all</DropdownMenuItem>
+                        <DropdownMenuCheckboxItem v-if="recruitIds.size" v-model="showRecruits" data-testid="show-recruits-menu" @select.prevent>Show New Recruits</DropdownMenuCheckboxItem>
+                        <DropdownMenuItem v-if="parentCrumb" as-child>
+                            <Link :href="unitHref(parentCrumb.id)" data-testid="roster-up"><PhCaretRight class="rotate-180" />Return to {{ parentCrumb.name ?? parentCrumb.callsign }}</Link>
+                        </DropdownMenuItem>
+                    </template>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </template>
 
         <template v-if="hasNotice" #notice>
@@ -479,7 +524,6 @@ function syncNow() {
                     <TabsTrigger value="orbat" data-testid="view-orbat">Order of battle</TabsTrigger>
                     <TabsTrigger value="matrix" data-testid="view-matrix">Attendance</TabsTrigger>
                     <TabsTrigger value="strength" data-testid="view-strength">Strength</TabsTrigger>
-                    <TabsTrigger v-if="can.admin" value="admin" data-testid="view-admin">Admin</TabsTrigger>
                 </TabsList>
             </Tabs>
         </template>
@@ -529,7 +573,7 @@ function syncNow() {
             </section>
             <StrengthView v-else-if="view === 'strength'" :unit="unit" :trends="strengthTrends" :loading="strengthLoading" @range="loadStrength" />
             <template v-else-if="view === 'orbat'">
-                <SavedViews v-model="savedView" :views="savedViews" param="show" label="Roster views" variant="segment" class="mb-3" />
+                <SavedViews v-model="savedView" :views="savedViews" param="show" label="Roster views" class="mb-3" />
                 <UnplacedView v-if="savedView === 'unplaced' && unplaced" :unplaced="unplaced" />
                 <section v-else-if="!strength && !troopers.length" class="rounded-md border border-border bg-card py-14">
                     <EmptyState :icon="PhUsersThree" :title="`No troopers in ${unit.callsign ?? unit.name} yet`">
@@ -540,8 +584,8 @@ function syncNow() {
                 </section>
                 <OrbatView
                     v-else
+                    ref="orbat"
                     v-model:query="query"
-                    v-model:show-recruits="showRecruits"
                     :units="shownUnits"
                     :troopers="shownTroopers"
                     :weeks="weeks"
@@ -549,19 +593,8 @@ function syncNow() {
                     :loading="navigating"
                     :preset="savedView"
                     :links="links"
-                    :has-recruits="recruitIds.size > 0"
                     @open="openTrooperId = $event"
-                >
-                    <template #before-filters>
-                        <Link
-                            v-if="parentCrumb"
-                            :href="unitHref(parentCrumb.id)"
-                            class="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                            data-testid="roster-up"
-                            ><PhCaretRight class="size-3.5 rotate-180" aria-hidden="true" />Return to {{ parentCrumb.callsign ?? parentCrumb.name }}</Link
-                        >
-                    </template>
-                </OrbatView>
+                />
             </template>
             <section v-else-if="!strength && !troopers.length" class="rounded-md border border-border bg-card py-14">
                 <EmptyState :icon="PhUsersThree" :title="`No troopers in ${unit.callsign ?? unit.name} yet`">

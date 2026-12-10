@@ -9,8 +9,9 @@ test('a section leader reads their section in both views and opens a trooper', a
 
     await expect(page).toHaveURL(/\/roster$/);
     await expect(page.getByRole('heading', { level: 1, name: /2nd Section/ })).toBeVisible();
-    await expect(page.getByTestId('scope-line')).toContainText('2/1/A/1-7');
-    await expect(page.getByTestId('roster-sync-stamp')).toContainText('milpac');
+    // The order of battle words its subtitle as the picked grid: strength, then the sync (Story 10.7 story match).
+    await expect(page.getByTestId('scope-line')).toContainText('active troopers');
+    await expect(page.getByTestId('roster-sync-stamp')).toContainText('Cav roster, synced');
 
     const rows = page.locator('tr[data-member]');
     await expect(rows).toHaveCount(8);

@@ -33,6 +33,7 @@ use App\Milpac\PlacementHistory;
 use App\Milpac\RosterProvenance;
 use App\Milpac\StaffPracticeHistory;
 use App\Milpac\StaffReportWeeks;
+use App\Models\PlacementSource;
 use App\Models\SyncRun;
 use App\Models\Trooper;
 use App\Models\Unit;
@@ -531,6 +532,8 @@ class RosterController extends Controller
             // serving, or for someone who left before the date was recorded.
             'departedAt' => $t->status->isServing() ? null : $t->departed_at?->toDateString(),
             'sectionId' => $t->primary_section_id,
+            // True when an Admin placed them by hand (2.7) because the sync could not; the status cell says so.
+            'placedByHand' => $t->placement_source === PlacementSource::Manual,
             // ELOA's "was" (2026-10-24): the line unit they left, when the sync saw them move.
             'was' => $t->relationLoaded('lastLineUnit') && $t->lastLineUnit !== null ? ($t->lastLineUnit->callsign ?? $t->lastLineUnit->name) : null,
             // The short name of the command billet they hold in their unit (`CO`, `PSG`, `SL`...), `Acting PL` and the
