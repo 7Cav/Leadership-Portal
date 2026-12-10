@@ -105,7 +105,7 @@ describe('Roster sync page (10.8)', () => {
         await flushPromises();
 
         expect(document.body.querySelector('[data-testid="run-error"]').textContent).toContain('did not answer within 30 seconds');
-        expect(document.body.querySelector('[data-testid="no-changes"]').textContent.trim()).toBe('The run stopped before it changed anything.');
+        expect(document.body.querySelector('[data-testid="no-changes"]').textContent.trim()).toBe('No placement moves recorded before the run stopped.');
     });
 
     it('says when no run has happened yet, and when the filters match none', () => {

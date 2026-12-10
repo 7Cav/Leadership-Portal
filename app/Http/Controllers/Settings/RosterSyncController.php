@@ -191,10 +191,23 @@ class RosterSyncController extends Controller
             'inactivated' => (int) $run->inactivated,
             'errored' => (int) $run->errored,
             'needsReview' => (int) ($run->needs_review ?? 0),
-            // A failed run's reason; a partial one's per-row detail. Cut, as the column is.
-            'error' => $run->error === null ? null : mb_substr($run->error, 0, 500),
-            'internal' => (bool) $run->internal_error,
+            // A failed run's reason; a partial one's per-row detail. Cut, as the column is. A roster run that died on an
+            // exception stored its class and message, which can carry SQL: the page says only that, and the details
+            // stay in the log the exception was reported to (Story 10.8 review findings).
+            'error' => $run->error === null ? null : (self::isExceptionText($run) ? self::INTERNAL_ERROR : mb_substr($run->error, 0, 500)),
+            'internal' => (bool) $run->internal_error || self::isExceptionText($run),
         ];
+    }
+
+    private const INTERNAL_ERROR = 'The sync stopped on an error inside the portal. The details are in the server log.';
+
+    /** Whether a run's stored error is an exception's `Class: message`, as `SyncRosterHandler::recordFailure()` writes it. */
+    private static function isExceptionText(SyncRun $run): bool
+    {
+        return $run->status === SyncRunStatus::Failure
+            && $run->source !== SyncRun::SOURCE_LOA
+            && $run->error !== null
+            && preg_match('/^\\\\?(?:[A-Za-z_][A-Za-z0-9_]*\\\\)*[A-Za-z_][A-Za-z0-9_]*(?:Exception|Error): /', $run->error) === 1;
     }
 
     /**
@@ -204,10 +217,8 @@ class RosterSyncController extends Controller
      */
     private function changesIn(SyncRun $run, PlacementHistory $placements): array
     {
-        if ($run->status === SyncRunStatus::Failure) {
-            return [];
-        }
-
+        // A failed run is read too: the sync writes placements before steps that can still throw, so a run that failed
+        // late may already have moved troopers (Story 10.8 review findings).
         $from = CarbonImmutable::instance($run->started_at)->utc();
         $until = CarbonImmutable::instance($run->finished_at ?? CarbonImmutable::now())->utc();
 

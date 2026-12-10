@@ -127,6 +127,15 @@ it('lists the roster and unit sync runs newest first, names who started each, an
         ->where('selected.changes', []));
 });
 
+it('shows a run that died on an exception as an internal error, never its message (Story 10.8 review findings)', function () {
+    $admin = User::factory()->admin()->create();
+    $run = SyncRun::factory()->create(['status' => SyncRunStatus::Failure, 'error' => 'Illuminate\\Database\\QueryException: SQLSTATE[HY000] select * from troopers']);
+
+    $this->actingAs($admin)->get("/settings/roster-sync?period=all&run={$run->id}")->assertInertia(fn ($page) => $page
+        ->where('selected.error', 'The sync stopped on an error inside the portal. The details are in the server log.')
+        ->where('selected.internal', true));
+});
+
 it('narrows the roster runs to the last 7 days by default, and by period and status when asked (Story 10.8)', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00'));
     $admin = User::factory()->admin()->create();

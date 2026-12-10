@@ -277,7 +277,7 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                         </tr>
                         <tr v-if="!runs.data.length">
                             <td colspan="6" class="px-3 py-10 text-center text-muted-foreground" data-testid="no-runs">
-                                {{ filters.period === 'all' && !filters.status ? 'No roster sync has run yet.' : 'No runs match these filters.' }}
+                                {{ runs.page > 1 && runs.total > 0 ? 'No runs on this page.' : filters.period === 'all' && !filters.status ? 'No roster sync has run yet.' : 'No runs match these filters.' }}
                             </td>
                         </tr>
                     </tbody>
@@ -304,7 +304,7 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                     </span>
                 </li>
                 <li v-if="!selected.changes?.length" class="px-3 py-6 text-center text-muted-foreground" data-testid="no-changes">
-                    {{ selected.status === 'failure' ? 'The run stopped before it changed anything.' : 'This run moved nobody between units.' }}
+                    {{ selected.status === 'failure' ? 'No placement moves recorded before the run stopped.' : 'This run moved nobody between units.' }}
                 </li>
             </ul>
             <p class="mt-2 text-[12px] text-muted-foreground">Rank and billet changes are kept on each trooper, not per run.</p>
