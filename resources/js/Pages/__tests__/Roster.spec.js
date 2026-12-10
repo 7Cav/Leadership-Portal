@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { pageTrail } from '@/composables/usePageTrail';
 import Roster from '../Roster.vue';
 import { CURRENT, roster, WEEKS } from '../../components/roster/__tests__/fixture';
 
@@ -181,7 +182,7 @@ describe('Roster page', () => {
     });
 
     it('summarises the unit with KPIs from the server', () => {
-        expect(factory().find('[data-testid="scope-line"]').text()).toBe('1st Platoon · 4 active troopers in 2 sections · RC 30d 83% · SP 30d 80%');
+        expect(factory().find('[data-testid="scope-line"]').text()).toBe('1/A/1-7 · 4 active troopers in 2 sections · RC 30d 83% · SP 30d 80%');
     });
 
     it('shows the roster source and last successful sync, flagging a failed attempt (AD-20)', () => {
@@ -290,11 +291,13 @@ describe('Roster page', () => {
         expect(wrapper.find('[aria-disabled="true"]').text()).toContain('Sync now');
     });
 
-    it('links in-scope ancestors only', () => {
-        const crumbs = factory().find('nav[aria-label="Breadcrumb"]');
+    it('puts the unit trail in the shell breadcrumb by name, linking in-scope ancestors only, and titles the page by name', () => {
+        const wrapper = factory();
 
-        expect(crumbs.findAll('li').map((li) => li.text().replace(/^\//, '').trim())).toEqual(['A/1-7', '1/A/1-7']);
-        expect(crumbs.find('a').exists()).toBe(false);
+        expect(wrapper.find('nav[aria-label="Breadcrumb"]').exists()).toBe(false);
+        expect(pageTrail.value.map((step) => step.label)).toEqual(['Alpha Company', '1st Platoon']);
+        expect(pageTrail.value.every((step) => step.href === null)).toBe(true);
+        expect(wrapper.find('h1').text()).toContain('1st Platoon');
     });
 
     it('explains an empty scope', () => {

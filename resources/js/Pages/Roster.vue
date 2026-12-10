@@ -59,6 +59,7 @@ import { forumDate, zuluTime } from "@/lib/forumDate";
 import { percentLabel } from "@/lib/roster";
 import { localTime, timeAgo } from "@/lib/timeAgo";
 import { Checkbox } from "@/components/ui/checkbox";
+import { usePageTrail } from "@/composables/usePageTrail";
 
 // The roster (Stories 2.8, 4.6, 4.7, 4.9; rebuilt in 10.7 as the picked rework/epic2 Variant A "Data grid"). One page,
 // tabs in its header kept in the URL (`?view=`): the order of battle (one grid grouped by section, under saved views
@@ -193,12 +194,14 @@ const showsIdentities = computed(() => identityGroups.value.some((group) => grou
 const hasNotice = computed(() => props.unit && (props.sync.stale || showsIdentities.value || props.sectionsWithoutSlot.length > 0));
 
 // The units above this one, then this one; the shell's own breadcrumb already says Roster.
-const crumbs = computed(() => [
-    ...props.trail.map((crumb, index) => ({
-        label: crumb.callsign ?? crumb.name,
+// The unit trail goes into the shell's breadcrumb after Roster, by name: "Roster › Alpha Company › 1st Platoon".
+const crumbs = computed(() =>
+    props.trail.map((crumb, index) => ({
+        label: crumb.name ?? crumb.callsign,
         href: crumb.inScope && index < props.trail.length - 1 ? unitHref(crumb.id) : null,
     })),
-]);
+);
+usePageTrail(crumbs);
 
 const strength = computed(() => root.value?.kpis.strength ?? 0);
 const sectionCount = computed(
@@ -373,7 +376,7 @@ function syncNow() {
 <template>
     <Head :title="unit ? `Roster ${unit.callsign ?? unit.name} · 7Cav Leadership Portal` : 'Roster · 7Cav Leadership Portal'" />
 
-    <PageHeader :title="unit ? (unit.callsign ?? unit.name) : 'Roster'" :crumbs="unit ? crumbs : []">
+    <PageHeader :title="unit ? unit.name : 'Roster'">
         <template v-if="unit" #title-suffix>
             <Guidon v-if="unit.guidon" :design="unit.guidon" :height="20" class="ml-2.5 align-[-2px]" />
             <span v-if="unit.label" class="ml-2 align-middle text-[14px] font-normal text-muted-foreground" data-testid="unit-label">· {{ unit.label }}</span>
@@ -381,7 +384,7 @@ function syncNow() {
 
         <template v-if="unit" #meta>
             <span data-testid="scope-line"
-                >{{ unit.name }}<template v-if="strength"
+                ><span class="font-mono text-[13px]">{{ unit.callsign ?? unit.name }}</span><template v-if="strength"
                     >{{ " · " }}<span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template
                     >{{ " · " }}<span class="whitespace-nowrap">RC 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.rc) }}</span></span
                     >{{ " · " }}<span class="whitespace-nowrap">SP 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.sp) }}</span></span></template
