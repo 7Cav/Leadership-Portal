@@ -908,8 +908,8 @@ class RollcallController extends Controller
 
     /**
      * The picker's sections ({@see RollcallRoster::options()}), each with where its rollcall stands for the week: the
-     * progress counts, and for the week list (Story 10.12) when practice starts (`practiceAt`, null with no slot or a
-     * cancelled week), the signed and marked tallies and the stage the week's cycle is at ({@see self::stage()}).
+     * progress counts, and for the week list (Story 10.12) who leads the section (`leader`, null with nobody in the
+     * billet), when practice starts (`practiceAt`, null with no slot or a cancelled week), the signed and marked tallies and the stage the week's cycle is at ({@see self::stage()}).
      *
      * @param  Collection<int, Unit>  $sections
      * @return list<array<string, mixed>>
@@ -933,8 +933,10 @@ class RollcallController extends Controller
         $slots = $this->schedule->slotsOf($ids);
         $closed = $this->closedSections($ids, $weekStart);
         $ended = $weekStart->addWeek()->lessThanOrEqualTo(CarbonImmutable::now());
+        // Who leads each section, named under it on the week list (Story 10.12 review): the trooper its billet maps to.
+        $leaders = $this->commands->commandersOf($ids);
 
-        return array_map(function (array $option) use ($progress, $practices, $slots, $closed, $ended, $weekStart) {
+        return array_map(function (array $option) use ($progress, $practices, $slots, $closed, $ended, $weekStart, $leaders) {
             $week = $progress->get($option['id']);
             $practice = $practices->get($option['id']);
             $strength = $week?->strength ?? 0;
@@ -955,6 +957,7 @@ class RollcallController extends Controller
                     'started' => $week !== null && ($week->signed > 0 || $week->marked > $week->onLoa),
                     'posted' => $week?->postedAt !== null,
                 ],
+                'leader' => $leaders->get($option['id'])?->display_name,
                 'practiceAt' => $this->practiceStart($practice, $slots[$option['id']] ?? null, $weekStart)?->toIso8601String(),
                 // Out of those with something to sign or mark: a trooper on leave counts as neither.
                 'signed' => $strength > $onLoa ? [$strength - $onLoa - $unsigned, $strength - $onLoa] : null,

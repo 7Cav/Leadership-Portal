@@ -373,11 +373,23 @@ it('gives anyone else a picker of the sections in their scope, grouped by platoo
             ]));
 });
 
+it('names who leads each section on the week list, by the trooper its billet maps to (Story 10.12 review)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    Trooper::factory()->create(['cav_id' => 4242, 'cav_position_id' => 77, 'rank_short' => 'SGT', 'username' => 'Okafor.B']);
+    UnitCommandMapping::factory()->create(['unit_id' => $this->sibling->id, 'cav_position_id' => 77]);
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
+        ->assertInertia(fn ($page) => $page
+            ->where('sections.0.leader', null)
+            ->where('sections.1.leader', 'SGT Okafor.B'));
+});
+
 const EMPTY_PROGRESS = ['strength' => 0, 'onLoa' => 0, 'unsigned' => 0, 'unmarked' => 0, 'started' => false, 'posted' => false];
 
 // A section with nobody to sign or mark and no slot, on the week list (Story 10.12): on the three-step flow there is
 // no create or post step, so with nothing left to do it reads ready.
-const EMPTY_LIST_ROW = ['practiceAt' => null, 'signed' => null, 'marked' => null, 'stage' => 'ready'];
+const EMPTY_LIST_ROW = ['leader' => null, 'practiceAt' => null, 'signed' => null, 'marked' => null, 'stage' => 'ready'];
 
 it('gives the week list each section\'s tallies and stage, and a rail of weeks with what still needs doing (Story 10.12)', function () {
     $platoonLeader = User::factory()->serving()->create();
