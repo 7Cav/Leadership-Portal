@@ -110,6 +110,13 @@ describe('outlineLine (Story 10.16)', () => {
         const platoon = { ...leaf(2, '1st Platoon', 'not_started'), holding: true, coverage: { sent: 0, of: 2, missing: [11, 12] }, children: [a, b] };
 
         expect(outlineLine(platoon, indexTree([platoon]))).toBe('Waiting on 1st Section (draft), 2nd Section (not started)');
+        // The outline's top unit says it in a sentence when it waits on every unit under it.
+        expect(outlineLine(platoon, indexTree([platoon]), { summary: true })).toBe('Waiting on both sections.');
+        const c = leaf(13, '3rd Section', 'draft');
+        const three = { ...platoon, coverage: { sent: 0, of: 3, missing: [11, 12, 13] }, children: [a, b, c] };
+        expect(outlineLine(three, indexTree([three]), { summary: true })).toBe('Waiting on all 3 sections.');
+        const some = { ...platoon, coverage: { sent: 1, of: 2, missing: [12] } };
+        expect(outlineLine(some, indexTree([some]), { summary: true })).toBe('Waiting on 2nd Section (not started)');
     });
 
     it('says when a report was sent and its figures, and marks an unsent one live', () => {

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
-import { PhCaretDown, PhCaretLeft, PhCaretRight, PhChecks, PhCopy, PhLightning, PhTreeStructure } from '@phosphor-icons/vue';
+import { PhCaretDown, PhCaretLeft, PhCaretRight, PhChecks, PhCopy, PhTreeStructure } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import EmptyState from '@/components/EmptyState.vue';
@@ -189,7 +189,23 @@ async function copyReminder(node) {
     });
 }
 
-const SEGMENT_COLOR = { sent: 'bg-success', draft: 'bg-warning', not_started: 'bg-border' };
+const SEGMENT_COLOR = { sent: 'bg-success', draft: 'bg-info', not_started: 'bg-border' };
+
+// The briefing's outline (epic5/VBBriefing.vue, the roll-up): the top unit is a header (px-5 py-4); each unit with units
+// under it is a ruled row with a caret (py-3); a section sits under its parent's name (py-2, no rule), its group closing
+// with a little air. One caret (size-4 and gap-3, 1.75rem) per level.
+const STEP = 1.75;
+function indent(row) {
+    const offset = props.roots.length > 1 ? STEP : 0;
+    return row.level === 1 ? '1.25rem' : `${1.25 + offset + STEP * (row.level - 2)}rem`;
+}
+
+function rowClass(row, next) {
+    if (row.level === 1) return 'py-4 border-t border-border first:border-t-0';
+    if (row.hasChildren || row.level === 2) return 'py-3 border-t border-border';
+    // The last section of its group: the briefing's list closes with pb-2.
+    return ['py-2', !next || next.level < row.level || next.hasChildren ? 'mb-2' : ''];
+}
 </script>
 
 <template>
@@ -217,10 +233,36 @@ const SEGMENT_COLOR = { sent: 'bg-success', draft: 'bg-warning', not_started: 'b
                     </Button>
                 </div>
             </template>
-            <template #details>
+            <template v-if="roots.length" #details>
+                <!-- The week's working state, kept out of the outline: the deadline, where the chain stands and the
+                     Not sent / All filter. -->
                 <span>Due {{ dayTime(week.reportDue) }}</span>
                 <span v-if="week.isCurrent" class="font-medium text-foreground tabular-nums" data-testid="countdown">{{ countdown }}</span>
                 <span v-else class="font-medium">Closed week</span>
+                <span id="progress-label" class="font-medium text-foreground tabular-nums" data-testid="progress-label">{{ progress.label }}</span>
+                <span class="tabular-nums">{{ [...progress.echelons, progress.rootStatus && `${unitLabel(roots[0])} ${progress.rootStatus}`].filter(Boolean).join(', ') }}</span>
+                <span class="flex flex-wrap gap-x-3 text-xs" data-testid="progress-counts">
+                    <span v-for="segment in progress.segments" :key="segment.status" class="inline-flex items-center gap-1.5 tabular-nums">
+                        <span class="inline-block size-2 rounded-full" :class="SEGMENT_COLOR[segment.status]" aria-hidden="true" />
+                        {{ segment.label }} {{ segment.count }}
+                    </span>
+                </span>
+                <span class="ml-auto inline-flex rounded-md border border-border bg-card p-0.5" role="group" aria-label="Filter reports">
+                    <button
+                        v-for="option in [
+                            { value: 'open', label: 'Not sent', count: openCount },
+                            { value: 'all', label: 'All', count: allCount },
+                        ]"
+                        :key="option.value"
+                        type="button"
+                        class="inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+                        :aria-pressed="filter === option.value"
+                        :data-testid="`filter-${option.value}`"
+                        @click="filter = option.value"
+                    >
+                        {{ option.label }} <span class="tabular-nums opacity-70">{{ option.count }}</span>
+                    </button>
+                </span>
             </template>
         </PageHeader>
 
@@ -231,37 +273,7 @@ const SEGMENT_COLOR = { sent: 'bg-success', draft: 'bg-warning', not_started: 'b
             </EmptyState>
 
             <template v-else>
-                <!-- Where the chain stands, and the Not sent / All filter. -->
-                <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <p id="progress-label" class="text-[14px] font-medium tabular-nums" data-testid="progress-label">{{ progress.label }}</p>
-                    <p class="text-[13px] text-muted-foreground tabular-nums">
-                        {{ [...progress.echelons, progress.rootStatus && `${unitLabel(roots[0])} ${progress.rootStatus}`].filter(Boolean).join(', ') }}
-                    </p>
-                    <p class="flex flex-wrap gap-x-3 text-xs text-muted-foreground" data-testid="progress-counts">
-                        <span v-for="segment in progress.segments" :key="segment.status" class="inline-flex items-center gap-1.5 tabular-nums">
-                            <span class="inline-block size-2 rounded-full" :class="SEGMENT_COLOR[segment.status]" aria-hidden="true" />
-                            {{ segment.label }} {{ segment.count }}
-                        </span>
-                    </p>
-                    <div class="ml-auto inline-flex rounded-md border border-border bg-card p-0.5" role="group" aria-label="Filter reports">
-                        <button
-                            v-for="option in [
-                                { value: 'open', label: 'Not sent', count: openCount },
-                                { value: 'all', label: 'All', count: allCount },
-                            ]"
-                            :key="option.value"
-                            type="button"
-                            class="inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
-                            :aria-pressed="filter === option.value"
-                            :data-testid="`filter-${option.value}`"
-                            @click="filter = option.value"
-                        >
-                            {{ option.label }} <span class="tabular-nums opacity-70">{{ option.count }}</span>
-                        </button>
-                    </div>
-                </div>
-
-                <section class="overflow-hidden rounded-xl border border-border bg-card" aria-label="Command roll-up">
+                <section class="overflow-hidden rounded-md border border-border bg-card" aria-label="Command roll-up">
                     <EmptyState v-if="!rows.length" :icon="PhChecks" title="Every report in this chain is sent" class="py-12">
                         Nothing is waiting this week.
                         <Button variant="secondary" size="sm" class="mt-3" @click="filter = 'all'">Show all reports</Button>
@@ -269,12 +281,12 @@ const SEGMENT_COLOR = { sent: 'bg-success', draft: 'bg-warning', not_started: 'b
 
                     <div v-else ref="treeEl" role="treegrid" :aria-label="`Report roll-up for ${scopeName ?? 'your scope'}`" aria-readonly="true">
                         <div
-                            v-for="row in rows"
+                            v-for="(row, index) in rows"
                             :key="row.node.id"
                             role="row"
-                            class="ol-row flex cursor-pointer items-center gap-3 border-t border-border py-3 pr-5 outline-none first:border-t-0 hover:bg-muted/40 focus-visible:shadow-[inset_0_0_0_2px_var(--ring)] aria-selected:bg-accent"
-                            :class="row.level === 1 ? 'py-4' : ''"
-                            :style="{ paddingLeft: `calc(1.25rem + 1.75rem * ${row.level - 1})` }"
+                            class="ol-row group flex cursor-pointer items-center gap-3 pr-5 outline-none hover:bg-muted/40 focus-visible:shadow-[inset_0_0_0_2px_var(--ring)] aria-selected:bg-accent"
+                            :class="rowClass(row, rows[index + 1])"
+                            :style="{ paddingLeft: indent(row) }"
                             :data-row-id="row.node.id"
                             :data-level="row.level"
                             :aria-level="row.level"
@@ -285,36 +297,43 @@ const SEGMENT_COLOR = { sent: 'bg-success', draft: 'bg-warning', not_started: 'b
                             @focus="focusedId = row.node.id"
                             @keydown="onKeydown($event, row)"
                         >
-                            <div role="gridcell" class="flex min-w-0 flex-1 items-start gap-2">
+                            <div role="gridcell" class="flex min-w-0 flex-1 items-center gap-3">
+                                <!-- The top unit is the outline's header: no caret unless the scope has several. -->
                                 <button
-                                    v-if="row.hasChildren"
+                                    v-if="row.hasChildren && (row.level > 1 || roots.length > 1)"
                                     type="button"
                                     tabindex="-1"
-                                    class="mt-0.5 grid size-5 flex-none place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                                    class="grid size-4 flex-none place-items-center text-muted-foreground hover:text-foreground"
                                     :aria-label="`${row.expanded ? 'Collapse' : 'Expand'} ${unitLabel(row.node)}`"
                                     :aria-expanded="row.expanded"
                                     @click.stop="toggle(row.node.id)"
                                 >
                                     <component :is="row.expanded ? PhCaretDown : PhCaretRight" class="size-4" aria-hidden="true" />
                                 </button>
-                                <span v-else class="w-5 flex-none" />
-                                <span class="min-w-0">
-                                    <span :class="row.level === 1 ? 'text-[16px] font-semibold' : row.hasChildren ? 'font-semibold' : 'font-medium'">{{ row.node.name }}</span>
-                                    <span v-if="row.node.callsign" class="ml-1.5 font-mono text-[12px] font-normal text-muted-foreground" data-testid="outline-callsign">{{ row.node.callsign }}</span>
+                                <span class="min-w-0 flex-1">
+                                    <span :class="row.level === 1 ? 'text-[16px] font-semibold' : row.hasChildren ? 'font-semibold' : 'font-medium group-hover:underline'">{{ row.node.name }}</span>
+                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="outline-callsign">{{ row.node.callsign }}</span>
                                     <!-- A sent snapshot this row depends on cannot be read: no numbers, never a plausible zero. -->
                                     <span v-if="!row.node.kpis && !row.node.coverage?.missing?.length" class="block text-[12px] text-warning" data-testid="kpis-unavailable">
                                         Figures unavailable: a sent report below cannot be read
                                     </span>
-                                    <span v-else class="block text-[12px] text-muted-foreground tabular-nums" data-testid="outline-line">{{ outlineLine(row.node, byId) }}</span>
+                                    <span
+                                        v-else
+                                        class="block text-muted-foreground tabular-nums"
+                                        :class="row.level === 1 ? 'text-[14px]' : 'text-[12px]'"
+                                        data-testid="outline-line"
+                                        >{{ outlineLine(row.node, byId, { summary: row.level === 1 }) }}</span
+                                    >
                                 </span>
                             </div>
                             <div role="gridcell" class="flex flex-none items-center gap-2">
-                                <!-- A leader to chase: the section's own reminder, kept on the row. Higher units have theirs in the flyout. -->
+                                <!-- A leader to chase: the section's own reminder, on the row while it is pointed at (and in the
+                                     flyout, like every unsent unit's). -->
                                 <Button
                                     v-if="row.node.status !== 'sent' && !row.hasChildren"
                                     variant="ghost"
                                     size="xs"
-                                    class="text-muted-foreground"
+                                    class="text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-focus:opacity-100 focus-visible:opacity-100"
                                     tabindex="-1"
                                     data-testid="copy-reminder-row"
                                     :aria-label="`Copy a reminder for ${unitLabel(row.node)}`"
@@ -328,10 +347,9 @@ const SEGMENT_COLOR = { sent: 'bg-success', draft: 'bg-warning', not_started: 'b
                     </div>
                 </section>
 
-                <p class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    <span>Figures from sent reports only: a unit's figures come from the sent reports below it, never from live drafts.</span>
-                    <span>RC and SP are 30-day rates.</span>
-                    <span class="inline-flex items-center gap-1"><PhLightning aria-hidden="true" />Figures marked live follow attendance until the report is sent.</span>
+                <p class="mt-3 text-[12px] text-muted-foreground">
+                    A unit's figures come from the sent reports below it only. Live drafts never stand in for them. RC and SP are 30-day
+                    rates; figures marked live follow attendance until the report is sent.
                 </p>
             </template>
         </div>
