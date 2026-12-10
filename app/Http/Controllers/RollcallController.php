@@ -1217,21 +1217,22 @@ class RollcallController extends Controller
         $unmatched = $this->capturePlayers->unmatchedFor($practice->id)->map($shape)->values()->all();
         $dismissed = $this->capturePlayers->dismissedFor($practice->id)->map($shape)->values()->all();
         $seen = $this->capturePlayers->seenCountFor($practice->id);
+        $departed = $this->capturePlayers->departedFor($practice->id)
+            ->map(fn (PracticeCapturePlayer $player) => [...$shape($player), 'trooperName' => $player->trooper?->display_name])
+            ->values()->all();
 
         return [
             // `seen` and `matched` for the status line (Story 10.13): every player the run saw, and those now linked
-            // to a trooper (not waiting for one, not dismissed as not ours).
+            // to a serving trooper (not waiting for one, not dismissed as not ours, not linked to a departed trooper).
             'capture' => [
                 'source' => $practice->capture_source,
                 'capturedAt' => $practice->captured_at->toIso8601String(),
                 'seen' => $seen,
-                'matched' => max(0, $seen - count($unmatched) - count($dismissed)),
+                'matched' => max(0, $seen - count($unmatched) - count($dismissed) - count($departed)),
             ],
             'unmatched' => $unmatched,
             'dismissed' => $dismissed,
-            'departed' => $this->capturePlayers->departedFor($practice->id)
-                ->map(fn (PracticeCapturePlayer $player) => [...$shape($player), 'trooperName' => $player->trooper?->display_name])
-                ->values()->all(),
+            'departed' => $departed,
         ];
     }
 

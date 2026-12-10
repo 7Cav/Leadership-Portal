@@ -63,6 +63,8 @@ it('lists a player linked to a departed trooper as departed, with the trooper na
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
         ->has('unmatched', 1)
         ->has('departed', 1)
+        // Of the three seen, only the one linked to a serving trooper counts as matched (Story 10.13 review findings).
+        ->where('capture.matched', 1)
         ->where('departed.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'GoneA', 'platformId' => '76561190000000040', 'retired' => false, 'idSource' => null, 'minutes' => null, 'trooperName' => $left->fresh()->display_name]));
 
     // Not linkable from the drawer: the link exists, and it is not an unmatched player.

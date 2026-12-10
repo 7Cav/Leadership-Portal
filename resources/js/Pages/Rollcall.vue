@@ -247,6 +247,9 @@ watch(
         linkedPlayers.value = [];
     },
 );
+// The capture line counts the players linked from the drawer since the page loaded as matched, so it follows the
+// links without a reload; an Undo takes one off again (review findings).
+const captureLine = computed(() => (props.capture ? { ...props.capture, matched: Math.min(props.capture.seen ?? Infinity, (props.capture.matched ?? 0) + linkedPlayers.value.length) } : null));
 const showUnmatched = computed(() => Boolean(props.capture) && unmatchedPlayers.value.length > 0);
 // How many are left, for the stepper and the review step (#176): a leader on any step sees that someone who was
 // online is not accounted for yet. It follows the drawer, so it drops as each player is linked or dismissed.
@@ -437,6 +440,11 @@ function onLinked({ player, marked, trooper, before, replaced, atRisk }) {
         clearMark: Boolean(marked),
         restoreMissed: before?.status === 'missed' && before?.source === 'auto',
     };
+    // The server has linked the ID, so the row's "no ID for this game" warning goes; an Undo puts it back (review findings).
+    if (row?.missingGame && row.missingPlatform === player.platform) {
+        entry.missing = { missingGame: row.missingGame, missingPlatform: row.missingPlatform };
+        Object.assign(row, { missingGame: null, missingPlatform: null });
+    }
     linkedPlayers.value = [...linkedPlayers.value.filter((e) => !sameUnmatched(e.player, player)), entry];
     const undo = { label: 'Undo', onClick: () => undoLink(entry) };
     const newerHere = autosave.isPending(trooper.id, 'status') || (practiceEdits.get(trooper.id) ?? 0) !== (editsAtLink.get(trooper.id) ?? 0);
@@ -477,6 +485,7 @@ async function undoLink(entry) {
     unmatchedPlayers.value = moveTo(unmatchedPlayers.value, entry.player);
     const { trooper, cleared, atRisk } = result.data ?? {};
     const row = rows.value.find((t) => t.id === entry.trooperId);
+    if (row && entry.missing) Object.assign(row, entry.missing);
     if (row && trooper && cleared && !autosave.isPending(entry.trooperId, 'status')) {
         Object.assign(row, { status: trooper.status ?? null, source: trooper.source ?? null });
         if (posted.value) editedSincePost.value = true;
@@ -1774,7 +1783,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     >
                         <template #capture>
                             <CaptureStatus
-                                :capture="capture"
+                                :capture="captureLine"
                                 :telemetry="telemetry"
                                 :window-start="trainingStart"
                                 :window-end="practiceEndsAt"

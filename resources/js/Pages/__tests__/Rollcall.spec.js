@@ -1455,6 +1455,26 @@ describe('Rollcall page', () => {
             expect(wrapper.find('[data-trooper="3"] button[data-value="present"]').attributes('aria-pressed')).toBe('false');
         });
 
+        it('clears the row\'s missing-ID warning once the server links the player, counts the player matched, and puts both back on Undo (review findings)', async () => {
+            post.mockResolvedValueOnce({ ok: true, status: 200, data: { marked: true, trooper: { id: 3, status: 'present', source: 'auto' }, atRisk: [] } });
+            const wrapper = factory({ capture: { ...CAPTURE, seen: 3, matched: 1 }, unmatched: UNMATCHED });
+            const state = wrapper.vm.$.setupState;
+            Object.assign(state.rows.find((t) => t.id === 3), { missingGame: 'Hell Let Loose', missingPlatform: 'hll' });
+            await chooseSearch(wrapper, 'unmatched-trooper', '3');
+            await wrapper.find('[data-testid="unmatched-link"]').trigger('click');
+            await flushPromises();
+
+            expect(state.rows.find((t) => t.id === 3).missingGame).toBeNull();
+            expect(state.captureLine.matched).toBe(2);
+
+            post.mockResolvedValueOnce({ ok: true, status: 200, data: { cleared: true, trooper: { id: 3, status: 'missed', source: 'auto' }, atRisk: [] } });
+            await wrapper.find('[data-testid="undo-link"]').trigger('click');
+            await flushPromises();
+
+            expect(state.rows.find((t) => t.id === 3)).toMatchObject({ missingGame: 'Hell Let Loose', missingPlatform: 'hll' });
+            expect(state.captureLine.matched).toBe(1);
+        });
+
         describe('the unlinked count in the stepper (#176)', () => {
             const TWO = [...UNMATCHED, { platform: 'arma', platformLabel: 'Arma Reforger', playerName: 'Stranger', platformId: 'a-77' }];
             const count = (wrapper) => wrapper.find('[data-step="2"] [data-testid="unlinked-count"]');
