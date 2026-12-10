@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // "Mark all attended" and "Mark the rest not attended" hold their saves for the Undo window. Leaving the step or the page
 // sends them at once instead of dropping them with the hold's timer. Against RollcallHeldMarksSeeder: each leader's
@@ -11,7 +12,7 @@ const isSave = (request) => request.method() === 'POST' && /\/rollcall\/\d+$/.te
 const nextSave = (page, timeout = 15_000) => page.waitForResponse((response) => isSave(response.request()), { timeout });
 
 async function openPractice(page, leader) {
-    await page.goto(`/__e2e/login/${leader}?to=/rollcall`);
+    await openOwnRollcall(page, leader);
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await practiceStep(page).click();
     await expect(page).toHaveURL(/step=2/);

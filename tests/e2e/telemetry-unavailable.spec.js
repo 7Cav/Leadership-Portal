@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // Story 7.9 happy path, against CaptureReviewSeeder: Voss.H leads a section whose practice this week
 // was never captured because the game server could not be read (a failed capture run, three hours ago).
 // The screen says so with the time, offers the unchanged manual rollcall, and "Try again" asks again.
 
 test('a practice whose last capture failed shows the unavailable banner, the manual screen and Try again', async ({ page }) => {
-    await page.goto('/__e2e/login/Voss.H?to=/rollcall');
+    await openOwnRollcall(page, 'Voss.H');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await page.getByRole('button', { name: /^Step 2, Section practice/ }).click();
 

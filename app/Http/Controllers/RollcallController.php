@@ -45,7 +45,6 @@ use App\Commands\Practices\SectionsWithoutSlot;
 use App\Commands\Practices\SetPracticeSlot;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Kpi\AutoExcused;
-use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\TrooperAttendance;
 use App\Loa\LoaCover;
@@ -77,9 +76,7 @@ use App\Repositories\RollcallFlow;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperGameIdentityRepository;
 use App\Repositories\TrooperRepository;
-use App\Repositories\UnitActingLeadRepository;
 use App\Repositories\UnitCommandMappingRepository;
-use App\Repositories\UnitDesignationOrder;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\WeeklyReportRepository;
@@ -99,7 +96,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -123,16 +119,6 @@ use Throwable;
  */
 class RollcallController extends Controller
 {
-    /**
-     * The cookie that remembers the section a user last opened, suffixed with their user id so two
-     * people sharing a browser keep their own. Encrypted like every portal cookie, so it is only
-     * ever a section id the portal set; it is still checked against the scope before it is used.
-     */
-    private const REMEMBERED_SECTION_COOKIE = 'rollcall_section_';
-
-    /** How long the remembered section is kept: a year, in minutes. */
-    private const REMEMBERED_SECTION_MINUTES = 525_600;
-
     /**
      * How many past weeks the week navigation flags when they still need work: the KPI window, the
      * weeks whose marks still feed the at-risk flags (AD-21).
@@ -166,8 +152,6 @@ class RollcallController extends Controller
         private readonly SectionFireteams $fireteams,
         private readonly RollcallGuests $guests,
         private readonly GameRepository $games,
-        private readonly Headcount $headcount,
-        private readonly UnitActingLeadRepository $actingLeads,
         private readonly CrossSectionSightingRepository $sightings,
         private readonly MarkAttendanceHandler $makeups,
         private readonly UpcomingLeave $upcomingLeave,
@@ -182,12 +166,9 @@ class RollcallController extends Controller
     ) {}
 
     /**
-     * The rollcall of `$unit` for the requested week. Without a unit, a section leader lands on
-     * their own section and anyone whose scope holds exactly one section on that one; everyone
-     * else gets the section picker. The section the user last opened in this browser wins over
-     * both while it is still in their scope. `?pick=1` always gets the picker (the page's "Choose a
-     * section" link). A view-as preview neither follows nor records the remembered section, so it
-     * never moves the real user's choice.
+     * The rollcall of `$unit` for the requested week. Without a unit, everyone gets the week list of
+     * the sections in their scope (Story 10.12: the list is the landing, a section leader included);
+     * `?pick=1` is still accepted and reads the same.
      *
      * Without `?week`, a section opens on the week whose report is still due ({@see WeekOf::reporting()}) while
      * that section has not sent it: on the Saturday after a week ends, the leader lands on the week they still
@@ -209,22 +190,8 @@ class RollcallController extends Controller
 
         $scope = $this->scope->resolve($user);
         $sections = $this->units->sectionsAmong($scope);
-        // A week the leader named is kept on the redirect, even the running one: without it the section would open
-        // on a report still due instead.
-        $weekQuery = $request->query('week') === null ? [] : ['week' => $weekStart->toDateString()];
-        $previewing = $this->scope->activeViewAs($user) !== null;
 
         if ($unit === null) {
-            $landing = match (true) {
-                $request->boolean('pick') => null,
-                $previewing => $this->landingSection($user, $sections),
-                default => $this->rememberedSection($request, $user, $sections) ?? $this->landingSection($user, $sections),
-            };
-
-            if ($landing !== null) {
-                return redirect()->route('rollcall.show', ['unit' => $landing->id, ...$weekQuery]);
-            }
-
             $options = $this->pickerOptions($sections, $weekStart);
 
             return Inertia::render('Rollcall', [
@@ -237,10 +204,6 @@ class RollcallController extends Controller
 
         // Scope first, so a unit outside it is a 403 whether or not it exists (AD-8).
         $section = $this->pages->rollcall($user, $unit, $scope)->orAbort();
-
-        if (! $previewing) {
-            Cookie::queue(self::REMEMBERED_SECTION_COOKIE.$user->id, (string) $section->id, self::REMEMBERED_SECTION_MINUTES);
-        }
 
         $reportingWeek = WeekOf::reporting(CarbonImmutable::now());
 
@@ -825,49 +788,6 @@ class RollcallController extends Controller
     private function requestedWeek(?string $week, CarbonImmutable $currentWeek): CarbonImmutable
     {
         return $week === null ? $currentWeek : WeekOf::start(CarbonImmutable::createFromFormat('!Y-m-d', $week, 'UTC'));
-    }
-
-    /**
-     * The section this user last opened in this browser, when it is still one of `$sections` (their
-     * scope); null otherwise.
-     *
-     * @param  Collection<int, Unit>  $sections
-     */
-    private function rememberedSection(Request $request, User $user, Collection $sections): ?Unit
-    {
-        $id = (int) $request->cookie(self::REMEMBERED_SECTION_COOKIE.$user->id);
-
-        return $id > 0 ? $sections->firstWhere('id', $id) : null;
-    }
-
-    /**
-     * The section a user opens the rollcall on without choosing: the one their billet commands, else
-     * one they are acting lead of, else the first section of the first platoon in their scope, in
-     * designation order ({@see UnitDesignationOrder}). Only a section with troopers is landed on
-     * ({@see Headcount::withoutEmptyLineUnits()}, #426) unless every one in scope is empty; the
-     * picker still lists the empty ones. In a person preview the billet and acting leads are the
-     * previewed person's ({@see ScopeResolver::landingAccount()}), so the preview opens where they
-     * would. Null only when their scope holds no section, which leaves the (empty) picker.
-     *
-     * @param  Collection<int, Unit>  $sections  the sections in the user's scope
-     */
-    private function landingSection(User $user, Collection $sections): ?Unit
-    {
-        $withTroopers = $this->headcount->withoutEmptyLineUnits($sections);
-        $candidates = $withTroopers->isEmpty() ? $sections : $withTroopers;
-
-        $account = $this->scope->landingAccount($user);
-        $commanded = $account === null ? null : $this->commands->commandedUnitFor($account);
-        $own = $commanded === null ? null : $candidates->firstWhere('id', $commanded->id);
-
-        if ($own !== null) {
-            return $own;
-        }
-
-        $ordered = $candidates->count() <= 1 ? $candidates : UnitDesignationOrder::sort($candidates, $this->units->tree());
-        $actingFor = ($account === null ? collect() : $this->actingLeads->unitsLedBy($account))->pluck('id')->flip();
-
-        return $ordered->first(fn (Unit $section) => $actingFor->has($section->id)) ?? $ordered->first();
     }
 
     /**

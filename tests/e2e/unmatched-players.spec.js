@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // Story 7.7 happy path, against CaptureReviewSeeder: Hartmann.L leads a section whose practice this
 // week was captured with three players no trooper is linked to ("Dubes", "RandoGuy88" and "Halvorsen";
 // Halvorsen.K already holds another HLL ID, so linking them asks to replace or cancel, #176).
 
 test('a section leader links unmatched players to troopers, replacing an old ID only when asked, and dismisses another, with undo', async ({ page }) => {
-    await page.goto('/__e2e/login/Hartmann.L?to=/rollcall');
+    await openOwnRollcall(page, 'Hartmann.L');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     // The count shows in the stepper from whichever step the rollcall opens on (#176).
     const count = page.getByTestId('unlinked-count');

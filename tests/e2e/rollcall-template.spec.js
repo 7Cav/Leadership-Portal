@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // Story 3.11 happy path, against the shared E2E seed (Database\Seeders\ReportRollupSeeder): an Admin (Pike.S) edits Alpha
 // Company's rollcall template, and a section leader under it (Vasquez.R, 2/1/A/1-7) sees the new standard in the forum
@@ -20,7 +21,7 @@ test('an Admin edits the company template and the section\'s rollcall post follo
     await expect(admin.getByTestId('active-version')).toContainText(/Version [2-9]/);
 
     const leader = await (await browser.newContext()).newPage();
-    await leader.goto('/__e2e/login/Vasquez.R?to=/rollcall');
+    await openOwnRollcall(leader, 'Vasquez.R');
     await leader.getByRole('button', { name: /^Step 3, Review and post/ }).click();
 
     await expect(leader.getByTestId('template-version')).toContainText(/template version [2-9]/);

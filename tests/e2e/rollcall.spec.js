@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { freshSection } from './fresh-section.js';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // Stories 3.7–3.10 happy path, against the shared E2E seed (Database\Seeders\ReportRollupSeeder):
 // Vasquez.R leads 2/1/A/1-7, whose troopers carry four weeks of rollcalls and practice marks.
@@ -7,8 +8,8 @@ import { freshSection } from './fresh-section.js';
 const saved = (page) =>
     page.waitForResponse((response) => response.request().method() === 'POST' && /\/rollcall\/\d+$/.test(response.url()), { timeout: 15_000 });
 
-test('a section leader lands on their section\'s rollcall', async ({ page }) => {
-    await page.goto('/__e2e/login/Vasquez.R?to=/rollcall');
+test('a section leader opens their section from the week list', async ({ page }) => {
+    await openOwnRollcall(page, 'Vasquez.R');
 
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('2/1/A/1-7');
@@ -25,7 +26,7 @@ test('a section leader lands on their section\'s rollcall', async ({ page }) => 
 // attempt left there.
 test('a section leader signs and marks practice, and finds both saved after a reload', async ({ page }) => {
     const leader = freshSection();
-    await page.goto(`/__e2e/login/${leader}?to=/rollcall`);
+    await openOwnRollcall(page, leader);
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await page.getByRole('button', { name: /^Step 1, Signatures/ }).click();
 
@@ -50,7 +51,7 @@ test('a section leader signs and marks practice, and finds both saved after a re
 
 test('a section leader copies the forum post and marks the rollcall posted', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/__e2e/login/Vasquez.R?to=/rollcall');
+    await openOwnRollcall(page, 'Vasquez.R');
     await page.getByRole('button', { name: /^Step 3, Review and post/ }).click();
 
     await expect(page.getByTestId('forum-bbcode')).toContainText('Rollcall, week of');
@@ -71,7 +72,7 @@ test('trooper cards keep the name visible when the sidebar and summary leave the
     // At 1024px the sidebar and the week summary leave each card about 390px wide, less than the
     // buttons' fixed width, so the card has to stack instead of squeezing the name to nothing.
     await page.setViewportSize({ width: 1024, height: 800 });
-    await page.goto('/__e2e/login/Vasquez.R?to=/rollcall');
+    await openOwnRollcall(page, 'Vasquez.R');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
 
     const checkCards = async () => {

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // #485: the content security policy (SetSecurityHeaders, config/csp.php) lets every page load what it needs. A source
 // the policy leaves out would show as a `securitypolicyviolation` event and a "Refused to ..." console error, so this
@@ -43,7 +44,7 @@ test('the main pages load with no content security policy violation', async ({ p
     await page.keyboard.press('Escape');
 
     // The rollcall.
-    await page.goto('/__e2e/login/Vasquez.R?to=/rollcall');
+    await openOwnRollcall(page, 'Vasquez.R');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await expect(page.getByTestId('week-heading')).toContainText('Week Ending ');
 

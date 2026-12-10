@@ -10,9 +10,9 @@ use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\UnitRepository;
 
-// Where the roster and the rollcall open when no unit is named (#426): a person preview opens where that person
-// would, the rollcall follows acting leads as the roster does, and the rollcall lands on a section with troopers
-// while its picker still lists the empty ones.
+// Where the roster and the rollcall open when no unit is named (#426): a person preview opens the roster where that
+// person would, and the rollcall always opens on the week list of the sections in scope (Story 10.12), which still
+// lists the empty ones.
 //
 // 7CAV → 1-7 → A/1-7 → {1/A/1-7 → {1/1/A/1-7, 2/1/A/1-7}, 2/A/1-7 → 1/2/A/1-7}. Every section has a trooper.
 
@@ -67,14 +67,14 @@ describe('a person preview opens where that person would', function () {
         $this->get('/roster')->assertInertia(fn ($page) => $page->where('unit.id', $this->section2->id));
     });
 
-    it('opens the rollcall on the section of a section leader who also holds a grant over the battalion', function () {
+    it('opens the rollcall on the week list for a section leader who also holds a grant over the battalion', function () {
         $leader = rlLeaderOf($this->section2, 100);
         PortalRoleGrant::factory()->create(['user_id' => $leader->id, 'unit_id' => $this->battalion->id]);
 
-        $this->actingAs($leader)->get('/rollcall')->assertRedirect("/rollcall/{$this->section2->id}");
+        $this->actingAs($leader)->get('/rollcall')->assertOk()->assertInertia(fn ($page) => $page->where('section', null));
 
         $this->actingAs($this->admin)->post('/view-as', ['kind' => 'user', 'id' => $leader->id]);
-        $this->get('/rollcall')->assertRedirect("/rollcall/{$this->section2->id}");
+        $this->get('/rollcall')->assertOk()->assertInertia(fn ($page) => $page->where('section', null));
     });
 
     it('opens the roster on the unit an acting lead with no billet leads, with a grant over the company', function () {
@@ -87,7 +87,7 @@ describe('a person preview opens where that person would', function () {
 
         $this->actingAs($this->admin)->post('/view-as', ['kind' => 'user', 'id' => $lead->id]);
         $this->get('/roster')->assertInertia(fn ($page) => $page->where('unit.id', $this->section2->id));
-        $this->get('/rollcall')->assertRedirect("/rollcall/{$this->section2->id}");
+        $this->get('/rollcall')->assertOk()->assertInertia(fn ($page) => $page->where('section', null));
     });
 
     it('opens on the billet of a trooper with no account yet', function () {
@@ -97,7 +97,7 @@ describe('a person preview opens where that person would', function () {
         $this->actingAs($this->admin)->post('/view-as', ['kind' => 'trooper', 'id' => $trooper->id])->assertSessionHasNoErrors();
 
         $this->get('/roster')->assertInertia(fn ($page) => $page->where('unit.id', $this->platoon2->id));
-        $this->get('/rollcall')->assertRedirect("/rollcall/{$this->section3->id}");
+        $this->get('/rollcall')->assertOk()->assertInertia(fn ($page) => $page->where('section', null));
     });
 
     it('opens a unit preview at that unit, not at the viewer\'s own billet inside it', function () {
@@ -111,42 +111,31 @@ describe('a person preview opens where that person would', function () {
 });
 
 describe('the rollcall landing', function () {
-    it('follows an acting lead, as the roster does', function () {
+    it('opens the week list for a platoon leader who is acting lead of a section, not that section', function () {
         $platoonLeader = rlLeaderOf($this->platoon1, 100);
         rlActingLead($platoonLeader, $this->section3);
 
-        $this->actingAs($platoonLeader)->get('/rollcall')->assertRedirect("/rollcall/{$this->section3->id}");
+        $this->actingAs($platoonLeader)->get('/rollcall')->assertOk()->assertInertia(fn ($page) => $page->where('section', null));
     });
 
-    it('skips a section with no troopers, but the picker still lists it as having none', function () {
+    it('lists a section with no troopers on the week list as having none', function () {
         $empty = app(UnitRepository::class)->create(UnitType::Section, 'New Section', '0/1/A/1-7', $this->platoon1->id);
         $platoonLeader = rlLeaderOf($this->platoon1, 100);
 
-        $this->actingAs($platoonLeader)->get('/rollcall')->assertRedirect("/rollcall/{$this->section1->id}");
-
-        $sections = collect($this->get('/rollcall?pick=1')->viewData('page')['props']['sections'])->keyBy('id');
+        $sections = collect($this->actingAs($platoonLeader)->get('/rollcall')->viewData('page')['props']['sections'])->keyBy('id');
 
         expect($sections->keys()->all())->toHaveCount(3)->toContain($empty->id)
             ->and($sections[$empty->id]['progress']['strength'])->toBe(0);
+
+        // ?pick=1, the old link to the list, still reads the same.
+        expect(collect($this->get('/rollcall?pick=1')->viewData('page')['props']['sections'])->keys()->all())->toHaveCount(3);
     });
 
-    it('lands on the first section when every one in scope is empty', function () {
-        $units = app(UnitRepository::class);
-        $platoon = $units->create(UnitType::Platoon, '3rd Platoon', '3/A/1-7', $this->company->id);
-        $first = $units->create(UnitType::Section, '1st Section', '1/3/A/1-7', $platoon->id);
-        $units->create(UnitType::Section, '2nd Section', '2/3/A/1-7', $platoon->id);
-        $platoonLeader = rlLeaderOf($platoon, 100);
-
-        $this->actingAs($platoonLeader)->get('/rollcall')->assertRedirect("/rollcall/{$first->id}");
-        // Followed: on a Saturday before the report deadline the bare URL opens the week still due.
-        $this->followingRedirects()->get("/rollcall/{$first->id}")->assertOk();
-    });
-
-    it('skips an empty section for its own leader too, when another in their scope has troopers', function () {
+    it('opens the week list for a section leader too, with a section of their own and a grant over the platoon', function () {
         $empty = app(UnitRepository::class)->create(UnitType::Section, 'New Section', '3/1/A/1-7', $this->platoon1->id);
         $leader = rlLeaderOf($empty, 100);
         PortalRoleGrant::factory()->create(['user_id' => $leader->id, 'unit_id' => $this->platoon1->id]);
 
-        $this->actingAs($leader)->get('/rollcall')->assertRedirect("/rollcall/{$this->section1->id}");
+        $this->actingAs($leader)->get('/rollcall')->assertOk()->assertInertia(fn ($page) => $page->where('section', null));
     });
 });

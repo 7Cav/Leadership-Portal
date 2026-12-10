@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { freshSection } from './fresh-section.js';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // The B/2-7 and C/ACD test feedback (06DEC26): next week's roll call posted early, the {{nickname}} and {{milpac_url}}
 // template codes, a forum [XTABLE] pasted into a template, and long typed text that wraps instead of running off the page.
@@ -13,7 +14,7 @@ async function sample(page) {
 }
 
 test('a section leader opens next week and can post its roll call, with signatures and practice shut until it starts', async ({ page }) => {
-    await page.goto('/__e2e/login/Vasquez.R?to=/rollcall');
+    await openOwnRollcall(page, 'Vasquez.R');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
 
     await page.getByTestId('next-week').click();

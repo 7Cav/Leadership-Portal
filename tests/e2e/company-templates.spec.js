@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // #375 against the shared E2E seed (Database\Seeders\ReportRollupSeeder): Alpha Company's commander (Hale.S) adds a
 // template of the company's own, and a section leader under it (Vasquez.R, 2/1/A/1-7) picks it for their rollcall post.
@@ -25,7 +26,7 @@ test('a company commander adds a template and a section leader picks it for the 
     await expect(co.getByTestId('active-version')).toHaveText('Version 2');
 
     const leader = await (await browser.newContext()).newPage();
-    await leader.goto('/__e2e/login/Vasquez.R?to=/rollcall');
+    await openOwnRollcall(leader, 'Vasquez.R');
     await leader.getByRole('button', { name: /^Step 3, Review and post/ }).click();
     await leader.getByTestId('template-pick-select').click();
     await leader.getByRole('option', { name: NAME, exact: true }).click();
