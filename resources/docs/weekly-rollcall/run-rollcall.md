@@ -164,7 +164,7 @@ On the new roll call, closing the week is sending its weekly report.
 
 1. When everyone is signed and marked, confirm the practice in the header, then choose **Next: close for review** (or step 4, **Close for review**).
 2. Under **Update the forum post with every mark**, choose **Copy the post**, edit your roll call post on the forum with it (**Open the thread** takes you there when you gave its link), then tick **I edited it in the thread**. Ticked it by mistake? Untick it.
-3. Under **Why did they miss practice?**, choose a reason for each trooper who missed. Then check the training, and write your **Notes to send with this report**. They save as you type and are the report's own notes and reasons.
+3. Under **Why did they miss practice?**, choose a reason for each trooper who missed. Then check the training, and write your **Notes for command**. They save as you type and are the report's own notes and reasons.
 4. Under **Before you close**, check **Practice slot set** (listed only while your section has none), **Practice confirmed**, **Every trooper has a mark**, **Forum post edited** and a reason for each trooper who missed. **Close and send report** opens once the section has a practice slot and the practice is confirmed.
 5. Choose **Close and send report**. The report opens with its send window: answer any make-up still owed, then send it. See [Write and send your report](/docs/weekly-report/send-your-report).
 

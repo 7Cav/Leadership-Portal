@@ -335,7 +335,7 @@ leaves the Cav; one who left before it began doing so has no date and is on no p
   12 before it), each with its send status, KPIs and change from last week. A section leader goes straight to their own
   report.
 - A unit's report (`/reports/<unit>/<week>`):
-  - Section report: KPIs and the change from last week, a "Ready to send" checklist (Roll call complete, Practice marked,
+  - Section report: KPIs and the change from last week, a "Before you send" checklist (Roll call complete, Practice marked,
     Practice slot set and Practice confirmed, which both block the send, Unaccounted troopers explained, Training subject filled, Notes reviewed), a reason for each unaccounted trooper from
     a fixed list, the training subject (last sent subject offered as a suggestion), notes, history and an 8 week trend.
   - Suggested reasons: where the portal's data says why a trooper is unaccounted, their reason is pre-selected:

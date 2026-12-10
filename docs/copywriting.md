@@ -91,7 +91,7 @@ Exclamation marks: never. There is no exception.
   chips and badges, single-line hints that are not a full sentence, `aria-label` text.
 - A period on: every full sentence in hints, empty-state bodies, toast descriptions, dialog bodies and error messages.
   If a hint has two sentences, both end with a period.
-- Question marks only on real questions: confirm dialog titles ("Freeze and send this report?") and "Trouble signing
+- Question marks only on real questions: confirm dialog titles ("Send the 2nd Section report?") and "Trouble signing
   in?".
 - Colons introduce a reason or a list: "Read-only: a staff grant lets you view this section, not mark it",
   "Waiting on 1/A/1-7, 2/A/1-7.".
