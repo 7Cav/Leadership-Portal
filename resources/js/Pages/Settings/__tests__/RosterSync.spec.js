@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import RosterSync from '../RosterSync.vue';
 
 const get = vi.fn();
@@ -45,6 +45,8 @@ function factory(over = {}) {
     return mount(RosterSync, {
         props: {
             tab: 'roster',
+            filters: { period: '7', status: null },
+            figures: { nextSyncAt: '2026-12-07T18:00:00Z', troopers: 1184, unplaced: 3 },
             runs: { data: runs, page: 1, lastPage: 1, total: runs.length },
             selected: { ...runs[0], changes: [{ kind: 'moved', trooperId: 7, trooper: 'PFC Brandt.L', from: '2/1/A/1-7', to: '1/1/A/1-7' }], loa: null },
             sync,
@@ -55,34 +57,73 @@ function factory(over = {}) {
 }
 
 describe('Roster sync page (10.8)', () => {
-    it('lists the runs newest first with who started them, a status and the changes or the failure', () => {
-        const rows = factory().findAll('[data-testid="runs"] li');
+    beforeEach(() => (document.body.innerHTML = ''));
 
-        expect(rows[0].text()).toContain('the schedule · 8 changes');
+    it('shows the figures strip: last good sync, next sync, troopers in the cache and those not placed', () => {
+        const figures = factory().get('[data-testid="sync-figures"]').text();
+
+        expect(figures).toContain('Last successful sync');
+        expect(figures).toContain('Next sync');
+        expect(figures).toContain('1,184');
+        expect(figures).toContain('Not placed in a section3');
+    });
+
+    it('lists the runs in one table with status, changes, time taken, who started them and why one failed', () => {
+        const rows = factory().findAll('[data-testid="runs"] tbody tr');
+
         expect(rows[0].text()).toContain('Succeeded');
-        expect(rows[1].text()).toContain('Pike.S · The Cav roster did not answer within 30 seconds.');
+        expect(rows[0].text()).toContain('8');
+        expect(rows[0].text()).toContain('41 s');
+        expect(rows[0].text()).toContain('Schedule');
         expect(rows[1].text()).toContain('Failed');
-        expect(rows[0].find('a').attributes('aria-current')).toBe('true');
+        expect(rows[1].text()).toContain('Pike.S');
+        expect(rows[1].text()).toContain('The Cav roster did not answer within 30 seconds.');
         expect(rows[1].find('a').attributes('href')).toBe('/settings/roster-sync?run=411');
     });
 
-    it('sums up the picked run and lists the moves it wrote', () => {
-        const wrapper = factory();
+    it('narrows the runs by period and status with a visit, keeping the other filter', async () => {
+        const wrapper = factory({ filters: { period: '30', status: null } });
 
-        expect(wrapper.find('[data-testid="run-summary"]').text()).toBe('Succeeded in 41 s · 2 troopers added, 5 updated, 1 left · started by the schedule');
-        expect(wrapper.find('[data-testid="run-changes"] tbody tr').text()).toContain('2/1/A/1-7 to 1/1/A/1-7');
+        await wrapper.get('[data-testid="filter-status"]').setValue('failure');
+        expect(get.mock.calls.at(-1)[0]).toBe('/settings/roster-sync?period=30&status=failure');
+        await wrapper.get('[data-testid="filter-period"]').setValue('7');
+        expect(get.mock.calls.at(-1)[0]).toBe('/settings/roster-sync');
     });
 
-    it("shows a failed run's error", () => {
+    it('opens the picked run in a flyout with its summary and the moves it wrote', async () => {
+        factory();
+        await flushPromises();
+        const flyout = document.body.querySelector('[data-slot="record-flyout"]');
+
+        expect(flyout.querySelector('[data-testid="run-summary"]').textContent).toBe('Succeeded in 41 s · 2 troopers added, 5 updated, 1 left · started by the schedule');
+        expect(flyout.querySelector('[data-testid="run-changes"]').textContent).toContain('2/1/A/1-7 to 1/1/A/1-7');
+    });
+
+    it("shows a failed run's error in the flyout", async () => {
         const failed = run({ id: 411, status: 'failure', error: 'The Cav roster did not answer within 30 seconds.' });
-        const wrapper = factory({ selected: { ...failed, changes: [], loa: null } });
+        factory({ selected: { ...failed, changes: [], loa: null } });
+        await flushPromises();
 
-        expect(wrapper.find('[data-testid="run-error"]').text()).toContain('did not answer within 30 seconds');
-        expect(wrapper.find('[data-testid="no-changes"]').text()).toBe('The run stopped before it changed anything.');
+        expect(document.body.querySelector('[data-testid="run-error"]').textContent).toContain('did not answer within 30 seconds');
+        expect(document.body.querySelector('[data-testid="no-changes"]').textContent.trim()).toBe('The run stopped before it changed anything.');
     });
 
-    it('says when no run has happened yet', () => {
-        expect(factory({ runs: { data: [], page: 1, lastPage: 1, total: 0 }, selected: null }).find('[data-testid="no-runs"]').text()).toContain('No roster sync has run yet');
+    it('says when no run has happened yet, and when the filters match none', () => {
+        const none = { runs: { data: [], page: 1, lastPage: 1, total: 0 }, selected: null };
+
+        expect(factory({ ...none, filters: { period: 'all', status: null } }).get('[data-testid="no-runs"]').text()).toBe('No roster sync has run yet.');
+        expect(factory(none).get('[data-testid="no-runs"]').text()).toBe('No runs match these filters.');
+    });
+
+    it('shows the last org import, with the full report after an import run from here', () => {
+        const lastImport = { at: '2026-12-06T10:00:00Z', by: 'Pike.S' };
+        const importResult = { unitsCreated: 2, mappingsCreated: 14, mappingsRepointed: 1, skippedTitles: ['Ghost Position'] };
+
+        expect(factory({ lastImport }).get('[data-testid="last-import"]').text()).toContain('by Pike.S');
+        const card = factory({ lastImport, importResult }).get('[data-testid="last-import"]').text();
+        expect(card).toContain('created 2 units and 14 billet mappings');
+        expect(card).toContain('Skipped 1 position');
+        expect(card).toContain('Ghost Position');
     });
 
     it('lists the leave posts kept for review on the LOA tab, with the rule and a link to each thread', () => {
