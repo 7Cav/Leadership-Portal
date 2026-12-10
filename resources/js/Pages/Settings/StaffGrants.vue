@@ -49,8 +49,10 @@ const props = defineProps({
 // Something about a grant needs a look: it lapses or ends within a week (or has), its holder left, or its unit is inactive.
 const needsLook = (grant) => grantStatus(grant).soon || grant.holder_serving === false || !!grant.unit_inactive;
 
-// Everyone with access beyond their own billet, by person. Grant holders are portal users (by id); Admins by billet and
-// Regimental HQ staff are troopers (by their name, which both lists share).
+// Everyone with access beyond their own billet, by person. Grant holders come as portal users (a username, such as
+// Reyes.M); Admins by billet and Regimental HQ staff as troopers (a display name, such as PFC Reyes.M). All three are keyed
+// by the username, the display name's last word, so someone who is both shows once with all their access.
+const personKey = (name) => `n:${String(name ?? '').trim().split(/\s+/).pop().toLowerCase()}`;
 const people = computed(() => {
     const byKey = new Map();
     const add = (key, name) => {
@@ -61,7 +63,7 @@ const people = computed(() => {
 
     for (const billet of props.adminViaBillet.filter((item) => item.adminGroup)) {
         for (const holder of billet.holders) {
-            const person = add(`n:${holder}`, holder);
+            const person = add(personKey(holder), holder);
             person.admin = true;
             person.own ||= billet.own;
             person.billet ??= billet.title;
@@ -69,18 +71,19 @@ const people = computed(() => {
         }
     }
     for (const trooper of props.regimentalHq) {
-        const person = add(`n:${trooper.name}`, trooper.name);
+        const person = add(personKey(trooper.name), trooper.name);
         person.billet ??= trooper.billet;
         person.hqId = trooper.id;
         person.access.push('The whole regiment, read-only, by placement on Regimental HQ');
     }
     for (const grant of sortGrants(props.grants)) {
-        const person = add(`u:${grant.user_id}`, grant.username);
+        const person = add(personKey(grant.username), grant.username);
         person.userId = grant.user_id;
         person.grants.push(grant);
     }
 
-    const all = [...byKey.values()].map((person) => ({ ...person, flag: person.grants.some(needsLook) }));
+    // Test ids keep the user id for a grant holder and the name for anyone else.
+    const all = [...byKey.values()].map((person) => ({ ...person, tid: person.userId ? `u:${person.userId}` : `n:${person.name}`, flag: person.grants.some(needsLook) }));
 
     // Grants due within a week (and anyone else needing a look) first, then the Admins and Regimental HQ, then the rest.
     return [...all.filter((person) => person.flag), ...all.filter((person) => !person.flag && !person.grants.length), ...all.filter((person) => !person.flag && person.grants.length)];
@@ -276,19 +279,19 @@ const entryClass = (active) => [
                                 type="button"
                                 :class="entryClass(item.key === view)"
                                 :aria-current="item.key === view ? 'page' : undefined"
-                                :data-testid="`person-${item.key}`"
+                                :data-testid="`person-${item.tid}`"
                                 @click="pick(item.key)"
                             >
                                 <span class="min-w-0 flex-1">
                                     <span class="flex items-center gap-1.5 font-medium">
                                         {{ item.name }}
-                                        <PhShieldCheck v-if="item.admin" class="size-3.5 text-muted-foreground" aria-label="Admin" :data-testid="`person-admin-${item.key}`" />
+                                        <PhShieldCheck v-if="item.admin" class="size-3.5 text-muted-foreground" aria-label="Admin" :data-testid="`person-admin-${item.tid}`" />
                                     </span>
                                     <span class="block truncate text-[12px] text-muted-foreground">
                                         {{ item.grants.length ? `${item.grants.length} ${item.grants.length === 1 ? 'grant' : 'grants'} · ${item.grants[0].unit_label}` : item.billet || 'Regimental HQ' }}
                                     </span>
                                 </span>
-                                <span v-if="item.flag" class="size-2 shrink-0 rounded-full bg-warning" :data-testid="`person-flag-${item.key}`">
+                                <span v-if="item.flag" class="size-2 shrink-0 rounded-full bg-warning" :data-testid="`person-flag-${item.tid}`">
                                     <span class="sr-only">Needs a look</span>
                                 </span>
                             </button>

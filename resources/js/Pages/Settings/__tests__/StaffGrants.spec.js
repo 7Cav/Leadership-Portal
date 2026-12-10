@@ -137,6 +137,17 @@ describe('Settings/StaffGrants', () => {
         expect(wrapper.find('[data-testid="no-grants-note"]').text()).toBe('Nobody has a grant yet; these are the Admins.');
     });
 
+    it('lists a grant holder who is also an Admin by billet once, with both their billet and their grants', async () => {
+        const grant = { ...GRANTS[0], id: 105, user_id: 14, username: 'Mercer.T' };
+        const wrapper = mount(StaffGrants, {
+            props: { grants: [grant], units: UNITS, users: USERS, adminViaBillet: [{ id: 31, title: 'Regimental Chief of Staff', group: 'Regimental HQ', adminGroup: true, holders: ['COL Mercer.T'], own: false }], isAdmin: true },
+        });
+
+        expect(wrapper.findAll('[data-testid^="person-u:"], [data-testid^="person-n:"]')).toHaveLength(1);
+        expect(wrapper.find('[data-testid="person-admin-u:14"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="person-u:14"]').text()).toContain('COL Mercer.T');
+    });
+
     it('hides the grant form and every action for a non-Admin (AC #4 — UI mirrors the server gate)', async () => {
         const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: false } });
 
