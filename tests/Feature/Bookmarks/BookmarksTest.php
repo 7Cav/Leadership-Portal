@@ -159,7 +159,7 @@ it('drops a bookmark the user can no longer open when the list is read', functio
     $this->actingAs($grant)->get('/home')->assertInertia(fn (Assert $page) => $page
         ->has('bookmarks.items', 2)
         ->where('bookmarks.items.0.label', 'Roster A/1-7')
-        ->where('bookmarks.items.1.label', 'Games'));
+        ->where('bookmarks.items.1.label', 'Games and servers'));
     expect(Bookmark::query()->where('user_id', $grant->id)->count())->toBe(2);
 
     // The grant ends: the company is no longer in scope.

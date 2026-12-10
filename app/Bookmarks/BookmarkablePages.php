@@ -44,7 +44,7 @@ final class BookmarkablePages
         'settings.org-structure' => 'Org structure',
         'settings.staff-grants' => 'Staff grants',
         'settings.templates' => 'Templates',
-        'settings.games' => 'Games',
+        'settings.games' => 'Games and servers',
         'settings.servers' => 'Servers',
         'settings.audit-log' => 'Audit log',
         'settings.activity-log' => 'Activity log',
