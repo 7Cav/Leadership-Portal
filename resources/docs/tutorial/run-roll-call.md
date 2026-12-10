@@ -34,7 +34,7 @@ Roll call is the weekly task the rest of the portal is built on. Your section's 
 1. In step 3, **Sign and mark**, each trooper needs two choices: the **Roll call signing** and the **Attendance (SP)**. The portal reads the replies in the thread you linked every hour and signs each trooper from their reply, and with a practice slot set it reads the game server after practice, so most fill in by themselves. Change any that are wrong.
 2. A trooper whose reply could not be read says so under their name, with **Read the reply**. Open it and choose their signing yourself: **Will attend**, **Will not attend**, **Make-up requested** or **Excused**. Choose for anyone who didn't reply the same way. Every change saves as you click, and a reply never changes a signing you set.
 3. An empty choice is outlined until you pick one. Troopers with both chosen fold into **Both chosen**.
-4. Once the practice is over, choose **Confirm practice took place** in the header, or **Practice did not take place** if it did not take place.
+4. Once the practice is over, choose **Confirm practice took place** under **Details** in the header, or **Practice did not take place** if it did not take place.
 
 Troopers on leave are already locked: their row says both are set from the leave. You do not mark them.
 
