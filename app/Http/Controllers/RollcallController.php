@@ -941,7 +941,9 @@ class RollcallController extends Controller
             $onLoa = $week?->onLoa ?? 0;
             $unsigned = $week?->unsigned ?? 0;
             $unmarked = $week === null ? 0 : $week->strength - $week->marked;
-            $created = RollcallFlow::of($practice, $weekStart) === RollcallFlow::V1 || $practice?->rollcall_created_at !== null;
+            // The three-step flow has no create or post step, so its week is open from the start.
+            $v1 = RollcallFlow::of($practice, $weekStart) === RollcallFlow::V1;
+            $created = $v1 || $practice?->rollcall_created_at !== null;
 
             return [
                 ...$option,
@@ -957,7 +959,7 @@ class RollcallController extends Controller
                 // Out of those with something to sign or mark: a trooper on leave counts as neither.
                 'signed' => $strength > $onLoa ? [$strength - $onLoa - $unsigned, $strength - $onLoa] : null,
                 'marked' => $strength > $onLoa ? [max(0, $strength - $onLoa - $unmarked), $strength - $onLoa] : null,
-                'stage' => self::stage(in_array($option['id'], $closed, true), $created, $week?->postedAt !== null, $ended, $unsigned + $unmarked === 0),
+                'stage' => self::stage(in_array($option['id'], $closed, true), $created, $v1 || $week?->postedAt !== null, $ended, $unsigned + $unmarked === 0),
             ];
         }, $this->roster->options($sections));
     }

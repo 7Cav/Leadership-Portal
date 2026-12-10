@@ -375,8 +375,9 @@ it('gives anyone else a picker of the sections in their scope, grouped by platoo
 
 const EMPTY_PROGRESS = ['strength' => 0, 'onLoa' => 0, 'unsigned' => 0, 'unmarked' => 0, 'started' => false, 'posted' => false];
 
-// A section with nobody to sign or mark, no slot and nothing posted yet, on the week list (Story 10.12).
-const EMPTY_LIST_ROW = ['practiceAt' => null, 'signed' => null, 'marked' => null, 'stage' => 'created'];
+// A section with nobody to sign or mark and no slot, on the week list (Story 10.12): on the three-step flow there is
+// no create or post step, so with nothing left to do it reads ready.
+const EMPTY_LIST_ROW = ['practiceAt' => null, 'signed' => null, 'marked' => null, 'stage' => 'ready'];
 
 it('gives the week list each section\'s tallies and stage, and a rail of weeks with what still needs doing (Story 10.12)', function () {
     $platoonLeader = User::factory()->serving()->create();
@@ -392,7 +393,7 @@ it('gives the week list each section\'s tallies and stage, and a rail of weeks w
             ->where('sections.0.signed', [0, 1])
             ->where('sections.0.marked', [0, 1])
             ->where('sections.0.stage', 'open')
-            ->where('sections.1.stage', 'created')
+            ->where('sections.1.stage', 'open')
             ->where('weekRail.0', ['date' => '2026-10-03', 'needs' => 2, 'current' => true])
             ->where('weekRail.1', ['date' => '2026-09-26', 'needs' => 1, 'current' => false]));
 
