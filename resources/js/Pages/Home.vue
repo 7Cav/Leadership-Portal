@@ -40,6 +40,8 @@ const props = defineProps({
     attention: { type: Object, default: null },
     // The direct subordinate units of the viewer's scope with KPIs and report status (Story 5.11).
     units: { type: Array, default: () => [] },
+    // Whether the viewer's whole scope is one section (a section leader's Home); null from an older server.
+    ownSection: { type: Boolean, default: null },
     // The week's five steps per section in scope (the step lanes and matrix).
     steps: { type: Array, default: () => [] },
     // The viewer's own staff report while it is due and not sent, `{ week, due, href }`, or null.
@@ -122,8 +124,8 @@ const countdown = computed(() => {
     return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m left`;
 });
 
-// A section leader's own section is the one unit row (the server sends the root itself when it has no children).
-const ownSection = computed(() => props.units.length === 1 && props.units[0].type === 'section');
+// A section leader's Home: the server says so, as one unit row cannot tell a section from a one-section platoon.
+const ownSection = computed(() => props.ownSection ?? (props.units.length === 1 && props.units[0].type === 'section'));
 
 // The week step by step: folded for anyone above a section, open for a section leader, whose week it is.
 const weekOpen = ref(ownSection.value);

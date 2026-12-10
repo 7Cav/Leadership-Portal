@@ -23,6 +23,7 @@ use App\Loa\LoaProvenance;
 use App\Loa\LoaReviewQueue;
 use App\Milpac\RosterProvenance;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportStatus;
 use App\Repositories\AttendanceRepository;
@@ -121,6 +122,9 @@ class HomeController extends Controller
             // several units, or a unit with no guidon above it.
             'guidon' => $roots->count() === 1 ? $this->guidons->designsFor($roots, inherit: true)[$roots->first()->id] : null,
             'guidonUnit' => $roots->count() === 1 ? ($roots->first()->callsign ?? $roots->first()->name) : null,
+            // A section leader's Home: the viewer's whole scope is one section. A platoon leader of a one-section platoon
+            // also gets one unit row, so the page cannot tell from the rows alone (Story 10.15 review findings).
+            'ownSection' => $roots->count() === 1 && $roots->first()->type === UnitType::Section,
             'week' => [
                 // Saturday 00:00 UTC (AD-11). The page draws Sat → Fri plus the due Saturday.
                 'start' => $weekStart->toIso8601String(),

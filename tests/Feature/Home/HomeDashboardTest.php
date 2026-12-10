@@ -143,6 +143,11 @@ describe('KPI tiles (Story 5.9)', function () {
         dashboard($this->commander)(fn ($page) => $page->where('kpis.current.strength', 7));
     });
 
+    it('tells the page when the viewer\'s whole scope is one section, and not for a platoon (Story 10.15 review findings)', function () {
+        dashboard($this->sectionLeader)(fn ($page) => $page->where('ownSection', true));
+        dashboard($this->commander)(fn ($page) => $page->where('ownSection', false));
+    });
+
     it('gives a viewer with no scope no tiles rather than zeros', function () {
         dashboard(User::factory()->serving()->create())(fn ($page) => $page->where('kpis', null));
     });

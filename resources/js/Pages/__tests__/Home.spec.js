@@ -180,6 +180,12 @@ describe('Home page', () => {
             expect(status('sent')).toMatch(/^Your report is sent\. Due /);
         });
 
+        it('does not speak to a platoon leader of a one-section platoon as that section\'s leader (review findings)', () => {
+            const status = mount(Home, { props: { week: WEEK, steps: [step(5, 'draft')], units: [section], ownSection: false } }).get('[data-testid="home-status"]').text();
+
+            expect(status).not.toMatch(/^Your report/);
+        });
+
         it('says when every section report is sent, and when there is none this week', () => {
             expect(mount(Home, { props: { week: WEEK, steps: [step(1, 'sent'), step(2, 'sent')], units: [platoon] } }).get('[data-testid="home-status"]').text()).toMatch(/^All 2 section reports are sent\./);
             expect(factory().get('[data-testid="home-status"]').text()).toMatch(/^No section reports this week yet\. Due /);
