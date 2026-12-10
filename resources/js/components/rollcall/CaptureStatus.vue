@@ -43,12 +43,19 @@ const reason = computed(() => {
 
     return `${feed.value} could not be read.`;
 });
+// Said in the tooltip (and to a screen reader), as the picked line keeps to one row.
+const noServer = computed(() =>
+    props.telemetry?.detail === 'no_server'
+        ? `The portal can read who joined ${props.telemetry.platformLabel} practice, but no training server is picked for it yet. Nothing is wrong with your roll call.`
+        : null,
+);
+const telemetryTooltip = computed(() => (failed.value ? `${reason.value} Nothing was pre-filled.` : (noServer.value ?? undefined)));
 </script>
 
 <template>
     <p
         v-if="capture"
-        class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"
+        class="mt-4 flex items-center gap-2 text-[13px]"
         :title="tooltip"
         data-testid="capture-banner"
     >
@@ -57,7 +64,14 @@ const reason = computed(() => {
         <span v-if="capture.seen !== undefined" class="text-muted-foreground tabular-nums" data-testid="capture-matched">· {{ capture.matched }} of {{ capture.seen }} players matched</span>
         <span class="sr-only">. {{ tooltip }}</span>
     </p>
-    <p v-else-if="telemetry" class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="telemetry-banner" :data-state="telemetry.state" role="status">
+    <p
+        v-else-if="telemetry"
+        class="mt-4 flex items-center gap-2 text-[13px]"
+        :title="telemetryTooltip"
+        data-testid="telemetry-banner"
+        :data-state="telemetry.state"
+        role="status"
+    >
         <span class="size-2 rounded-full" :class="failed ? 'bg-warning' : 'bg-muted-foreground/50'" aria-hidden="true" />
         <template v-if="failed">
             <span>The server could not be read</span>
@@ -72,7 +86,7 @@ const reason = computed(() => {
             >
                 <PhCircleNotch v-if="retrying" class="size-3.5 animate-spin" aria-hidden="true" />{{ retrying ? 'Trying' : 'Try now' }}
             </button>
-            <span class="w-full text-[12px] text-muted-foreground" data-testid="telemetry-reason">{{ reason }} Nothing was pre-filled.</span>
+            <span class="sr-only" data-testid="telemetry-reason">{{ reason }} Nothing was pre-filled.</span>
         </template>
         <template v-else-if="telemetry.detail === 'impossible'">
             <span>Server data can't be read automatically for {{ telemetry.platformLabel }}</span>
@@ -80,9 +94,7 @@ const reason = computed(() => {
         <template v-else>
             <span>No server set up for this section</span>
             <Link href="/settings/games" class="text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="telemetry-games">Games and servers</Link>
-            <span v-if="telemetry.detail === 'no_server'" class="w-full text-[12px] text-muted-foreground">
-                The portal can read who joined {{ telemetry.platformLabel }} practice, but no training server is picked for it yet. Nothing is wrong with your roll call.
-            </span>
+            <span v-if="noServer" class="sr-only">{{ noServer }}</span>
         </template>
     </p>
 </template>

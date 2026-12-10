@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { PhCircleNotch, PhWarning } from '@phosphor-icons/vue';
+import { PhCircleNotch, PhWarning, PhX } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -62,6 +62,10 @@ watch(open, (now) => {
     error.value = null;
     asking.value = null;
 });
+
+// As the picked mockup: a long ID by its last six, the whole one in the tooltip; time on the server in hours and minutes.
+const tail = (id) => (id && id.length > 12 ? `…${id.slice(-6)}` : id);
+const onServer = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`);
 
 const chosenPlayer = computed(() => candidates.value.find(({ player }) => KEY(player) === choice.value)?.player ?? null);
 const label = computed(() =>
@@ -144,12 +148,19 @@ function submit() {
                 <PhWarning class="size-4" weight="fill" aria-hidden="true" />
             </button>
         </PopoverTrigger>
-        <PopoverContent align="start" class="w-[400px] max-w-[calc(100vw-2rem)] p-4 text-[13px]" data-testid="identity-popover">
+        <PopoverContent align="start" :side-offset="6" class="w-[400px] max-w-[calc(100vw-2rem)] bg-card p-4 text-[14px]" data-testid="identity-popover">
             <form :aria-label="`Link a ${game} identity for ${name}`" @submit.prevent="submit">
-                <p class="font-semibold">{{ name }} has no {{ game }} identity</p>
-                <p class="text-[12px] text-muted-foreground">
-                    {{ automatic ? 'So the server cannot see them. Link one and this practice fills in.' : 'Attendance on this game is marked by hand, so nothing is missed; link one for the record.' }}
-                </p>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <p class="font-semibold">{{ name }} has no {{ game }} identity</p>
+                        <p class="text-[12px] text-muted-foreground">
+                            {{ automatic ? 'So the server cannot see them. Link one and this practice fills in.' : 'Attendance on this game is marked by hand, so nothing is missed; link one for the record.' }}
+                        </p>
+                    </div>
+                    <button type="button" class="grid size-6 shrink-0 place-items-center rounded hover:bg-muted" aria-label="Close" data-testid="identity-close" @click="open = false">
+                        <PhX class="size-3.5" aria-hidden="true" />
+                    </button>
+                </div>
 
                 <template v-if="asking">
                     <div class="mt-3 rounded-md border border-warning/45 bg-warning/8 p-3" role="alert" data-testid="identity-replace">
@@ -177,9 +188,9 @@ function submit() {
                             <span class="min-w-0 flex-1">
                                 <span class="flex items-center justify-between gap-2">
                                     <span class="font-medium">{{ player.playerName }}</span>
-                                    <span v-if="player.minutes !== null && player.minutes !== undefined" class="text-[12px] text-muted-foreground tabular-nums">{{ player.minutes }} min</span>
+                                    <span v-if="player.minutes !== null && player.minutes !== undefined" class="text-[12px] text-muted-foreground tabular-nums">{{ onServer(player.minutes) }}</span>
                                 </span>
-                                <span class="block truncate font-mono text-[12px] text-muted-foreground">{{ player.platformId }} · {{ player.platformLabel }}</span>
+                                <span class="block font-mono text-[12px] text-muted-foreground" :title="player.platformId">{{ tail(player.platformId) }} · {{ player.platformLabel }}</span>
                                 <span v-if="index === 0 && score >= 0.6" class="block text-[12px] text-muted-foreground" data-testid="identity-suggested">Suggested: closest to the name</span>
                             </span>
                         </label>

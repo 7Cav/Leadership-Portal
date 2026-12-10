@@ -266,6 +266,8 @@ const unmatchedLinkLabel = computed(() => {
 
     return 'Players on the server';
 });
+// The legend under the rows (Story 10.13, as picked): a captured practice with a trooper the server cannot see.
+const captureNote = computed(() => Boolean(props.capture) && rows.value.some((t) => t.missingGame && t.missingGameAutomatic !== false));
 const showDrawer = computed(
     () =>
         Boolean(props.capture) &&
@@ -1355,11 +1357,9 @@ const signIntro = computed(() => {
     if (!props.capture && props.telemetry) return 'Signings come from the thread. Choose every SP mark by hand this week.';
     const prefilled = Boolean(props.capture) || props.priorWeekMarked || rows.value.some((t) => !isLocked(t) && (t.rollcall ?? 'unsigned') !== 'unsigned');
     if (!prefilled) return 'Nothing was pre-filled: no marks last week, no replies read yet, and the server saw nobody. Choose a signing and an SP mark for each trooper.';
-    const sp = props.capture
-        ? `SP from ${captureLabel.value} (read ${capturedLabel.value})`
-        : props.priorWeekMarked
-          ? "SP is yours to set; last week's marks show as a suggestion"
-          : 'SP is yours to set';
+    // Read from the server (Story 10.13, as picked): the source and the time are on the capture line below.
+    if (props.capture) return 'Signings come from the thread and SP from the server. Change any that are wrong.';
+    const sp = props.priorWeekMarked ? "SP is yours to set; last week's marks show as a suggestion" : 'SP is yours to set';
 
     return `Each trooper needs a roll call signing and an attendance at SP. Signings are read from the replies in the thread every hour and ${sp}; change any that are wrong.`;
 });
@@ -1806,16 +1806,20 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             />
                         </template>
                         <template #after>
-                            <!-- The players the server saw and nobody matches: a link under the list, right-aligned as the story, opening their flyout. -->
-                            <p v-if="showDrawer" class="mt-3 text-right text-[12px]">
+                            <!-- The capture note and the players who are not ours, as the capture story (10.13) draws them under the list. -->
+                            <p v-if="captureNote || showDrawer" class="mt-2 text-[12px] text-muted-foreground" data-testid="capture-note">
+                                <template v-if="captureNote">
+                                    <PhWarning class="mr-1 inline size-3.5 text-warning" weight="fill" aria-hidden="true" />No game identity, so the server cannot see
+                                    them: click the icon to link one.
+                                </template>
                                 <button
+                                    v-if="showDrawer"
                                     type="button"
-                                    class="underline underline-offset-2 hover:decoration-2"
-                                    :class="showUnmatched ? 'text-warning' : unmatchedPlayers.length ? 'text-foreground' : 'text-muted-foreground'"
+                                    class="underline underline-offset-2 hover:text-foreground hover:decoration-2"
                                     data-testid="unmatched-open"
                                     @click="unmatchedOpen = true"
                                 >
-                                    <span data-testid="unmatched-banner">{{ unmatchedLinkLabel }}</span>
+                                    Players who are not ours<span class="sr-only">: </span><span class="sr-only" data-testid="unmatched-banner">{{ unmatchedLinkLabel }}</span>
                                 </button>
                             </p>
                             <RecordFlyout v-model:open="unmatchedOpen" title="Players on the server" kind="Practice capture">
