@@ -90,6 +90,10 @@ class TrooperDetailController extends Controller
                 'missed' => $attendance->missed,
                 'atRisk' => $attendance->atRisk(),
                 'onLoa' => $attendance->onLoa,
+                // The weeks (Y-m-d) of the practices counted in `missed`, and those with a make-up requested and not
+                // done yet, oldest first: the at-risk notice names them (Story 10.10).
+                'missedWeeks' => array_values($attendance->missedWeeks),
+                'makeupOwedWeeks' => array_values($attendance->makeupOwedWeeks),
             ],
             // The first day of a leave starting next Cav week, for the "Leave from" label; null with none (read-only).
             'leaveFrom' => $this->upcomingLeave->startingAfter([$trooper->id], $week)[$trooper->id] ?? null,

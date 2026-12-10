@@ -31,11 +31,22 @@ class TrooperFactory extends Factory
             'rank' => $rank,
             'rank_short' => $rankShort,
             'billet' => fake()->randomElement(['Rifleman', 'Grenadier', 'Automatic Rifleman', 'Combat Medic']),
-            'mos' => fake()->bothify('##?'),
+            // A code as the Cav roster sends it (it sends no title).
+            'mos' => fake()->randomElement(['11B', '11C', '68W', '25U', '255N']),
             // Joined years before any week a test reads: a join date inside the KPI window excuses that week
             // automatically (`Kpi\AutoExcused`), so a test that wants a recruit sets `tis` itself.
             'tis' => fake()->dateTimeBetween('2000-01-01', '2019-12-31')->format('Y-m-d'),
-            'tig' => fake()->date(),
+            // Promoted on or after they joined, never before (a date drawn from 1970 on read "Time in grade 40y 9m" for
+            // someone who joined in 2011). A `tis` set in the future keeps the join date itself.
+            'tig' => function (array $attributes): ?string {
+                if (($attributes['tis'] ?? null) === null) {
+                    return fake()->dateTimeBetween('-5 years')->format('Y-m-d');
+                }
+
+                $joined = new \DateTimeImmutable($attributes['tis'] instanceof \DateTimeInterface ? $attributes['tis']->format('Y-m-d') : (string) $attributes['tis']);
+
+                return $joined > new \DateTimeImmutable ? $joined->format('Y-m-d') : fake()->dateTimeBetween($joined)->format('Y-m-d');
+            },
             'status' => TrooperStatus::Combat,
         ];
     }

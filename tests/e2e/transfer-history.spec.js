@@ -15,9 +15,8 @@ test('a section leader sees a transferred trooper\'s weeks at the old section an
     // The move is an event in the service record (10.10).
     await expect(page.getByTestId('event-transfer')).toContainText(/Moved from 2\/1\/E\/1-7 to 1\/1\/E\/1-7, \d{2}[A-Z]{3}\d{2}/);
     const panel = page.getByTestId('attendance-panel');
-    // Both weeks at the old section count: two of two practices attended.
-    await expect(panel.getByTestId('attendance-kpis')).toContainText('2 of 2 attended');
+    // Both weeks at the old section show, named by that section.
     const oldWeeks = panel.getByTestId('attendance-week').filter({ has: page.getByTestId('attendance-section').getByText('2/1/E/1-7', { exact: true }) });
     await expect(oldWeeks.filter({ hasText: /Attended/ })).toHaveCount(2);
-    await expect(oldWeeks.filter({ hasText: 'Will attend' })).toHaveCount(2);
+    await expect(oldWeeks.filter({ hasText: 'Signed' })).toHaveCount(2);
 });

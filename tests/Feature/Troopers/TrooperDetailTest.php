@@ -499,7 +499,7 @@ describe('the leadership quick actions (6.7)', function () {
         milpacOpen($this->actingAs($this->leader), $trooper)->assertInertia(fn ($page) => $page
             ->where('actions', [
                 ['key' => 'section-roster', 'label' => 'Open section roster', 'href' => "/roster/{$this->section1->id}"],
-                ['key' => 'rollcall', 'label' => 'Jump to roll call', 'href' => "/rollcall/{$this->section1->id}?focus={$trooper->id}"],
+                ['key' => 'rollcall', 'label' => 'Open in roll call', 'href' => "/rollcall/{$this->section1->id}?focus={$trooper->id}"],
             ]));
     });
 
@@ -552,7 +552,7 @@ describe('the leadership quick actions (6.7)', function () {
         PortalRoleGrant::factory()->create(['user_id' => $staff->id, 'unit_id' => $platoonId]);
 
         milpacOpen($this->actingAs($staff), milpacTrooper($this->section2))->assertInertia(fn ($page) => $page
-            ->where('actions.2', ['key' => 'readiness-matrix', 'label' => 'View platoon readiness matrix', 'href' => "/readiness/{$platoonId}"]));
+            ->where('actions.2', ['key' => 'readiness-matrix', 'label' => 'Platoon training', 'href' => "/readiness/{$platoonId}"]));
     });
 
     it('offers an Admin the same section actions, and none for a trooper the sync has not placed', function () {

@@ -55,7 +55,13 @@ const sync = (overrides = {}) => ({ source: 'milpac', lastSuccessAt: '2026-10-08
 // A fact's value in the facts strip.
 const fact = (wrapper, id) => wrapper.get(`[data-testid="${id}"] [data-slot="figure-value"]`).text();
 
-const page = (props = {}) => mount(TrooperDetail, { props: { trooper: trooper(), courses: courses(), awards: awards(), timeline: timeline(), actions: [], sync: sync(), ...props } });
+// The More menu drawn in place, so its links can be read (Story 10.10 story match).
+const inPlace = { template: '<div><slot /></div>' };
+const page = (props = {}) =>
+    mount(TrooperDetail, {
+        props: { trooper: trooper(), courses: courses(), awards: awards(), timeline: timeline(), actions: [], sync: sync(), ...props },
+        global: { stubs: { RowMenu: { template: '<div data-testid="trooper-more"><slot /></div>' }, DropdownMenuItem: inPlace } },
+    });
 
 describe('TrooperDetail', () => {
     describe('ID block (6.3)', () => {
@@ -64,7 +70,9 @@ describe('TrooperDetail', () => {
 
             expect(wrapper.get('h1').text()).toBe('SPC Milkovic.D');
             expect(wrapper.get('[data-testid="trooper-subtitle"]').text()).toContain('Assistant Section Leader');
-            expect(wrapper.get('[data-testid="trooper-subtitle"]').text()).toContain('1/1/E/2-7 Nightriders');
+            // The unit in words, the callsign in its hover (Story 10.10 story match).
+            expect(wrapper.get('[data-testid="unit-words"]').text()).toContain('Nightriders');
+            expect(wrapper.get('[data-testid="unit-words"]').attributes('title')).toBe('1/1/E/2-7 Nightriders');
             expect(fact(wrapper, 'milpac-id')).toBe('4374');
             expect(wrapper.get('[data-testid="milpac-link"]').attributes('href')).toBe('https://7cav.us/rosters/profile/4374/');
             expect(wrapper.get('[data-testid="milpac-link"]').attributes('rel')).toContain('noopener');
@@ -158,13 +166,14 @@ describe('TrooperDetail', () => {
             expect(wrapper.get('[data-testid="legend-transfer"]').text()).toBe('Transfer');
             expect(rows[2].text()).toContain('Manual, section leader');
             expect(rows).toHaveLength(20);
-            expect(rows[0].text()).toContain('This week');
-            expect(rows[2].text()).toContain('25SEP26');
+            expect(rows[0].text()).toContain('03OCT26');
+            expect(rows[2].text()).toContain('19SEP26');
+            // A week at another unit names it; their own weeks need no label (Story 10.10 story match).
             expect(rows[2].get('[data-testid="attendance-section"]').text()).toBe('2/1/A/1-7');
-            expect(rows[2].text()).toContain('Will attend');
+            expect(rows[0].find('[data-testid="attendance-section"]').exists()).toBe(false);
+            expect(rows[2].text()).toContain('Signed');
             expect(rows[2].text()).toContain('Attended');
             expect(rows[3].text()).toContain('On LOA');
-            expect(rows[19].get('[data-testid="attendance-section"]').text()).toBe('None');
             expect(rows[19].text()).toContain('No section that week');
         });
 
@@ -173,9 +182,7 @@ describe('TrooperDetail', () => {
 
             // 22AUG26 to 28AUG26 ends before the join date; 29AUG26 to 04SEP26 holds it.
             expect(rows[6].text()).toContain('Not in the unit yet');
-            expect(rows[6].get('[data-testid="attendance-section"]').text()).toBe('None');
             expect(rows[5].text()).not.toContain('Not in the unit yet');
-            expect(rows[5].get('[data-testid="attendance-section"]').text()).toBe('1/1/E/2-7');
         });
 
         it('shows the weeks from a departure on as left the Cav, keeping what was recorded in the week they left (#623)', () => {
@@ -183,11 +190,14 @@ describe('TrooperDetail', () => {
 
             expect(rows[0].text()).toContain('Left the Cav');
             expect(rows[1].text()).toContain('Left the Cav');
-            expect(rows[2].text()).toContain('Will attend');
+            expect(rows[2].text()).toContain('Signed');
         });
 
-        it('labels the field Section for a section and Unit for anything else (#622)', () => {
-            expect(page({ trooper: trooper({ section: { id: 3, type: 'section', name: 'Nightriders', callsign: '1/1/E/2-7' } }) }).get('[data-testid="section-term"]').text()).toBe('Section');
+        it('labels the field Unit and names it in words, the section then its platoon (#622, Story 10.10 story match)', () => {
+            const placed = page({ trooper: trooper({ section: { id: 3, type: 'section', name: '2nd Section', callsign: '2/1/A/1-7' }, unitPath: ['2nd Section', '1st Platoon', 'Alpha Company'] }) });
+            expect(placed.get('[data-testid="section-term"]').text()).toBe('Unit');
+            expect(placed.get('[data-testid="section"] dd').text()).toBe('2nd Section, 1st Platoon');
+            expect(placed.get('[data-testid="unit-words"]').text()).toContain('2nd Section, 1st Platoon, Alpha Company');
             expect(page({ trooper: trooper({ section: { id: 4, type: 'company', name: 'ELOA', callsign: 'ELOA' } }) }).get('[data-testid="section-term"]').text()).toBe('Unit');
         });
 
@@ -242,13 +252,18 @@ describe('TrooperDetail', () => {
             expect(page().get('[data-testid="milpac-link"]').text()).toContain('7cav.us');
         });
 
-        it('shows the KPI row, the leave ahead and an at-risk notice from what the roster Sheet showed (10.10)', () => {
-            const kpis = { rc: [3, 4], sp: [2, 4], missed: 2, atRisk: true, onLoa: false };
+        it('shows the leave ahead and an at-risk notice above Attendance, naming the missed weeks, with no figure tiles (10.10 story match)', () => {
+            const kpis = { rc: [3, 4], sp: [2, 4], missed: 2, atRisk: true, onLoa: false, missedWeeks: ['2026-09-19', '2026-09-26'], makeupOwedWeeks: ['2026-09-26'] };
             const wrapper = page({ kpis, leaveFrom: '2026-10-12', attendance: [{ week: '2026-10-03', section: { id: 3, label: '1/1/E/2-7' }, rollcall: null, status: null, source: null, held: false, loa: false }] });
 
-            expect(wrapper.get('[data-testid="attendance-kpis"]').text()).toContain('3 of 4 signed');
-            expect(wrapper.get('[data-testid="attendance-kpis"]').text()).toContain('2 of 4 attended');
-            expect(wrapper.get('[data-testid="at-risk-notice"]').text()).toContain('Missed 2 section practices');
+            expect(wrapper.find('[data-testid="attendance-kpis"]').exists()).toBe(false);
+            const notice = wrapper.get('[data-testid="at-risk-notice"]');
+            expect(notice.text()).toContain('At risk: missed 2 of the last 4 practices');
+            expect(notice.text()).toContain('19SEP26 and 26SEP26.');
+            expect(notice.text()).toContain('A make-up was requested for 26SEP26 and is not done yet.');
+            const column = wrapper.get('[data-testid="column-record"]').element;
+            expect(column.contains(notice.element)).toBe(true);
+            expect(notice.element.compareDocumentPosition(wrapper.get('[data-testid="attendance-panel"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
             expect(wrapper.get('[data-testid="leave-from"]').text()).toBe('Leave from 12OCT26');
             expect(page().find('[data-testid="at-risk-notice"]').exists()).toBe(false);
         });
@@ -528,17 +543,17 @@ describe('TrooperDetail', () => {
             { key: 'rollcall', label: 'Jump to roll call', href: '/rollcall/3?focus=7' },
         ];
 
-        it('draws each action the server sent as a link, in order', () => {
+        it('puts the roll call on the title row and the section roster with the way back in More (Story 10.10 story match)', () => {
             const wrapper = page({ actions });
-            const links = wrapper.findAll('[data-testid="quick-actions"] a');
+            const ids = wrapper.findAll('[data-testid="quick-actions"] a').map((a) => a.attributes('data-testid'));
 
-            expect(links.map((a) => a.text()).slice(1, 3)).toEqual(['Open section roster', 'Jump to roll call']);
-            expect(links[1].attributes('href')).toBe('/roster/3');
+            expect(ids).toEqual(['action-rollcall', 'milpac-link', 'back-to-roster', 'action-section-roster']);
+            expect(wrapper.get('[data-testid="trooper-more"] [data-testid="action-section-roster"]').attributes('href')).toBe('/roster/3');
             expect(wrapper.get('[data-testid="action-rollcall"]').attributes('href')).toBe('/rollcall/3?focus=7');
         });
 
-        it('draws only the way back and 7cav.us when the server sent no actions', () => {
-            expect(page().findAll('[data-testid="quick-actions"] a').map((a) => a.attributes('data-testid'))).toEqual(['back-to-roster', 'milpac-link']);
+        it('draws 7cav.us and the way back in More when the server sent no actions', () => {
+            expect(page().findAll('[data-testid="quick-actions"] a').map((a) => a.attributes('data-testid'))).toEqual(['milpac-link', 'back-to-roster']);
         });
 
         it('is a plain row, not an amber warning bar: warning keeps its meaning for the stale notice', () => {
