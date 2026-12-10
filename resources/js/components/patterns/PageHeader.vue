@@ -26,7 +26,7 @@ defineProps({
                     </ol>
                 </nav>
                 <h1 class="mt-1 text-[24px] leading-8 font-semibold">{{ title }}<slot name="title-suffix" /></h1>
-                <p v-if="$slots.meta" class="mt-1 max-w-[70ch] text-[14px] text-muted-foreground"><slot name="meta" /></p>
+                <p v-if="$slots.meta" class="mt-1 text-[14px] text-muted-foreground"><slot name="meta" /></p>
             </div>
             <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2" data-slot="page-actions"><slot name="actions" /></div>
         </div>

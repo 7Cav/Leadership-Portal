@@ -383,7 +383,8 @@ function syncNow() {
         </template>
 
         <template v-if="unit" #meta>
-            <span data-testid="scope-line"
+            <span class="lg:whitespace-nowrap"
+            ><span data-testid="scope-line"
                 ><span class="font-mono text-[13px]">{{ unit.callsign ?? unit.name }}</span><template v-if="strength"
                     >{{ " · " }}<span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template
                     >{{ " · " }}<span class="whitespace-nowrap">RC 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.rc) }}</span></span
@@ -407,7 +408,8 @@ function syncNow() {
             <template v-if="unitSyncLabel">
                 ·
                 <span :class="sync.unit.status !== 'success' && 'text-warning'" :data-variant="sync.unit.status === 'success' ? 'neutral' : 'warn'" data-testid="roster-unit-sync">{{ unitSyncLabel }}</span>
-            </template>
+            </template></span
+            >
         </template>
 
         <template #actions>

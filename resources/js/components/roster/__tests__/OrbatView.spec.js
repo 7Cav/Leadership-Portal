@@ -31,6 +31,19 @@ function factory(props = {}) {
 }
 
 describe('Order of battle (roster-s2)', () => {
+    it('heads a section with its name and the callsign after it, its placed leader as a pinned row rather than a header line (Story 10.7 review)', () => {
+        const wrapper = factory();
+        const header = wrapper.get('[data-testid="toggle-2"]');
+
+        expect(header.text()).toMatch(/^1st Section\s*1\/1\/A\/1-7/);
+        expect(header.find('[data-testid="section-leader"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="trooper-10"]').classes()).toContain('is-pin');
+
+        const { units, troopers } = roster();
+        const unplacedLead = factory({ units, troopers: troopers.filter((t) => t.id !== 10) });
+        expect(unplacedLead.get('[data-testid="toggle-2"] [data-testid="section-leader"]').text()).toBe('Led by SGT Abernathy.L');
+    });
+
     it("shows a section's nickname on its row in a platoon roster, and none across a battalion", () => {
         const { units } = roster();
         const named = units.map((unit) => (unit.id === 2 ? { ...unit, label: 'Jaegers' } : unit));

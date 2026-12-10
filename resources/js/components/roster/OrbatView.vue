@@ -548,13 +548,15 @@ function clearAll() {
                                     <PhCaretRight class="size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none" :class="row.open && 'rotate-90'" aria-hidden="true" />
                                     <span>
                                         <span class="block leading-tight font-semibold">
-                                            <template v-for="(part, i) in highlightParts(unitName(row.unit), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+                                            <template v-for="(part, i) in highlightParts(row.unit.name ?? unitName(row.unit), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+                                            <span v-if="row.unit.callsign && row.unit.callsign !== row.unit.name" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="section-callsign">{{ row.unit.callsign }}</span>
                                             <span class="ml-2 font-normal text-muted-foreground tabular-nums" data-testid="section-count">{{ searching ? `${row.shown} of ${row.total}` : row.total }}</span>
                                             <span v-if="showNicknames && row.unit.label" class="ml-1 text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                             <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" class="ml-1 align-[-2px]" />
                                         </span>
-                                        <span class="mt-0.5 block text-[12px] leading-tight font-normal text-muted-foreground">
-                                            {{ row.unit.name }}<template v-if="row.unit.leader">, {{ row.unit.leader.displayName }}</template>
+                                        <!-- The leader is a pinned row of the group; named here only when they are not placed in it. -->
+                                        <span v-if="row.unit.leader && !row.members.some((m) => m.id === row.unit.leader.id)" class="mt-0.5 block text-[12px] leading-tight font-normal text-muted-foreground" data-testid="section-leader">
+                                            Led by {{ row.unit.leader.displayName }}
                                         </span>
                                     </span>
                                 </button>
