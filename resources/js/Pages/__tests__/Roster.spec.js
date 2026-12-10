@@ -214,7 +214,7 @@ describe('Roster page', () => {
         expect(wrapper.find('[data-testid="trooper-70"]').exists()).toBe(true);
     });
 
-    it('groups the platoons and sections under the unit on its Admin tab, each folded under its callsign', () => {
+    it('groups the platoons and sections under the unit on its Admin tab, each folded under its callsign', async () => {
         mockPage.url = '/roster/1?view=admin';
         const panel = (unitId, type, label) => ({ unitId, label, type, kind: type === 'section' ? 'makeup' : 'staff', options: ['sp_own_unit'], source: 'default', from: null, choices: [{ key: 'sp_own_unit', label: 'Section practice in own unit' }], canEdit: true });
         const wrapper = factory({
@@ -225,8 +225,11 @@ describe('Roster page', () => {
         });
 
         expect(wrapper.get('[data-testid="accountability-platoons"]').text()).toContain('Platoon HQ');
-        expect(wrapper.get('[data-testid="accountability-unit-2"] summary').text()).toBe('1/A/1-7');
-        expect(wrapper.findAll('[data-testid="accountability-sections"] details')).toHaveLength(2);
+        expect(wrapper.get('[data-testid="accountability-unit-2"] [data-testid="accountability-toggle"]').text()).toBe('1/A/1-7');
+        expect(wrapper.findAll('[data-testid="accountability-sections"] [data-testid="accountability-toggle"]')).toHaveLength(2);
+        expect(wrapper.get('#accountability-body-3').attributes('style')).toContain('display: none');
+        await wrapper.get('[data-testid="accountability-unit-3"] [data-testid="accountability-toggle"]').trigger('click');
+        expect(wrapper.get('#accountability-body-3').attributes('style') ?? '').not.toContain('display: none');
         expect(wrapper.get('[data-testid="accountability-unit-3"]').text()).toContain('What counts as a makeup');
         expect(wrapper.findAll('[data-testid="roster-admin"] [data-testid="accountability"]')).toHaveLength(4);
     });
