@@ -46,9 +46,9 @@ export function changeTone(value, kpi) {
     return (value > 0) === (kpi.polarity > 0) ? 'good' : 'bad';
 }
 
-// The change shown beside a KPI: a signed whole number (rates in percentage points), its
-// direction, and whether that direction is good, bad or neutral (no change). Null when there is
-// no change to report — a rate that had nothing eligible in either week.
+// The change shown beside a KPI: a signed whole number (rates in percentage points), its direction, and whether that
+// direction is good, bad or neutral (no change, or a KPI with no polarity; see changeTone). Null when there is no change
+// to report — a rate that had nothing eligible in either week.
 export function kpiChange(delta, kpi) {
     const raw = delta?.[kpi.deltaKey];
     if (raw === null || raw === undefined) return null;

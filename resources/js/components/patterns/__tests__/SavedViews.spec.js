@@ -46,4 +46,22 @@ describe('SavedViews', () => {
         await wrapper.setProps({ modelValue: 'all' });
         expect(window.location.search).toBe('?page=2');
     });
+
+    it('switches the view from its tab', async () => {
+        at('');
+        const wrapper = views();
+        await wrapper.get('[data-testid="view-unplaced"]').trigger('mousedown', { button: 0 });
+
+        expect(wrapper.emitted('update:modelValue').at(-1)).toEqual(['unplaced']);
+    });
+
+    it("keeps the router's history state when it writes the view, so back and forward still restore the page", async () => {
+        window.history.replaceState({ page: 'roster' }, '', '/roster');
+        const wrapper = views();
+        await nextTick();
+        await wrapper.setProps({ modelValue: 'departed' });
+
+        expect(window.location.search).toBe('?view=departed');
+        expect(window.history.state).toEqual({ page: 'roster' });
+    });
 });

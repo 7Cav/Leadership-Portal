@@ -21,6 +21,42 @@ describe('GridToolbar', () => {
         expect(toolbar({ search: '   ' }).find('[data-testid="grid-clear-all"]').exists()).toBe(false);
     });
 
+    it('moves focus to the search field when clear-all removes itself', async () => {
+        const wrapper = toolbar({ search: 'Pike' });
+        await wrapper.get('[data-testid="grid-clear-all"]').trigger('click');
+
+        expect(document.activeElement).toBe(wrapper.get('[data-testid="grid-search"]').element);
+    });
+
+    it('offers Columns by the whole table width when only some columns can hide', () => {
+        expect(toolbar({ columns: COLUMNS.slice(0, 3), columnCount: 9 }).find('[data-testid="grid-columns"]').exists()).toBe(true);
+        expect(toolbar({ columns: COLUMNS.slice(0, 3), columnCount: 6 }).find('[data-testid="grid-columns"]').exists()).toBe(false);
+    });
+
+    it('offers clear-all for a search alone or a filter alone', () => {
+        expect(toolbar({ search: 'Pike' }).find('[data-testid="grid-clear-all"]').exists()).toBe(true);
+        expect(toolbar({ values: { kind: 'section' } }).find('[data-testid="grid-clear-all"]').exists()).toBe(true);
+    });
+
+    it('shows a hidden column again from the Columns menu', async () => {
+        const wrapper = toolbar({ columns: COLUMNS, hidden: ['game'] });
+        await wrapper.get('[data-testid="grid-columns"]').trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+
+        inBody('[data-testid="grid-column-game"]').click();
+        await flushPromises();
+        expect(wrapper.emitted('update:hidden').at(-1)).toEqual([[]]);
+    });
+
+    it('neither reads nor keeps columns for a narrow table, and drops a stored value it cannot read', () => {
+        window.localStorage.setItem('portal.columns.narrow', JSON.stringify(['game']));
+        expect(toolbar({ columns: COLUMNS.slice(0, 6), columnsKey: 'narrow' }).emitted('update:hidden')).toBeUndefined();
+
+        window.localStorage.setItem('portal.columns.broken', '{not json');
+        expect(() => toolbar({ columns: COLUMNS, columnsKey: 'broken' })).not.toThrow();
+        expect(window.localStorage.getItem('portal.columns.broken')).toBeNull();
+    });
+
     it('draws an unset filter as a dashed "+" chip and a set one filled with its choice', () => {
         const wrapper = toolbar({ values: { kind: 'section', game: null } });
 

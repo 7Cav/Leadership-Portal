@@ -17,7 +17,7 @@ const LoaBadge = defineComponent({
     },
     template: `
         <StatusLabel v-if="loa" :tone="loa.tone" :dashed="loa.dashed" :icon="loa.needsAction ? PhWarning : null" :hint="loa.hint"
-            :details="loa.details" :data-state-kind="loa.state" data-testid="loa-badge">{{ loa.label }}</StatusLabel>`,
+            :details="loa.details" :data-state-kind="loa.state" data-testid="loa-badge" testid="loa">{{ loa.label }}</StatusLabel>`,
 });
 
 const covered = (overrides = {}) => ({
@@ -115,15 +115,15 @@ describe('LOA status label', () => {
             const wrapper = badge({ cover: covered({ type: 'eloa', typeLabel: 'ELOA', endsAt: null, expectedReturnAt: '2026-11-13', ongoing: true }), sync: synced() });
 
             expect(wrapper.get('[data-testid="loa-badge"]').text()).toBe('ELOA ends 13NOV26');
-            expect(wrapper.get('[data-slot="status-details"]').text()).toContain('ELOA from 05OCT26, expected return 13NOV26');
-            expect(wrapper.get('[data-slot="status-details"]').text()).toContain('can be extended');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).toContain('ELOA from 05OCT26, expected return 13NOV26');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).toContain('can be extended');
         });
 
         it('says overdue, with the date, once an open ELOA is past its expected return', () => {
             const wrapper = badge({ cover: covered({ type: 'eloa', typeLabel: 'ELOA', endsAt: null, expectedReturnAt: '2026-10-07', ongoing: true, overdue: true }), sync: synced() });
 
             expect(wrapper.get('[data-testid="loa-badge"]').text()).toBe('ELOA overdue 07OCT26');
-            expect(wrapper.get('[data-slot="status-details"]').text()).toContain('no return has been posted');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).toContain('no return has been posted');
         });
 
         it('draws overdue as the danger badge with an icon, so it does not read like an ordinary leave', () => {
@@ -157,13 +157,13 @@ describe('LOA status label', () => {
         it('gives the dates in the details', () => {
             const wrapper = badge({ cover: covered(), sync: synced() });
 
-            expect(wrapper.get('[data-slot="status-details"]').text()).toContain('LOA from 05OCT26 to 30OCT26');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).toContain('LOA from 05OCT26 to 30OCT26');
         });
 
         it('says there is no end date yet for an open-ended leave', () => {
             const wrapper = badge({ cover: covered({ type: 'eloa', typeLabel: 'ELOA', endsAt: null, ongoing: true }), sync: synced() });
 
-            expect(wrapper.get('[data-slot="status-details"]').text()).toContain('ELOA from 05OCT26, no end date yet');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).toContain('ELOA from 05OCT26, no end date yet');
         });
     });
 
@@ -189,7 +189,7 @@ describe('LOA status label', () => {
 
         it('explains in the details that no dates are shown, with the reason', () => {
             const wrapper = badge({ cover: needsReview(), sync: synced() });
-            const details = wrapper.get('[data-slot="status-details"]').text();
+            const details = wrapper.get('[data-testid="loa-details"]').text();
 
             expect(details).toContain('could not be read, so no dates are shown');
             expect(details).toContain('The end date could not be read.');
@@ -220,14 +220,14 @@ describe('LOA status label', () => {
         it('shows the source and the last successful sync time', () => {
             const wrapper = badge({ cover: covered(), sync: synced() });
 
-            expect(wrapper.get('[data-slot="status-details"]').text()).toContain('Source: Forum thread');
-            expect(wrapper.get('[data-slot="status-details"]').text()).toContain('Last synced 08OCT26 14\u200A05Z');
-            expect(wrapper.get('[data-slot="status-details"]').text()).not.toContain('did not succeed');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).toContain('Source: Forum thread');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).toContain('Last synced 08OCT26 14\u200A05Z');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).not.toContain('did not succeed');
         });
 
         it('says when the latest sync failed and that this is the last good data', () => {
             const wrapper = badge({ cover: covered(), sync: synced({ stale: true, latestStatus: 'failure', lastSyncedAt: '2026-10-01T09:30:00+00:00' }) });
-            const details = wrapper.get('[data-slot="status-details"]').text();
+            const details = wrapper.get('[data-testid="loa-details"]').text();
 
             expect(details).toContain('Last synced 01OCT26 09\u200A30Z');
             expect(details).toContain('The latest sync did not succeed, so this is the last good data.');
@@ -236,18 +236,18 @@ describe('LOA status label', () => {
         it('says never synced instead of showing a time', () => {
             const wrapper = badge({ cover: covered(), sync: synced({ lastSyncedAt: null, neverSynced: true, latestStatus: null, latestFinishedAt: null }) });
 
-            expect(wrapper.get('[data-slot="status-details"]').text()).toContain('Never synced');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).toContain('Never synced');
         });
 
         it('shows the leave without a source line when it is not given the sync state', () => {
             const wrapper = badge({ cover: covered() });
 
             expect(wrapper.get('[data-testid="loa-badge"]').text()).toBe('LOA ends 30OCT26');
-            expect(wrapper.get('[data-slot="status-details"]').text()).not.toContain('Source');
+            expect(wrapper.get('[data-testid="loa-details"]').text()).not.toContain('Source');
         });
     });
 
-    it('uses no dots or dashes as separators in the pill', () => {
+    it('uses no dots or dashes as separators in the label', () => {
         for (const cover of [covered(), covered({ endsAt: null, ongoing: true }), needsReview()]) {
             expect(badge({ cover, sync: synced() }).get('[data-testid="loa-badge"]').text()).not.toMatch(/[·—–]/);
         }
@@ -256,11 +256,11 @@ describe('LOA status label', () => {
     it('opens the details on tap or click, which a hover tooltip cannot do on a phone', async () => {
         const wrapper = mount(LoaBadge, { props: { cover: needsReview(), sync: synced({ stale: true }) }, attachTo: document.body });
 
-        expect(document.body.querySelector('[data-slot="status-popover"]')).toBeNull();
+        expect(document.body.querySelector('[data-testid="loa-popover"]')).toBeNull();
 
         await wrapper.get('[data-testid="loa-badge"]').trigger('click');
 
-        const popover = document.body.querySelector('[data-slot="status-popover"]');
+        const popover = document.body.querySelector('[data-testid="loa-popover"]');
         expect(popover).not.toBeNull();
         expect(popover.textContent).toContain('The end date could not be read.');
         expect(popover.textContent).toContain('Source: Forum thread');
@@ -273,9 +273,9 @@ describe('LOA status label', () => {
         const tooltipFor = async (cover) => {
             const wrapper = mount(LoaBadge, { props: { cover, sync: synced() }, attachTo: document.body });
 
-            expect(document.body.querySelector('[data-slot="status-hint"]')).toBeNull();
+            expect(document.body.querySelector('[data-testid="loa-tooltip"]')).toBeNull();
             await wrapper.get('[data-testid="loa-badge"]').trigger('focus');
-            const text = document.body.querySelector('[data-slot="status-hint"]')?.textContent ?? null;
+            const text = document.body.querySelector('[data-testid="loa-tooltip"]')?.textContent ?? null;
             wrapper.unmount();
 
             return text;
@@ -304,14 +304,14 @@ describe('LOA status label', () => {
         it('keeps the badge described by the full details for screen readers', () => {
             const wrapper = badge({ cover: covered(), sync: synced() });
 
-            expect(wrapper.get('[data-testid="loa-badge"]').attributes('aria-describedby')).toBe(wrapper.get('[data-slot="status-details"]').attributes('id'));
+            expect(wrapper.get('[data-testid="loa-badge"]').attributes('aria-describedby')).toBe(wrapper.get('[data-testid="loa-details"]').attributes('id'));
         });
     });
 
     it('is a real button, reachable by keyboard, and described for screen readers', () => {
         const wrapper = badge({ cover: covered(), sync: synced() });
         const trigger = wrapper.get('[data-testid="loa-badge"]');
-        const details = wrapper.get('[data-slot="status-details"]');
+        const details = wrapper.get('[data-testid="loa-details"]');
 
         expect(trigger.element.tagName).toBe('BUTTON');
         expect(trigger.attributes('aria-describedby')).toBe(details.attributes('id'));

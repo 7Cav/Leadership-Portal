@@ -30,4 +30,11 @@ describe('Pagination', () => {
         expect(wrapper.emitted('update:perPage').at(-1)).toEqual([100]);
         expect(wrapper.emitted('update:page').at(-1)).toEqual([1]);
     });
+
+    it('moves to the new last page when the rows shrink under it', async () => {
+        const wrapper = pager({ page: 52 });
+        await wrapper.setProps({ total: 30 });
+
+        expect(wrapper.emitted('update:page').at(-1)).toEqual([2]);
+    });
 });

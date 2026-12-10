@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { PhCaretDown, PhColumns, PhMagnifyingGlass, PhPlus } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,8 +19,10 @@ import {
 const props = defineProps({
     // `[{ key, label, options: [{ value, label }] }]`.
     filters: { type: Array, default: () => [] },
-    // `[{ key, label }]`, every column of the table; hideable ones only.
+    // `[{ key, label }]`: the columns the menu can hide.
     columns: { type: Array, default: () => [] },
+    // How many columns the table has, the hideable ones and the rest; the menu shows from 7. Defaults to `columns`.
+    columnCount: { type: Number, default: null },
     // Names the page in local storage, so each page remembers its own columns. Without it nothing is remembered.
     columnsKey: { type: String, default: null },
     placeholder: { type: String, default: 'Search' },
@@ -32,7 +34,7 @@ const values = defineModel('values', { type: Object, default: () => ({}) });
 const hidden = defineModel('hidden', { type: Array, default: () => [] });
 
 const COLUMNS_MENU_FROM = 7;
-const showColumns = computed(() => props.columns.length >= COLUMNS_MENU_FROM);
+const showColumns = computed(() => props.columns.length > 0 && (props.columnCount ?? props.columns.length) >= COLUMNS_MENU_FROM);
 const storageKey = computed(() => (props.columnsKey ? `portal.columns.${props.columnsKey}` : null));
 
 const isSet = (filter) => values.value[filter.key] !== null && values.value[filter.key] !== undefined;
@@ -43,9 +45,13 @@ function setFilter(key, value) {
     values.value = { ...values.value, [key]: value };
 }
 
+const searchInput = ref(null);
+
+// "Clear all" removes itself, so focus moves to the search field rather than falling to the page.
 function clearAll() {
     search.value = '';
     values.value = Object.fromEntries(props.filters.map((filter) => [filter.key, null]));
+    searchInput.value?.focus();
 }
 
 function toggleColumn(key, visible) {
@@ -73,7 +79,7 @@ watch(hidden, (keys) => {
         <label class="flex h-8 w-full items-center gap-2 rounded-md border border-input bg-card px-2.5 text-muted-foreground focus-within:border-ring sm:w-[240px]">
             <PhMagnifyingGlass class="size-4 shrink-0" aria-hidden="true" />
             <span class="sr-only">{{ placeholder }}</span>
-            <input v-model="search" type="search" class="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" :placeholder="placeholder" data-testid="grid-search" />
+            <input ref="searchInput" v-model="search" type="search" class="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" :placeholder="placeholder" data-testid="grid-search" />
         </label>
 
         <DropdownMenu v-for="filter in filters" :key="filter.key">

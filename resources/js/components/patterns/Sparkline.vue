@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 
-// A word-sized trend line (Story 10.4, one for the Home tiles and the staff HQ health strip): one series, no axes, the
+// A word-sized trend line (Story 10.4, one for the Home tiles and the staff HQ health strip): one series, the
 // last point marked. A null value is a gap, never a zero. No axis, because the figure beside it carries the number.
 //
 // Two ways in. `series` (`[{ week, value, live, reported }]`, oldest first, the KPI tiles): sent weeks are dots, a live

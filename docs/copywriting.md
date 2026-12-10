@@ -161,7 +161,7 @@ All times in the portal are UTC. The Cav works in Zulu time.
   `Trooper::display_name` on the server. Never build a name by hand.
 - With rank: short rank, a space, the username: `SGT Taylor.C` (the way the forum names a member). Use this in pasted
   text (PMs, summaries) and where a list has no rank badge.
-- In UI rows the rank is a `RankBadge` next to the name; do not repeat the rank in the text.
+- In UI rows the rank is a rank `StatusLabel` next to the name; do not repeat the rank in the text.
 - A trooper whose username has not synced shows their milpac ID: `#12345`. Do not invent a name.
 - Server messages name the trooper or unit, not the database ID. "Taylor.C is outside your scope", not "Trooper 412
   is outside your scope".

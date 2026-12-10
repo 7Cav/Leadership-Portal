@@ -41,7 +41,7 @@ const props = defineProps({
     editable: { type: Boolean, default: false },
     // Shown as the buttons' title when they are disabled for a reason (e.g. a view-as preview).
     disabledReason: { type: String, default: null },
-    // `LoaSyncState::toArray()`: the leave data's source and last sync, shown in the LOA badge (AD-20).
+    // `LoaSyncState::toArray()`: the leave data's source and last sync, shown in the LOA label (AD-20).
     loaSync: { type: Object, default: null },
     // The trooper a milpac link jumped to (`?focus=`): outlined so the leader sees whose card they landed on.
     spotlight: { type: Boolean, default: false },
@@ -53,7 +53,7 @@ const emit = defineEmits(['set']);
 
 const locked = computed(() => isLocked(props.trooper));
 // The trooper's leave this week as the server sent it (covered, or needs review: then the row stays markable and
-// only the badge says someone must look). A cover learned from a refused save has no dates to show, so it only locks.
+// only the label says someone must look). A cover learned from a refused save has no dates to show, so it only locks.
 const cover = computed(() => (props.trooper.loa && !props.trooper.loa.fromSave ? props.trooper.loa : null));
 // The LOA label's words and look (Story 4.5); null when the trooper has no leave that week.
 const loa = computed(() => (cover.value ? loaStatus(cover.value, props.loaSync) : null));
@@ -200,6 +200,7 @@ const TONE = {
                                 :details="loa.details"
                                 :data-state-kind="loa.state"
                                 data-testid="loa-badge"
+                                testid="loa"
                             >
                                 {{ loa.label }}
                             </StatusLabel>

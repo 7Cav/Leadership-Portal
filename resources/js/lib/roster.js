@@ -28,7 +28,7 @@ export function rankIndex(rank) {
     return index === -1 ? -1 : index;
 }
 
-/** `officer`, `warrant`, `nco` or `enlisted` — the rank badge's tone. */
+/** `officer`, `warrant`, `nco` or `enlisted` — the tier `rankStatus` maps to a tone. */
 export function rankTier(rank) {
     const index = rankIndex(rank);
     if (index >= RANK_ORDER.indexOf('2LT')) return 'officer';

@@ -4,9 +4,9 @@ import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-// The one status label (Story 10.4; FBadge and the Epic 4 StatusPill): a word in a round outline, coloured by meaning,
+// The one status label (Story 10.4; FBadge and the Epic 4 mockup's StatusPill): a word in a round outline, coloured by meaning,
 // for a report's send status, a leave, a rank. It draws what it is given and decides nothing. The word goes in the
-// default slot; `icon` adds a glyph on the states that need a person, so colour is never the only cue; `dashed` marks a
+// default slot; `icon` adds a glyph (the caller's choice), so the state need not rest on colour alone; `dashed` marks a
 // state that is not settled (not started, needs review).
 //
 // `hint` is the hover text. With `details` (lines of what the label cannot fit) the label becomes a button: a tap,
@@ -22,7 +22,10 @@ const props = defineProps({
     dashed: { type: Boolean, default: false },
     hint: { type: String, default: null },
     details: { type: Array, default: null },
+    // Names the hover, popover and details for tests (`loa` gives `loa-tooltip`, `loa-popover`, `loa-details`).
+    testid: { type: String, default: null },
 });
+const part = (name) => (props.testid ? `${props.testid}-${name}` : undefined);
 
 const RANK_TONES = {
     solid: 'border-transparent bg-foreground text-background',
@@ -54,14 +57,14 @@ const detailId = useId();
                             </Badge>
                         </PopoverTrigger>
                     </TooltipTrigger>
-                    <TooltipContent v-if="hint" data-slot="status-hint">{{ hint }}</TooltipContent>
+                    <TooltipContent v-if="hint" data-slot="status-hint" :data-testid="part('tooltip')">{{ hint }}</TooltipContent>
                 </Tooltip>
-                <PopoverContent class="space-y-0.5 text-xs" data-slot="status-popover">
+                <PopoverContent class="space-y-0.5 text-xs" data-slot="status-popover" :data-testid="part('popover')">
                     <p v-for="(line, index) in details" :key="index">{{ line }}</p>
                 </PopoverContent>
             </Popover>
         </TooltipProvider>
-        <span :id="detailId" class="sr-only" data-slot="status-details">{{ details.join('. ') }}</span>
+        <span :id="detailId" class="sr-only" data-slot="status-details" :data-testid="part('details')">{{ details.join('. ') }}</span>
     </span>
     <Badge v-else :variant="variant(props.tone)" :class="[toneClass(props.tone), dashed ? 'border-dashed' : '']" :title="hint ?? undefined" data-slot="status-label" v-bind="$attrs">
         <component :is="icon" v-if="icon" weight="bold" aria-hidden="true" />

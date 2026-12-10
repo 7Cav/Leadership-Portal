@@ -1,7 +1,7 @@
 import { forumDate, forumDateTime } from '@/lib/forumDate';
 
-// The inline LOA label's words (Story 4.5, drawn by patterns/StatusLabel since Story 10.4): rollcall, the section
-// overview and the trooper page all use it, so none invents its own rules. It only words what it is given. `cover` is
+// The inline LOA label's words (Story 4.5, drawn by patterns/StatusLabel since Story 10.4). The roll call's trooper
+// card uses it; any other screen that shows a leave should too, so none invents its own rules. It only words what it is given. `cover` is
 // one trooper's `LoaCover::toArray()` for the week (Story 4.4) and `sync` is `LoaSyncState::toArray()` (Story 4.3); it
 // decides nothing about who is on leave. A trooper with no leave that week gets null: nothing shows.
 //

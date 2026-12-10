@@ -38,7 +38,7 @@ describe('StatusLabel', () => {
         });
 
         it('outlines warrant officers like NCOs, strong, instead of filling them', () => {
-            for (const r of ['WO1', 'CW2', 'CW5', 'SGT']) {
+            for (const r of ['WO1', 'CW2', 'CW3', 'CW4', 'CW5', 'SGT']) {
                 expect(rank(r).classes()).not.toContain('bg-foreground');
                 expect(rank(r).classes()).toEqual(expect.arrayContaining(['border-foreground/30', 'text-foreground']));
             }

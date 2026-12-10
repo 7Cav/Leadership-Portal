@@ -2,7 +2,7 @@
 import Delta from '@/components/patterns/Delta.vue';
 import NoValue from '@/components/NoValue.vue';
 
-// One figure in a FiguresRow (Story 10.4): its label, the value (an en dash when there is none, never a zero), an
+// One figure, usually in a FiguresRow (Story 10.4; the staff HQ strip sets its own grid): its label, the value (an en dash when there is none, never a zero), an
 // optional unit and change against the last sent report, then whatever sits under it: a Sparkline in `trend`, a
 // second line in the default slot. `warn` colours the value when it alone needs attention; `compact` is the smaller
 // value of a strip inside a card.

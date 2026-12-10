@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -18,6 +18,11 @@ const from = computed(() => (props.total ? (page.value - 1) * perPage.value + 1 
 const to = computed(() => Math.min(page.value * perPage.value, props.total));
 const fmt = (n) => n.toLocaleString('en-US');
 const range = computed(() => (props.total ? `${fmt(from.value)}–${fmt(to.value)} of ${fmt(props.total)}` : 'No rows'));
+
+// A filter that cuts the rows while the user is far down the list moves them to the new last page, never past the end.
+watch(pages, (last) => {
+    if (page.value > last) page.value = last;
+});
 
 function resize(value) {
     perPage.value = Number(value);

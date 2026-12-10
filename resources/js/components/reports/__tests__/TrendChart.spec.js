@@ -46,7 +46,7 @@ describe('TrendChart ticks', () => {
     });
 });
 
-describe('Home Sparkline', () => {
+describe('Sparkline on a KPI series', () => {
     it('says "no data" for a reported week with no value', () => {
         const wrapper = mount(Sparkline, {
             props: {

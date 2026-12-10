@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import Figure from '@/components/patterns/Figure.vue';
+import FiguresRow from '@/components/patterns/FiguresRow.vue';
 import Sparkline from '@/components/patterns/Sparkline.vue';
 import { Card } from '@/components/ui/card';
 import { weekEnding, weekLabel } from '@/lib/forumDate';
@@ -97,7 +98,7 @@ function spoken(tile) {
         </div>
         <!-- Columns by the card's own width, not the screen's: the card is narrow on a single report. The value sits over
         its sparkline so "10 of 17" never wraps. -->
-        <dl class="grid grid-cols-2 @2xl:grid-cols-5">
+        <FiguresRow flush class="@2xl:grid-cols-5">
             <Figure
                 v-for="tile in tiles"
                 :key="tile.key"
@@ -106,17 +107,16 @@ function spoken(tile) {
                 :unit="tile.unit"
                 :warn="tile.warn"
                 compact
-                class="border-b odd:border-r @2xl:border-r @2xl:border-b-0"
                 :data-testid="`health-${tile.key}`"
             >
                 <template #trend><Sparkline :values="tile.series" :domain="tile.domain" :color="tile.color" :label="spoken(tile)" :height="24" /></template>
             </Figure>
-            <div class="col-span-2 flex flex-col gap-1 px-4 py-3 @2xl:col-span-1" data-testid="health-staff">
+            <div class="col-span-2 flex flex-col gap-1 bg-card px-4 py-3 @2xl:col-span-1" data-testid="health-staff">
                 <dt class="text-xs text-muted-foreground">Staff with 1 SP</dt>
                 <dd class="text-lg font-semibold whitespace-nowrap tabular-nums">
                     {{ staffMet.met }}<span class="text-xs font-normal text-muted-foreground"> of {{ staffMet.total }}</span>
                 </dd>
             </div>
-        </dl>
+        </FiguresRow>
     </Card>
 </template>

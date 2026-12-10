@@ -7,7 +7,7 @@ import { forumDate, weekPhrase, zuluTime } from './forumDate';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// The pill vocabulary. Holding uses info so it reads as "waiting on the chain", not late.
+// The status vocabulary. Holding uses info so it reads as "waiting on the chain", not late.
 export const STATUS = {
     sent: { label: 'Sent', variant: 'good' },
     draft: { label: 'Draft', variant: 'warn' },
@@ -34,7 +34,7 @@ export const TYPE_LABEL = {
 
 const PLURAL = { battalion: 'Battalions', company: 'Companies', platoon: 'Platoons', section: 'Sections' };
 
-// What the pill says: a sent report is sent; an unsent unit still waiting on a child is holding
+// What the status label says: a sent report is sent; an unsent unit still waiting on a child is holding
 // (5.7 / AD-13 — never shown as complete); otherwise its own draft or not-started state.
 export function displayStatus(node) {
     if (node.status === 'sent') return 'sent';
