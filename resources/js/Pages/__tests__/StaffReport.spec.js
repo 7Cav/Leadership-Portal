@@ -183,7 +183,7 @@ describe('StaffReport page', () => {
         const wrapper = await toPicker();
 
         const groups = wrapper.findAll('[data-testid="practice-picker"] [data-testid^="sections-"]');
-        expect(groups.map((group) => group.find('p').text())).toEqual(['In 1/A/1-7']);
+        expect(groups.map((group) => group.find('h3').text())).toEqual(['In 1/A/1-7']);
         expect(groups[0].findAll('li').map((li) => li.text())).toEqual(['1/1/A/1-7', '2/1/A/1-7', '3/1/A/1-7']);
         expect(wrapper.find('[data-testid="practice-picker"]').text()).toContain('Sections in your platoon that play its game. You are on their roll call as a staff guest.');
     });
@@ -538,7 +538,7 @@ describe('StaffReport page', () => {
             health: HEALTH,
         });
 
-        expect(wrapper.find('[data-testid="staff-hq-health"]').text()).toContain('1/A/1-7 health');
+        expect(wrapper.find('[data-testid="staff-hq-health"]').text()).toContain('1/A/1-7 this week');
         expect(wrapper.find('[data-testid="health-sp"]').text()).toContain('75%');
     });
 
@@ -740,12 +740,12 @@ describe('StaffReport page', () => {
         expect(wrapper.find('[data-testid="send-summary"]').text()).toBe('Yes: 1/1/A/1-7');
     });
 
-    it('shows the state label next to the section name, on the same line', async () => {
+    it('shows the state label on the line under the section name, as the picked list does', async () => {
         const wrapper = await toPicker({ sections: [{ ...SECTIONS[1], held: 'upcoming' }] });
         const label = wrapper.get('[data-testid="held-5"]');
 
-        expect(label.element.parentElement.querySelector('.font-mono').textContent).toBe('2/1/A/1-7');
-        expect(label.element.parentElement.classList.contains('flex')).toBe(true);
+        expect(label.element.parentElement.previousElementSibling.textContent).toBe('2/1/A/1-7');
+        expect(label.element.parentElement.classList.contains('block')).toBe(true);
     });
 
     it('lets a practice be ticked once its time has passed, marked held or not', async () => {

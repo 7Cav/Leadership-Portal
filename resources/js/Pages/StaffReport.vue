@@ -3,25 +3,18 @@ import { computed, ref, watch } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
 import {
-    PhBroadcast,
-    PhCalendarCheck,
-    PhGameController,
+    PhArrowLeft,
+    PhArrowRight,
     PhCaretDown,
     PhCaretLeft,
     PhCaretRight,
     PhCheck,
     PhCheckCircle,
-    PhChalkboardTeacher,
     PhLockSimple,
-    PhMedal,
-    PhPresentationChart,
     PhMagnifyingGlass,
     PhPencilSimpleLine,
-    PhTent,
     PhUserCheck,
-    PhUsersThree,
     PhX,
-    PhXCircle,
 } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Notice from '@/components/Notice.vue';
@@ -36,7 +29,6 @@ import StaffReportPresence from '@/components/reports/StaffReportPresence.vue';
 import SelfReportedNotice from '@/components/reports/SelfReportedNotice.vue';
 import StaffReportRevisions from '@/components/reports/StaffReportRevisions.vue';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -155,23 +147,23 @@ function startEdit() {
 }
 
 const ATTENDED = computed(() => [
-    { value: true, label: 'Yes', hint: capitalized(typesPhrase(offered.value)), icon: PhCheckCircle },
-    { value: false, label: 'No', hint: 'Not this week', icon: PhXCircle },
+    { value: true, label: 'Yes', hint: capitalized(typesPhrase(offered.value)) },
+    { value: false, label: 'No', hint: 'Not this week' },
 ]);
 const TYPES = computed(() =>
     [
-        { value: 'sp', label: 'Section practice', hint: 'Pick the sections', icon: PhUsersThree },
-        { value: 'ftx', label: 'FTX', hint: 'Its name and date', icon: PhTent },
-        { value: 'operation', label: 'Operation', hint: 'Its name and date', icon: PhMedal },
-        { value: 'class', label: 'Class', hint: 'Its name and date', icon: PhPresentationChart },
-        { value: 'event', label: 'Other official event', hint: 'Its name and date', icon: PhCalendarCheck },
+        { value: 'sp', label: 'Section practice', hint: 'Pick the sections' },
+        { value: 'ftx', label: 'FTX', hint: 'Its name and date' },
+        { value: 'operation', label: 'Operation', hint: 'Its name and date' },
+        { value: 'class', label: 'Class', hint: 'Its name and date' },
+        { value: 'event', label: 'Other official event', hint: 'Its name and date' },
     ].filter((option) => offered.value.includes(option.value)),
 );
 const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const PRESENCE = [
-    { value: 'public_server', label: 'Public server hour', hint: 'An hour on the public server', icon: PhGameController },
-    { value: 'office_hour', label: 'Office hour', hint: 'An hour in Discord voice', icon: PhChalkboardTeacher },
-    { value: 'none', label: 'I did not', hint: 'Not this week', icon: PhXCircle },
+    { value: 'public_server', label: 'Public server hour', hint: 'An hour on the public server' },
+    { value: 'office_hour', label: 'Office hour', hint: 'An hour in Discord voice' },
+    { value: 'none', label: 'I did not', hint: 'Not this week' },
 ];
 
 // The days a named event or an office hour can fall on: the Cav week, Saturday to Friday.
@@ -302,6 +294,20 @@ watch(step, (key) => {
     if (key === 'extras') notesVisited.value = true;
 }, { immediate: true });
 const askingNotes = ref(false);
+// The line under each step in the rail: the answer so far, else what the step asks.
+function stepSub(key) {
+    if (key === 'attended') return form.attended === null ? 'Yes or No' : form.attended ? 'Yes' : 'No';
+    if (key === 'kind') return TYPES.value.find((option) => option.value === form.practice_type)?.label ?? 'What it was';
+    if (key === 'details') {
+        if (named.value) return form.ftx_name.trim() || 'Its name and date';
+        const picks = form.section_ids.map((id) => labels.value.get(id)).filter(Boolean);
+
+        return picks.length ? picks.join(', ') : 'Pick the sections';
+    }
+    if (key === 'presence') return PRESENCE.find((option) => option.value === form.presence_type)?.label ?? 'Server or office hour';
+
+    return 'Optional';
+}
 const stepIndex = computed(() => Math.max(0, steps.value.findIndex((item) => item.key === step.value)));
 
 // What still stops a step, in the words of `missing`.
@@ -338,9 +344,9 @@ function pickPresence(value) {
     form.presence_type = value;
 }
 
-const tile = 'flex min-h-24 flex-col items-start gap-1 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const tileOn = 'border-primary bg-primary/10 text-foreground';
-const tileOff = 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-accent/60 hover:text-foreground';
+const tile = 'flex cursor-pointer flex-col items-start gap-0.5 rounded-md border px-4 py-3 text-left text-[14px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const tileOn = 'border-foreground bg-primary/10 text-foreground';
+const tileOff = 'border-input bg-card text-foreground hover:bg-muted/40';
 
 // The answer as it will read once sent.
 const summary = computed(() => {
@@ -419,6 +425,12 @@ const hqLabel = computed(() => (props.hq ? `${props.hq.label} HQ` : null));
 const pageTitle = computed(() => (props.self ? 'Your staff report' : props.trooper.displayName));
 const editableUntil = computed(() => props.editRequest?.editableUntil ?? props.week.due);
 
+// The rule of one a week, as the server reads it (StaffReportWeek::metRule): "Yes" with a practice picked, or "Yes" to a
+// named type or an office hour.
+const metRule = computed(() => !!props.report?.attended && (props.report.practices.length > 0 || !!NAMED_TYPES[props.report.practiceType] || props.report.practiceType === 'office_hour'));
+// Your own sent report, past its deadline and no longer open to edit.
+const lockedLine = computed(() => props.self && !!props.report && !props.canEdit && !!props.editRequest);
+
 function entryNote(id) {
     const entry = entered.value.get(id);
     if (!entry) return null;
@@ -479,7 +491,11 @@ function entryNote(id) {
 
         <!-- Sent: read back as a document (Story 10.18, variant B), with what the server checked beside each answer. -->
         <div v-else-if="report && !editingReport" class="flex max-w-[760px] flex-col gap-5" data-testid="staff-report-sent">
-            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="staff-report-sent-line">
+            <p v-if="lockedLine" class="flex items-center gap-2 text-muted-foreground" data-testid="staff-report-locked-line">
+                <PhLockSimple class="size-4 shrink-0" aria-hidden="true" />Locked since its deadline, {{ stamp(week.due) }}.
+                <span v-if="sheetLine" data-testid="staff-report-sheet">{{ sheetLine }}.</span>
+            </p>
+            <p v-else class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]" data-testid="staff-report-sent-line">
                 <PhCheckCircle class="size-4 shrink-0 text-success" weight="fill" aria-hidden="true" />
                 <span class="text-success">Sent {{ stamp(report.sentAt) }}.</span>
                 <span v-if="sheetLine" class="text-muted-foreground" data-testid="staff-report-sheet">{{ sheetLine }}.</span>
@@ -488,7 +504,7 @@ function entryNote(id) {
 
             <StaffReportConflict :name="trooper.displayName" :sections="conflict" />
 
-            <article class="rounded-lg border border-border bg-card px-6 py-5 text-[14px] sm:px-8 sm:py-6">
+            <article class="rounded-md border border-border bg-card px-6 py-6 text-[14px] sm:px-8">
                 <h2 class="text-[13px] font-semibold text-muted-foreground">Accountability</h2>
                 <p class="mt-1 flex flex-wrap items-center gap-2 text-[16px]">
                     <span data-testid="staff-report-answer">
@@ -505,11 +521,9 @@ function entryNote(id) {
                     <StaffReportPresence :presence="report.presence" :self-reported="!!selfReported" />
                 </p>
                 <SelfReportedNotice v-if="selfReported" :game="selfReported" class="mt-2" />
-                <p v-if="report.officeHour?.note" class="mt-1 whitespace-pre-line wrap-anywhere text-muted-foreground" data-testid="staff-report-office-hour">{{ report.officeHour.note }}</p>
-                <ul v-if="report.practices.length" class="mt-3 divide-y divide-border rounded-md border border-border text-[13px]" data-testid="staff-report-practices">
-                    <li v-for="practice in report.practices" :key="practice.sectionId" class="flex items-center gap-2.5 px-3 py-2">
-                        <span class="font-mono">{{ practice.section ?? 'A section since removed' }}</span>
-                        <StatusLabel tone="neutral" class="ml-auto">{{ practice.own ? 'Staff guest' : 'Guest' }}</StatusLabel>
+                <ul v-if="report.practices.length" class="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-muted-foreground" data-testid="staff-report-practices">
+                    <li v-for="practice in report.practices" :key="practice.sectionId">
+                        <span class="font-mono text-foreground">{{ practice.section ?? 'A section since removed' }}</span><span class="ml-1.5">{{ practice.own ? 'Staff guest' : 'Guest' }}</span>
                     </li>
                 </ul>
 
@@ -520,6 +534,7 @@ function entryNote(id) {
                         <StaffReportPresence :presence="report.publicServer" :name="trooper.displayName" :self-reported="!!selfReported" testid="staff-report-public-server" />
                     </p>
                 </template>
+                <p v-if="report.officeHour?.note" class="mt-0.5 text-[13px] whitespace-pre-line wrap-anywhere text-muted-foreground" data-testid="staff-report-office-hour">{{ report.officeHour.note }}</p>
 
                 <template v-if="report.otherEvents">
                     <h2 class="mt-6 text-[13px] font-semibold text-muted-foreground">Other events</h2>
@@ -530,14 +545,18 @@ function entryNote(id) {
                     <p class="mt-1 whitespace-pre-line wrap-anywhere" data-testid="staff-report-notes">{{ report.notes }}</p>
                 </template>
 
-                <StaffReportRevisions v-if="report.revisions?.length" class="-mx-6 mt-6 -mb-5 sm:-mx-8 sm:-mb-6" :revisions="report.revisions" />
+                <p class="mt-6 border-t border-border pt-4 text-[13px]" data-testid="staff-report-rule">
+                    <span :class="metRule ? 'text-success' : 'text-destructive'">1 SP a week {{ metRule ? 'met' : 'missed' }}.</span>
+                </p>
+
+                <StaffReportRevisions v-if="report.revisions?.length" class="-mx-6 mt-6 -mb-6 sm:-mx-8" :revisions="report.revisions" />
             </article>
 
             <ReportEditRequestPanel v-if="editRequest" :edit-request="editRequest" :request-url="`${weekUrl(week.date)}/edit-request`" />
         </div>
 
         <!-- Not sent, and this viewer may send it: one question at a time, with the answer so far beside it. -->
-        <form v-else-if="canSend || editingReport" class="grid items-start gap-6 lg:grid-cols-[180px_minmax(0,1fr)_17rem]" data-testid="staff-report-form" @submit.prevent="send">
+        <form v-else-if="canSend || editingReport" class="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8" data-testid="staff-report-form" @submit.prevent="send">
             <!-- Send asks first when the Notes step was never opened. -->
             <AlertDialog :open="askingNotes" @update:open="(open) => (askingNotes = open)">
                 <AlertDialogContent class="sm:max-w-md" data-testid="notes-dialog">
@@ -552,39 +571,100 @@ function entryNote(id) {
                 </AlertDialogContent>
             </AlertDialog>
             <!-- The steps down the left (Story 10.18, variant B): done, here, or still to come; a step opens once those before it are answered. -->
-            <nav aria-label="Steps" class="lg:sticky lg:top-4">
-                <ol class="grid grid-cols-5 gap-1 lg:grid-cols-1" data-testid="stepper">
+            <!-- On a phone the rail and the Send card are grid items of their own, so Send falls under the question. -->
+            <div class="contents lg:sticky lg:top-4 lg:flex lg:flex-col lg:gap-6">
+            <nav aria-label="Report steps">
+                <ol class="grid grid-cols-5 gap-1 lg:grid-cols-1 lg:gap-0 lg:space-y-1" data-testid="stepper">
                     <li v-for="(item, i) in steps" :key="item.key">
                         <button
                             type="button"
-                            class="flex w-full min-w-0 items-start gap-2.5 rounded-md px-2 py-2 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
-                            :class="[item.key === step ? 'bg-muted font-semibold text-foreground' : reachable(i) ? 'text-foreground hover:bg-muted' : 'text-muted-foreground']"
+                            class="flex w-full min-w-0 items-start gap-3 rounded-md px-2 py-2 text-left text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+                            :class="[item.key === step ? 'bg-muted' : reachable(i) ? 'hover:bg-muted' : '']"
                             :aria-current="item.key === step ? 'step' : undefined"
                             :disabled="!reachable(i)"
                             :data-testid="`step-${item.key}`"
                             @click="step = item.key"
                         >
                             <span
-                                class="mt-px grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums"
+                                class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums"
                                 :class="item.key === step ? 'bg-primary text-primary-foreground' : i < stepIndex ? 'bg-success/15 text-success' : 'border border-border text-muted-foreground'"
                             >
                                 <PhCheck v-if="i < stepIndex" class="size-3.5" weight="bold" aria-hidden="true" />
                                 <template v-else>{{ i + 1 }}</template>
                             </span>
-                            <span class="hidden min-w-0 truncate pt-0.5 sm:inline">{{ item.label }}</span>
+                            <span class="hidden min-w-0 sm:block">
+                                <span class="block truncate" :class="item.key === step ? 'font-semibold' : i > stepIndex ? 'text-muted-foreground' : ''">{{ item.label }}</span>
+                                <span class="block truncate text-[12px] text-muted-foreground" :data-testid="`step-sub-${item.key}`">{{ stepSub(item.key) }}</span>
+                            </span>
                         </button>
                     </li>
                 </ol>
             </nav>
+                <!-- The answer as it will be sent, and Send: under the steps, so it stays in reach on every step. -->
+                <Card class="order-last gap-0 py-0 text-[13px] lg:order-none" data-testid="send-bar">
+                    <h2 class="border-b border-border px-4 py-2.5 text-[14px] font-semibold">As it will read</h2>
+                    <dl class="grid gap-3 px-4 py-3">
+                        <div>
+                            <dt class="text-[12px] text-muted-foreground">Accountability</dt>
+                            <dd data-testid="send-summary">{{ summary }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[12px] text-muted-foreground">Presence</dt>
+                            <dd data-testid="send-presence">{{ presenceSummary }}</dd>
+                        </div>
+                        <div v-if="form.attended === true && (type === 'sp' || type === 'ftx') && form.section_ids.length">
+                            <dt class="text-[12px] text-muted-foreground">{{ type === 'ftx' ? 'Sections' : 'Practices' }}</dt>
+                            <dd>
+                                <ul class="mt-1 flex flex-wrap gap-1.5" aria-label="Picked sections" data-testid="picked-chips">
+                                    <li v-for="id in form.section_ids" :key="id">
+                                        <span class="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 py-0.5 pr-0.5 pl-2 font-mono text-xs">
+                                            {{ labels.get(id) ?? 'A section' }}
+                                            <button
+                                                type="button"
+                                                class="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                                                :aria-label="`Remove ${labels.get(id) ?? 'this section'}`"
+                                                :data-testid="`chip-remove-${id}`"
+                                                @click="toggle(id)"
+                                            >
+                                                <PhX class="size-3" aria-hidden="true" />
+                                            </button>
+                                        </span>
+                                    </li>
+                                </ul>
+                            </dd>
+                        </div>
+                        <div v-if="form.other_events.trim() || form.notes.trim()">
+                            <dt class="text-[12px] text-muted-foreground">Also</dt>
+                            <dd data-testid="send-extras">{{ [form.other_events.trim() && 'Other events', form.notes.trim() && 'Notes'].filter(Boolean).join(', ') }}</dd>
+                        </div>
+                    </dl>
+                    <div class="border-t border-border px-4 py-3">
+                        <p v-if="missing" class="mb-2 text-xs text-muted-foreground" data-testid="send-missing">{{ missing }}</p>
+                        <p v-else-if="!editingReport" class="mb-2 text-xs text-muted-foreground">You can edit it until {{ stamp(week.due) }}.</p>
+                        <div v-if="editingReport" class="mb-3 space-y-1.5">
+                            <label for="edit-reason" class="text-xs font-medium">Reason for the record</label>
+                            <Textarea id="edit-reason" v-model="form.reason" rows="2" maxlength="1000" placeholder="For example: added the practice I forgot" data-testid="staff-report-reason" />
+                            <p v-if="form.errors.reason" role="alert" class="text-xs text-destructive">{{ form.errors.reason }}</p>
+                        </div>
+                        <Button variant="primary" type="submit" class="w-full" :disabled="!canSubmit" data-testid="staff-report-send">{{ editingReport ? 'Send again' : 'Send staff report' }}</Button>
+                        <Button v-if="editingReport" type="button" variant="ghost" class="mt-2 w-full" :disabled="form.processing" data-testid="staff-report-cancel-edit" @click="editingReport = false">Cancel</Button>
+                        <p v-if="dropped.length && form.attended !== null" class="mt-2 text-xs text-warning" data-testid="dropped-note">
+                            Sending takes off the {{ dropped.length === 1 ? 'entry' : 'entries' }} you left out:
+                            {{ dropped.map((entry) => entry.section).join(', ') }}.
+                        </p>
+                        <p v-if="form.errors.report" role="alert" class="mt-2 text-xs text-destructive" data-testid="error-report">{{ form.errors.report }}</p>
+                    </div>
+                </Card>
+            </div>
 
-            <div class="min-w-0 max-w-[720px] text-[13px]">
+            <div class="min-w-0 max-w-[720px] text-[14px]">
                 <div class="min-h-[18rem]">
                     <!-- 1. Yes or No. -->
                     <fieldset v-if="step === 'attended'" data-testid="step-panel-attended">
                         <legend class="text-[18px] font-semibold">
                             Did you attend {{ typesPhrase(offered, true) }} this week?
                         </legend>
-                        <div class="mt-4 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Accountability">
+                        <div class="mt-5 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Accountability">
                             <button
                                 v-for="choice in ATTENDED"
                                 :key="String(choice.value)"
@@ -595,9 +675,8 @@ function entryNote(id) {
                                 :data-testid="choice.value ? 'attended-yes' : 'attended-no'"
                                 @click="answer(choice.value)"
                             >
-                                <component :is="choice.icon" class="size-6" :class="form.attended === choice.value ? 'text-primary' : ''" aria-hidden="true" />
-                                <span class="text-base font-semibold">{{ choice.label }}</span>
-                                <span class="text-xs font-normal text-muted-foreground">{{ choice.hint }}</span>
+                                <span class="font-semibold">{{ choice.label }}</span>
+                                <span class="text-[12px] font-normal text-muted-foreground">{{ choice.hint }}</span>
                             </button>
                         </div>
                         <p v-if="form.errors.attended" class="mt-1.5 text-xs text-destructive" data-testid="error-attended">{{ form.errors.attended }}</p>
@@ -606,7 +685,8 @@ function entryNote(id) {
                     <!-- 2. What it was. -->
                     <fieldset v-else-if="step === 'kind'" data-testid="practice-type">
                         <legend class="text-[18px] font-semibold">What was it?</legend>
-                        <div class="mt-4 grid gap-3" :class="TYPES.length >= 4 ? 'sm:grid-cols-4' : TYPES.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'" role="radiogroup" aria-label="What was it">
+                        <p class="mt-1 text-muted-foreground">What you attended this week.</p>
+                        <div class="mt-5 grid gap-3" :class="TYPES.length >= 4 ? 'sm:grid-cols-4' : TYPES.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'" role="radiogroup" aria-label="What was it">
                             <button
                                 v-for="option in TYPES"
                                 :key="option.value"
@@ -617,9 +697,8 @@ function entryNote(id) {
                                 :data-testid="`type-${option.value}`"
                                 @click="pickType(option.value)"
                             >
-                                <component :is="option.icon" class="size-6" :class="form.practice_type === option.value ? 'text-primary' : ''" aria-hidden="true" />
-                                <span class="text-sm font-semibold">{{ option.label }}</span>
-                                <span class="text-xs font-normal text-muted-foreground">{{ option.hint }}</span>
+                                <span class="font-semibold">{{ option.label }}</span>
+                                <span class="text-[12px] font-normal text-muted-foreground">{{ option.hint }}</span>
                             </button>
                         </div>
                         <p v-if="form.errors.practice_type" class="mt-1.5 text-xs text-destructive" data-testid="error-practice-type">{{ form.errors.practice_type }}</p>
@@ -629,24 +708,24 @@ function entryNote(id) {
                     <div v-else-if="step === 'details'" class="flex flex-col gap-4" data-testid="step-panel-details">
                         <div v-if="pickedKind && events" data-testid="ftx-events">
                             <template v-if="calendarEvents.length">
-                                <p class="text-[18px] font-semibold">Which {{ pickedKind.one }} was it?</p>
-                                <p class="mt-0.5 text-xs text-muted-foreground">
+                                <h2 class="text-[18px] font-semibold">Which {{ pickedKind.one }} was it?</h2>
+                                <p class="mt-1 text-muted-foreground">
                                     The {{ events.game }} {{ pickedKind.many }} on the 7Cav calendar this week. Not listed? Type its name and date below.
                                     <template v-if="events.lastReadFailed"> The last read of the calendar failed, so this list may be out of date.</template>
                                 </p>
-                                <div class="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" :aria-label="`Which ${pickedKind.one} was it`">
+                                <div class="mt-5 grid gap-3 sm:grid-cols-2" role="radiogroup" :aria-label="`Which ${pickedKind.one} was it`">
                                     <button
                                         v-for="(event, index) in calendarEvents"
                                         :key="`${event.name}|${event.start}`"
                                         type="button"
                                         role="radio"
                                         :aria-checked="isPickedEvent(event)"
-                                        :class="[tile, 'min-h-0', isPickedEvent(event) ? tileOn : tileOff]"
+                                        :class="[tile, isPickedEvent(event) ? tileOn : tileOff]"
                                         :data-testid="`ftx-event-${index}`"
                                         @click="pickEvent(event)"
                                     >
-                                        <span class="text-sm font-semibold">{{ event.name }}</span>
-                                        <span class="text-xs font-normal text-muted-foreground">{{ forumDate(eventDate(event)) }}</span>
+                                        <span class="font-semibold">{{ event.name }}</span>
+                                        <span class="text-[12px] font-normal text-muted-foreground">{{ forumDate(eventDate(event)) }}</span>
                                     </button>
                                 </div>
                             </template>
@@ -655,36 +734,36 @@ function entryNote(id) {
 
                         <div v-if="named" class="grid gap-3 sm:grid-cols-[1fr_auto]" data-testid="ftx-fields">
                             <label class="flex flex-col gap-1">
-                                <span class="text-xs font-medium">{{ type === 'ftx' ? 'Name of the FTX' : 'Name' }}</span>
+                                <span class="font-semibold">{{ type === 'ftx' ? 'Name of the FTX' : 'Name' }}</span>
                                 <Input v-model="form.ftx_name" :maxlength="limits.ftxName" autocomplete="off" data-testid="ftx-name" />
                                 <span v-if="form.errors.ftx_name" class="text-xs text-destructive" data-testid="error-ftx-name">{{ form.errors.ftx_name }}</span>
                             </label>
                             <label class="flex flex-col gap-1">
-                                <span class="text-xs font-medium">Date</span>
+                                <span class="font-semibold">Date</span>
                                 <Input v-model="form.ftx_date" type="date" :min="week.date" :max="weekEnd" data-testid="ftx-date" />
                                 <span v-if="form.errors.ftx_date" class="text-xs text-destructive" data-testid="error-ftx-date">{{ form.errors.ftx_date }}</span>
                             </label>
                         </div>
 
                         <div v-if="type === 'sp' || type === 'ftx'" data-testid="practice-picker">
-                            <p class="text-[18px] font-semibold">{{ type === 'ftx' ? 'Sections that took part (optional)' : 'Which practices did you attend?' }}</p>
-                            <p class="mt-0.5 text-xs text-muted-foreground">
+                            <h2 class="text-[18px] font-semibold">{{ type === 'ftx' ? 'Sections that took part (optional)' : 'Which practices did you attend?' }}</h2>
+                            <p class="mt-1 text-muted-foreground">
                                 {{ pickerScopeText(hq?.type, accountability) }} You are on their roll call as a staff guest.
                             </p>
 
-                            <div class="relative mt-3">
+                            <div class="relative mt-5">
                                 <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                                 <Input v-model="filter" class="pl-8" autocomplete="off" placeholder="Find a section" aria-label="Find a section" data-testid="section-filter" />
                             </div>
 
                             <div class="mt-2 max-h-[min(32rem,60vh)] overflow-y-auto pr-1">
-                                <div v-for="group in groups" :key="group.key" class="mb-2" :data-testid="`sections-${group.key || 'others'}`">
-                                    <p class="sticky top-0 z-10 bg-card py-1 text-xs font-medium text-muted-foreground">{{ group.label }}</p>
-                                    <div v-for="platoon in group.platoons" :key="platoon.key" class="mb-1.5" :data-testid="`platoon-${platoon.key || 'none'}`">
+                                <div v-for="group in groups" :key="group.key" class="mt-3" :data-testid="`sections-${group.key || 'others'}`">
+                                    <h3 class="sticky top-0 z-10 bg-background py-1 text-[13px] font-semibold text-muted-foreground">{{ group.label }}</h3>
+                                    <div v-for="platoon in group.platoons" :key="platoon.key" class="mt-2" :data-testid="`platoon-${platoon.key || 'none'}`">
                                         <button
                                             v-if="platoon.label && (group.platoons.length > 1 || platoon.key !== group.key)"
                                             type="button"
-                                            class="flex min-h-8 w-full items-center gap-1.5 rounded-md px-1 text-left text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            class="mb-1.5 flex min-h-8 w-full items-center gap-1.5 rounded-md px-1 text-left text-[13px] font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                             :aria-expanded="platoonOpen(group, platoon)"
                                             :aria-controls="`platoon-rows-${group.key || 'others'}-${platoon.key}`"
                                             :data-testid="`platoon-toggle-${platoon.key}`"
@@ -697,16 +776,14 @@ function entryNote(id) {
                                         <ul
                                             v-show="platoonOpen(group, platoon)"
                                             :id="`platoon-rows-${group.key || 'others'}-${platoon.key}`"
-                                            class="grid gap-1.5 sm:grid-cols-2"
+                                            class="divide-y divide-border rounded-md border border-border bg-card"
                                         >
                                             <li v-for="section in platoon.rows" :key="section.id">
                                                 <label
                                                     :for="`staff-section-${section.id}`"
-                                                    class="flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 transition-colors has-[button:focus-visible]:ring-2 has-[button:focus-visible]:ring-ring has-[button:focus-visible]:ring-inset"
+                                                    class="flex items-start gap-3 px-4 py-3 transition-colors has-[button:focus-visible]:ring-2 has-[button:focus-visible]:ring-ring has-[button:focus-visible]:ring-inset"
                                                     :class="[
-                                                        picked.has(section.id) ? 'border-primary bg-primary/10' : 'border-border',
-                                                        blocked(section.id) && !picked.has(section.id) ? 'cursor-not-allowed bg-muted/40 text-muted-foreground' : 'cursor-pointer',
-                                                        !blocked(section.id) && !picked.has(section.id) ? 'hover:bg-accent/70' : '',
+                                                        blocked(section.id) && !picked.has(section.id) ? 'cursor-not-allowed text-muted-foreground' : 'cursor-pointer hover:bg-muted/40',
                                                     ]"
                                                     :title="note(section.id)?.long"
                                                     :data-held="section.held ?? 'held'"
@@ -714,7 +791,7 @@ function entryNote(id) {
                                                 >
                                                     <Checkbox
                                                         :id="`staff-section-${section.id}`"
-                                                        class="shrink-0 focus-visible:ring-0"
+                                                        class="mt-0.5 shrink-0 focus-visible:ring-0"
                                                         :model-value="picked.has(section.id)"
                                                         :disabled="!!blocked(section.id) && !picked.has(section.id)"
                                                         :aria-describedby="note(section.id) ? `held-${section.id}` : undefined"
@@ -722,23 +799,21 @@ function entryNote(id) {
                                                         @update:model-value="toggle(section.id)"
                                                     />
                                                     <span class="min-w-0 flex-1">
-                                                        <span class="flex flex-wrap items-baseline gap-x-2">
-                                                            <span class="font-mono">{{ section.label }}</span>
+                                                        <span class="font-mono font-medium">{{ section.label }}</span>
+                                                        <span class="block text-[12px] text-muted-foreground">
                                                             <span
                                                                 v-if="note(section.id)"
                                                                 :id="`held-${section.id}`"
-                                                                class="text-xs"
-                                                                :class="blocked(section.id) && picked.has(section.id) ? 'text-warning' : 'text-muted-foreground'"
+                                                                :class="blocked(section.id) && picked.has(section.id) ? 'text-warning' : ''"
                                                                 :data-testid="`held-${section.id}`"
                                                             >
                                                                 {{ note(section.id).short }}<span class="sr-only">. {{ note(section.id).long }}</span>
                                                             </span>
+                                                            <template v-if="seenIds.has(section.id)"><template v-if="note(section.id)"> · </template><span class="text-success" :data-testid="`seen-${section.id}`">Seen on the game server</span></template>
                                                         </span>
-                                                        <span v-if="entryNote(section.id)" class="block text-xs text-muted-foreground" :data-testid="`entered-${section.id}`">{{ entryNote(section.id) }}</span>
+                                                        <span v-if="entryNote(section.id)" class="block text-[12px] text-muted-foreground" :data-testid="`entered-${section.id}`">{{ entryNote(section.id) }}</span>
+                                                        <span v-if="section.held === 'not_held' && type === 'sp'" class="mt-1 block text-[12px] text-warning" aria-hidden="true">{{ note(section.id).long }}</span>
                                                     </span>
-                                                    <Badge v-if="seenIds.has(section.id)" variant="neutral" class="font-normal" :data-testid="`seen-${section.id}`">
-                                                        <PhBroadcast aria-hidden="true" />Seen on the game server
-                                                    </Badge>
                                                 </label>
                                             </li>
                                         </ul>
@@ -749,7 +824,7 @@ function entryNote(id) {
                                     <template v-else>No section plays your HQ's game.</template>
                                 </p>
                             </div>
-                            <p v-if="seen.length" class="mt-2 text-xs text-muted-foreground">
+                            <p v-if="seen.length" class="mt-2 text-[12px] text-muted-foreground">
                                 Seen on the game server means a capture saw you on the server that week. It is not picked for you.
                             </p>
                             <p v-if="form.errors.section_ids" class="mt-1.5 text-xs text-destructive" data-testid="error-sections">{{ form.errors.section_ids }}</p>
@@ -758,8 +833,9 @@ function entryNote(id) {
 
                     <!-- 4. Presence: a public server hour, an office hour, or neither. -->
                     <fieldset v-else-if="step === 'presence'" data-testid="step-panel-presence">
-                        <legend class="text-[18px] font-semibold">Did you spend an hour on the public server or hold an office hour this week?</legend>
-                        <div class="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Presence">
+                        <legend class="text-[18px] font-semibold">Did you do a public server hour or an office hour?</legend>
+                        <p class="mt-1 text-muted-foreground">Presence this week, alongside the practice.</p>
+                        <div class="mt-5 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Presence">
                             <button
                                 v-for="option in PRESENCE"
                                 :key="option.value"
@@ -770,23 +846,22 @@ function entryNote(id) {
                                 :data-testid="`presence-${option.value}`"
                                 @click="pickPresence(option.value)"
                             >
-                                <component :is="option.icon" class="size-6" :class="form.presence_type === option.value ? 'text-primary' : ''" aria-hidden="true" />
-                                <span class="text-sm font-semibold">{{ option.label }}</span>
-                                <span class="text-xs font-normal text-muted-foreground">{{ option.hint }}</span>
+                                <span class="font-semibold">{{ option.label }}</span>
+                                <span class="text-[12px] font-normal text-muted-foreground">{{ option.hint }}</span>
                             </button>
                         </div>
-                        <div v-if="form.presence_type === 'office_hour'" class="mt-4 grid gap-3" data-testid="office-hour-fields">
-                            <label class="flex flex-col gap-1 sm:max-w-48">
-                                <span class="text-xs font-medium">Date</span>
+                        <div v-if="form.presence_type === 'office_hour'" class="mt-5 grid gap-4 sm:grid-cols-[180px_minmax(0,1fr)]" data-testid="office-hour-fields">
+                            <label class="flex flex-col gap-1.5">
+                                <span class="font-semibold">Date</span>
                                 <Input v-model="form.office_hour_date" type="date" :min="week.date" :max="weekEnd" data-testid="office-hour-date" />
                                 <span v-if="form.errors.office_hour_date" class="text-xs text-destructive" data-testid="error-office-hour-date">{{ form.errors.office_hour_date }}</span>
                             </label>
-                            <label class="flex flex-col gap-1">
-                                <span class="flex items-baseline text-xs font-medium">
-                                    What was it?
-                                    <span class="ml-auto font-normal text-muted-foreground tabular-nums">{{ form.office_hour_note.length }}/{{ limits.officeHourNote }}</span>
+                            <label class="flex flex-col gap-1.5">
+                                <span class="flex items-baseline font-semibold">
+                                    What was it about?
+                                    <span class="ml-auto text-[12px] font-normal text-muted-foreground tabular-nums">{{ form.office_hour_note.length }}/{{ limits.officeHourNote }}</span>
                                 </span>
-                                <Input v-model="form.office_hour_note" :maxlength="limits.officeHourNote" autocomplete="off" data-testid="office-hour-note" />
+                                <Input v-model="form.office_hour_note" :maxlength="limits.officeHourNote" autocomplete="off" placeholder="A few words" data-testid="office-hour-note" />
                                 <span v-if="form.errors.office_hour_note" class="text-xs text-destructive" data-testid="error-office-hour-note">{{ form.errors.office_hour_note }}</span>
                             </label>
                         </div>
@@ -795,87 +870,34 @@ function entryNote(id) {
 
                     <!-- 5. Notes and other events, optional. -->
                     <div v-else class="flex flex-col gap-4" data-testid="step-panel-extras">
-                        <p class="text-[18px] font-semibold">Notes <span class="text-sm font-normal text-muted-foreground">(optional)</span></p>
-                        <p class="-mt-3 text-xs text-muted-foreground">Anything command should know about your week, and any other events you attended.</p>
-                        <label class="flex flex-col gap-1" data-testid="other-events-section">
-                            <span class="text-xs font-medium">Other events attended</span>
+                        <div>
+                            <h2 class="text-[18px] font-semibold">Anything else <span class="font-normal text-muted-foreground">(optional)</span></h2>
+                            <p class="mt-1 text-muted-foreground">Anything command should know about your week, and any other events you attended.</p>
+                        </div>
+                        <label class="flex flex-col gap-1.5" data-testid="other-events-section">
+                            <span class="font-semibold">Other events you attended</span>
                             <Textarea v-model="form.other_events" :maxlength="limits.otherEvents" rows="2" data-testid="other-events" />
                             <span v-if="form.errors.other_events" class="text-xs text-destructive" data-testid="error-other-events">{{ form.errors.other_events }}</span>
                         </label>
-                        <label class="flex flex-col gap-1" data-testid="notes-section">
-                            <span class="text-xs font-medium">Notes</span>
+                        <label class="flex flex-col gap-1.5" data-testid="notes-section">
+                            <span class="font-semibold">Notes</span>
                             <Textarea v-model="form.notes" :maxlength="limits.notes" rows="3" data-testid="notes" />
                             <span v-if="form.errors.notes" class="text-xs text-destructive" data-testid="error-notes">{{ form.errors.notes }}</span>
                         </label>
                     </div>
                 </div>
 
-                <div class="mt-8 flex items-center gap-2 border-t border-border pt-4">
-                    <Button v-if="stepIndex > 0" type="button" variant="ghost" size="sm" data-testid="step-back" @click="back">
-                        <PhCaretLeft aria-hidden="true" />Back
+                <div class="mt-10 flex items-center gap-3 border-t border-border pt-4">
+                    <Button v-if="stepIndex > 0" type="button" variant="ghost" data-testid="step-back" @click="back">
+                        <PhArrowLeft aria-hidden="true" />{{ steps[stepIndex - 1].label }}
                     </Button>
-                    <p v-if="stepMissing" class="ml-auto text-xs text-muted-foreground" data-testid="step-missing">{{ stepMissing }}</p>
-                    <Button variant="primary" v-if="stepIndex < steps.length - 1" type="button" size="sm" :class="stepMissing ? '' : 'ml-auto'" :disabled="!!stepMissing" data-testid="step-next" @click="next">
-                        Next: {{ steps[stepIndex + 1].label.toLowerCase() }}<PhCaretRight aria-hidden="true" />
+                    <p v-if="stepMissing" class="ml-auto text-[12px] text-muted-foreground" data-testid="step-missing">{{ stepMissing }}</p>
+                    <Button variant="primary" v-if="stepIndex < steps.length - 1" type="button" :class="stepMissing ? '' : 'ml-auto'" :disabled="!!stepMissing" data-testid="step-next" @click="next">
+                        Next: {{ steps[stepIndex + 1].label.toLowerCase() }}<PhArrowRight aria-hidden="true" />
                     </Button>
                 </div>
             </div>
 
-            <!-- The answer as it will be sent, and Send: beside the steps on a wide screen, under them on a phone. -->
-            <Card class="gap-0 py-0 text-[13px] lg:sticky lg:top-4" data-testid="send-bar">
-                <h2 class="border-b px-4 py-2.5 text-sm font-semibold">Your report</h2>
-                <dl class="grid gap-2.5 px-4 py-3">
-                    <div>
-                        <dt class="text-xs text-muted-foreground">Accountability</dt>
-                        <dd class="font-medium" data-testid="send-summary">{{ summary }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-muted-foreground">Presence</dt>
-                        <dd class="font-medium" data-testid="send-presence">{{ presenceSummary }}</dd>
-                    </div>
-                    <div v-if="form.attended === true && (type === 'sp' || type === 'ftx') && form.section_ids.length">
-                        <dt class="text-xs text-muted-foreground">{{ type === 'ftx' ? 'Sections' : 'Practices' }}</dt>
-                        <dd>
-                            <ul class="mt-1 flex flex-wrap gap-1.5" aria-label="Picked sections" data-testid="picked-chips">
-                                <li v-for="id in form.section_ids" :key="id">
-                                    <span class="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 py-0.5 pr-0.5 pl-2 font-mono text-xs">
-                                        {{ labels.get(id) ?? 'A section' }}
-                                        <button
-                                            type="button"
-                                            class="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                                            :aria-label="`Remove ${labels.get(id) ?? 'this section'}`"
-                                            :data-testid="`chip-remove-${id}`"
-                                            @click="toggle(id)"
-                                        >
-                                            <PhX class="size-3" aria-hidden="true" />
-                                        </button>
-                                    </span>
-                                </li>
-                            </ul>
-                        </dd>
-                    </div>
-                    <div v-if="form.other_events.trim() || form.notes.trim()">
-                        <dt class="text-xs text-muted-foreground">Also</dt>
-                        <dd data-testid="send-extras">{{ [form.other_events.trim() && 'Other events', form.notes.trim() && 'Notes'].filter(Boolean).join(', ') }}</dd>
-                    </div>
-                </dl>
-                <div class="border-t px-4 py-3">
-                    <p v-if="missing" class="mb-2 text-xs text-muted-foreground" data-testid="send-missing">{{ missing }}</p>
-                    <p v-else-if="!editingReport" class="mb-2 text-xs text-muted-foreground">You can edit it until {{ stamp(week.due) }}.</p>
-                    <div v-if="editingReport" class="mb-3 space-y-1.5">
-                        <label for="edit-reason" class="text-xs font-medium">Reason for the record</label>
-                        <Textarea id="edit-reason" v-model="form.reason" rows="2" maxlength="1000" placeholder="For example: added the practice I forgot" data-testid="staff-report-reason" />
-                        <p v-if="form.errors.reason" role="alert" class="text-xs text-destructive">{{ form.errors.reason }}</p>
-                    </div>
-                    <Button variant="primary" type="submit" class="w-full" :disabled="!canSubmit" data-testid="staff-report-send">{{ editingReport ? 'Send again' : 'Send staff report' }}</Button>
-                    <Button v-if="editingReport" type="button" variant="ghost" class="mt-2 w-full" :disabled="form.processing" data-testid="staff-report-cancel-edit" @click="editingReport = false">Cancel</Button>
-                    <p v-if="dropped.length && form.attended !== null" class="mt-2 text-xs text-warning" data-testid="dropped-note">
-                        Sending takes off the {{ dropped.length === 1 ? 'entry' : 'entries' }} you left out:
-                        {{ dropped.map((entry) => entry.section).join(', ') }}.
-                    </p>
-                    <p v-if="form.errors.report" role="alert" class="mt-2 text-xs text-destructive" data-testid="error-report">{{ form.errors.report }}</p>
-                </div>
-            </Card>
         </form>
 
         <!-- Not sent, and this viewer only reads it, or the week can no longer be sent. -->
@@ -887,6 +909,6 @@ function entryNote(id) {
             </EmptyState>
         </Card>
 
-        <StaffHqHealth v-if="health" class="max-w-[760px]" :health="health" />
+        <StaffHqHealth v-if="health" class="mt-4 max-w-[760px]" variant="section" :health="health" />
     </div>
 </template>
