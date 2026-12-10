@@ -124,10 +124,13 @@ function clearFilters() {
 
     <div class="flex flex-col gap-3">
         <div v-if="courses.length" class="flex flex-wrap items-center gap-2" data-testid="matrix-toolbar">
-            <NativeSelect v-if="sections.length > 1" v-model="section" class="h-8 w-[220px]" aria-label="Section" data-testid="filter-section">
-                <option :value="ALL">All sections</option>
-                <option v-for="s in sections" :key="s.id" :value="String(s.id)">{{ s.callsign ?? s.name }}<template v-if="s.callsign"> · {{ s.name }}</template></option>
-            </NativeSelect>
+            <!-- The select fills its wrapper, so the width sits here to keep the chevron inside the box. -->
+            <div v-if="sections.length > 1" class="w-[220px]">
+                <NativeSelect v-model="section" class="h-8" aria-label="Section" data-testid="filter-section">
+                    <option :value="ALL">All sections</option>
+                    <option v-for="s in sections" :key="s.id" :value="String(s.id)">{{ s.callsign ?? s.name }}<template v-if="s.callsign"> · {{ s.name }}</template></option>
+                </NativeSelect>
+            </div>
             <Button v-if="troopers.length" size="sm" :variant="gapsOnly ? 'primary' : 'secondary'" :aria-pressed="gapsOnly" data-testid="filter-gaps" @click="gapsOnly = !gapsOnly">
                 <PhFunnel aria-hidden="true" />Only troopers with a gap
             </Button>
@@ -143,7 +146,7 @@ function clearFilters() {
 
             <TooltipProvider v-else :delay-duration="200">
                 <!-- Capped in height so a long unit scrolls inside the card with the course header in view; focusable so the keyboard can scroll it. -->
-                <div v-sticky-head="'box'" class="overflow-auto" style="--sticky-box-gap: 11rem" role="region" aria-labelledby="matrix-caption" tabindex="0">
+                <div v-sticky-head="'box'" class="relative overflow-auto" style="--sticky-box-gap: 11rem" role="region" aria-labelledby="matrix-caption" tabindex="0">
                     <table class="w-full border-separate border-spacing-0 text-[13px]" aria-label="Training readiness matrix">
                         <caption id="matrix-caption" class="sr-only">Training readiness of {{ unitLabel }}</caption>
                         <thead>
@@ -153,7 +156,7 @@ function clearFilters() {
                                     <!-- Focusable, so the full name is reachable by keyboard and touch; the name is also in the DOM for screen readers. -->
                                     <Tooltip>
                                         <TooltipTrigger as-child>
-                                            <span tabindex="0" class="cursor-help rounded-sm font-mono underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                            <span tabindex="0" class="cursor-help rounded-sm font-mono whitespace-nowrap underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                                 {{ course.code }}<span class="sr-only"> ({{ course.name }})</span>
                                             </span>
                                         </TooltipTrigger>
