@@ -31,9 +31,9 @@ const ENRICHED = {
     fetched_at: '2026-08-03T09:14:00+00:00',
 };
 
-function mountLayout({ url = '/home', user = { id: 1, username: 'Hale.S', is_admin: false }, profile = null, viewAs = null, crumb = undefined, canActAs = false, features = {}, adminBilletsPending = 0, orgBilletsPending = 0, flash = { notice: null }, changelogUnseen = false, changelogOutdated = false } = {}) {
+function mountLayout({ url = '/home', user = { id: 1, username: 'Hale.S', is_admin: false }, profile = null, viewAs = null, crumb = undefined, canActAs = false, features = {}, adminBilletsPending = 0, orgBilletsPending = 0, flash = { notice: null }, changelogUnseen = false, changelogOutdated = false, extra = {} } = {}) {
     mockPage.url = url;
-    mockPage.props = { auth: { user, profile }, viewAs, crumb, canActAs, features, adminBilletsPending, orgBilletsPending, flash, changelogUnseen, changelogOutdated };
+    mockPage.props = { auth: { user, profile }, viewAs, crumb, canActAs, features, adminBilletsPending, orgBilletsPending, flash, changelogUnseen, changelogOutdated, ...extra };
 
     return mount(AppLayout, {
         slots: { default: '<p data-testid="page-body">Page body</p>' },
@@ -48,6 +48,7 @@ async function openMenu(wrapper, testid) {
 }
 
 const inBody = (selector) => document.body.querySelector(selector);
+const AS_PERSON = { kind: 'user', id: 7, label: 'SGT Vasquez.R', designation: '2/1/A/1-7', unitName: '2nd Section', admin: false };
 
 describe('AppLayout', () => {
     let wrapper;
@@ -359,7 +360,7 @@ describe('AppLayout', () => {
     });
 
     describe('identity cluster', () => {
-        it('shows a non-Admin their rank, username and billet without the source line', () => {
+        it('shows a non-Admin their rank and username on the chip, without the source line', () => {
             wrapper = mountLayout({ profile: ENRICHED });
 
             const trigger = wrapper.find('[data-testid="user-menu"]');
@@ -469,7 +470,6 @@ describe('AppLayout', () => {
     // Story 1.13: the view-as banner, top-bar control and user-menu entry. The picker itself has
     // its own spec (partials/__tests__/ViewAsPicker.spec.js).
     describe('view as', () => {
-        const AS_PERSON = { kind: 'user', id: 7, label: 'SGT Vasquez.R', designation: '2/1/A/1-7', unitName: '2nd Section', admin: false };
         const AS_UNIT = { kind: 'unit', id: 12, label: '1/A/1-7', designation: '1/A/1-7', unitName: '1st Platoon', admin: false };
 
         beforeEach(() => {
@@ -556,7 +556,6 @@ describe('AppLayout', () => {
             await openMenu(wrapper, 'user-menu');
 
             expect(inBody('[data-testid="view-as"]').getAttribute('aria-disabled')).toBeNull();
-            expect(inBody('[data-testid="view-as"]').textContent).not.toContain('Coming soon');
 
             inBody('[data-testid="view-as-menu-exit"]').dispatchEvent(new Event('click', { bubbles: true }));
             await flushPromises();
@@ -611,6 +610,73 @@ describe('AppLayout', () => {
         });
     });
 
+    describe('the shell, Story 10.5', () => {
+        it('says in the account menu which scope the portal is drawn for, and why', async () => {
+            const scopeOf = async (options) => {
+                wrapper = mountLayout(options);
+                await openMenu(wrapper, 'user-menu');
+                const text = inBody('[data-testid="account-scope"]').textContent;
+                wrapper.unmount();
+                document.body.innerHTML = '';
+
+                return text;
+            };
+
+            expect(await scopeOf({ user: { id: 1, username: 'Hale.S', is_admin: true } })).toContain('As an Admin');
+            expect(await scopeOf({ extra: { scopeTop: [{ id: 4, designation: '1/A/1-7', name: '1st Platoon' }] } })).toMatch(/1\/A\/1-7 and all units under it.*From the billets you hold on the Cav roster/);
+            expect(await scopeOf({ viewAs: AS_PERSON })).toContain('As SGT Vasquez.R sees it');
+        });
+
+        it('links Help and release notes to the docs, or to the changelog while the docs are off', async () => {
+            for (const [docs, href] of [[true, '/docs'], [false, '/changelog']]) {
+                wrapper = mountLayout({ features: { docs } });
+                await openMenu(wrapper, 'user-menu');
+                expect(inBody('[data-testid="account-help"]').getAttribute('href')).toBe(href);
+                wrapper.unmount();
+                document.body.innerHTML = '';
+            }
+        });
+
+        it('collapses the nav to icons from its foot, and says Expand once it is', async () => {
+            wrapper = mountLayout();
+            const button = () => wrapper.get('[data-testid="sidebar-collapse"]');
+
+            expect(button().text()).toBe('Collapse');
+            expect(button().attributes('aria-expanded')).toBe('true');
+            await button().trigger('click');
+
+            expect(button().text()).toBe('Expand');
+            expect(button().attributes('aria-expanded')).toBe('false');
+            expect(document.cookie).toContain('sidebar_state=false');
+        });
+
+        it('gives the act-as bar its height in the sticky top too, and both bars together', () => {
+            const shellTop = () => wrapper.find('[data-slot="sidebar-wrapper"]').element.style.getPropertyValue('--shell-top');
+            const acting = { kind: 'user', label: 'SGT Vasquez.R', admin: 'Gryspeert.J' };
+
+            wrapper = mountLayout({ extra: { actingAs: acting } });
+            expect(shellTop()).toBe('5.25rem');
+            wrapper.unmount();
+            wrapper = mountLayout({ viewAs: AS_PERSON, extra: { actingAs: acting } });
+            expect(shellTop()).toBe('7.5rem');
+        });
+
+        it('shows the tutorial as the page notice, first even when a report falls due, with the frame round the portal', () => {
+            wrapper = mountLayout({
+                extra: {
+                    tutorialMode: { title: 'Run a roll call', steps: [{ id: 'a', title: 'Open it', done: false }] },
+                    reportsDue: { due: '2026-10-10T23:59:00+00:00', reports: [{ kind: 'unit', label: '1/A/1-7', href: '/reports/4/2026-10-10' }] },
+                },
+            });
+
+            const stack = wrapper.get('[data-slot="notice-stack"]');
+            expect(stack.find('[data-testid="tutorial-banner"]').exists()).toBe(true);
+            expect(stack.find('[data-testid="report-due-banner"]').exists()).toBe(false);
+            expect(stack.get('[data-testid="notice-stack-more"]').text()).toBe('1 more');
+            expect(wrapper.find('[data-testid="tutorial-frame"]').exists()).toBe(true);
+        });
+    });
+
     describe('trooper search', () => {
         afterEach(() => {
             useTrooperSearch().searchOpen.value = false;
@@ -643,6 +709,22 @@ describe('AppLayout', () => {
                 expect(inBody('[data-testid="trooper-search"]')).toBeNull();
             } finally {
                 document.removeEventListener('keydown', claim, { capture: true });
+            }
+        });
+
+        it('leaves Ctrl K to a docs page opened after the shell, which the persistent layout outlives', async () => {
+            const { useDocsSearch, useDocsSearchShortcut } = await import('@/composables/useDocsSearch');
+            wrapper = mountLayout();
+            const docs = mount({ setup: () => useDocsSearchShortcut(), template: '<div />' });
+            try {
+                document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+                await flushPromises();
+
+                expect(useDocsSearch().searchOpen.value).toBe(true);
+                expect(inBody('[data-testid="trooper-search"]')).toBeNull();
+            } finally {
+                docs.unmount();
+                useDocsSearch().searchOpen.value = false;
             }
         });
 

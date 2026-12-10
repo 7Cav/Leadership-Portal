@@ -27,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useIdentity } from '@/composables/useIdentity';
 import { useViewAs } from '@/composables/useViewAs';
 import { currentUnitId, scopeLabel, unitHref } from '@/lib/scopeSwitch';
-import { isActive, visibleGroups } from '../navigation';
+import { isActive, navCount, navTooltip, visibleGroups } from '../navigation';
 import SidebarBookmarks from './SidebarBookmarks.vue';
 
 const page = usePage();
@@ -36,9 +36,8 @@ const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
 const { active: viewingAs } = useViewAs();
 const groups = computed(() => visibleGroups(isAdmin.value, page.props.features, page.props, viewingAs.value));
 
-// Collapsed to icons, an item's name and its count are in its tooltip, as the badge beside it is hidden.
-const counted = (item) => (item.count && page.props[item.count] > 0 ? page.props[item.count] : null);
-const tip = (item) => (counted(item) ? `${item.label}, ${counted(item)} waiting for an Admin` : item.label);
+const counted = (item) => navCount(item, page.props);
+const tip = (item) => navTooltip(item, page.props);
 
 // The top of the scope, shared on every page; the full list is read only when the menu opens, since an Admin's is the
 // whole regiment. Read again on each opening: view as or act as may have changed the scope since.

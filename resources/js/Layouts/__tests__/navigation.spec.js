@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NAV_GROUPS, isActive, locate, visibleGroups } from '../navigation';
+import { NAV_GROUPS, isActive, locate, navTooltip, visibleGroups } from '../navigation';
 import { resolveLayout } from '../resolveLayout';
 import AppLayout from '../AppLayout.vue';
 
@@ -148,5 +148,15 @@ describe('resolveLayout', () => {
         expect(locate('/roster').group.crumb).toBe('Home');
         expect(locate('/settings/audit-log').group.crumb).toBe('Administration');
         expect(locate('/home').group.crumb).toBeNull();
+    });
+});
+
+describe('navTooltip', () => {
+    const grants = NAV_GROUPS.flatMap((group) => group.items).find((item) => item.label === 'Staff grants');
+
+    it('names the item, and its count while something waits, since the badge hides when the nav is collapsed', () => {
+        expect(navTooltip(grants, { adminBilletsPending: 2 })).toBe('Staff grants, 2 waiting for an Admin');
+        expect(navTooltip(grants, { adminBilletsPending: 0 })).toBe('Staff grants');
+        expect(navTooltip({ label: 'Roster' }, {})).toBe('Roster');
     });
 });

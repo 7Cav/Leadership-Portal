@@ -123,7 +123,7 @@ onMounted(() => {
 
 // `/` opens the trooper search from any page, unless the page claims it for a search of its own (the roster's filter);
 // ⌘K (Ctrl K) opens it from anywhere, as in any console, unless a page already took the press for a search of its own
-// (the docs pages' guide search, whose listener runs first and prevents the default).
+// (the docs pages' guide search, which listens in the capture phase and prevents the default).
 function onKeydown(event) {
     if (isSearchChord(event)) {
         if (event.defaultPrevented) return;
@@ -236,7 +236,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                     <!-- The shell's messages go through the page's one notice (Story 10.3): the tutorial, the reports due
                          today and an outdated changelog, the most urgent first. -->
                     <NoticeStack class="mt-3 empty:hidden">
-                        <TutorialBanner v-if="inTutorial" />
+                        <TutorialBanner v-if="inTutorial" data-pinned />
                         <Notice v-if="reportsDue" tone="warning" data-testid="report-due-banner">
                             <ul class="space-y-0.5">
                                 <li v-for="report in reportsDue.reports" :key="report.href" data-testid="report-due-item">

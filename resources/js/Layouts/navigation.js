@@ -91,6 +91,18 @@ export const NAV_GROUPS = [
     },
 ];
 
+// An item's waiting count (a shared prop it names in `count`), while above zero; and its tooltip, which carries that
+// count too, as the badge beside the name hides once the nav collapses to icons.
+export function navCount(item, props = {}) {
+    return item.count && props[item.count] > 0 ? props[item.count] : null;
+}
+
+export function navTooltip(item, props = {}) {
+    const count = navCount(item, props);
+
+    return count ? `${item.label}, ${count} waiting for an Admin` : item.label;
+}
+
 // The groups and items this viewer sees: admin-only groups for an Admin, and for anyone else only their items whose
 // `allow` prop is true in `props` (the page's shared props), so no empty Administration heading is ever drawn; an item that needs an optional feature only while the
 // shared `features` prop switches it on (is true, or equals the item's `featureValue`).

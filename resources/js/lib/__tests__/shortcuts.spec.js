@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PRACTICE, SIGNATURES } from '../rollcall';
 import { NAV_GROUPS } from '@/Layouts/navigation';
-import { displayKeys, isShortcut, isTypingTarget, keyLabel, keyName, overlayOpen, SHORTCUT_GROUPS, SHORTCUTS, shortcutIndex } from '../shortcuts';
+import { displayKeys, isSearchChord, isShortcut, isTypingTarget, keyLabel, keyName, overlayOpen, SHORTCUT_GROUPS, SHORTCUTS, shortcutIndex } from '../shortcuts';
 
 const key = (k, extra = {}) => new KeyboardEvent('keydown', { key: k, ...extra });
 
@@ -125,5 +125,20 @@ describe('overlayOpen', () => {
             document.body.innerHTML = `<div role="${role}"></div>`;
             expect(overlayOpen()).toBe(true);
         }
+    });
+});
+
+describe('isSearchChord (Story 10.5)', () => {
+    const press = (init) => new KeyboardEvent('keydown', init);
+
+    it('is ⌘K on a Mac and Ctrl K elsewhere, either case', () => {
+        expect(isSearchChord(press({ key: 'k', metaKey: true }))).toBe(true);
+        expect(isSearchChord(press({ key: 'K', ctrlKey: true }))).toBe(true);
+    });
+
+    it('leaves plain K, and K with Shift or Alt, to the page and the browser', () => {
+        expect(isSearchChord(press({ key: 'k' }))).toBe(false);
+        expect(isSearchChord(press({ key: 'k', ctrlKey: true, shiftKey: true }))).toBe(false);
+        expect(isSearchChord(press({ key: 'k', metaKey: true, altKey: true }))).toBe(false);
     });
 });
