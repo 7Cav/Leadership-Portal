@@ -17,7 +17,7 @@ const rows = [
     { id: 2, cav_id: 9002, username: null, rank: null, mos: null, billet: null, position_id: 81 },
     { id: 3, cav_id: 9003, username: 'Quinn.A', rank: 'PFC', mos: null, billet: null, position_id: null },
 ];
-const units = [{ id: 5, label: '3/1/A/1-7 · 3rd Section (1st Battalion / Alpha Company / 1st Platoon)' }];
+const units = [{ id: 5, label: '3/1/A/1-7 · 3rd Section (1st Bn, A Co, 1st Platoon)' }];
 
 const factory = (unplaced = {}) => mount(UnplacedView, { props: { unplaced: { rows, total: rows.length, units, ...unplaced } }, attachTo: document.body });
 

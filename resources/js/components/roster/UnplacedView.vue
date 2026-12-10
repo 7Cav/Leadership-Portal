@@ -153,7 +153,8 @@ function submit() {
                         <dd>{{ why(placing) }}</dd>
                     </div>
                 </dl>
-                <div class="grid gap-1.5">
+                <!-- A long unit name truncates in the field rather than widening the flyout. -->
+                <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                     <Label for="place-unit">Unit</Label>
                     <SearchSelect
                         id="place-unit"
