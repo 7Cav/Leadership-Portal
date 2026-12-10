@@ -25,6 +25,9 @@ import {
 } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Notice from '@/components/Notice.vue';
+import NoticeStack from '@/components/NoticeStack.vue';
+import PageHeader from '@/components/patterns/PageHeader.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { useDueCountdown } from '@/composables/useDueCountdown';
 import StaffHqHealth from '@/components/reports/StaffHqHealth.vue';
 import StaffReportConflict from '@/components/reports/StaffReportConflict.vue';
@@ -411,6 +414,10 @@ const deadline = useReportDeadline(() => (props.canSend ? props.week.due : null)
 const dueNote = useDueCountdown(() => props.week.due, { sent: () => !!props.report, showOverdue: () => !props.canSend });
 
 const hqLabel = computed(() => (props.hq ? `${props.hq.label} HQ` : null));
+// The picked report (Story 10.18, Staff report variant B "Guided"): your own is "Your staff report", someone else's is
+// titled by their name.
+const pageTitle = computed(() => (props.self ? 'Your staff report' : props.trooper.displayName));
+const editableUntil = computed(() => props.editRequest?.editableUntil ?? props.week.due);
 
 function entryNote(id) {
     const entry = entered.value.get(id);
@@ -424,114 +431,113 @@ function entryNote(id) {
 <template>
     <Head :title="`Staff report, ${weekPhrase(week.start)} · 7Cav Leadership Portal`" />
 
-    <div class="flex flex-col gap-4" :class="(canSend && !report) || editingReport ? 'max-w-5xl' : 'max-w-3xl'" data-testid="staff-report-page">
-        <section aria-labelledby="page-title" class="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <div class="min-w-0">
-                <p class="text-xs text-muted-foreground" data-testid="staff-report-who">
-                    Staff report for {{ trooper.displayName }}<template v-if="hqLabel">, {{ hqLabel }}</template>
-                </p>
-                <h1 id="page-title" class="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight sm:text-[22px]">
-                    <WeekHeading :week="week.start" />
-                    <Badge v-if="report" variant="good" data-testid="status-badge"><PhLockSimple aria-hidden="true" />Sent</Badge>
-                    <Badge v-else-if="hq" variant="warn" data-testid="status-badge">Not sent</Badge>
-                </h1>
-            </div>
-            <nav class="flex items-center gap-1" aria-label="Choose week">
-                <Button variant="ghost" size="icon-sm" as-child>
-                    <Link :href="weekUrl(week.previous)" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft /></Link>
-                </Button>
-                <Button v-if="week.next" variant="ghost" size="icon-sm" as-child>
-                    <Link :href="weekUrl(week.next)" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight /></Link>
-                </Button>
-                <Button v-else variant="ghost" size="icon-sm" disabled aria-label="Next week, not open yet"><PhCaretRight /></Button>
-            </nav>
-            <div v-if="hq" class="w-full sm:ml-auto sm:w-auto sm:text-right">
-                <p v-if="report" class="text-[13px] font-medium" data-testid="sent-line">Sent {{ stamp(report.sentAt) }}</p>
-                <p v-else class="text-[13px]" data-testid="due-line">
-                    <span class="text-muted-foreground">Due</span> <span class="font-medium tabular-nums">{{ stamp(week.due) }}</span>
-                    <span v-if="dueNote" class="text-muted-foreground" data-testid="due-countdown"> ({{ dueNote }})</span>
-                </p>
-                <p class="text-xs text-muted-foreground">{{ forumDate(week.date) }} to {{ forumDate(weekEnd) }}</p>
-            </div>
-        </section>
+    <div class="flex max-w-[1240px] flex-col gap-4" data-testid="staff-report-page">
+        <PageHeader :title="pageTitle" class="!mb-2">
+            <template #meta>
+                <span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <StatusLabel v-if="report" tone="good" :icon="PhLockSimple" data-testid="status-badge">Sent</StatusLabel>
+                    <StatusLabel v-else-if="hq" tone="warn" data-testid="status-badge">Not sent</StatusLabel>
+                    <span data-testid="staff-report-who">
+                        <template v-if="!self">Staff report for {{ trooper.displayName }}</template><template v-if="hqLabel"><template v-if="!self">, </template>{{ hqLabel }}</template>
+                    </span>
+                    <span v-if="hqLabel || !self" aria-hidden="true">·</span>
+                    <span class="inline-flex items-center gap-0.5" role="navigation" aria-label="Choose week">
+                        <Link :href="weekUrl(week.previous)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft class="size-3.5" /></Link>
+                        <WeekHeading :week="week.start" />
+                        <Link v-if="week.next" :href="weekUrl(week.next)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight class="size-3.5" /></Link>
+                        <span v-else class="grid size-6 place-items-center opacity-40" role="img" aria-label="Next week, not open yet"><PhCaretRight class="size-3.5" /></span>
+                    </span>
+                    <template v-if="hq">
+                        <span aria-hidden="true">·</span>
+                        <span v-if="report" data-testid="sent-line">Sent {{ stamp(report.sentAt) }}</span>
+                        <span v-else data-testid="due-line">
+                            Due <span class="font-medium text-foreground tabular-nums">{{ stamp(week.due) }}</span>
+                            <span v-if="dueNote" data-testid="due-countdown"> ({{ dueNote }})</span>
+                        </span>
+                    </template>
+                </span>
+            </template>
+            <template v-if="report && !editingReport && canEdit" #actions>
+                <Button variant="secondary" size="sm" data-testid="staff-report-edit" @click="startEdit"><PhPencilSimpleLine aria-hidden="true" />Edit report</Button>
+            </template>
+        </PageHeader>
 
-        <OwedWeekNotice v-if="week.owed" :owed="week.owed" :href="weekUrl(week.owed)">
-            <template v-if="canSend && !report">This page sends the report for {{ weekLabel(week.start) }}.</template>
-        </OwedWeekNotice>
+        <NoticeStack>
+            <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
+                (due {{ deadline.dueLabel }})
+            </Notice>
+            <OwedWeekNotice v-if="week.owed" tone="critical" :owed="week.owed" :href="weekUrl(week.owed)">
+                <template v-if="canSend && !report">This page sends the report for {{ weekLabel(week.start) }}.</template>
+            </OwedWeekNotice>
+        </NoticeStack>
 
-        <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
-            (due {{ deadline.dueLabel }})
-        </Notice>
-
-        <StaffReportConflict v-if="report" :name="trooper.displayName" :sections="conflict" />
-
-        <Card v-if="!hq" class="py-10" data-testid="staff-report-none">
+        <Card v-if="!hq" class="max-w-3xl py-10" data-testid="staff-report-none">
             <EmptyState :icon="PhUserCheck" title="No staff report for this week">
                 {{ self ? 'You were' : `${trooper.displayName} was` }} not on a platoon, company or battalion HQ when this week ended, so there is nothing to send.
             </EmptyState>
         </Card>
 
-        <!-- Sent: read back as it was sent. -->
-        <Card v-else-if="report && !editingReport" class="gap-0 py-0 text-[13px]" data-testid="staff-report-sent">
-            <div class="flex items-start gap-3 border-b border-border px-4 py-3.5">
-                <PhCheckCircle class="mt-0.5 size-5 shrink-0 text-success" weight="fill" aria-hidden="true" />
-                <div class="min-w-0 flex-1">
-                    <h2 class="flex items-center gap-2 text-sm font-semibold">
-                        <span data-testid="staff-report-answer">
-                            <template v-if="namedSentence(report)">{{ namedSentence(report) }}</template>
-                            <template v-else-if="report.attended && report.practiceType === 'office_hour'">
-                                Held an office hour<template v-if="report.officeHour?.date"> on {{ forumDate(report.officeHour.date) }}</template>.
-                            </template>
-                            <template v-else-if="report.attended">
-                                Attended {{ report.practices.length }} {{ report.practices.length === 1 ? 'section practice' : 'section practices' }}.
-                            </template>
-                            <template v-else>Did not attend a section practice.</template>
-                        </span>
-                        <StaffReportDiscrepancy :discrepancy="discrepancy" />
-                        <StaffReportPresence :presence="report.presence" :self-reported="!!selfReported" />
-                    </h2>
-                    <p v-if="report.presenceType" class="mt-0.5 flex flex-wrap items-center gap-2" data-testid="staff-report-presence-answer">
-                        Presence: {{ presenceAnswer(report) }}
+        <!-- Sent: read back as a document (Story 10.18, variant B), with what the server checked beside each answer. -->
+        <div v-else-if="report && !editingReport" class="flex max-w-[760px] flex-col gap-5" data-testid="staff-report-sent">
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="staff-report-sent-line">
+                <PhCheckCircle class="size-4 shrink-0 text-success" weight="fill" aria-hidden="true" />
+                <span class="text-success">Sent {{ stamp(report.sentAt) }}.</span>
+                <span v-if="sheetLine" class="text-muted-foreground" data-testid="staff-report-sheet">{{ sheetLine }}.</span>
+                <span v-if="canEdit" class="text-muted-foreground" data-testid="staff-report-open-until">You can change it until {{ stamp(editableUntil) }}.</span>
+            </p>
+
+            <StaffReportConflict :name="trooper.displayName" :sections="conflict" />
+
+            <article class="rounded-lg border border-border bg-card px-6 py-5 text-[14px] sm:px-8 sm:py-6">
+                <h2 class="text-[13px] font-semibold text-muted-foreground">Accountability</h2>
+                <p class="mt-1 flex flex-wrap items-center gap-2 text-[16px]">
+                    <span data-testid="staff-report-answer">
+                        <template v-if="namedSentence(report)">{{ namedSentence(report) }}</template>
+                        <template v-else-if="report.attended && report.practiceType === 'office_hour'">
+                            Held an office hour<template v-if="report.officeHour?.date"> on {{ forumDate(report.officeHour.date) }}</template>.
+                        </template>
+                        <template v-else-if="report.attended">
+                            Attended {{ report.practices.length }} {{ report.practices.length === 1 ? 'section practice' : 'section practices' }}.
+                        </template>
+                        <template v-else>Did not attend a section practice.</template>
+                    </span>
+                    <StaffReportDiscrepancy :discrepancy="discrepancy" />
+                    <StaffReportPresence :presence="report.presence" :self-reported="!!selfReported" />
+                </p>
+                <SelfReportedNotice v-if="selfReported" :game="selfReported" class="mt-2" />
+                <p v-if="report.officeHour?.note" class="mt-1 whitespace-pre-line wrap-anywhere text-muted-foreground" data-testid="staff-report-office-hour">{{ report.officeHour.note }}</p>
+                <ul v-if="report.practices.length" class="mt-3 divide-y divide-border rounded-md border border-border text-[13px]" data-testid="staff-report-practices">
+                    <li v-for="practice in report.practices" :key="practice.sectionId" class="flex items-center gap-2.5 px-3 py-2">
+                        <span class="font-mono">{{ practice.section ?? 'A section since removed' }}</span>
+                        <StatusLabel tone="neutral" class="ml-auto">{{ practice.own ? 'Staff guest' : 'Guest' }}</StatusLabel>
+                    </li>
+                </ul>
+
+                <template v-if="report.presenceType">
+                    <h2 class="mt-6 text-[13px] font-semibold text-muted-foreground">Presence</h2>
+                    <p class="mt-1 flex flex-wrap items-center gap-2 text-[16px]" data-testid="staff-report-presence-answer">
+                        {{ presenceAnswer(report) }}
                         <StaffReportPresence :presence="report.publicServer" :name="trooper.displayName" :self-reported="!!selfReported" testid="staff-report-public-server" />
                     </p>
-                    <SelfReportedNotice v-if="selfReported" :game="selfReported" class="mt-2" />
-                    <p class="mt-0.5 text-xs text-muted-foreground">
-                        Sent {{ stamp(report.sentAt) }}.
-                        <span v-if="sheetLine" data-testid="staff-report-sheet">{{ sheetLine }}.</span>
-                    </p>
-                </div>
-                <div v-if="canEdit" class="flex flex-none flex-col items-end gap-1">
-                    <Button variant="secondary" size="sm" data-testid="staff-report-edit" @click="startEdit"><PhPencilSimpleLine aria-hidden="true" />Edit report</Button>
-                    <span class="text-xs text-muted-foreground">Open until {{ stamp(editRequest?.editableUntil ?? week.due) }}</span>
-                </div>
-            </div>
-            <div v-if="editRequest" class="px-4 pb-3 empty:hidden">
-                <ReportEditRequestPanel :edit-request="editRequest" :request-url="`${weekUrl(week.date)}/edit-request`" />
-            </div>
-            <p v-if="report.officeHour?.note" class="border-b border-border px-4 py-3 whitespace-pre-line wrap-anywhere" data-testid="staff-report-office-hour">
-                {{ report.officeHour.note }}
-            </p>
-            <ul v-if="report.practices.length" class="divide-y divide-border" data-testid="staff-report-practices">
-                <li v-for="practice in report.practices" :key="practice.sectionId" class="flex items-center gap-2.5 px-4 py-2.5">
-                    <span class="font-mono">{{ practice.section ?? 'A section since removed' }}</span>
-                    <Badge variant="neutral" class="ml-auto font-normal">{{ practice.own ? 'Staff guest' : 'Guest' }}</Badge>
-                </li>
-            </ul>
-            <dl v-if="report.otherEvents || report.notes" class="grid gap-3 border-t border-border px-4 py-3">
-                <div v-if="report.otherEvents">
-                    <dt class="text-xs font-medium text-muted-foreground">Other events attended</dt>
-                    <dd class="whitespace-pre-line wrap-anywhere" data-testid="staff-report-other-events">{{ report.otherEvents }}</dd>
-                </div>
-                <div v-if="report.notes">
-                    <dt class="text-xs font-medium text-muted-foreground">Notes</dt>
-                    <dd class="whitespace-pre-line wrap-anywhere" data-testid="staff-report-notes">{{ report.notes }}</dd>
-                </div>
-            </dl>
-            <StaffReportRevisions v-if="report.revisions?.length" :revisions="report.revisions" />
-        </Card>
+                </template>
+
+                <template v-if="report.otherEvents">
+                    <h2 class="mt-6 text-[13px] font-semibold text-muted-foreground">Other events</h2>
+                    <p class="mt-1 whitespace-pre-line wrap-anywhere" data-testid="staff-report-other-events">{{ report.otherEvents }}</p>
+                </template>
+                <template v-if="report.notes">
+                    <h2 class="mt-6 text-[13px] font-semibold text-muted-foreground">Notes</h2>
+                    <p class="mt-1 whitespace-pre-line wrap-anywhere" data-testid="staff-report-notes">{{ report.notes }}</p>
+                </template>
+
+                <StaffReportRevisions v-if="report.revisions?.length" class="-mx-6 mt-6 -mb-5 sm:-mx-8 sm:-mb-6" :revisions="report.revisions" />
+            </article>
+
+            <ReportEditRequestPanel v-if="editRequest" :edit-request="editRequest" :request-url="`${weekUrl(week.date)}/edit-request`" />
+        </div>
 
         <!-- Not sent, and this viewer may send it: one question at a time, with the answer so far beside it. -->
-        <form v-else-if="canSend || editingReport" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]" data-testid="staff-report-form" @submit.prevent="send">
+        <form v-else-if="canSend || editingReport" class="grid items-start gap-6 lg:grid-cols-[180px_minmax(0,1fr)_17rem]" data-testid="staff-report-form" @submit.prevent="send">
             <!-- Send asks first when the Notes step was never opened. -->
             <AlertDialog :open="askingNotes" @update:open="(open) => (askingNotes = open)">
                 <AlertDialogContent class="sm:max-w-md" data-testid="notes-dialog">
@@ -545,35 +551,37 @@ function entryNote(id) {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            <Card class="gap-0 py-0 text-[13px]">
-                <ol class="flex items-center gap-1 border-b px-3 py-2.5" aria-label="Steps" data-testid="stepper">
-                    <li v-for="(item, i) in steps" :key="item.key" class="flex min-w-0 flex-1 items-center gap-1">
+            <!-- The steps down the left (Story 10.18, variant B): done, here, or still to come; a step opens once those before it are answered. -->
+            <nav aria-label="Steps" class="lg:sticky lg:top-4">
+                <ol class="grid grid-cols-5 gap-1 lg:grid-cols-1" data-testid="stepper">
+                    <li v-for="(item, i) in steps" :key="item.key">
                         <button
                             type="button"
-                            class="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
-                            :class="item.key === step ? 'text-foreground' : reachable(i) ? 'text-muted-foreground hover:text-foreground' : 'text-muted-foreground/60'"
+                            class="flex w-full min-w-0 items-start gap-2.5 rounded-md px-2 py-2 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+                            :class="[item.key === step ? 'bg-muted font-semibold text-foreground' : reachable(i) ? 'text-foreground hover:bg-muted' : 'text-muted-foreground']"
                             :aria-current="item.key === step ? 'step' : undefined"
                             :disabled="!reachable(i)"
                             :data-testid="`step-${item.key}`"
                             @click="step = item.key"
                         >
                             <span
-                                class="grid size-5 shrink-0 place-items-center rounded-full text-[11px] tabular-nums"
-                                :class="item.key === step ? 'bg-primary text-primary-foreground' : i < stepIndex ? 'bg-primary/15 text-foreground' : 'bg-muted'"
+                                class="mt-px grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums"
+                                :class="item.key === step ? 'bg-primary text-primary-foreground' : i < stepIndex ? 'bg-success/15 text-success' : 'border border-border text-muted-foreground'"
                             >
-                                <PhCheck v-if="i < stepIndex" class="size-3" aria-hidden="true" />
+                                <PhCheck v-if="i < stepIndex" class="size-3.5" weight="bold" aria-hidden="true" />
                                 <template v-else>{{ i + 1 }}</template>
                             </span>
-                            <span class="hidden truncate sm:inline">{{ item.label }}</span>
+                            <span class="hidden min-w-0 truncate pt-0.5 sm:inline">{{ item.label }}</span>
                         </button>
-                        <span v-if="i < steps.length - 1" class="h-px flex-1 bg-border" aria-hidden="true" />
                     </li>
                 </ol>
+            </nav>
 
-                <div class="min-h-[18rem] px-4 py-4">
+            <div class="min-w-0 max-w-[720px] text-[13px]">
+                <div class="min-h-[18rem]">
                     <!-- 1. Yes or No. -->
                     <fieldset v-if="step === 'attended'" data-testid="step-panel-attended">
-                        <legend class="text-base font-semibold">
+                        <legend class="text-[18px] font-semibold">
                             Did you attend {{ typesPhrase(offered, true) }} this week?
                         </legend>
                         <div class="mt-4 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Accountability">
@@ -597,7 +605,7 @@ function entryNote(id) {
 
                     <!-- 2. What it was. -->
                     <fieldset v-else-if="step === 'kind'" data-testid="practice-type">
-                        <legend class="text-base font-semibold">What was it?</legend>
+                        <legend class="text-[18px] font-semibold">What was it?</legend>
                         <div class="mt-4 grid gap-3" :class="TYPES.length >= 4 ? 'sm:grid-cols-4' : TYPES.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'" role="radiogroup" aria-label="What was it">
                             <button
                                 v-for="option in TYPES"
@@ -621,7 +629,7 @@ function entryNote(id) {
                     <div v-else-if="step === 'details'" class="flex flex-col gap-4" data-testid="step-panel-details">
                         <div v-if="pickedKind && events" data-testid="ftx-events">
                             <template v-if="calendarEvents.length">
-                                <p class="text-base font-semibold">Which {{ pickedKind.one }} was it?</p>
+                                <p class="text-[18px] font-semibold">Which {{ pickedKind.one }} was it?</p>
                                 <p class="mt-0.5 text-xs text-muted-foreground">
                                     The {{ events.game }} {{ pickedKind.many }} on the 7Cav calendar this week. Not listed? Type its name and date below.
                                     <template v-if="events.lastReadFailed"> The last read of the calendar failed, so this list may be out of date.</template>
@@ -659,7 +667,7 @@ function entryNote(id) {
                         </div>
 
                         <div v-if="type === 'sp' || type === 'ftx'" data-testid="practice-picker">
-                            <p class="text-base font-semibold">{{ type === 'ftx' ? 'Sections that took part (optional)' : 'Which practices did you attend?' }}</p>
+                            <p class="text-[18px] font-semibold">{{ type === 'ftx' ? 'Sections that took part (optional)' : 'Which practices did you attend?' }}</p>
                             <p class="mt-0.5 text-xs text-muted-foreground">
                                 {{ pickerScopeText(hq?.type, accountability) }} You are on their roll call as a staff guest.
                             </p>
@@ -750,7 +758,7 @@ function entryNote(id) {
 
                     <!-- 4. Presence: a public server hour, an office hour, or neither. -->
                     <fieldset v-else-if="step === 'presence'" data-testid="step-panel-presence">
-                        <legend class="text-base font-semibold">Did you spend an hour on the public server or hold an office hour this week?</legend>
+                        <legend class="text-[18px] font-semibold">Did you spend an hour on the public server or hold an office hour this week?</legend>
                         <div class="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Presence">
                             <button
                                 v-for="option in PRESENCE"
@@ -787,7 +795,7 @@ function entryNote(id) {
 
                     <!-- 5. Notes and other events, optional. -->
                     <div v-else class="flex flex-col gap-4" data-testid="step-panel-extras">
-                        <p class="text-base font-semibold">Notes <span class="text-sm font-normal text-muted-foreground">(optional)</span></p>
+                        <p class="text-[18px] font-semibold">Notes <span class="text-sm font-normal text-muted-foreground">(optional)</span></p>
                         <p class="-mt-3 text-xs text-muted-foreground">Anything command should know about your week, and any other events you attended.</p>
                         <label class="flex flex-col gap-1" data-testid="other-events-section">
                             <span class="text-xs font-medium">Other events attended</span>
@@ -802,16 +810,16 @@ function entryNote(id) {
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2 border-t px-4 py-3">
+                <div class="mt-8 flex items-center gap-2 border-t border-border pt-4">
                     <Button v-if="stepIndex > 0" type="button" variant="ghost" size="sm" data-testid="step-back" @click="back">
                         <PhCaretLeft aria-hidden="true" />Back
                     </Button>
                     <p v-if="stepMissing" class="ml-auto text-xs text-muted-foreground" data-testid="step-missing">{{ stepMissing }}</p>
                     <Button variant="primary" v-if="stepIndex < steps.length - 1" type="button" size="sm" :class="stepMissing ? '' : 'ml-auto'" :disabled="!!stepMissing" data-testid="step-next" @click="next">
-                        Next<PhCaretRight aria-hidden="true" />
+                        Next: {{ steps[stepIndex + 1].label.toLowerCase() }}<PhCaretRight aria-hidden="true" />
                     </Button>
                 </div>
-            </Card>
+            </div>
 
             <!-- The answer as it will be sent, and Send: beside the steps on a wide screen, under them on a phone. -->
             <Card class="gap-0 py-0 text-[13px] lg:sticky lg:top-4" data-testid="send-bar">
@@ -871,7 +879,7 @@ function entryNote(id) {
         </form>
 
         <!-- Not sent, and this viewer only reads it, or the week can no longer be sent. -->
-        <Card v-else class="py-10" data-testid="staff-report-unsent">
+        <Card v-else class="max-w-3xl py-10" data-testid="staff-report-unsent">
             <EmptyState :icon="PhUserCheck" title="Not sent yet">
                 <template v-if="week.beforeFloor">This week is too far back to send.</template>
                 <template v-else-if="self">You can no longer send this staff report.</template>
@@ -879,6 +887,6 @@ function entryNote(id) {
             </EmptyState>
         </Card>
 
-        <StaffHqHealth v-if="health" :health="health" />
+        <StaffHqHealth v-if="health" class="max-w-[760px]" :health="health" />
     </div>
 </template>
