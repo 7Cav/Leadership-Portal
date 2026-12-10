@@ -141,4 +141,3 @@ interface LoaRepository
     /** How many rows {@see inReview()} would return without a limit. */
     public function inReviewCount(): int;
 }
-

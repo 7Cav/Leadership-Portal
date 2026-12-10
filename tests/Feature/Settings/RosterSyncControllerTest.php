@@ -122,7 +122,7 @@ it('lists the roster and unit sync runs newest first, opens the newest, and name
         ->where('selected.changes', []));
 });
 
-it("lists the placements a run wrote while it ran, and none from before or after it", function () {
+it('lists the placements a run wrote while it ran, and none from before or after it', function () {
     $admin = User::factory()->admin()->create();
     $units = app(UnitRepository::class);
     $regiment = $units->create(UnitType::Regiment, '7th Cavalry Regiment', '7CAV', null);
@@ -170,4 +170,3 @@ it('names the last org import from the audit log', function () {
         ->where('lastImport.at', '2026-12-06T10:00:00Z')
         ->where('lastImport.by', 'Pike.S'));
 });
-

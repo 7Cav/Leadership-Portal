@@ -324,4 +324,3 @@ class Eloquent implements LoaRepository
             ->where(fn ($end) => $end->whereNull('review_ends_at')->orWhere('review_ends_at', '>=', $today));
     }
 }
-

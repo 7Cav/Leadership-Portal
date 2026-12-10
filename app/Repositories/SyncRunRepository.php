@@ -116,4 +116,3 @@ interface SyncRunRepository
      */
     public function findOf(array $sources, int $id): ?SyncRun;
 }
-

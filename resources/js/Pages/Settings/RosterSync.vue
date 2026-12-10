@@ -214,7 +214,7 @@ const lastGood = computed(() => (rosterState.value.lastSuccessAt ? `${forumDate(
                         :data-testid="`run-${run.id}`"
                     >
                         <span class="min-w-0 flex-1">
-                            <span class="block font-mono text-[13px]">{{ at(run.startedAt) }}</span>
+                            <span class="block text-[13px] tabular-nums">{{ at(run.startedAt) }}</span>
                             <span class="block truncate text-[12px] text-muted-foreground">{{ startedBy(run) }} · {{ listNote(run) }}</span>
                         </span>
                         <StatusLabel :tone="status(run).tone">{{ status(run).label }}</StatusLabel>

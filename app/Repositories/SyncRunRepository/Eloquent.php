@@ -144,4 +144,3 @@ class Eloquent implements SyncRunRepository
         return SyncRun::query()->whereIn('source', $sources)->find($id);
     }
 }
-
