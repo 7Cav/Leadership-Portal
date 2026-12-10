@@ -106,6 +106,9 @@ watch(hidden, (keys) => {
             </DropdownMenuContent>
         </DropdownMenu>
 
+        <!-- A page's own filter controls beside the search, such as the attendance grid's chips with counts. -->
+        <slot name="filters" />
+
         <button v-if="anything" type="button" class="h-8 px-1 text-[13px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" data-testid="grid-clear-all" @click="clearAll">
             Clear all
         </button>
