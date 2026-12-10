@@ -298,6 +298,9 @@ const rows = computed(() => {
 });
 
 const shownCount = computed(() => rows.value.filter((r) => r.kind === 'member').length);
+// Troopers in folded sections still match: Collapse all folds them away, it does not filter them out.
+const foldedSections = computed(() => rows.value.filter((r) => r.kind === 'section' && !r.open));
+const matchedCount = computed(() => shownCount.value + foldedSections.value.reduce((sum, r) => sum + r.shown, 0));
 const scopedCount = computed(() => props.troopers.filter((PRESETS[props.preset] ?? PRESETS.all)).length);
 const sectionsShown = computed(() => rows.value.filter((r) => r.kind === 'section').length);
 
@@ -488,7 +491,7 @@ function clearAll() {
                     </tr>
                 </tbody>
 
-                <tbody v-else-if="!shownCount">
+                <tbody v-else-if="!matchedCount">
                     <tr>
                         <td :colspan="span" class="py-14">
                             <EmptyState
@@ -648,6 +651,7 @@ function clearAll() {
             <span id="orbat-showing" class="tabular-nums" aria-live="polite">
                 <template v-if="loading">Loading roster</template>
                 <template v-else-if="searching">{{ shownCount }} of {{ scopedCount }} troopers<template v-if="query.trim() || filtering"> match</template><template v-if="sectionsShown"> in {{ sectionsShown }} section{{ sectionsShown === 1 ? '' : 's' }}</template></template>
+                <template v-else-if="foldedSections.length">Showing {{ shownCount }} of {{ matchedCount }} troopers · {{ foldedSections.length }} section{{ foldedSections.length === 1 ? '' : 's' }} folded</template>
                 <template v-else>Showing {{ shownCount }} trooper{{ shownCount === 1 ? '' : 's' }}</template>
             </span>
             <slot name="footer" />

@@ -150,6 +150,16 @@ describe('Order of battle (roster-s2)', () => {
         expect(wrapper.find('[data-testid="trooper-10"]').exists()).toBe(true);
     });
 
+    it('folds every section on Collapse all, keeping the section rows rather than showing the empty state', async () => {
+        const wrapper = factory();
+
+        await wrapper.get('[data-testid="collapse-all"]').trigger('click');
+
+        expect(wrapper.findAll('tbody tr').map((tr) => tr.attributes('data-testid'))).toEqual(['section-2', 'section-3']);
+        expect(wrapper.text()).not.toContain('No troopers match this filter');
+        expect(wrapper.get('#orbat-showing').text()).toBe('Showing 0 of 4 troopers · 2 sections folded');
+    });
+
     it('highlights search hits and opens every section with a match, hiding the rest', async () => {
         const wrapper = factory();
         await wrapper.find('[data-testid="toggle-3"]').trigger('click');
