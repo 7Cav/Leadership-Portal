@@ -34,6 +34,16 @@ final class LoaSyncProblems
             return null;
         }
 
+        return $this->of($run);
+    }
+
+    /**
+     * The same for any one run: the Roster sync page shows it for the run picked in its list (Story 10.8).
+     *
+     * @return array{status: string, finishedAt: ?string, unread: int, needsReview: int, failure: ?string, problems: list<array{threadId: ?int, text: string}>}
+     */
+    public function of(SyncRun $run): array
+    {
         $failed = $run->status === SyncRunStatus::Failure;
         $problems = $failed || $run->error === null ? [] : array_values(array_filter(array_map('trim', explode('; ', $run->error)), fn (string $text) => $text !== ''));
 

@@ -2,18 +2,122 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
 use App\Http\Controllers\Controller;
 use App\Jobs\SyncRosterJob;
+use App\Loa\LoaProvenance;
+use App\Loa\LoaSyncProblems;
+use App\Milpac\PlacementHistory;
+use App\Milpac\RosterProvenance;
+use App\Models\Loa;
+use App\Models\SyncRun;
+use App\Models\SyncRunStatus;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\LoaRepository;
+use App\Repositories\SyncRunRepository;
+use App\Repositories\UnitRepository;
+use App\Repositories\UserRepository;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
- * The manual roster-sync trigger (Story 2.4), posted by the roster screen's "Sync now" control
- * (2.8). No `index` here: this controller only authorizes and dispatches.
+ * Administration › Roster sync (Story 10.8): the runs the portal already records in `sync_runs`, newest first on the
+ * left and the picked one on the right, on two tabs: the roster (the whole-roster sync and the unit leaders' syncs of
+ * their own unit) and the forum LOA threads, with the leave posts kept for review. Admin only (AD-6), read-only apart
+ * from the manual trigger (Story 2.4), which the roster's "Sync now" posts too.
  */
 class RosterSyncController extends Controller
 {
+    /** Runs per page of the list. */
+    private const PER_PAGE = 20;
+
+    /** Most leave posts kept for review listed; the count says how many there are. */
+    private const REVIEW_LIMIT = 50;
+
+    /** The runs each tab lists. */
+    private const SOURCES = [
+        'roster' => [SyncRun::SOURCE_ROSTER, SyncRun::SOURCE_ROSTER_UNIT],
+        'loa' => [SyncRun::SOURCE_LOA],
+    ];
+
+    public function index(
+        Request $request,
+        PageAccess $pages,
+        SyncRunRepository $syncRuns,
+        UserRepository $users,
+        UnitRepository $units,
+        PlacementHistory $placements,
+        LoaRepository $loas,
+        LoaSyncProblems $loaProblems,
+        RosterProvenance $roster,
+        LoaProvenance $loaProvenance,
+        AuditLogRepository $audit,
+    ): Response {
+        $pages->adminSetting($request->user(), 'Only an Admin may review the roster sync.')->orAbort();
+
+        $validated = $request->validate([
+            'tab' => ['nullable', 'in:roster,loa'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'run' => ['nullable', 'integer', 'min:1', 'max:'.PHP_INT_MAX],
+        ]);
+        $tab = $validated['tab'] ?? 'roster';
+        $sources = self::SOURCES[$tab];
+
+        $page = $syncRuns->pageOf($sources, self::PER_PAGE, (int) ($validated['page'] ?? 1));
+        $runs = collect($page->items());
+        // The run asked for, wherever its page is; else the newest on this page.
+        $selected = isset($validated['run']) ? $syncRuns->findOf($sources, (int) $validated['run']) : $runs->first();
+
+        $starters = $users->usernamesByIds(
+            $runs->push(...array_filter([$selected]))
+                ->pluck('triggered_by')
+                ->filter(fn ($by) => ctype_digit((string) $by))
+                ->map(fn ($by) => (int) $by)
+                ->unique()->values()->all(),
+        );
+        $unitNames = $runs->pluck('unit_id')->push($selected?->unit_id)->filter()->unique()
+            ->mapWithKeys(fn (int $id) => [$id => ($unit = $units->find($id)) === null ? null : ($unit->callsign ?? $unit->name)]);
+        $row = fn (SyncRun $run) => $this->runRow($run, $starters->all(), $unitNames->all());
+
+        $lastImport = $audit->filtered(action: 'org_structure.imported', perPage: 1)->first();
+
+        return Inertia::render('Settings/RosterSync', [
+            'tab' => $tab,
+            'runs' => [
+                'data' => collect($page->items())->map($row)->values()->all(),
+                'page' => $page->currentPage(),
+                'lastPage' => $page->lastPage(),
+                'total' => $page->total(),
+            ],
+            'selected' => $selected === null ? null : [
+                ...$row($selected),
+                // What the run moved: the placements the sync wrote while it ran. Rank, billet and departure changes are
+                // not recorded per run, so they are not listed.
+                'changes' => $tab === 'roster' ? $this->changesIn($selected, $placements) : null,
+                'loa' => $tab === 'loa' ? $loaProblems->of($selected) : null,
+            ],
+            'sync' => [
+                'roster' => $roster->current()->toArray(),
+                'loa' => $loaProvenance->current()->toArray(),
+            ],
+            // The posts kept for review are the leave cache's current state, not one run's.
+            'review' => $tab === 'loa' ? [
+                'rows' => $loas->inReview(self::REVIEW_LIMIT)->map(fn (Loa $loa) => $this->reviewRow($loa, $units))->values()->all(),
+                'total' => $loas->inReviewCount(),
+            ] : null,
+            'lastImport' => $lastImport === null ? null : [
+                'at' => CarbonImmutable::instance($lastImport->created_at)->toIso8601ZuluString(),
+                'by' => $lastImport->actor?->username,
+            ],
+            // The import Org structure ran a moment ago, if it was run from here: the full report.
+            'importResult' => $request->session()->get('org_import'),
+        ]);
+    }
+
     /**
      * Dispatch `SyncRosterJob` through the identical queued path the scheduler uses (AC #1,
      * #3). Admin only, read from the real Admin rule (`ScopeResolver::isAdmin()`) as the org-structure writes do (AD-6).
@@ -35,5 +139,84 @@ class RosterSyncController extends Controller
         dispatch($job);
 
         return back();
+    }
+
+    /**
+     * @param  array<int, string>  $starters  username by user id
+     * @param  array<int, ?string>  $unitNames  callsign by unit id
+     * @return array<string, mixed>
+     */
+    private function runRow(SyncRun $run, array $starters, array $unitNames): array
+    {
+        $by = ctype_digit((string) $run->triggered_by) ? (int) $run->triggered_by : null;
+
+        return [
+            'id' => $run->id,
+            'source' => $run->source,
+            'startedAt' => CarbonImmutable::instance($run->started_at)->toIso8601ZuluString(),
+            'finishedAt' => $run->finished_at ? CarbonImmutable::instance($run->finished_at)->toIso8601ZuluString() : null,
+            'seconds' => $run->finished_at ? (int) max(0, $run->started_at->diffInSeconds($run->finished_at, true)) : null,
+            'status' => $run->status->value,
+            // `schedule` for the scheduler, `leader` for a unit leader's sync of their unit, else `admin`.
+            'trigger' => $by === null ? 'schedule' : ($run->source === SyncRun::SOURCE_ROSTER_UNIT ? 'leader' : 'admin'),
+            'by' => $by === null ? null : ($starters[$by] ?? null),
+            'unit' => $run->unit_id === null ? null : ($unitNames[$run->unit_id] ?? null),
+            'inserted' => (int) $run->inserted,
+            'updated' => (int) $run->updated,
+            'inactivated' => (int) $run->inactivated,
+            'errored' => (int) $run->errored,
+            'needsReview' => (int) ($run->needs_review ?? 0),
+            // A failed run's reason; a partial one's per-row detail. Cut, as the column is.
+            'error' => $run->error === null ? null : mb_substr($run->error, 0, 500),
+            'internal' => (bool) $run->internal_error,
+        ];
+    }
+
+    /**
+     * The placement moves the roster sync wrote while this run ran, newest first.
+     *
+     * @return list<array{kind: string, trooperId: int, trooper: string, from: ?string, to: ?string}>
+     */
+    private function changesIn(SyncRun $run, PlacementHistory $placements): array
+    {
+        if ($run->status === SyncRunStatus::Failure) {
+            return [];
+        }
+
+        $from = CarbonImmutable::instance($run->started_at)->utc();
+        $until = CarbonImmutable::instance($run->finished_at ?? CarbonImmutable::now())->utc();
+
+        return collect($placements->changesSince($from))
+            ->filter(fn (array $change) => $change['source'] === 'sync' && CarbonImmutable::parse($change['at'])->lte($until))
+            ->map(fn (array $change) => [
+                'kind' => $change['from'] === null ? 'joined' : ($change['to'] === null ? 'left' : 'moved'),
+                'trooperId' => $change['trooperId'],
+                'trooper' => $change['trooper'],
+                'from' => $change['from'],
+                'to' => $change['to'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function reviewRow(Loa $loa, UnitRepository $units): array
+    {
+        $trooper = $loa->trooper;
+        $section = $trooper?->primary_section_id === null ? null : $units->find($trooper->primary_section_id);
+
+        return [
+            'id' => $loa->id,
+            'trooper' => $trooper === null ? ($loa->raw_username ?? 'No trooper matched') : trim(($trooper->rank_short ?? '').' '.$trooper->username),
+            'matched' => $trooper !== null,
+            'unit' => $section === null ? ($loa->forum ?? null) : ($section->callsign ?? $section->name),
+            'type' => strtoupper($loa->type->value),
+            'raw' => trim(implode(' to ', array_filter([$loa->raw_start_date, $loa->raw_end_date]))) ?: ($loa->raw_excerpt === null ? null : mb_substr($loa->raw_excerpt, 0, 200)),
+            'why' => $loa->review_reason,
+            'threadId' => $loa->forum_thread_id,
+            'postedAt' => $loa->posted_at?->toIso8601ZuluString(),
+        ];
     }
 }

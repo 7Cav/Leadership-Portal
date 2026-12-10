@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\SyncRun;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * Sole DB access for `sync_runs` (AD-2, AD-22). Source-agnostic: `$source` is a plain string
@@ -97,4 +98,22 @@ interface SyncRunRepository
 
     /** Whether any run of `$source` exists for the practice, finished or not: a capture was attempted (#393). */
     public function existsForPractice(string $source, int $sectionPracticeId): bool;
+
+    /**
+     * One page of the runs of `$sources`, newest start first with `id` as the tiebreaker, in-flight runs included: the
+     * Roster sync page's runs list (Story 10.8).
+     *
+     * @param  list<string>  $sources
+     * @return LengthAwarePaginator<int, SyncRun>
+     */
+    public function pageOf(array $sources, int $perPage, int $page): LengthAwarePaginator;
+
+    /**
+     * The run with this id, if it is one of `$sources`; null otherwise, so a run of another source cannot be opened by
+     * its id on a page that lists only these.
+     *
+     * @param  list<string>  $sources
+     */
+    public function findOf(array $sources, int $id): ?SyncRun;
 }
+

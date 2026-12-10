@@ -9,6 +9,7 @@ use App\Repositories\LoaRepository;
 use App\Repositories\LoaReturn;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
@@ -294,4 +295,33 @@ class Eloquent implements LoaRepository
 
         return [$closed, $unmatched];
     }
+
+    public function inReview(int $limit): Collection
+    {
+        return $this->inReviewQuery()
+            ->with('trooper')
+            ->orderByDesc('posted_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+    }
+
+    public function inReviewCount(): int
+    {
+        return $this->inReviewQuery()->count();
+    }
+
+    /**
+     * @return Builder<Loa>
+     */
+    private function inReviewQuery(): Builder
+    {
+        $today = CarbonImmutable::now()->toDateString();
+
+        return Loa::query()
+            ->where('parse_status', LoaParseStatus::NeedsReview->value)
+            ->whereNull('withdrawn_at')
+            ->where(fn ($end) => $end->whereNull('review_ends_at')->orWhere('review_ends_at', '>=', $today));
+    }
 }
+

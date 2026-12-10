@@ -25,8 +25,6 @@ use App\Kpi\UnitKpis;
 use App\Loa\LoaCover;
 use App\Loa\LoaCoverage;
 use App\Loa\LoaProvenance;
-use App\Loa\LoaReviewQueue;
-use App\Loa\LoaSyncProblems;
 use App\Loa\UpcomingLeave;
 use App\Milpac\BilletTags;
 use App\Milpac\PlacementHistory;
@@ -101,14 +99,12 @@ class RosterController extends Controller
         private readonly StaffPracticeAccess $staffAccess,
         private readonly StaffPracticeHistory $staffHistory,
         private readonly UpcomingLeave $upcomingLeave,
-        private readonly LoaSyncProblems $loaSyncProblems,
         private readonly StrengthTrends $strengthTrends,
         private readonly AutoExcused $autoExcused,
         private readonly MissingGameIdentities $missingIdentities,
         private readonly AutomaticAttendance $automatic,
         private readonly TrooperPlacementRepository $placements,
         private readonly LoaCoverage $loaCoverage,
-        private readonly LoaReviewQueue $loaReviewQueue,
         private readonly StaffReportWeeks $staffReportWeeks,
         private readonly StaffReportAccess $staffReports,
         private readonly PageAccess $pages,
@@ -191,9 +187,6 @@ class RosterController extends Controller
             // The matrix's LOA weeks and the Sheet's "On LOA" and at-risk move with leave: where it comes from and
             // when it last synced (4.3, AD-20).
             'loaSync' => $this->loaProvenance->current()->toArray(),
-            // What the latest LOA sync could not read, for an Admin (follows view-as, like `can.sync`). There is no
-            // leave sync button yet, so this sits beside the leave note on the page that holds the roster sync.
-            'loaSyncProblems' => $this->scope->actsAsAdmin($user) ? $this->loaSyncProblemsIn($scope) : null,
             // The Unplaced view (Story 10.7): troopers the sync could not place, and every unit one can go in. Admin only,
             // like the list on Org structure (2.6): a leader gets null and no view, never merely a hidden one (AD-8).
             'unplaced' => $this->scope->actsAsAdmin($user) ? fn () => $this->unplacedProps($tree) : null,
@@ -582,27 +575,6 @@ class RosterController extends Controller
             // Their staff reports over the KPI window's finished weeks, `{met, due, weeks}`, beside RC and SP 30d.
             'staffReports' => $staff['reports'] ?? null,
         ];
-    }
-
-    /**
-     * The latest LOA sync's problems, with the posts that need review counted as Home's Needs attention lists them for
-     * the same scope ({@see LoaReviewQueue}): one per trooper on a rollcall in the weeks Home reads, not the sync's own
-     * tally of every post it stored that way.
-     *
-     * @param  Collection<int, int>  $scope
-     * @return array<string, mixed>|null
-     */
-    private function loaSyncProblemsIn(Collection $scope): ?array
-    {
-        $latest = $this->loaSyncProblems->latest();
-
-        if ($latest === null) {
-            return null;
-        }
-
-        $sections = $this->units->sectionsAmong($scope)->modelKeys();
-
-        return [...$latest, 'needsReview' => count($this->loaReviewQueue->forSections($sections, WeekOf::reporting(CarbonImmutable::now())))];
     }
 
     /**

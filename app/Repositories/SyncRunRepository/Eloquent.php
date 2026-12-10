@@ -5,6 +5,7 @@ namespace App\Repositories\SyncRunRepository;
 use App\Models\SyncRun;
 use App\Models\SyncRunStatus;
 use App\Repositories\SyncRunRepository;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class Eloquent implements SyncRunRepository
 {
@@ -128,4 +129,19 @@ class Eloquent implements SyncRunRepository
     {
         return SyncRun::query()->where('source', $source)->where('section_practice_id', $sectionPracticeId)->exists();
     }
+
+    public function pageOf(array $sources, int $perPage, int $page): LengthAwarePaginator
+    {
+        return SyncRun::query()
+            ->whereIn('source', $sources)
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->paginate(perPage: $perPage, page: $page);
+    }
+
+    public function findOf(array $sources, int $id): ?SyncRun
+    {
+        return SyncRun::query()->whereIn('source', $sources)->find($id);
+    }
 }
+

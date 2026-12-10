@@ -129,4 +129,16 @@ interface LoaRepository
      * @return list<int>
      */
     public function unseenThreadIds(array $forumNodeIds, array $seenThreadIds, CarbonImmutable $postedFrom): array;
+
+    /**
+     * The leave posts kept for review that still bear on today or later (a review row with no end date always does), not
+     * withdrawn, newest post first with `trooper` loaded: the Roster sync page's "Not read, kept for review" (Story 10.8).
+     *
+     * @return Collection<int, Loa>
+     */
+    public function inReview(int $limit): Collection;
+
+    /** How many rows {@see inReview()} would return without a limit. */
+    public function inReviewCount(): int;
 }
+
