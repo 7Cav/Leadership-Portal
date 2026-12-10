@@ -8,7 +8,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Progress } from '@/components/ui/progress';
 import { unaccountedTroopers, unitLabel } from '@/lib/report';
 
-// "Ready to send" (P3): each check with its inline fix. Rollcall and practice marks are fixed
+// "Before you send" (Story 10.17; "Ready to send", P3, before it): each check with its inline fix. Rollcall and practice marks are fixed
 // in the rollcall screen; a reason per unaccounted trooper, the subject and the review are fixed
 // here. Open checks start expanded; a check that completes folds itself away.
 const props = defineProps({
@@ -73,7 +73,7 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
 <template>
     <section class="rounded-lg border border-border bg-card" aria-labelledby="checklist-title" data-testid="checklist">
         <div class="flex items-center gap-3 px-4 pt-3.5 pb-3">
-            <h2 id="checklist-title" class="text-[15px] font-semibold">Ready to send</h2>
+            <h2 id="checklist-title" class="text-[15px] font-semibold">Before you send</h2>
             <span class="ml-auto text-xs text-muted-foreground tabular-nums">{{ done }} of {{ checks.length }} done</span>
         </div>
         <div class="px-4"><Progress :model-value="(done / checks.length) * 100" aria-label="Checks done" /></div>
