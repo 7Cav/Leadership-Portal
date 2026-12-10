@@ -49,6 +49,7 @@ final class BookmarkablePages
         'settings.audit-log' => 'Audit log',
         'settings.activity-log' => 'Activity log',
         'settings.placement-changes' => 'Placement changes',
+        'settings.roster-sync' => 'Roster sync',
         'settings.demo-data' => 'Demo data',
     ];
 
@@ -217,6 +218,7 @@ final class BookmarkablePages
             'settings.audit-log' => $fixed('settings.audit-log', fn () => $this->access->adminSetting($user)),
             'settings.activity-log' => $fixed('settings.activity-log', fn () => $this->access->adminSetting($user)),
             'settings.placement-changes' => $fixed('settings.placement-changes', fn () => $this->access->adminSetting($user)),
+            'settings.roster-sync' => $fixed('settings.roster-sync', fn () => $this->access->adminSetting($user)),
             'settings.demo-data' => $fixed('settings.demo-data', fn () => $this->access->demoData($user)),
         ];
     }

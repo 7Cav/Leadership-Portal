@@ -4,11 +4,10 @@ namespace App\Loa;
 
 use App\Models\SyncRun;
 use App\Models\SyncRunStatus;
-use App\Repositories\SyncRunRepository;
 use Carbon\CarbonImmutable;
 
 /**
- * What went wrong in the latest finished LOA sync, for an Admin (2026-10-29): the threads it could not read, how many
+ * What went wrong in one finished LOA sync, for an Admin on the Roster sync page (2026-10-29, Story 10.8): the threads it could not read, how many
  * posts it read but could not make sense of (`needs_review`), and why a failed run stopped. Read-only over what the sync
  * already records in `sync_runs` (AD-20); nothing here calls the forum. The sync stores its problems as one text, each
  * "Thread <id>: <why>" joined by "; " and cut at 2000 characters, so they are split back apart here, the thread id kept
@@ -19,26 +18,8 @@ final class LoaSyncProblems
     /** Most problems listed; the count says how many the run had. */
     public const LIMIT = 20;
 
-    public function __construct(private readonly SyncRunRepository $syncRuns) {}
-
     /**
-     * Null when no LOA sync has finished yet.
-     *
-     * @return array{status: string, finishedAt: ?string, unread: int, needsReview: int, failure: ?string, problems: list<array{threadId: ?int, text: string}>}|null
-     */
-    public function latest(): ?array
-    {
-        $run = $this->syncRuns->latestFinished(SyncRun::SOURCE_LOA);
-
-        if ($run === null) {
-            return null;
-        }
-
-        return $this->of($run);
-    }
-
-    /**
-     * The same for any one run: the Roster sync page shows it for the run picked in its list (Story 10.8).
+     * The run's problems: the Roster sync page shows them for the run picked in its list (Story 10.8).
      *
      * @return array{status: string, finishedAt: ?string, unread: int, needsReview: int, failure: ?string, problems: list<array{threadId: ?int, text: string}>}
      */
