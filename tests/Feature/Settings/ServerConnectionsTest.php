@@ -61,28 +61,28 @@ it('lists every game with its interface, configured state and the last outcome o
     TelemetryConnection::query()->create(['game_id' => game('hll')->id, 'target' => 'env:crcon', 'interface' => 'crcon', 'last_succeeded_at' => now()->subHour()]);
     TelemetryConnection::query()->create(['game_id' => game('arma')->id, 'target' => "server:{$training->id}:battlemetrics", 'game_server_id' => $training->id, 'interface' => 'battlemetrics', 'last_succeeded_at' => now()->subDay(), 'last_failed_at' => now()->subMinute(), 'last_failure_reason' => 'battlemetrics: http_error']);
 
-    $this->actingAs($this->admin)->get('/settings/servers')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('Settings/Servers')
-        ->has('games', 4)
+    $this->actingAs($this->admin)->get('/settings/games')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Settings/GamesAndServers')
+        ->has('telemetry.games', 4)
         // Configured: HLL reads the CRCON server set in env, which answered an hour ago.
-        ->where('games.0.interface', 'crcon')
-        ->where('games.0.captureConfigured', true)
-        ->where('games.0.connections', [['label' => 'Hell Let Loose (WW2) server', 'sources' => [
+        ->where('telemetry.games.0.interface', 'crcon')
+        ->where('telemetry.games.0.captureConfigured', true)
+        ->where('telemetry.games.0.connections', [['label' => 'Hell Let Loose (WW2) server', 'sources' => [
             ['interface' => 'crcon', 'configured' => true, 'noServer' => false, 'lastSucceededAt' => '2026-10-08T19:00:00+00:00', 'lastFailedAt' => null, 'lastFailureReason' => null],
         ]]])
         // Down: Arma's training server failed a minute ago, with its typed reason.
-        ->where('games.1.connections.0.label', 'Arma Training')
-        ->where('games.1.connections.0.sources.0.lastFailedAt', '2026-10-08T19:59:00+00:00')
-        ->where('games.1.connections.0.sources.0.lastFailureReason', 'battlemetrics: http_error')
+        ->where('telemetry.games.1.connections.0.label', 'Arma Training')
+        ->where('telemetry.games.1.connections.0.sources.0.lastFailedAt', '2026-10-08T19:59:00+00:00')
+        ->where('telemetry.games.1.connections.0.sources.0.lastFailureReason', 'battlemetrics: http_error')
         // Unconfigured: WARDOGS' Nightwatch credentials are not set.
-        ->where('games.2.captureConfigured', false)
-        ->where('games.2.connections.0.sources.0.configured', false)
-        ->where('games.2.connections.0.sources.0.lastSucceededAt', null)
+        ->where('telemetry.games.2.captureConfigured', false)
+        ->where('telemetry.games.2.connections.0.sources.0.configured', false)
+        ->where('telemetry.games.2.connections.0.sources.0.lastSucceededAt', null)
         // None: Vietnam is read by no interface and has nothing to read.
-        ->where('games.3.interface', 'none')
-        ->where('games.3.captureConfigured', false)
-        ->where('games.3.connections', [])
-        ->where('testResult', null)
+        ->where('telemetry.games.3.interface', 'none')
+        ->where('telemetry.games.3.captureConfigured', false)
+        ->where('telemetry.games.3.connections', [])
+        ->where('telemetry.testResult', null)
     );
 });
 
@@ -90,7 +90,7 @@ it('never sends a credential or an address', function () {
     config()->set('services.crcon', ['base_url' => 'https://crcon-secret-host.test', 'api_key' => 'secret-key-123']);
     app()->forgetInstance(CaptureSources::class);
 
-    $html = $this->actingAs($this->admin)->get('/settings/servers')->assertOk()->getContent();
+    $html = $this->actingAs($this->admin)->get('/settings/games')->assertOk()->getContent();
 
     expect($html)->not->toContain('crcon-secret-host')->not->toContain('secret-key-123');
 });
@@ -122,7 +122,7 @@ it('tests a connection with a read-only call through the sources and records the
     connectionSources(['crcon' => [answering('crcon', $asked), $unset]]);
 
     $this->actingAs($this->admin)->post('/settings/servers/games/'.game('hll')->id.'/test')
-        ->assertRedirect('/settings/servers')
+        ->assertRedirect('/settings/games')
         ->assertSessionHas('connection_test', ['gameId' => game('hll')->id, 'outcomes' => [
             ['server' => 'Hell Let Loose (WW2) server', 'interface' => 'crcon', 'status' => 'ok'],
             ['server' => 'Hell Let Loose (WW2) server', 'interface' => 'battlemetrics', 'status' => 'not_configured'],
@@ -167,6 +167,6 @@ it('tells a source with its key set but no server id apart from one without cred
     $this->actingAs($this->admin)->post('/settings/servers/games/'.game('arma')->id.'/test')
         ->assertSessionHas('connection_test.outcomes', [['server' => 'Arma Reforger server', 'interface' => 'battlemetrics', 'status' => 'no_server']]);
 
-    $this->actingAs($this->admin)->get('/settings/servers')
-        ->assertInertia(fn (Assert $page) => $page->where('games.1.connections.0.sources.0.noServer', true)->where('games.1.connections.0.sources.0.configured', false));
+    $this->actingAs($this->admin)->get('/settings/games')
+        ->assertInertia(fn (Assert $page) => $page->where('telemetry.games.1.connections.0.sources.0.noServer', true)->where('telemetry.games.1.connections.0.sources.0.configured', false));
 });

@@ -42,42 +42,42 @@ it('shows each game\'s selected servers with their type, interface, credentials 
     GameServer::factory()->create(['game_id' => game('arma')->id, 'selected' => true, 'type' => GameServerType::Public, 'name' => 'Arma Public']);
     $wardogs = GameServer::factory()->trainingFor(game('wardogs')->id)->create(['interface' => TelemetryInterface::Nightwatch, 'missing_since' => now()]);
 
-    $this->actingAs($this->admin)->get('/settings/servers')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('Settings/Servers')
-        ->has('servers', 3)
-        ->where('servers', fn ($servers) => collect($servers)->firstWhere('id', $training->id)['credentialsSet'] === true
+    $this->actingAs($this->admin)->get('/settings/games')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Settings/GamesAndServers')
+        ->has('telemetry.servers', 3)
+        ->where('telemetry.servers', fn ($servers) => collect($servers)->firstWhere('id', $training->id)['credentialsSet'] === true
             && collect($servers)->firstWhere('id', $wardogs->id)['credentialsSet'] === false
             && collect($servers)->firstWhere('id', $wardogs->id)['missing'] === true)
-        ->where('interfaces', [
+        ->where('telemetry.interfaces', [
             ['value' => 'crcon', 'label' => 'CRCON', 'credentialsSet' => true],
             ['value' => 'battlemetrics', 'label' => 'BattleMetrics', 'credentialsSet' => true],
             ['value' => 'nightwatch', 'label' => 'Nightwatch', 'credentialsSet' => false],
         ])
         // HLL has no server selected: it reads its env server, which here has CRCON credentials.
-        ->where('games.0', fn ($game) => collect($game)->except('connections')->all() === ['id' => game('hll')->id, 'name' => 'Hell Let Loose (WW2)', 'retired' => false, 'interface' => 'crcon', 'readsEnvServer' => true, 'captureConfigured' => true])
-        ->where('games.1.readsEnvServer', false)
-        ->where('games.1.captureConfigured', true)
+        ->where('telemetry.games.0', fn ($game) => collect($game)->except('connections')->all() === ['id' => game('hll')->id, 'name' => 'Hell Let Loose (WW2)', 'retired' => false, 'interface' => 'crcon', 'readsEnvServer' => true, 'captureConfigured' => true])
+        ->where('telemetry.games.1.readsEnvServer', false)
+        ->where('telemetry.games.1.captureConfigured', true)
         // WARDOGS' only training server sits behind Nightwatch, whose key is unset.
-        ->where('games.2.captureConfigured', false)
+        ->where('telemetry.games.2.captureConfigured', false)
         // Hell Let Loose: Vietnam is listed, and reads nothing until an Admin picks its interface (#431).
-        ->where('games.3', fn ($game) => collect($game)->except('connections')->all() === ['id' => game('hll-vietnam')->id, 'name' => 'Hell Let Loose: Vietnam', 'retired' => false, 'interface' => 'none', 'readsEnvServer' => false, 'captureConfigured' => false])
-        ->where('fetchResult', null)
+        ->where('telemetry.games.3', fn ($game) => collect($game)->except('connections')->all() === ['id' => game('hll-vietnam')->id, 'name' => 'Hell Let Loose: Vietnam', 'retired' => false, 'interface' => 'none', 'readsEnvServer' => false, 'captureConfigured' => false])
+        ->where('telemetry.fetchResult', null)
     );
 });
 
 it('says a game switched to CRCON with no server selected reads nothing, not the HLL env server', function () {
     game('hll-vietnam')->forceFill(['interface' => TelemetryInterface::Crcon])->save();
 
-    $this->actingAs($this->admin)->get('/settings/servers')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('games.0.readsEnvServer', true)
-        ->where('games.3', fn ($game) => collect($game)->except('connections')->all() === ['id' => game('hll-vietnam')->id, 'name' => 'Hell Let Loose: Vietnam', 'retired' => false, 'interface' => 'crcon', 'readsEnvServer' => false, 'captureConfigured' => false])
+    $this->actingAs($this->admin)->get('/settings/games')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('telemetry.games.0.readsEnvServer', true)
+        ->where('telemetry.games.3', fn ($game) => collect($game)->except('connections')->all() === ['id' => game('hll-vietnam')->id, 'name' => 'Hell Let Loose: Vietnam', 'retired' => false, 'interface' => 'crcon', 'readsEnvServer' => false, 'captureConfigured' => false])
     );
 });
 
 it('never sends a credential to the page', function () {
     GameServer::factory()->create();
 
-    $this->actingAs($this->admin)->get('/settings/servers')->assertOk()->assertDontSee('https://crcon.test')->assertDontSee('"k"', false);
+    $this->actingAs($this->admin)->get('/settings/games')->assertOk()->assertDontSee('https://crcon.test')->assertDontSee('"k"', false);
 });
 
 it('fetches every interface with credentials, stores what each listed, and reports the ones it could not ask', function () {
@@ -87,7 +87,7 @@ it('fetches every interface with credentials, stores what each listed, and repor
         'bm.test/servers*' => MockResponse::make(['data' => [['type' => 'server', 'id' => '11', 'attributes' => ['name' => 'Arma Training']]], 'links' => []]),
     ]);
 
-    $this->actingAs($this->admin)->post('/settings/servers/fetch')->assertRedirect('/settings/servers')
+    $this->actingAs($this->admin)->post('/settings/servers/fetch')->assertRedirect('/settings/games?tab=servers')
         ->assertSessionHas('servers_fetch', [
             ['interface' => 'crcon', 'status' => 'listed', 'listed' => 1, 'added' => 1, 'missing' => 0],
             ['interface' => 'battlemetrics', 'status' => 'listed', 'listed' => 1, 'added' => 1, 'missing' => 1],
@@ -119,7 +119,7 @@ it('reports an interface that cannot answer and leaves its stored servers as the
 it('selects a server, assigns its game and type, audited once; saving it unchanged records nothing more', function () {
     $server = GameServer::factory()->create();
 
-    $this->actingAs($this->admin)->patch("/settings/servers/{$server->id}", serverUpdate())->assertRedirect('/settings/servers')->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->patch("/settings/servers/{$server->id}", serverUpdate())->assertRedirect('/settings/games?tab=servers')->assertSessionHasNoErrors();
     $this->actingAs($this->admin)->patch("/settings/servers/{$server->id}", serverUpdate());
 
     expect($server->fresh())
@@ -267,6 +267,7 @@ it('hides the page from an Admin previewing a unit, and refuses writes during th
     $this->actingAs($this->admin)->post('/view-as', ['kind' => 'unit', 'id' => $company->id])->assertSessionHasNoErrors();
 
     $this->get('/settings/servers')->assertForbidden();
+    $this->get('/settings/games?tab=servers')->assertOk()->assertInertia(fn (Assert $page) => $page->where('tab', 'games')->where('telemetry', null));
     $this->patch("/settings/servers/{$server->id}", serverUpdate())->assertForbidden();
 });
 

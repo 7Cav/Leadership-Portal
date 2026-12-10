@@ -10,7 +10,10 @@ use App\Models\SectionPractice;
 use App\Models\TelemetryInterface;
 use App\Models\TrooperGameIdentity;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\User;
+use App\Repositories\TrooperGameIdentityRepository;
+use App\Repositories\UnitRepository;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -39,12 +42,12 @@ it('lists every game with its id label, interface and state, and the interfaces 
     Game::factory()->retired()->create(['slug' => 'foxhole', 'name' => 'Foxhole']);
 
     $this->actingAs($this->admin)->get('/settings/games')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('Settings/Games')
+        ->component('Settings/GamesAndServers')
         ->where('isAdmin', true)
         ->has('games', 5)
-        ->where('games.0', ['id' => game('hll')->id, 'slug' => 'hll', 'name' => 'Hell Let Loose (WW2)', 'abbreviation' => 'HLL', 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID'], 'checkedKinds' => ['Steam ID', 'Epic ID'], 'interface' => 'crcon', 'eventTags' => ['[HLL]'], 'eventCalendars' => ['operation' => [15], 'class' => [20], 'ftx' => [27]], 'retired' => false, 'inUse' => true, 'accounts' => ['Steam', 'Epic'], 'pendingAccountLinks' => 0])
+        ->where('games.0', fn ($game) => collect($game)->except(['sections'])->all() == ['id' => game('hll')->id, 'identities' => 1, 'slug' => 'hll', 'name' => 'Hell Let Loose (WW2)', 'abbreviation' => 'HLL', 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID'], 'checkedKinds' => ['Steam ID', 'Epic ID'], 'interface' => 'crcon', 'eventTags' => ['[HLL]'], 'eventCalendars' => ['operation' => [15], 'class' => [20], 'ftx' => [27]], 'retired' => false, 'inUse' => true, 'accounts' => ['Steam', 'Epic'], 'pendingAccountLinks' => 0])
         ->where('games.1.inUse', false)
-        ->where('games.3', ['id' => game('hll-vietnam')->id, 'slug' => 'hll-vietnam', 'name' => 'Hell Let Loose: Vietnam', 'abbreviation' => 'HLLV', 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID', 'EOS ID'], 'checkedKinds' => ['Steam ID', 'Epic ID', 'EOS ID'], 'interface' => 'none', 'eventTags' => ['[HLLV]', '[HLL:Vietnam]'], 'eventCalendars' => ['operation' => [16], 'class' => [21], 'ftx' => [28]], 'retired' => false, 'inUse' => false, 'accounts' => ['Steam', 'Epic'], 'pendingAccountLinks' => 1])
+        ->where('games.3', fn ($game) => collect($game)->except(['identities', 'sections'])->all() == ['id' => game('hll-vietnam')->id, 'slug' => 'hll-vietnam', 'name' => 'Hell Let Loose: Vietnam', 'abbreviation' => 'HLLV', 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID', 'EOS ID'], 'checkedKinds' => ['Steam ID', 'Epic ID', 'EOS ID'], 'interface' => 'none', 'eventTags' => ['[HLLV]', '[HLL:Vietnam]'], 'eventCalendars' => ['operation' => [16], 'class' => [21], 'ftx' => [28]], 'retired' => false, 'inUse' => false, 'accounts' => ['Steam', 'Epic'], 'pendingAccountLinks' => 1])
         ->where('games.4', fn ($game) => $game['slug'] === 'foxhole' && $game['retired'] === true)
         ->where('interfaces', [
             ['value' => 'crcon', 'label' => 'CRCON'],
@@ -52,7 +55,40 @@ it('lists every game with its id label, interface and state, and the interfaces 
             ['value' => 'nightwatch', 'label' => 'Nightwatch'],
             ['value' => 'none', 'label' => 'None'],
             ['value' => 'impossible', 'label' => 'None (impossible)'],
-        ]));
+        ])
+        ->where('tab', 'games')
+        ->where('telemetry.servers', []));
+});
+
+it('counts each game\'s identities and the active sections that play it, own or inherited (Story 10.19)', function () {
+    $game = Game::factory()->create(['slug' => 'squad', 'name' => 'Squad']);
+    TrooperGameIdentity::factory()->count(2)->create(['game_id' => $game->id]);
+    $units = app(UnitRepository::class);
+    $platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/A/1-7', null);
+    $units->setGame($platoon, $game->id);
+    $units->create(UnitType::Section, '1st Section', '1/1/A/1-7', $platoon->id);
+    $own = $units->create(UnitType::Section, '2nd Section', '2/1/A/1-7', null);
+    $units->setGame($own, $game->id);
+
+    expect(app(TrooperGameIdentityRepository::class)->countsByGame())->toMatchArray([$game->id => 2]);
+
+    $this->actingAs($this->admin)->get('/settings/games')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('games', fn ($games) => collect($games)->firstWhere('slug', 'squad')['identities'] === 2
+            && collect($games)->firstWhere('slug', 'squad')['sections'] === 2));
+});
+
+it('opens the Servers tab for an Admin only, and sends nobody else the servers (Story 10.19)', function () {
+    GameServer::factory()->create();
+    $user = User::factory()->serving()->create();
+
+    $this->actingAs($this->admin)->get('/settings/servers')->assertRedirect('/settings/games?tab=servers');
+    $this->actingAs($this->admin)->get('/settings/games?tab=servers')->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'servers')
+        ->has('telemetry.servers', 1));
+    $this->actingAs($user)->get('/settings/games?tab=servers')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Settings/GamesAndServers')
+        ->where('tab', 'games')
+        ->where('telemetry', null));
 });
 
 it('shows the list to anyone signed in, with the authoring controls hidden', function () {
