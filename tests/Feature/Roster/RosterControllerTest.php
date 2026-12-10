@@ -589,12 +589,13 @@ it('sends a mark recorded before the practice ends as pending, and drops it once
 
 it('sends an Admin the Unplaced view, with every active unit as a placement named by the units above it, and nobody else (10.7)', function () {
     $admin = User::factory()->admin()->create();
+    // The leader's serving() user already brings a trooper with no section, so the count is taken before Hollis.D.
+    $before = app(TrooperRepository::class)->unplacedCount();
     $unplaced = Trooper::factory()->create(['primary_section_id' => null, 'username' => 'Hollis.D', 'billet' => 'Rifleman']);
 
     $this->actingAs($admin)->get('/roster')->assertInertia(fn ($page) => $page
-        ->where('unplaced.total', 1)
-        ->where('unplaced.rows.0.id', $unplaced->id)
-        ->where('unplaced.rows.0.billet', 'Rifleman')
+        ->where('unplaced.total', $before + 1)
+        ->where('unplaced.rows', fn ($rows) => collect($rows)->firstWhere('id', $unplaced->id)['billet'] === 'Rifleman')
         ->where('unplaced.units', fn ($units) => collect($units)->firstWhere('id', $this->section2->id)['label'] === '2/1/A/1-7 · 2nd Section (1st Battalion / Alpha Company / 1st Platoon)'));
 
     $this->actingAs($this->leader)->get('/roster')->assertInertia(fn ($page) => $page->where('unplaced', null));
