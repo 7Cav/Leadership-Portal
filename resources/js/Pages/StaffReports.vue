@@ -53,6 +53,9 @@ const owedTitle = computed(() =>
     props.owed ? `${props.owed.count} ${props.owed.count === 1 ? 'staff member has' : 'staff have'} not sent the report for ${weekLabel(props.owed.week)}.` : null,
 );
 
+// Who on the list still owes the week before's report, named in the notice as the picked overview does.
+const owingNames = computed(() => props.groups.flatMap((group) => group.rows.filter((row) => row.owesPrevious).map((row) => row.name)).join(', '));
+
 const STATUS = {
     sent: { label: 'Sent', tone: 'good' },
     notSent: { label: 'Not sent', tone: 'warn' },
@@ -109,66 +112,66 @@ function openRow(event, row) {
         </PageHeader>
 
         <!-- Your own report in one card, with your own owed week in it. -->
-        <Card v-if="own" class="flex flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-[13px]" data-testid="own-staff-report">
+        <Card v-if="own" class="flex flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-[14px]" data-testid="own-staff-report">
             <div class="min-w-0 flex-1">
                 <p class="font-semibold">Your staff report, {{ own.hq }} HQ</p>
-                <p class="text-xs text-muted-foreground">
+                <p class="text-[12px] text-muted-foreground">
                     <template v-if="own.status === 'sent'">Sent · attended: {{ attendedText(own) }}</template>
                     <StaffReportConflict v-if="own.status === 'sent'" :name="own.name" :sections="own.conflict" compact class="ml-1.5" />
                     <template v-else>Not sent yet · due {{ stamp(week.due) }}</template>
                 </p>
-                <p v-if="own.owesPrevious" class="mt-1 text-xs text-destructive" data-testid="own-owed-week">
+                <p v-if="own.owesPrevious" class="mt-1 text-[12px] text-destructive" data-testid="own-owed-week">
                     Your report for {{ weekLabel(week.previous) }} is not sent.
                     <Link :href="`/staff-report/${own.trooperId}/${week.previous}`" class="font-medium underline underline-offset-2" data-testid="owed-week-link">Open {{ weekLabel(week.previous) }}</Link>
                 </p>
             </div>
-            <Button variant="primary" v-if="own.status !== 'sent'" size="sm" as-child>
+            <Button variant="primary" v-if="own.status !== 'sent'" as-child>
                 <Link :href="own.href" data-testid="own-staff-report-send">Send your staff report</Link>
             </Button>
-            <Button v-else variant="secondary" size="sm" as-child>
+            <Button v-else variant="secondary" as-child>
                 <Link :href="own.href" data-testid="own-staff-report-open">Open your staff report</Link>
             </Button>
         </Card>
 
         <NoticeStack v-if="owed">
-            <OwedWeekNotice tone="warning" :owed="owed.week" :href="weekUrl(owed.week)" :title="owedTitle" data-testid="staff-owed-week">They are marked below.</OwedWeekNotice>
+            <OwedWeekNotice tone="warning" :owed="owed.week" :href="weekUrl(owed.week)" :title="owedTitle" data-testid="staff-owed-week">{{ owingNames ? `${owingNames}, marked below.` : 'They are marked below.' }}</OwedWeekNotice>
         </NoticeStack>
 
         <StaffHqHealth v-if="health" :health="health" :hq-href="hqUrl" />
 
         <SavedViews v-if="groups.length" v-model="filter" :views="views" label="Show" param="show" data-testid="staff-reports-filter" />
 
-        <Card v-if="!groups.length" class="py-10" data-testid="staff-reports-none">
-            <EmptyState :icon="PhUserCheck" title="No HQ staff to read this week">Staff reports appear here for every platoon, company and battalion HQ staff member under you.</EmptyState>
+        <Card v-if="!groups.length" class="gap-0 py-0" data-testid="staff-reports-none">
+            <EmptyState :icon="PhUserCheck" class="border-0 py-12" title="No HQ staff to read this week">Staff reports appear here for every platoon, company and battalion HQ staff member under you.</EmptyState>
         </Card>
-        <Card v-else-if="!shown.length" class="py-10" data-testid="staff-reports-filtered-none">
-            <EmptyState :icon="PhUserCheck" :title="filter === 'notSent' ? 'Everyone has sent theirs' : 'Nobody missed the rule'" />
+        <Card v-else-if="!shown.length" class="gap-0 py-0" data-testid="staff-reports-filtered-none">
+            <EmptyState :icon="PhUserCheck" class="border-0 py-12" :title="filter === 'notSent' ? 'Everyone has sent theirs' : 'Nobody missed the rule'" />
         </Card>
 
-        <Card v-for="group in shown" :key="group.id" class="gap-0 py-0 text-[13px]" :data-testid="`staff-reports-hq-${group.id}`">
-            <h2 class="flex items-center gap-2 border-b px-4 py-2.5 text-sm font-semibold"><Guidon :design="group.guidon" :height="14" />{{ group.label }} HQ</h2>
-            <SelfReportedNotice v-if="group.selfReported" :game="group.selfReported" class="mx-4 mt-2.5" />
+        <Card v-for="group in shown" :key="group.id" class="gap-0 overflow-hidden py-0 text-[14px]" :data-testid="`staff-reports-hq-${group.id}`">
+            <h2 class="flex items-center gap-2 border-b border-border px-4 py-2 text-[14px] font-semibold"><Guidon :design="group.guidon" :height="14" />{{ group.label }} HQ</h2>
+            <SelfReportedNotice v-if="group.selfReported" :game="group.selfReported" class="mx-4 my-2.5" />
             <!-- The same column widths in every HQ's table, so the columns line up down the page. -->
-            <table class="w-full sm:table-fixed">
+            <table class="w-full border-collapse text-left sm:table-fixed">
                 <colgroup class="hidden sm:table-column-group">
                     <col class="w-[26%]" />
-                    <col class="w-40" />
+                    <col class="w-[150px]" />
                     <col />
-                    <col class="w-32" />
+                    <col class="w-[120px]" />
                 </colgroup>
-                <thead class="hidden text-left text-xs text-muted-foreground sm:table-header-group">
-                    <tr>
-                        <th class="px-4 py-2 font-medium">Name</th>
-                        <th class="px-4 py-2 font-medium">Status</th>
-                        <th class="px-4 py-2 font-medium">Reported</th>
-                        <th class="px-4 py-2 font-medium">1 SP a week</th>
+                <thead class="hidden text-left sm:table-header-group">
+                    <tr class="bg-muted">
+                        <th class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Name</th>
+                        <th class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Status</th>
+                        <th class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Reported</th>
+                        <th class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">1 SP a week</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr
                         v-for="row in group.rows"
                         :key="row.trooperId"
-                        class="grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t px-4 py-2.5 align-top transition-colors focus-within:bg-accent/50 hover:bg-accent/50 sm:table-row sm:p-0"
+                        class="grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-b border-border px-4 py-2.5 align-middle transition-colors last:border-b-0 focus-within:bg-muted/50 hover:bg-muted/50 sm:table-row sm:p-0"
                         :data-testid="`staff-reports-row-${row.trooperId}`"
                         @click="openRow($event, row)"
                     >
@@ -178,7 +181,7 @@ function openRow(event, row) {
                                 class="rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                                 data-testid="row-link"
                             >{{ row.name }}</Link>
-                            <p class="truncate text-xs text-muted-foreground">{{ row.billet }}</p>
+                            <p class="truncate text-[12px] text-muted-foreground">{{ row.billet }}</p>
                         </td>
                         <td class="justify-self-end sm:px-4 sm:py-2.5">
                             <span class="flex flex-col items-end gap-1 sm:items-start">
@@ -188,22 +191,23 @@ function openRow(event, row) {
                             </span>
                         </td>
                         <td class="col-span-2 min-w-0 sm:px-4 sm:py-2.5">
+                            <span v-if="row.status !== 'sent'" class="text-muted-foreground" data-testid="row-unsent">{{ own && row.trooperId === own.trooperId ? 'Yours, not sent yet' : '–' }}</span>
                             <span class="inline-flex items-center gap-1.5">
                                 <span data-testid="row-attended">{{ attendedText(row) }}</span>
                                 <StaffReportDiscrepancy :discrepancy="row.discrepancy" />
                                 <StaffReportPresence :presence="row.presence" :self-reported="!!group.selfReported" />
                                 <StaffReportPresence :presence="row.publicServer" :name="row.name" :self-reported="!!group.selfReported" testid="row-public-server" />
                             </span>
-                            <p v-if="row.presenceType" class="text-xs text-muted-foreground" data-testid="row-presence">Presence: {{ presenceAnswer(row) }}</p>
-                            <p v-if="row.officeHour?.note" class="text-xs text-muted-foreground" data-testid="row-office-hour">Office hour: {{ row.officeHour.note }}</p>
-                            <p v-if="row.otherEvents" class="text-xs text-muted-foreground" data-testid="row-other-events">Other events: {{ row.otherEvents }}</p>
-                            <p v-if="row.notes" class="truncate text-xs text-muted-foreground" :title="row.notes" data-testid="row-notes">Notes: {{ row.notes }}</p>
-                            <p v-if="row.status === 'sent' && sheetText(row.sheetPushedAt, sheetConfigured)" class="text-xs text-muted-foreground" data-testid="row-sheet">
+                            <p v-if="row.presenceType" class="text-[12px] text-muted-foreground" data-testid="row-presence">Presence: {{ presenceAnswer(row) }}</p>
+                            <p v-if="row.officeHour?.note" class="text-[12px] text-muted-foreground" data-testid="row-office-hour">Office hour: {{ row.officeHour.note }}</p>
+                            <p v-if="row.otherEvents" class="text-[12px] text-muted-foreground" data-testid="row-other-events">Other events: {{ row.otherEvents }}</p>
+                            <p v-if="row.notes" class="truncate text-[12px] text-muted-foreground" :title="row.notes" data-testid="row-notes">Notes: {{ row.notes }}</p>
+                            <p v-if="row.status === 'sent' && sheetText(row.sheetPushedAt, sheetConfigured)" class="text-[12px] text-muted-foreground" data-testid="row-sheet">
                                 {{ sheetText(row.sheetPushedAt, sheetConfigured) }}
                             </p>
                         </td>
                         <td class="col-span-2 sm:px-4 sm:py-2.5">
-                            <StatusLabel v-if="row.metRule === true" tone="good" data-testid="row-rule">1 SP met</StatusLabel>
+                            <StatusLabel v-if="row.metRule === true" tone="good" data-testid="row-rule">Met</StatusLabel>
                             <StatusLabel v-else-if="row.metRule === false" tone="bad" data-testid="row-rule">Missed</StatusLabel>
                         </td>
                     </tr>

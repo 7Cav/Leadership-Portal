@@ -36,7 +36,7 @@ describe('StaffReports', () => {
         expect(sent.text()).toContain('Platoon Sergeant');
         expect(sent.text()).toContain('Sent');
         expect(sent.text()).toContain('Yes: 1/1/A/1-7, 2/1/A/1-7');
-        expect(sent.find('[data-testid="row-rule"]').text()).toBe('1 SP met');
+        expect(sent.find('[data-testid="row-rule"]').text()).toBe('Met');
         expect(sent.find('a').attributes('href')).toBe('/staff-report/7/2026-10-03');
         expect(page.find('[data-testid="staff-reports-row-8"]').text()).toContain('Not sent');
         expect(page.find('[data-testid="staff-reports-hq-4"]').text()).toContain('1/A/1-7 HQ');
@@ -154,7 +154,7 @@ describe('StaffReports', () => {
         const tr = page.find('[data-testid="staff-reports-row-7"]');
 
         expect(tr.classes()).toContain('cursor-pointer');
-        expect(tr.classes()).toContain('hover:bg-accent/50');
+        expect(tr.classes()).toContain('hover:bg-muted/50');
         await tr.find('[data-testid="row-attended"]').trigger('click');
         expect(visit).toHaveBeenCalledOnce();
         expect(visit).toHaveBeenCalledWith('/staff-report/7/2026-10-03');
@@ -173,7 +173,7 @@ describe('StaffReports', () => {
         expect(link.attributes('href')).toBe('/staff-report/7/2026-10-03');
         expect(link.attributes('tabindex')).toBeUndefined();
         expect(link.classes()).toContain('focus-visible:ring-2');
-        expect(page.find('[data-testid="staff-reports-row-7"]').classes()).toContain('focus-within:bg-accent/50');
+        expect(page.find('[data-testid="staff-reports-row-7"]').classes()).toContain('focus-within:bg-muted/50');
     });
 
     it('gives every HQ table the same column widths so the columns line up down the page', () => {
@@ -189,7 +189,7 @@ describe('StaffReports', () => {
 
             return table.findAll('colgroup col').map((col) => col.classes().join(' '));
         });
-        expect(widths[0]).toEqual(['w-[26%]', 'w-40', '', 'w-32']);
+        expect(widths[0]).toEqual(['w-[26%]', 'w-[150px]', '', 'w-[120px]']);
         expect(widths[1]).toEqual(widths[0]);
     });
 
