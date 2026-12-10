@@ -192,8 +192,8 @@ const identityGroups = computed(() => missingIdentityGroups(props.troopers));
 const showsIdentities = computed(() => identityGroups.value.some((group) => group.automatic !== false));
 const hasNotice = computed(() => props.unit && (props.sync.stale || showsIdentities.value || props.sectionsWithoutSlot.length > 0));
 
+// The units above this one, then this one; the shell's own breadcrumb already says Roster.
 const crumbs = computed(() => [
-    { label: "Roster" },
     ...props.trail.map((crumb, index) => ({
         label: crumb.callsign ?? crumb.name,
         href: crumb.inScope && index < props.trail.length - 1 ? unitHref(crumb.id) : null,
@@ -383,8 +383,8 @@ function syncNow() {
             <span data-testid="scope-line"
                 >{{ unit.name }}<template v-if="strength"
                     >{{ " · " }}<span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template
-                    >{{ " · " }}RC 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.rc) }}</span
-                    >{{ " · " }}SP 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.sp) }}</span></template
+                    >{{ " · " }}<span class="whitespace-nowrap">RC 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.rc) }}</span></span
+                    >{{ " · " }}<span class="whitespace-nowrap">SP 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.sp) }}</span></span></template
                 ><template v-else>{{ " · " }}No troopers assigned yet</template></span
             >
             ·

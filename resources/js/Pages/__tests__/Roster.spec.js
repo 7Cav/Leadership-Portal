@@ -293,7 +293,7 @@ describe('Roster page', () => {
     it('links in-scope ancestors only', () => {
         const crumbs = factory().find('nav[aria-label="Breadcrumb"]');
 
-        expect(crumbs.findAll('li').map((li) => li.text().replace('/', '').trim())).toEqual(['Roster', 'A/1-7', '1/A/1-7']);
+        expect(crumbs.findAll('li').map((li) => li.text().replace(/^\//, '').trim())).toEqual(['A/1-7', '1/A/1-7']);
         expect(crumbs.find('a').exists()).toBe(false);
     });
 
