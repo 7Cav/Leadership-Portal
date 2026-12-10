@@ -26,9 +26,10 @@ export function tileSeries(kpi, current, history) {
     ];
 }
 
-// A sparkline needs at least one sent week behind the live point, and two points to draw a line.
+// A sparkline needs at least two sent weeks behind the live point: with only one, the "line" is a single diagonal
+// segment that reads as broken, so the tile says it is building history instead.
 export function hasTrend(series) {
-    return series.filter((point) => point.value !== null).length >= 2 && series.some((point) => !point.live && point.value !== null);
+    return series.filter((point) => point.value !== null).length >= 3 && series.some((point) => !point.live && point.value !== null);
 }
 
 // The change since the latest sent week, in the shape `Delta` takes; null without a baseline.
