@@ -5,11 +5,11 @@ import WeekList from '../WeekList.vue';
 enableAutoUnmount(afterEach);
 
 const WEEK = { date: '2026-10-03', current: '2026-10-03', reporting: '2026-10-03' };
-const row = (extra) => ({ designation: '', name: '', platoon: '1/A/1-7', label: null, progress: {}, practiceAt: null, signed: null, marked: null, stage: 'open', ...extra });
+const row = (extra) => ({ designation: '', name: '', platoon: '1/A/1-7', platoonName: '1st Platoon', label: null, progress: {}, practiceAt: null, signed: null, marked: null, stage: 'open', ...extra });
 const SECTIONS = [
     row({ id: 12, designation: '2/1/A/1-7', name: '2nd Section', leader: 'SGT Okafor.B', practiceAt: '2026-10-08T20:00:00+00:00', signed: [3, 4], marked: [1, 4], stage: 'open' }),
     row({ id: 13, designation: '3/1/A/1-7', name: '3rd Section', stage: 'not_created' }),
-    row({ id: 14, designation: '1/2/A/1-7', name: '1st Section', platoon: '2/A/1-7', stage: 'closed' }),
+    row({ id: 14, designation: '1/2/A/1-7', name: '1st Section', platoon: '2/A/1-7', platoonName: null, stage: 'closed' }),
 ];
 const RAIL = [
     { date: '2026-10-03', needs: 2, current: true },
@@ -23,7 +23,8 @@ describe('WeekList (Story 10.12)', () => {
     it('groups the sections by platoon with their practice, tallies and stage', () => {
         const wrapper = factory();
 
-        expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['1/A/1-7', '2/A/1-7']);
+        // By name with the callsign beside it; a platoon with no name keeps its callsign.
+        expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['1st Platoon 1/A/1-7', '2/A/1-7']);
         const open = wrapper.get('[data-section="12"]');
         expect(open.attributes('href')).toBe('/rollcall/12');
         expect(open.get('[data-testid="list-leader"]').text()).toBe('SGT Okafor.B');

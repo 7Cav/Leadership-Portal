@@ -46,6 +46,12 @@ const props = defineProps({
 
 const emit = defineEmits(['set']);
 
+// The two make-up options read "Make-up" in the controls, with the full label as their tooltip, so both controls fit
+// the step's column as the story draws them (Story 10.12 review findings).
+const shortMakeup = (options) => options.map((option) => (option.value === 'makeup_requested' || option.value === 'makeup' ? { ...option, label: 'Make-up', title: option.label } : option));
+const SIGN_SHORT = shortMakeup(SIGN_CHOICES);
+const PRACTICE_SHORT = shortMakeup(PRACTICE);
+
 const name = computed(() => fullName(props.trooper));
 const locked = computed(() => isLocked(props.trooper));
 // The leave as the server sent it; a cover learned from a refused save has no dates, so it only locks.
@@ -179,7 +185,7 @@ function onPointerUp() {
         <template v-else>
             <Choice
                 class="relative"
-                :options="SIGN_CHOICES"
+                :options="SIGN_SHORT"
                 :value="signing"
                 :label="`Roll call signing for ${name}`"
                 :disabled="!editable"
@@ -191,7 +197,7 @@ function onPointerUp() {
             />
             <Choice
                 class="relative"
-                :options="PRACTICE"
+                :options="PRACTICE_SHORT"
                 :value="practice"
                 :label="`Attendance at SP for ${name}`"
                 :disabled="!editable"

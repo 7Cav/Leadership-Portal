@@ -31,11 +31,11 @@ const groups = computed(() => {
     const byPlatoon = new Map();
     for (const section of shown.value) {
         const key = section.platoon ?? 'No platoon';
-        if (!byPlatoon.has(key)) byPlatoon.set(key, []);
-        byPlatoon.get(key).push(section);
+        if (!byPlatoon.has(key)) byPlatoon.set(key, { name: section.platoonName ?? null, rows: [] });
+        byPlatoon.get(key).rows.push(section);
     }
 
-    return [...byPlatoon].map(([platoon, rows]) => ({ platoon, rows }));
+    return [...byPlatoon].map(([platoon, { name, rows }]) => ({ platoon, name, rows }));
 });
 
 // The links name their week unless it is the running one the bare URL opens.
@@ -122,8 +122,12 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                         <span>Section</span><span>Practice</span><span>Signed</span><span>SP marked</span><span>Stage</span>
                     </div>
                     <p v-if="!groups.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="search-empty">No section in your scope matches.</p>
-                    <section v-for="group in groups" :key="group.platoon" :aria-label="group.platoon">
-                        <h3 class="border-b border-border px-4 pt-3 pb-1.5 text-[12px] font-semibold text-muted-foreground">{{ group.platoon }}</h3>
+                    <section v-for="group in groups" :key="group.platoon" :aria-label="group.name ?? group.platoon">
+                        <!-- The platoon by name, its callsign beside it in grey (Story 10.12 review findings). -->
+                        <h3 class="border-b border-border px-4 pt-3 pb-1.5 text-[12px] font-semibold" data-testid="platoon-heading">
+                            <template v-if="group.name && group.name !== group.platoon">{{ group.name }} <span class="ml-1 font-mono font-normal text-muted-foreground">{{ group.platoon }}</span></template>
+                            <span v-else class="text-muted-foreground">{{ group.platoon }}</span>
+                        </h3>
                         <Link
                             v-for="section in group.rows"
                             :key="section.id"
