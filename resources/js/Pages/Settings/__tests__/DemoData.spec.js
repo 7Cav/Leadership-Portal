@@ -184,7 +184,7 @@ describe('Settings/DemoData', () => {
         await wrapper.find('[data-testid="purge"]').trigger('click');
         await flushPromises();
         expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('Purge 1/1/A/1-7’s demo data?');
-        expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('Every demo roll call, SP mark and staff report in 1/1/A/1-7 and the units under it goes.');
+        expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('Every demo roll call, SP mark and weekly report in 1/1/A/1-7 and the units under it goes.');
 
         inBody('[data-testid="confirm"]').click();
 

@@ -126,7 +126,7 @@ const count = (value) => Number(value).toLocaleString('en-US');
 
     <PageHeader title="Demo data">
         <template #meta>
-            Plausible past weeks of roll calls, SP marks and staff reports for a unit’s real troopers, for a demo.
+            Plausible past weeks of roll calls, SP marks and weekly reports for a unit’s real troopers, for a demo.
             <span class="font-medium text-foreground" data-testid="demo-tools-on">Demo tools are on</span> in this environment.
         </template>
         <template v-if="result || readOnlyHint" #notice>
@@ -299,7 +299,7 @@ const count = (value) => Number(value).toLocaleString('en-US');
                     {{ confirming === 'purge' ? `Purge ${selected && label(selected)}’s demo data?` : `Generate demo data for ${selected && label(selected)}?` }}
                 </DialogTitle>
                 <DialogDescription v-if="confirming === 'purge'">
-                    Every demo roll call, SP mark and staff report in {{ selected && label(selected) }} and the units under it goes. Real roll calls, marks and
+                    Every demo roll call, SP mark and weekly report in {{ selected && label(selected) }} and the units under it goes. Real roll calls, marks and
                     reports stay.
                 </DialogDescription>
                 <DialogDescription v-else>
