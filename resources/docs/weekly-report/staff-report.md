@@ -28,7 +28,7 @@ minutes: 2
 
 ## Answer and pick the practices
 
-The form asks one question at a time. The numbered steps at the top show where you are; **Back** and **Next** move between them, and you can go back to any step you have answered.
+The form asks one question at a time. The numbered steps down the left (across the top on a phone) show where you are; **Back** and **Next** move between them, and you can go back to any step you have answered.
 
 1. Answer the accountability question with **Yes** or **No**. No skips to the presence question.
 2. For Yes, pick what it was: **Section practice** or **FTX** on a platoon or company HQ; **Section practice**, **Operation**, **Class** or **Other official event** on a battalion HQ.
@@ -52,7 +52,7 @@ The form asks one question at a time. The numbered steps at the top show where y
 4. A public server hour is checked against the game servers marked public for your HQ's game: your time over the whole Cav week is added up. An hour or more shows the minutes in green, for example **75 minutes of server data**. Under an hour shows the minutes the servers found, for example **43 minutes of server data**, even when one of them could not be read. With nothing to compare it says why, for example **No game server data: no public server is set up yet**. The other reasons say that no game account is linked for you, or that the public servers could not be read that week. Your report is sent either way. An office hour is not checked.
 5. Some games can never be read automatically, such as Battlefield 6. For those, your report shows no game server alerts. It says once that the server data can't be read for that game and that all attendance is self-reported.
 6. Your report is also copied to the regiment's reports sheet. Your report page says **Sent to the sheet** once it is there. When you send it again, its row on the sheet is replaced with the new version.
-7. A report sent again lists the versions it replaced under **Earlier versions**. Open one to see what it said, and when and why it was sent again. Whoever reads your report sees them too.
+7. A report sent again lists the versions it replaced under **Versions**, under the report. Open one to see what it said, and when and why it was sent again. Whoever reads your report sees them too.
 
 > [!good-to-know] Your unit's report shows whether its HQ staff sent theirs, for the leaders above it. Sending your HQ's own report does not stop you sending yours. For a week that has ended, the portal goes by the HQ you were on when it ended, so you still send it after a move.
 
