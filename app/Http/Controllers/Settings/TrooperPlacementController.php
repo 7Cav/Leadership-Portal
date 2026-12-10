@@ -45,6 +45,7 @@ class TrooperPlacementController extends Controller
             throw ValidationException::withMessages(['placement' => $e->getMessage()]);
         }
 
-        return redirect()->route('settings.org-structure');
+        // Back where the Admin placed them from: the roster's Unplaced view (Story 10.7) or Org structure.
+        return redirect()->back(fallback: route('settings.org-structure'));
     }
 }

@@ -586,3 +586,23 @@ it('sends a mark recorded before the practice ends as pending, and drops it once
         ->and($week())->not->toHaveKey('pending')
         ->and($week())->not->toHaveKey('pendingUntil');
 });
+
+it('sends an Admin the Unplaced view, with every active unit as a placement named by the units above it, and nobody else (10.7)', function () {
+    $admin = User::factory()->admin()->create();
+    $unplaced = Trooper::factory()->create(['primary_section_id' => null, 'username' => 'Hollis.D', 'billet' => 'Rifleman']);
+
+    $this->actingAs($admin)->get('/roster')->assertInertia(fn ($page) => $page
+        ->where('unplaced.total', 1)
+        ->where('unplaced.rows.0.id', $unplaced->id)
+        ->where('unplaced.rows.0.billet', 'Rifleman')
+        ->where('unplaced.units', fn ($units) => collect($units)->firstWhere('id', $this->section2->id)['label'] === '2/1/A/1-7 · 2nd Section (1st Battalion / Alpha Company / 1st Platoon)'));
+
+    $this->actingAs($this->leader)->get('/roster')->assertInertia(fn ($page) => $page->where('unplaced', null));
+});
+
+it("sends each trooper's MOS with their row (10.7)", function () {
+    rosterTrooper($this->section1, ['username' => 'Mos.T', 'mos' => '11B']);
+
+    $this->actingAs(User::factory()->admin()->create())->get("/roster/{$this->section1->id}")
+        ->assertInertia(fn ($page) => $page->where('troopers', fn ($rows) => collect($rows)->firstWhere('name', 'Mos.T')['mos'] === '11B'));
+});

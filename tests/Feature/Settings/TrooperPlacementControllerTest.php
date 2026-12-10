@@ -154,3 +154,12 @@ it('refuses a placement while the Admin is previewing a leader (read-only previe
 
     expect($trooper->fresh()->primary_section_id)->toBeNull();
 });
+
+it('goes back to the page the Admin placed from, such as the roster (10.7)', function () {
+    $admin = User::factory()->admin()->create();
+    $section = placementSectionUnit();
+    $trooper = Trooper::factory()->create(['primary_section_id' => null]);
+
+    $this->actingAs($admin)->from('/roster?view=orbat&show=unplaced')->post(placementUrl($trooper), ['section_id' => $section->id, 'reason' => 'Confirmed by the PL.'])
+        ->assertRedirect('/roster?view=orbat&show=unplaced');
+});
