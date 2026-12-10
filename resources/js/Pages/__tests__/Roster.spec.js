@@ -244,7 +244,7 @@ describe('Roster page', () => {
         mockPage.url = '/roster/1?view=matrix';
         const wrapper = factory();
 
-        expect(wrapper.find('[data-testid="scope-line"]').text()).toBe('1st Platoon · 1LT Brennan.J');
+        expect(wrapper.find('[data-testid="scope-line"]').text()).toBe('1/A/1-7 · 1LT Brennan.J');
         expect(wrapper.find('[data-testid="loa-line"]').text()).toBe('LOA from Forum thread, synced 08OCT26 09\u200A14Z');
         expect(wrapper.find('[data-testid="matrix-figures"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="loa-sync"]').exists()).toBe(false);
