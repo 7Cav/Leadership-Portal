@@ -1,11 +1,26 @@
 <script setup>
+import { ref } from 'vue';
 import WeekCell from './WeekCell.vue';
 
 // What each half of a week cell means (roster-s3.html `#legend`, and the Epic 4 mockup's legend). Shared by every view
 // that draws week cells (Story 10.4), so a cell reads the same in each.
 defineProps({
     aggregate: { type: Boolean, default: false },
+    // One line under the grid, as in the picked attendance grid (Story 10.9), with the full key behind "Full legend".
+    compact: { type: Boolean, default: false },
 });
+
+const full = ref(false);
+
+// The compact line's keys: what most cells are.
+const SHORT = [
+    ['ok', 'Attended'],
+    ['mk', 'Make-up'],
+    ['bad', 'Missed or unsigned'],
+    ['ex', 'Excused'],
+    ['loa', 'LOA'],
+    ['out', 'Not in the section'],
+];
 
 const RC = [
     ['ok', 'Will attend'],
@@ -37,7 +52,19 @@ const STAFF_MET = [
 </script>
 
 <template>
-    <div id="roster-legend" class="grid items-start gap-2 px-3 py-2.5 text-xs text-muted-foreground sm:px-4 lg:grid-cols-[auto_1fr] lg:gap-x-6">
+    <div v-if="compact" id="roster-legend" class="px-3 py-2.5 text-xs text-muted-foreground sm:px-4" data-testid="legend-compact">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span class="inline-flex items-center gap-1.5"><WeekCell rc="ok" sp="ok" size="sm" aria-hidden="true" />Top roll call, bottom SP</span>
+            <span v-for="[state, label] in SHORT" :key="state" class="inline-flex items-center gap-1.5">
+                <span class="roster-h inline-block w-2.5" :class="`roster-h--${state}`" aria-hidden="true" />{{ label }}
+            </span>
+            <span class="inline-flex items-center gap-1.5"><WeekCell rc="nil" sp="nil" size="sm" current aria-hidden="true" />This week</span>
+            <button type="button" class="underline underline-offset-2 hover:text-foreground" :aria-expanded="full" aria-controls="roster-legend-full" data-testid="legend-more" @click="full = !full">
+                {{ full ? 'Hide the full legend' : 'Full legend' }}
+            </button>
+        </div>
+    </div>
+    <div v-show="!compact || full" :id="compact ? 'roster-legend-full' : 'roster-legend'" class="grid items-start gap-2 px-3 py-2.5 text-xs text-muted-foreground sm:px-4 lg:grid-cols-[auto_1fr] lg:gap-x-6">
         <div class="flex items-center gap-2.5">
             <span aria-hidden="true"><WeekCell rc="ok" sp="mk" /></span>
             <span class="leading-tight">Each cell is one Cav week, Sat to Fri.<br />Top half roll call, bottom half SP.<br />HQ staff: top half report sent, bottom half rule met.</span>

@@ -92,7 +92,7 @@ defineProps({
 }
 .roster-h--nil,
 .roster-h--staff-na {
-    background: color-mix(in oklab, var(--muted-foreground) 18%, transparent);
+    background: color-mix(in oklab, var(--muted-foreground) 10%, transparent);
 }
 .roster-h--open,
 .roster-h--staff-open,
