@@ -1,9 +1,8 @@
 /*
- | UI rework, step 1: three design-system directions to choose from (Storybook only, nothing here reaches the portal).
- | Each direction re-declares the portal's colour tokens inside its own scope (.sys-a / .sys-b / .sys-c), so the same
- | utilities (`bg-card`, `text-muted-foreground`, `border-border`...) take that direction's values. Gold stays the one
- | accent and olive stays the neutral hue (75) in all three; what changes is type, density, surfaces, borders and shape.
- | The picked direction moves into resources/css/app.css; the other two are deleted.
+ | UI rework, step 1: the picked design-system direction, A Field manual (Storybook only, nothing here reaches the
+ | portal). It re-declares the portal's colour tokens inside its own scope (.sys-a), so the same utilities (`bg-card`,
+ | `text-muted-foreground`, `border-border`...) take its values. The two directions not picked (B Ops console, C Quiet
+ | chrome) were deleted in Story 10.25.
  */
 
 /* A · Field manual (GitHub Primer + GOV.UK): system type, visible hairlines, flat white surfaces, comfortable rows. */
@@ -34,73 +33,7 @@
     --sidebar-border: hsl(75 5% 21%);
 }
 
-/* B · Ops console (IBM Carbon + SAP Fiori): layered fills instead of borders, filled fields with a bottom rule,
-   square shapes, Geist Mono for times and IDs, a density switch. */
-.sys-b {
-    --background: hsl(75 8% 94.5%);
-    --foreground: hsl(75 16% 9%);
-    --card: hsl(75 10% 99.5%);
-    --muted: hsl(75 8% 92%);
-    --muted-foreground: hsl(75 6% 35%);
-    --accent: hsl(75 8% 89%);
-    --border: hsl(75 7% 86%);
-    --input: hsl(75 6% 46%);
-    --field: hsl(75 8% 94.5%);
-    --sidebar: hsl(75 12% 12%);
-    --sidebar-foreground: hsl(75 8% 82%);
-    --sidebar-accent: hsl(75 8% 19%);
-    --sidebar-border: hsl(75 8% 18%);
-}
-.dark .sys-b {
-    --background: hsl(75 6% 8%);
-    --foreground: hsl(75 10% 92%);
-    --card: hsl(75 5% 12%);
-    --muted: hsl(75 5% 15.5%);
-    --muted-foreground: hsl(75 6% 66%);
-    --accent: hsl(75 5% 19%);
-    --border: hsl(75 5% 20%);
-    --input: hsl(75 5% 52%);
-    --field: hsl(75 5% 16.5%);
-    --sidebar: hsl(75 7% 5%);
-    --sidebar-foreground: hsl(75 8% 80%);
-    --sidebar-accent: hsl(75 6% 13%);
-    --sidebar-border: hsl(75 6% 12%);
-}
-
-/* C · Quiet chrome (Linear 2026, Vercel): the chrome recedes into the page tone, the work sits on one raised panel,
-   separation by space and faint dividers, status as a dot and a word. */
-.sys-c {
-    --background: hsl(75 9% 95%);
-    --foreground: hsl(75 14% 11%);
-    --card: hsl(75 12% 99.5%);
-    --muted: hsl(75 9% 94%);
-    --muted-foreground: hsl(75 5% 40%);
-    --accent: hsl(75 9% 93%);
-    --border: hsl(75 8% 90%);
-    --input: hsl(75 8% 84%);
-    --sidebar: hsl(75 9% 95%);
-    --sidebar-foreground: hsl(75 6% 34%);
-    --sidebar-border: transparent;
-    --shadow-panel: 0 1px 2px hsl(75 20% 20% / 0.05), 0 4px 16px -6px hsl(75 20% 20% / 0.1);
-    letter-spacing: -0.003em;
-}
-.dark .sys-c {
-    --background: hsl(75 6% 5.5%);
-    --foreground: hsl(75 8% 90%);
-    --card: hsl(75 5% 8.5%);
-    --muted: hsl(75 5% 11%);
-    --muted-foreground: hsl(75 5% 60%);
-    --accent: hsl(75 5% 12.5%);
-    --border: hsl(75 5% 13.5%);
-    --input: hsl(75 5% 20%);
-    --sidebar: hsl(75 6% 5.5%);
-    --sidebar-foreground: hsl(75 5% 62%);
-    --shadow-panel: 0 0 0 1px hsl(75 5% 12%), 0 8px 24px -8px hsl(0 0% 0% / 0.6);
-}
-
 /* Shared: numbers line up in every direction. */
-.sys-a .num,
-.sys-b .num,
-.sys-c .num {
+.sys-a .num {
     font-variant-numeric: tabular-nums;
 }

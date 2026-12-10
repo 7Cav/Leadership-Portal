@@ -1,7 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
 
-// The page's top (Story 10.4, the picked rework/foundation/FPageHeader.vue and the Epic 1 shell header): where you are
+// The page's top (Story 10.4, the picked foundation page header and the Epic 1 shell header): where you are
 // (the crumbs), what this is (a 24px title), one line of context (`meta`), and the page's actions on the right, the gold
 // one last. Under it an optional `notice` (one Notice or NoticeStack, Story 10.3) and optional `tabs` (SavedViews).
 // `crumbs` is `[{ label, href }]`; the last one is where you are and has no link. `title-suffix` sits in the heading

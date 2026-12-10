@@ -1,6 +1,6 @@
-// Foundation A, "Field manual" (picked 7 December 2026 as the one foundation for every epic of the rework). These are
-// the class recipes the prototype components share until they move into resources/js/components/ui. The token
-// values live in ../systems.css under `.sys-a`; wrap a story in that class.
+// Foundation A, "Field manual" (picked 7 December 2026 as the one foundation for every epic of the rework): the class
+// recipes the picked mockups still share. Buttons, badges and notices are the real primitives (FButton, FBadge and
+// FNotice wrap them, Story 10.25). The token values live in ../systems.css under `.sys-a`; wrap a story in that class.
 
 export const SCOPE = 'sys-a';
 
