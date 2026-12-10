@@ -1,0 +1,155 @@
+<script setup>
+import { computed, ref } from 'vue';
+import { Link } from '@inertiajs/vue3';
+import { PhMagnifyingGlass, PhPlus, PhUsersThree } from '@phosphor-icons/vue';
+import EmptyState from '@/components/EmptyState.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import { Button } from '@/components/ui/button';
+import { forumDateTime, weekEnding, weekLabel } from '@/lib/forumDate';
+import { STAGES } from '@/lib/rollcall';
+
+// The roll call's week list (Story 10.12, the picked Epic 3 "C list"): a rail of weeks on the left, each saying what
+// is left to do, and the week's sections on the right, grouped by platoon, with their practice, how many signed and
+// are marked at SP, and the stage the week is at. Each row opens that section's roll call for the week.
+const props = defineProps({
+    // `[{ id, designation, name, platoon, label, progress, practiceAt, signed: [n, m] | null, marked, stage }]`.
+    sections: { type: Array, required: true },
+    // The week shown, as the page has it.
+    week: { type: Object, required: true },
+    // `[{ date, needs, current }]`, newest first.
+    rail: { type: Array, default: () => [] },
+});
+
+
+const search = ref('');
+const shown = computed(() => {
+    const q = search.value.trim().toLowerCase();
+
+    return q ? props.sections.filter((s) => `${s.designation} ${s.name} ${s.label ?? ''} ${s.platoon ?? ''}`.toLowerCase().includes(q)) : props.sections;
+});
+const groups = computed(() => {
+    const byPlatoon = new Map();
+    for (const section of shown.value) {
+        const key = section.platoon ?? 'No platoon';
+        if (!byPlatoon.has(key)) byPlatoon.set(key, []);
+        byPlatoon.get(key).push(section);
+    }
+
+    return [...byPlatoon].map(([platoon, rows]) => ({ platoon, rows }));
+});
+
+// The links name their week unless it is the running one the bare URL opens.
+const bareWeek = computed(() => (props.week.reporting ?? props.week.current) === props.week.current);
+const weekParam = (date) => (date === props.week.current && bareWeek.value ? '' : `week=${date}`);
+const sectionHref = (section) => {
+    const param = weekParam(props.week.date);
+
+    return `/rollcall/${section.id}${param ? `?${param}` : ''}`;
+};
+const railHref = (date) => {
+    const param = weekParam(date);
+
+    return `/rollcall?pick=1${param ? `&${param}` : ''}`;
+};
+const railLabel = (item, index) => (item.current ? 'This week' : index === 1 ? 'Last week' : `Week ending ${weekEnding(item.date)}`);
+const railNote = (item) => {
+    if (!item.needs) return { text: 'All closed', tone: null };
+    if (item.current) return { text: `${item.needs} need action`, tone: 'warn' };
+
+    return { text: `${item.needs} not closed`, tone: 'bad' };
+};
+
+// "New roll call": the sections whose roll call for the week is not created yet; the button opens the first.
+const notCreated = computed(() => props.sections.filter((s) => s.stage === 'not_created'));
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const practiceLabel = (at) => (at ? `${WEEKDAYS[new Date(at).getUTCDay()]} ${forumDateTime(at).split(' ')[1]}Z` : null);
+const bar = (pair) => (pair && pair[1] ? Math.round((pair[0] / pair[1]) * 100) : 0);
+const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] items-center gap-4';
+</script>
+
+<template>
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)]" data-testid="week-list">
+        <nav v-if="rail.length" class="self-start rounded-md border border-border bg-card" aria-label="Weeks" data-testid="week-rail">
+            <ul class="py-1">
+                <li v-for="(item, index) in rail" :key="item.date">
+                    <Link
+                        :href="railHref(item.date)"
+                        class="relative block px-4 py-2.5 hover:bg-muted/60"
+                        :class="item.date === week.date && 'bg-muted before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r before:bg-primary'"
+                        :aria-current="item.date === week.date ? 'page' : undefined"
+                        :data-week="item.date"
+                    >
+                        <span class="flex items-center justify-between gap-2">
+                            <span :class="item.date === week.date && 'font-semibold'">{{ railLabel(item, index) }}</span>
+                            <span
+                                class="text-[12px]"
+                                :class="railNote(item).tone === 'bad' ? 'text-destructive' : railNote(item).tone === 'warn' ? 'text-warning' : 'text-muted-foreground'"
+                                data-testid="rail-note"
+                                >{{ railNote(item).text }}</span
+                            >
+                        </span>
+                        <span class="block text-[12px] text-muted-foreground">{{ weekLabel(item.date) }}</span>
+                    </Link>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="min-w-0">
+            <div class="mb-3 flex flex-wrap items-center gap-2">
+                <label class="relative w-full max-w-xs">
+                    <span class="sr-only">Find a section</span>
+                    <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <input
+                        v-model="search"
+                        type="search"
+                        placeholder="Find a section"
+                        class="h-8 w-full rounded-md border border-input bg-card pr-2.5 pl-8 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        data-testid="section-search"
+                    />
+                </label>
+                <Button v-if="notCreated.length" variant="primary" size="sm" class="ml-auto" as-child>
+                    <Link :href="sectionHref(notCreated[0])" data-testid="new-rollcall"><PhPlus />New roll call ({{ notCreated.length }})</Link>
+                </Button>
+            </div>
+
+            <EmptyState v-if="!sections.length" :icon="PhUsersThree" title="No sections in your scope" class="py-12">
+                Roll calls are kept per section. Once you lead a section, or hold a grant over one, it is listed here.
+            </EmptyState>
+            <div v-else class="overflow-x-auto rounded-md border border-border bg-card">
+                <div class="min-w-[44rem]">
+                    <div :class="[COLS, 'border-b border-border bg-muted px-4 py-2.5 text-[12px] font-semibold text-muted-foreground']" aria-hidden="true">
+                        <span>Section</span><span>Practice</span><span>Signed</span><span>SP marked</span><span>Stage</span>
+                    </div>
+                    <p v-if="!groups.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="search-empty">No section in your scope matches.</p>
+                    <section v-for="group in groups" :key="group.platoon" :aria-label="group.platoon">
+                        <h3 class="border-b border-border px-4 pt-3 pb-1.5 text-[12px] font-semibold text-muted-foreground">{{ group.platoon }}</h3>
+                        <Link
+                            v-for="section in group.rows"
+                            :key="section.id"
+                            :href="sectionHref(section)"
+                            :class="[COLS, 'border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-muted/50']"
+                            :data-section="section.id"
+                        >
+                            <span class="min-w-0">
+                                <span class="font-medium">{{ section.name }}</span>
+                                <span class="ml-2 font-mono text-[12px] text-muted-foreground">{{ section.designation }}</span>
+                                <span v-if="section.label" class="ml-2 rounded-sm border border-border px-1 text-[10px] font-semibold tracking-wide text-muted-foreground">{{ section.label }}</span>
+                            </span>
+                            <span class="tabular-nums" :class="!section.practiceAt && 'text-muted-foreground'" data-testid="list-practice">{{ practiceLabel(section.practiceAt) ?? '–' }}</span>
+                            <span v-for="(pair, index) in [section.signed, section.marked]" :key="index" class="flex items-center gap-2 text-[12px] tabular-nums" :data-testid="index ? 'list-marked' : 'list-signed'">
+                                <template v-if="pair">
+                                    <span class="h-1.5 w-12 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span class="block h-full bg-foreground/60" :style="{ width: `${bar(pair)}%` }" /></span>{{ pair[0] }}/{{ pair[1] }}
+                                </template>
+                                <span v-else class="text-muted-foreground">–</span>
+                            </span>
+                            <span>
+                                <StatusLabel v-if="STAGES[section.stage]" :tone="STAGES[section.stage].tone" :data-stage="section.stage" testid="stage">{{ STAGES[section.stage].label }}</StatusLabel>
+                            </span>
+                        </Link>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>

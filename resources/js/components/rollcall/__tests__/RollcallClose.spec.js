@@ -36,7 +36,7 @@ describe('RollcallClose (#703)', () => {
         const wrapper = factory();
 
         expect(wrapper.get('[data-testid="close-training"]').text()).toMatch(/^Wed 18NOV26 23\s00Z · Land navigation: map and compass$/);
-        expect(wrapper.get('[data-testid="close-attendance"]').text()).toBe('6 attended · 1 not attended · 1 unsigned');
+        expect(wrapper.get('[data-testid="close-attendance"]').text()).toMatch(/^6 attended · 1 not attended · 1 unsigned · \d+ on LOA\. Two things before the report goes out\.$/);
         expect(wrapper.get('[data-testid="close-post"]').text()).toContain('edit the post you made on 14NOV26');
     });
 

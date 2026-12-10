@@ -1,9 +1,9 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { PhCheck, PhCheckCircle, PhCircle, PhCopy, PhLockSimple, PhPaperPlaneTilt } from '@phosphor-icons/vue';
+import { PhCaretLeft, PhCheck, PhCheckCircle, PhCircle, PhCopy, PhLockSimple, PhPaperPlaneTilt } from '@phosphor-icons/vue';
+import Notice from '@/components/Notice.vue';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -12,7 +12,7 @@ import { forumDate, forumDateTime } from '@/lib/forumDate';
 import { unaccountedTroopers } from '@/lib/report';
 import { displayName, signatureOf } from '@/lib/rollcall';
 
-// Step 4 of a week on the new flow (#703, mockup 703-4-close-for-review): re-copy the same post, now with every mark,
+// Step 4 of a week on the new flow (#703; Story 10.12, the picked Epic 3 Close): re-copy the same post, now with every mark,
 // and edit the forum post with it; then close, which sends the weekly report through its own send dialog (the notes,
 // reasons for anyone unaccounted for and the make-up checks are asked there, as always). Sending locks signatures and
 // marks (AD-12); an edit of the report reopens the roll call.
@@ -47,7 +47,7 @@ const props = defineProps({
     draft: { type: Object, default: () => ({ notes: null, unaccounted: [], reasons: [] }) },
 });
 
-const emit = defineEmits(['copy', 'mark-posted', 'unmark-edited', 'send', 'update:draft']);
+const emit = defineEmits(['copy', 'mark-posted', 'unmark-edited', 'send', 'update:draft', 'back']);
 
 // Who missed practice with no make-up (mockup 703-4): each is reported with a reason, as on the weekly report.
 const missed = computed(() => unaccountedTroopers(props.troopers));
@@ -93,125 +93,127 @@ function onEdited(value) {
 </script>
 
 <template>
-    <section aria-labelledby="step-4-title" class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18.5rem]" data-testid="rollcall-close">
-        <div class="min-w-0 space-y-4">
-            <h2 id="step-4-title" tabindex="-1" class="text-[17px] font-semibold tracking-tight outline-none">Close for review</h2>
+    <section aria-labelledby="step-4-title" class="max-w-[760px]" data-testid="rollcall-close">
+        <h2 id="step-4-title" tabindex="-1" class="text-[18px] font-semibold outline-none">Close for review</h2>
+        <p class="mt-1 text-muted-foreground tabular-nums" data-testid="close-attendance">
+            {{ counts.present + counts.makeup }} attended · {{ counts.missed }} not attended<template v-if="counts.unsigned"> · {{ counts.unsigned }} unsigned</template> · {{ counts.loa }} on
+            LOA. Two things before the report goes out.
+        </p>
 
-            <div
-                v-if="report.sent"
-                role="status"
-                class="flex flex-wrap items-start gap-2.5 rounded-lg border border-info/35 bg-info/7 px-3.5 py-3 text-[13px]"
-                data-testid="close-sent"
-            >
-                <PhLockSimple class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
-                <div class="min-w-[14rem] flex-1">
-                    <p class="font-medium">Closed and sent to {{ destination }}</p>
-                    <p class="mt-0.5 text-xs text-muted-foreground">Signatures and marks are locked. An edit of the report reopens this roll call.</p>
-                </div>
-                <Button variant="secondary" size="sm" as-child><Link :href="report.href">Open the weekly report</Link></Button>
-            </div>
+        <Notice v-if="report.sent" tone="info" :icon="PhLockSimple" class="mt-4" data-testid="close-sent">
+            <p class="font-semibold">Closed and sent to {{ destination }}</p>
+            <p>Signatures and marks are locked. An edit of the report reopens this roll call.</p>
+            <template #action><Button variant="secondary" size="sm" as-child><Link :href="report.href">Open the weekly report</Link></Button></template>
+        </Notice>
 
-            <Card class="gap-3 p-5" data-testid="close-post">
-                <h3 class="text-[15px] font-semibold">A. Update your forum post</h3>
-                <p class="text-[13px] text-muted-foreground">
-                    The post now has every signature and practice mark. Copy it and edit the post you made<template v-if="posted"> on {{ forumDate(posted.at) }}</template>.
-                </p>
-                <div class="flex flex-wrap items-center gap-3">
-                    <Button variant="secondary" :disabled="!postReady" data-testid="close-copy" @click="emit('copy')">
-                        <PhCopy />{{ copied ? 'Copied' : 'Copy updated BBCode' }}
-                    </Button>
-                    <a
-                        v-if="posted?.threadUrl"
-                        :href="posted.threadUrl"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-[13px] text-primary underline underline-offset-2"
-                        data-testid="close-thread"
-                    >
-                        Open your forum post
-                    </a>
-                    <label class="ml-auto inline-flex items-center gap-2 text-[13px]">
-                        <Checkbox
-                            :model-value="edited"
-                            :disabled="Boolean(disabledReason) || posting || (!edited && !copied) || (edited && !posted?.canUndo)"
-                            :title="editedTitle"
-                            data-testid="close-edited"
-                            @update:model-value="onEdited"
-                        />
-                        I edited the forum post
-                    </label>
+        <ol class="mt-6 space-y-6">
+            <li class="flex gap-4" data-testid="close-post">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold" aria-hidden="true">1</span>
+                <div class="min-w-0 flex-1">
+                    <h3 class="font-semibold">Update the forum post with every mark</h3>
+                    <p class="text-[12px] text-muted-foreground">
+                        Copy it and edit the post you made<template v-if="posted"> on {{ forumDate(posted.at) }}</template>.
+                        <a v-if="posted?.threadUrl" :href="posted.threadUrl" target="_blank" rel="noopener noreferrer" class="text-foreground underline underline-offset-2" data-testid="close-thread">
+                            Open the thread
+                        </a>
+                    </p>
+                    <div class="mt-2 flex flex-wrap items-center gap-4">
+                        <Button variant="secondary" :disabled="!postReady" data-testid="close-copy" @click="emit('copy')">
+                            <PhCopy />{{ copied ? 'Copy again' : 'Copy the post' }}
+                        </Button>
+                        <label class="inline-flex items-center gap-2 text-[13px]">
+                            <Checkbox
+                                :model-value="edited"
+                                :disabled="Boolean(disabledReason) || posting || (!edited && !copied) || (edited && !posted?.canUndo)"
+                                :title="editedTitle"
+                                data-testid="close-edited"
+                                @update:model-value="onEdited"
+                            />
+                            I edited it in the thread
+                        </label>
+                    </div>
                 </div>
-            </Card>
+            </li>
+            <li class="flex gap-4" data-testid="close-report">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold" aria-hidden="true">2</span>
+                <div class="min-w-0 flex-1 space-y-3">
+                    <div>
+                        <h3 class="font-semibold">Why did they miss practice?</h3>
+                        <p class="text-[12px] text-muted-foreground">Goes in the weekly report.</p>
+                    </div>
+                    <p v-if="!missed.length" class="text-[13px] text-muted-foreground" data-testid="close-no-reasons">Nobody missed practice without a make-up.</p>
+                    <div v-for="trooper in missed" :key="trooper.id" class="grid gap-1.5" :data-reason-trooper="trooper.id">
+                        <Label :for="`close-reason-${trooper.id}`">
+                            {{ displayName(trooper) }}<span class="font-normal text-muted-foreground"> · missed{{ signatureOf(trooper) === 'unsigned' ? ' without signing' : '' }}</span>
+                        </Label>
+                        <NativeSelect
+                            :id="`close-reason-${trooper.id}`"
+                            :model-value="reasonOf(trooper.id)"
+                            :disabled="Boolean(disabledReason)"
+                            :aria-invalid="!reasonOf(trooper.id)"
+                            @update:model-value="(value) => setReason(trooper.id, value)"
+                        >
+                            <option value="">Reason, required</option>
+                            <option v-for="reason in draft.reasons" :key="reason.value" :value="reason.value">{{ reason.label }}</option>
+                        </NativeSelect>
+                    </div>
+                </div>
+            </li>
+        </ol>
 
-            <Card class="gap-3 p-5" data-testid="close-report">
-                <h3 class="text-[15px] font-semibold">B. Weekly report for Platoon Staff</h3>
-                <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
-                    <dt class="text-muted-foreground">Training</dt>
-                    <dd data-testid="close-training">{{ trainingLabel }}</dd>
-                    <dt class="text-muted-foreground">Attendance</dt>
-                    <dd class="tabular-nums" data-testid="close-attendance">
-                        {{ counts.present + counts.makeup }} attended · {{ counts.missed }} not attended<template v-if="counts.unsigned"> · {{ counts.unsigned }} unsigned</template>
-                    </dd>
-                </dl>
-                <div class="grid gap-1.5">
-                    <Label for="close-notes">Notes to send with this report</Label>
-                    <Textarea
-                        id="close-notes"
-                        :model-value="draft.notes ?? ''"
-                        rows="3"
-                        maxlength="5000"
-                        :disabled="Boolean(disabledReason)"
-                        data-testid="close-notes"
-                        @update:model-value="setNotes"
-                    />
-                </div>
-                <div v-for="trooper in missed" :key="trooper.id" class="grid gap-1.5" :data-reason-trooper="trooper.id">
-                    <Label :for="`close-reason-${trooper.id}`">
-                        {{ displayName(trooper) }} missed{{ signatureOf(trooper) === 'unsigned' ? ' without signing' : '' }}. Why?
-                    </Label>
-                    <NativeSelect
-                        :id="`close-reason-${trooper.id}`"
-                        :model-value="reasonOf(trooper.id)"
-                        :disabled="Boolean(disabledReason)"
-                        @update:model-value="(value) => setReason(trooper.id, value)"
-                    >
-                        <option value="">Reason for Platoon Staff</option>
-                        <option v-for="reason in draft.reasons" :key="reason.value" :value="reason.value">{{ reason.label }}</option>
-                    </NativeSelect>
-                </div>
+        <div class="mt-8 space-y-4 border-t border-border pt-5">
+            <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
+                <dt class="text-muted-foreground">Training</dt>
+                <dd data-testid="close-training">{{ trainingLabel }}</dd>
+            </dl>
+            <slot name="training" />
+            <div class="grid gap-1.5">
+                <Label for="close-notes">Notes to send with this report</Label>
+                <Textarea
+                    id="close-notes"
+                    :model-value="draft.notes ?? ''"
+                    rows="3"
+                    maxlength="5000"
+                    :disabled="Boolean(disabledReason)"
+                    data-testid="close-notes"
+                    @update:model-value="setNotes"
+                />
                 <p class="text-xs text-muted-foreground">
-                    These save as you go and are the report's own notes and reasons. When you close, the report opens to send, where you answer any make-up still owed.
+                    The notes and reasons save as you go and are the report's own. When you close, the report opens to send, where you answer any make-up still owed.
                 </p>
-            </Card>
-
-            <slot />
-        </div>
-
-        <aside class="space-y-4 lg:sticky lg:top-[calc(var(--shell-top,3rem)+5.5rem)]" aria-label="Before you close">
-            <Card class="gap-3 p-4 text-[13px]">
+            </div>
+            <div class="rounded-md border border-border p-4 text-[13px]">
                 <p class="font-semibold">Before you close</p>
-                <ul class="space-y-1.5" data-testid="close-checks">
+                <ul class="mt-2 grid gap-1.5 sm:grid-cols-2" data-testid="close-checks">
                     <li v-for="check in checks" :key="check.key" :data-check="check.key" :data-done="String(check.done)" class="flex items-center gap-2">
                         <PhCheck v-if="check.done" class="size-4 text-success" aria-label="Done" />
                         <PhCircle v-else class="size-4 text-muted-foreground" aria-label="Not yet" />
                         <span :class="!check.done && 'text-muted-foreground'">{{ check.label }}</span>
                     </li>
                 </ul>
-                <Button variant="primary"
-                    v-if="!report.sent"
-                    class="h-11 w-full sm:h-9"
-                    :disabled="Boolean(disabledReason) || sending || !slotSet || !confirmed"
-                    :title="disabledReason ?? (!slotSet ? 'Set the practice slot first' : confirmed ? undefined : 'Confirm the practice took place first')"
-                    data-testid="close-send"
-                    @click="emit('send')"
-                >
-                    <PhPaperPlaneTilt />Close and send for review
-                </Button>
-                <p v-else class="flex items-center gap-1.5 text-success"><PhCheckCircle class="size-4" aria-hidden="true" />Sent for review</p>
-                <p class="text-xs text-muted-foreground">
-                    Closing locks signatures and marks and sends the report to {{ destination }}. They can return it to you to reopen.
-                </p>
-            </Card>
-        </aside>
+            </div>
+        </div>
+
+        <slot />
+
+        <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+            <Button variant="ghost" data-testid="close-back" @click="emit('back')"><PhCaretLeft />Sign and mark</Button>
+            <Button
+                v-if="!report.sent"
+                variant="primary"
+                size="lg"
+                :disabled="Boolean(disabledReason) || sending || !slotSet || !confirmed"
+                :title="disabledReason ?? (!slotSet ? 'Set the practice slot first' : confirmed ? undefined : 'Confirm the practice took place first')"
+                data-testid="close-send"
+                @click="emit('send')"
+            >
+                <PhPaperPlaneTilt />Close and send report
+            </Button>
+            <p v-else class="flex items-center gap-1.5 text-success"><PhCheckCircle class="size-4" aria-hidden="true" />Sent for review</p>
+        </div>
+        <p class="mt-2 text-right text-[12px] text-muted-foreground">
+            <span v-if="!report.sent && !confirmed" data-testid="close-missing">Confirm the practice in the header first. </span>Closing locks signatures and marks and sends the report to
+            {{ destination }}. Editing the report reopens it.
+        </p>
     </section>
 </template>

@@ -25,20 +25,19 @@ describe('RollcallCreate (#703)', () => {
     it('prefills the date from the slot, offering the days of this Cav week only', () => {
         const wrapper = factory();
 
-        expect(wrapper.get('[data-testid="create-day"]').element.value).toBe('3');
+        expect(wrapper.get('[data-testid="create-day"] input:checked').element.value).toBe('3');
         expect(wrapper.get('[data-testid="create-time"]').element.value).toBe('2300');
-        expect(wrapper.findAll('[data-testid="create-day"] option').map((o) => o.text())).toEqual([
-            'Sat 14NOV26', 'Sun 15NOV26', 'Mon 16NOV26', 'Tue 17NOV26', 'Wed 18NOV26', 'Thu 19NOV26', 'Fri 20NOV26',
+        expect(wrapper.findAll('[data-testid="create-day"] label').map((o) => o.text())).toEqual([
+            'Sat14NOV', 'Sun15NOV', 'Mon16NOV', 'Tue17NOV', 'Wed18NOV', 'Thu19NOV', 'Fri20NOV',
         ]);
-        expect(wrapper.text()).toContain('Changing it affects this week only.');
+        expect(wrapper.text()).toContain('Another day or time moves this week only.');
     });
 
-    it('names the topic field in its placeholder, with no label above it', () => {
-        const input = factory().get('[data-testid="create-topic"]');
+    it('labels the topic field "Topic", with a placeholder saying what goes in it', () => {
+        const wrapper = factory();
 
-        expect(input.attributes('placeholder')).toBe("Type this week's training topic");
-        expect(input.attributes('aria-label')).toBe('Training topic');
-        expect(factory().find('label[for="create-topic"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="create-topic"]').attributes('placeholder')).toBe("Type this week's training topic");
+        expect(wrapper.get('label[for="create-topic"]').text()).toBe('Topic');
     });
 
     it('keeps a typed topic when the practice slot is set, and takes the date from the new slot', async () => {
@@ -49,7 +48,7 @@ describe('RollcallCreate (#703)', () => {
         await wrapper.setProps({ slot: SLOT, training: { ...TRAINING } });
 
         expect(wrapper.get('[data-testid="create-topic"]').element.value).toBe('Land navigation');
-        expect(wrapper.get('[data-testid="create-day"]').element.value).toBe('3');
+        expect(wrapper.get('[data-testid="create-day"] input:checked').element.value).toBe('3');
     });
 
     it('takes a new topic from the platoon when nothing was typed, and always shows an enforced one', async () => {
@@ -77,7 +76,7 @@ describe('RollcallCreate (#703)', () => {
     it('sends a changed date as this week\'s new start', async () => {
         const wrapper = factory();
 
-        await wrapper.get('[data-testid="create-day"]').setValue('4');
+        await wrapper.get('[data-testid="create-day"] input[value="4"]').setValue(true);
         await wrapper.get('[data-testid="create-time"]').setValue('2030');
         await wrapper.get('form').trigger('submit');
         await flushPromises();
@@ -90,7 +89,7 @@ describe('RollcallCreate (#703)', () => {
 
         expect(wrapper.get('[data-testid="create-topic"]').element.value).toBe('Land navigation: map and compass');
         expect(wrapper.get('[data-testid="create-topic"]').attributes('readonly')).toBeDefined();
-        expect(wrapper.get('[data-testid="create-topic-source"]').text()).toBe('Set by 1st Platoon');
+        expect(wrapper.get('[data-testid="create-topic-source"]').text()).toBe("Set by 1st Platoon, which enforces it, so it can't be changed here.");
         expect(wrapper.find('[data-testid="create-no-topic"]').exists()).toBe(false);
 
         await wrapper.get('form').trigger('submit');

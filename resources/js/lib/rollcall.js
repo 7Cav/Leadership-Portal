@@ -365,3 +365,47 @@ export function practiceGroups(troopers, onlyOpen = false) {
         { id: 'loa', title: 'On LOA', troopers: onlyOpen ? [] : troopers.filter(isLocked) },
     ].filter((group) => group.troopers.length);
 }
+
+// The Sign and mark step (Story 10.12): two required choices per trooper, the roll call signing and the attendance at
+// SP. Unsigned is not a choice there: it is the empty control, outlined until something is chosen.
+export const SIGN_CHOICES = SIGNATURES.filter((option) => option.value !== 'unsigned');
+
+// Still needs a choice: no signing or no SP mark as they count (an automatic Excused counts as chosen). A trooper on
+// leave has nothing to choose.
+export function needsChoice(trooper) {
+    if (isLocked(trooper)) return false;
+    const signature = signatureOf(trooper);
+
+    return !signature || signature === 'unsigned' || practiceOf(trooper) === null;
+}
+
+// The line under a trooper's name on the Sign and mark step: a make-up still owed, else where the placement history
+// keeps them this week.
+const PLACEMENT_LINES = { joined: 'Joined this week', moved_out: 'Moved out this week', departed: 'Departed since this week' };
+
+export function choiceSubline(trooper) {
+    if (owesMakeup(trooper)) return 'Owes a make-up';
+
+    return PLACEMENT_LINES[trooper.placement] ?? null;
+}
+
+// The note row under a trooper on the Sign and mark step: their reply when the card should show it (`replyNote`),
+// else "No reply in the thread yet" while they are unsigned. `{ kind, text, url }`, or null.
+export function choiceNote(trooper) {
+    if (isLocked(trooper)) return null;
+    const reply = replyNote(trooper);
+    if (reply) return { kind: reply.kind, text: reply.label, url: reply.url };
+    if (signatureOf(trooper) === 'unsigned') return { kind: 'none', text: 'No reply in the thread yet', url: null };
+
+    return null;
+}
+
+// The stage a section's week is at on the roll call's week list (Story 10.12), by the server's `stage`.
+export const STAGES = {
+    not_created: { label: 'Not created', tone: 'neutral' },
+    created: { label: 'Created · not posted', tone: 'warn' },
+    open: { label: 'Posted · open', tone: 'info' },
+    ready: { label: 'Ready to close', tone: 'good' },
+    late: { label: 'Week ended · not closed', tone: 'bad' },
+    closed: { label: 'Closed · sent', tone: 'neutral' },
+};

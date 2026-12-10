@@ -28,7 +28,7 @@ import {
     stepsOf,
     unlinkedLabel,
     unrecognisedReplies,
-    weeksNeedingWork,
+    weeksNeedingWork, choiceNote, choiceSubline, needsChoice, SIGN_CHOICES
 } from '../rollcall';
 
 const t = (id, rollcall, status, extra = {}) => ({ id, cavId: 1000 + id, rank: 'PFC', name: `Trooper${id}.A`, rollcall, status, source: null, priorStatus: null, ...extra });
@@ -354,5 +354,37 @@ describe('thread replies', () => {
         expect(signatureLine({ rollcall: 'will_attend', rollcallSource: null }, 'Will attend')).toBe('Signed: Will attend');
         expect(signatureLine({ rollcall: 'unsigned' }, 'Unsigned')).toBe('Not signed yet');
         expect(signatureLine({ rollcall: 'excused' }, 'Excused')).toBe('Excused this week');
+    });
+});
+
+describe('the Sign and mark step (Story 10.12)', () => {
+    const row = (extra = {}) => ({ id: 1, rollcall: 'unsigned', status: null, source: null, loa: null, ...extra });
+
+    it('needs a choice while either the signing or the SP mark is missing, never for a trooper on leave', () => {
+        expect(needsChoice(row())).toBe(true);
+        expect(needsChoice(row({ rollcall: 'will_attend' }))).toBe(true);
+        expect(needsChoice(row({ status: 'present' }))).toBe(true);
+        expect(needsChoice(row({ rollcall: 'will_attend', status: 'present' }))).toBe(false);
+        // A first week is excused on both halves on its own.
+        expect(needsChoice(row({ excused: 'recruit' }))).toBe(false);
+        expect(needsChoice(row({ loa: { state: 'covered' } }))).toBe(false);
+    });
+
+    it('offers every signing but Unsigned, which is the empty control', () => {
+        expect(SIGN_CHOICES.map((option) => option.label)).toEqual(['Will attend', 'Will not attend', 'Make-up requested', 'Excused']);
+    });
+
+    it('says a make-up is owed before the placement', () => {
+        expect(choiceSubline(row({ rollcall: 'makeup_requested', placement: 'joined' }))).toBe('Owes a make-up');
+        expect(choiceSubline(row({ placement: 'joined' }))).toBe('Joined this week');
+        expect(choiceSubline(row({ placement: 'moved_out' }))).toBe('Moved out this week');
+        expect(choiceSubline(row())).toBeNull();
+    });
+
+    it('notes an unread reply with its link, else that nobody replied yet', () => {
+        expect(choiceNote(row({ reply: { answer: null, url: 'https://7cav.us/r/1' } }))).toEqual({ kind: 'unrecognised', text: 'Replied, but no answer recognised', url: 'https://7cav.us/r/1' });
+        expect(choiceNote(row())).toEqual({ kind: 'none', text: 'No reply in the thread yet', url: null });
+        expect(choiceNote(row({ rollcall: 'will_attend' }))).toBeNull();
+        expect(choiceNote(row({ loa: { state: 'covered' } }))).toBeNull();
     });
 });
