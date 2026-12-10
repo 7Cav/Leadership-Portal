@@ -4,7 +4,8 @@ import { Link } from '@inertiajs/vue3';
 // The page's top (Story 10.4, the picked rework/foundation/FPageHeader.vue and the Epic 1 shell header): where you are
 // (the crumbs), what this is (a 24px title), one line of context (`meta`), and the page's actions on the right, the gold
 // one last. Under it an optional `notice` (one Notice or NoticeStack, Story 10.3) and optional `tabs` (SavedViews).
-// `crumbs` is `[{ label, href }]`; the last one is where you are and has no link.
+// `crumbs` is `[{ label, href }]`; the last one is where you are and has no link. `title-suffix` sits in the heading
+// after the title, for a mark that belongs to it (a unit's guidon and nickname).
 defineProps({
     title: { type: String, required: true },
     crumbs: { type: Array, default: () => [] },
@@ -24,7 +25,7 @@ defineProps({
                         </li>
                     </ol>
                 </nav>
-                <h1 class="mt-1 text-[24px] leading-8 font-semibold">{{ title }}</h1>
+                <h1 class="mt-1 text-[24px] leading-8 font-semibold">{{ title }}<slot name="title-suffix" /></h1>
                 <p v-if="$slots.meta" class="mt-1 max-w-[70ch] text-[14px] text-muted-foreground"><slot name="meta" /></p>
             </div>
             <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2" data-slot="page-actions"><slot name="actions" /></div>

@@ -54,6 +54,9 @@ function clearAll() {
     searchInput.value?.focus();
 }
 
+// A page can send a shortcut to the search field (the roster's `/`).
+defineExpose({ focus: () => searchInput.value?.focus() });
+
 function toggleColumn(key, visible) {
     hidden.value = visible ? hidden.value.filter((k) => k !== key) : [...hidden.value, key];
 }
