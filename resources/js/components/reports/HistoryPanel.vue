@@ -113,7 +113,7 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                         :key="value"
                         type="button"
                         :aria-pressed="mode === value"
-                        class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                        class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         @click="mode = value"
                     >
                         <component :is="icon" aria-hidden="true" />{{ label }}

@@ -67,7 +67,7 @@ onBeforeUnmount(() => bind(null));
             ref="tip"
             role="tooltip"
             data-testid="roster-tip"
-            class="pointer-events-none fixed z-[75] w-max max-w-72 rounded-md bg-foreground px-2.5 py-2 text-xs leading-snug text-background shadow-lg"
+            class="pointer-events-none fixed z-[75] w-max max-w-72 rounded-md bg-foreground px-2.5 py-2 text-xs leading-snug text-background shadow-floating"
             :style="style"
         >
             <p class="font-medium">{{ content.title }}</p>

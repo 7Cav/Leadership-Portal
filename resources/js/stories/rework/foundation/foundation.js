@@ -30,6 +30,6 @@ export const table = {
 export const panel = 'rounded-md border border-border bg-card';
 
 // A popover or menu surface: the one place foundation A allows a shadow, because it floats over the page.
-export const floating = 'rounded-md border border-border bg-card shadow-[0_8px_24px_-8px_hsl(75_20%_10%/0.25)]';
+export const floating = 'rounded-md border border-border bg-card shadow-floating';
 
 export const kbd = 'inline-grid h-5 min-w-5 place-items-center rounded border border-border bg-muted px-1 font-mono text-[11px] text-muted-foreground';

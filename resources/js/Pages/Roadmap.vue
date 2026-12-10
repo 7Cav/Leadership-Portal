@@ -354,7 +354,7 @@ function removeEpic() {
                             @dragend="onDragEnd"
                         >
                             <div
-                                class="group relative rounded-lg border border-border/70 bg-card px-3.5 py-3 shadow-xs transition hover:border-border hover:shadow-sm"
+                                class="group relative rounded-lg border border-border/70 bg-card px-3.5 py-3 transition hover:border-border"
                                 :class="{ 'cursor-grab active:cursor-grabbing': canManage, 'pr-9': item.canChange }"
                                 :style="item.epicId && epicById[item.epicId] ? { borderLeft: `3px solid ${epicById[item.epicId].color}` } : null"
                             >

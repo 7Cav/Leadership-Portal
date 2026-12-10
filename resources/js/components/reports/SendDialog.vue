@@ -125,7 +125,7 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
                                     type="button"
                                     :aria-pressed="answers[row.trooperId] === choice.done"
                                     :data-done="String(choice.done)"
-                                    class="min-h-9 rounded-sm px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs"
+                                    class="min-h-9 rounded-sm px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)]"
                                     @click="answer(row.trooperId, choice.done)"
                                 >
                                     {{ choice.label }}

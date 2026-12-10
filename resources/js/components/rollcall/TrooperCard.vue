@@ -142,7 +142,7 @@ const TONE = {
     bad: 'aria-pressed:bg-destructive/8 aria-pressed:text-destructive aria-pressed:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_40%,transparent)]',
     info: 'aria-pressed:bg-info/8 aria-pressed:text-info aria-pressed:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--info)_40%,transparent)]',
     warn: 'aria-pressed:bg-warning/10 aria-pressed:text-warning aria-pressed:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--warning)_45%,transparent)]',
-    neutral: 'aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs',
+    neutral: 'aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)]',
 };
 </script>
 

@@ -110,7 +110,7 @@ function setPolicy(field, raw) {
 }
 
 const segment =
-    'inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs disabled:cursor-not-allowed disabled:opacity-60';
+    'inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)] disabled:cursor-not-allowed disabled:opacity-60';
 </script>
 
 <template>
