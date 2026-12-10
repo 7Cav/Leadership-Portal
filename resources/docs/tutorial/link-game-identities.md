@@ -14,11 +14,11 @@ The game server knows players by their player ID. Until a trooper is linked, the
 
 ## Link a trooper
 
-1. Choose **Game identities** in the sidebar. It opens on **Unit game missing**: the troopers with no link for the game their unit plays.
-2. Choose a trooper, then enter the game's ID for them. The page says which ID the game uses.
-3. Choose **Save identity**.
+1. Choose **Game identities** in the sidebar. It opens on the troopers with no link for the game their unit plays, such as **Missing HLL**.
+2. Choose **Add** under the game in a trooper's row, then enter the game's ID for them. The page says which ID the game uses.
+3. Choose **Link identity**.
 
-Each trooper's row shows whether they are linked on the game their unit plays, such as "HLLV linked" or "HLLV not linked", and the other games they are linked on. Only the unit's game is needed; other games are optional, and **Any game missing** lists those too. Choose a trooper's name to see their identities, then **Edit** or **Remove** one. **Add identity** is only for adding a new one.
+Each row has a column per game: the end of the ID where they are linked, **Add** where they are not, in red for their unit's game. Only the unit's game is needed; other games are optional, and **Missing any game** lists those too. Choose a trooper's name or a linked ID to see their identities, then **Edit** or **Remove** one.
 
 ## Import many identities at once
 

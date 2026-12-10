@@ -13,15 +13,17 @@ page: /game-identities
 ## Open Game identities
 
 1. Choose **Game identities** in the sidebar.
-2. Every serving trooper in your units is listed. **Unit game missing** shows the troopers with no link for the game their unit plays, and is where the page opens. **Any game missing** also shows troopers missing only other games; **Everyone** shows them all.
+2. Every serving trooper in your units is listed, with a column for each game. A linked game shows the end of the ID and its kind; a missing one shows **Add**, in red for the game their unit plays. **Missing** followed by the game, such as **Missing HLL**, shows the troopers with no link for the game their unit plays, and is where the page opens. **Missing any game** also shows troopers missing only other games; **Everyone** shows them all. Admins also see **Kept identities**.
 
-Only the game a trooper's unit plays is needed. Links on other games are optional: they help when a trooper turns up on another game's server, but nothing warns about them. The count at the top is how many of your troopers are linked on their unit's game. Troopers in a unit that plays no game, such as a headquarters, are left out of it.
+Only the game a trooper's unit plays is needed. Links on other games are optional: they help when a trooper turns up on another game's server, but nothing warns about them. The figures at the top show, for each game, how many of the troopers whose unit plays it are linked. A game no unit of yours plays counts everyone and says it is optional.
 
 ## Link a trooper
 
-1. Choose the trooper. Their games show beside the list.
-2. For a game, enter the game's ID for them. The page says which ID that game uses. Their identity is shown by that ID.
-3. Choose **Save identity**. Each trooper has one identity per game.
+1. Choose **Add** in the trooper's row, under the game. A panel opens on the right with the form for that game. Choose the trooper's name instead to see every identity they have.
+2. Enter the game's ID for them. The page says which ID that game uses. Their identity is shown by that ID.
+3. Choose **Link identity**. Each trooper has one identity per game. After a save the panel moves on to the next game they are missing, and closes when none is left.
+
+If the ID already belongs to another trooper, the panel says who has it and since when, and **Link identity** stays off until you change the ID. One ID belongs to one trooper: remove it there first if it was linked to the wrong person.
 
 ## Fill in from the game server
 
@@ -29,7 +31,7 @@ On a Hell Let Loose game, an Xbox, PlayStation or Epic ID is 32 characters that 
 
 1. Enter the 32-character ID on the form. **Fill in from game server** appears under it.
 2. Choose it. The ID kind and the gamertag are filled in from what the server knows. Nothing is saved yet.
-3. Check them and choose **Save identity**.
+3. Check them and choose **Link identity**.
 
 If no server has seen the player, the page says so and you choose the kind yourself. A saved identity with no gamertag, or with a kind that does not fit, also offers **Fill in from game server**; that one saves the change straight away.
 
@@ -40,8 +42,8 @@ If no server has seen the player, the page says so and you choose the kind yours
 A Steam ID is the same in every Steam game, and an Epic ID the same in every Epic game, so you can enter it once.
 
 1. Choose the trooper, a game, and **Steam ID** or **Epic ID** as the ID kind if the game asks for more than one.
-2. Enter the ID, and tick **Link to every game**. The line under it names the other games it covers.
-3. Choose **Save identity**. Every active game that asks for that kind of ID is linked in one go, including a game whose server is not read yet.
+2. Enter the ID, and tick **Also link it on every game that uses this Steam account** (or Epic account). The line under it names the other games it covers.
+3. Choose **Link identity**. Every active game that asks for that kind of ID is linked in one go, including a game whose server is not read yet.
 
 A Steam ID is checked with Steam when you save it, on one game or on every game. If Steam has no account with that ID, nothing is saved and the page says so. If Steam cannot be reached, the ID is saved without the check.
 
@@ -49,7 +51,7 @@ Nothing is linked at all if the ID already belongs to another trooper on one of 
 
 > [!good-to-know] Each identity says how it was made: **Typed** for one entered on a single game, **From account** for one linked to every game, and **From rollcall** for one linked from an unmatched player.
 
-> [!good-to-know] **Add identity** opens on the game the trooper's unit plays, set on Org structure or inherited from the unit above, while they have no identity for it. A unit with no game set opens on the game most of its troopers have linked. Once that game is filled in, it opens on another game they are still missing.
+> [!good-to-know] **Add identity** in the panel opens on the game the trooper's unit plays, set on Org structure or inherited from the unit above, while they have no identity for it. A unit with no game set opens on the game most of its troopers have linked. Once that game is filled in, it opens on another game they are still missing.
 
 ## Troopers missing an identity
 
