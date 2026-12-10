@@ -514,3 +514,30 @@ export const TROOPER_STATUS = {
 export function trooperStatusOf(status) {
     return TROOPER_STATUS[status] ?? { label: status, variant: 'neutral' };
 }
+
+/**
+ * The one status of an attendance grid row (Story 10.9, the Epic 4 mockup's StatusPill), worst first: at risk, a leave
+ * that needs review, on leave, joined recently, a make-up logged in the last five weeks, all clear. A departed trooper
+ * reads Departed. `trooper.loa` is this week's leave (`LoaCover::toArray()`), `order` the default sort position.
+ * The at-risk rule is the server's (`kpis.atRisk`); this only names it.
+ */
+export const STATUS_ORDER = { risk: 0, review: 1, loa: 2, new: 3, makeup: 4, clear: 5, departed: 6 };
+
+export function attendanceStatus(trooper, weeks, currentWeek) {
+    if (trooper.departed) return { key: 'departed', label: 'Departed', tone: 'neutral' };
+    if (trooper.kpis?.atRisk) return { key: 'risk', label: `At risk · ${trooper.kpis.missed} missed`, tone: 'bad' };
+    if (trooper.loa?.state === 'needs_review') return { key: 'review', label: 'LOA · needs review', tone: 'warn', dashed: true };
+    if (trooper.loa?.state === 'covered') {
+        const { typeLabel, endsAt, ended } = trooper.loa;
+        const end = endsAt ? `${ended ? 'ended' : 'ends'} ${forumDate(`${endsAt}T00:00:00Z`)}` : 'ongoing';
+
+        return { key: 'loa', label: `${typeLabel ?? 'LOA'} · ${end}`, tone: 'warn' };
+    }
+    if (isNewRecruit(trooper, currentWeek)) return { key: 'new', label: `Joined ${forumDate(`${trooper.joined}T00:00:00Z`)}`, tone: 'info' };
+    const recent = weeks.length > 5 ? weeks.length - 5 : 0;
+    for (let index = recent; index < weeks.length; index++) {
+        if (trooperWeekCell(trooper, index, weeks[index], currentWeek).sp === 'mk') return { key: 'makeup', label: 'Make-up logged', tone: 'info' };
+    }
+
+    return { key: 'clear', label: 'All clear', tone: 'good' };
+}

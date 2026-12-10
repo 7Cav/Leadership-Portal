@@ -240,6 +240,32 @@ describe('Roster page', () => {
         expect(factory().find('[data-testid="roster-matrix"]').exists()).toBe(true);
     });
 
+    it('names the leader and the leave source in the Attendance header, the KPIs moving to its figures row (10.9)', () => {
+        mockPage.url = '/roster/1?view=matrix';
+        const wrapper = factory();
+
+        expect(wrapper.find('[data-testid="scope-line"]').text()).toBe('1st Platoon · 1LT Brennan.J');
+        expect(wrapper.find('[data-testid="loa-line"]').text()).toBe('LOA from Forum thread, synced 08OCT26 09\u200A14Z');
+        expect(wrapper.find('[data-testid="matrix-figures"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="loa-sync"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="loa-stale"]').exists()).toBe(false);
+    });
+
+    it('warns on the Attendance tab when leave is stale, with the way to the LOA sync for an Admin, and says when it never synced (10.9)', () => {
+        mockPage.url = '/roster/1?view=matrix';
+        const stale = { ...props().loaSync, stale: true, latestStatus: 'failure' };
+
+        const notice = factory({ loaSync: stale, can: { sync: true } }).find('[data-testid="loa-stale"]');
+        expect(notice.text()).toContain('LOAs shown as of 08OCT26 09\u200A14Z');
+        expect(notice.text()).toContain('did not succeed');
+        expect(notice.find('[data-testid="loa-see-sync"]').attributes('href')).toBe('/settings/roster-sync?tab=loa');
+        expect(factory({ loaSync: stale }).find('[data-testid="loa-see-sync"]').exists()).toBe(false);
+
+        const never = factory({ loaSync: { ...props().loaSync, lastSyncedAt: null, neverSynced: true } });
+        expect(never.find('[data-testid="loa-never"]').text()).toContain('LOAs have never been read from the forum');
+        expect(never.find('[data-testid="loa-line"]').text()).toBe('LOA: never synced');
+    });
+
     it('says the strength and sections on the order of battle, as the picked grid does, and the KPIs elsewhere', () => {
         expect(factory().find('[data-testid="scope-line"]').text()).toBe('4 active troopers in 2 sections');
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import MatrixView from '../MatrixView.vue';
-import { CURRENT, roster, WEEKS } from './fixture';
+import { CURRENT, roster, trooper, WEEKS } from './fixture';
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
@@ -23,13 +23,22 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(factory().find('thead').element.parentElement.parentElement.dataset.stickyHead).toBe('box');
     });
 
-    it('shows 20 week columns with the current week outlined, then RC, SP and at-risk', () => {
+    it('shows the status, RC and SP 30d, then 20 week columns with month ticks and the current week outlined', () => {
         const head = factory().findAll('thead th');
 
-        expect(head).toHaveLength(1 + 20 + 3);
-        expect(head[20].classes()).toContain('is-now');
-        expect(head[20].text()).toBe('09OCT');
-        expect(head.slice(-3).map((th) => th.text())).toEqual(['RC 30d', 'SP 30d', 'At-risk']);
+        expect(head).toHaveLength(1 + 3 + 20);
+        expect(head.slice(1, 4).map((th) => th.text())).toEqual(['Status', 'RC 30d', 'SP 30d']);
+        expect(head[23].classes()).toContain('is-now');
+        expect(head[23].text()).toContain('Week ending 09OCT');
+        expect(head[4].find('[aria-hidden="true"]').text()).toMatch(/^[A-Z]{3}$/);
+    });
+
+    it('drops RC and SP 30d in the 8-week view, as the mockup does', async () => {
+        const wrapper = factory();
+        await wrapper.find('[data-testid="window-8"]').trigger('click');
+
+        expect(wrapper.findAll('thead th').map((th) => th.text()).slice(0, 2)).toEqual(['Trooper', 'Status']);
+        expect(wrapper.findAll('thead th.sum')).toHaveLength(0);
     });
 
     it('rolls sections into aggregate rows at platoon scope, expandable', async () => {
@@ -96,7 +105,7 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(halves(17)).toEqual(['roster-h--loa', 'roster-h--staff-na']);
         expect(cells[18].find('[data-testid="staff-sent"]').exists()).toBe(true);
         expect(cells[18].find('[data-testid="staff-accountability"]').exists()).toBe(true);
-        expect(row.find('[data-testid="matrix-staff-reports"]').text()).toBe('Reports1 of 3 met');
+        expect(row.find('[data-testid="matrix-staff-reports"]').text()).toBe('Reports 1 of 3 met');
         expect(wrapper.find('[data-testid="legend-staff-sent"]').text()).toContain('Not sent');
         expect(wrapper.find('[data-testid="legend-staff-met"]').text()).toContain('Not applicable');
 
@@ -126,9 +135,9 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(wrapper.find('[data-testid="window-20"]').attributes('data-state')).toBe('on');
     });
 
-    it('sorts at-risk first from the column header', async () => {
+    it('sorts worst first, the at-risk section and trooper on top, and back to it from the status header', async () => {
         const wrapper = factory();
-        await wrapper.find('[data-testid="sort-risk-header"]').trigger('click');
+        await wrapper.find('[data-testid="sort-status-header"]').trigger('click');
 
         const order = wrapper.findAll('tbody tr').map((tr) => tr.attributes('data-testid')).filter(Boolean);
         expect(order[0]).toBe('agg-3');
@@ -148,7 +157,8 @@ describe('Attendance matrix (roster-s3)', () => {
         expect(document.activeElement.dataset.r).toBe('1');
 
         await wrapper.find('[data-nav][data-r="1"][data-c="20"]').trigger('keydown', { key: 'Enter' });
-        expect(wrapper.emitted('open')).toEqual([[10]]);
+        // Worst first: the at-risk trooper is the first row under the section.
+        expect(wrapper.emitted('open')).toEqual([[12]]);
         wrapper.unmount();
     });
 
@@ -173,5 +183,54 @@ describe('Attendance matrix (roster-s3)', () => {
 
         expect(wrapper.text()).toContain('Section average');
         expect(wrapper.find('[data-testid="agg-2"]').classes()).toContain('tr-avg');
+    });
+
+    it('names one status per trooper: at risk, leave in review, leave with its end, joined, make-up, all clear', () => {
+        const { units, troopers } = roster();
+        const makeup = { rollcall: 'will_attend', status: 'makeup', source: 'manual', held: true };
+        const rows = [
+            troopers[0],
+            { ...troopers[1], joined: '2026-09-20' },
+            troopers[2],
+            { ...troopers[3], loa: { state: 'covered', typeLabel: 'ELOA', endsAt: '2026-10-21', ended: false } },
+            trooper(14, 3, { name: 'Okafor.N', loa: { state: 'needs_review', typeLabel: 'LOA', endsAt: null } }),
+            trooper(15, 3, { name: 'Lind.K', weeks: WEEKS.map((w, i) => (i === 18 ? makeup : { rollcall: 'will_attend', status: 'present', source: 'manual', held: true })) }),
+        ];
+        const loaSync = { source: 'the forum LOA threads', lastSyncedAt: '2026-10-08T11:00:00+00:00', stale: false, neverSynced: false };
+        const wrapper = mount(MatrixView, { props: { units, troopers: rows, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', loaSync }, attachTo: document.body });
+        const status = (id) => wrapper.find(`[data-testid="matrix-trooper-${id}"] [data-testid="matrix-status"]`);
+
+        expect(status(12).text()).toBe('At risk · 3 missed');
+        expect(status(14).text()).toBe('LOA · needs review');
+        expect(status(14).find('[data-slot="status-label"]').attributes('title')).toContain('From the forum LOA threads, synced 08OCT26');
+        expect(status(13).text()).toBe('ELOA · ends 21OCT26');
+        expect(status(11).text()).toBe('Joined 20SEP26');
+        expect(status(15).text()).toBe('Make-up logged');
+        expect(status(10).text()).toBe('All clear');
+        expect(wrapper.find('[data-testid="matrix-trooper-12"]').classes()).toContain('is-risk');
+
+        // Worst first inside a section: at risk, then the leave in review, then the leave.
+        const order = wrapper.findAll('tbody tr').map((tr) => tr.attributes('data-testid')).filter((id) => id?.startsWith('matrix-trooper-'));
+        expect(order.slice(order.indexOf('matrix-trooper-12'), order.indexOf('matrix-trooper-12') + 3)).toEqual(['matrix-trooper-12', 'matrix-trooper-14', 'matrix-trooper-13']);
+        wrapper.unmount();
+    });
+
+    it('shows the figures over the unit, with leave in review beside On LOA, and an en dash before any LOA sync', async () => {
+        const { units, troopers } = roster();
+        const rows = [...troopers, trooper(14, 3, { loa: { state: 'needs_review', typeLabel: 'LOA', endsAt: null } })];
+        const wrapper = mount(MatrixView, { props: { units: [{ ...units[0], kpis: { ...units[0].kpis, onLoa: 1 } }, ...units.slice(1)], troopers: rows, weeks: WEEKS, currentWeek: CURRENT, query: '', filter: 'all', loaSync: { neverSynced: false } } });
+        const figures = wrapper.find('[data-testid="matrix-figures"]');
+
+        expect(figures.findAll('dt').map((dt) => dt.text())).toEqual(['Strength', 'RC 30d', 'SP 30d', 'On LOA', 'At risk']);
+        expect(wrapper.find('[data-testid="figure-loa"]').text()).toContain('1');
+        expect(wrapper.find('[data-testid="figure-loa-review"]').text()).toBe('+1 in review');
+
+        await wrapper.setProps({ loaSync: { neverSynced: true } });
+        expect(wrapper.find('[data-testid="figure-loa"]').text()).toContain('–');
+        expect(wrapper.find('[data-testid="figure-loa-review"]').exists()).toBe(false);
+    });
+
+    it('notes that Platoon HQ files a staff report at platoon scope', () => {
+        expect(factory().find('[data-testid="matrix-hq-note"]').text()).toBe('Platoon HQ files a staff report instead of a roll call.');
     });
 });

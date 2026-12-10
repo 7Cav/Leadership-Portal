@@ -60,7 +60,7 @@ import PresenceMinimumPanel from "@/components/roster/PresenceMinimumPanel.vue";
 import TrooperSheet from "@/components/roster/TrooperSheet.vue";
 import { useNow } from "@/composables/useNow";
 import { useViewAs } from "@/composables/useViewAs";
-import { forumDate, zuluTime } from "@/lib/forumDate";
+import { forumDate, forumDateTime, zuluTime } from "@/lib/forumDate";
 import { percentLabel } from "@/lib/roster";
 import { localTime, timeAgo } from "@/lib/timeAgo";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -195,7 +195,23 @@ const savedViews = computed(() => [
 // The page's one notice: a stale roster first, then troopers the capture cannot see and sections with no practice slot.
 const identityGroups = computed(() => missingIdentityGroups(props.troopers));
 const showsIdentities = computed(() => identityGroups.value.some((group) => group.automatic !== false));
-const hasNotice = computed(() => props.unit && (props.sync.stale || showsIdentities.value || props.sectionsWithoutSlot.length > 0));
+// On the Attendance tab the leave behind On LOA and at risk is named in the header (10.9): where it comes from and when
+// it was last read, and a notice once that read is stale or has never happened.
+const loaNotice = computed(() => {
+    if (view.value !== "matrix" || !props.loaSync) return null;
+
+    return props.loaSync.neverSynced ? "never" : props.loaSync.stale ? "stale" : null;
+});
+const loaLine = computed(() => {
+    const sync = props.loaSync;
+    if (!sync) return null;
+    if (sync.neverSynced) return "LOA: never synced";
+    const at = `${forumDateTime(sync.lastSyncedAt)}Z`;
+
+    return sync.stale ? `LOA: last good sync ${at}` : `LOA from ${sync.source}, synced ${at}`;
+});
+
+const hasNotice = computed(() => props.unit && (props.sync.stale || loaNotice.value || showsIdentities.value || props.sectionsWithoutSlot.length > 0));
 
 // The units above this one, then this one; the shell's own breadcrumb already says Roster.
 // The unit trail goes into the shell's breadcrumb after Roster, by name: "Roster › Alpha Company › 1st Platoon".
@@ -408,7 +424,14 @@ function syncNow() {
 
         <template v-if="unit" #meta>
             <span class="lg:whitespace-nowrap"
-            ><span data-testid="scope-line"
+            ><template v-if="view === 'matrix'">
+                <span data-testid="scope-line"><span class="font-mono text-[13px]">{{ unit.callsign ?? unit.name }}</span><template v-if="root?.leader">{{ " · " }}{{ root.leader.displayName }}</template></span>
+                <template v-if="loaLine">
+                    ·
+                    <span :class="(loaSync.stale || loaSync.neverSynced) && 'font-semibold text-warning'" data-testid="loa-line">{{ loaLine }}</span>
+                </template>
+            </template>
+            <span v-else data-testid="scope-line"
                 ><!-- The order of battle says what the picked grid says: strength and sections, then the sync. -->
                 <template v-if="view === 'orbat'"><template v-if="strength"><span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template></template
                     ><template v-else>No troopers assigned yet</template></template
@@ -513,6 +536,19 @@ function syncNow() {
                         <Button size="sm" as-child><Link href="/settings/roster-sync" data-testid="roster-see-runs">See sync runs</Link></Button>
                     </template>
                 </Notice>
+                <Notice v-if="loaNotice === 'stale'" tone="warning" :title="`LOAs shown as of ${forumDateTime(loaSync.lastSyncedAt)}Z`" data-testid="loa-stale">
+                    The latest LOA sync {{ loaSync.latestStatus && loaSync.latestStatus !== "success" ? "did not succeed" : "is overdue" }}. A leave posted since then is not
+                    shown yet, so On LOA and at risk may be out of date.
+                    <template v-if="can.sync" #action>
+                        <Button size="sm" as-child><Link href="/settings/roster-sync?tab=loa" data-testid="loa-see-sync">See LOA sync</Link></Button>
+                    </template>
+                </Notice>
+                <Notice v-else-if="loaNotice === 'never'" tone="info" title="LOAs have never been read from the forum" data-testid="loa-never">
+                    Nobody shows as on leave until the first LOA sync, so a trooper on leave may still be flagged at risk.
+                    <template v-if="can.sync" #action>
+                        <Button size="sm" as-child><Link href="/settings/roster-sync?tab=loa" data-testid="loa-see-sync">See LOA sync</Link></Button>
+                    </template>
+                </Notice>
                 <MissingIdentities v-if="showsIdentities" tone="warning" :groups="identityGroups" :own="false" />
                 <MissingPracticeSlots v-if="sectionsWithoutSlot.length" tone="critical" :sections="sectionsWithoutSlot" :own="false" />
             </NoticeStack>
@@ -612,6 +648,7 @@ function syncNow() {
                 :weeks="weeks"
                 :current-week="currentWeek"
                 :loading="navigating"
+                :loa-sync="loaSync"
                 @open="openTrooperId = $event"
             >
                 <template #before-filters>
@@ -628,7 +665,8 @@ function syncNow() {
             <PresenceMinimumPanel v-if="presenceMinimum" :minimum="presenceMinimum" :unit-id="unit.id" />
             <PracticeGuestsPanel v-if="guests" :guests="guests" :unit-label="unit.callsign ?? unit.name" />
 
-            <LoaSyncNote v-if="loaSync" :sync="loaSync" />
+            <!-- On the Attendance tab the header names the leave source; the note stays for the older weeks still being read. -->
+            <LoaSyncNote v-if="loaSync && (view !== 'matrix' || loaSync.backfilling)" :sync="loaSync" />
         </template>
     </div>
 

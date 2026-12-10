@@ -3,8 +3,7 @@ import { slotLabel } from '@/lib/practiceSlot';
 import RankInsignia from '@/components/RankInsignia.vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { PhArrowSquareIn, PhArrowsOutLineVertical, PhArrowsInLineVertical, PhCaretDown, PhCaretRight, PhCaretUpDown, PhLockSimple, PhMagnifyingGlass, PhSortAscending, PhWarning } from '@phosphor-icons/vue';
-import { Badge } from '@/components/ui/badge';
+import { PhArrowSquareIn, PhArrowsOutLineVertical, PhArrowsInLineVertical, PhCaretDown, PhCaretRight, PhCaretUpDown, PhLockSimple, PhMagnifyingGlass, PhSortAscending } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,6 +14,7 @@ import NoValue from '@/components/NoValue.vue';
 import PracticeSlotMissingIcon from '@/components/PracticeSlotMissingIcon.vue';
 import {
     aggregateWeek,
+    attendanceStatus,
     displayName,
     FILTERS,
     matchesQuery,
@@ -24,27 +24,36 @@ import {
     sourceLabel,
     SORTS,
     SP_STATES,
+    STATUS_ORDER,
     trooperWeekCell,
     weekLabel,
     weekEndTick,
 } from '@/lib/roster';
+import { forumDateTime } from '@/lib/forumDate';
 import { staffReportsText, staffReportsTone, staffTipRows, staffWeekText, withStaffWeek } from '@/lib/staffWeeks';
 import { vStickyHead } from '@/lib/stickyHead';
 import CellLegend from '@/components/patterns/CellLegend.vue';
+import Figure from '@/components/patterns/Figure.vue';
+import FiguresRow from '@/components/patterns/FiguresRow.vue';
+import GridToolbar from '@/components/patterns/GridToolbar.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import FilterChips from './FilterChips.vue';
 import FloatingTip from './FloatingTip.vue';
 import WeekCell from '@/components/patterns/WeekCell.vue';
 
-// Attendance matrix (binding mockup roster-s3.html): one row per trooper, one split cell per Cav
-// week (top rollcall, bottom SP), the current week outlined, name column and the RC/SP/at-risk
-// columns pinned. At platoon scope and wider, sections fold into aggregate rows. An ARIA grid:
-// arrow keys move between cells, Home/End jump along a row, Enter opens the trooper.
+// The roster's Attendance tab (Story 10.9, the picked Epic 4 variant A "Attendance grid"): the unit's figures, a
+// toolbar (filter, chips with counts, 8 or 20 weeks, the sort), then one row per trooper with their one status, RC and
+// SP over 30 days (in the 20-week view) and one split cell per Cav week (roll call on top, SP below), the current week
+// outlined. Worst first by default. At platoon scope and wider, sections fold into aggregate rows. An ARIA grid: arrow
+// keys move between cells, Home/End jump along a row, Enter opens the trooper.
 const props = defineProps({
     units: { type: Array, required: true },
     troopers: { type: Array, required: true },
     weeks: { type: Array, required: true },
     currentWeek: { type: String, required: true },
     loading: { type: Boolean, default: false },
+    // `LoaSyncState::toArray()`: names the leave source on a leave status, and "–" on On LOA before any LOA sync.
+    loaSync: { type: Object, default: null },
 });
 const emit = defineEmits(['open']);
 const query = defineModel('query', { type: String, default: '' });
@@ -60,7 +69,18 @@ const win = ref('20');
 function selectWindow(value) {
     if (value) win.value = value;
 }
-const sortKey = ref('billet');
+// Worst first by default (at risk, leave in review, on leave, joined recently, make-up logged, all clear); the sort
+// control changes it.
+const statusOf = (trooper) => attendanceStatus(trooper, props.weeks, props.currentWeek);
+const statuses = computed(() => new Map(props.troopers.map((t) => [t.id, statusOf(t)])));
+const SORT_OPTIONS = {
+    status: {
+        label: 'Worst first',
+        compare: (a, b) => STATUS_ORDER[statuses.value.get(a.id).key] - STATUS_ORDER[statuses.value.get(b.id).key] || (b.kpis?.missed ?? 0) - (a.kpis?.missed ?? 0) || SORTS.billet.compare(a, b),
+    },
+    ...SORTS,
+};
+const sortKey = ref('status');
 const range = computed(() => {
     const count = Number(win.value);
 
@@ -97,7 +117,7 @@ function withAggregates(members) {
     return { members, agg: Object.fromEntries(range.value.map((i) => [i, aggregate(members, i)])) };
 }
 
-const sorted = (list) => [...list].sort(SORTS[sortKey.value].compare);
+const sorted = (list) => [...list].sort(SORT_OPTIONS[sortKey.value].compare);
 
 // Rows in order, each focusable element numbered for grid navigation.
 const rows = computed(() => {
@@ -112,13 +132,13 @@ const rows = computed(() => {
     }
 
     let order = sections.value;
-    if (sortKey.value === 'risk') order = [...order].sort((a, b) => b.kpis.atRisk - a.kpis.atRisk);
+    if (sortKey.value === 'risk' || sortKey.value === 'status') order = [...order].sort((a, b) => b.kpis.atRisk - a.kpis.atRisk);
     const labelled = new Set();
     for (const section of order) {
         const members = sorted((membersOf.value.get(section.id) ?? []).filter(visible));
         if (filtering.value && !members.length) continue;
         const parent = unitById.value.get(section.parentId);
-        if (sortKey.value !== 'risk' && parent && parent.id !== root.value.id && !labelled.has(parent.id)) {
+        if (sortKey.value !== 'risk' && sortKey.value !== 'status' && parent && parent.id !== root.value.id && !labelled.has(parent.id)) {
             labelled.add(parent.id);
             out.push({ kind: 'label', unit: parent });
         }
@@ -235,6 +255,32 @@ watch(win, scrollToNow);
 watch(() => props.loading, (busy) => busy || scrollToNow());
 watch(() => props.weeks.length, scrollToNow);
 
+// The figures over the whole unit, from the server's KPIs (the same the order of battle reads). "+N in review" counts
+// this week's leave posts the sync could not read; before any LOA sync On LOA shows an en dash.
+const inReview = computed(() => props.troopers.filter((t) => !t.departed && t.loa?.state === 'needs_review').length);
+const loaNever = computed(() => !!props.loaSync?.neverSynced);
+const wide = computed(() => win.value === '20');
+const columnCount = computed(() => range.value.length + (wide.value ? 4 : 2));
+
+// Month ticks over the week columns: the month's name on its first week, nothing on the others (each still has its
+// full week in the hover). The first column always says where it starts.
+const endMonth = (week) => weekEndTick(week).slice(2);
+function monthTick(i, k) {
+    if (k === 0) return endMonth(props.weeks[i]);
+
+    return endMonth(props.weeks[i]) !== endMonth(props.weeks[i - 1]) ? endMonth(props.weeks[i]) : '';
+}
+
+// The LOA status names where the leave comes from and when it was last read (AD-20).
+function statusHint(trooper) {
+    if (!trooper.loa) return null;
+    const sync = props.loaSync;
+    const from = sync ? `From ${sync.source}${sync.lastSyncedAt ? `, synced ${forumDateTime(sync.lastSyncedAt)}Z` : ', not synced yet'}` : null;
+    const review = trooper.loa.state === 'needs_review' ? 'The post could not be read, so these weeks are never counted as absent or at risk until it is fixed' : null;
+
+    return [from, review].filter(Boolean).join('. ') || null;
+}
+
 function clearAll() {
     query.value = '';
     filter.value = 'all';
@@ -242,235 +288,261 @@ function clearAll() {
 </script>
 
 <template>
-    <section class="min-w-0 overflow-hidden rounded-[10px] border border-border bg-card" aria-labelledby="matrix-title" data-testid="roster-matrix">
-        <h2 id="matrix-title" class="sr-only">Attendance by Cav week</h2>
-        <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-3 sm:px-4">
-            <label class="relative w-full sm:w-52">
-                <span class="sr-only">Filter troopers by name, rank or billet</span>
-                <PhMagnifyingGlass class="absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <input
-                    v-model="query"
-                    type="search"
-                    autocomplete="off"
-                    placeholder="Filter by name"
-                    class="h-8 w-full rounded-md border border-input bg-card pr-2.5 pl-8 text-[13px] placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-                    data-testid="matrix-search"
-                    @keydown.esc="query = ''"
-                />
-            </label>
-            <!-- The page can put a control before the chips, such as the way back up to the unit above. -->
-            <slot name="before-filters" />
-            <FilterChips v-model="filter" :troopers="troopers" :current-week="currentWeek" />
-            <div class="ml-auto flex items-center gap-2">
+    <div class="space-y-4">
+        <FiguresRow class="sm:grid-cols-5" data-testid="matrix-figures">
+            <Figure label="Strength" :value="root.kpis.strength" />
+            <Figure label="RC 30d" :value="percentLabel(root.kpis.rc)" />
+            <Figure label="SP 30d" :value="percentLabel(root.kpis.sp)" />
+            <Figure label="On LOA" :value="loaNever ? null : root.kpis.onLoa" data-testid="figure-loa">
+                <dd v-if="inReview && !loaNever" class="text-xs text-warning" data-testid="figure-loa-review">+{{ inReview }} in review</dd>
+            </Figure>
+            <Figure label="At risk" :value="root.kpis.atRisk" :warn="root.kpis.atRisk > 0" />
+        </FiguresRow>
+
+        <section class="min-w-0 overflow-hidden rounded-[10px] border border-border bg-card" aria-labelledby="matrix-title" data-testid="roster-matrix">
+            <h2 id="matrix-title" class="sr-only">Attendance by Cav week</h2>
+            <GridToolbar v-model:search="query" placeholder="Filter by name, rank or billet">
+                <template #filters>
+                    <!-- The page can put a control before the chips, such as the way back up to the unit above. -->
+                    <slot name="before-filters" />
+                    <FilterChips v-model="filter" :troopers="troopers" :current-week="currentWeek" />
+                </template>
                 <ToggleGroup :model-value="win" type="single" variant="segment" aria-label="Weeks shown" @update:model-value="selectWindow">
-                    <ToggleGroupItem value="8" data-testid="window-8">8 wk</ToggleGroupItem>
-                    <ToggleGroupItem value="20" data-testid="window-20">20 wk</ToggleGroupItem>
+                    <ToggleGroupItem value="8" data-testid="window-8">8 weeks</ToggleGroupItem>
+                    <ToggleGroupItem value="20" data-testid="window-20">20 weeks</ToggleGroupItem>
                 </ToggleGroup>
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
-                        <Button variant="secondary" size="sm" data-testid="matrix-sort"><PhSortAscending />{{ SORTS[sortKey].label }}</Button>
+                        <Button variant="ghost" size="sm" data-testid="matrix-sort"><PhSortAscending />{{ SORT_OPTIONS[sortKey].label }}</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">Sort troopers</DropdownMenuLabel>
                         <DropdownMenuRadioGroup v-model="sortKey">
-                            <DropdownMenuRadioItem v-for="(sort, key) in SORTS" :key="key" :value="key" :data-testid="`sort-${key}`">{{ sort.label }}</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem v-for="(sort, key) in SORT_OPTIONS" :key="key" :value="key" :data-testid="`sort-${key}`">{{ sort.label }}</DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <Button v-if="grouped" variant="ghost" size="sm" :disabled="filtering" @click="toggleAll">
                     <component :is="allExpanded ? PhArrowsInLineVertical : PhArrowsOutLineVertical" />{{ allExpanded ? 'Collapse all' : 'Expand all' }}
                 </Button>
-            </div>
-        </div>
+            </GridToolbar>
 
-        <div ref="wrap" v-sticky-head="'box'" class="overflow-auto overscroll-x-contain lg:[--sticky-box-gap:12.5rem]" @keydown="onGridKey">
-            <table class="rm min-w-full border-separate border-spacing-0 text-[13px]" role="grid" aria-labelledby="matrix-title" aria-describedby="roster-legend" :aria-busy="loading || undefined">
-                <thead>
-                    <tr>
-                        <th class="sl" scope="col">Trooper</th>
-                        <th
-                            v-for="i in range"
-                            :key="weeks[i]"
-                            scope="col"
-                            class="wk"
-                            :class="weeks[i] === currentWeek && 'is-now'"
-                            :title="`Week ending ${weekEndTick(weeks[i])} (${weekLabel(weeks[i])})${weeks[i] === currentWeek ? ', this week' : ''}`"
-                        >
-                            {{ weekEndTick(weeks[i]) }}
-                        </th>
-                        <th class="sum sum-rc" scope="col" :aria-sort="sortKey === 'rc' ? 'ascending' : 'none'">
-                            <button type="button" class="ml-auto inline-flex items-center gap-1 hover:text-foreground" title="Sort by RC 30d" @click="sortKey = 'rc'">
-                                RC 30d<component :is="sortKey === 'rc' ? PhCaretDown : PhCaretUpDown" class="size-3" />
-                            </button>
-                        </th>
-                        <th class="sum sum-sp" scope="col" :aria-sort="sortKey === 'sp' ? 'ascending' : 'none'">
-                            <button type="button" class="ml-auto inline-flex items-center gap-1 hover:text-foreground" title="Sort by SP 30d" @click="sortKey = 'sp'">
-                                SP 30d<component :is="sortKey === 'sp' ? PhCaretDown : PhCaretUpDown" class="size-3" />
-                            </button>
-                        </th>
-                        <th class="sum sum-risk" scope="col" :aria-sort="sortKey === 'risk' ? 'descending' : 'none'">
-                            <button type="button" class="inline-flex items-center gap-1 hover:text-foreground" title="Sort at-risk first" data-testid="sort-risk-header" @click="sortKey = 'risk'">
-                                At-risk<component :is="sortKey === 'risk' ? PhCaretDown : PhCaretUpDown" class="size-3" />
-                            </button>
-                        </th>
-                    </tr>
-                </thead>
-
-                <tbody v-if="loading" aria-hidden="true">
-                    <tr v-for="n in 7" :key="n">
-                        <td class="sl"><Skeleton class="mb-1.5 h-3.5 w-28" /><Skeleton class="h-3 w-20" /></td>
-                        <td v-for="i in range" :key="i" class="wk"><Skeleton class="mx-auto h-7 w-[1.625rem]" /></td>
-                        <td class="sum sum-rc"><Skeleton class="ml-auto h-3.5 w-8" /></td>
-                        <td class="sum sum-sp"><Skeleton class="ml-auto h-3.5 w-8" /></td>
-                        <td class="sum sum-risk"><Skeleton class="h-4 w-14" /></td>
-                    </tr>
-                </tbody>
-
-                <tbody v-else-if="!anyRows">
-                    <tr>
-                        <td :colspan="range.length + 4" class="!py-12">
-                            <div class="sticky left-0 flex w-[min(100%,calc(100vw-3rem))] flex-col items-center">
-                                <EmptyState :icon="PhMagnifyingGlass" title="No troopers match these filters">
-                                    Clear the filters to see everyone in this unit.
-                                    <template #action><Button variant="secondary" size="sm" @click="clearAll">Clear filters</Button></template>
-                                </EmptyState>
-                            </div>
-                        </td>
-                    </tr>
-                </tbody>
-
-                <tbody v-else>
-                    <template v-for="row in rows" :key="`${row.kind}-${row.unit?.id ?? row.trooper.id}`">
-                        <tr v-if="row.kind === 'label'" class="tr-label">
-                            <td class="sl">
-                                <span class="font-medium text-foreground">{{ row.unit.callsign ?? row.unit.name }}</span>
-                                <span v-if="showNicknames && row.unit.label" class="text-muted-foreground" :data-testid="`label-${row.unit.id}`">{{ ' ' }}· {{ row.unit.label }}</span>
-                                <span v-if="row.unit.leader" class="hidden sm:inline">{{ ' ' }}{{ row.unit.leader.displayName }}</span>
-                            </td>
-                            <td :colspan="range.length + 3">Headcount {{ row.unit.kpis.strength }}</td>
+            <div ref="wrap" v-sticky-head="'box'" class="overflow-auto overscroll-x-contain lg:[--sticky-box-gap:12.5rem]" @keydown="onGridKey">
+                <table class="rm min-w-full border-separate border-spacing-0 text-[13px]" role="grid" aria-labelledby="matrix-title" aria-describedby="roster-legend" :aria-busy="loading || undefined">
+                    <thead>
+                        <tr>
+                            <th class="sl" scope="col">Trooper</th>
+                            <th class="st" scope="col">
+                                <button type="button" class="inline-flex items-center gap-1 hover:text-foreground" title="Sort worst first" data-testid="sort-status-header" @click="sortKey = 'status'">
+                                    Status<component :is="sortKey === 'status' ? PhCaretDown : PhCaretUpDown" class="size-3" />
+                                </button>
+                            </th>
+                            <template v-if="wide">
+                                <th class="sum" scope="col" :aria-sort="sortKey === 'rc' ? 'ascending' : 'none'">
+                                    <button type="button" class="ml-auto inline-flex items-center gap-1 hover:text-foreground" title="Sort by RC 30d" @click="sortKey = 'rc'">
+                                        RC 30d<component :is="sortKey === 'rc' ? PhCaretDown : PhCaretUpDown" class="size-3" />
+                                    </button>
+                                </th>
+                                <th class="sum" scope="col" :aria-sort="sortKey === 'sp' ? 'ascending' : 'none'">
+                                    <button type="button" class="ml-auto inline-flex items-center gap-1 hover:text-foreground" title="Sort by SP 30d" @click="sortKey = 'sp'">
+                                        SP 30d<component :is="sortKey === 'sp' ? PhCaretDown : PhCaretUpDown" class="size-3" />
+                                    </button>
+                                </th>
+                            </template>
+                            <th
+                                v-for="(i, k) in range"
+                                :key="weeks[i]"
+                                scope="col"
+                                class="wk"
+                                :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first']"
+                                :title="`Week ending ${weekEndTick(weeks[i])} (${weekLabel(weeks[i])})${weeks[i] === currentWeek ? ', this week' : ''}`"
+                            >
+                                <span aria-hidden="true">{{ monthTick(i, k) }}</span>
+                                <span class="sr-only">Week ending {{ weekEndTick(weeks[i]) }}</span>
+                            </th>
                         </tr>
+                    </thead>
 
-                        <tr v-else-if="row.kind === 'section' || row.kind === 'average'" :class="row.kind === 'average' ? 'tr-avg' : 'tr-agg'" :data-testid="`agg-${row.unit.id}`">
-                            <td class="sl" role="rowheader">
-                                <div class="flex items-center gap-1">
+                    <tbody v-if="loading" aria-hidden="true">
+                        <tr v-for="n in 7" :key="n">
+                            <td class="sl"><Skeleton class="mb-1.5 h-3.5 w-28" /><Skeleton class="h-3 w-20" /></td>
+                            <td class="st"><Skeleton class="h-5 w-20" /></td>
+                            <template v-if="wide">
+                                <td class="sum"><Skeleton class="ml-auto h-3.5 w-8" /></td>
+                                <td class="sum"><Skeleton class="ml-auto h-3.5 w-8" /></td>
+                            </template>
+                            <td v-for="(i, k) in range" :key="i" class="wk" :class="k === 0 && 'wk-first'"><Skeleton class="mx-auto h-7 w-[1.625rem]" /></td>
+                        </tr>
+                    </tbody>
+
+                    <tbody v-else-if="!anyRows">
+                        <tr>
+                            <td :colspan="columnCount" class="!py-12">
+                                <div class="sticky left-0 flex w-[min(100%,calc(100vw-3rem))] flex-col items-center">
+                                    <EmptyState :icon="PhMagnifyingGlass" title="No troopers match these filters">
+                                        Clear the filters to see everyone in this unit.
+                                        <template #action><Button variant="secondary" size="sm" @click="clearAll">Clear filters</Button></template>
+                                    </EmptyState>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+
+                    <tbody v-else>
+                        <template v-for="row in rows" :key="`${row.kind}-${row.unit?.id ?? row.trooper.id}`">
+                            <tr v-if="row.kind === 'label'" class="tr-label">
+                                <td class="sl">
+                                    <span class="font-medium text-foreground">{{ row.unit.callsign ?? row.unit.name }}</span>
+                                    <span v-if="showNicknames && row.unit.label" class="text-muted-foreground" :data-testid="`label-${row.unit.id}`">{{ ' ' }}· {{ row.unit.label }}</span>
+                                    <span v-if="row.unit.leader" class="hidden sm:inline">{{ ' ' }}{{ row.unit.leader.displayName }}</span>
+                                </td>
+                                <td :colspan="columnCount - 1">Headcount {{ row.unit.kpis.strength }}</td>
+                            </tr>
+
+                            <tr v-else-if="row.kind === 'section' || row.kind === 'average'" :class="row.kind === 'average' ? 'tr-avg' : 'tr-agg'" :data-testid="`agg-${row.unit.id}`">
+                                <td class="sl" role="rowheader">
+                                    <div class="flex items-center gap-1">
+                                        <button
+                                            v-if="row.kind === 'section'"
+                                            type="button"
+                                            class="nm-btn min-w-0 flex-1"
+                                            data-nav
+                                            :data-r="row.r"
+                                            data-c="0"
+                                            :tabindex="tabFor(row.r, 0)"
+                                            :aria-expanded="row.open"
+                                            :data-testid="`matrix-toggle-${row.unit.id}`"
+                                            @click="toggle(row.unit.id)"
+                                        >
+                                            <span class="flex items-center gap-1.5">
+                                                <component :is="row.open ? PhCaretDown : PhCaretRight" class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                                                <span class="font-medium">{{ row.unit.callsign ?? row.unit.name }}</span>
+                                                <span v-if="showNicknames && row.unit.label" class="truncate text-xs text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
+                                                <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" />
+                                            </span>
+                                            <span class="block truncate pl-5 text-xs text-muted-foreground">
+                                                <template v-if="row.unit.leader">{{ row.unit.leader.displayName }}, </template>{{ row.members.length }} troopers
+                                            </span>
+                                            <span v-if="row.unit.practiceSlot" class="block truncate pl-5 text-xs text-muted-foreground" :data-testid="`matrix-slot-${row.unit.id}`">
+                                                Practice {{ slotLabel(row.unit.practiceSlot) }}
+                                            </span>
+                                        </button>
+                                        <span v-else class="nm-btn" data-nav :data-r="row.r" data-c="0" :tabindex="tabFor(row.r, 0)">
+                                            <span class="block font-medium">Section average</span>
+                                            <span class="block text-xs text-muted-foreground">{{ row.members.length }} troopers</span>
+                                        </span>
+                                        <Button v-if="row.kind === 'section'" as-child variant="ghost" size="icon-sm" class="flex-none">
+                                            <Link :href="`/roster/${row.unit.id}?view=matrix`" :aria-label="`Show ${row.unit.callsign ?? row.unit.name} only`" :title="`Show ${row.unit.callsign ?? row.unit.name} only`">
+                                                <PhArrowSquareIn />
+                                            </Link>
+                                        </Button>
+                                    </div>
+                                </td>
+                                <td class="st text-xs text-muted-foreground" :data-testid="`agg-figures-${row.unit.id}`">
+                                    <span class="block">Strength <span class="font-medium text-foreground tabular-nums">{{ row.unit.kpis.strength }}</span></span>
+                                    <span class="block">
+                                        On LOA <span class="font-medium text-foreground tabular-nums">{{ loaNever ? '–' : row.unit.kpis.onLoa }}</span> · At risk
+                                        <span class="font-medium tabular-nums" :class="row.unit.kpis.atRisk ? 'text-destructive' : 'text-foreground'" data-testid="agg-at-risk">{{ row.unit.kpis.atRisk }}</span>
+                                    </span>
+                                </td>
+                                <template v-if="wide">
+                                    <td class="sum font-medium" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</td>
+                                    <td class="sum font-medium" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
+                                </template>
+                                <td v-for="(i, k) in range" :key="i" class="wk" :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first']" role="gridcell">
+                                    <span
+                                        class="cc-focus"
+                                        data-nav
+                                        :data-r="row.r"
+                                        :data-c="k + 1"
+                                        :tabindex="tabFor(row.r, k + 1)"
+                                        :data-tip="`s:${row.unit.id}:${i}`"
+                                        :aria-label="aggregateLabel(row, i)"
+                                    >
+                                        <WeekCell :rc="row.agg[i].rc" :sp="row.agg[i].sp" />
+                                    </span>
+                                </td>
+                            </tr>
+
+                            <tr
+                                v-else
+                                class="tr-trooper"
+                                :class="[(row.trooper.kpis?.onLoa || row.trooper.departed) && 'is-muted', statuses.get(row.trooper.id).key === 'risk' && 'is-risk']"
+                                :data-testid="`matrix-trooper-${row.trooper.id}`"
+                                @click="emit('open', row.trooper.id)"
+                            >
+                                <td class="sl" role="rowheader">
                                     <button
-                                        v-if="row.kind === 'section'"
                                         type="button"
-                                        class="nm-btn min-w-0 flex-1"
+                                        class="nm-btn"
+                                        :class="row.nested && 'pl-5'"
                                         data-nav
                                         :data-r="row.r"
                                         data-c="0"
+                                        :data-open="row.trooper.id"
                                         :tabindex="tabFor(row.r, 0)"
-                                        :aria-expanded="row.open"
-                                        :data-testid="`matrix-toggle-${row.unit.id}`"
-                                        @click="toggle(row.unit.id)"
+                                        @click.stop="emit('open', row.trooper.id)"
                                     >
-                                        <span class="flex items-center gap-1.5">
-                                            <component :is="row.open ? PhCaretDown : PhCaretRight" class="size-3.5 text-muted-foreground" aria-hidden="true" />
-                                            <span class="font-medium">{{ row.unit.callsign ?? row.unit.name }}</span>
-                                            <span v-if="showNicknames && row.unit.label" class="truncate text-xs text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
-                                            <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" />
+                                        <span class="flex items-center gap-1">
+                                            <RankInsignia :rank="row.trooper.rank" />
+                                            <span class="rank">{{ row.trooper.rank }}</span>
+                                            <span class="nm-name truncate font-medium">{{ displayName(row.trooper) }}</span>
+                                            <PhLockSimple v-if="row.trooper.kpis?.onLoa" class="text-muted-foreground" aria-label="On LOA" />
+                                            <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" />
                                         </span>
-                                        <span class="block truncate pl-5 text-xs text-muted-foreground">
-                                            <template v-if="row.unit.leader">{{ row.unit.leader.displayName }}, </template>{{ row.members.length }} troopers
-                                        </span>
-                                        <span v-if="row.unit.practiceSlot" class="block truncate pl-5 text-xs text-muted-foreground" :data-testid="`matrix-slot-${row.unit.id}`">
-                                            Practice {{ slotLabel(row.unit.practiceSlot) }}
-                                        </span>
+                                        <span class="block max-w-[12rem] truncate pl-[2.35rem] text-xs text-muted-foreground">{{ row.trooper.departed ? 'Departed' : row.trooper.billet ?? 'No billet on record' }}</span>
                                     </button>
-                                    <span v-else class="nm-btn" data-nav :data-r="row.r" data-c="0" :tabindex="tabFor(row.r, 0)">
-                                        <span class="block font-medium">Section average</span>
-                                        <span class="block text-xs text-muted-foreground">{{ row.members.length }} troopers</span>
+                                </td>
+                                <td class="st" :data-status="statuses.get(row.trooper.id).key" data-testid="matrix-status">
+                                    <span
+                                        v-if="statuses.get(row.trooper.id).key === 'clear' && staffReportsText(row.trooper.staffReports)"
+                                        class="block text-[11px] leading-tight font-medium"
+                                        :class="toneClass[staffReportsTone(row.trooper.staffReports)]"
+                                        :title="`Staff reports for the last ${row.trooper.staffReports.weeks} finished Cav weeks, in place of RC and SP 30d`"
+                                        data-testid="matrix-staff-reports"
+                                        >{{ staffReportsText(row.trooper.staffReports) }}</span
+                                    >
+                                    <span v-else-if="statuses.get(row.trooper.id).key === 'clear'" class="text-xs text-muted-foreground">All clear</span>
+                                    <StatusLabel
+                                        v-else
+                                        :tone="statuses.get(row.trooper.id).tone"
+                                        :dashed="statuses.get(row.trooper.id).dashed ?? false"
+                                        :hint="statusHint(row.trooper) ?? (statuses.get(row.trooper.id).key === 'risk' ? `Missed ${row.trooper.kpis.missed} of the last 4 section practices` : null)"
+                                        :data-testid="statuses.get(row.trooper.id).key === 'risk' ? 'matrix-at-risk' : `matrix-status-${statuses.get(row.trooper.id).key}`"
+                                        >{{ statuses.get(row.trooper.id).label }}</StatusLabel
+                                    >
+                                </td>
+                                <template v-if="wide">
+                                    <td class="sum" :class="toneClass[percentTone(row.trooper.kpis?.rc)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
+                                    <td class="sum" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
+                                </template>
+                                <td v-for="(i, k) in range" :key="i" class="wk" :class="[weeks[i] === currentWeek && 'is-now', k === 0 && 'wk-first']" role="gridcell">
+                                    <span
+                                        class="cc-focus"
+                                        data-nav
+                                        :data-r="row.r"
+                                        :data-c="k + 1"
+                                        :data-open="row.trooper.id"
+                                        :tabindex="tabFor(row.r, k + 1)"
+                                        :data-tip="`m:${row.trooper.id}:${i}`"
+                                        :aria-label="cellLabel(row.trooper, i)"
+                                    >
+                                        <WeekCell v-bind="cell(row.trooper, i)" :auto="row.trooper.weeks[i]?.source === 'auto'" />
                                     </span>
-                                    <Button v-if="row.kind === 'section'" as-child variant="ghost" size="icon-sm" class="flex-none">
-                                        <Link :href="`/roster/${row.unit.id}?view=matrix`" :aria-label="`Show ${row.unit.callsign ?? row.unit.name} only`" :title="`Show ${row.unit.callsign ?? row.unit.name} only`">
-                                            <PhArrowSquareIn />
-                                        </Link>
-                                    </Button>
-                                </div>
-                            </td>
-                            <td v-for="(i, k) in range" :key="i" class="wk" :class="weeks[i] === currentWeek && 'is-now'" role="gridcell">
-                                <span
-                                    class="cc-focus"
-                                    data-nav
-                                    :data-r="row.r"
-                                    :data-c="k + 1"
-                                    :tabindex="tabFor(row.r, k + 1)"
-                                    :data-tip="`s:${row.unit.id}:${i}`"
-                                    :aria-label="aggregateLabel(row, i)"
-                                >
-                                    <WeekCell :rc="row.agg[i].rc" :sp="row.agg[i].sp" />
-                                </span>
-                            </td>
-                            <td class="sum sum-rc font-medium" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</td>
-                            <td class="sum sum-sp font-medium" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</td>
-                            <td class="sum sum-risk">
-                                <Badge v-if="row.unit.kpis.atRisk" variant="warn" class="tabular-nums">{{ row.unit.kpis.atRisk }} at-risk</Badge>
-                                <span v-else class="text-muted-foreground">None</span>
-                            </td>
-                        </tr>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
 
-                        <tr v-else class="tr-trooper" :class="(row.trooper.kpis?.onLoa || row.trooper.departed) && 'is-muted'" :data-testid="`matrix-trooper-${row.trooper.id}`" @click="emit('open', row.trooper.id)">
-                            <td class="sl" role="rowheader">
-                                <button
-                                    type="button"
-                                    class="nm-btn"
-                                    :class="row.nested && 'pl-5'"
-                                    data-nav
-                                    :data-r="row.r"
-                                    data-c="0"
-                                    :data-open="row.trooper.id"
-                                    :tabindex="tabFor(row.r, 0)"
-                                    @click.stop="emit('open', row.trooper.id)"
-                                >
-                                    <span class="flex items-center gap-1">
-                                        <RankInsignia :rank="row.trooper.rank" />
-                                        <span class="rank">{{ row.trooper.rank }}</span>
-                                        <span class="nm-name truncate font-medium">{{ displayName(row.trooper) }}</span>
-                                        <PhLockSimple v-if="row.trooper.kpis?.onLoa" class="text-muted-foreground" aria-label="On LOA" />
-                                        <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" />
-                                    </span>
-                                    <span class="block max-w-[12rem] truncate pl-[2.35rem] text-xs text-muted-foreground">{{ row.trooper.departed ? 'Departed' : row.trooper.billet ?? 'No billet on record' }}</span>
-                                </button>
-                            </td>
-                            <td v-for="(i, k) in range" :key="i" class="wk" :class="weeks[i] === currentWeek && 'is-now'" role="gridcell">
-                                <span
-                                    class="cc-focus"
-                                    data-nav
-                                    :data-r="row.r"
-                                    :data-c="k + 1"
-                                    :data-open="row.trooper.id"
-                                    :tabindex="tabFor(row.r, k + 1)"
-                                    :data-tip="`m:${row.trooper.id}:${i}`"
-                                    :aria-label="cellLabel(row.trooper, i)"
-                                >
-                                    <WeekCell v-bind="cell(row.trooper, i)" :auto="row.trooper.weeks[i]?.source === 'auto'" />
-                                </span>
-                            </td>
-                            <td class="sum sum-rc" :class="toneClass[percentTone(row.trooper.kpis?.rc)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.rc) }}</template><NoValue v-else /></td>
-                            <td class="sum sum-sp" :class="toneClass[percentTone(row.trooper.kpis?.sp)]"><template v-if="row.trooper.kpis">{{ percentLabel(row.trooper.kpis.sp) }}</template><NoValue v-else /></td>
-                            <td class="sum sum-risk">
-                                <Badge v-if="row.trooper.kpis?.onLoa" variant="neutral"><PhLockSimple />LOA</Badge>
-                                <Badge v-else-if="row.trooper.kpis?.atRisk" variant="warn" :title="`Missed ${row.trooper.kpis.missed} of the last 4 section practices`" data-testid="matrix-at-risk"><PhWarning />At-risk</Badge>
-                                <span
-                                    v-else-if="staffReportsText(row.trooper.staffReports)"
-                                    class="block text-[11px] leading-tight font-medium"
-                                    :class="toneClass[staffReportsTone(row.trooper.staffReports)]"
-                                    :title="`Staff reports for the last ${row.trooper.staffReports.weeks} finished Cav weeks, in place of RC and SP 30d`"
-                                    data-testid="matrix-staff-reports"
-                                    >Reports<br />{{ row.trooper.staffReports.met }} of {{ row.trooper.staffReports.due }} met</span
-                                >
-                                <span v-else class="text-muted-foreground">None</span>
-                            </td>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
-        </div>
-
-        <CellLegend aggregate class="border-t border-border" />
-        <FloatingTip :container="wrap" :resolve="resolveTip" />
-    </section>
+            <div class="border-t border-border">
+                <CellLegend aggregate />
+                <p v-if="grouped" class="px-4 pb-3 text-xs text-muted-foreground" data-testid="matrix-hq-note">Platoon HQ files a staff report instead of a roll call.</p>
+            </div>
+            <FloatingTip :container="wrap" :resolve="resolveTip" />
+        </section>
+    </div>
 </template>
 
 <style scoped>
@@ -550,42 +622,27 @@ function clearAll() {
         inset -1.5px 0 0 var(--primary),
         inset 0 -1.5px 0 var(--primary);
 }
+.rm .st {
+    min-width: 9.5rem;
+    padding-left: 0.5rem;
+    padding-right: 0.75rem;
+}
 .rm .sum {
     box-sizing: border-box;
     width: 4.25rem;
     min-width: 4.25rem;
-    max-width: 4.25rem;
     padding-right: 0.625rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
-.rm .sum-risk {
-    width: 6.75rem;
-    min-width: 6.75rem;
-    max-width: 6.75rem;
-    padding-left: 0.625rem;
-    padding-right: 0.75rem;
+.rm .wk-first {
+    padding-left: 0.5rem;
+}
+.rm th.wk {
     text-align: left;
 }
-@media (min-width: 768px) {
-    .rm .sum {
-        position: sticky;
-        z-index: 2;
-    }
-    .rm th.sum {
-        z-index: 5;
-    }
-    .rm .sum-risk {
-        right: 0;
-    }
-    .rm .sum-sp {
-        right: 6.75rem;
-    }
-    .rm .sum-rc {
-        right: 11rem;
-        /* The divider is drawn inside this column: drawn outside, it covered the current week's right outline. */
-        box-shadow: inset 1px 0 0 var(--border);
-    }
+.rm .is-risk td {
+    background-color: color-mix(in oklab, var(--destructive) 5%, var(--card));
 }
 .rm .tr-trooper {
     cursor: pointer;
