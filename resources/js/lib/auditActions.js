@@ -148,12 +148,13 @@ export const AUDIT_ACTIONS = {
 
 /** The action as a title or list row ("Moved a unit"), or the key itself when it is not in the map. */
 export function actionLabel(key) {
-    return AUDIT_ACTIONS[key] ?? key;
+    // Own keys only: a query value such as `constructor` is not an action (Story 10.22 review findings).
+    return Object.hasOwn(AUDIT_ACTIONS, key) ? AUDIT_ACTIONS[key] : key;
 }
 
 /** The action mid-sentence, after the person ("moved a unit"); an unknown key stays as it is. */
 export function actionPhrase(key) {
-    const label = AUDIT_ACTIONS[key];
+    const label = Object.hasOwn(AUDIT_ACTIONS, key) ? AUDIT_ACTIONS[key] : null;
     if (!label) return key;
     return label.charAt(0).toLowerCase() + label.slice(1);
 }

@@ -90,8 +90,10 @@ const page = computed({
     },
 });
 
-// A portal address opens as a link; anything else stays text.
-const local = (url) => url.startsWith('/') && !url.startsWith('//');
+// A portal address opens as a link; anything else stays text. A backslash or control character, which a browser may
+// read as `/` or drop, keeps it text, as `AuditLogController::pageLink()` does (Story 10.22 review findings).
+// eslint-disable-next-line no-control-regex
+const local = (url) => url.startsWith('/') && !url.startsWith('//') && !/[\u0000-\u001F\u007F\\]/.test(url);
 
 const pickedUser = computed(() => props.userOptions.find((user) => String(user.id) === String(props.filters.user_id))?.username ?? null);
 const emptyTitle = computed(() => {

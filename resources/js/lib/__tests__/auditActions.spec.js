@@ -182,4 +182,9 @@ describe('auditActions', () => {
             ['Sun 06DEC26', 1],
         ]);
     });
+
+    it('reads only its own keys, so a query value like constructor stays as typed (Story 10.22 review findings)', () => {
+        expect(actionLabel('constructor')).toBe('constructor');
+        expect(actionPhrase('__proto__')).toBe('__proto__');
+    });
 });
