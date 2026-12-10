@@ -279,9 +279,14 @@ describe('Games and servers, the Games tab', () => {
         await wrapper.get('[data-testid="reinstate-wardogs"]').trigger('click');
         await wrapper.get('[data-testid="delete-squad"]').trigger('click');
 
-        expect(routerPost).toHaveBeenCalledWith('/settings/games/1/retire', expect.anything());
-        expect(routerDelete).toHaveBeenCalledWith('/settings/games/3/retire', expect.anything());
-        expect(routerDelete).toHaveBeenCalledWith('/settings/games/4', expect.anything());
+        expect(routerPost).toHaveBeenCalledWith('/settings/games/1/retire', {}, expect.objectContaining({ preserveScroll: true }));
+        expect(routerDelete).toHaveBeenCalledWith('/settings/games/3/retire', expect.objectContaining({ preserveScroll: true }));
+        expect(routerDelete).toHaveBeenCalledWith('/settings/games/4', expect.objectContaining({ preserveScroll: true }));
+
+        // A refused retire comes back to the row too: its options are the post's third argument, not its body.
+        routerPost.mock.calls[0][2].onError({ game: 'Hell Let Loose cannot be retired.' });
+        await nextTick();
+        expect(wrapper.get('[data-testid="row-error"]').text()).toBe('Hell Let Loose cannot be retired.');
 
         routerDelete.mock.lastCall[1].onError({ game: 'Squad is in use, so it cannot be deleted. Retire it instead.' });
         await nextTick();
@@ -297,7 +302,7 @@ describe('Games and servers, the Games tab', () => {
         expect(wrapper.find('[data-testid="apply-account-links-squad"]').exists()).toBe(false);
 
         await wrapper.get('[data-testid="apply-account-links-hll"]').trigger('click');
-        expect(routerPost).toHaveBeenCalledWith('/settings/games/1/account-links', expect.any(Object));
+        expect(routerPost).toHaveBeenCalledWith('/settings/games/1/account-links', {}, expect.objectContaining({ preserveScroll: true }));
         expect(factory({ games, isAdmin: false, telemetry: null }).find('[data-testid="apply-account-links-hll"]').exists()).toBe(false);
     });
 

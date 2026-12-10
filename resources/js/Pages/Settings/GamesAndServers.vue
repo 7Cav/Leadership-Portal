@@ -114,13 +114,16 @@ watch(
 const rowError = ref(null);
 function act(method, url, failure) {
     rowError.value = null;
-    router[method](url, {
+    const options = {
         preserveScroll: true,
         onError: (errors) => {
             rowError.value = errors.game ?? `${failure}. Reload the page and try again.`;
         },
         onHttpException: onHttpException(failure, (message) => toast.error(message)),
-    });
+    };
+    // A post takes its body first, so its options go third; a delete has no body (Story 10.19 review findings).
+    if (method === 'delete') router.delete(url, options);
+    else router.post(url, {}, options);
 }
 const retire = (game) => act('post', `/settings/games/${game.id}/retire`, `${game.name} was not retired`);
 const reinstate = (game) => act('delete', `/settings/games/${game.id}/retire`, `${game.name} was not brought back`);
@@ -217,8 +220,10 @@ function testConnection(game) {
         @apply-links="applyAccountLinks"
     />
 
+    <!-- Kept mounted across a tab switch, so a server row's unsaved edits survive it (Story 10.19 review findings). -->
     <ServerSort
-        v-else-if="telemetry"
+        v-if="telemetry && !firstRun"
+        v-show="view === 'servers'"
         :servers="telemetry.servers"
         :games="games"
         :interfaces="telemetry.interfaces"
