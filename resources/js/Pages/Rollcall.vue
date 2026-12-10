@@ -134,7 +134,7 @@ const props = defineProps({
     capture: { type: Object, default: null },
     // Why there is no capture, when the server could not be read or is not set up (7.9):
     // `{ state: 'failed' | 'not_configured', platformLabel, feeds, lastAttemptAt, canRetry }`, else null. `feeds` are the
-    // game's sources a capture tries (`crcon`, ...), so the banner names the feed that is down (#176).
+    // game's sources a capture tries (`crcon`, ...), so the telemetry notice names the feed that is down (#176). `detail` is `no_server`, `impossible` or `internal_error`.
     telemetry: { type: Object, default: null },
     // `[{ platform, platformLabel, playerName, platformId }]`: players the capture saw that no
     // trooper is linked to (7.7).
@@ -158,7 +158,7 @@ const props = defineProps({
     canWrite: { type: Boolean, default: false },
     // The section's weekly report for this week has been sent (AD-12): the rollcall is read-only.
     locked: { type: Boolean, default: false },
-    // The section's report for this week: `{ due, overdueUntil, sent, href }`, for the deadline banner. Null for the picker.
+    // The section's report for this week: `{ due, overdueUntil, sent, href }`, for the report-deadline notice. Null for the picker.
     report: { type: Object, default: null },
     // How the post shows fireteams and who may change it (`SectionFireteams::options()` on the server). Null for the picker.
     fireteams: { type: Object, default: null },
@@ -314,7 +314,8 @@ const weekLocked = computed(() => props.locked || Boolean(autosave?.locked.value
 const lockedReason = computed(() => (weekLocked.value ? (autosave?.lockedMessage.value ?? LOCKED_MESSAGE) : null));
 const editable = computed(() => !previewReason.value && !weekLocked.value);
 
-// The report-deadline notice: not for next week, whose report is a week off. Without the link in a read-only preview.
+// The report-deadline notice: not for next week, whose report is a week off. Its Open report link is left out when the
+// page is not editable (a preview or a locked week).
 const deadline = useReportDeadline(() => (props.report && !props.week.upcoming ? props.report.due : null), {
     sent: () => !!props.report?.sent,
     overdueUntil: () => props.report?.overdueUntil ?? null,
@@ -916,7 +917,8 @@ async function confirmPractice(held = true) {
 // not set up for the game. `detail` is `no_server` when no training server is selected for the game (#389), `impossible`
 // when the game's attendance can never be read automatically, `internal_error` when the last capture broke on the
 // portal's own error rather than a feed. Either way nothing was pre-filled and the leader marks by hand. Not dismissible:
-// it stays until a capture succeeds. The feed that is down is named by game and source (#176): "Hell Let Loose server
+// a failed capture shows until a capture succeeds; a game without capture shows until a server is set up (never, for
+// `impossible`). The feed that is down is named by game and source (#176): "Hell Let Loose server
 // (CRCON)", never a bare "server" that could read as nobody having been online.
 const telemetryFailed = computed(() => props.telemetry?.state === 'failed');
 const telemetryFeed = computed(() => (props.telemetry ? feedLabel(props.telemetry) : null));

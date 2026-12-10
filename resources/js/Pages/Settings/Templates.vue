@@ -649,13 +649,13 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <PhCircleNotch class="size-3.5 animate-spin" aria-hidden="true" />Loading the section
                             </span>
                         </div>
-                        <Notice v-if="REAL_FAILURES[realState]" tone="warning" class="mb-3" data-testid="template-preview-section-error">
+                        <Notice v-if="REAL_FAILURES[realState]" tone="warning" live="status" class="mb-3" data-testid="template-preview-section-error">
                             {{ REAL_FAILURES[realState] }} The preview uses the sample section until then.
                         </Notice>
                         <div v-if="preview.ok" class="max-h-[28rem] overflow-auto rounded-md border border-border bg-background px-5 py-4" data-testid="template-preview-post">
                             <BbcodePreview :source="preview.text" :nickname-href="nicknameHref" />
                         </div>
-                        <Notice v-else tone="warning" data-testid="template-preview-error">
+                        <Notice v-else tone="warning" live="status" data-testid="template-preview-error">
                             The preview shows again once the template codes are valid. {{ preview.error }}
                         </Notice>
                     </section>

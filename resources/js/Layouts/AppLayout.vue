@@ -68,7 +68,7 @@ const docsOn = computed(() => page.props.features?.docs === true);
 const helpHref = computed(() => `/docs/help?from=${encodeURIComponent(page.url)}`);
 const onDocs = computed(() => isActive(page.url, '/docs'));
 
-// The shell's own notices, folded into one above the page (Story 10.3). The reports the signed-in user still owes on the
+// The shell's own notices, in one NoticeStack above the page (Story 10.3). The reports the signed-in user still owes on the
 // Saturday they fall due (`reportsDue`, null outside that window and while viewing or acting as someone), one line each
 // linking to it. And, for a changelog editor only, a redeploy nobody has written an entry for or dismissed: adding an
 // entry (an import counts) or dismissing it clears it for every editor.
@@ -149,8 +149,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     <SidebarProvider>
         <AppSidebar />
 
-        <!-- `--shell-top` is the sticky bar's height (header h-12, plus the h-9 view-as banner when it
-             shows). A page's own sticky parts offset from it so they stop below the bar, not under it. -->
+        <!-- `--shell-top` is the sticky bar's height (header h-12, plus h-9 for each of the tutorial, acting-as and view-as bars
+             that shows). A page's own sticky parts offset from it so they stop below the bar, not under it. -->
         <SidebarInset class="min-w-0" :style="{ '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0) + (inTutorial ? 2.25 : 0)}rem` }">
             <!-- The banner shares the sticky bar with the header, so a view-as preview stays in sight. -->
             <div class="sticky top-0 z-30">

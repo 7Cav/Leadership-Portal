@@ -44,7 +44,7 @@ export const Tones = {
     }),
 };
 
-// The plain states (departed, on LOA) drop the tint; a heads-up warning keeps the yellow glyph; a one-line message has no title.
+// The plain states (departed, on LOA) drop the tint; a mild warning takes the yellow glyph; a one-line message has no title.
 export const Variations = {
     render: () => ({
         components: { Notice },
@@ -58,7 +58,7 @@ export const Variations = {
     }),
 };
 
-// A page shows one notice: four fold into the most urgent and "3 more".
+// Four notices in a NoticeStack fold into the most urgent and "3 more".
 export const FourFoldedIntoOne = {
     render: () => ({
         components: { Notice, NoticeStack },

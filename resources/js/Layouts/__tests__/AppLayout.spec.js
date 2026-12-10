@@ -680,7 +680,7 @@ describe('AppLayout', () => {
     });
 });
 
-// The shell's own notices (Story 10.3): the reports due today and the outdated changelog fold into one Notice above the page.
+// The shell's own notices (Story 10.3): the reports due today and the outdated changelog fold into one NoticeStack above the page.
 describe('AppLayout notices', () => {
     let wrapper;
 

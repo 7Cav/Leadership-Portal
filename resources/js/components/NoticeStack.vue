@@ -34,6 +34,8 @@ function ordered() {
 
 function render() {
     const [first, ...rest] = ordered();
+    // Nothing left folded: close, so a notice that turns up later folds again rather than showing (and being announced) unasked.
+    if (rest.length === 0 && open.value) open.value = false;
     if (!first) return null;
     if (!rest.length) return h('div', { 'data-slot': 'notice-stack' }, [first]);
 

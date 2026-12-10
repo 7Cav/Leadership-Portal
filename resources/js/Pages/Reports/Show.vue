@@ -445,7 +445,7 @@ onBeforeUnmount(() => clearInterval(clock));
 
 const countdown = computed(() => {
     let seconds = Math.floor((new Date(props.week.due).getTime() - now.value) / 1000);
-    // Past the deadline the overdue banner below says it ("Report overdue by 20 h"): the header says nothing more while
+    // Past the deadline the report-deadline notice below says it ("Report overdue by 20 h"): the header says nothing more while
     // it shows, and "Deadline passed" once the week has left the overdue window.
     if (seconds <= 0) return reportDeadline(props.week.due, now.value, false, props.week.overdueUntil)?.overdue ? null : 'Deadline passed';
     const d = Math.floor(seconds / 86400);

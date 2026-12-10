@@ -879,7 +879,7 @@ describe('Reports/Show deadline banner', () => {
 
         const wrapper = mountShow();
         expect(wrapper.find('[data-testid="report-deadline"]').text()).toContain('Report overdue by 24 h');
-        // The banner says it; the header does not say "Deadline passed" as well.
+        // The deadline notice says it; the header does not say "Deadline passed" as well.
         expect(wrapper.find('[data-testid="countdown"]').exists()).toBe(false);
     });
 

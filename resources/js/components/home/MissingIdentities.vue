@@ -10,7 +10,7 @@ import Notice from '@/components/Notice.vue';
 const props = defineProps({
     // `[{ game, count, automatic, troopers: [{ id, name }] }]`, one entry per game; empty when nobody is missing one.
     // `automatic` is false for a game whose server is not read (attendance marked by hand, such as Battlefield 6): that game
-    // gets no banner at all (06DEC26), since the capture misses nothing there; the warning icon on each row still says it.
+    // gets no notice at all (06DEC26), since the capture misses nothing there; the warning icon on each row still says it.
     groups: { type: Array, default: () => [] },
     // "of your troopers" on Home; the roll call and roster speak of the page's own list.
     own: { type: Boolean, default: true },
@@ -27,7 +27,7 @@ function explanation(group) {
     return `The game server can't see ${group.count === 1 ? 'this trooper' : 'these troopers'}, so their practice attendance and make-ups won't be recorded automatically.`;
 }
 
-// Only the games whose server is read: a missing link there costs attendance, so it is worth a banner.
+// Only the games whose server is read: a missing link there costs attendance, so it is worth a notice.
 const pressing = computed(() => props.groups.filter((group) => group.automatic !== false));
 const total = computed(() => pressing.value.reduce((sum, group) => sum + group.count, 0));
 

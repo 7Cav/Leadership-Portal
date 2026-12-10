@@ -2,21 +2,23 @@
 import { computed } from 'vue';
 import { PhCheckCircle, PhInfo, PhWarning, PhWarningOctagon } from '@phosphor-icons/vue';
 
-// The one page message (Story 10.3, the picked rework/foundation/FNotice.vue). A page shows at most one; put more than
-// one in a NoticeStack and the rest fold into a count. `critical` blocks the week or is already late, `warning` breaks
-// something until fixed, `info` and `success` only tell. `critical` and `warning` are announced (role=alert); `info` and
-// `success` are polite (role=status).
+// The page message (Story 10.3, the picked rework/foundation/FNotice.vue). Where several page-level messages can show at
+// once, put them in a NoticeStack so only the most urgent shows and the rest fold into a count. `critical` blocks the week
+// or is already late, `warning` breaks something until fixed, `info` and `success` only tell. `critical` and `warning` are
+// announced (role=alert); `info` and `success` are polite (role=status). `live="status"` keeps a warning polite where it
+// comes and goes while the user works (a template preview error as they type), so it does not break in each time.
 //
 // The title is the message's first line; a one-line message leaves it out and says everything in the body. `icon` swaps
 // the tone's glyph for one that says what the notice is about (a lock for read-only). `quiet` draws an info notice
-// without the tint, for a plain state such as departed or on LOA. `mild` keeps a warning's yellow heads-up glyph
-// (`--alert-medium`), for something that is no longer pressing but still worth a look.
+// without the tint, for a plain state such as departed or on LOA. `mild` turns a warning's glyph yellow (`--alert-medium`)
+// instead of amber, for something that is no longer pressing but still worth a look (a clock change already confirmed).
 const props = defineProps({
     tone: { type: String, default: 'info', validator: (value) => ['critical', 'warning', 'info', 'success'].includes(value) },
     title: { type: String, default: null },
     icon: { type: [Object, Function], default: null },
     quiet: { type: Boolean, default: false },
     mild: { type: Boolean, default: false },
+    live: { type: String, default: null, validator: (value) => ['alert', 'status'].includes(value) },
 });
 
 const TONES = {
@@ -33,7 +35,7 @@ const look = computed(() => {
 
     return tone;
 });
-const role = computed(() => (props.tone === 'critical' || props.tone === 'warning' ? 'alert' : 'status'));
+const role = computed(() => props.live ?? (props.tone === 'critical' || props.tone === 'warning' ? 'alert' : 'status'));
 </script>
 
 <template>

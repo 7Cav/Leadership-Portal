@@ -54,4 +54,15 @@ describe('ClockChangeCard', () => {
     it('says what was answered', () => {
         expect(factory({ confirmed: { moved: false, by: 'Pike.S', slot: [4, 120] } }).get('[data-testid="clock-change-answer"]').text()).toBe('Pike.S kept it at Thu 02 00Z.');
     });
+
+    // Story 10.3: an unconfirmed change holds up the report, so it is critical; once answered it is a mild warning.
+    it('is critical until answered, then a mild warning', () => {
+        const open = factory().get('[data-testid="clock-change"]');
+        expect(open.attributes('data-tone')).toBe('critical');
+        expect(open.text()).toContain('Clocks change on');
+
+        const answered = factory({ confirmed: { moved: false, by: 'Pike.S', slot: [4, 120] } }).get('[data-testid="clock-change"]');
+        expect(answered.attributes('data-tone')).toBe('warning');
+        expect(answered.get('svg').classes()).toContain('text-alert-medium');
+    });
 });

@@ -37,7 +37,7 @@ import { toast } from 'vue-sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 
 // The trooper's Developmental Counseling Statements and Letters of Reprimand (#381). The server sends only the records
-// this viewer may see, where they stand under the regulations (each record's flags, the no favorable action banner, and
+// this viewer may see, where they stand under the regulations (each record's flags, the no favorable action notice, and
 // for the form what a new record would earn by its date), and what the viewer may do (file either type, change each
 // record; nothing at all on a trooper who has left the Cav). A DCS or LOR is frozen 72 hours after it is filed
 // (`freezesAt`): until then the chain may correct it and the trooper may answer it once (`canAppeal`: an appeal on an

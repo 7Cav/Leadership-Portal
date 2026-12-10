@@ -7,8 +7,8 @@ import { reportDeadline } from '@/lib/reportDeadline';
 // report is due within 24 hours, or overdue for a recent week (until `overdueUntil`), and not sent. Null otherwise.
 // `{ tone, icon, state, text, dueLabel }`: due is a `warning` with a countdown clock, overdue is `critical`.
 //
-// Its own thirty-second clock (plenty for an hours display; it also moves the line from "due" to "overdue"), stopped with
-// the component that uses it.
+// Its own thirty-second clock (plenty for an hours display; it also moves the line from "due" to "overdue"), started only
+// inside a component or effect scope and stopped with it; outside one the value is worked out once and never ticks.
 export function useReportDeadline(due, { sent = false, overdueUntil = null } = {}) {
     const now = ref(Date.now());
     if (getCurrentScope()) {

@@ -137,7 +137,7 @@ const toneClass = { bad: 'text-destructive', warn: 'text-warning', ok: '', muted
                     <Notice v-if="trooper.kpis?.onLoa" quiet :icon="PhLockSimple" title="On LOA this week">
                         LOA weeks are left out of RC and SP, and never count as a miss.
                     </Notice>
-                    <Notice v-if="trooper.kpis?.atRisk" tone="warning" title="At-risk" data-testid="sheet-at-risk">
+                    <Notice v-if="trooper.kpis?.atRisk" tone="warning" live="status" title="At-risk" data-testid="sheet-at-risk">
                         Missed {{ trooper.kpis.missed }} section practices in the last 4 Cav weeks. A trooper is flagged at 2 missed
                         practices; LOA weeks never count.
                     </Notice>

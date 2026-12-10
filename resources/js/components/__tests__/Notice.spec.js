@@ -62,6 +62,10 @@ describe('Notice', () => {
         expect(wrapper.get('svg').classes()).toContain('text-alert-medium');
     });
 
+    it('stays polite when asked, for a warning that comes and goes while the user types', () => {
+        expect(notice({ tone: 'warning', live: 'status' }).attributes('role')).toBe('status');
+    });
+
     it('passes attributes through to its box', () => {
         const wrapper = mount(Notice, { attrs: { 'data-testid': 'n', class: 'mt-3' } });
 

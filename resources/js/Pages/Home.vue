@@ -54,7 +54,7 @@ const page = usePage();
 
 // Why enrichment produced nothing this login (Story 1.7). `not_on_roster` is a normal, expected
 // population (a trooper without a milpac), not a Cav outage, and warning them on every login
-// would bury the case this banner exists for.
+// would bury the case this notice exists for.
 const profileUnavailable = computed(() => {
     const reason = page.props.auth?.profileUnavailable ?? null;
 
