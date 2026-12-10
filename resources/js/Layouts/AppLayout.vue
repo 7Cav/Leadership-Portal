@@ -1,22 +1,16 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { PhMagnifyingGlass, PhMoon, PhQuestion, PhSun, PhUserSwitch } from '@phosphor-icons/vue';
-import {
-    Breadcrumb,
-    BreadcrumbItem,
-    BreadcrumbList,
-    BreadcrumbPage,
-    BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
+import { PhList, PhMagnifyingGlass, PhQuestion } from '@phosphor-icons/vue';
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { toast } from 'vue-sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { handleSlash, slashClaimed } from '@/composables/useSlashShortcut';
+import { isSearchChord } from '@/lib/shortcuts';
 import { useTheme } from '@/composables/useTheme';
 import { useTrooperSearch } from '@/composables/useTrooperSearch';
 import { useViewAs } from '@/composables/useViewAs';
@@ -34,33 +28,42 @@ import ActingAsBanner from './partials/ActingAsBanner.vue';
 import ViewAsBanner from './partials/ViewAsBanner.vue';
 import ViewAsPicker from './partials/ViewAsPicker.vue';
 import TutorialBanner from './partials/TutorialBanner.vue';
+import AccountMenu from './partials/AccountMenu.vue';
 import TutorialCoach from './partials/TutorialCoach.vue';
 import NotificationBell from './partials/NotificationBell.vue';
 import BookmarkToggle from './partials/BookmarkToggle.vue';
 
-// The persistent app shell (Story 1.15, binding design: mockups/v2/shell-f.html). Set as the
-// default layout for every page outside Auth/ in app.js, so it survives Inertia visits: the
-// sidebar's collapsed state and open menus are not rebuilt on every navigation.
+// The persistent app shell (Story 1.15; the picked Enterprise console since Story 10.5, rework/foundation/AppShell.vue).
+// A global header across the top (the portal's mark, the trooper search, help, notifications and the account menu), the
+// grouped left nav under it, and the page body with its breadcrumb and the page's one notice. The view-as and act-as bars
+// sit above everything. Set as the default layout for every page outside Auth/ in app.js, so it survives Inertia
+// visits: the sidebar's collapsed state and open menus are not rebuilt on every navigation.
 const page = usePage();
-const { theme, toggleTheme, syncFromDocument } = useTheme();
-const { active: viewingAs, openPicker } = useViewAs();
+const { theme, syncFromDocument } = useTheme();
+const { active: viewingAs } = useViewAs();
 const { openSearch } = useTrooperSearch();
 const actingAs = computed(() => page.props.actingAs != null);
-// The hands-on tutorial (App\Tutorial): a blue frame round the whole portal, the blue bar and the coach card.
+// The hands-on tutorial (App\Tutorial): a blue frame round the whole portal, its notice and the coach card.
 const inTutorial = computed(() => page.props.tutorialMode != null);
 
 // The trail starts at the top of the viewer's scope as this request sees it (#426): 1/1/A/1-7 for a section leader,
-// 7CAV for an Admin. Then the page's own crumbs, from the nav it lives under.
+// 7CAV for an Admin. Then Home or Administration (the nav group's `crumb`), then the page, linked while it is not the
+// last step. Story 10.5 moved it from the header into the page body, above the page.
 const scopeCrumb = computed(() => scopeLabel(page.props.scopeTop));
 
 const trail = computed(() => {
     const found = locate(page.url);
     if (!found) return [];
 
-    const trail = found.group.crumb === false ? [found.item.label] : [found.group.label, found.item.label];
+    const steps = [];
+    if (found.group.crumb === 'Home') steps.push({ label: 'Home', href: '/home' });
+    else if (found.group.crumb) steps.push({ label: found.group.crumb, href: null });
+    steps.push({ label: found.item.label, href: found.item.href });
 
     // A page nested under a nav item names its own last crumb (the trooper's name) in a `crumb` prop.
-    return found.nested && page.props.crumb ? [...trail, page.props.crumb] : trail;
+    if (found.nested && page.props.crumb) steps.push({ label: page.props.crumb, href: null });
+
+    return steps;
 });
 
 // The "?" help (#411): the server opens the viewer's guide for this page, or docs home when none matches.
@@ -118,8 +121,20 @@ onMounted(() => {
     postJson('/me/timezone', { timezone: zone }).catch(() => {});
 });
 
-// `/` opens the trooper search from any page, unless the page claims it for a search of its own (the roster's filter).
-const onKeydown = (event) => handleSlash(event, openSearch);
+// `/` opens the trooper search from any page, unless the page claims it for a search of its own (the roster's filter);
+// ⌘K (Ctrl K) opens it from anywhere, as in any console, unless a page already took the press for a search of its own
+// (the docs pages' guide search, which listens in the capture phase and prevents the default).
+function onKeydown(event) {
+    if (isSearchChord(event)) {
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        openSearch();
+
+        return;
+    }
+    handleSlash(event, openSearch);
+}
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '');
 
 // The skip link moves focus into <main>. <main> takes focus only for that moment: with a standing tabindex every click
 // on the page focused it, a dialog closing then handed focus back to it, and focusing it scrolled the page so <main>
@@ -146,138 +161,118 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
         Skip to content
     </a>
 
-    <SidebarProvider>
-        <AppSidebar />
+    <!-- `--shell-top` is the height of the sticky top: the header (h-12), plus h-9 for each of the view-as and act-as bars
+         that shows. The sidebar starts under it, and a page's own sticky parts offset from it so they stop below it. -->
+    <SidebarProvider
+        class="flex-col"
+        :style="{ '--sidebar-width': '15rem', '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0)}rem` }"
+    >
+        <div class="sticky top-0 z-30 w-full">
+            <ActingAsBanner />
+            <ViewAsBanner />
+            <header class="flex h-12 items-center gap-3 border-b border-border bg-card px-3 sm:gap-4 sm:px-4" data-testid="global-header">
+                <!-- On a phone and tablet the nav is a sheet this opens; on a wide screen it is always there. -->
+                <SidebarTrigger class="lg:hidden" aria-label="Open navigation"><PhList /></SidebarTrigger>
+                <Link href="/home" class="flex shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-[208px]" data-testid="portal-mark">
+                    <img src="/assets/cav-shield.png" alt="" class="size-6 object-contain" />
+                    <span class="hidden text-[14px] font-semibold sm:inline">Leadership Portal</span>
+                </Link>
 
-        <!-- `--shell-top` is the sticky bar's height (header h-12, plus h-9 for each of the tutorial, acting-as and view-as bars
-             that shows). A page's own sticky parts offset from it so they stop below the bar, not under it. -->
-        <SidebarInset class="min-w-0" :style="{ '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0) + (inTutorial ? 2.25 : 0)}rem` }">
-            <!-- The banner shares the sticky bar with the header, so a view-as preview stays in sight. -->
-            <div class="sticky top-0 z-30">
-                <TutorialBanner />
-                <ActingAsBanner />
-                <ViewAsBanner />
-                <header class="flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:px-4">
-                    <SidebarTrigger aria-label="Toggle sidebar" />
-                    <Separator orientation="vertical" class="mx-1 data-[orientation=vertical]:h-4" />
+                <!-- The trooper search (Find trooper before Story 10.5), drawn as the console's search field. It opens the
+                     search dialog, which finds troopers as before. -->
+                <button
+                    type="button"
+                    class="mx-auto flex h-8 w-full max-w-[520px] min-w-0 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-left text-[14px] text-muted-foreground outline-none hover:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring"
+                    data-testid="trooper-search-trigger"
+                    aria-haspopup="dialog"
+                    :aria-keyshortcuts="slashClaimed ? (isMac ? 'Meta+K' : 'Control+K') : `/ ${isMac ? 'Meta+K' : 'Control+K'}`"
+                    @click="openSearch"
+                >
+                    <PhMagnifyingGlass class="size-4 shrink-0" aria-hidden="true" />
+                    <span class="min-w-0 flex-1 truncate">Find a trooper</span>
+                    <kbd class="hidden rounded-sm border border-border bg-muted px-1 font-mono text-[11px] leading-4 sm:inline" aria-hidden="true">{{
+                        isMac ? '⌘K' : 'Ctrl K'
+                    }}</kbd>
+                </button>
 
-                    <Breadcrumb class="min-w-0">
-                        <BreadcrumbList class="flex-nowrap gap-1.5 text-[13px] whitespace-nowrap sm:gap-1.5">
-                            <BreadcrumbItem class="hidden sm:inline-flex" data-testid="breadcrumb-scope">{{ scopeCrumb }}</BreadcrumbItem>
-                            <template v-for="(crumb, index) in trail" :key="crumb">
-                                <BreadcrumbSeparator class="hidden sm:block" />
-                                <!-- On a phone only the current page shows; its trail and separators collapse. -->
-                                <BreadcrumbItem :class="index < trail.length - 1 ? 'hidden sm:inline-flex' : 'min-w-0'">
-                                    <BreadcrumbPage v-if="index === trail.length - 1" class="truncate font-medium" data-testid="breadcrumb-current">
-                                        {{ crumb }}
-                                    </BreadcrumbPage>
-                                    <template v-else>{{ crumb }}</template>
-                                </BreadcrumbItem>
-                            </template>
-                        </BreadcrumbList>
-                    </Breadcrumb>
-                    <!-- Bookmark the page on screen, beside its name; only where it can be bookmarked. -->
-                    <BookmarkToggle />
+                <div class="flex shrink-0 items-center gap-1">
+                    <!-- Help (#411): this page's guide, only while the docs are on. -->
+                    <Button v-if="docsOn" as-child variant="ghost" size="icon-sm" :class="onDocs ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'">
+                        <Link :href="helpHref" data-testid="help-trigger" title="Help for this page" aria-label="Help for this page">
+                            <PhQuestion class="size-[18px]" />
+                        </Link>
+                    </Button>
+                    <NotificationBell />
+                    <AccountMenu class="ml-1 sm:ml-2" />
+                </div>
+            </header>
+        </div>
 
-                    <div class="ml-auto flex items-center gap-1.5">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            class="text-muted-foreground"
-                            data-testid="trooper-search-trigger"
-                            aria-haspopup="dialog"
-                            :aria-keyshortcuts="slashClaimed ? undefined : '/'"
-                            @click="openSearch"
-                        >
-                            <PhMagnifyingGlass />
-                            <span class="hidden sm:inline">Find trooper</span>
-                            <span class="sr-only sm:hidden">Find trooper</span>
-                            <kbd
-                                v-if="!slashClaimed"
-                                class="hidden rounded-sm border border-border bg-muted px-1 font-mono text-[11px] leading-4 text-muted-foreground sm:inline"
-                                aria-hidden="true"
-                                >/</kbd
-                            >
-                        </Button>
-                        <!-- Help (#411): between Find trooper and View as, only while the docs are on. -->
-                        <Button
-                            v-if="docsOn"
-                            as-child
-                            variant="ghost"
-                            size="sm"
-                            :class="onDocs ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'"
-                        >
-                            <Link :href="helpHref" data-testid="help-trigger" title="Help for this page" aria-label="Help for this page">
-                                <PhQuestion weight="bold" />
-                                <span class="hidden sm:inline" aria-hidden="true">Help</span>
-                            </Link>
-                        </Button>
-                        <!-- View as (Story 1.13): in the top bar on every page, as the issue asks (UX-DR2). -->
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            data-testid="view-as-trigger"
-                            aria-haspopup="dialog"
-                            :data-active="viewingAs"
-                            :class="viewingAs ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'"
-                            @click="openPicker"
-                        >
-                            <PhUserSwitch />
-                            <span class="hidden sm:inline">View as</span>
-                            <span class="sr-only sm:hidden">View as</span>
-                        </Button>
-                        <NotificationBell />
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            data-testid="theme-toggle"
-                            :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-                            @click="toggleTheme"
-                        >
-                            <PhSun v-if="theme === 'dark'" />
-                            <PhMoon v-else />
-                        </Button>
+        <div class="flex w-full flex-1">
+            <AppSidebar />
+
+            <SidebarInset class="min-w-0">
+                <div class="w-full max-w-[1440px] px-4 pt-5 sm:px-6" :class="onDocs ? '' : 'mx-auto'">
+                    <!-- The page's place: the scope, Home or Administration, then the page; and its bookmark button. -->
+                    <div v-if="trail.length" class="flex min-h-6 items-center gap-2">
+                        <Breadcrumb class="min-w-0">
+                            <BreadcrumbList class="flex-nowrap gap-1.5 text-[12px] whitespace-nowrap sm:gap-1.5">
+                                <BreadcrumbItem class="hidden sm:inline-flex" data-testid="breadcrumb-scope">{{ scopeCrumb }}</BreadcrumbItem>
+                                <template v-for="(crumb, index) in trail" :key="crumb.label">
+                                    <BreadcrumbSeparator class="hidden sm:block" />
+                                    <!-- On a phone only the current page shows; its trail and separators collapse. -->
+                                    <BreadcrumbItem :class="index < trail.length - 1 ? 'hidden sm:inline-flex' : 'min-w-0'">
+                                        <BreadcrumbPage v-if="index === trail.length - 1" class="truncate" data-testid="breadcrumb-current">{{ crumb.label }}</BreadcrumbPage>
+                                        <BreadcrumbLink v-else-if="crumb.href" as-child><Link :href="crumb.href">{{ crumb.label }}</Link></BreadcrumbLink>
+                                        <template v-else>{{ crumb.label }}</template>
+                                    </BreadcrumbItem>
+                                </template>
+                            </BreadcrumbList>
+                        </Breadcrumb>
+                        <!-- Bookmark the page on screen, beside its place; only where it can be bookmarked. -->
+                        <BookmarkToggle />
                     </div>
-                </header>
-            </div>
 
-            <div class="w-full max-w-[1440px] px-4 pt-5 empty:hidden sm:px-6" :class="onDocs ? '' : 'mx-auto'">
-                <NoticeStack>
-                    <Notice v-if="reportsDue" tone="warning" data-testid="report-due-banner">
-                        <ul class="space-y-0.5">
-                            <li v-for="report in reportsDue.reports" :key="report.href" data-testid="report-due-item">
-                                <Link :href="report.href" class="underline underline-offset-2 hover:decoration-2">
-                                    <template v-if="report.kind === 'staff'">Your staff report</template>
-                                    <template v-else>Your {{ report.label }} weekly report</template>
-                                </Link>
-                                is due at {{ reportsDueAt }} today.
-                            </li>
-                        </ul>
-                    </Notice>
-                    <Notice v-if="changelogOutdated" title="Changelog outdated" data-testid="changelog-outdated-banner">
-                        A new version is live with no entry for it.
-                        <template #action>
-                            <Button variant="secondary" size="sm" as-child>
-                                <Link href="/changelog?add=1" data-testid="changelog-outdated-add">Add entry</Link>
-                            </Button>
-                            <Button variant="ghost" size="sm" :disabled="dismissingChangelog" data-testid="changelog-outdated-dismiss" @click="dismissChangelog">Dismiss</Button>
-                        </template>
-                    </Notice>
-                </NoticeStack>
-            </div>
+                    <!-- The shell's messages go through the page's one notice (Story 10.3): the tutorial, the reports due
+                         today and an outdated changelog, the most urgent first. -->
+                    <NoticeStack class="mt-3 empty:hidden">
+                        <TutorialBanner v-if="inTutorial" data-pinned />
+                        <Notice v-if="reportsDue" tone="warning" data-testid="report-due-banner">
+                            <ul class="space-y-0.5">
+                                <li v-for="report in reportsDue.reports" :key="report.href" data-testid="report-due-item">
+                                    <Link :href="report.href" class="underline underline-offset-2 hover:decoration-2">
+                                        <template v-if="report.kind === 'staff'">Your staff report</template>
+                                        <template v-else>Your {{ report.label }} weekly report</template>
+                                    </Link>
+                                    is due at {{ reportsDueAt }} today.
+                                </li>
+                            </ul>
+                        </Notice>
+                        <Notice v-if="changelogOutdated" title="Changelog outdated" data-testid="changelog-outdated-banner">
+                            A new version is live with no entry for it.
+                            <template #action>
+                                <Button variant="secondary" size="sm" as-child>
+                                    <Link href="/changelog?add=1" data-testid="changelog-outdated-add">Add entry</Link>
+                                </Button>
+                                <Button variant="ghost" size="sm" :disabled="dismissingChangelog" data-testid="changelog-outdated-dismiss" @click="dismissChangelog">Dismiss</Button>
+                            </template>
+                        </Notice>
+                    </NoticeStack>
+                </div>
 
-            <!-- The docs sit against the sidebar rather than centred: their own contents column is a second sidebar,
-                 and centring the page left a wide gap between the two on large screens. -->
-            <main
-                id="main"
-                ref="mainEl"
-                class="w-full max-w-[1440px] flex-1 px-4 py-5 outline-none sm:px-6"
-                :class="onDocs ? '' : 'mx-auto'"
-                :data-docs-width="onDocs ? 'left' : null"
-            >
-                <slot />
-            </main>
-        </SidebarInset>
+                <!-- The docs sit against the sidebar rather than centred: their own contents column is a second sidebar,
+                     and centring the page left a wide gap between the two on large screens. -->
+                <main
+                    id="main"
+                    ref="mainEl"
+                    class="w-full max-w-[1440px] flex-1 px-4 pt-4 pb-5 outline-none sm:px-6"
+                    :class="onDocs ? '' : 'mx-auto'"
+                    :data-docs-width="onDocs ? 'left' : null"
+                >
+                    <slot />
+                </main>
+            </SidebarInset>
+        </div>
     </SidebarProvider>
 
     <!-- The tutorial's frame: on top of everything and click-through, so the page works as it always does. -->

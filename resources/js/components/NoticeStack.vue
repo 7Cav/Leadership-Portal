@@ -2,7 +2,8 @@
 import { Comment, Fragment, h, ref, useId, useSlots } from 'vue';
 
 // Several page messages in one place (Story 10.3): only the most urgent Notice shows, the rest fold into "N more" that
-// opens them in a list right below it. Most urgent first (critical, warning, info, success), then in the order given.
+// opens them in a list right below it. Most urgent first (critical, warning, info, success), then in the order given;
+// a notice marked `data-pinned` comes before them all (the tutorial's, whose Exit must never fold away).
 // The folded notices are not rendered until opened, so a screen reader announces only the one that shows.
 //
 // The default slot holds <Notice> elements, each with its own v-if; a notice that is not shown simply drops out. A
@@ -24,7 +25,7 @@ function flatten(nodes) {
 }
 
 function ordered() {
-    const rank = (node) => RANK[node.props?.tone ?? 'info'] ?? RANK.info;
+    const rank = (node) => (node.props?.['data-pinned'] !== undefined ? -1 : (RANK[node.props?.tone ?? 'info'] ?? RANK.info));
 
     return flatten(slots.default?.() ?? [])
         .map((node, index) => ({ node, index }))

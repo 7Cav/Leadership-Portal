@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NAV_GROUPS, isActive, locate, visibleGroups } from '../navigation';
+import { NAV_GROUPS, isActive, locate, navTooltip, visibleGroups } from '../navigation';
 import { resolveLayout } from '../resolveLayout';
 import AppLayout from '../AppLayout.vue';
 
@@ -22,7 +22,7 @@ describe('navigation', () => {
     it('locates a Settings page whatever the viewer can see (the breadcrumb relies on it)', () => {
         const found = locate('/settings/org-structure');
 
-        expect(found.group.id).toBe('settings');
+        expect(found.group.id).toBe('administration');
         expect(found.item.label).toBe('Org structure');
     });
 
@@ -49,14 +49,14 @@ describe('navigation', () => {
     });
 
     it('hides only the admin-only groups from a non-Admin', () => {
-        expect(visibleGroups(false).map((group) => group.id)).toEqual(['leadership', 'help']);
+        expect(visibleGroups(false).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
         expect(visibleGroups(true, { docs: true }).map((group) => group.id)).toEqual(NAV_GROUPS.map((group) => group.id));
     });
 
     it('shows Help > Docs to every viewer only while the docs are on, and Help > Changelog always', () => {
         const ids = (isAdmin, features) => visibleGroups(isAdmin, features).map((group) => group.id);
 
-        expect(ids(false, { docs: true })).toEqual(['leadership', 'help']);
+        expect(ids(false, { docs: true })).toEqual(['home', 'operations', 'help']);
         expect(ids(true, { docs: true })).toContain('help');
         const helpItems = (features) => visibleGroups(false, features).find((group) => group.id === 'help').items.map((item) => item.label);
         expect(helpItems({ docs: true })).toEqual(['Docs', 'Changelog']);
@@ -72,34 +72,34 @@ describe('navigation', () => {
 
         const found = locate('/docs/weekly-rollcall/run-rollcall');
         expect(found.item.label).toBe('Docs');
-        expect(found.group.crumb).toBe(false);
+        expect(found.group.crumb).toBe('Home');
         expect(found.nested).toBe(true);
     });
 
     it('shows Demo data only while the demoTools feature is on (#115)', () => {
         const settingsItems = (features) =>
             visibleGroups(true, features)
-                .find((group) => group.id === 'settings')
+                .find((group) => group.id === 'administration')
                 .items.map((item) => item.label);
 
         expect(settingsItems(undefined)).not.toContain('Demo data');
         expect(settingsItems({ demoTools: false })).not.toContain('Demo data');
         expect(settingsItems({ demoTools: true })).toContain('Demo data');
-        expect(visibleGroups(false, { demoTools: true }).map((group) => group.id)).toEqual(['leadership', 'help']);
+        expect(visibleGroups(false, { demoTools: true }).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
     });
 
-    it('shows Settings > Templates alone to a non-Admin who may manage templates (canManageTemplates)', () => {
-        const settings = (isAdmin, props) => visibleGroups(isAdmin, {}, props).find((group) => group.id === 'settings');
+    it('shows Administration > Templates alone to a non-Admin who may manage templates (canManageTemplates)', () => {
+        const settings = (isAdmin, props) => visibleGroups(isAdmin, {}, props).find((group) => group.id === 'administration');
 
         expect(settings(false, {})).toBeUndefined();
         expect(settings(false, { canManageTemplates: false })).toBeUndefined();
         expect(settings(false, { canManageTemplates: true }).items.map((item) => item.label)).toEqual(['Templates']);
-        expect(settings(false, { canManageTemplates: true }).label).toBe('Settings');
+        expect(settings(false, { canManageTemplates: true }).label).toBe('Administration');
         expect(settings(true, {}).items.map((item) => item.label)).toContain('Org structure');
     });
 
     it('shows Settings > Org structure to Regimental HQ staff (canSetBattalionAccountability)', () => {
-        const settings = (props) => visibleGroups(false, {}, props).find((group) => group.id === 'settings');
+        const settings = (props) => visibleGroups(false, {}, props).find((group) => group.id === 'administration');
 
         expect(settings({ canSetBattalionAccountability: true }).items.map((item) => item.label)).toEqual(['Org structure']);
         expect(settings({ canSetBattalionAccountability: true, canManageTemplates: true }).items.map((item) => item.label)).toEqual(['Org structure', 'Templates']);
@@ -108,7 +108,7 @@ describe('navigation', () => {
     it('shows Staff report to HQ staff who read only their own, Staff reports to readers, and keeps it active on a week', () => {
         const leadership = (features) =>
             visibleGroups(false, features)
-                .find((group) => group.id === 'leadership')
+                .find((group) => group.id === 'operations')
                 .items.map((item) => item.label);
 
         expect(leadership({})).not.toContain('Staff report');
@@ -137,5 +137,26 @@ describe('resolveLayout', () => {
 
     it('does not treat a page that merely starts with "Auth" as an auth page', () => {
         expect(resolveLayout('Authorization/Overview')).toBe(AppLayout);
+    });
+
+    it('hides Administration whole while viewing as someone, even for an Admin', () => {
+        expect(visibleGroups(true, {}, {}, true).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
+        expect(visibleGroups(true).map((group) => group.id)).toEqual(['home', 'operations', 'administration', 'help']);
+    });
+
+    it('gives each page the breadcrumb step after the scope: Home, or Administration for the settings', () => {
+        expect(locate('/roster').group.crumb).toBe('Home');
+        expect(locate('/settings/audit-log').group.crumb).toBe('Administration');
+        expect(locate('/home').group.crumb).toBeNull();
+    });
+});
+
+describe('navTooltip', () => {
+    const grants = NAV_GROUPS.flatMap((group) => group.items).find((item) => item.label === 'Staff grants');
+
+    it('names the item, and its count while something waits, since the badge hides when the nav is collapsed', () => {
+        expect(navTooltip(grants, { adminBilletsPending: 2 })).toBe('Staff grants, 2 waiting for an Admin');
+        expect(navTooltip(grants, { adminBilletsPending: 0 })).toBe('Staff grants');
+        expect(navTooltip({ label: 'Roster' }, {})).toBe('Roster');
     });
 });

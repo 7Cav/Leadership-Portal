@@ -19,6 +19,8 @@ export function useDocsSearchShortcut() {
             searchOpen.value = true;
         }
     };
-    onMounted(() => document.addEventListener('keydown', onKeydown));
-    onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
+    // In the capture phase, so it runs before the shell's own ⌘K (the trooper search), which was added first as the
+    // layout persists across visits; the shell sees the press already taken and leaves it alone.
+    onMounted(() => document.addEventListener('keydown', onKeydown, true));
+    onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown, true));
 }

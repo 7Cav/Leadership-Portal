@@ -31,9 +31,9 @@ const ENRICHED = {
     fetched_at: '2026-08-03T09:14:00+00:00',
 };
 
-function mountLayout({ url = '/home', user = { id: 1, username: 'Hale.S', is_admin: false }, profile = null, viewAs = null, crumb = undefined, canActAs = false, features = {}, adminBilletsPending = 0, orgBilletsPending = 0, flash = { notice: null }, changelogUnseen = false, changelogOutdated = false } = {}) {
+function mountLayout({ url = '/home', user = { id: 1, username: 'Hale.S', is_admin: false }, profile = null, viewAs = null, crumb = undefined, canActAs = false, features = {}, adminBilletsPending = 0, orgBilletsPending = 0, flash = { notice: null }, changelogUnseen = false, changelogOutdated = false, extra = {} } = {}) {
     mockPage.url = url;
-    mockPage.props = { auth: { user, profile }, viewAs, crumb, canActAs, features, adminBilletsPending, orgBilletsPending, flash, changelogUnseen, changelogOutdated };
+    mockPage.props = { auth: { user, profile }, viewAs, crumb, canActAs, features, adminBilletsPending, orgBilletsPending, flash, changelogUnseen, changelogOutdated, ...extra };
 
     return mount(AppLayout, {
         slots: { default: '<p data-testid="page-body">Page body</p>' },
@@ -48,6 +48,7 @@ async function openMenu(wrapper, testid) {
 }
 
 const inBody = (selector) => document.body.querySelector(selector);
+const AS_PERSON = { kind: 'user', id: 7, label: 'SGT Vasquez.R', designation: '2/1/A/1-7', unitName: '2nd Section', admin: false };
 
 describe('AppLayout', () => {
     let wrapper;
@@ -93,18 +94,19 @@ describe('AppLayout', () => {
             }
         });
 
-        it('hides the Settings group from a non-Admin', () => {
+        it('hides the Administration group from a non-Admin, heading included', () => {
             wrapper = mountLayout({ user: { id: 1, username: 'Hale.S', is_admin: false } });
 
-            expect(wrapper.find('[data-testid="nav-group-settings"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="nav-group-administration"]').exists()).toBe(false);
             expect(wrapper.find('[data-testid="nav-Org structure"]').exists()).toBe(false);
         });
 
-        it('shows the Settings group, with its three screens, to an Admin', () => {
+        it('shows the Administration group, with its screens, to an Admin', () => {
             wrapper = mountLayout({ user: { id: 1, username: 'Hale.S', is_admin: true } });
 
-            const settings = wrapper.find('[data-testid="nav-group-settings"]');
+            const settings = wrapper.find('[data-testid="nav-group-administration"]');
             expect(settings.exists()).toBe(true);
+            expect(settings.text()).toContain('Administration');
             expect(settings.find('a[href="/settings/org-structure"]').exists()).toBe(true);
             expect(settings.find('a[href="/settings/staff-grants"]').exists()).toBe(true);
             expect(settings.find('a[href="/settings/audit-log"]').exists()).toBe(true);
@@ -146,7 +148,7 @@ describe('AppLayout', () => {
         it('treats a truthy but non-boolean is_admin as not an Admin', () => {
             wrapper = mountLayout({ user: { id: 1, username: 'Hale.S', is_admin: 1 } });
 
-            expect(wrapper.find('[data-testid="nav-group-settings"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="nav-group-administration"]').exists()).toBe(false);
         });
 
         it('marks only the current section as active', () => {
@@ -184,7 +186,7 @@ describe('AppLayout', () => {
             const linkHrefs = wrapper.findAllComponents({ name: 'Link' }).map((link) => link.props('href'));
             const navHrefs = wrapper.findAll('nav[aria-label="Primary"] a').map((a) => a.attributes('href'));
 
-            expect(navHrefs).toEqual(['/home', '/roster', '/rollcall', '/reports', '/game-identities', '/ics', '/changelog', '/settings/org-structure', '/settings/staff-grants', '/settings/templates', '/roadmap', '/settings/games', '/settings/servers', '/settings/audit-log', '/settings/activity-log']);
+            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/staff-grants', '/settings/games', '/settings/servers', '/settings/templates', '/roadmap', '/settings/audit-log', '/settings/activity-log', '/changelog']);
             for (const href of navHrefs) expect(linkHrefs).toContain(href);
         });
 
@@ -198,7 +200,18 @@ describe('AppLayout', () => {
             wrapper = mountLayout({ url: '/settings/staff-grants', user: { id: 1, username: 'Hale.S', is_admin: true } });
 
             expect(wrapper.find('[data-testid="breadcrumb-current"]').text()).toBe('Staff grants');
-            expect(wrapper.find('nav[aria-label="Breadcrumb"]').text()).toContain('Settings');
+            expect(wrapper.find('nav[aria-label="Breadcrumb"]').text()).toContain('Administration');
+            // In the page body now (Story 10.5), not the header.
+            expect(wrapper.find('header nav[aria-label="Breadcrumb"]').exists()).toBe(false);
+        });
+
+        it('starts the trail with the scope, then Home linked, then the page, for a day-to-day screen', () => {
+            wrapper = mountLayout({ url: '/roster' });
+
+            const crumbs = wrapper.get('nav[aria-label="Breadcrumb"]');
+            expect(crumbs.text()).toMatch(/Home.*Roster/);
+            expect(crumbs.find('a[href="/home"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="breadcrumb-current"]').text()).toBe('Roster');
         });
 
         it('reads a trooper page as a child of Roster: Roster / name, with Roster active in the sidebar', () => {
@@ -211,12 +224,12 @@ describe('AppLayout', () => {
     });
 
     describe('help (#411)', () => {
-        it('puts Help between Find trooper and View as, opening the guide for this page', () => {
+        it('puts Help after the search and before the account menu, opening the guide for this page', () => {
             wrapper = mountLayout({ url: '/rollcall/12?week=2026-10-24', features: { docs: true } });
 
             const buttons = wrapper.findAll('header [data-testid]').map((el) => el.attributes('data-testid'));
             expect(buttons.indexOf('help-trigger')).toBeGreaterThan(buttons.indexOf('trooper-search-trigger'));
-            expect(buttons.indexOf('help-trigger')).toBeLessThan(buttons.indexOf('view-as-trigger'));
+            expect(buttons.indexOf('help-trigger')).toBeLessThan(buttons.indexOf('user-menu'));
 
             const help = wrapper.find('[data-testid="help-trigger"]');
             expect(help.attributes('href')).toBe('/docs/help?from=%2Frollcall%2F12%3Fweek%3D2026-10-24');
@@ -250,24 +263,27 @@ describe('AppLayout', () => {
     });
 
     describe('theme', () => {
-        it('toggles to dark, marks <html>, and remembers the choice', async () => {
+        // Appearance lives in the account menu since Story 10.5; the header has no toggle of its own.
+        const pick = async (wrapper, theme) => {
+            await openMenu(wrapper, 'user-menu');
+            inBody(`[data-testid="theme-${theme}"]`).dispatchEvent(new Event('click', { bubbles: true }));
+            await flushPromises();
+        };
+
+        it('switches to dark from Appearance, marks <html>, and remembers the choice', async () => {
             wrapper = mountLayout();
+            await pick(wrapper, 'dark');
 
-            await wrapper.find('[data-testid="theme-toggle"]').trigger('click');
-
+            expect(wrapper.find('[data-testid="theme-toggle"]').exists()).toBe(false);
             expect(document.documentElement.classList.contains('dark')).toBe(true);
             expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
-            expect(wrapper.find('[data-testid="theme-toggle"]').attributes('aria-label')).toBe('Switch to light theme');
         });
 
-        it('toggles back to light and stores that too', async () => {
+        it('switches back to light and stores that too', async () => {
             document.documentElement.classList.add('dark');
             wrapper = mountLayout();
             await flushPromises();
-
-            expect(wrapper.find('[data-testid="theme-toggle"]').attributes('aria-label')).toBe('Switch to light theme');
-
-            await wrapper.find('[data-testid="theme-toggle"]').trigger('click');
+            await pick(wrapper, 'light');
 
             expect(document.documentElement.classList.contains('dark')).toBe(false);
             expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
@@ -287,28 +303,15 @@ describe('AppLayout', () => {
             });
             try {
                 wrapper = mountLayout();
-
-                await wrapper.find('[data-testid="theme-toggle"]').trigger('click');
+                await pick(wrapper, 'dark');
 
                 expect(document.documentElement.classList.contains('dark')).toBe(true);
             } finally {
                 setItem.mockRestore();
             }
         });
-
-        it('switches theme from the user menu as well', async () => {
-            wrapper = mountLayout();
-            await openMenu(wrapper, 'user-menu');
-
-            inBody('[data-testid="theme-dark"]').dispatchEvent(new Event('click', { bubbles: true }));
-            await flushPromises();
-
-            expect(document.documentElement.classList.contains('dark')).toBe(true);
-            expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
-        });
     });
 
-    // Below lg (1024px, covering the AC's <= 880px) the sidebar becomes an off-canvas sheet.
     describe('mobile menu', () => {
         let originalMatchMedia;
 
@@ -357,7 +360,7 @@ describe('AppLayout', () => {
     });
 
     describe('identity cluster', () => {
-        it('shows a non-Admin their rank, username and billet without the source line', () => {
+        it('shows a non-Admin their rank and username on the chip, without the source line', () => {
             wrapper = mountLayout({ profile: ENRICHED });
 
             const trigger = wrapper.find('[data-testid="user-menu"]');
@@ -368,14 +371,15 @@ describe('AppLayout', () => {
         it('shows an Admin rank, username and billet with their source and age (AD-20)', async () => {
             wrapper = mountLayout({ user: { id: 1, username: 'Hale.S', is_admin: true }, profile: ENRICHED });
 
+            // The header chip: rank and name, and the scope line under it.
             const trigger = wrapper.find('[data-testid="user-menu"]');
-            expect(trigger.text()).toContain('WO1 Hale.S');
-            expect(trigger.text()).toContain('S1 Personnel NCO');
-            expect(trigger.text()).toContain('Cav roster (api.7cav.us)');
+            expect(trigger.get('[data-testid="user-menu-name"]').text()).toBe('WO1 Hale.S');
+            expect(trigger.find('[data-testid="user-menu-scope"]').exists()).toBe(true);
 
             await openMenu(wrapper, 'user-menu');
 
-            expect(inBody('.identity').textContent).toBe('WO1 Hale.S · S1 Personnel NCO');
+            expect(inBody('.identity').textContent).toBe('WO1 Hale.S');
+            expect(inBody('[role="menu"]').textContent).toContain('S1 Personnel NCO');
             const provenance = inBody('.provenance');
             expect(provenance.textContent).toContain('MOS 42A');
             expect(provenance.textContent).toContain('Cav roster (api.7cav.us)');
@@ -466,7 +470,6 @@ describe('AppLayout', () => {
     // Story 1.13: the view-as banner, top-bar control and user-menu entry. The picker itself has
     // its own spec (partials/__tests__/ViewAsPicker.spec.js).
     describe('view as', () => {
-        const AS_PERSON = { kind: 'user', id: 7, label: 'SGT Vasquez.R', designation: '2/1/A/1-7', unitName: '2nd Section', admin: false };
         const AS_UNIT = { kind: 'unit', id: 12, label: '1/A/1-7', designation: '1/A/1-7', unitName: '1st Platoon', admin: false };
 
         beforeEach(() => {
@@ -474,15 +477,14 @@ describe('AppLayout', () => {
             mockRouter.delete.mockClear();
         });
 
-        it('offers the View as control in the top bar on every page (AC #1)', () => {
+        it('offers View as another leader in the account menu on every page (AC #1)', async () => {
             for (const url of ['/home', '/settings/org-structure']) {
                 wrapper = mountLayout({ url });
-
-                const trigger = wrapper.find('header [data-testid="view-as-trigger"]');
-                expect(trigger.exists()).toBe(true);
-                expect(trigger.text()).toContain('View as');
-                expect(trigger.attributes('aria-haspopup')).toBe('dialog');
+                expect(wrapper.find('header [data-testid="view-as-trigger"]').exists()).toBe(false);
+                await openMenu(wrapper, 'user-menu');
+                expect(inBody('[data-testid="view-as"]').textContent).toContain('View as another leader');
                 wrapper.unmount();
+                document.body.innerHTML = '';
             }
         });
 
@@ -497,22 +499,21 @@ describe('AppLayout', () => {
 
             const banner = wrapper.find('[data-testid="view-as-banner"]');
             expect(banner.attributes('role')).toBe('status');
-            expect(banner.text()).toContain('Viewing as SGT Vasquez.R (2/1/A/1-7)');
-            expect(banner.text()).toContain('This view is read only and nothing can be changed while viewing as.');
+            expect(banner.text()).toContain('You are viewing as SGT Vasquez.R (2/1/A/1-7). Changes are disabled.');
+            expect(banner.attributes('data-tone')).toBe('gold');
         });
 
         it('names the person with their billet when they have one', () => {
             wrapper = mountLayout({ viewAs: { ...AS_PERSON, label: 'Lieutenant General Tharen.R', billet: 'Chief of Staff', designation: 'COS' } });
 
             const banner = wrapper.find('[data-testid="view-as-banner"]');
-            expect(banner.text()).toContain('Viewing as Lieutenant General Tharen.R (Chief of Staff)');
-            expect(banner.get('[data-testid="view-as-read-only"]').text()).toBe('. This view is read only and nothing can be changed while viewing as.');
+            expect(banner.text()).toContain('You are viewing as Lieutenant General Tharen.R (Chief of Staff)');
         });
 
         it('names a unit preview as its leader\'s view', () => {
             wrapper = mountLayout({ viewAs: AS_UNIT });
 
-            expect(wrapper.find('[data-testid="view-as-banner"]').text()).toContain('Viewing as the leader of 1/A/1-7 (1st Platoon)');
+            expect(wrapper.find('[data-testid="view-as-banner"]').text()).toContain('You are viewing as the leader of 1/A/1-7 (1st Platoon)');
         });
 
         it('keeps the banner inside the sticky top bar, above the header', () => {
@@ -526,7 +527,7 @@ describe('AppLayout', () => {
         // Sticky page parts (the rollcall stepper, the report asides) offset from --shell-top, so
         // the bar's height has to grow with the banner or they slide under it.
         it('sets the sticky bar height for the page, taller while the banner shows', () => {
-            const shellTop = () => wrapper.find('main#main').element.parentElement.style.getPropertyValue('--shell-top');
+            const shellTop = () => wrapper.find('[data-slot="sidebar-wrapper"]').element.style.getPropertyValue('--shell-top');
 
             wrapper = mountLayout();
             expect(shellTop()).toBe('3rem');
@@ -555,7 +556,6 @@ describe('AppLayout', () => {
             await openMenu(wrapper, 'user-menu');
 
             expect(inBody('[data-testid="view-as"]').getAttribute('aria-disabled')).toBeNull();
-            expect(inBody('[data-testid="view-as"]').textContent).not.toContain('Coming soon');
 
             inBody('[data-testid="view-as-menu-exit"]').dispatchEvent(new Event('click', { bubbles: true }));
             await flushPromises();
@@ -577,30 +577,103 @@ describe('AppLayout', () => {
             expect(inBody('[data-testid="act-as"]')).toBeNull();
         });
 
-        it('opens the picker from the top-bar control', async () => {
+        it('opens the picker from the account menu', async () => {
             vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
             try {
                 wrapper = mountLayout();
-
-                await wrapper.find('[data-testid="view-as-trigger"]').trigger('click');
+                await openMenu(wrapper, 'user-menu');
+                inBody('[data-testid="view-as"]').dispatchEvent(new Event('click', { bubbles: true }));
                 await flushPromises();
-
                 expect(inBody('[data-testid="view-as-picker"]')).not.toBeNull();
             } finally {
                 vi.unstubAllGlobals();
             }
         });
 
+        it('shows the viewed person on the account chip while viewing as', () => {
+            wrapper = mountLayout({ profile: ENRICHED, viewAs: AS_PERSON });
+
+            expect(wrapper.get('[data-testid="user-menu-name"]').text()).toBe('SGT Vasquez.R');
+            expect(wrapper.get('[data-testid="user-menu"]').attributes('data-viewing')).toBe('true');
+        });
+
         it('hides Admin-only navigation while an Admin previews a leader', () => {
             wrapper = mountLayout({ user: { id: 1, username: 'Gryspeert.J', is_admin: true }, viewAs: AS_PERSON });
 
-            expect(wrapper.find('[data-testid="nav-group-settings"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="nav-group-administration"]').exists()).toBe(false);
         });
 
-        it('keeps Admin navigation when the previewed person is an Admin too', () => {
+        it('hides Administration even when the previewed person is an Admin too, as the preview is read only', () => {
             wrapper = mountLayout({ user: { id: 1, username: 'Gryspeert.J', is_admin: true }, viewAs: { ...AS_PERSON, admin: true } });
 
-            expect(wrapper.find('[data-testid="nav-group-settings"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="nav-group-administration"]').exists()).toBe(false);
+        });
+    });
+
+    describe('the shell, Story 10.5', () => {
+        it('says in the account menu which scope the portal is drawn for, and why', async () => {
+            const scopeOf = async (options) => {
+                wrapper = mountLayout(options);
+                await openMenu(wrapper, 'user-menu');
+                const text = inBody('[data-testid="account-scope"]').textContent;
+                wrapper.unmount();
+                document.body.innerHTML = '';
+
+                return text;
+            };
+
+            expect(await scopeOf({ user: { id: 1, username: 'Hale.S', is_admin: true } })).toContain('As an Admin');
+            expect(await scopeOf({ extra: { scopeTop: [{ id: 4, designation: '1/A/1-7', name: '1st Platoon' }] } })).toMatch(/1\/A\/1-7 and all units under it.*From the billets you hold on the Cav roster/);
+            expect(await scopeOf({ viewAs: AS_PERSON })).toContain('As SGT Vasquez.R sees it');
+        });
+
+        it('links Help and release notes to the docs, or to the changelog while the docs are off', async () => {
+            for (const [docs, href] of [[true, '/docs'], [false, '/changelog']]) {
+                wrapper = mountLayout({ features: { docs } });
+                await openMenu(wrapper, 'user-menu');
+                expect(inBody('[data-testid="account-help"]').getAttribute('href')).toBe(href);
+                wrapper.unmount();
+                document.body.innerHTML = '';
+            }
+        });
+
+        it('collapses the nav to icons from its foot, and says Expand once it is', async () => {
+            wrapper = mountLayout();
+            const button = () => wrapper.get('[data-testid="sidebar-collapse"]');
+
+            expect(button().text()).toBe('Collapse');
+            expect(button().attributes('aria-expanded')).toBe('true');
+            await button().trigger('click');
+
+            expect(button().text()).toBe('Expand');
+            expect(button().attributes('aria-expanded')).toBe('false');
+            expect(document.cookie).toContain('sidebar_state=false');
+        });
+
+        it('gives the act-as bar its height in the sticky top too, and both bars together', () => {
+            const shellTop = () => wrapper.find('[data-slot="sidebar-wrapper"]').element.style.getPropertyValue('--shell-top');
+            const acting = { kind: 'user', label: 'SGT Vasquez.R', admin: 'Gryspeert.J' };
+
+            wrapper = mountLayout({ extra: { actingAs: acting } });
+            expect(shellTop()).toBe('5.25rem');
+            wrapper.unmount();
+            wrapper = mountLayout({ viewAs: AS_PERSON, extra: { actingAs: acting } });
+            expect(shellTop()).toBe('7.5rem');
+        });
+
+        it('shows the tutorial as the page notice, first even when a report falls due, with the frame round the portal', () => {
+            wrapper = mountLayout({
+                extra: {
+                    tutorialMode: { title: 'Run a roll call', steps: [{ id: 'a', title: 'Open it', done: false }] },
+                    reportsDue: { due: '2026-10-10T23:59:00+00:00', reports: [{ kind: 'unit', label: '1/A/1-7', href: '/reports/4/2026-10-10' }] },
+                },
+            });
+
+            const stack = wrapper.get('[data-slot="notice-stack"]');
+            expect(stack.find('[data-testid="tutorial-banner"]').exists()).toBe(true);
+            expect(stack.find('[data-testid="report-due-banner"]').exists()).toBe(false);
+            expect(stack.get('[data-testid="notice-stack-more"]').text()).toBe('1 more');
+            expect(wrapper.find('[data-testid="tutorial-frame"]').exists()).toBe(true);
         });
     });
 
@@ -612,14 +685,56 @@ describe('AppLayout', () => {
         const pressSlash = (target = document.body) =>
             target.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }));
 
-        it('opens from the top-bar control, which advertises the / key', async () => {
+        it('opens from the header search, which advertises / and the ⌘K or Ctrl K chord', async () => {
             wrapper = mountLayout();
-            const trigger = wrapper.find('[data-testid="trooper-search-trigger"]');
+            const trigger = wrapper.find('header [data-testid="trooper-search-trigger"]');
 
-            expect(trigger.attributes('aria-keyshortcuts')).toBe('/');
-            expect(trigger.find('kbd').text()).toBe('/');
+            expect(trigger.attributes('aria-keyshortcuts')).toMatch(/^\/ (Meta|Control)\+K$/);
+            expect(trigger.find('kbd').text()).toMatch(/⌘K|Ctrl K/);
 
             await trigger.trigger('click');
+            await flushPromises();
+
+            expect(inBody('[data-testid="trooper-search"]')).not.toBeNull();
+        });
+
+        it('leaves Ctrl K to a page that took it for its own search', async () => {
+            wrapper = mountLayout();
+            const claim = (event) => event.preventDefault();
+            document.addEventListener('keydown', claim, { capture: true });
+            try {
+                document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+                await flushPromises();
+
+                expect(inBody('[data-testid="trooper-search"]')).toBeNull();
+            } finally {
+                document.removeEventListener('keydown', claim, { capture: true });
+            }
+        });
+
+        it('leaves Ctrl K to a docs page opened after the shell, which the persistent layout outlives', async () => {
+            const { useDocsSearch, useDocsSearchShortcut } = await import('@/composables/useDocsSearch');
+            wrapper = mountLayout();
+            const docs = mount({ setup: () => useDocsSearchShortcut(), template: '<div />' });
+            try {
+                document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+                await flushPromises();
+
+                expect(useDocsSearch().searchOpen.value).toBe(true);
+                expect(inBody('[data-testid="trooper-search"]')).toBeNull();
+            } finally {
+                docs.unmount();
+                useDocsSearch().searchOpen.value = false;
+            }
+        });
+
+        it('opens on Ctrl K, even while typing in a field', async () => {
+            wrapper = mountLayout();
+            const field = document.createElement('input');
+            document.body.appendChild(field);
+            field.focus();
+
+            field.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
             await flushPromises();
 
             expect(inBody('[data-testid="trooper-search"]')).not.toBeNull();

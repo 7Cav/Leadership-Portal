@@ -19,36 +19,69 @@ import {
     PhUsersThree,
 } from '@phosphor-icons/vue';
 
-// The shell's primary navigation (Story 1.15). An item with `href: null` has no screen yet: the
-// sidebar renders it disabled with a "Coming soon" hint instead of a link that would 404. Give it
-// an href when its story ships the page.
+// The shell's primary navigation (Story 1.15; grouped as the picked Enterprise console since Story 10.5): Home on its own,
+// then Operations, Administration and Help. An item with `href: null` has no screen yet: the sidebar renders it disabled
+// with a "Soon" hint instead of a link that would 404. Give it an href when its story ships the page.
+//
+// `crumb` is the breadcrumb's middle step after the scope: "Home" for the day-to-day screens, "Administration" for the
+// settings, so a trail reads 7CAV > Home > Roster or 7CAV > Administration > Audit log. Home itself has none.
 export const NAV_GROUPS = [
     {
-        id: 'leadership',
-        label: 'Leadership',
+        id: 'home',
+        label: null,
         adminOnly: false,
-        // The breadcrumb starts at the item, not the group: 7CAV > Roster, not 7CAV > Leadership > Roster.
-        crumb: false,
+        crumb: null,
+        items: [{ label: 'Home', href: '/home', icon: PhHouse }],
+    },
+    {
+        id: 'operations',
+        label: 'Operations',
+        adminOnly: false,
+        crumb: 'Home',
         items: [
-            { label: 'Home', href: '/home', icon: PhHouse },
-            { label: 'Roster', href: '/roster', icon: PhUsersThree },
             { label: 'Roll call', href: '/rollcall', icon: PhClipboardText },
             { label: 'Reports', href: '/reports', icon: PhFileText },
             // The weekly staff report item, by the shared `features.staffReports`: a platoon or company HQ staff member who
             // reads only their own gets "Staff report"; whoever reads some HQ's staff gets the "Staff reports" overview.
             { label: 'Staff report', href: '/staff-report', icon: PhUserCheck, feature: 'staffReports', featureValue: 'own' },
             { label: 'Staff reports', href: '/staff-reports', icon: PhUserCheck, feature: 'staffReports', featureValue: 'overview' },
+            { label: 'Roster', href: '/roster', icon: PhUsersThree },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
             // ICS: the welcome message a section sends each new trooper, and who has had it.
             { label: 'ICS', href: '/ics', icon: PhEnvelopeSimple },
         ],
     },
     {
-        // The guides (#411), for every signed-in viewer while DOCS_ENABLED is on. 7CAV > Docs > {guide}.
+        // Shown to Admins, and to anyone else only for an item whose `allow` names a shared prop that is true for them
+        // (Templates, for whoever may manage some unit's templates). This hides navigation, nothing more: every
+        // Administration screen enforces its own server-side gate (AD-6). Hidden whole while viewing as someone.
+        id: 'administration',
+        label: 'Administration',
+        adminOnly: true,
+        crumb: 'Administration',
+        items: [
+            // The count: billets the Cav renamed, and new billets nothing places, waiting for an Admin there.
+            { label: 'Org structure', href: '/settings/org-structure', icon: PhTreeStructure, allow: 'canSetBattalionAccountability', count: 'orgBilletsPending' },
+            // `count` names a shared prop whose number the sidebar shows beside the item while it is above zero: here the
+            // Regimental HQ billets waiting for an Admin to confirm them.
+            { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },
+            { label: 'Games', href: '/settings/games', icon: PhJoystick },
+            { label: 'Servers', href: '/settings/servers', icon: PhHardDrives },
+            { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
+            // The roadmap board: Admins, and the roadmap editors and S6 HQ who are not Admins.
+            { label: 'Roadmap', href: '/roadmap', icon: PhKanban, allow: 'canSeeRoadmap' },
+            { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass },
+            { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints },
+            // Only while DEMO_TOOLS is on (#115): `feature` names the shared `features` flag it needs.
+            { label: 'Demo data', href: '/settings/demo-data', icon: PhFlask, feature: 'demoTools' },
+        ],
+    },
+    {
+        // The guides (#411), for every signed-in viewer while DOCS_ENABLED is on, and the changelog.
         id: 'help',
         label: 'Help',
         adminOnly: false,
-        crumb: false,
+        crumb: 'Home',
         items: [
             { label: 'Docs', href: '/docs', icon: PhBookOpenText, feature: 'docs' },
             // `dot` names a shared prop that, while true, puts a dot beside the item: here an entry newer than when the
@@ -56,37 +89,26 @@ export const NAV_GROUPS = [
             { label: 'Changelog', href: '/changelog', icon: PhClockCounterClockwise, dot: 'changelogUnseen' },
         ],
     },
-    {
-        // Shown to Admins, and to anyone else only for an item whose `allow` names a shared prop that is true for them
-        // (Templates, for whoever may manage some unit's templates). This hides navigation, nothing more: every Settings
-        // screen enforces its own server-side gate (AD-6).
-        id: 'settings',
-        label: 'Settings',
-        adminOnly: true,
-        items: [
-            // The count: billets the Cav renamed, and new billets nothing places, waiting for an Admin there.
-            { label: 'Org structure', href: '/settings/org-structure', icon: PhTreeStructure, allow: 'canSetBattalionAccountability', count: 'orgBilletsPending' },
-            // `count` names a shared prop whose number the sidebar shows beside the item while it is above zero: here the
-            // Regimental HQ billets waiting for an Admin to confirm them.
-            { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },
-            { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
-            // The roadmap board: Admins, and the roadmap editors and S6 HQ who are not Admins.
-            { label: 'Roadmap', href: '/roadmap', icon: PhKanban, allow: 'canSeeRoadmap' },
-            { label: 'Games', href: '/settings/games', icon: PhJoystick },
-            { label: 'Servers', href: '/settings/servers', icon: PhHardDrives },
-            { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass },
-            { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints },
-            // Only while DEMO_TOOLS is on (#115): `feature` names the shared `features` flag it needs.
-            { label: 'Demo data', href: '/settings/demo-data', icon: PhFlask, feature: 'demoTools' },
-        ],
-    },
 ];
 
+// An item's waiting count (a shared prop it names in `count`), while above zero; and its tooltip, which carries that
+// count too, as the badge beside the name hides once the nav collapses to icons.
+export function navCount(item, props = {}) {
+    return item.count && props[item.count] > 0 ? props[item.count] : null;
+}
+
+export function navTooltip(item, props = {}) {
+    const count = navCount(item, props);
+
+    return count ? `${item.label}, ${count} waiting for an Admin` : item.label;
+}
+
 // The groups and items this viewer sees: admin-only groups for an Admin, and for anyone else only their items whose
-// `allow` prop is true in `props` (the page's shared props); an item that needs an optional feature only while the
+// `allow` prop is true in `props` (the page's shared props), so no empty Administration heading is ever drawn; an item that needs an optional feature only while the
 // shared `features` prop switches it on (is true, or equals the item's `featureValue`).
-export function visibleGroups(isAdmin, features = {}, props = {}) {
-    return NAV_GROUPS.map((group) => ({
+// While viewing as someone the Administration group hides whole (`viewing`), as the preview is read only.
+export function visibleGroups(isAdmin, features = {}, props = {}, viewing = false) {
+    return NAV_GROUPS.filter((group) => !(viewing && group.adminOnly)).map((group) => ({
         ...group,
         items: group.items
             .filter((item) => isAdmin || !group.adminOnly || (item.allow && props[item.allow] === true))
