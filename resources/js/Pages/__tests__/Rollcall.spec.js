@@ -2633,6 +2633,47 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         expect(wrapper.get('[data-testid="sign-missing"]').text()).toBe('Choose a signing and an SP mark for 1 more first');
     });
 
+    it('says what the server read in one line, and opens the unmatched players in a flyout from the footer (Story 10.13)', async () => {
+        page.url = '/rollcall/12?step=3';
+        const capture = { source: 'crcon', capturedAt: '2026-10-08T12:00:00+00:00', seen: 11, matched: 9 };
+        const unmatched = [{ platform: 'hll', platformLabel: 'Hell Let Loose', playerName: 'Trooper1', platformId: '7656119000000001' }];
+        const wrapper = cycle({ flow: CREATED, practice: POSTED, capture, unmatched });
+
+        expect(wrapper.get('[data-testid="capture-banner"]').text()).toContain('Read from');
+        expect(wrapper.get('[data-testid="capture-matched"]').text()).toBe('· 9 of 11 players matched');
+        expect(wrapper.find('[data-testid="telemetry-banner"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="unmatched-banner"]').text()).toBe('1 player on the server matches nobody');
+        expect(wrapper.find('[data-testid="missing-identities-banner"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="unmatched-open"]').trigger('click');
+        await flushPromises();
+        // DialogContent is stubbed here, so check the flyout was opened rather than its body.
+        const flyout = wrapper.findAllComponents({ name: 'RecordFlyout' }).find((c) => c.props('title') === 'Players on the server');
+        expect(flyout.props('open')).toBe(true);
+    });
+
+    it('says SP is chosen by hand when the server could not be read, with Try now (Story 10.13)', async () => {
+        page.url = '/rollcall/12?step=3';
+        const telemetry = { state: 'failed', detail: 'unreachable', canRetry: true, lastAttemptAt: '2026-10-08T12:00:00+00:00', platformLabel: 'Hell Let Loose', source: 'crcon' };
+        const wrapper = cycle({ flow: CREATED, practice: POSTED, capture: null, telemetry });
+
+        expect(wrapper.get('[data-testid="sign-intro"]').text()).toBe('Signings come from the thread. Choose every SP mark by hand this week.');
+        expect(wrapper.get('[data-testid="telemetry-banner"]').attributes('data-state')).toBe('failed');
+        expect(wrapper.get('[data-testid="telemetry-retry"]').text()).toBe('Try now');
+    });
+
+    it('puts the identity popover by the name of a trooper with no game ID (Story 10.13)', () => {
+        page.url = '/rollcall/12?step=3';
+        const wrapper = cycle({
+            flow: CREATED,
+            practice: POSTED,
+            troopers: [{ ...trooper(2, 'unsigned', null), missingGame: 'Hell Let Loose', missingPlatform: 'hll' }, trooper(3, 'unsigned', null)],
+        });
+
+        expect(wrapper.find('[data-trooper="2"] [data-testid="missing-identity"]').exists()).toBe(true);
+        expect(wrapper.find('[data-trooper="3"] [data-testid="missing-identity"]').exists()).toBe(false);
+    });
+
     it('closes for review through the weekly report\'s send dialog', async () => {
         page.url = '/rollcall/12?step=4';
         const wrapper = cycle({ flow: CREATED, practice: { ...POSTED, confirmation: { at: '2026-10-08T10:00:00+00:00', by: 'Vasquez.R', held: true } } });
