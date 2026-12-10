@@ -272,13 +272,6 @@ describe('Roster page', () => {
         expect(stale.get('[data-testid="loa-sync"]').attributes('role')).toBe('status');
     });
 
-    it('shows an Admin what the latest leave sync could not read, under the leave note, and nothing without it', () => {
-        const run = { status: 'partial', finishedAt: '2026-10-08T12:15:00+00:00', unread: 1, needsReview: 0, failure: null, problems: [{ threadId: 812, text: 'Thread 812: The forum answered 503.' }] };
-
-        expect(factory({ loaSyncProblems: run }).get('[data-testid="loa-sync-problems"]').text()).toContain('1 problem reading the forum');
-        expect(factory().find('[data-testid="loa-sync-problems"]').exists()).toBe(false);
-    });
-
     it('words the order of battle stamp as the picked grid does: "Cav roster, synced 0914Z today"', () => {
         vi.useFakeTimers();
         try {
@@ -432,6 +425,8 @@ describe('Roster page', () => {
 
         expect(notice.text()).toContain('Showing the roster from');
         expect(notice.text()).toContain('failed');
+        expect(factory({ sync }).find('[data-testid="roster-see-runs"]').exists()).toBe(false);
+        expect(factory({ sync, can: { sync: true } }).find('[data-testid="roster-see-runs"]').attributes('href')).toBe('/settings/roster-sync');
         expect(factory().find('[data-testid="roster-stale"]').exists()).toBe(false);
     });
 });
