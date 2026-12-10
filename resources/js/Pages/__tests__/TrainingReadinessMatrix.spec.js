@@ -2,13 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import TrainingReadinessMatrix from '../TrainingReadinessMatrix.vue';
 
-// Story 6.9: the matrix draws what the server shaped; it decides nothing about who may look.
+// Story 6.9, rebuilt in 10.11: the matrix draws what the server shaped; it decides nothing about who may look.
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
     // `<Head>` needs a real Inertia app instance; this unit test does not stand one up.
     Head: { template: '<head></head>' },
+    Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
+    router: { replace: (...a) => replace(...a) },
+    usePage: () => mockPage,
 }));
+const replace = vi.fn();
+const mockPage = { url: '/readiness/4' };
 
 const unit = { id: 4, name: '1st Platoon', callsign: '1/A/1-7', type: 'platoon' };
 const courses = [
@@ -29,10 +34,20 @@ const coverage = [
 ];
 
 const page = (props = {}) => mount(TrainingReadinessMatrix, { props: { unit, courses, troopers, coverage, ...props } });
+const sections = [
+    { id: 20, name: '1st Section', callsign: '1/1/A/1-7', type: 'section' },
+    { id: 21, name: '2nd Section', callsign: '2/1/A/1-7', type: 'section' },
+];
+const grouped = [
+    { ...trooper(30, 'PFC Brandt.L', 'PFC', { 1: 'qualified', 2: 'qualified', 3: 'none' }), sectionId: 21 },
+    { ...trooper(31, 'SGT Okafor.B', 'SGT', { 1: 'qualified', 2: 'required', 3: 'none' }, 'Section Leader', 'SL'), sectionId: 20 },
+    { ...trooper(32, 'PVT Novak.E', 'PVT', { 1: 'qualified', 2: 'none', 3: 'qualified' }), sectionId: 20 },
+];
 
 describe('TrainingReadinessMatrix', () => {
-    it('titles the page with the unit', () => {
-        expect(page().get('[data-testid="matrix-title"]').text()).toBe('Training readiness 1/A/1-7 1st Platoon');
+    it('titles the page with the unit, and counts the troopers and courses in its meta', () => {
+        expect(page().get('h1').text()).toBe('Training readiness, 1/A/1-7');
+        expect(page().get('[data-testid="matrix-meta"]').text()).toBe('1st Platoon · 3 troopers · 3 courses');
     });
 
     it('has a column for every course, with the full name reachable without a mouse', () => {
@@ -47,7 +62,7 @@ describe('TrainingReadinessMatrix', () => {
         const wrapper = page();
         const region = wrapper.get('[role="region"]');
 
-        expect(region.attributes('aria-labelledby')).toBe('matrix-title');
+        expect(region.attributes('aria-labelledby')).toBe('matrix-caption');
         expect(region.attributes('tabindex')).toBe('0');
         // The shared sticky-header box (lib/stickyHead.js) caps its height below the top bar.
         expect(region.attributes('data-sticky-head')).toBe('box');
@@ -150,8 +165,8 @@ describe('TrainingReadinessMatrix', () => {
         const wrapper = page({ troopers: [], coverage: courses.map((c) => ({ courseId: c.id, qualified: 0, total: 0, percent: null })) });
 
         expect(wrapper.findAll('[data-testid="course-column"]')).toHaveLength(3);
-        expect(wrapper.get('[data-testid="matrix-empty"]').text()).toContain('No active troopers in this unit');
-        expect(wrapper.get('[data-testid="matrix-empty"] a').attributes('href')).toBe('/roster/4');
+        expect(wrapper.get('[data-testid="matrix-empty"]').text()).toContain('No troopers in 1/A/1-7 yet');
+        expect(wrapper.get('[data-testid="matrix-empty"]').text()).toContain('courses stay as columns');
         expect(wrapper.find('[data-testid="coverage-row"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('NaN');
     });
@@ -176,7 +191,58 @@ describe('TrainingReadinessMatrix', () => {
         expect(page().get('[data-testid="back-to-roster"]').attributes('href')).toBe('/roster/4');
     });
 
-    it('offers nothing that changes a trooper', () => {
-        expect(page().findAll('button, input, select, textarea, form')).toHaveLength(0);
+    it('offers nothing that changes a trooper: its only controls filter the view', () => {
+        const wrapper = page();
+
+        expect(wrapper.findAll('input, textarea, form')).toHaveLength(0);
+        expect(wrapper.findAll('button').map((b) => b.attributes('data-testid'))).toEqual(['filter-gaps']);
+    });
+
+    describe('sections and filters (10.11)', () => {
+        const grid = (props = {}) => page({ troopers: grouped, sections, ...props });
+        const names = (wrapper) => wrapper.findAll('[data-testid="trooper-link"]').map((a) => a.text());
+
+        it('groups the rows by section in tree order, leader first inside each', () => {
+            const wrapper = grid();
+
+            expect(wrapper.findAll('th[scope="rowgroup"]').map((th) => th.text())).toEqual(['1st Section1/1/A/1-7', '2nd Section2/1/A/1-7']);
+            expect(names(wrapper)).toEqual(['SGT Okafor.B', 'PVT Novak.E', 'PFC Brandt.L']);
+        });
+
+        it('narrows to one section and keeps it in the URL without a visit', async () => {
+            const wrapper = grid();
+            await wrapper.get('[data-testid="filter-section"]').setValue('21');
+
+            expect(names(wrapper)).toEqual(['PFC Brandt.L']);
+            expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/readiness/4?section=21', preserveState: true }));
+        });
+
+        it('shows only troopers with a gap, and computes coverage from the rows shown, red under 30%', async () => {
+            const wrapper = grid();
+            expect(wrapper.findAll('[data-testid="coverage"]').map((c) => c.text())).toEqual(['100%', '33%', '33%']);
+
+            await wrapper.get('[data-testid="filter-gaps"]').trigger('click');
+            expect(names(wrapper)).toEqual(['SGT Okafor.B']);
+            expect(wrapper.findAll('[data-testid="coverage"]').map((c) => c.text())).toEqual(['100%', '0%', '0%']);
+            expect(wrapper.findAll('[data-testid="coverage"]')[1].get('span').classes()).toContain('text-destructive');
+            expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/readiness/4?gaps=1' }));
+        });
+
+        it('reads the filters back from the URL', () => {
+            mockPage.url = '/readiness/4?section=20&gaps=1';
+            expect(names(grid())).toEqual(['SGT Okafor.B']);
+            mockPage.url = '/readiness/4';
+        });
+
+        it('offers the units in scope in a picker, the current one marked', () => {
+            const unitOptions = [
+                { id: 4, name: '1st Platoon', callsign: '1/A/1-7', depth: 3 },
+                { id: 20, name: '1st Section', callsign: '1/1/A/1-7', depth: 4 },
+            ];
+            const wrapper = grid({ unitOptions });
+
+            expect(wrapper.get('[data-testid="matrix-unit"]').text()).toContain('1/A/1-7');
+            expect(page().find('[data-testid="matrix-unit"]').exists()).toBe(false);
+        });
     });
 });
