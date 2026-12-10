@@ -442,14 +442,22 @@ function clearAll() {
             <table class="orbat w-full border-separate border-spacing-0 text-[14px]" :class="span > 6 && 'min-w-[1000px]'" aria-describedby="orbat-showing" :aria-busy="loading || undefined">
                 <thead>
                     <tr>
-                        <th scope="col" class="sticky left-0 z-[4]" :aria-sort="ariaSort('rank', 'name')" data-testid="th-trooper">
-                            <span class="inline-flex items-center gap-2">
-                                Trooper
-                                <button type="button" class="sort-btn" data-testid="sort-rank" title="Sort by rank, most senior first" @click="sortBy('rank')">
-                                    {{ ORBAT_SORTS.rank.label }}<component :is="sortIcon('rank')" class="size-3" aria-hidden="true" />
+                        <th scope="col" class="group/trooper sticky left-0 z-[4]" :aria-sort="ariaSort('rank', 'name')" data-testid="th-trooper">
+                            <!-- One "Trooper" column, as in the picked grid: its name sorts by name. The rank above the
+                                 rank column sorts by rank; it shows its arrow while it is the sort, or on hover. -->
+                            <span class="inline-flex items-center gap-2.5" :class="root?.type !== 'section' && 'pl-6'">
+                                <button
+                                    type="button"
+                                    class="sort-btn w-9 shrink-0 justify-start"
+                                    data-testid="sort-rank"
+                                    aria-label="Sort by rank, most senior first"
+                                    title="Sort by rank, most senior first"
+                                    @click="sortBy('rank')"
+                                >
+                                    <component :is="sortIcon('rank')" class="size-3 transition-opacity motion-reduce:transition-none" :class="sort?.key === 'rank' ? '' : 'opacity-0 group-hover/trooper:opacity-100 group-focus-within/trooper:opacity-100'" aria-hidden="true" />
                                 </button>
                                 <button type="button" class="sort-btn" data-testid="sort-name" title="Sort by name" @click="sortBy('name')">
-                                    {{ ORBAT_SORTS.name.label }}<component :is="sortIcon('name')" class="size-3" aria-hidden="true" />
+                                    Trooper<component :is="sortIcon('name')" class="size-3" aria-hidden="true" />
                                 </button>
                             </span>
                         </th>

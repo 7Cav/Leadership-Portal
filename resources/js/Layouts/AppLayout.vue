@@ -48,9 +48,11 @@ const actingAs = computed(() => page.props.actingAs != null);
 const inTutorial = computed(() => page.props.tutorialMode != null);
 
 // The trail starts at the top of the viewer's scope as this request sees it (#426): 1/1/A/1-7 for a section leader,
-// 7CAV for an Admin. Then Home or Administration (the nav group's `crumb`), then the page, linked while it is not the
+// 7Cav for an Admin; an Administration page starts at Administration. Then Home or Administration (the nav group's `crumb`), then the page, linked while it is not the
 // last step. Story 10.5 moved it from the header into the page body, above the page.
 const scopeCrumb = computed(() => scopeLabel(page.props.scopeTop));
+// An Administration page is about the portal, not a unit, so its trail starts at Administration.
+const showsScope = computed(() => locate(page.url)?.group.id !== 'administration');
 
 const trail = computed(() => {
     const found = locate(page.url);
@@ -220,9 +222,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                     <div v-if="trail.length" class="flex min-h-6 items-center gap-2">
                         <Breadcrumb class="min-w-0">
                             <BreadcrumbList class="flex-nowrap gap-1.5 text-[12px] whitespace-nowrap sm:gap-1.5">
-                                <BreadcrumbItem class="hidden sm:inline-flex" data-testid="breadcrumb-scope">{{ scopeCrumb }}</BreadcrumbItem>
+                                <BreadcrumbItem v-if="showsScope" class="hidden sm:inline-flex" data-testid="breadcrumb-scope">{{ scopeCrumb }}</BreadcrumbItem>
                                 <template v-for="(crumb, index) in trail" :key="crumb.label">
-                                    <BreadcrumbSeparator class="hidden sm:block" />
+                                    <BreadcrumbSeparator v-if="showsScope || index > 0" class="hidden sm:block" />
                                     <!-- On a phone only the current page shows; its trail and separators collapse. -->
                                     <BreadcrumbItem :class="index < trail.length - 1 ? 'hidden sm:inline-flex' : 'min-w-0'">
                                         <BreadcrumbPage v-if="index === trail.length - 1" class="truncate" data-testid="breadcrumb-current">{{ crumb.label }}</BreadcrumbPage>

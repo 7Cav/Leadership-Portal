@@ -204,6 +204,9 @@ describe('AppLayout', () => {
             expect(wrapper.find('nav[aria-label="Breadcrumb"]').text()).toContain('Administration');
             // In the page body now (Story 10.5), not the header.
             expect(wrapper.find('header nav[aria-label="Breadcrumb"]').exists()).toBe(false);
+            // An Administration page is about the portal, not a unit: no scope step before Administration.
+            expect(wrapper.find('[data-testid="breadcrumb-scope"]').exists()).toBe(false);
+            expect(wrapper.find('nav[aria-label="Breadcrumb"]').text().trim()).toMatch(/^Administration/);
         });
 
         it('starts the trail with the scope, then Home linked, then the page, for a day-to-day screen', () => {

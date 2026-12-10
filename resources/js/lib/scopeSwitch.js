@@ -24,12 +24,15 @@ export function unitHref(unit, url) {
     return roster(null);
 }
 
+// The regiment is written 7Cav on screen; its callsign stays 7CAV in the data.
+const shown = (designation) => (designation === '7CAV' ? '7Cav' : designation);
+
 // What the shell calls the viewer's scope: its top unit, or the first with how many more ("1-7 +1"). With no unit in
 // scope, the regiment's short name, as before.
 export function scopeLabel(tops) {
-    if (!tops?.length) return '7CAV';
+    if (!tops?.length) return '7Cav';
 
-    return tops.length === 1 ? tops[0].designation : `${tops[0].designation} +${tops.length - 1}`;
+    return tops.length === 1 ? shown(tops[0].designation) : `${shown(tops[0].designation)} +${tops.length - 1}`;
 }
 
 // The unit the page on screen is about, to mark in the switcher: the roster's unit or the rollcall's section.

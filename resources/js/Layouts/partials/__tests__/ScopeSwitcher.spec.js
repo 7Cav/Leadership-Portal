@@ -72,7 +72,7 @@ describe('the unit switcher', () => {
     it('names the regiment for an Admin, whose top it is', () => {
         wrapper = mountLayout({ scopeTop: [{ id: 1, designation: '7CAV', name: '7th Cavalry Regiment' }] });
 
-        expect(wrapper.find('[data-testid="breadcrumb-scope"]').text()).toBe('7CAV');
+        expect(wrapper.find('[data-testid="breadcrumb-scope"]').text()).toBe('7Cav');
         expect(wrapper.find('[data-testid="scope-switcher"]').attributes('aria-label')).toBe('Scope: 7th Cavalry Regiment');
     });
 
@@ -137,7 +137,7 @@ describe('the unit switcher', () => {
         await openSwitcher(wrapper);
 
         expect(menu().textContent).toContain('No units in your scope.');
-        expect(wrapper.find('[data-testid="breadcrumb-scope"]').text()).toBe('7CAV');
+        expect(wrapper.find('[data-testid="breadcrumb-scope"]').text()).toBe('7Cav');
     });
 
     it('says so when the list cannot be read', async () => {
