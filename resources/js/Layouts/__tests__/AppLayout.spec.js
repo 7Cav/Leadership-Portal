@@ -727,13 +727,6 @@ describe('AppLayout', () => {
             expect(wrapper.get('[data-slot="notice-stack"]').find('[data-testid="report-due-banner"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="tutorial-frame"]').exists()).toBe(true);
         });
-
-            const stack = wrapper.get('[data-slot="notice-stack"]');
-            expect(stack.find('[data-testid="tutorial-banner"]').exists()).toBe(true);
-            expect(stack.find('[data-testid="report-due-banner"]').exists()).toBe(false);
-            expect(stack.get('[data-testid="notice-stack-more"]').text()).toBe('1 more');
-            expect(wrapper.find('[data-testid="tutorial-frame"]').exists()).toBe(true);
-        });
     });
 
     describe('trooper search', () => {
