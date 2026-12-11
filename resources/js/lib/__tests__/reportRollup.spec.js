@@ -5,6 +5,7 @@ import {
     displayStatus,
     indexTree,
     outlineLine,
+    shortName,
     percent,
     points,
     progress,
@@ -117,6 +118,17 @@ describe('outlineLine (Story 10.16)', () => {
         expect(outlineLine(three, indexTree([three]), { summary: true })).toBe('Waiting on all 3 sections.');
         const some = { ...platoon, coverage: { sent: 1, of: 2, missing: [12] } };
         expect(outlineLine(some, indexTree([some]), { summary: true })).toBe('Waiting on 2nd Section (not started)');
+    });
+
+    it('shortens a company to its letter in a waiting list', () => {
+        const a = leaf(21, 'Alpha Company', 'not_started', { type: 'company' });
+        const b = leaf(22, 'Baker Company', 'draft', { type: 'company' });
+        const p = leaf(23, '1st Platoon', 'draft', { type: 'platoon' });
+        const unit = { ...leaf(3, 'Auxiliary Combat Detachment', 'not_started'), coverage: { sent: 0, of: 4, missing: [21, 22, 23] }, children: [a, b, p, leaf(24, 'Echo Company', 'sent')] };
+
+        expect(outlineLine(unit, indexTree([unit]))).toBe('Waiting on A Co (not started), B Co (draft), 1st Platoon (draft)');
+        expect(shortName('Headquarters Company')).toBe('H Co');
+        expect(shortName('Company Headquarters')).toBe('Company Headquarters');
     });
 
     it('says when a report was sent and its figures, and an unsent one by its leader and state', () => {
