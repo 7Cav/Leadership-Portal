@@ -5,18 +5,15 @@ import AppShell from '../foundation/AppShell.vue';
 import MoveDialog from './MoveDialog.vue';
 import FBadge from '../foundation/FBadge.vue';
 import FButton from '../foundation/FButton.vue';
-import { input, panel, select } from '../foundation/foundation.js';
+import { panel } from '../foundation/foundation.js';
 import { battalion, hasChildren, hidden, move, platoon, staff, units, unplaced, visible, waiting } from './data.js';
 
 // Org structure, variant C "Workspace": the trees as an explorer on the left, with an inbox pinned above them for what
 // waits on an Admin, and the selected unit on the right as lines, each edited in place. A move happens on the unit's
-// own Parent line, with what changes shown under it before saving.
+// own Parent line, in variant A's dialog over the page (MoveDialog), as picked.
 const props = defineProps({
     screen: { type: String, required: true, validator: (value) => ['overview', 'tree', 'battalion', 'billets', 'move', 'first-run'].includes(value) },
-    // The move inline on the unit's Under line, or as variant A's dialog over the page (the picked one).
-    moveDialog: { type: Boolean, default: false },
 });
-const inline = computed(() => props.screen === 'move' && !props.moveDialog);
 
 const empty = computed(() => props.screen === 'first-run');
 const selectedId = computed(() => ({ tree: 4, move: 7, battalion: 2 })[props.screen] ?? null);
@@ -95,17 +92,10 @@ const section = units[6];
 
                 <dl class="divide-y divide-border">
                     <!-- Parent, the line a move happens on -->
-                    <div class="grid grid-cols-[150px_minmax(0,1fr)_auto] items-start gap-4 px-6 py-2.5" :class="inline ? 'bg-muted/50 py-4' : ''">
+                    <div class="grid grid-cols-[150px_minmax(0,1fr)_auto] items-start gap-4 px-6 py-2.5">
                         <dt class="pt-1 text-muted-foreground">Under</dt>
-                        <dd v-if="inline">
-                            <select :class="[select, 'max-w-[360px]']" aria-label="Move under"><option>{{ move.to }}</option></select>
-                            <p class="mt-3 flex items-center gap-2"><span class="font-mono">{{ move.unit.callsign }}</span><PhArrowRight class="size-4 text-muted-foreground" aria-hidden="true" /><span class="font-mono font-semibold">{{ move.newCallsign }}</span></p>
-                            <ul class="mt-2 list-disc space-y-1 pl-5 text-[13px]"><li v-for="line in move.outcome" :key="line">{{ line }}</li></ul>
-                            <label class="mt-3 block max-w-[420px]"><span class="mb-1 block text-[13px] font-semibold">Reason</span><input :class="input" placeholder="Who asked for it" /></label>
-                            <div class="mt-3 flex gap-2"><FButton size="sm" variant="primary" disabled>Move it</FButton><FButton size="sm" variant="ghost">Cancel</FButton></div>
-                        </dd>
-                        <dd v-else class="pt-1">{{ screen === 'battalion' ? battalion.parent : screen === 'move' ? move.from : platoon.parent }}</dd>
-                        <dd v-if="!inline"><button type="button" class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted" aria-label="Move"><PhPencilSimple class="size-4" aria-hidden="true" /></button></dd>
+                        <dd class="pt-1">{{ screen === 'battalion' ? battalion.parent : screen === 'move' ? move.from : platoon.parent }}</dd>
+                        <dd><button type="button" class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted" aria-label="Move"><PhPencilSimple class="size-4" aria-hidden="true" /></button></dd>
                     </div>
                     <div v-for="line in screen === 'battalion' ? [['Lead', battalion.lead], ['Game', battalion.game]] : screen === 'move' ? [['Lead', section.lead], ['Game', 'Hell Let Loose, from 1st Battalion']] : [['Name', `${platoon.name} · nickname ${platoon.label}`], ['Lead', platoon.lead], ['Oversight', platoon.oversight], ['Game', `Hell Let Loose, from ${platoon.gameFrom}`]]" :key="line[0]" class="grid grid-cols-[150px_minmax(0,1fr)_auto] items-center gap-4 px-6 py-2.5">
                         <dt class="text-muted-foreground">{{ line[0] }}</dt><dd>{{ line[1] }}</dd>
@@ -139,6 +129,6 @@ const section = units[6];
             </section>
         </div>
 
-        <MoveDialog v-if="screen === 'move' && moveDialog" />
+        <MoveDialog v-if="screen === 'move'" />
     </AppShell>
 </template>

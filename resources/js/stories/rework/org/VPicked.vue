@@ -9,5 +9,5 @@ defineProps({
 </script>
 
 <template>
-    <VCWorkspace :screen="screen" move-dialog />
+    <VCWorkspace :screen="screen" />
 </template>
