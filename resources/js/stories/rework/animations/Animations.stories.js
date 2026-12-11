@@ -29,7 +29,7 @@ export default {
     },
 };
 
-export const MarkA = { name: 'Mark Attended · A Pop (the v1 roll call, gone since 10.12)', ...variant('mark', 'a', MARK) };
+export const MarkA = { name: 'Mark Attended · A Pop (the v1 roll call, gone since 10.12) (picked)', ...variant('mark', 'a', MARK) };
 export const MarkB = { name: 'Mark Attended · B Fill sweep', ...variant('mark', 'b', MARK) };
 export const MarkC = { name: 'Mark Attended · C Row glow', ...variant('mark', 'c', MARK) };
 export const MarkD = { name: 'Mark Attended · D None (live today)', ...variant('mark', 'd', MARK) };
