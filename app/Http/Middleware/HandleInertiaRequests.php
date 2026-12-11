@@ -7,6 +7,7 @@ use App\Authorization\ChangelogAccess;
 use App\Authorization\ConsoleAccess;
 use App\Authorization\RoadmapAccess;
 use App\Authorization\ScopeResolver;
+use App\Authorization\ViewAsTarget;
 use App\Authorization\StaffReportAccess;
 use App\Bookmarks\SidebarBookmarks;
 use App\Kpi\Headcount;
@@ -115,8 +116,9 @@ class HandleInertiaRequests extends Middleware
                 'kind' => $request->attributes->get(ActAs::ACTING_ATTRIBUTE)->billet === null ? 'user' : 'unit',
                 'label' => $request->attributes->get(ActAs::ACTING_ATTRIBUTE)->label,
                 'admin' => $request->attributes->get(ActAs::ADMIN_ATTRIBUTE)->username,
-                // Whether the bar offers to go back to viewing them read only: only an Admin may view as someone.
-                'view' => $this->scope->isAdmin($request->attributes->get(ActAs::ADMIN_ATTRIBUTE)),
+                // Whether the bar offers to go back to viewing them read only: whether the real user could view as them.
+                'view' => ($stored = $this->actAs->storedFor($request->attributes->get(ActAs::ADMIN_ATTRIBUTE))) !== null
+                    && $this->scope->evaluate($request->attributes->get(ActAs::ADMIN_ATTRIBUTE), $stored) !== null,
             ] : null,
             // Whether the shell offers the act-as picker (#432): a leader with people below them, or an Admin acting as
             // one. Navigation only: every start is checked again by ActAs.
@@ -151,7 +153,7 @@ class HandleInertiaRequests extends Middleware
             // `actAs`: whether the banner offers to act as the preview's target, which only a real Admin may (the
             // server checks again on the start).
             'viewAs' => fn () => $request->user() && ($preview = $this->scope->activeViewAs($request->user())) !== null
-                ? [...$preview->toArray(), 'actAs' => $this->scope->isAdmin($request->user())]
+                ? [...$preview->toArray(), 'actAs' => $this->offersActAs($request, $preview->target)]
                 : null,
             // The top unit(s) of the viewer's scope as this request sees it (view as and act as included), which the
             // sidebar's unit switcher and the breadcrumb start from (#426). The switcher's full list is read only when
@@ -261,6 +263,19 @@ class HandleInertiaRequests extends Middleware
         }
 
         return $reports->isEmpty() ? null : ['due' => $due->toIso8601String(), 'reports' => $reports->all()];
+    }
+
+    /**
+     * Whether the view-as bar offers to act as the preview's target: always to a real Admin; to a leader, for a person
+     * they may act as, while they act as nobody. The server checks again on the start.
+     */
+    private function offersActAs(Request $request, ViewAsTarget $target): bool
+    {
+        if ($this->scope->isAdmin($request->user())) {
+            return true;
+        }
+
+        return ! $this->acting($request) && $this->actAs->allowsPerson($request->user(), $target);
     }
 
     private function acting(Request $request): bool

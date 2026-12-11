@@ -106,6 +106,17 @@ class ActAs
             || $this->juniorInTeam($commanded, $from, $trooper, $user);
     }
 
+    /** Whether a leader may act as the person a preview shows: a person target, someone they {@see allows()}. */
+    public function allowsPerson(User $actor, ViewAsTarget $target): bool
+    {
+        if ($target->kind !== ViewAsKind::User || ! $this->leads($actor)) {
+            return false;
+        }
+        $user = $this->users->find($target->id);
+
+        return $user !== null && $this->allows($actor, $user);
+    }
+
     /** Whether `$actor` may act as the leader of a unit: a real Admin acting as nobody, for any unit, vacant or held. */
     public function allowsBillet(User $actor, ?ViewAsTarget $via = null): bool
     {
@@ -207,10 +218,16 @@ class ActAs
 
     /**
      * What `$actor` acts as right now and may start another from, or null when they act as nobody: the stored choice
-     * once it is checked ({@see target()}), which drops one that no longer holds.
+     * once it is checked ({@see target()}), which drops one that no longer holds. Only an Admin starts from whoever
+     * they act as (an Admin acting as a leader picks among that leader's people). A leader acting as someone starts
+     * from their own command again, so picking someone else is a switch: the first is stopped, then the next started.
      */
     public function viaFor(User $actor): ?ViewAsTarget
     {
+        if (! $this->scope->isAdmin($actor)) {
+            return null;
+        }
+
         return $this->target($actor) !== null ? $this->storedFor($actor) : null;
     }
 

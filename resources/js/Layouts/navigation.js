@@ -50,7 +50,7 @@ export const NAV_GROUPS = [
             { label: 'Roster', href: '/roster', icon: PhUsersThree },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
             // ICS: the welcome message a section sends each new trooper, and who has had it.
-            { label: 'ICS', href: '/ics', icon: PhEnvelopeSimple },
+            { label: 'ICS', title: 'Initial Counseling Statement', href: '/ics', icon: PhEnvelopeSimple },
         ],
     },
     {

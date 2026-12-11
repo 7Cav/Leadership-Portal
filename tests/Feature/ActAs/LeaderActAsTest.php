@@ -87,17 +87,9 @@ describe('starting', function () {
         $this->actingAs($this->pl)->get('/home')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('auth.user.id', $this->sl1->id)
             ->where('auth.user.is_admin', false)
-            ->where('actingAs', ['kind' => 'user', 'label' => 'SGT Vasquez.R', 'admin' => 'Hale.S', 'view' => false]));
+            ->where('actingAs', ['kind' => 'user', 'label' => 'SGT Vasquez.R', 'admin' => 'Hale.S', 'view' => true]));
     });
 
-    it('refuses a leader the way back to viewing, since only an Admin views as someone, and keeps them acting', function () {
-        leaderStarts($this, $this->pl, $this->sl1);
-
-        $this->actingAs($this->pl)->post('/act-as/view')->assertForbidden();
-
-        expect(AuditLogEntry::where('action', 'act_as.stopped')->exists())->toBeFalse()
-            ->and(AuditLogEntry::where('action', 'view_as.started')->exists())->toBeFalse();
-    });
 
     it('gives exactly the person\'s permissions: their section, not the leader\'s platoon', function () {
         leaderStarts($this, $this->pl, $this->sl1);
@@ -140,13 +132,44 @@ describe('starting', function () {
         $this->assertGuest();
     });
 
-    it('refuses to chain: a leader acting as someone must stop before acting as another', function () {
+    it('switches straight to someone else below the leader, ending the first in the audit log before the next starts', function () {
+        leaderStarts($this, $this->co, $this->pl);
+        leaderStarts($this, $this->co, $this->sl1);
+
+        expect(AuditLogEntry::orderBy('id')->get(['action', 'target_id'])->map(fn ($e) => [$e->action, $e->target_id])->all())->toBe([
+            ['act_as.started', (string) $this->pl->id],
+            ['act_as.stopped', (string) $this->pl->id],
+            ['act_as.started', (string) $this->sl1->id],
+        ]);
+        $this->actingAs($this->co)->get('/home')->assertInertia(fn (Assert $page) => $page->where('auth.user.id', $this->sl1->id));
+    });
+
+    it('measures a switch from the leader\'s own command, never from the person they act as', function () {
+        leaderStarts($this, $this->pl, $this->sl1);
+
+        // The PL acting as SL1 still cannot reach the CO, as the PL never could.
+        $this->actingAs($this->pl)->post('/act-as', ['kind' => 'user', 'id' => $this->co->id])->assertSessionHasErrors('act_as');
+        $this->actingAs($this->pl)->get('/home')->assertInertia(fn (Assert $page) => $page->where('auth.user.id', $this->sl1->id));
+    });
+
+    it('records nothing when the leader picks the person they already act as', function () {
+        leaderStarts($this, $this->co, $this->pl);
         leaderStarts($this, $this->co, $this->pl);
 
-        $this->actingAs($this->co)->post('/act-as', ['kind' => 'user', 'id' => $this->sl1->id])->assertSessionHasErrors('act_as');
+        expect(AuditLogEntry::pluck('action')->all())->toBe(['act_as.started']);
+    });
 
-        expect(AuditLogEntry::where('action', 'act_as.started')->count())->toBe(1);
-        $this->actingAs($this->co)->get('/home')->assertInertia(fn (Assert $page) => $page->where('auth.user.id', $this->pl->id));
+    it('goes back to viewing the person read only, both steps recorded', function () {
+        leaderStarts($this, $this->co, $this->pl);
+
+        $this->actingAs($this->co)->post('/act-as/view')->assertRedirect('/home')->assertSessionHasNoErrors();
+
+        expect(AuditLogEntry::orderBy('id')->pluck('action')->all())->toBe(['act_as.started', 'act_as.stopped', 'view_as.started']);
+        $this->actingAs($this->co)->get('/home')->assertInertia(fn (Assert $page) => $page
+            ->where('actingAs', null)
+            ->where('viewAs.kind', 'user')
+            ->where('viewAs.id', $this->pl->id)
+            ->where('viewAs.actAs', true));
     });
 });
 
@@ -319,10 +342,11 @@ describe('the picker', function () {
         $this->actingAs($this->{$who})->getJson('/act-as/options')->assertForbidden();
     })->with(['section leader' => ['sl1']]);
 
-    it('offers nothing to someone acting as a person, so a chain cannot start', function () {
+    it('offers the leader their own list while they act as someone, so they can switch', function () {
         leaderStarts($this, $this->co, $this->pl);
+        $own = $this->actingAs($this->co)->getJson('/act-as/options')->assertOk()->json('people.*.id');
 
-        $this->actingAs($this->co)->getJson('/act-as/options')->assertForbidden();
+        expect($own)->toContain($this->sl1->id);
     });
 
     it('shares canActAs with a leader who has people below, and not with anyone else', function () {
@@ -334,10 +358,10 @@ describe('the picker', function () {
         $this->actingAs($staff)->get('/home')->assertInertia(fn (Assert $page) => $page->where('canActAs', false));
     });
 
-    it('does not share canActAs while a leader is acting as a person, since a chain cannot start', function () {
+    it('keeps sharing canActAs while a leader acts as a person, for a switch', function () {
         leaderStarts($this, $this->co, $this->pl);
 
-        $this->actingAs($this->co)->get('/home')->assertInertia(fn (Assert $page) => $page->where('canActAs', false));
+        $this->actingAs($this->co)->get('/home')->assertInertia(fn (Assert $page) => $page->where('canActAs', true));
     });
 });
 

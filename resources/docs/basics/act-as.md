@@ -34,7 +34,7 @@ audience: leader
 ## Stop acting
 
 1. Choose **Stop acting** on the red bar. You are yourself again, on the same page.
-2. Admins can choose **View only** instead. Acting stops and you view the same person or billet read only, on the same page, under the gold bar.
+2. Or choose **View only**. Acting stops and you view the same person or billet read only, on the same page, under the gold bar. From the gold bar, **Act as them** takes you back.
 3. If the person stops qualifying while you act, for example they leave their billet or the Cav, act as ends on its own and you are yourself again.
 
 ## What act as cannot do
@@ -42,7 +42,7 @@ audience: leader
 1. You cannot act as yourself, anyone above you, a peer outside your command team order, or an Admin.
 2. You cannot act as someone whose own command covers you. If you are acting lead of the platoon above your own section, you cannot act as your own Section Leader.
 3. You cannot act as someone whose own access, such as a staff grant or an acting lead, reaches outside your units.
-4. No chains: while you act as someone, you cannot act as anyone else. Stop first.
+4. To switch to someone else, open **Act as** again and pick them. The first person is stopped in the audit log before the next starts. You pick from your own list, not from theirs.
 5. An Admin who acts as another Admin gets none of their Admin rights, only their billet, acting leads and grants. An Admin acting as a leader can act only as the people below that leader; to be an Admin again, stop acting.
 6. Acting as someone does not open their own milpac page the way they open it. You see their page only where their command reaches it.
 

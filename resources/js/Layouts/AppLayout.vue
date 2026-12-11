@@ -57,7 +57,8 @@ const trail = computed(() => {
 
     const steps = [];
     if (found.group.crumb) steps.push({ label: found.group.crumb, href: null });
-    steps.push({ label: found.item.label, href: found.item.href });
+    // An item with a short sidebar label can name itself in full on the trail (`title`: ICS, Initial Counseling Statement).
+    steps.push({ label: found.item.title ?? found.item.label, href: found.item.href });
 
     // A page that adds its own steps (the roster's unit trail, a trooper's section) puts them after its nav item (Story 10.7).
     steps.push(...pageTrail.value);

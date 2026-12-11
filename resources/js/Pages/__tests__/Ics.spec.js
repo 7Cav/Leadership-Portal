@@ -169,18 +169,29 @@ describe("Ics page", () => {
                 `[data-testid="ics-row-${id}"] [data-testid="ics-joined"]`,
             );
 
-        expect(line(1).text()).toMatch(
-            /^Joined 01DEC26 · new in the last 30 days · New trooper message$/,
-        );
-        expect(line(2).text()).toContain("Joined before the portal");
-        expect(line(3).text()).toMatch(
-            /^Re-enlisted 03DEC26 · new in the last 30 days · Re-enlistment message$/,
-        );
+        const more = (id) => wrapper.get(`[data-testid="ics-row-${id}"] [data-testid="ics-joined-more"]`).text();
+
+        // How they arrived sits in brackets behind the name; the rest on the line under it.
+        expect(wrapper.get('[data-testid="ics-row-1"]').text()).toMatch(/\(Joined 01DEC26\)/);
+        expect(line(1).text()).toBe("(Joined 01DEC26)");
+        expect(more(1)).toBe("New in the last 30 days · New trooper message");
+        expect(line(2).text()).toBe("(Joined before the portal)");
+        expect(line(3).text()).toBe("(Re-enlisted 03DEC26)");
+        expect(more(3)).toBe("New in the last 30 days · Re-enlistment message");
         expect(line(3).attributes("title")).toContain("come back to the Cav");
-        expect(line(4).text()).toMatch(
-            /^Transferred in 02DEC26 from 2\/2\/B\/1-7 · new in the last 30 days · Incoming transfer message$/,
-        );
+        expect(line(4).text()).toBe("(Transferred in 02DEC26 from 2/2/B/1-7)");
+        expect(more(4)).toBe("New in the last 30 days · Incoming transfer message");
         expect(line(4).attributes("title")).toContain("another unit");
+    });
+
+    it("keeps each message row to one line, its text under a Preview toggle", async () => {
+        const wrapper = factory();
+        const body = wrapper.get('[data-testid="ics-message-body-ics_new_trooper"]');
+        expect(body.element.style.display).toBe("none");
+
+        await wrapper.get('[data-testid="ics-preview-ics_new_trooper"]').trigger("click");
+        expect(body.element.style.display).toBe("");
+        expect(wrapper.get('[data-testid="ics-edit-ics_transfer"]').text()).toBe("Edit");
     });
 
     it("picks another template of a kind for the section, or goes back to the company's", async () => {

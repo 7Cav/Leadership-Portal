@@ -80,16 +80,7 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="coverage-hll"]').text()).toContain('50%');
         expect(wrapper.get('[data-testid="coverage-hll-count"]').text()).toBe('1 of 2 linked');
         expect(wrapper.get('[data-testid="coverage-arma-count"]').text()).toBe('1 of 1 linked');
-        expect(wrapper.get('[data-testid="coverage-read"]').text()).toContain('Matching is by ID, never by name.');
-    });
-
-    it('lists each game read on the server beside its source, one game a line', () => {
-        const platforms = PLATFORMS.map((p, i) => ({ ...p, readBy: i === 0 ? 'CRCON' : 'BattleMetrics' }));
-        const wrapper = factory(TROOPERS, { platforms });
-        const list = wrapper.get('[data-testid="coverage-read-list"]');
-
-        expect(list.findAll('dt').length).toBe(list.findAll('dd').length);
-        expect(list.findAll('dd').map((dd) => dd.text())).toContain('CRCON');
+        expect(wrapper.find('[data-testid="coverage-read"]').exists()).toBe(false);
     });
 
     it('opens on the troopers missing their unit game, the Add for that game in red, the others plain', async () => {
