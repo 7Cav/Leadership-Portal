@@ -18,10 +18,12 @@ use App\Commands\ViewAs\ExitViewAs;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use DateTimeInterface;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -50,6 +52,24 @@ class ForumAuthController extends Controller
 
     /** The session key naming the user a console re-confirmation was started for: the same account must come back. */
     private const RECONFIRM_KEY = 'forum_oauth_reconfirm';
+
+    /**
+     * The key the developer console's tabs are filed under in this portal session (#834), so signing out closes them.
+     * A random value kept in the session rather than the session id, which a 7cav.us re-confirmation regenerates: a tab
+     * opened before one must still close when the person signs out after it.
+     */
+    private const CONSOLE_KEY = 'console_web_key';
+
+    public static function consoleKey(Session $session): string
+    {
+        $key = $session->get(self::CONSOLE_KEY);
+        if (! is_string($key) || $key === '') {
+            $key = Str::random(40);
+            $session->put(self::CONSOLE_KEY, $key);
+        }
+
+        return $key;
+    }
 
     /** The session key holding this login's Cav roster snapshot (Story 1.6). */
     private const CAV_PROFILE_KEY = 'cav_profile';
@@ -332,9 +352,9 @@ class ForumAuthController extends Controller
      */
     public function logout(Request $request, ExitViewAs $exitViewAs, StopActingAs $stopActingAs, RecordSignIn $record, CloseSignedOutConsoleSessions $closeConsole): RedirectResponse
     {
-        // The developer console tabs opened in this session end with it (#834); their bridge kills the shells within
-        // one check.
-        $closeConsole->handle($request->session()->getId());
+        // The developer console tabs opened in this session end with it (#834), those opened before a re-confirmation
+        // too; their bridge kills the shells within one check.
+        $closeConsole->handle(self::consoleKey($request->session()));
 
         // Acting as someone (#379) ends with the session, recorded as stopped like any other stop.
         $admin = $request->attributes->get(ActAs::ADMIN_ATTRIBUTE);

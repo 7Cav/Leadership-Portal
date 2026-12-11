@@ -22,7 +22,8 @@ const props = defineProps({
     people: { type: Array, required: true },
     // `{ data: [{ id, who, reason, tab, openedAt, lasted, lines, ended, endedLabel }], page, lastPage, total, from, to }`
     sessions: { type: Object, required: true },
-    // The open session: a row, plus `ip`, `userAgent`, `signIn` and `commands: [{ id, at, line }]`; or null.
+    // The open session: a row, plus `ip`, `userAgent`, `signIn` and `commands: [{ id, at, line, keys }]`; or null. `keys` is
+    // what was typed for a line where it differs from what the screen showed (edited, recalled, or typed with echo off).
     selected: { type: Object, default: null },
 });
 
@@ -52,7 +53,8 @@ const flyoutOpen = computed({
 const groups = computed(() => byDay(props.sessions.data, (session) => session.openedAt));
 const hasFilters = computed(() => Boolean(props.filters.user_id || props.filters.from || props.filters.to));
 
-// Open now in green, the 4-hour limit and anything that went wrong in amber, every other close quiet.
+// Open now in green; the 4-hour limit, revoked access and a dropped connection in amber; an error in red; every other
+// close quiet.
 const STATUS = {
     null: { word: 'Open now', variant: 'good' },
     'by-user': { word: 'Ended', variant: 'neutral' },
@@ -165,6 +167,9 @@ const count = (n) => n.toLocaleString('en-US');
                     <li v-for="command in selected.commands" :key="command.id" class="px-3 py-2">
                         <p class="font-mono text-[12px] text-muted-foreground">{{ zuluTime(command.at) }}</p>
                         <p class="font-mono text-[13px] break-all whitespace-pre-wrap">{{ command.line || '(an empty line)' }}</p>
+                        <p v-if="command.keys" class="mt-0.5 font-mono text-[12px] break-all whitespace-pre-wrap text-muted-foreground" :data-testid="`history-keys-${command.id}`">
+                            <span class="font-sans">Keys typed:</span> {{ command.keys }}
+                        </p>
                     </li>
                 </ol>
                 <p v-else class="text-[13px] text-muted-foreground">No line was entered.</p>

@@ -122,5 +122,14 @@ describe('ConsoleTerminal', () => {
         wrapper.vm.insert('php artisan queue:failed');
 
         expect(socket.sent).toContainEqual({ t: 'in', d: 'php artisan queue:failed' });
+        // Nothing that would hand the line to the shell.
+        expect(socket.sent.filter((sent) => sent.t === 'in' && /[\r\n\x04]/.test(sent.d))).toEqual([]);
+    });
+
+    it('prints the bridge’s own reason when it gives one', () => {
+        const { socket } = makeWrapper();
+        message(socket, { t: 'closed', ended: 'error', message: 'That line is longer than 10000 characters, too long to record, so it was not run and the session closed.' });
+
+        expect(term.current.written).toContain('too long to record, so it was not run');
     });
 });

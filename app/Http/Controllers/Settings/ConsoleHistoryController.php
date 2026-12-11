@@ -67,6 +67,7 @@ class ConsoleHistoryController extends Controller
                     'id' => $command->id,
                     'at' => $command->entered_at->toIso8601String(),
                     'line' => $command->line,
+                    'keys' => $command->keys,
                 ])->values(),
             ],
         ]);

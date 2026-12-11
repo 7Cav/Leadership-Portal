@@ -12,8 +12,9 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * The developer console's sessions and the lines entered in them (#834). Every write of a session's state or a line is
- * reached through an audited Command; the one exception is {@see seen()}, the bridge's every-2-seconds heartbeat, which
- * changes nothing anyone reviews.
+ * reached through an audited Command, with two exceptions that change nothing anyone reviews: {@see claim()}, which
+ * uses up the token and marks the session connected (a refused claim is logged), and {@see seen()}, the bridge's
+ * every-2-seconds heartbeat.
  */
 interface ConsoleSessionRepository
 {
@@ -28,8 +29,11 @@ interface ConsoleSessionRepository
      */
     public function claim(int $id, string $tokenHash, CarbonImmutable $now): ?ConsoleSession;
 
-    /** Store one line and count it on the session. Run inside the audit entry's transaction. */
-    public function addCommand(ConsoleSession $session, string $line, CarbonImmutable $now): ConsoleCommand;
+    /**
+     * Store one line and count it on the session, only while it is open and inside its limit; null when it no longer
+     * is. Run inside the audit entry's transaction.
+     */
+    public function addCommand(ConsoleSession $session, string $line, ?string $keys, CarbonImmutable $now): ?ConsoleCommand;
 
     /**
      * Close the session if it is still open: true when this call closed it, false when it was closed already, so a

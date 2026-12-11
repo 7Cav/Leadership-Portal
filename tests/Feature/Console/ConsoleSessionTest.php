@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Repositories\ConsoleSessionRepository;
 use App\Support\Audit\ReasonRequiredException;
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
 
 // #834 — a developer console tab's life in Laravel: opened with a reason and a recent 7cav.us sign-in, claimed once by
@@ -130,6 +131,24 @@ it('claims a token once, and refuses a reused, expired or foreign one, logged', 
     Log::shouldHaveReceived('warning')->with('Console session claim refused: the token expired.', ['console_session_id' => $b->session->id]);
 });
 
+it('refuses a claim for a closed session, and for a user who lost access since, closing that one as revoked', function () {
+    Log::spy();
+    $user = consoleUser();
+    $ended = openConsole($user);
+    $revoked = openConsole($user, tab: 2);
+    $claim = app(ClaimConsoleSession::class);
+    app(CloseConsoleSession::class)->handle(freshSession($ended->session->id), ConsoleSessionEnd::ByUser);
+
+    expect(fn () => $claim->handle($ended->session->id, $ended->token))->toThrow(ConsoleRefused::class);
+
+    $user->forceFill(['has_console_access' => false])->save();
+    expect(fn () => $claim->handle($revoked->session->id, $revoked->token))->toThrow(ConsoleRefused::class)
+        ->and(freshSession($revoked->session->id)->ended)->toBe(ConsoleSessionEnd::Revoked);
+
+    Log::shouldHaveReceived('warning')->with('Console session claim refused: the session is closed.', ['console_session_id' => $ended->session->id]);
+    Log::shouldHaveReceived('warning')->with('Console session claim refused: the user no longer has console access.', ['console_session_id' => $revoked->session->id]);
+});
+
 it('records each line with its tab, as its own audit entry, and counts it', function () {
     $user = consoleUser();
     $session = openConsole($user, tab: 2)->session;
@@ -157,6 +176,27 @@ it('refuses a line for a closed session or a user who lost access, so the bridge
 
     $user->forceFill(['has_console_access' => false])->save();
     expect(fn () => app(RecordConsoleLine::class)->handle(freshSession($open->id), 'ls'))->toThrow(ConsoleRefused::class)
+        ->and(ConsoleCommand::count())->toBe(0);
+});
+
+it('refuses a line for a session closed after it was read, and leaves no entry', function () {
+    $user = consoleUser();
+    $session = freshSession(openConsole($user)->session->id);
+    // The bridge's line call read the session while it was open; End session closes it before the line is written.
+    app(CloseConsoleSession::class)->handle(freshSession($session->id), ConsoleSessionEnd::ByUser);
+
+    expect(fn () => app(RecordConsoleLine::class)->handle($session, 'rm -rf storage'))->toThrow(ConsoleRefused::class)
+        ->and(ConsoleCommand::count())->toBe(0)
+        ->and(AuditLogEntry::query()->where('action', 'console.command')->count())->toBe(0)
+        ->and(freshSession($session->id)->lines)->toBe(0);
+});
+
+it('refuses a line once the 4 hours are up, before anything has closed the session', function () {
+    $session = openConsole(consoleUser())->session;
+
+    CarbonImmutable::setTestNow('2026-12-11 23:42:00');
+
+    expect(fn () => app(RecordConsoleLine::class)->handle(freshSession($session->id), 'ls'))->toThrow(ConsoleRefused::class)
         ->and(ConsoleCommand::count())->toBe(0);
 });
 
@@ -230,13 +270,20 @@ it('sweeps up sessions nothing holds any more', function () {
         ->and(freshSession($unclaimed->id)->ended)->toBe(ConsoleSessionEnd::Unclaimed)
         ->and(freshSession($heldOpened->session->id)->isOpen())->toBeTrue();
 
+    // Past its 4 hours, a session the bridge still checks in for is closed by the sweep too.
     CarbonImmutable::setTestNow('2026-12-11 23:42:00');
-    app(CheckConsoleSession::class)->handle(freshSession($heldOpened->session->id)) ?? null;
-    expect(freshSession($heldOpened->session->id)->ended)->toBe(ConsoleSessionEnd::Limit);
+    app(ConsoleSessionRepository::class)->seen(freshSession($heldOpened->session->id), CarbonImmutable::now());
+    expect(app(SweepConsoleSessions::class)->handle())->toBe(1)
+        ->and(freshSession($heldOpened->session->id)->ended)->toBe(ConsoleSessionEnd::Limit);
 });
 
-it('sweeps from the schedule', function () {
+it('sweeps every minute from the schedule, never two at once', function () {
     $this->artisan('portal:console-sweep')->expectsOutput('Closed 0 console sessions nothing holds any more.')->assertSuccessful();
+
+    $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'portal:console-sweep'));
+    expect($event)->not->toBeNull()
+        ->and($event->expression)->toBe('* * * * *')
+        ->and($event->withoutOverlapping)->toBeTrue();
 });
 
 it('treats two sessions of the same user as two audited sessions', function () {

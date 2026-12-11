@@ -2,6 +2,7 @@ import pty from 'node-pty';
 import { WebSocketServer } from 'ws';
 import { handleConnection } from './connection.js';
 import { createLaravel } from './laravel.js';
+import { originCheck } from './origin.js';
 import { signingKey } from './sign.js';
 
 // The developer console's PTY bridge (#834), run by s6 inside portal-app. It listens on 127.0.0.1 only; the image's
@@ -31,18 +32,24 @@ function spawnShell(cols, rows) {
     });
 }
 
-// A browser always says which page opened the socket: only the portal's own pages may, so another site cannot open one
-// with a visitor's cookies (the single-use token is the main lock; this is a second one).
-const verifyClient = ({ origin }) => origin === appUrl.origin;
-
-const server = new WebSocketServer({ host: '127.0.0.1', port, path: '/console/ws', maxPayload: 1024 * 1024, verifyClient });
+const server = new WebSocketServer({ host: '127.0.0.1', port, path: '/console/ws', maxPayload: 1024 * 1024, verifyClient: originCheck(appUrl) });
 server.on('connection', (ws) => handleConnection(ws, { laravel, spawnShell, log }));
 server.on('listening', () => log(`listening on 127.0.0.1:${port}`));
+server.on('error', (error) => log(`the server failed: ${error.message}`));
+
+// A promise nobody waited on must not take every other tab down with it: logged, and the tab it belonged to has already
+// closed itself. An exception nothing caught leaves the bridge in a state it cannot vouch for: it exits, which hangs up
+// every shell, and s6 starts it again.
+process.on('unhandledRejection', (error) => log(`unhandled: ${error?.stack ?? error}`));
+process.on('uncaughtException', (error) => {
+    log(`fatal: ${error?.stack ?? error}`);
+    process.exit(1);
+});
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.on(signal, () => {
-        // Each socket's close ends its session and kills its shell.
-        for (const client of server.clients) client.close(1001, 'The console is restarting');
+        // Each socket's close ends its session and kills its shell and what it started.
+        for (const client of server.clients) client.terminate();
         server.close(() => process.exit(0));
         setTimeout(() => process.exit(0), 3000).unref();
     });

@@ -6,6 +6,7 @@ import { handleConnection } from '../src/connection.js';
 function fakeShell() {
     const handlers = [];
     return {
+        pid: 4242,
         written: [],
         killed: [],
         write(data) {
@@ -27,7 +28,9 @@ afterEach(() => server?.close());
 async function bridge(laravel) {
     const shell = fakeShell();
     server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
-    server.on('connection', (ws) => handleConnection(ws, { laravel, spawnShell: () => shell }));
+    // Killing the shell's process session is recorded on the fake, by signal.
+    const killSession = (pid, signal) => shell.killed.push(signal);
+    server.on('connection', (ws) => handleConnection(ws, { laravel, spawnShell: () => shell, killSession }));
     await new Promise((resolve) => server.on('listening', resolve));
 
     const client = new WebSocket(`ws://127.0.0.1:${server.address().port}`);
@@ -63,7 +66,7 @@ describe('handleConnection', () => {
 
     it('refuses a token Laravel refuses, and spawns no shell', async () => {
         const spawn = vi.fn();
-        const api = laravel({ claim: vi.fn(async () => Promise.reject(new Error('403'))) });
+        const api = laravel({ claim: vi.fn(async () => Promise.reject(Object.assign(new Error('Laravel answered 403'), { status: 403 }))) });
         server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
         server.on('connection', (ws) => handleConnection(ws, { laravel: api, spawnShell: spawn }));
         await new Promise((resolve) => server.on('listening', resolve));
@@ -78,6 +81,55 @@ describe('handleConnection', () => {
         expect(await code).toBe(4003);
         expect(messages).toEqual([expect.objectContaining({ t: 'closed', ended: 'refused' })]);
         expect(spawn).not.toHaveBeenCalled();
+    });
+
+    it('says the console is unavailable, not refused, when the claim fails for another reason', async () => {
+        const api = laravel({ claim: vi.fn(async () => Promise.reject(new Error('Laravel could not be reached'))) });
+        const { client, messages, closed } = await bridge(api);
+
+        client.send(JSON.stringify({ t: 'auth', session: 12, token: 'abc' }));
+
+        expect(await closed).toBe(4500);
+        expect(messages).toEqual([expect.objectContaining({ t: 'closed', ended: 'error' })]);
+    });
+
+    it('keeps keys and sizes sent while the claim is out, and applies them once it is in', async () => {
+        let release;
+        const api = laravel({ claim: vi.fn(() => new Promise((resolve) => (release = resolve))) });
+        const { shell, client, messages } = await bridge(api);
+
+        client.send(JSON.stringify({ t: 'auth', session: 5, token: 'abc' }));
+        client.send(JSON.stringify({ t: 'resize', cols: 120, rows: 40 }));
+        client.send(JSON.stringify({ t: 'in', d: 'ls' }));
+        await vi.waitFor(() => expect(api.claim).toHaveBeenCalled());
+        release({ id: 5, expires_at: '2026-12-11T12:00:00Z' });
+
+        await vi.waitFor(() => expect(shell.written).toEqual(['ls']));
+        expect(messages[0].t).toBe('ready');
+        expect(shell.resize).toHaveBeenCalledWith(120, 40);
+        client.close();
+    });
+
+    it('ends the session and kills the shell when a client stops answering pings', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+            const api = laravel();
+            const { shell, client, messages } = await bridge(api);
+            client.send(JSON.stringify({ t: 'auth', session: 6, token: 'abc' }));
+            await vi.waitFor(() => expect(messages[0]?.t).toBe('ready'));
+            // The client goes silent: its pongs stop.
+            client.pong = () => {};
+            client._receiver.removeAllListeners('ping');
+            client._receiver.on('ping', () => {});
+
+            vi.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
+
+            await vi.waitFor(() => expect(api.close).toHaveBeenCalledWith(6, 'dropped'));
+            expect(shell.killed).toContain('SIGHUP');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('closes a socket whose first message is not a claim', async () => {

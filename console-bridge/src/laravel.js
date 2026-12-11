@@ -26,8 +26,11 @@ export function httpPost(url, headers, body) {
             response.on('end', () => resolve({ status: response.statusCode, text }));
             response.on('error', reject);
         });
+        // A whole-call deadline: `timeout` alone only notices a silent socket, not an answer that trickles in forever.
+        const deadline = setTimeout(() => request.destroy(new Error(`no answer within ${TIMEOUT_MS} ms`)), TIMEOUT_MS);
         request.on('timeout', () => request.destroy(new Error(`no answer within ${TIMEOUT_MS} ms`)));
         request.on('error', reject);
+        request.on('close', () => clearTimeout(deadline));
         request.end(body);
     });
 }
@@ -63,8 +66,8 @@ export function createLaravel({ baseUrl, host, key, post = httpPost }) {
     return {
         /** Trade the page's single-use token for the session it opens; refused unless Laravel says yes. */
         claim: (session, token) => call('/console/internal/claim', { session, token }),
-        /** Record one line before it runs. Resolves only once the audit entry is written. */
-        line: (session, line) => call(`/console/internal/sessions/${session}/line`, { line }),
+        /** Record one line before it runs, with the keys typed for it when they differ. Resolves only once the audit entry is written. */
+        line: (session, line, keys = null) => call(`/console/internal/sessions/${session}/line`, { line, keys }),
         /** Whether the session may go on: `{ ok: true }`, or `{ ok: false, ended }` once Laravel closed it. */
         alive: (session) => call(`/console/internal/sessions/${session}/alive`),
         /** Record how the session ended. Laravel keeps the first ending it hears of. */

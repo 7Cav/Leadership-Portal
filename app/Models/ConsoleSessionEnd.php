@@ -4,8 +4,8 @@ namespace App\Models;
 
 /**
  * How a developer console session ended (#834), as Console history and the `console.session_closed` entry name it.
- * The bridge reports the ones it sees (the user, idle, the shell exiting, a dropped connection, an audit write that
- * failed); Laravel decides the rest (the 4-hour limit, revoked access, a sign-out, a token never claimed).
+ * The bridge reports the ones it sees (the user, idle, the shell exiting, a dropped connection, and an error: an audit
+ * write that failed, a line too long to record, or the portal no longer answering); Laravel decides the rest (the 4-hour limit, revoked access, a sign-out, a token never claimed).
  */
 enum ConsoleSessionEnd: string
 {

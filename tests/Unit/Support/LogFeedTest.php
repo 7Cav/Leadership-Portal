@@ -64,3 +64,28 @@ it('reads no more than its limit from a large file, from a whole line', function
         ->and(count($read['entries']))->toBeLessThanOrEqual(intdiv(LogFeed::MAX_BYTES, strlen($line)))
         ->and($read['entries'][0]['source'])->toBe('app');
 });
+
+it('keeps a stack trace with the entry it belongs to, so the level filter keeps it too', function () {
+    file_put_contents($this->file, implode("\n", [
+        '[2026-12-11 19:31:07] queue.ERROR: SyncLoasJob failed {"exception":"[object] (RuntimeException(code: 0): 429',
+        '[stacktrace]',
+        '#0 /var/www/html/app/Jobs/SyncLoasJob.php(41): fail()',
+        '"}',
+        '[2026-12-11 19:31:08] app.INFO: Next',
+        '',
+    ]));
+
+    $entries = (new LogFeed($this->directory))->read('2026-12-11', 0)['entries'];
+
+    expect($entries)->toHaveCount(2)
+        ->and($entries[0]['level'])->toBe('error')
+        ->and($entries[0]['context'])->toContain('#0 /var/www/html/app/Jobs/SyncLoasJob.php(41): fail()')
+        ->and($entries[1]['text'])->toBe('Next');
+});
+
+it('refuses a date that is not a day, or a negative offset: the date names the file', function () {
+    $feed = new LogFeed($this->directory);
+
+    expect(fn () => $feed->read('../../.env', null))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $feed->read('2026-12-11', -1))->toThrow(InvalidArgumentException::class);
+});

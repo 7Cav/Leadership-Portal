@@ -13,6 +13,7 @@ class CloseSignedOutConsoleSessions
         private readonly CloseConsoleSession $close,
     ) {}
 
+    /** @param  string  $webSessionId  the console key of the portal session signing out (ForumAuthController::consoleKey()) */
     public function handle(string $webSessionId): int
     {
         $closed = 0;

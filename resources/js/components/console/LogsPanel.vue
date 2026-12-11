@@ -42,7 +42,14 @@ async function read() {
     const query = new URLSearchParams({ date, ...(offset !== null ? { offset: String(offset) } : {}) });
     try {
         const response = await fetch(`${props.endpoint}?${query}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-        if (!response.ok) throw new Error(String(response.status));
+        // Signed out (401, 419) or no longer allowed (403, 404): reading again will not help, so the panel stops.
+        if ([401, 403, 404, 419].includes(response.status)) {
+            following.value = false;
+            clearTimeout(timer);
+            failed.value = true;
+            return;
+        }
+        if (!response.ok) throw new Error(`The log answered ${response.status}`);
         const data = await response.json();
         failed.value = false;
         file.value = data.file;
@@ -56,7 +63,8 @@ async function read() {
                 if (list.value) list.value.scrollTop = list.value.scrollHeight;
             }
         }
-    } catch {
+    } catch (error) {
+        console.error('The console log could not be read', error);
         failed.value = true;
     }
 }

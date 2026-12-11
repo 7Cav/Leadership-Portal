@@ -1,5 +1,6 @@
 <?php
 
+use App\Commands\Console\OpenConsoleSession;
 use App\Http\Controllers\Auth\ForumAuthController;
 use App\Models\AuditLogEntry;
 use App\Models\ConsoleSession;
@@ -71,6 +72,11 @@ it('is a 404 while acting as someone', function () {
     $this->actingAs($this->developer)->post('/act-as', ['kind' => 'user', 'id' => $person->id])->assertRedirect('/home');
 
     $this->actingAs($this->developer)->get('/settings/console')->assertNotFound();
+    // Every console route, not only the page: nothing opens, ends or reads the logs as someone else.
+    $this->actingAs($this->developer)->withSession(signedInMinutesAgo(1))->postJson('/settings/console/sessions', ['reason' => 'x', 'tab' => 1])->assertNotFound();
+    $this->actingAs($this->developer)->postJson('/settings/console/confirm', ['reason' => 'x'])->assertNotFound();
+    $this->actingAs($this->developer)->getJson('/settings/console/logs')->assertNotFound();
+    expect(ConsoleSession::count())->toBe(0);
 });
 
 it('opens a tab with a recent sign-in, and hands over a single-use token', function () {
@@ -132,14 +138,27 @@ it('closes the console tabs of the portal session that signs out', function () {
     $this->actingAs($this->developer)->withSession(signedInMinutesAgo(1))
         ->postJson('/settings/console/sessions', ['reason' => 'Check', 'tab' => 1])->assertOk();
     $webSession = session()->getId();
-    // Another portal session's tab stays open.
-    $this->withCookie(config('session.cookie'), 'another-session-id-000000000000000000000')
-        ->postJson('/settings/console/sessions', ['reason' => 'Elsewhere', 'tab' => 1]);
+    // A tab of another portal session (another browser) stays open.
+    app(OpenConsoleSession::class)->handle($this->developer, 'Elsewhere', 1, null, null, CarbonImmutable::now(), 'another-portal-session');
 
     // As a browser does: the same session cookie on the next request.
     $this->withCookie(config('session.cookie'), $webSession)->post('/logout')->assertRedirect(route('login'));
 
     expect(ConsoleSession::query()->orderBy('id')->pluck('ended')->all())->toBe([ConsoleSessionEnd::SignedOut, null]);
+});
+
+it('still closes a tab opened before the session id changed, as a 7cav.us re-confirmation changes it', function () {
+    $this->actingAs($this->developer)->withSession(signedInMinutesAgo(1))
+        ->postJson('/settings/console/sessions', ['reason' => 'Check', 'tab' => 1])->assertOk();
+    $store = app('session.store');
+    $before = $store->getId();
+    $store->regenerate();
+    $store->save();
+    expect($store->getId())->not->toBe($before);
+
+    $this->withCookie(config('session.cookie'), $store->getId())->post('/logout')->assertRedirect(route('login'));
+
+    expect(ConsoleSession::query()->sole()->ended)->toBe(ConsoleSessionEnd::SignedOut);
 });
 
 it('feeds the Logs panel from the shared daily file, then what was written after', function () {

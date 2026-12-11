@@ -36,12 +36,21 @@ class Eloquent implements ConsoleSessionRepository
         return $claimed === 1 ? $this->find($id) : null;
     }
 
-    public function addCommand(ConsoleSession $session, string $line, CarbonImmutable $now): ConsoleCommand
+    public function addCommand(ConsoleSession $session, string $line, ?string $keys, CarbonImmutable $now): ?ConsoleCommand
     {
-        $command = ConsoleCommand::query()->create(['console_session_id' => $session->id, 'line' => $line, 'entered_at' => $now]);
-        ConsoleSession::query()->whereKey($session->id)->increment('lines', 1, ['last_seen_at' => $now]);
+        // Counted first, and only while still open and inside its limit: the row stays locked until the audit entry
+        // commits, so a close that lands meanwhile waits for it, and one that landed first leaves nothing to count.
+        $counted = ConsoleSession::query()
+            ->whereKey($session->id)
+            ->whereNull('closed_at')
+            ->where('expires_at', '>', $now)
+            ->increment('lines', 1, ['last_seen_at' => $now]);
 
-        return $command;
+        if ($counted !== 1) {
+            return null;
+        }
+
+        return ConsoleCommand::query()->create(['console_session_id' => $session->id, 'line' => $line, 'keys' => $keys, 'entered_at' => $now]);
     }
 
     public function close(ConsoleSession $session, ConsoleSessionEnd $ended, CarbonImmutable $now): bool

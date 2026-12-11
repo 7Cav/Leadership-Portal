@@ -4,6 +4,7 @@ namespace App\Commands\Console;
 
 use App\Authorization\ConsoleAccess;
 use App\Models\ConsoleSession;
+use App\Models\ConsoleSessionEnd;
 use App\Repositories\ConsoleSessionRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
@@ -11,13 +12,15 @@ use Illuminate\Support\Facades\Log;
 /**
  * The bridge trades the page's single-use token for the session it opens (#834). Refused, and logged, when the token
  * does not match that session, was used before, has expired, or the session is closed or its user lost access: a
- * refused claim spawns no shell.
+ * refused claim spawns no shell. A session whose user lost access is closed as revoked there and then, rather than left
+ * claimed with no shell until the sweep calls it a dropped connection.
  */
 class ClaimConsoleSession
 {
     public function __construct(
         private readonly ConsoleSessionRepository $sessions,
         private readonly ConsoleAccess $access,
+        private readonly CloseConsoleSession $close,
     ) {}
 
     /** @throws ConsoleRefused */
@@ -31,6 +34,7 @@ class ClaimConsoleSession
         }
 
         if (! $this->access->holds($session->user)) {
+            $this->close->handle($session, ConsoleSessionEnd::Revoked);
             $this->refuse($sessionId, 'the user no longer has console access');
         }
 

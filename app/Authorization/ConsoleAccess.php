@@ -6,8 +6,8 @@ use App\Models\User;
 
 /**
  * Who may use the developer console (#834). Holding it takes the `has_console_access` grant (set only from the host
- * shell) and the `is_admin` flag both, checked again on every bridge call, so revoking either ends an open session
- * within one heartbeat.
+ * shell) and the `is_admin` flag both, checked again on every claim, line and heartbeat of the bridge, so revoking
+ * either ends an open session within one heartbeat.
  *
  * Opening the page takes more: the real person, signed in as themselves. Not while an Admin acts as someone (the
  * request then runs as that person), not during a view-as preview, and not in the tutorial's practice copy. In all of

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { signatureHeaders, signingKey } from '../src/sign.js';
 
-// The same vector is checked on the Laravel side (tests/Feature/Console/ConsoleBridgeSignatureTest.php), so the two
+// The same vector is checked on the Laravel side (tests/Feature/Console/ConsoleBridgeEndpointsTest.php), so the two
 // sides cannot drift apart.
 describe('sign', () => {
     it('derives the key from APP_KEY and signs time, method, path and body', () => {

@@ -44,6 +44,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('console_session_id')->constrained('console_sessions')->restrictOnDelete();
             $table->text('line');
+            // The keys typed for it, where they differ from what the screen showed (an edited or recalled line, or one
+            // typed with echo off); control keys in caret form.
+            $table->text('keys')->nullable();
             $table->timestamp('entered_at');
         });
     }

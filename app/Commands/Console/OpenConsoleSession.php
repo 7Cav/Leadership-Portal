@@ -14,9 +14,9 @@ use Illuminate\Support\Str;
  * Open a developer console tab (#834): `console.session_opened` in the audit log with the reason, the address, the
  * browser and when the 7cav.us sign-in was confirmed, and a single-use token for the WebSocket, valid for 60 seconds.
  *
- * Opening takes a 7cav.us sign-in from the last 15 minutes. Another tab on a page that already holds an open session
- * may open without one: it takes that session's sign-in time and its 4-hour limit, so tabs never stretch a session
- * past the 4 hours its sign-in bought.
+ * Opening takes a 7cav.us sign-in from the last 15 minutes, and gives the tab 4 hours. Another tab in a portal session
+ * that already holds an open one may open without a fresh sign-in: it takes that session's sign-in time and its limit,
+ * so it never outlives the session it was opened beside.
  */
 class OpenConsoleSession
 {
@@ -34,7 +34,7 @@ class OpenConsoleSession
 
     /**
      * @param  ?CarbonImmutable  $signedInAt  when this portal session last completed the 7cav.us sign-in, if known
-     * @param  string  $webSessionId  the portal session it opens in; signing out of it closes the tab
+     * @param  string  $webSessionId  the console key of the portal session it opens in (ForumAuthController::consoleKey()); signing out of it closes the tab
      *
      * @throws ConsoleRefused without console access, or with a sign-in too old and no open session on the page
      */

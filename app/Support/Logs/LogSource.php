@@ -11,8 +11,8 @@ use Monolog\LogRecord;
  * so each line names the container that wrote it, as `[2026-12-09 19:31:07] queue.ERROR: …`. The developer console's
  * Logs panel reads that name back ({@see LogFeed}), and `grep` reads it as it is.
  *
- * The source is LOG_SOURCE when the environment sets it, otherwise the command the process runs: `queue:work` is the
- * queue, `schedule:work` and `schedule:run` the scheduler, anything else the app. A long-running worker puts what it
+ * The source is LOG_SOURCE when the environment sets it, otherwise the command the process runs: `queue:work` and
+ * `queue:listen` are the queue, `schedule:work` and `schedule:run` the scheduler, anything else the app. A long-running worker puts what it
  * found into its own environment ({@see inherit()}), so the commands the scheduler starts as child processes log as the
  * scheduler too.
  */

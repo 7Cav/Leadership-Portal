@@ -13,12 +13,13 @@ import { FONT_SIZES, clock, endingText, hoursMinutes } from '@/lib/console';
 import { forumDate, zuluTime } from '@/lib/forumDate';
 import { postJson } from '@/lib/postJson';
 
-// Settings › Developer console (#834, the mockup in rework/console): a real `sh` in portal-app as www-data, for the
+// Developer › Console (#834, the mockup in rework/console): a real `sh` in portal-app as www-data, for the
 // people granted console access from the host shell. Opening takes a reason and a 7cav.us sign-in from the last 15
 // minutes (else the round trip to 7cav.us, which brings the reason back and opens straight away). Each tab is its own
 // session with its own single-use token. A session closes after 30 minutes without input (warned 2 minutes before)
-// or 4 hours after it opened; a closed tab keeps its scrollback until the page is left. Nothing here decides what is
-// recorded: the bridge records every line before the shell gets it.
+// or 4 hours after it opened (a tab added without a fresh sign-in, with the tab it was added beside); a closed tab keeps
+// its scrollback until the page is left. Nothing here decides what is recorded: the bridge records every line before
+// the shell gets it.
 const props = defineProps({
     signIn: { type: Object, required: true },
     resume: { type: String, default: null },
@@ -89,6 +90,7 @@ function update(tab, state) {
     tab.status = state.status;
     if (state.status === 'closed') {
         tab.ended = state.ended;
+        tab.message = state.message ?? null;
         tab.idleMs = null;
     }
     if (state.expiresAt) tab.expiresAt = state.expiresAt;
@@ -120,7 +122,15 @@ async function endAll() {
 
 async function endTab(tab) {
     terminals.value[tab.n]?.end();
-    await postJson(`/settings/console/sessions/${tab.session}/end`, {}).catch(() => null);
+    try {
+        const { ok, status } = await postJson(`/settings/console/sessions/${tab.session}/end`, {});
+        if (ok) return;
+        console.error(`Ending console session ${tab.session} answered ${status}`);
+    } catch (error) {
+        console.error(`Ending console session ${tab.session} failed`, error);
+    }
+    // The bridge was told directly, and the portal closes a session nothing holds within a minute; say so.
+    problem.value = 'The portal did not confirm the end of the session. It closes on its own within a minute.';
 }
 
 async function closeTab(tab) {
@@ -160,7 +170,7 @@ function toggleFullScreen() {
 }
 const onFullScreen = () => (fullScreen.value = document.fullscreenElement === frame.value);
 
-// Ctrl+K anywhere on the page while a session is open; the terminal handles it itself when it has the focus.
+// Ctrl+K (Cmd+K on a Mac) anywhere on the page once a tab exists; the terminal handles it itself when it has the focus.
 function onKey(event) {
     if (tabs.value.length && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -258,8 +268,8 @@ const darkKbd = 'inline-grid h-5 min-w-5 place-items-center rounded border borde
                 Nothing was entered for {{ limits.idleMinutes - limits.warnMinutes }} minutes. Press any key in the terminal, or stay connected here.
                 <template #action><Button data-testid="console-stay" @click="stay">Stay connected</Button></template>
             </Notice>
-            <Notice v-if="active?.status === 'closed'" tone="info" :title="endingText(active.ended)" live="status" data-testid="console-closed">
-                The shell has ended. Its lines are in Console history; the scrollback below stays until you leave the page.
+            <Notice v-if="active?.status === 'closed'" :tone="active.ended === 'error' ? 'critical' : 'info'" :title="endingText(active.ended)" live="status" data-testid="console-closed">
+                <template v-if="active.message">{{ active.message }} </template>The shell has ended. Its lines are in Console history; the scrollback below stays until you leave the page.
                 <template #action><Button variant="primary" :disabled="opening" @click="openTab">Open a new session</Button></template>
             </Notice>
 
@@ -326,6 +336,7 @@ const darkKbd = 'inline-grid h-5 min-w-5 place-items-center rounded border borde
                                 @idle="idle(tab, $event)"
                                 @input="input(tab)"
                                 @palette="paletteOpen = true"
+                                @clipboard="problem = $event"
                             />
                         </div>
                     </div>

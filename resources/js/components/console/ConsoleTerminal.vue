@@ -21,7 +21,8 @@ const props = defineProps({
 
 // `state`: { status: 'connecting' | 'open' | 'closed', ended, message }; `idle`: closes in ms; `input`: a key was sent;
 // `palette`: Ctrl+K in the terminal.
-const emit = defineEmits(['state', 'idle', 'input', 'palette']);
+// `clipboard`: a copy or paste the browser refused, in words.
+const emit = defineEmits(['state', 'idle', 'input', 'palette', 'clipboard']);
 
 const host = ref(null);
 let terminal;
@@ -40,7 +41,8 @@ function close(ended, message = null) {
     closed = true;
     terminal.options.disableStdin = true;
     terminal.options.cursorBlink = false;
-    terminal.write(`\r\n\x1b[33m${endingText(ended)} The scrollback stays here until you leave the page.\x1b[0m\r\n`);
+    // The bridge's own words when it has them (a line not recorded and not run, say), else how this kind of ending reads.
+    terminal.write(`\r\n\x1b[33m${message ?? endingText(ended)} The scrollback stays here until you leave the page.\x1b[0m\r\n`);
     emit('state', { status: 'closed', ended, message });
 }
 
@@ -49,6 +51,7 @@ function handle(raw) {
     try {
         message = JSON.parse(raw.data);
     } catch {
+        console.warn('An unreadable message from the console bridge was ignored.');
         return;
     }
 
@@ -80,7 +83,8 @@ onMounted(() => {
     terminal.open(host.value);
     fit.fit();
 
-    // Ctrl+K opens the command list; Ctrl+Shift+C and Ctrl+Shift+V copy and paste where Ctrl+C must stay an interrupt.
+    // Ctrl+K (Cmd+K on a Mac) opens the command list; Ctrl+Shift+C and Ctrl+Shift+V copy and paste where Ctrl+C must stay
+    // an interrupt. A clipboard the browser refuses is said in the terminal's own line, not lost.
     terminal.attachCustomKeyEventHandler((event) => {
         if (event.type !== 'keydown') return true;
         const key = event.key.toLowerCase();
@@ -90,11 +94,14 @@ onMounted(() => {
             return false;
         }
         if (event.ctrlKey && event.shiftKey && key === 'c') {
-            if (terminal.hasSelection()) navigator.clipboard?.writeText(terminal.getSelection());
+            if (terminal.hasSelection()) navigator.clipboard?.writeText(terminal.getSelection()).catch(() => emit('clipboard', 'The browser did not allow copying.'));
             return false;
         }
         if (event.ctrlKey && event.shiftKey && key === 'v') {
-            navigator.clipboard?.readText().then((text) => text && !closed && terminal.paste(text));
+            navigator.clipboard
+                ?.readText()
+                .then((text) => text && !closed && terminal.paste(text))
+                .catch(() => emit('clipboard', 'The browser did not allow pasting. Use the browser’s own Paste, or Shift+Insert.'));
             return false;
         }
         return true;

@@ -11,8 +11,9 @@ use Carbon\CarbonImmutable;
 
 /**
  * One line entered in a console tab (#834): `console.command` in the audit log, with the line as the screen showed it
- * at Enter and its tab. The bridge waits for this before the shell gets the Enter, and closes the session when it
- * fails, so a line that is not here never ran. What the line printed is never sent here.
+ * at Enter, the keys typed for it where they differ, and its tab. The bridge waits for this before the shell gets the
+ * key that hands the line over (Enter, Ctrl+J, or Ctrl+D after text), and closes the session when it fails. What the
+ * line printed is never sent here.
  */
 class RecordConsoleLine
 {
@@ -22,20 +23,26 @@ class RecordConsoleLine
         private readonly ConsoleAccess $access,
     ) {}
 
-    /** @throws ConsoleRefused when the session is closed or its user lost access: the line must not run */
-    public function handle(ConsoleSession $session, string $line): ConsoleCommand
+    /** @throws ConsoleRefused when the session is closed, past its limit or its user lost access: the line must not run */
+    public function handle(ConsoleSession $session, string $line, ?string $keys = null): ConsoleCommand
     {
-        if (! $session->isOpen() || ! $this->access->holds($session->user)) {
+        $now = CarbonImmutable::now();
+        if (! $session->isOpen() || $session->expires_at <= $now || ! $this->access->holds($session->user)) {
             throw new ConsoleRefused(ConsoleRefused::CLOSED, 'The console session is no longer open.');
         }
 
-        return $this->audit->record(
-            actorId: $session->user_id,
-            action: 'console.command',
-            reason: null,
-            reasonRequired: false,
-            mutation: fn () => $this->sessions->addCommand($session, $line, CarbonImmutable::now()),
-            notes: ["Tab {$session->tab}", $line === '' ? '(an empty line)' : $line],
-        );
+        try {
+            return $this->audit->record(
+                actorId: $session->user_id,
+                action: 'console.command',
+                reason: null,
+                reasonRequired: false,
+                // A close that landed after the check above: the entry rolls back and the line does not run.
+                mutation: fn () => $this->sessions->addCommand($session, $line, $keys, $now) ?? throw new SessionAlreadyClosed,
+                notes: ["Tab {$session->tab}", $line === '' ? '(an empty line)' : $line, ...($keys === null ? [] : ["Keys typed: {$keys}"])],
+            );
+        } catch (SessionAlreadyClosed) {
+            throw new ConsoleRefused(ConsoleRefused::CLOSED, 'The console session is no longer open.');
+        }
     }
 }

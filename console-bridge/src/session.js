@@ -1,12 +1,19 @@
 import { LineCapture } from './lineCapture.js';
+import { killSession as killProcessSession } from './processes.js';
 
 // One console tab (#834): one `sh` in a PTY, one session in Laravel. Everything that keeps it honest lives here:
 //
-// - Every Enter waits for Laravel to write its audit entry, and only then reaches the shell. If the entry cannot be
-//   written the line is never sent and the session closes: nothing runs unrecorded.
+// - Every key that hands a line to the shell waits for Laravel to write its audit entry, and only then reaches the
+//   shell. If the entry cannot be written the key is never sent and the session closes. Those keys are Enter (\r),
+//   Ctrl+J (\n) and Ctrl+D on a line with text on it, each of which ends a line in the terminal's line mode. What a
+//   program reading raw keys does with them, or a terminal reconfigured with `stty` (whose own line is recorded), is
+//   beyond what the bridge can see.
 // - It closes after 30 minutes without input (with a warning 2 minutes before) and whenever Laravel says it is over:
 //   revoked access, the 4-hour limit, a sign-out or "End session" on the page. Laravel is asked every 2 seconds.
-// - The PTY is killed whenever it closes, however it closes.
+// - Each line is recorded as the screen showed it, and with the keys typed for it when those differ (an edited line, a
+//   recalled one, or one typed with echo off), so a line the screen hides is still on record.
+// - A line too long to record whole is not run: the session closes instead.
+// - The PTY, and every process the shell started in its session, is killed whenever it closes, however it closes.
 
 export const LIMITS = {
     idleMs: 30 * 60 * 1000,
@@ -17,11 +24,16 @@ export const LIMITS = {
     // How long the screen must stay quiet before a line is read off it, and the most an Enter waits for that.
     settleMs: 40,
     settleMaxMs: 400,
-    // The longest line recorded; anything longer is cut there, and says so.
+    // The longest line that can be recorded; a longer one is not run and the session closes.
     lineMax: 10000,
+    // The longest wait for the screen to catch up with the shell; past it the session closes rather than guess.
+    drawMaxMs: 3000,
 };
 
-const INTERRUPTS = /[\x03\x04]/;
+// Keys that end a line in the terminal's line mode: recorded before they reach the shell. Ctrl+D ends one only when
+// there is text before it (alone, it is end of input).
+const SUBMITS = /[\r\n\x04]/;
+const INTERRUPT = '\x03';
 
 export class BridgeSession {
     /**
@@ -33,8 +45,8 @@ export class BridgeSession {
      * @param {() => void} [deps.onClosed]
      * @param {(message: string) => void} [deps.log]
      */
-    constructor({ id, send, laravel, spawnShell, cols = 80, rows = 24, onClosed = () => {}, log = () => {}, now = () => Date.now(), limits = LIMITS }) {
-        Object.assign(this, { id, send, laravel, spawnShell, onClosed, log, now, limits });
+    constructor({ id, send, laravel, spawnShell, cols = 80, rows = 24, onClosed = () => {}, log = () => {}, now = () => Date.now(), limits = LIMITS, killSession = killProcessSession }) {
+        Object.assign(this, { id, send, laravel, spawnShell, onClosed, log, now, limits, killSession });
         this.cols = cols;
         this.rows = rows;
         this.capture = new LineCapture(cols, rows);
@@ -46,16 +58,19 @@ export class BridgeSession {
         this.warned = false;
         this.aliveFailures = 0;
         this.timers = [];
+        // The keys typed since the last line went to the shell, for the record.
+        this.typed = '';
     }
 
     start() {
         this.pty = this.spawnShell(this.cols, this.rows);
         this.pty.onData((data) => {
+            if (this.closed) return;
             this.lastOutputAt = this.now();
-            this.drawn = this.drawn.then(() => this.capture.write(data));
-            if (!this.closed) this.send({ t: 'out', d: data });
+            this.drawn = this.drawn.then(() => this.capture.write(data)).catch((error) => this.log(`session ${this.id}: the screen copy failed: ${error.message}`));
+            this.send({ t: 'out', d: data });
         });
-        this.pty.onExit(() => this.close('exited'));
+        this.pty.onExit(() => this.close('exited').catch((error) => this.log(`session ${this.id}: closing failed: ${error.message}`)));
 
         this.timers.push(setInterval(() => this.checkIdle(), 1000));
         this.timers.push(setInterval(() => this.checkAlive(), this.limits.aliveEveryMs));
@@ -67,7 +82,13 @@ export class BridgeSession {
     input(data) {
         this.lastInputAt = this.now();
         this.warned = false;
-        this.queue = this.queue.then(() => this.type(String(data))).catch((error) => this.close('error', error.message));
+        this.queue = this.queue
+            .then(() => this.type(String(data)))
+            .catch((error) => {
+                this.log(`session ${this.id}: handling keys failed, closing: ${error.stack ?? error.message}`);
+
+                return this.close('error', 'Something went wrong in the console, so the session closed. The last line may not have run.');
+            });
 
         return this.queue;
     }
@@ -90,26 +111,48 @@ export class BridgeSession {
         let rest = data;
 
         while (rest.length > 0 && !this.closed) {
-            const enter = rest.indexOf('\r');
+            const enter = rest.search(SUBMITS);
             const keys = enter === -1 ? rest : rest.slice(0, enter);
 
             if (keys) {
                 if (this.capture.awaitingStart) {
-                    await this.drawn;
+                    await this.screenDrawn();
                     this.capture.markStart();
                 }
                 this.pty.write(keys);
-                if (INTERRUPTS.test(keys)) this.capture.forget();
+                this.typed += keys;
+                if (keys.includes(INTERRUPT)) {
+                    this.capture.forget();
+                    this.typed = '';
+                }
             }
 
             if (enter === -1) return;
 
+            const key = rest[enter];
+            rest = rest.slice(enter + 1);
             await this.settle();
-            let line = this.capture.capture();
-            if (line.length > this.limits.lineMax) line = `${line.slice(0, this.limits.lineMax)} [cut at ${this.limits.lineMax} characters]`;
+            // Nothing typed since the last line: an empty one, not whatever the prompt shows.
+            const line = this.capture.awaitingStart ? '' : this.capture.capture();
+            const typed = visibleKeys(this.typed);
+
+            // Ctrl+D with nothing typed is end of input, not a line: it goes straight through (sh exits on it).
+            if (key === '\x04' && line === '' && typed === '') {
+                this.pty.write(key);
+                this.capture.forget();
+                continue;
+            }
+
+            if (line.length > this.limits.lineMax || typed.length > this.limits.lineMax) {
+                // Fail closed: a line that cannot be recorded whole never runs.
+                this.log(`session ${this.id}: a line too long to record (${Math.max(line.length, typed.length)} characters), closing`);
+                await this.close('error', `That line is longer than ${this.limits.lineMax} characters, too long to record, so it was not run and the session closed.`);
+
+                return;
+            }
 
             try {
-                await this.laravel.line(this.id, line);
+                await this.laravel.line(this.id, line, typed === line ? null : typed);
             } catch (error) {
                 // Fail closed: the line was not recorded, so it never runs.
                 this.log(`session ${this.id}: could not record a line, closing: ${error.message}`);
@@ -119,10 +162,16 @@ export class BridgeSession {
             }
 
             if (this.closed) return;
-            this.pty.write('\r');
+            this.pty.write(key);
             this.capture.forget();
-            rest = rest.slice(enter + 1);
+            this.typed = '';
         }
+    }
+
+    /** What the shell printed has reached the screen copy; a screen that never catches up closes the session. */
+    async screenDrawn() {
+        const settled = await within(this.drawn, this.limits.drawMaxMs);
+        if (!settled) throw new Error(`the screen copy did not catch up within ${this.limits.drawMaxMs} ms`);
     }
 
     /** Wait until what the keys made the shell print has been drawn, so the screen shows the whole line. */
@@ -132,7 +181,7 @@ export class BridgeSession {
         while (this.now() - this.lastOutputAt < this.limits.settleMs && this.now() - started < this.limits.settleMaxMs) {
             await sleep(this.limits.settleMs);
         }
-        await this.drawn;
+        await this.screenDrawn();
     }
 
     checkIdle() {
@@ -140,7 +189,7 @@ export class BridgeSession {
         const idle = this.now() - this.lastInputAt;
 
         if (idle >= this.limits.idleMs) {
-            this.close('idle');
+            this.close('idle').catch((error) => this.log(`session ${this.id}: closing failed: ${error.message}`));
         } else if (idle >= this.limits.idleMs - this.limits.warnBeforeMs && !this.warned) {
             this.warned = true;
             this.send({ t: 'idle', closesInMs: this.limits.idleMs - idle });
@@ -153,9 +202,22 @@ export class BridgeSession {
         try {
             const answer = await this.laravel.alive(this.id);
             this.aliveFailures = 0;
-            // Laravel already closed it and recorded why: only the PTY is left to end.
-            if (answer?.ok !== true) await this.close(answer?.ended ?? 'revoked', null, { tellLaravel: false });
+            if (answer?.ok === true) return;
+            if (answer?.ok === false && typeof answer.ended === 'string') {
+                // Laravel already closed it and recorded why: only the PTY is left to end.
+                await this.close(answer.ended, null, { tellLaravel: false });
+            } else {
+                this.log(`session ${this.id}: the alive check gave an answer it cannot read, closing`);
+                await this.close('error', 'The portal gave an answer the console could not read, so the session closed.');
+            }
         } catch (error) {
+            // A refusal (a 4xx: no such session, a signature it rejects) will not change on the next try.
+            if (error.status >= 400 && error.status < 500) {
+                this.log(`session ${this.id}: the alive check was refused (${error.status}), closing`);
+                await this.close('error', 'The portal no longer accepts this session, so it closed.');
+
+                return;
+            }
             this.aliveFailures += 1;
             this.log(`session ${this.id}: the alive check failed (${this.aliveFailures}): ${error.message}`);
             if (this.aliveFailures >= this.limits.aliveFailures) await this.close('error', 'The portal stopped answering, so the session closed.');
@@ -170,18 +232,12 @@ export class BridgeSession {
         this.closed = true;
         this.timers.forEach(clearInterval);
 
-        try {
-            this.pty?.kill('SIGHUP');
-            const pty = this.pty;
-            setTimeout(() => {
-                try {
-                    pty?.kill('SIGKILL');
-                } catch {
-                    // Already gone.
-                }
-            }, 2000).unref?.();
-        } catch {
-            // Already gone.
+        // A hangup first, so programs can tidy up, then a kill to whatever is left two seconds later: the shell and every
+        // process it started in its session, background jobs included.
+        const pid = this.pty?.pid;
+        if (pid) {
+            this.killSession(pid, 'SIGHUP');
+            setTimeout(() => this.killSession(pid, 'SIGKILL'), 2000).unref?.();
         }
 
         this.send({ t: 'closed', ended, message });
@@ -198,6 +254,29 @@ export class BridgeSession {
         this.capture.dispose();
         this.onClosed();
     }
+}
+
+/** Resolves true once `promise` settles, or false after `ms`. */
+async function within(promise, ms) {
+    let timer;
+    const settled = await Promise.race([promise.then(() => true, () => true), new Promise((resolve) => (timer = setTimeout(() => resolve(false), ms)))]);
+    clearTimeout(timer);
+
+    return settled;
+}
+
+/** Keys as a person reads them: Enter as ⏎, other control keys in caret form (^C, ^[ for Escape), the rest as typed. */
+export function visibleKeys(keys) {
+    return [...keys]
+        .map((char) => {
+            const code = char.codePointAt(0);
+            if (char === '\r' || char === '\n') return '⏎';
+            if (code < 0x20) return `^${String.fromCharCode(code + 0x40)}`;
+            if (code === 0x7f) return '^?';
+
+            return char;
+        })
+        .join('');
 }
 
 function sleep(ms) {

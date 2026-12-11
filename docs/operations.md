@@ -101,7 +101,7 @@ change its schedule there. All times are UTC.
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
 | `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
-| `portal:console-sweep` | every minute | closes developer console sessions the bridge no longer holds (a crash, a restart) or past their 4-hour limit | always |
+| `portal:console-sweep` | every minute | closes developer console sessions the bridge no longer holds (a crash, a restart), whose token was never claimed, or past their 4-hour limit | always |
 
 The sync commands queue their job, so a queue worker picks it up; add `--now` to run one in the foreground instead,
 e.g. `php artisan portal:sync-roster --now` for the first sync. Locally, `php artisan schedule:work` runs the
@@ -294,7 +294,7 @@ so the maintenance page, a 413 for an upload over the size limit and CORS prefli
 
 ## Developer console
 
-Settings › Developer console is a shell in `portal-app` as `www-data` in `/var/www/html`, the same as
+Developer › Console is a shell in `portal-app` as `www-data` in `/var/www/html`, the same as
 `docker compose exec portal-app sh`, for the people given console access. Nobody else sees the page, not even an
 Admin. Access is granted only from the host, never in the portal, and only to an Admin:
 
@@ -305,9 +305,12 @@ docker compose exec portal-app php artisan portal:console "Forum Username" --rev
 
 - Opening a session takes a reason and a 7cav.us sign-in from the last 15 minutes; an older one goes to 7cav.us and
   straight back. A session closes after 30 minutes without input or 4 hours after it opened. Revoking access, signing
-  out or *End session* ends the shell within seconds.
-- The audit log records the opening (who, reason, address, browser, sign-in time), every line entered (never the
-  output) and the close. If a line cannot be recorded it is not run and the session closes. Admins read every
+  out or *End session* ends the shell, and every process it started in its session (background jobs too), within
+  seconds. A process started with `setsid` leaves that session and is not followed.
+- The audit log records the opening (who, reason, address, browser, sign-in time), every line handed to the shell
+  (Enter, Ctrl+J, or Ctrl+D after text: the line as the screen showed it, and the keys typed where they differ; never
+  the output) and the close. If a line cannot be recorded, or is over 10,000 characters, it is not run and the session
+  closes. A program reading raw keys (an editor, say) is recorded only by the lines that started it. Admins read every
   session in Administration › Console history.
 - The shell runs in a small Node service in the image (the console bridge, an s6 service beside nginx and PHP-FPM).
   It listens on 127.0.0.1:8081 only; nginx passes `/console/ws` to it, so the reverse proxy must pass WebSocket

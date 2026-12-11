@@ -23,7 +23,7 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
- * Settings › Developer console (#834): a real `sh` in portal-app, for the people granted console access from the host
+ * Developer › Console (#834): a real `sh` in portal-app, for the people granted console access from the host
  * shell. Anyone else gets a 404, as does a granted Admin acting as someone, previewing, or in the tutorial. The page
  * opens a session (a reason, and a 7cav.us sign-in from the last 15 minutes, or the round trip to get one), then talks
  * to the PTY bridge over `/console/ws` with the single-use token it was handed. The controller only authorises and
@@ -86,7 +86,7 @@ class DeveloperConsoleController extends Controller
                 $request->ip(),
                 $request->userAgent(),
                 $this->signedInAt($request),
-                $request->session()->getId(),
+                ForumAuthController::consoleKey($request->session()),
             );
         } catch (ConsoleRefused $refused) {
             return response()->json(['refused' => $refused->why, 'message' => $refused->getMessage()], $refused->why === ConsoleRefused::NO_ACCESS ? 404 : 409);

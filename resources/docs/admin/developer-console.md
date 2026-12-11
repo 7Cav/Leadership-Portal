@@ -17,7 +17,7 @@ Only people given console access see **Developer › Console**. It is granted fr
 
 1. Open **Developer**, then **Console**.
 2. Write why you are opening it, such as "LOA sync failed twice tonight". Admins see this in **Console history** beside every line you enter.
-3. Select **Open session**. If you signed in to 7cav.us more than 15 minutes ago, you go to 7cav.us to confirm it is you and come straight back; the session then opens on its own.
+3. Select **Open session**. If you signed in to 7cav.us more than 15 minutes ago, the button reads **Confirm on 7cav.us and open**: you go to 7cav.us to confirm it is you and come straight back, and the session then opens on its own.
 
 ## Work in it
 
@@ -28,7 +28,7 @@ Only people given console access see **Developer › Console**. It is granted fr
 
 ## How it ends
 
-1. A session closes after 30 minutes without input; 2 minutes before, a warning offers **Stay connected**. It always closes 4 hours after it opened.
+1. A session closes after 30 minutes without input; 2 minutes before, a warning offers **Stay connected**. It always closes 4 hours after it opened; a tab added later without signing in again closes with the tab it was added beside.
 2. **End session**, signing out, reloading the page, or losing your console access ends it within seconds. The scrollback stays readable until you leave the page.
 
-> [!good-to-know] Every line you enter is recorded, in tinker too, but never what it prints. If a line cannot be recorded, it does not run and the session closes.
+> [!good-to-know] Every line you enter is recorded, in tinker too, but never what it prints: what the screen shows, and the keys you typed where they differ. If a line cannot be recorded, or is longer than 10,000 characters, it does not run and the session closes.

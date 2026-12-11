@@ -46,17 +46,18 @@ class BridgeController extends Controller
     public function line(Request $request, int $session, RecordConsoleLine $record): JsonResponse
     {
         // From the raw body, not the input bag: the global TrimStrings would trim the line and drop bidi controls,
-        // and the audit log keeps exactly what was on screen. An empty Enter is a line too. The bridge cuts a line
-        // at 10,000 characters.
+        // and the audit log keeps exactly what was on screen. An empty Enter is a line too. The bridge refuses to run
+        // a line longer than 10,000 characters, so nothing longer is ever sent; `keys` comes only when it differs.
         $payload = json_decode($request->getContent(), true);
         $line = is_array($payload) ? ($payload['line'] ?? null) : null;
-        if (! is_string($line) || mb_strlen($line) > 10100) {
-            return response()->json(['message' => 'The line must be a string of at most 10,100 characters.'], 422);
+        $keys = is_array($payload) ? ($payload['keys'] ?? null) : null;
+        if (! is_string($line) || mb_strlen($line) > 10000 || ($keys !== null && (! is_string($keys) || mb_strlen($keys) > 10000))) {
+            return response()->json(['message' => 'The line, and the keys if given, must each be a string of at most 10,000 characters.'], 422);
         }
         $open = $this->sessions->find($session) ?? abort(404);
 
         try {
-            $command = $record->handle($open, $line);
+            $command = $record->handle($open, $line, $keys);
         } catch (ConsoleRefused) {
             return response()->json(['refused' => true], 409);
         }
