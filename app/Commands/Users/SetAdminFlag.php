@@ -16,16 +16,12 @@ use App\Support\Audit\AuditEnvelope;
  * Admin before anyone can sign in as one. The console has no portal identity of its own, and
  * `audit_log.actor_id` must name a user, so that caller records the target as the actor; the
  * reason it passes says the change came from the console.
- *
- * Only an Admin can hold developer console access (#834), so revoking Admin takes it away first, as its own audited
- * entry.
  */
 class SetAdminFlag
 {
     public function __construct(
         private readonly UserRepository $users,
         private readonly AuditEnvelope $audit,
-        private readonly SetConsoleAccess $consoleAccess,
     ) {}
 
     /**
@@ -35,10 +31,6 @@ class SetAdminFlag
     {
         if ((bool) $target->is_admin === $isAdmin) {
             return false;
-        }
-
-        if (! $isAdmin) {
-            $this->consoleAccess->handle($actor, $target, false, 'Admin was revoked: only an Admin can hold console access');
         }
 
         $this->audit->record(

@@ -21,9 +21,6 @@ use Illuminate\Notifications\Notifiable;
  * The flag is not the only way to be an Admin: an approved Regimental HQ, S6 1IC or S6 2IC billet makes its holder one too
  *. That is worked out by `ScopeResolver::isAdmin()` on every request and never stored
  * here: no save of this model ever writes it to `is_admin`.
- *
- * `has_console_access` (#834) is the developer console's grant: like `is_admin`, never mass-assignable, set only from
- * the host shell through an audited Command, and only ever held alongside the `is_admin` flag.
  */
 #[Fillable(['forum_user_id', 'cav_id', 'username', 'email'])]
 class User extends Authenticatable
@@ -49,7 +46,6 @@ class User extends Authenticatable
             'forum_user_id' => 'integer',
             'cav_id' => 'integer',
             'is_admin' => 'boolean',
-            'has_console_access' => 'boolean',
         ];
     }
 }
