@@ -88,6 +88,8 @@ class StaffGrantsController extends Controller
             'id' => $grant->id,
             'user_id' => $grant->user_id,
             'username' => $grant->user->username,
+            // The page keys a person by cav_id, so a grant holder whose login and roster names differ still shows once.
+            'cav_id' => $grant->user->cav_id === null ? null : (int) $grant->user->cav_id,
             'holder_serving' => $grant->user->cav_id !== null && $serving->has($grant->user->cav_id),
             'unit_id' => $grant->unit_id,
             'unit_name' => $grant->unit->name,
@@ -123,6 +125,7 @@ class StaffGrantsController extends Controller
         // like the username picker. Being an Admin is the billet's, listed with the Admin billets instead.
         $regimentalHq = ($isAdmin ? $scope->regimentalHqStaff() : collect())->map(fn (Trooper $trooper) => [
             'id' => $trooper->id,
+            'cavId' => (int) $trooper->cav_id,
             'name' => $trooper->display_name,
             'billet' => $trooper->billet,
         ])->values();
@@ -173,6 +176,8 @@ class StaffGrantsController extends Controller
             // An approved billet whose group is no longer an Admin billet group makes nobody an Admin.
             'adminGroup' => AdminBillet::isAdminBillet($billet->proposed_title, $billet->proposed_group_title),
             'holders' => $holders->get($billet->cav_position_id, collect())->map(fn (Trooper $trooper) => $trooper->display_name)->values()->all(),
+            // The same holders' cav_ids, in the same order, so Staff grants can key each person by it.
+            'holderCavIds' => $holders->get($billet->cav_position_id, collect())->map(fn (Trooper $trooper) => (int) $trooper->cav_id)->values()->all(),
             'own' => $own !== null && (int) $own === $billet->cav_position_id,
             'decidedAt' => $billet->decided_at?->toIso8601String(),
             'decidedBy' => $billet->decided_by === null ? null : $deciders->get($billet->decided_by),

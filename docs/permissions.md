@@ -67,8 +67,8 @@ Notes:
   hand counts the same. Holding groups and staff departments (ELOA, Reservists, New Recruits, S1, S6 and the rest) are
   units of their own under the regiment, so their members do not get it. In the matrix below they read like the Grant
   column, over the whole regiment. Their own command billet, if any (the regiment command, a portfolio officer), keeps
-  its write rights. It is not a grant and leaves no audit entry, so the Staff grants page names everyone who has it
-  (name and billet) in a short note under Admin via billet, for Admins. The note and the scope come from the same rule
+  its write rights. It is not a grant and leaves no audit entry, so the Staff grants page lists everyone who has it
+  (name and billet) among its people, with that read under what their billet gives, for Admins. The list and the scope come from the same rule
   in `ScopeResolver`. Once their billet is approved they are Admins as well ([Admin by billet](#admin-by-billet)),
   which covers this read. This placement rule is only for the read: being an Admin by billet does not look at
   placement.
@@ -97,7 +97,7 @@ like code.
 - **Confirmation.** The org import lists every billet in those groups under Settings, Staff grants, Admin billets, as
   waiting for an Admin. Nothing is ever approved on its own, and every billet starts out waiting. Any Admin, by flag or
   by an approved billet, can approve or reject one, with a reason that goes to the audit log (`admin_billet.approved`,
-  `admin_billet.rejected`). Approved billets move up to Admin via billet, with their holders and who approved them
+  `admin_billet.rejected`). Approved billets move to Admins by billet, with their holders and who approved them
   when; revoking one there is the same audited rejection. Nobody can decide on the billet they hold themselves. Admins
   see a count beside Staff grants in the sidebar while any billet waits.
 - **Rename.** Billets are tracked by Cav's position id, not by name. When the org import or the roster sync sees a

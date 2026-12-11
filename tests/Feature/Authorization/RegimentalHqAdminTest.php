@@ -476,6 +476,7 @@ describe('confirming billets', function () {
             ->where('adminViaBillet.0.title', RHQA_CHIEF)
             ->where('adminViaBillet.0.group', RHQA_GROUP)
             ->where('adminViaBillet.0.holders', [$this->chiefTrooper->display_name])
+            ->where('adminViaBillet.0.holderCavIds', [(int) $this->chiefTrooper->cav_id])
             ->where('adminViaBillet.0.decidedBy', 'Hale.S')
             ->where('adminViaBillet.0.approvedAs', null)
             ->where('adminViaBillet.0.adminGroup', true)

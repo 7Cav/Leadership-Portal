@@ -54,6 +54,12 @@ it('marks each grant by whether its holder is still serving, keeping a lapsed on
                 'Vasquez.R' => true,
                 'Doyle.K' => false,
                 'Hale.S' => false,
+            ])
+            // The page keys each person by cav_id (Story 10.21 review findings); a user with no roster link sends none.
+            ->where('grants', fn ($grants) => collect($grants)->pluck('cav_id', 'username')->all() === [
+                'Vasquez.R' => (int) $serving->cav_id,
+                'Doyle.K' => (int) $departed->cav_id,
+                'Hale.S' => null,
             ]));
 });
 
@@ -89,8 +95,8 @@ it('lists exactly the serving troopers placed on the regiment as Regimental HQ s
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('regimentalHq', [
-                ['id' => $troopers['finance']->id, 'name' => 'MAJ Abbot.F', 'billet' => 'Regimental Finance Officer'],
-                ['id' => $troopers['chief']->id, 'name' => 'COL Tharen.R', 'billet' => 'Regimental Chief of Staff'],
+                ['id' => $troopers['finance']->id, 'cavId' => (int) $troopers['finance']->cav_id, 'name' => 'MAJ Abbot.F', 'billet' => 'Regimental Finance Officer'],
+                ['id' => $troopers['chief']->id, 'cavId' => (int) $troopers['chief']->cav_id, 'name' => 'COL Tharen.R', 'billet' => 'Regimental Chief of Staff'],
             ]));
 
     // The list and the scope cannot disagree: whoever is listed reads the regiment, and no one else does.
