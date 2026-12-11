@@ -146,10 +146,12 @@ final class RollcallRoster
             'priorStatus' => $prior->get($trooper->id)?->status->value,
             // The Cav join date, so a week before it reads "not in the unit yet" as on the roster matrix.
             'joined' => $trooper->tis?->toDateString(),
-            // `sl`, `asl`, `ftl` or null, whether they lead a fireteam, and the leader of the fireteam they are in:
+            // `sl`, `asl`, `ftl` or null, whether they lead a fireteam, its letter, and the leader of the fireteam they are in:
             // the screen and the post list the section leader-first from these (resources/js/lib/fireteams.js).
             'role' => $roles[$trooper->id]['role'],
             'leadsFireteam' => $roles[$trooper->id]['leadsFireteam'],
+            // The letter of the fireteam they lead (0 = Alpha), or null.
+            'fireteam' => $roles[$trooper->id]['fireteam'],
             'fireteamLeaderId' => $roles[$trooper->id]['fireteamLeaderId'],
             // On a week that has ended, how the row differs from the section now: `departed` (left the Cav since),
             // `moved_out` (placed elsewhere now), `joined` (moved in partway through that week), else null.

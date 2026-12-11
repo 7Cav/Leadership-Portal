@@ -59,4 +59,19 @@ class InvalidFireteamException extends RuntimeException
     {
         return new self("A company can leave {$what} to its sections or enforce it, nothing else.");
     }
+
+    public static function letterTaken(): self
+    {
+        return new self('Another fireteam in this section already goes by that letter. Reload the page to see the fireteams as they are now.');
+    }
+
+    public static function noSuchLetter(): self
+    {
+        return new self('A fireteam goes by one of the 26 letters of the alphabet.');
+    }
+
+    public static function tooManyFireteams(): self
+    {
+        return new self('This section has a fireteam for every letter of the alphabet, so it cannot have another.');
+    }
 }

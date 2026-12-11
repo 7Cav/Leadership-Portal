@@ -150,7 +150,7 @@ it('marks an FTL and fills their fireteam, answering the section\'s fireteams as
         'trooper_id' => $this->member->id, 'role' => 'member', 'leader_id' => $this->ftl->id,
     ])->assertOk();
 
-    expect(collect($response->json('troopers'))->keyBy('id')[$this->member->id])->toBe(['id' => $this->member->id, 'role' => null, 'leadsFireteam' => false, 'fireteamLeaderId' => $this->ftl->id])
+    expect(collect($response->json('troopers'))->keyBy('id')[$this->member->id])->toBe(['id' => $this->member->id, 'role' => null, 'leadsFireteam' => false, 'fireteam' => null, 'fireteamLeaderId' => $this->ftl->id])
         ->and(collect($response->json('troopers'))->keyBy('id')[$this->ftl->id]['role'])->toBe('ftl');
 
     $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->ftl->id, 'role' => null])
@@ -236,7 +236,7 @@ it('lets the SL lead a fireteam while the company allows it, and reads it as non
     $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->sl->id, 'role' => 'ftl'])->assertOk();
     $answer = $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->member->id, 'role' => 'member', 'leader_id' => $this->sl->id])->assertOk();
 
-    expect(collect($answer->json('troopers'))->keyBy('id')[$this->sl->id])->toBe(['id' => $this->sl->id, 'role' => 'sl', 'leadsFireteam' => true, 'fireteamLeaderId' => null])
+    expect(collect($answer->json('troopers'))->keyBy('id')[$this->sl->id])->toBe(['id' => $this->sl->id, 'role' => 'sl', 'leadsFireteam' => true, 'fireteam' => 0, 'fireteamLeaderId' => null])
         ->and(collect($answer->json('troopers'))->keyBy('id')[$this->member->id]['fireteamLeaderId'])->toBe($this->sl->id);
 
     $this->actingAs($co)->postJson("/rollcall/{$this->section->id}/fireteams/policy", ['show' => null, 'order' => null, 'sl_asl_lead' => false])->assertOk();
@@ -271,4 +271,23 @@ it('refuses every fireteam write during a view-as preview, and the page offers n
     // Starting the preview is itself audited; nothing else is.
     expect(FireteamAssignment::query()->count())->toBe(0)
         ->and(AuditLogEntry::query()->pluck('action')->all())->toBe(['view_as.started']);
+});
+
+it('starts a fireteam on the letter asked for and lists every fireteam\'s letter', function () {
+    $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->ftl->id, 'role' => 'ftl'])->assertOk();
+
+    $response = $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", [
+        'trooper_id' => $this->loner->id, 'role' => 'ftl', 'team' => 2,
+    ])->assertOk();
+
+    $rows = collect($response->json('troopers'))->keyBy('id');
+    expect($rows[$this->ftl->id]['fireteam'])->toBe(0)
+        ->and($rows[$this->loner->id]['fireteam'])->toBe(2)
+        ->and($rows[$this->member->id]['fireteam'])->toBeNull();
+
+    $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->member->id, 'role' => 'ftl', 'team' => 2])
+        ->assertStatus(422)
+        ->assertJsonPath('message', fn ($message) => str_contains($message, 'already goes by that letter'));
+    $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->member->id, 'role' => 'ftl', 'team' => 26])
+        ->assertStatus(422);
 });

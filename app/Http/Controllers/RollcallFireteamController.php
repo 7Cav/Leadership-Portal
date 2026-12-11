@@ -45,7 +45,8 @@ class RollcallFireteamController extends Controller
     ) {}
 
     /**
-     * Mark a trooper as an FTL, put them in an FTL's fireteam, or take them out (`role` null).
+     * Mark a trooper as an FTL, put them in an FTL's fireteam, or take them out (`role` null). An FTL may be given the
+     * letter of their fireteam (`team`, 0 = Alpha); without one, a new fireteam takes the first free letter.
      */
     public function role(Request $request, int $unit, SetFireteamRoleHandler $handler): JsonResponse
     {
@@ -53,6 +54,7 @@ class RollcallFireteamController extends Controller
             'trooper_id' => ['required', 'integer'],
             'role' => ['present', 'nullable', Rule::enum(FireteamRole::class)],
             'leader_id' => ['nullable', 'integer'],
+            'team' => ['nullable', 'integer', 'min:0', 'max:'.(SectionFireteams::MAX_FIRETEAMS - 1)],
         ]);
 
         if ($validator->fails()) {
@@ -64,6 +66,7 @@ class RollcallFireteamController extends Controller
             (int) $request->input('trooper_id'),
             FireteamRole::tryFrom((string) $request->input('role')),
             $request->filled('leader_id') ? (int) $request->input('leader_id') : null,
+            $request->filled('team') ? (int) $request->input('team') : null,
         )));
     }
 
@@ -148,7 +151,7 @@ class RollcallFireteamController extends Controller
     }
 
     /**
-     * @return array{fireteams: array<string, mixed>, troopers: list<array{id: int, role: ?string, leadsFireteam: bool, fireteamLeaderId: ?int}>}
+     * @return array{fireteams: array<string, mixed>, troopers: list<array{id: int, role: ?string, leadsFireteam: bool, fireteam: ?int, fireteamLeaderId: ?int}>}
      */
     private function state(User $user, Unit $section): array
     {

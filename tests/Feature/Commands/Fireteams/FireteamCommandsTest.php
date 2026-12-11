@@ -63,9 +63,9 @@ function fireteamPlaced(Unit $section, array $attributes = []): Trooper
     return $trooper;
 }
 
-function setRole(User $actor, int $sectionId, int $trooperId, ?FireteamRole $role, ?int $leaderId = null): ?FireteamAssignment
+function setRole(User $actor, int $sectionId, int $trooperId, ?FireteamRole $role, ?int $leaderId = null, ?int $team = null): ?FireteamAssignment
 {
-    return app(SetFireteamRoleHandler::class)->handle($actor, new SetFireteamRole($sectionId, $trooperId, $role, $leaderId));
+    return app(SetFireteamRoleHandler::class)->handle($actor, new SetFireteamRole($sectionId, $trooperId, $role, $leaderId, $team));
 }
 
 function setOptions(User $actor, int $sectionId, ?bool $show = null, ?FireteamOrder $order = null): FireteamSetting
@@ -273,6 +273,63 @@ describe('setting a trooper\'s fireteam role', function () {
         setRole($this->sl, $this->section->id, $this->member->id, FireteamRole::Leader);
 
         expect(app(FireteamRepository::class)->assignmentsIn($this->section->id)[$this->member->id]->role)->toBe(FireteamRole::Leader);
+    });
+});
+
+describe('fireteam letters', function () {
+    it('gives each new fireteam the next free letter, so a third one is Charlie', function () {
+        $third = fireteamPlaced($this->section, ['username' => 'Cole.R']);
+
+        expect(setRole($this->sl, $this->section->id, $this->ftl->id, FireteamRole::Leader)->team)->toBe(0)
+            ->and(setRole($this->sl, $this->section->id, $this->member->id, FireteamRole::Leader)->team)->toBe(1)
+            ->and(setRole($this->sl, $this->section->id, $third->id, FireteamRole::Leader)->team)->toBe(2);
+    });
+
+    it('keeps a fireteam\'s letter when another is added or taken away, and reuses the freed letter', function () {
+        $third = fireteamPlaced($this->section, ['username' => 'Cole.R']);
+        setRole($this->sl, $this->section->id, $this->ftl->id, FireteamRole::Leader);
+        setRole($this->sl, $this->section->id, $this->member->id, FireteamRole::Leader);
+
+        setRole($this->sl, $this->section->id, $this->ftl->id, null);
+
+        expect(FireteamAssignment::query()->where('trooper_id', $this->member->id)->sole()->team)->toBe(1)
+            ->and(setRole($this->sl, $this->section->id, $third->id, FireteamRole::Leader)->team)->toBe(0);
+    });
+
+    it('takes the letter asked for, keeps a leader\'s own when none is asked, and refuses one another fireteam has', function () {
+        expect(setRole($this->sl, $this->section->id, $this->ftl->id, FireteamRole::Leader, team: 3)->team)->toBe(3)
+            ->and(setRole($this->sl, $this->section->id, $this->ftl->id, FireteamRole::Leader)->team)->toBe(3);
+
+        $entries = AuditLogEntry::query()->count();
+
+        expect(fn () => setRole($this->sl, $this->section->id, $this->member->id, FireteamRole::Leader, team: 3))
+            ->toThrow(InvalidFireteamException::class, 'already goes by that letter')
+            ->and(fn () => setRole($this->sl, $this->section->id, $this->member->id, FireteamRole::Leader, team: 26))
+            ->toThrow(InvalidFireteamException::class, '26 letters')
+            ->and(AuditLogEntry::query()->count())->toBe($entries);
+    });
+
+    it('writes down the letters of fireteams from before letters were kept, so a new one renames nobody', function () {
+        $senior = fireteamPlaced($this->section, ['username' => 'Senior.S', 'rank_short' => 'SGT']);
+        $junior = fireteamPlaced($this->section, ['username' => 'Junior.J', 'rank_short' => 'PVT']);
+        $repo = app(FireteamRepository::class);
+        // Lettered by post order (rank): the SGT is Alpha, the PVT Bravo.
+        $repo->makeLeader($this->section->id, $junior->id);
+        $repo->makeLeader($this->section->id, $senior->id);
+
+        $new = setRole($this->sl, $this->section->id, $this->ftl->id, FireteamRole::Leader);
+
+        expect($new->team)->toBe(2)
+            ->and(FireteamAssignment::query()->where('trooper_id', $senior->id)->sole()->team)->toBe(0)
+            ->and(FireteamAssignment::query()->where('trooper_id', $junior->id)->sole()->team)->toBe(1);
+    });
+
+    it('drops the letter when a leader becomes a member of another fireteam', function () {
+        setRole($this->sl, $this->section->id, $this->ftl->id, FireteamRole::Leader);
+        setRole($this->sl, $this->section->id, $this->member->id, FireteamRole::Leader);
+        setRole($this->sl, $this->section->id, $this->member->id, null);
+
+        expect(setRole($this->sl, $this->section->id, $this->member->id, FireteamRole::Member, $this->ftl->id)->team)->toBeNull();
     });
 });
 

@@ -2,6 +2,7 @@
 
 namespace App\Rollcall;
 
+use App\Models\FireteamAssignment;
 use App\Models\FireteamOrder;
 use App\Models\FireteamRole;
 use App\Models\FireteamSetting;
@@ -22,7 +23,8 @@ use Illuminate\Support\Collection;
  * says the trooper leads a fireteam: every FTL, and an SL or ASL marked as one while their company lets the SL and ASL
  * lead a fireteam. When the company turns that off, their rows are kept but read as no fireteam, as is the FTL row of a
  * trooper who has since become the SL or ASL. A member's `fireteamLeaderId` is set only while that leader leads a
- * fireteam and is placed in the section, so a fireteam whose leader left reads as no fireteam.
+ * fireteam and is placed in the section, so a fireteam whose leader left reads as no fireteam. Each fireteam keeps its
+ * letter (`fireteam`, 0 = Alpha) on its leader's row, so a new fireteam or a promotion never renames the others.
  *
  * Read-only.
  */
@@ -35,6 +37,9 @@ final class SectionFireteams
      */
     public const WW2_ALPHABET_COMPANIES = ['B/ACD'];
 
+    /** One fireteam per letter of the alphabet, the same 26 as `resources/js/lib/fireteams.js` `ALPHABETS`. */
+    public const MAX_FIRETEAMS = 26;
+
     public function __construct(
         private readonly UnitRepository $units,
         private readonly UnitCommandMappingRepository $commands,
@@ -42,19 +47,57 @@ final class SectionFireteams
     ) {}
 
     /**
-     * Each placed trooper's role, whether they lead a fireteam, and the leader of the fireteam they are in, keyed by
-     * trooper id.
+     * Each placed trooper's role, whether they lead a fireteam, the letter of the fireteam they lead (0 = Alpha, null
+     * when they lead none) and the leader of the fireteam they are in, keyed by trooper id.
      *
      * @param  Collection<int, Trooper>  $placed  the troopers placed in the section now
-     * @return array<int, array{role: ?string, leadsFireteam: bool, fireteamLeaderId: ?int}>
+     * @return array<int, array{role: ?string, leadsFireteam: bool, fireteam: ?int, fireteamLeaderId: ?int}>
      */
     public function roles(Unit $section, Collection $placed): array
     {
-        $leader = $this->commands->commandersOf([$section->id])->get($section->id);
         $assignments = $this->fireteams->assignmentsIn($section->id);
+        $roles = $this->leaders($section, $placed, $assignments);
+        $letters = $this->resolveLetters($placed, $assignments, $roles)['letters'];
+
+        return $placed->mapWithKeys(function (Trooper $trooper) use ($roles, $assignments, $letters) {
+            $row = $assignments->get($trooper->id);
+            $own = $roles->get($trooper->id);
+            $leaderId = $own['role'] === null && $row?->role === FireteamRole::Member && ($roles->get($row->leader_trooper_id)['leadsFireteam'] ?? false)
+                ? $row->leader_trooper_id
+                : null;
+
+            return [$trooper->id => [...$own, 'fireteam' => $letters[$trooper->id] ?? null, 'fireteamLeaderId' => $leaderId]];
+        })->all();
+    }
+
+    /**
+     * The letter of each fireteam the section has now, keyed by its leader's trooper id (0 = Alpha), and the leaders
+     * whose rows do not keep their letter yet. A leader keeps the letter on their row; when two leaders' rows hold the
+     * same letter the older row keeps it. Leaders with no letter of their own (rows from before letters were kept, or
+     * the loser of such a clash) take the free letters in the order the post lists leaders: the SL, the ASL, then by
+     * rank. Only troopers placed in the section and leading a fireteam count.
+     *
+     * @param  Collection<int, Trooper>  $placed
+     * @return array{letters: array<int, int>, unkept: list<int>}
+     */
+    public function letters(Unit $section, Collection $placed): array
+    {
+        $assignments = $this->fireteams->assignmentsIn($section->id);
+
+        return $this->resolveLetters($placed, $assignments, $this->leaders($section, $placed, $assignments));
+    }
+
+    /**
+     * @param  Collection<int, Trooper>  $placed
+     * @param  Collection<int, FireteamAssignment>  $assignments
+     * @return Collection<int, array{role: ?string, leadsFireteam: bool}>
+     */
+    private function leaders(Unit $section, Collection $placed, Collection $assignments): Collection
+    {
+        $leader = $this->commands->commandersOf([$section->id])->get($section->id);
         $slAslLead = $this->policyFor($section)['slAslLead'];
 
-        $roles = $placed->mapWithKeys(function (Trooper $trooper) use ($leader, $assignments, $slAslLead) {
+        return $placed->mapWithKeys(function (Trooper $trooper) use ($leader, $assignments, $slAslLead) {
             $command = $trooper->roleUnder($leader);
             $marked = $assignments->get($trooper->id)?->role === FireteamRole::Leader;
 
@@ -63,16 +106,53 @@ final class SectionFireteams
                 'leadsFireteam' => $marked && ($command === null || $slAslLead),
             ]];
         });
+    }
 
-        return $placed->mapWithKeys(function (Trooper $trooper) use ($roles, $assignments) {
-            $row = $assignments->get($trooper->id);
-            $own = $roles->get($trooper->id);
-            $leaderId = $own['role'] === null && $row?->role === FireteamRole::Member && ($roles->get($row->leader_trooper_id)['leadsFireteam'] ?? false)
-                ? $row->leader_trooper_id
-                : null;
+    /**
+     * @param  Collection<int, Trooper>  $placed
+     * @param  Collection<int, FireteamAssignment>  $assignments
+     * @param  Collection<int, array{role: ?string, leadsFireteam: bool}>  $roles
+     * @return array{letters: array<int, int>, unkept: list<int>}
+     */
+    private function resolveLetters(Collection $placed, Collection $assignments, Collection $roles): array
+    {
+        $leading = $placed->filter(fn (Trooper $trooper) => $roles->get($trooper->id)['leadsFireteam'] ?? false);
+        $letters = [];
+        $unlettered = [];
 
-            return [$trooper->id => [...$own, 'fireteamLeaderId' => $leaderId]];
-        })->all();
+        foreach ($leading->sortBy(fn (Trooper $trooper) => $assignments->get($trooper->id)->id) as $trooper) {
+            $team = $assignments->get($trooper->id)->team;
+
+            if ($team !== null && $team < self::MAX_FIRETEAMS && ! in_array($team, $letters, true)) {
+                $letters[$trooper->id] = $team;
+            } else {
+                $unlettered[] = $trooper;
+            }
+        }
+
+        $group = ['sl' => 0, 'asl' => 1];
+        usort($unlettered, fn (Trooper $a, Trooper $b) => ($group[$roles->get($a->id)['role']] ?? 2) <=> ($group[$roles->get($b->id)['role']] ?? 2)
+            ?: ResultRows::bySeniority(self::sortRow($a), self::sortRow($b)));
+
+        $free = array_values(array_diff(range(0, self::MAX_FIRETEAMS - 1), $letters));
+        $unkept = [];
+
+        foreach ($unlettered as $index => $trooper) {
+            if (! isset($free[$index])) {
+                break;
+            }
+
+            $letters[$trooper->id] = $free[$index];
+            $unkept[] = $trooper->id;
+        }
+
+        return ['letters' => $letters, 'unkept' => $unkept];
+    }
+
+    /** @return array<string, mixed> the fields {@see ResultRows::bySeniority()} sorts by */
+    private static function sortRow(Trooper $trooper): array
+    {
+        return ['id' => $trooper->id, 'cavId' => $trooper->cav_id, 'rankShort' => $trooper->rank_short, 'rank' => $trooper->rank, 'name' => $trooper->username];
     }
 
     /**

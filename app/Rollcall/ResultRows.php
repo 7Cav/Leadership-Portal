@@ -11,8 +11,8 @@ namespace App\Rollcall;
  * Excused reason, or null) and `locked` (covered by leave), which the roll call page adds from the one definitions of
  * those (`AutoExcused`, `LoaCoverage`).
  *
- * The images list leaders first and then everyone by rank, as the post does; a section whose post groups troopers under
- * their fireteam's leader is listed leaders-first here.
+ * The images list leaders first and then everyone by rank, as the post does, shown fireteam leaders by their fireteam's
+ * letter; a section whose post groups troopers under their fireteam's leader is listed leaders-first here.
  */
 final class ResultRows
 {
@@ -36,9 +36,8 @@ final class ResultRows
     public static function for(array $troopers, bool $showFireteams): array
     {
         usort($troopers, fn (array $a, array $b) => self::group($a, $showFireteams) <=> self::group($b, $showFireteams)
-            ?: self::rank($b) <=> self::rank($a)
-            ?: self::compareNames($a, $b)
-            ?: $a['id'] <=> $b['id']);
+            ?: self::team($a, $showFireteams) <=> self::team($b, $showFireteams)
+            ?: self::bySeniority($a, $b));
 
         return array_map(fn (array $trooper) => [
             'name' => self::label($trooper),
@@ -76,6 +75,25 @@ final class ResultRows
         }
 
         return $status;
+    }
+
+    /**
+     * Senior rank first, then last name and initial, then id, as `resources/js/lib/fireteams.js` `bySeniority`.
+     *
+     * @param  array<string, mixed>  $a
+     * @param  array<string, mixed>  $b
+     */
+    public static function bySeniority(array $a, array $b): int
+    {
+        return self::rank($b) <=> self::rank($a)
+            ?: self::compareNames($a, $b)
+            ?: $a['id'] <=> $b['id'];
+    }
+
+    /** Shown FTLs are listed by their fireteam's letter (Alpha first), before any FTL with none. */
+    private static function team(array $trooper, bool $showFireteams): int
+    {
+        return $showFireteams && ($trooper['role'] ?? null) === 'ftl' ? ($trooper['fireteam'] ?? 99) : 0;
     }
 
     private static function group(array $trooper, bool $showFireteams): int

@@ -13,6 +13,7 @@ use App\Repositories\FireteamRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitRepository;
+use App\Rollcall\SectionFireteams;
 use App\Support\Audit\AuditEnvelope;
 use Illuminate\Support\Collection;
 
@@ -26,6 +27,10 @@ use Illuminate\Support\Collection;
  * must be placed in the section now; a member's leader must already be one of its FTLs; and an FTL is unmarked before
  * joining another fireteam. The SL and ASL are always listed first, so they are never a member of a fireteam, and lead
  * one only while their company's policy allows it (`sl_asl_lead_fireteams`, off unless a company turns it on).
+ *
+ * A new fireteam takes the first free letter (Charlie when Alpha and Bravo exist), or the one asked for when no other
+ * fireteam has it, and keeps it: leaders still lettered by post order get their letters written down at the same
+ * time, so adding a fireteam never renames the others.
  */
 class SetFireteamRoleHandler
 {
@@ -36,6 +41,7 @@ class SetFireteamRoleHandler
         private readonly UnitCommandMappingRepository $commands,
         private readonly FireteamRepository $fireteams,
         private readonly AuditEnvelope $audit,
+        private readonly SectionFireteams $sectionFireteams,
     ) {}
 
     /**
@@ -62,12 +68,21 @@ class SetFireteamRoleHandler
         }
 
         if ($command->role === FireteamRole::Leader) {
+            ['letters' => $letters, 'unkept' => $unkept] = $this->sectionFireteams->letters($section, $placed->values());
+            $team = $this->letterFor($trooper, $command->team, $letters);
+            $keep = array_intersect_key($letters, array_flip(array_diff($unkept, [$trooper->id])));
+
             return $this->audit->record(
                 actorId: $actor->id,
                 action: 'fireteam.leader_set',
                 reason: null,
                 reasonRequired: false,
-                mutation: fn () => $this->fireteams->makeLeader($section->id, $trooper->id),
+                mutation: function () use ($section, $trooper, $team, $keep) {
+                    // The leaders still lettered by post order keep the letters they had, so the new one renames nobody.
+                    $this->fireteams->keepLetters($section->id, $keep);
+
+                    return $this->fireteams->makeLeader($section->id, $trooper->id, $team);
+                },
             );
         }
 
@@ -113,6 +128,37 @@ class SetFireteamRoleHandler
         $company = $this->units->owningCompany($section);
 
         return $company !== null && ($this->fireteams->settingFor($company->id)?->sl_asl_lead_fireteams ?? false);
+    }
+
+    /**
+     * The letter the trooper's fireteam goes by: the one asked for, when no other fireteam has it; else the one they
+     * lead under now; else the first letter no fireteam has.
+     *
+     * @param  array<int, int>  $letters  the section's fireteams now, by leader ({@see SectionFireteams::letters()})
+     */
+    private function letterFor(Trooper $trooper, ?int $asked, array $letters): int
+    {
+        $others = array_diff_key($letters, [$trooper->id => true]);
+
+        if ($asked !== null) {
+            if ($asked < 0 || $asked >= SectionFireteams::MAX_FIRETEAMS) {
+                throw InvalidFireteamException::noSuchLetter();
+            }
+
+            if (in_array($asked, $others, true)) {
+                throw InvalidFireteamException::letterTaken();
+            }
+
+            return $asked;
+        }
+
+        if (isset($letters[$trooper->id])) {
+            return $letters[$trooper->id];
+        }
+
+        $free = array_values(array_diff(range(0, SectionFireteams::MAX_FIRETEAMS - 1), $others));
+
+        return $free[0] ?? throw InvalidFireteamException::tooManyFireteams();
     }
 
     private function refuseSectionLeader(Trooper $trooper, ?Trooper $sectionLeader): void
