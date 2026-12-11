@@ -102,7 +102,7 @@ describe('the shape of an ID', function () {
         TrooperGameIdentity::factory()->create(['trooper_id' => $other->id, 'platform_id' => FORMATS_EPIC, 'id_kind' => 'Epic ID']);
 
         formatsSave($this, ['platform_id' => strtoupper(FORMATS_EPIC), 'id_kind' => 'Epic ID'])
-            ->assertSessionHasErrors(['platform_id' => "Already linked to {$other->fresh()->display_name} on Hell Let Loose (WW2)."]);
+            ->assertSessionHasErrors(['platform_id' => "Already linked to {$other->fresh()->display_name} on Hell Let Loose (WW2). One ID belongs to one trooper; remove it there first if it was linked to the wrong person."]);
     });
 
     it('keeps the free check for a kind with no known shape', function (string $platform, string $kind, string $id) {

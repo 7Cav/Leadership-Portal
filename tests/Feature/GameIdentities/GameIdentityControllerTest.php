@@ -46,12 +46,14 @@ it('lists only the troopers in scope with their identities and every platform sl
     $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
         ->component('GameIdentities')
         ->has('platforms', 4)
-        ->where('platforms.0', ['value' => 'hll', 'label' => 'Hell Let Loose (WW2)', 'abbreviation' => game('hll')->abbreviation, 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID'], 'idHints' => ['Steam ID' => 'A Steam ID is 17 digits starting 7656119, for example 76561198012345678.', 'Epic ID' => 'An Epic ID is 32 characters, the digits 0 to 9 and the letters a to f.'], 'accounts' => ['Steam ID' => 'steam', 'Epic ID' => 'epic'], 'requiredKind' => null, 'retired' => false, 'lookup' => true])
+        ->where('platforms.0', ['value' => 'hll', 'label' => 'Hell Let Loose (WW2)', 'abbreviation' => game('hll')->abbreviation, 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID'], 'idHints' => ['Steam ID' => 'A Steam ID is 17 digits starting 7656119, for example 76561198012345678.', 'Epic ID' => 'An Epic ID is 32 characters, the digits 0 to 9 and the letters a to f.'], 'accounts' => ['Steam ID' => 'steam', 'Epic ID' => 'epic'], 'requiredKind' => null, 'retired' => false, 'lookup' => true, 'readBy' => 'CRCON'])
         ->has('troopers', 1)
         ->where('troopers.0.id', $this->mine->id)
         ->where('troopers.0.displayName', 'SGT Ortega.M')
         ->where('troopers.0.section', '1/A')
+        ->where('troopers.0.sectionName', $this->section->name)
         ->where('troopers.0.mainGame', null)
+        ->where('troopers.0.mainGameUnit', null)
         ->where('troopers.0.identities.hll', ['platformId' => '76561198000000656', 'idKind' => 'Steam ID', 'source' => 'typed', 'gamertag' => null, 'gamertagFromServer' => false])
         ->missing('troopers.0.identities.arma'));
 });
@@ -102,7 +104,7 @@ it('reports an identifier already linked elsewhere by the owner\'s name, writing
         ->from('/game-identities')
         ->put(identityUrl($second), ['platform_id' => '76561198000000656'])
         ->assertRedirect('/game-identities')
-        ->assertSessionHasErrors(['platform_id' => 'Already linked to SGT Ortega.M on Hell Let Loose (WW2).']);
+        ->assertSessionHasErrors(['platform_id' => 'Already linked to SGT Ortega.M on Hell Let Loose (WW2). One ID belongs to one trooper; remove it there first if it was linked to the wrong person.']);
 
     expect(TrooperGameIdentity::query()->count())->toBe(1)->and(AuditLogEntry::query()->count())->toBe(1);
 });
@@ -125,7 +127,7 @@ it('links a trooper on a game an Admin added, by its slug (#388)', function () {
 
     $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
         ->has('platforms', 5)
-        ->where('platforms.4', ['value' => 'squad', 'label' => 'Squad', 'abbreviation' => $squad->abbreviation, 'idKinds' => ['Squad ID'], 'idHints' => [], 'accounts' => [], 'requiredKind' => null, 'retired' => false, 'lookup' => false]));
+        ->where('platforms.4', ['value' => 'squad', 'label' => 'Squad', 'abbreviation' => $squad->abbreviation, 'idKinds' => ['Squad ID'], 'idHints' => [], 'accounts' => [], 'requiredKind' => null, 'retired' => false, 'lookup' => false, 'readBy' => null]));
 
     $this->actingAs($this->leader)->put(identityUrl($this->mine, 'squad'), ['platform_id' => 'eos-1'])->assertRedirect();
 
@@ -233,7 +235,7 @@ it('names the owner of a collision even when they are outside the leader\'s scop
 
     $this->actingAs($this->leader)->from('/game-identities')
         ->put(identityUrl($this->mine), ['platform_id' => '76561198000000656'])
-        ->assertSessionHasErrors(['platform_id' => 'Already linked to '.$this->theirs->display_name.' on Hell Let Loose (WW2).']);
+        ->assertSessionHasErrors(['platform_id' => 'Already linked to '.$this->theirs->display_name.' on Hell Let Loose (WW2). One ID belongs to one trooper; remove it there first if it was linked to the wrong person.']);
 });
 
 it('shows a platoon leader the troopers of every section beneath', function () {
@@ -297,7 +299,7 @@ it('lists group members (ELOA, Reservists, New Recruits, staff departments) when
 
 it('links the same ID on Hell Let Loose (WW2) and Vietnam, one identity per game per trooper (#431)', function () {
     $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
-        ->where('platforms.3', ['value' => 'hll-vietnam', 'label' => 'Hell Let Loose: Vietnam', 'abbreviation' => game('hll-vietnam')->abbreviation, 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID', 'EOS ID'], 'idHints' => ['Steam ID' => 'A Steam ID is 17 digits starting 7656119, for example 76561198012345678.', 'Epic ID' => 'An Epic ID is 32 characters, the digits 0 to 9 and the letters a to f.', 'EOS ID' => 'An EOS ID is 32 characters starting 0002, the digits 0 to 9 and the letters a to f.'], 'accounts' => ['Steam ID' => 'steam', 'Epic ID' => 'epic'], 'requiredKind' => 'EOS ID', 'retired' => false, 'lookup' => false]));
+        ->where('platforms.3', ['value' => 'hll-vietnam', 'label' => 'Hell Let Loose: Vietnam', 'abbreviation' => game('hll-vietnam')->abbreviation, 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID', 'EOS ID'], 'idHints' => ['Steam ID' => 'A Steam ID is 17 digits starting 7656119, for example 76561198012345678.', 'Epic ID' => 'An Epic ID is 32 characters, the digits 0 to 9 and the letters a to f.', 'EOS ID' => 'An EOS ID is 32 characters starting 0002, the digits 0 to 9 and the letters a to f.'], 'accounts' => ['Steam ID' => 'steam', 'Epic ID' => 'epic'], 'requiredKind' => 'EOS ID', 'retired' => false, 'lookup' => false, 'readBy' => null]));
 
     $body = ['platform_id' => '0002105c01b748ada8d8cf5b32e70093', 'id_kind' => 'Epic ID'];
     $this->actingAs($this->leader)->put(identityUrl($this->mine, 'hll'), $body)->assertRedirect()->assertSessionHasNoErrors();
@@ -346,5 +348,15 @@ it('ignores a unit\'s team label, and a retired unit game, and falls back to the
 it('sends each trooper the game their line unit plays as their main game, and none when it plays none', function () {
     $this->section->forceFill(['game_id' => game('hll-vietnam')->id])->save();
 
-    $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page->where('troopers.0.mainGame', 'hll-vietnam'));
+    $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
+        ->where('troopers.0.mainGame', 'hll-vietnam')
+        ->where('troopers.0.mainGameUnit', $this->section->name));
+
+    // A game picked above the section names the unit that picked it.
+    $this->section->forceFill(['game_id' => null])->save();
+    $this->platoon->forceFill(['game_id' => game('hll')->id])->save();
+
+    $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
+        ->where('troopers.0.mainGame', 'hll')
+        ->where('troopers.0.mainGameUnit', $this->platoon->name));
 });

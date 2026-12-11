@@ -127,12 +127,17 @@ class GameIdentityController extends Controller
                 'retired' => $game->isRetired(),
                 // Whether "Fill in from game server" can ask this game's servers: it is read through CRCON.
                 'lookup' => $game->interface === TelemetryInterface::Crcon,
+                // How the capture reads the game's servers (CRCON, BattleMetrics), or null when it reads none: the Read on
+                // the server tile names it (Story 10.14).
+                'readBy' => $game->interface?->reads() ? $game->interface->label() : null,
             ])->values()->all(),
             'troopers' => $troopers->map(fn (Trooper $trooper) => [
                 'id' => $trooper->id,
                 'displayName' => $trooper->display_name,
                 'billet' => $trooper->billet,
                 'section' => $this->designation($units->get($trooper->primary_section_id)),
+                // The unit's name in words ("1st Section"), which the Section column shows; the callsign stays in `section`.
+                'sectionName' => $units->get($trooper->primary_section_id)?->name,
                 // A staff grant shows the trooper but does not let the viewer change their links.
                 'editable' => $writable->has($trooper->primary_section_id),
                 // The game Add identity opens on while it is still missing: the game their unit plays, else the game most
@@ -141,6 +146,9 @@ class GameIdentityController extends Controller
                 // The game their line unit plays, as the roll call's missing-identity warning reads it: the row's first
                 // tab says whether they are linked on it. Null when their unit plays no game (or a retired one).
                 'mainGame' => $this->mainGame($units->get($trooper->primary_section_id), $unitGames, $gamesById),
+                // The unit that picked that game (the trooper's own, or the nearest one above it), by name, for the coverage
+                // tile ("Alpha Company's game"). Null with no main game.
+                'mainGameUnit' => $this->mainGameUnit($units->get($trooper->primary_section_id), $unitGames, $gamesById),
                 'identities' => ($identities->get($trooper->id) ?? collect())
                     ->mapWithKeys(fn (TrooperGameIdentity $identity) => [$identity->game->slug => [
                         'platformId' => $identity->platform_id,
@@ -360,7 +368,7 @@ class GameIdentityController extends Controller
         } catch (IdentityImportException|UnknownIdKindException $e) {
             throw ValidationException::withMessages(['text' => $e->getMessage()]);
         } catch (GameIdentityLinkException $e) {
-            throw ValidationException::withMessages(['text' => ($e->game === null ? $e->getMessage() : $this->collisionMessage($e->game, $e->platformId)).' Preview the file again.']);
+            throw ValidationException::withMessages(['text' => ($e->game === null ? $e->getMessage() : $this->collisionMessage($e->game, $e->platformId, explain: false)).' Preview the file again.']);
         }
 
         return back()->with('notice', $saved === 1 ? 'Imported 1 identity.' : "Imported {$saved} identities.");
@@ -384,16 +392,21 @@ class GameIdentityController extends Controller
     }
 
     /**
-     * "Already linked to SGT Ortega.M on Hell Let Loose." — the owner is named so the leader knows
-     * whose row to fix. Roster names are not secret within the portal, so an owner outside the
-     * leader's scope is still named: the alternative is an error nobody can act on.
+     * "Already linked to SGT Ortega.M on Hell Let Loose. One ID belongs to one trooper; ..." — the owner is named so the
+     * leader knows whose row to fix. Roster names are not secret within the portal, so an owner outside the leader's
+     * scope is still named: the alternative is an error nobody can act on. No link date is given: it said more than the
+     * fix needs about someone outside the leader's scope, and the row keeps its first date when its ID changes, so it
+     * could predate the ID it named (Story 10.14 review findings).
      */
-    private function collisionMessage(Game $game, string $platformId): string
+    private function collisionMessage(Game $game, string $platformId, bool $explain = true): string
     {
         $owner = $this->identities->findByPlatformId($game, $platformId);
         $name = $owner === null ? null : $this->troopers->find($owner->trooper_id)?->display_name;
+        if (! $explain) {
+            return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}.";
+        }
 
-        return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}.";
+        return 'Already linked to '.($name ?? 'another trooper')." on {$game->name}. One ID belongs to one trooper; remove it there first if it was linked to the wrong person.";
     }
 
     /**
@@ -437,6 +450,15 @@ class GameIdentityController extends Controller
         $game = $unit !== null && $unit->isLine() && isset($unitGames[$unit->id]) ? $gamesById->get($unitGames[$unit->id]->gameId) : null;
 
         return $game === null || $game->isRetired() ? null : $game->slug;
+    }
+
+    /**
+     * @param  array<int, UnitGame>  $unitGames  by unit id
+     * @param  Collection<int, Game>  $gamesById
+     */
+    private function mainGameUnit(?Unit $unit, array $unitGames, Collection $gamesById): ?string
+    {
+        return $this->mainGame($unit, $unitGames, $gamesById) === null ? null : ($unitGames[$unit->id]->from ?? $unit)->name;
     }
 
     private function designation(?Unit $unit): ?string

@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import GameIdentities from '../GameIdentities.vue';
 import Games from '../Settings/Games.vue';
+
+// The identity form sits in the record flyout (Story 10.14); rendered in place while open.
+config.global.stubs = { ...config.global.stubs, RecordFlyout: { name: 'RecordFlyout', props: ['open', 'title', 'kind'], template: '<section v-if="open"><slot /></section>' } };
 
 // #450: the server sends the shape each checked kind has and which names mix alphabets; the page only shows them.
 
@@ -36,7 +39,7 @@ const TROOPERS = [
 
 const open = async (id) => {
     const wrapper = mount(GameIdentities, { props: { platforms: PLATFORMS, troopers: TROOPERS }, attachTo: document.body });
-    await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+    await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
     // Add identity when a game is missing, else the name, which shows their identities.
     await (wrapper.find(`[data-testid="open-${id}"]`).exists() ? wrapper.get(`[data-testid="open-${id}"]`) : wrapper.get(`[data-testid="name-${id}"]`)).trigger('click');
 

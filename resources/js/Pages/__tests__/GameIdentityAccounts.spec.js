@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import { mount } from '@vue/test-utils';
+import { config, mount } from '@vue/test-utils';
 import GameIdentities from '../GameIdentities.vue';
+
+// The identity form sits in the record flyout (Story 10.14); rendered in place while open.
+config.global.stubs = { ...config.global.stubs, RecordFlyout: { name: 'RecordFlyout', props: ['open', 'title', 'kind'], template: '<section v-if="open"><slot /></section>' } };
 
 // #174: a Steam or Epic ID can be linked to every game that asks for it, and removed from every game it is linked on.
 
@@ -49,7 +52,7 @@ const TROOPERS = [
 
 const open = async (id) => {
     const wrapper = mount(GameIdentities, { props: { platforms: PLATFORMS, troopers: TROOPERS } });
-    await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+    await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
     // Add identity when a game is missing, else the name, which shows their identities.
     await (wrapper.find(`[data-testid="open-${id}"]`).exists() ? wrapper.get(`[data-testid="open-${id}"]`) : wrapper.get(`[data-testid="name-${id}"]`)).trigger('click');
 
@@ -117,7 +120,7 @@ describe('GameIdentities page, shared accounts', () => {
         const typed = { platformId: STEAM, idKind: 'Steam ID', source: 'typed' };
         const mount2 = async (identities) => {
             const wrapper = mount(GameIdentities, { props: { platforms: PLATFORMS, troopers: [trooper(3, identities)] } });
-            await wrapper.get('[data-testid="view-everyone"]').trigger('click');
+            await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
             await wrapper.get('[data-testid="name-3"]').trigger('click');
             return wrapper;
         };
