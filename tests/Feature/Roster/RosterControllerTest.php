@@ -304,6 +304,19 @@ it('sends the weeks each trooper\'s leave covers, as the milpac reads them, and 
     $this->getJson("/roster/troopers/{$away->id}")->assertJsonPath('trooper.loaWeeks', ['2026-09-19', '2026-09-26', '2026-10-03']);
 });
 
+it('sends this week\'s leave per trooper for the attendance grid status: type and end, or needs review (10.9)', function () {
+    $away = rosterTrooper($this->section1);
+    $review = rosterTrooper($this->section1);
+    Loa::factory()->create(['trooper_id' => $away->id, 'starts_at' => '2026-09-24', 'ends_at' => '2026-10-07']);
+    Loa::factory()->needsReview()->create(['trooper_id' => $review->id, 'posted_at' => '2026-10-04 12:00:00']);
+
+    $rows = collect($this->actingAs($this->leader)->get('/roster')->viewData('page')['props']['troopers'])->keyBy('id');
+
+    expect($rows[$away->id]['loa'])->toMatchArray(['state' => 'covered', 'typeLabel' => 'LOA', 'endsAt' => '2026-10-07', 'ongoing' => false])
+        ->and($rows[$review->id]['loa'])->toMatchArray(['state' => 'needs_review', 'endsAt' => null])
+        ->and($rows[$this->leaderTrooper->id]['loa'])->toBeNull();
+});
+
 it('reports no sync yet rather than inventing a time', function () {
     $this->actingAs($this->leader)->get('/roster')->assertInertia(fn ($page) => $page
         ->where('sync.lastSuccessAt', null)

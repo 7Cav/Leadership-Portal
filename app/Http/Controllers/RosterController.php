@@ -24,6 +24,7 @@ use App\Kpi\TrooperAttendance;
 use App\Kpi\UnitKpis;
 use App\Loa\LoaCover;
 use App\Loa\LoaCoverage;
+use App\Loa\LoaCoverageState;
 use App\Loa\LoaProvenance;
 use App\Loa\UpcomingLeave;
 use App\Milpac\BilletTags;
@@ -396,7 +397,8 @@ class RosterController extends Controller
         $marks = $this->historyMarks($unit, $week);
         $excused = $this->excusedWeeks($placed->modelKeys(), $week);
         $inSection = $this->inSectionWeeks($placed->modelKeys(), $week);
-        $loaWeeks = $this->loaWeeks($placed->modelKeys(), $week);
+        $loaCovers = $this->loaCovers($placed->modelKeys(), $week);
+        $loaWeeks = $this->coveredWeeks($loaCovers);
         $staff = $this->staffWeeks($user, $placed->keyBy('id'), $inSection, $marks, $week);
         // The unit headers name the unit's lead, acting leads and portfolio officers included (2026-10-25); each
         // trooper's tag is the command billet they hold in their unit, or their acting lead (#443).
@@ -446,6 +448,7 @@ class RosterController extends Controller
             $inSection[$t->id] ?? null,
             $loaWeeks[$t->id] ?? [],
             $staff[$t->id] ?? null,
+            $loaCovers[$t->id][$week->toDateString()] ?? null,
         ))->values()->all();
         // The game each serving trooper has no identity linked for, so the capture cannot see them; read-only.
         $missingGame = $this->missingIdentities->forTroopers($placed);
@@ -505,7 +508,7 @@ class RosterController extends Controller
      * @param  array{weeks: list<?array<string, mixed>>, reports: ?array<string, int>}|null  $staff  their staff report weeks ({@see staffWeeks()})
      * @return array<string, mixed>
      */
-    private function trooperRow(Trooper $t, ?TrooperAttendance $kpis, Collection $marks, CarbonImmutable $week, ?string $role, array $excused = [], ?array $inSection = null, array $loaWeeks = [], ?array $staff = null): array
+    private function trooperRow(Trooper $t, ?TrooperAttendance $kpis, Collection $marks, CarbonImmutable $week, ?string $role, array $excused = [], ?array $inSection = null, array $loaWeeks = [], ?array $staff = null, ?LoaCover $loaNow = null): array
     {
         $byWeek = $marks->keyBy(fn (CountingMark $m) => $m->weekStart->toDateString());
 
@@ -568,6 +571,9 @@ class RosterController extends Controller
             // The history weeks their leave covers, `Y-m-d` week starts: the cell reads On LOA whatever the marks say, as
             // on the milpac page, and the KPIs already leave those weeks out of RC and SP.
             'loaWeeks' => $loaWeeks,
+            // This week's leave, for the attendance grid's status (10.9): a cleanly read leave with its type and end,
+            // or one that needs review, from the one LOA definition ({@see LoaCover::toArray()}). Null with no leave.
+            'loa' => $loaNow !== null && $loaNow->state !== LoaCoverageState::None ? $loaNow->toArray() : null,
             // Per history week, oldest first, a line HQ staff member's staff report for a week they were on a platoon,
             // company or battalion HQ and on no section's roll call ({@see StaffReportWeeks}), else null. Null when
             // they had no such week.
@@ -604,10 +610,27 @@ class RosterController extends Controller
      */
     private function loaWeeks(array $trooperIds, CarbonImmutable $week): array
     {
-        return array_map(
-            fn (array $covers) => array_keys(array_filter($covers, fn (LoaCover $cover) => $cover->isCovered())),
-            $this->loaCoverage->forTroopersOverWeeks($trooperIds, $week->subWeeks(self::HISTORY_WEEKS - 1), self::HISTORY_WEEKS),
-        );
+        return $this->coveredWeeks($this->loaCovers($trooperIds, $week));
+    }
+
+    /**
+     * Each trooper's leave cover for every history week, `[trooperId => [weekStart 'Y-m-d' => LoaCover]]`. One query.
+     *
+     * @param  list<int>  $trooperIds
+     * @return array<int, array<string, LoaCover>>
+     */
+    private function loaCovers(array $trooperIds, CarbonImmutable $week): array
+    {
+        return $this->loaCoverage->forTroopersOverWeeks($trooperIds, $week->subWeeks(self::HISTORY_WEEKS - 1), self::HISTORY_WEEKS);
+    }
+
+    /**
+     * @param  array<int, array<string, LoaCover>>  $covers
+     * @return array<int, list<string>>
+     */
+    private function coveredWeeks(array $covers): array
+    {
+        return array_map(fn (array $weeks) => array_keys(array_filter($weeks, fn (LoaCover $cover) => $cover->isCovered())), $covers);
     }
 
     /**
