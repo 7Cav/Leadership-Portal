@@ -116,7 +116,8 @@ export class BridgeSession {
 
             if (keys) {
                 // Ctrl+C, Ctrl+\\ and Ctrl+Z drop the line typed so far (the terminal flushes its input): what comes after
-                // the last one is a new line, read on its own.
+                // the last one is a new line on screen, read on its own. The keys typed before stay in the record, though:
+                // after `stty -isig` or `noflsh` nothing was dropped, and the screen line alone would hide them.
                 const interrupt = Math.max(-1, ...[...keys.matchAll(INTERRUPTS)].map((match) => match.index));
                 if (interrupt !== -1) {
                     await this.writeKeys(keys.slice(0, interrupt + 1));
@@ -124,7 +125,6 @@ export class BridgeSession {
                     // screen line would carry the prompt; the keys typed are recorded beside it either way.)
                     await this.settle();
                     this.capture.forget();
-                    this.typed = '';
                 }
                 await this.writeKeys(keys.slice(interrupt + 1));
             }

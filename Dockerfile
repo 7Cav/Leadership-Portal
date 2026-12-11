@@ -36,7 +36,8 @@ COPY --from=console-bridge /usr/local/bin/node /usr/local/bin/node
 COPY docker/s6/console-bridge /etc/s6-overlay/s6-rc.d/console-bridge
 RUN touch /etc/s6-overlay/user-bundles.d/user/contents.d/console-bridge \
     && chmod +x /etc/s6-overlay/s6-rc.d/console-bridge/run
-# Owned by root, not www-data: the console's shell runs as www-data and must not be able to rewrite how it is proxied.
+# Owned by root, though their directories are www-data's in this base image: a tab could still swap them and reload
+# nginx. Closing that takes running the shell as its own user (open in the PR's security notes).
 COPY docker/nginx/console.conf /etc/nginx/server-opts.d/console.conf
 COPY docker/nginx/console-limits.conf /etc/nginx/conf.d/console-limits.conf
 USER www-data
@@ -46,11 +47,14 @@ WORKDIR /var/www/html
 COPY --chown=www-data:www-data --from=vendor /app/vendor ./vendor
 COPY --chown=www-data:www-data . .
 COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
-COPY --chown=www-data:www-data --from=console-bridge /app/node_modules ./console-bridge/node_modules
-# The bridge records every line before the shell runs it, and the shell runs as www-data: so the bridge's code is root's,
-# read-only to www-data, and a tab cannot rewrite the recorder (s6 starts it again from this copy).
+# The bridge records every line before the shell runs it, and the shell runs as www-data, which owns /var/www/html (and
+# so could rename and replace anything in it). The bridge therefore lives in /opt, root's, where a tab cannot swap the
+# recorder s6 starts again; its copy in the app directory is removed.
 USER root
-RUN chown -R root:root ./console-bridge && chmod -R go-w ./console-bridge
+COPY console-bridge/package.json console-bridge/package-lock.json /opt/console-bridge/
+COPY console-bridge/src /opt/console-bridge/src
+COPY --from=console-bridge /app/node_modules /opt/console-bridge/node_modules
+RUN chmod -R go-w /opt/console-bridge && rm -rf ./console-bridge
 USER www-data
 
 RUN composer dump-autoload --no-dev --optimize --classmap-authoritative \

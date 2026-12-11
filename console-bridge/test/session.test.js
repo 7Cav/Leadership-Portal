@@ -246,6 +246,8 @@ describe('BridgeSession', () => {
         await session.input(`x${interrupt}evil${key}`);
 
         expect(laravel.lines).toEqual(['evil']);
+        // The keys before the interrupt stay in the record: with `stty -isig` they would not have been dropped.
+        expect(laravel.line.mock.calls[0][2]).toBe(`x${{ '\x03': '^C', '\x1c': '^\\', '\x1a': '^Z' }[interrupt]}evil`);
         expect(shell.written.at(-1)).toBe(key);
     });
 
