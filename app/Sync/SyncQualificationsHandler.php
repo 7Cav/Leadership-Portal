@@ -3,10 +3,12 @@
 namespace App\Sync;
 
 use App\Integration\Cav\CavApi;
+use App\Integration\Cav\Data\CavAward;
 use App\Models\QualificationBadge;
 use App\Models\SyncRun;
 use App\Repositories\SyncRunRepository;
 use App\Repositories\TrooperQualificationRepository;
+use App\Repositories\TrooperQualificationWrite;
 use App\Repositories\TrooperRepository;
 use Throwable;
 
@@ -51,7 +53,14 @@ class SyncQualificationsHandler
 
                 // No trooper yet, or more than one carrying the id: nothing to pin the badges on without guessing.
                 if (count($ids) === 1) {
-                    $byTrooper[$ids[0]] = $awards;
+                    $byTrooper[$ids[0]] = array_map(fn (CavAward $award) => new TrooperQualificationWrite(
+                        name: $award->name,
+                        details: $award->details,
+                        sameDayRecords: $award->sameDayRecords,
+                        awardedOn: $award->awardedOn,
+                        imageUrl: $award->imageUrl,
+                        uid: $award->uid,
+                    ), $awards);
                 }
             }
 

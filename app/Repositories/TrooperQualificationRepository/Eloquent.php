@@ -2,9 +2,9 @@
 
 namespace App\Repositories\TrooperQualificationRepository;
 
-use App\Integration\Cav\Data\CavAward;
 use App\Models\TrooperQualification;
 use App\Repositories\TrooperQualificationRepository;
+use App\Repositories\TrooperQualificationWrite;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -79,7 +79,7 @@ class Eloquent implements TrooperQualificationRepository
             ->groupBy('trooper_id');
     }
 
-    private function same(TrooperQualification $row, CavAward $award): bool
+    private function same(TrooperQualification $row, TrooperQualificationWrite $award): bool
     {
         if ($row->award_uid !== null && $award->uid !== null) {
             return $row->award_uid === $award->uid;

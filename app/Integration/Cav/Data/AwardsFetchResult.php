@@ -2,8 +2,10 @@
 
 namespace App\Integration\Cav\Data;
 
+use App\Integration\Cav\CavApi;
+
 /**
- * What one read of the serving rosters' awards found ({@see \App\Integration\Cav\CavApi::fetchAwards()}): the awards
+ * What one read of the serving rosters' awards found ({@see CavApi::fetchAwards()}): the awards
  * asked for, by milpac id, for every trooper the rosters list (an empty list for one who holds none of them), and the
  * rows that could not be read, which the caller leaves as they were.
  */

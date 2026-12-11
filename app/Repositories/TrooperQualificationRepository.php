@@ -2,7 +2,6 @@
 
 namespace App\Repositories;
 
-use App\Integration\Cav\Data\CavAward;
 use App\Models\TrooperQualification;
 use Illuminate\Support\Collection;
 
@@ -18,7 +17,7 @@ interface TrooperQualificationRepository
      * added, one stored that was not read is deleted, and one read again keeps its row, taking the citation, date and
      * image read now. A trooper not given keeps the rows they have.
      *
-     * @param  array<int, list<CavAward>>  $awardsByTrooperId  every trooper read, by trooper id, with an empty list for none
+     * @param  array<int, list<TrooperQualificationWrite>>  $awardsByTrooperId  every trooper read, by trooper id, with an empty list for none
      * @return array{inserted: int, updated: int, deleted: int}
      */
     public function sync(array $awardsByTrooperId): array;

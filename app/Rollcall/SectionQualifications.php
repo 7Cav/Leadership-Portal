@@ -38,11 +38,9 @@ final class SectionQualifications
     {
         $withLadder = $troopers->filter(fn (Trooper $trooper) => QualificationBadge::ladderFor($trooper->mos) !== []);
 
-        if ($withLadder->isEmpty()) {
-            return [];
-        }
-
-        $held = $this->qualifications->forTroopers($withLadder->pluck('id')->map(fn ($id) => (int) $id)->values()->all());
+        // Read for everyone on the roll call, not only those with a ladder, so the page costs the same queries
+        // whatever MOS its troopers hold.
+        $held = $this->qualifications->forTroopers($troopers->pluck('id')->map(fn ($id) => (int) $id)->values()->all());
 
         if ($held->isEmpty()) {
             return [];
