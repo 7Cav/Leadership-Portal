@@ -536,6 +536,46 @@
     .docs-prose blockquote.callout-warning {
         --callout: var(--warning);
     }
+    /* A tutorial step reads as the story's step page: plain "1." numbers (letters under a numbered step) with no rings
+       or rail, and a quiet grey panel for "Good to know" and "Why". "Watch out" keeps its own colour. */
+    .docs-prose.docs-prose-step ol > li {
+        padding-left: 1.5rem;
+        min-height: 0;
+    }
+    .docs-prose.docs-prose-step ol > li::before {
+        content: counter(docs-li) '.';
+        display: block;
+        top: 0;
+        width: auto;
+        height: auto;
+        border: 0;
+        background: none;
+        color: var(--muted-foreground);
+        font-size: inherit;
+        font-weight: 400;
+    }
+    .docs-prose.docs-prose-step ol.docs-substeps > li::before {
+        content: counter(docs-li, upper-alpha) '.';
+    }
+    .docs-prose.docs-prose-step ol > li:not(:last-child)::after {
+        content: none;
+    }
+    .docs-prose.docs-prose-step ol > li + li {
+        margin-top: 0.375rem;
+    }
+    .docs-prose.docs-prose-step blockquote.callout:not(.callout-warning) {
+        display: block;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--muted);
+        padding: 0.75rem 1rem;
+        font-size: 13px;
+    }
+    .docs-prose.docs-prose-step blockquote.callout:not(.callout-warning) > p:first-child > strong:first-child {
+        display: inline;
+        margin: 0;
+        color: var(--foreground);
+    }
     /* A search hit in the docs search's results. */
     .docs-hit {
         border-radius: 2px;
