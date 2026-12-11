@@ -83,6 +83,8 @@ describe('Roadmap', () => {
         const headings = wrapper.findAll('[data-testid="roadmap-board"] h2').map((h) => h.text());
         expect(headings).toEqual(['Topics', 'NOV26', 'DEC26', 'JAN27']);
         expect(wrapper.get('[data-testid="roadmap-column-2026-12"] header').text()).toContain('This month');
+        // Every month with topics carries its count, this month too.
+        expect(wrapper.get('[data-testid="roadmap-count-2026-12"]').text()).toBe('2');
         expect(titles('topics')).toEqual(['Idea one']);
         expect(titles('2026-12')).toEqual(['Discord pings', 'Patch code']);
         expect(wrapper.get('[data-testid="roadmap-status-4"]').text()).toBe('Live');
