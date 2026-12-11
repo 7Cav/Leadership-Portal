@@ -133,37 +133,51 @@ const trees = computed(() => {
 // branch's `v-if` without re-deriving the whole tree.
 const collapsed = reactive(new Set());
 
-// The chain of command opens on the viewer's own part of it (Story 10.20): the path down to their unit and everything
-// under it, every other line unit with units under it folded. Their unit is the top of their scope; for a scope at
-// battalion or regiment, the first company under it. The regimental staff starts open.
-(function foldAwayFromViewer() {
+// Every unit starts open (11DEC26): an Admin reads the whole chain of command at a glance, and Collapse all folds it
+// back when it is too long. The viewer's own unit (the top of their scope; for a scope at battalion or regiment, the
+// first company under it) is scrolled into view once the tree is drawn, so their part is still where the page opens.
+const ownUnitId = (() => {
     const line = props.units.filter(isLine);
     const byId = new Map(line.map((unit) => [unit.id, unit]));
-    const children = new Map();
-    for (const unit of line) {
-        if (byId.has(unit.parent_id)) children.set(unit.parent_id, [...(children.get(unit.parent_id) ?? []), unit]);
-    }
     const tops = (usePage()?.props?.scopeTop ?? []).map((top) => byId.get(top.id)).filter(Boolean);
-    let focus = tops[0] ?? line.find((unit) => !byId.has(unit.parent_id));
+    let focus = tops[0] ?? null;
     while (focus && ['regiment', 'battalion'].includes(focus.type)) {
-        const next = (children.get(focus.id) ?? []).find((unit) => !unit.empty && !unit.inactive);
+        const next = line.find((unit) => unit.parent_id === focus.id && !unit.empty && !unit.inactive);
         if (!next) break;
         focus = next;
     }
-    if (!focus) return;
-    const open = new Set();
-    for (let at = focus; at; at = byId.get(at.parent_id)) open.add(at.id);
-    const under = [focus];
-    while (under.length) {
-        for (const child of children.get(under.pop().id) ?? []) {
-            open.add(child.id);
-            under.push(child);
-        }
-    }
-    for (const id of children.keys()) {
-        if (!open.has(id)) collapsed.add(id);
-    }
+    // At the regiment's own scope the top of the tree is already in view: nothing to scroll to.
+    return focus && focus.parent_id !== null ? focus.id : null;
 })();
+onMounted(() => {
+    if (ownUnitId === null) return;
+    nextTick(() => document.querySelector(`[data-testid="unit-row-${ownUnitId}"]`)?.scrollIntoView?.({ block: 'nearest' }));
+});
+
+// The ids of every shown node with units under it, in both trees: what Collapse all folds.
+const parentIds = computed(() => {
+    const ids = [];
+    const walk = (nodes) => {
+        for (const node of nodes) {
+            if (node.children?.length && !node.ref) {
+                ids.push(node.id);
+                walk(node.children);
+            }
+        }
+    };
+    walk(trees.value.line);
+    walk(trees.value.staff);
+    return ids;
+});
+const allOpen = computed(() => parentIds.value.every((id) => !collapsed.has(id)));
+function expandAll() {
+    collapsed.clear();
+}
+function collapseAll() {
+    // The roots stay open so the tree still shows the battalions and the staff portfolios.
+    const roots = new Set([...trees.value.line, ...trees.value.staff].map((node) => node.id));
+    parentIds.value.filter((id) => !roots.has(id)).forEach((id) => collapsed.add(id));
+}
 
 function toggleCollapsed(id) {
     if (collapsed.has(id)) {
@@ -1015,7 +1029,7 @@ function confirmDelete() {
         </template>
     </PageHeader>
 
-    <div class="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+    <div class="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,780px)]">
         <!-- The explorer: find a unit, the inbox, the two trees, and what the toggles hide. -->
         <nav class="min-w-0 overflow-clip rounded-md border border-border bg-card" aria-label="Units" data-testid="org-explorer">
             <div class="relative border-b border-border p-2" data-testid="unit-search">
@@ -1090,8 +1104,17 @@ function confirmDelete() {
             </button>
 
             <div v-if="units.length" data-testid="line-card">
-                <p class="bg-muted/60 px-3 py-1 text-[12px] font-semibold text-muted-foreground">
-                    Chain of command
+                <p class="flex items-center justify-between gap-2 bg-muted/60 px-3 py-1 text-[12px] font-semibold text-muted-foreground">
+                    <span>Chain of command</span>
+                    <button
+                        v-if="parentIds.length"
+                        type="button"
+                        class="font-normal underline-offset-2 hover:text-foreground hover:underline"
+                        data-testid="tree-fold-all"
+                        @click="allOpen ? collapseAll() : expandAll()"
+                    >
+                        {{ allOpen ? 'Collapse all' : 'Expand all' }}
+                    </button>
                 </p>
                 <ul v-if="trees.line.length" role="tree" aria-label="Chain of command" class="py-1">
                     <OrgTreeNode
@@ -1513,6 +1536,7 @@ function confirmDelete() {
             <div v-if="billets" class="border-t border-border px-6 py-4">
                 <UnitBillets
                     :unit-id="selectedUnit.id"
+                    :unit-callsign="selectedUnit.callsign ?? null"
                     :billets="billets.byUnit[selectedUnit.id] ?? []"
                     :conflicts="billets.conflictsByUnit[selectedUnit.id] ?? []"
                     :catalog="billets.catalog"

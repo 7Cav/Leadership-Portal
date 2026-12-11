@@ -179,6 +179,33 @@ describe('Settings/OrgStructure', () => {
         expect(wrapper.find('[data-testid="unit-row-2"]').exists()).toBe(true);
     });
 
+    it('starts with every unit open, and folds or opens them all from one control (11DEC26)', async () => {
+        const units = [
+            ...UNITS,
+            { id: 3, parent_id: 2, type: 'company', name: 'Alpha Company', callsign: 'A/2-7', path: '1/2/3/', trooper_count: 4 },
+            { id: 4, parent_id: 3, type: 'platoon', name: '1st Platoon', callsign: '1/A/2-7', path: '1/2/3/4/', trooper_count: 4 },
+            { id: 5, parent_id: 1, type: 'battalion', name: '3rd Battalion', callsign: '3-7', path: '1/5/', trooper_count: 2 },
+            { id: 6, parent_id: 5, type: 'company', name: 'Bravo Company', callsign: 'B/3-7', path: '1/5/6/', trooper_count: 2 },
+        ];
+        const wrapper = mount(OrgStructure, { props: { units, isAdmin: false } });
+
+        for (const id of [2, 3, 4, 5, 6]) expect(wrapper.find(`[data-testid="unit-row-${id}"]`).exists()).toBe(true);
+        const fold = wrapper.get('[data-testid="tree-fold-all"]');
+        expect(fold.text()).toBe('Collapse all');
+
+        await fold.trigger('click');
+        // The regiment stays open, so its battalions still show; everything under them folds.
+        expect(wrapper.find('[data-testid="unit-row-2"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="unit-row-5"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="unit-row-3"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="unit-row-6"]').exists()).toBe(false);
+        expect(fold.text()).toBe('Expand all');
+
+        await fold.trigger('click');
+        expect(wrapper.find('[data-testid="unit-row-4"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="unit-row-6"]').exists()).toBe(true);
+    });
+
     // The single most breakable behaviour on this page is the write — assert the submit path
     // is actually wired to the server route, not just that the form renders.
     it('submits the add-node form to the org-structure store route', async () => {
