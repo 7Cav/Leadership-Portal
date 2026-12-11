@@ -288,7 +288,7 @@ const entryClass = (active) => [
 <template>
     <Head title="Staff grants · 7Cav Leadership Portal" />
 
-    <div class="max-w-page" data-testid="staff-grants-page">
+    <div class="max-w-[1200px]" data-testid="staff-grants-page">
         <PageHeader title="Staff grants">
             <template #meta>Who can see and act on more than their own billet gives them.</template>
             <template v-if="isAdmin" #actions>

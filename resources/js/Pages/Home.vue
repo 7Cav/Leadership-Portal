@@ -215,7 +215,7 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
             </template>
         </PageHeader>
 
-        <div class="max-w-page">
+        <div class="max-w-[820px]">
             <div data-testid="home-status">
                 <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] leading-7">
                     <StatusLabel v-if="standing.status" v-bind="statusLabel(standing.status)" data-testid="home-status-label">{{ STATUS[standing.status].label }}</StatusLabel>

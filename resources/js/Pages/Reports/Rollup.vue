@@ -216,7 +216,7 @@ function rowClass(row, next) {
             <template v-if="demoHistory" #notice><DemoHistoryNotice /></template>
         </PageHeader>
 
-        <div class="max-w-page">
+        <div class="max-w-[880px]">
             <EmptyState v-if="!roots.length" :icon="PhTreeStructure" title="No units in your scope yet" class="rounded-xl border border-border py-14">
                 Reports show here for the units you lead or hold a staff grant over. If that should include a unit, ask an Admin to check your billet
                 mapping or staff grants.

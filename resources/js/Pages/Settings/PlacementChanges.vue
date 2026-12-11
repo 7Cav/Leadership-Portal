@@ -81,7 +81,7 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
         Every move between units, by the roster sync or an Admin. A move the sync made from a wrong milpac edit shows here the same day.
     </p>
 
-    <div v-if="changes.length" class="max-w-page overflow-hidden rounded-md border border-border bg-card">
+    <div v-if="changes.length" class="max-w-[960px] overflow-hidden rounded-md border border-border bg-card">
         <table class="w-full border-collapse text-left text-[14px]">
             <thead>
                 <tr class="bg-muted">
@@ -121,7 +121,7 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
             </tbody>
         </table>
     </div>
-    <EmptyState v-else :icon="PhArrowsLeftRight" :title="`No moves in the last ${days} days`" class="max-w-page py-10">
+    <EmptyState v-else :icon="PhArrowsLeftRight" :title="`No moves in the last ${days} days`" class="max-w-[960px] py-10">
         Nobody changed unit. Moves made before then are on each trooper's page.
     </EmptyState>
 </template>
