@@ -253,12 +253,14 @@ describe('Games and servers, the Games tab', () => {
         expect(wrapper.find('[data-testid="env-1"]').exists()).toBe(false);
     });
 
-    it('says a game set to none (impossible) is marked by hand', () => {
+    it('says a game set to none (impossible) is not applicable, marked by hand, with no connections to open', () => {
         const games = [...GAMES, game(5, 'bf6', 'Battlefield 6', { interface: 'impossible' })];
         const wrapper = factory({ games, telemetry: telemetry({ games: [...READING_ROWS, { id: 5, interface: 'impossible', readsEnvServer: false, captureConfigured: false, connections: [] }] }) });
 
         expect(wrapper.get('[data-testid="interface-bf6"]').text()).toBe('None (impossible)');
-        expect(wrapper.get('[data-testid="reading-bf6"]').text()).toBe('Marked by hand');
+        expect(wrapper.get('[data-testid="reading-bf6"]').text()).toBe('Not applicable');
+        expect(wrapper.get('[data-testid="reading-bf6"]').element.closest('button')).toBeNull();
+        expect(wrapper.get('[data-testid="reading-line-bf6"]').text()).toBe('Leaders mark it by hand');
     });
 
     it('puts a critical notice over the page for a feed that is down, and marks its row', async () => {
@@ -482,12 +484,12 @@ describe('Games and servers, a game\'s connections', () => {
         expect(wrapper.get('[data-testid="source-3-nightwatch"]').text()).toContain('Never read');
     });
 
-    it('says plainly a game read by none is marked by hand, with nothing to test', async () => {
+    it('shows a game read by none as plain text that opens nothing', async () => {
         const wrapper = factory();
-        await wrapper.get('[data-testid="reading-squad"]').trigger('click');
 
-        expect(wrapper.get('[data-testid="connections-none"]').text()).toBe('Attendance read by none: not set up yet, so leaders mark it by hand.');
-        expect(wrapper.find('[data-testid="test-4"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="reading-squad"]').element.closest('button')).toBeNull();
+        await wrapper.get('[data-testid="reading-squad"]').trigger('click');
+        expect(wrapper.find('[data-testid="connections-none"]').exists()).toBe(false);
     });
 
     it('tests a game\'s connection, and opens the game the result is for with each outcome', async () => {

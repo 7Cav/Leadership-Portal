@@ -56,9 +56,13 @@ function readingLine(game) {
         return standIn ? `On ${props.interfaceLabel(standIn)} meanwhile` : `Since ${zulu(reading.failingSince)}`;
     }
     if (reading.state === 'not_set_up') return reading.missingCredentials ? 'Credentials not set' : 'Leaders mark it by hand';
+    if (reading.state === 'impossible') return 'Leaders mark it by hand';
 
     return null;
 }
+
+// A game read by no interface has no connections to show, so its status is plain text, not a button.
+const opensConnections = (game) => !['none', 'impossible'].includes(game.interface);
 
 // The note for a game with no server of its own picked that reads the one in env. One with nothing to read says so in
 // its status, "No server selected".
@@ -119,9 +123,10 @@ function serverNote(game) {
                     </TableCell>
                     <TableCell class="py-2.5 whitespace-normal" :data-testid="`interface-${game.slug}`">{{ interfaceLabel(game.interface) }}</TableCell>
                     <TableCell v-if="readings" class="py-2.5 whitespace-normal">
-                        <button type="button" class="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" :aria-label="`${game.name} connections: ${READING[readings[game.id].state].label}`" :title="serverNote(game) ?? undefined" :data-testid="`reading-${game.slug}`" @click="emit('connections', game)">
+                        <button v-if="opensConnections(game)" type="button" class="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" :aria-label="`${game.name} connections: ${READING[readings[game.id].state].label}`" :title="serverNote(game) ?? undefined" :data-testid="`reading-${game.slug}`" @click="emit('connections', game)">
                             <StatusLabel :tone="READING[readings[game.id].state].tone" :dashed="!!READING[readings[game.id].state].dashed" class="cursor-pointer">{{ READING[readings[game.id].state].label }}</StatusLabel>
                         </button>
+                        <StatusLabel v-else :tone="READING[readings[game.id].state].tone" :dashed="!!READING[readings[game.id].state].dashed" :data-testid="`reading-${game.slug}`">{{ READING[readings[game.id].state].label }}</StatusLabel>
                         <p v-if="readingLine(game)" class="mt-0.5 text-[12px] whitespace-nowrap text-muted-foreground" :data-testid="`reading-line-${game.slug}`">{{ readingLine(game) }}</p>
                         <span v-if="serverNote(game)" class="sr-only" :data-testid="`env-${game.id}`">{{ serverNote(game) }}</span>
                     </TableCell>
