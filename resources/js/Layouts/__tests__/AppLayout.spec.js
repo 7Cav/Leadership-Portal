@@ -426,6 +426,18 @@ describe('AppLayout', () => {
             expect(provenance.getAttribute('title')).toContain('Warrant Officer 1');
         });
 
+        it('leads the menu with who is viewed while viewing as someone, then who is signed in, with their initials on the chip', async () => {
+            wrapper = mountLayout({ profile: ENRICHED, viewAs: AS_PERSON });
+
+            expect(wrapper.find('[data-testid="user-menu"] [data-slot="avatar-fallback"]').text()).toBe('VR');
+            await openMenu(wrapper, 'user-menu');
+
+            expect(inBody('[data-testid="account-viewing"]').textContent).toContain('Viewing as');
+            expect(inBody('[data-testid="account-viewing"]').textContent).toContain('SGT Vasquez.R');
+            expect(inBody('[data-testid="account-signed-in"]').textContent).toBe('Signed in as');
+            expect(inBody('.identity').textContent).toBe('WO1 Hale.S');
+        });
+
         it('degrades to the bare username, with no provenance, when unenriched', async () => {
             wrapper = mountLayout({ profile: null });
             await openMenu(wrapper, 'user-menu');

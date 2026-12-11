@@ -30,3 +30,19 @@ export function onPreviewHttpException(failed, show) {
 
     return (response) => (response?.data?.component === 'Blocked' ? true : fail(response));
 }
+
+// The app-wide fallback for a refused request that no form handled. A page of this app (an Inertia response) is left
+// alone to render; anything else (Laravel's HTML error page) is shown as one short message instead of Inertia's
+// full-screen dialog. Returns false to stop that dialog. The 403 a view-as preview gets says so plainly.
+export function quietHttpException(response, show) {
+    const headers = response?.headers ?? {};
+    if (headers['x-inertia'] || headers['X-Inertia']) return undefined;
+
+    show(response?.status === 403 && isPreviewRefusal(response) ? 'Read-only while viewing as someone. Exit view to make changes.' : httpErrorMessage(response, 'That did not go through'));
+
+    return false;
+}
+
+function isPreviewRefusal(response) {
+    return typeof response?.data === 'string' && response.data.includes('read-only preview');
+}

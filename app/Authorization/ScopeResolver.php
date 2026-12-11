@@ -350,6 +350,25 @@ class ScopeResolver
     }
 
     /**
+     * Whether the person or unit a view-as preview shows would see Administration > Templates: their preview scope holds
+     * a company or a section, as {@see managesAnyTemplates()} measures it for them. The page opens read-only in a
+     * preview; this only decides the sidebar entry, so it matches what they would see signed in.
+     */
+    public function previewManagesTemplates(User $viewer): bool
+    {
+        $preview = $this->activeViewAs($viewer);
+        if ($preview === null) {
+            return false;
+        }
+        if ($preview->admin) {
+            return true;
+        }
+        $ids = $preview->scope->flip();
+
+        return $this->units->tree()->contains(fn (Unit $unit) => $ids->has($unit->id) && in_array($unit->type, self::TEMPLATE_OWNERS, true));
+    }
+
+    /**
      * The units the user commands, by synced billet or as an acting lead, never by staff grant or Admin flag: the one
      * thing a leader's authority over people below them (act as, #432) is measured from.
      *

@@ -128,9 +128,10 @@ class HandleInertiaRequests extends Middleware
             // Whether the sidebar shows Settings > Templates to someone who is not an Admin: anyone who may manage some
             // unit's roll call templates, by the rule the template writes use. Not during a view-as preview, which never
             // writes. Navigation only: the page and each write check for themselves.
-            'canManageTemplates' => fn () => $request->user() !== null
-                && $this->scope->activeViewAs($request->user()) === null
-                && $this->scope->managesAnyTemplates($request->user()),
+            'canManageTemplates' => fn () => $request->user() !== null && ($this->scope->activeViewAs($request->user()) === null
+                ? $this->scope->managesAnyTemplates($request->user())
+                // While viewing as someone: whether they would see it, so the sidebar matches theirs (the page is read-only).
+                : $this->scope->previewManagesTemplates($request->user())),
             // Whether the sidebar shows Settings > Org structure to someone who is not an Admin: Regimental HQ staff, who
             // set each battalion's accountability options there. Navigation only: the page checks for itself.
             'canSetBattalionAccountability' => fn () => $request->user() !== null

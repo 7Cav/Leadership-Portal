@@ -64,6 +64,10 @@ const props = defineProps({
 });
 
 const page = usePage();
+// While viewing as someone the page reads as theirs, but nothing is written: Copy and Open forum PM still work (they
+// leave no note), and the buttons that would change something are greyed out with the reason in their title.
+const previewing = computed(() => page.props.viewAs != null);
+const READ_ONLY = "Read-only while viewing as someone. Exit view to make changes.";
 const error = ref(null);
 const busy = ref(null);
 
@@ -96,7 +100,7 @@ function copyMessage(trooper) {
 // Tells the section's other leaders this one started on the trooper's message. Only a leader who may mark leaves the
 // note, once the trooper is not marked; a failure says nothing, as the message itself was copied all the same.
 function started(trooper) {
-    if (!props.canMark || trooper.sent || trooper.started?.byYou) return;
+    if (!props.canMark || previewing.value || trooper.sent || trooper.started?.byYou) return;
     router.post(
         `/ics/${props.section.id}/troopers/${trooper.id}/started`,
         {},
@@ -401,7 +405,8 @@ function setFrom(trooper, event) {
                                         :model-value="
                                             String(message.picker.picked ?? '')
                                         "
-                                        :disabled="picking !== null"
+                                        :disabled="picking !== null || previewing"
+                                        :title="previewing ? READ_ONLY : undefined"
                                         :data-testid="`ics-pick-${message.type}`"
                                         @change="pick(message, $event)"
                                     >
@@ -545,7 +550,8 @@ function setFrom(trooper, event) {
                                         :id="`ics-kind-${trooper.id}`"
                                         class="h-7 text-xs"
                                         :model-value="pickedKind(trooper)"
-                                        :disabled="kindBusy === trooper.id"
+                                        :disabled="kindBusy === trooper.id || previewing"
+                                        :title="previewing ? READ_ONLY : undefined"
                                         :data-testid="`ics-kind-${trooper.id}`"
                                         @change="
                                             setKind(
@@ -585,7 +591,7 @@ function setFrom(trooper, event) {
                                         maxlength="60"
                                         placeholder="From, such as 1/1/A/1-7"
                                         :value="trooper.from ?? ''"
-                                        :disabled="kindBusy === trooper.id"
+                                        :disabled="kindBusy === trooper.id || previewing"
                                         class="h-7 w-44 rounded-md border border-input bg-card px-2 text-xs"
                                         :data-testid="`ics-from-${trooper.id}`"
                                         @change="setFrom(trooper, $event)"
@@ -648,7 +654,8 @@ function setFrom(trooper, event) {
                                 <Button variant="primary"
                                     v-if="!trooper.sent"
                                     size="sm"
-                                    :disabled="busy === trooper.id"
+                                    :disabled="busy === trooper.id || previewing"
+                                    :title="previewing ? READ_ONLY : undefined"
                                     data-testid="ics-mark"
                                     @click="mark(trooper, true)"
                                 >
@@ -659,7 +666,8 @@ function setFrom(trooper, event) {
                                     v-else
                                     size="sm"
                                     variant="ghost"
-                                    :disabled="busy === trooper.id"
+                                    :disabled="busy === trooper.id || previewing"
+                                    :title="previewing ? READ_ONLY : undefined"
                                     data-testid="ics-unmark"
                                     @click="mark(trooper, false)"
                                     >Undo</Button

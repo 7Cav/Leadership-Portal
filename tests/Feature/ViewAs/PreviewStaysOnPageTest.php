@@ -206,7 +206,7 @@ describe('the Templates link', function () {
         'Admin' => ['admin', true],
     ]);
 
-    it('is offered to an Admin acting as a company commander, and not during a preview', function () {
+    it('is offered to an Admin acting as a company commander, and in a preview of one, as the commander sees it', function () {
         $tree = psTree();
         $admin = psAdmin();
         $commander = psLeaderOf($tree['company'], 103);
@@ -218,6 +218,6 @@ describe('the Templates link', function () {
         $this->actingAs($admin)->delete('/act-as');
 
         $this->actingAs($admin)->post('/view-as', ['kind' => 'user', 'id' => $commander->id]);
-        $this->actingAs($admin)->get('/home')->assertInertia(fn (Assert $page) => $page->where('canManageTemplates', false));
+        $this->actingAs($admin)->get('/home')->assertInertia(fn (Assert $page) => $page->where('canManageTemplates', true));
     });
 });
