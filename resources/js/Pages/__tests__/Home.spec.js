@@ -71,11 +71,11 @@ describe('Home page', () => {
     });
 
     describe('week bar (real dates, no mock data)', () => {
-        it('titles the page "This week" with its dates as the briefing gives them, and names the week in the week bar', () => {
+        it('titles the page "This week" with its dates in the house style, and names the week in the week bar', () => {
             const wrapper = factory();
 
             expect(wrapper.find('h1').text()).toBe('This week');
-            expect(wrapper.get('[data-testid="home-week"]').text()).toBe('Sat 3 Oct – Fri 9 Oct 2026');
+            expect(wrapper.get('[data-testid="home-week"]').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
             expect(wrapper.get('#week-title').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
         });
 
@@ -184,39 +184,38 @@ describe('Home page', () => {
         const section = { id: 5, designation: '2/1/A/1-7', name: '2nd Section', type: 'section', status: 'draft', holding: false, live: true, coverage: null, href: '/reports/5/2026-10-03', kpis: null };
         const platoon = { ...section, id: 3, designation: '1/A/1-7', name: '1st Platoon', type: 'platoon' };
 
-        it('says in one sentence how many section reports are still open, and in how many days they are due', () => {
+        it('shows the status as a label, how many section reports are open, and when they are due on its own line', () => {
             const steps = [step(1, 'sent'), step(2, 'draft'), step(3, 'not_started')];
-            const status = mount(Home, { props: { week: WEEK, steps, units: [platoon] } }).get('[data-testid="home-status"]');
+            const wrapper = mount(Home, { props: { week: WEEK, steps, units: [platoon] } });
 
-            expect(status.text()).toBe("This week's report is holding: 2 of 3 section reports are still open. They are due Sat 10OCT26 23\u200A59Z, in 2 days.");
-            expect(status.get('strong').text()).toBe('holding');
+            expect(wrapper.get('[data-testid="home-status-label"]').text()).toBe('Holding');
+            expect(wrapper.get('[data-testid="home-status-text"]').text()).toBe('2 of 3 section reports open');
+            expect(wrapper.get('[data-testid="home-due"]').text()).toBe('Due Sat 10OCT26 23\u200A59Z · in 2 days');
+            expect(wrapper.get('[data-testid="home-status"]').text()).not.toMatch(/still open|They are due/);
         });
 
-        it('names the unit in scope in words when there is one', () => {
-            const steps = [step(1, 'sent'), step(2, 'draft')];
-            const status = (unitName) => mount(Home, { props: { week: WEEK, steps, units: [platoon], unitName } }).get('[data-testid="home-status"]').text();
+        it("shows a section leader their own report's status", () => {
+            const wrapper = (report) => mount(Home, { props: { week: WEEK, steps: [step(5, report)], units: [section] } });
 
-            expect(status('Alpha Company')).toMatch(/^Alpha Company's report is holding: 1 of 2 section reports are still open\./);
-            expect(status('Headquarters')).toMatch(/^Headquarters' report is holding/);
-        });
-
-        it("speaks to a section leader about their own report", () => {
-            const status = (report) => mount(Home, { props: { week: WEEK, steps: [step(5, report)], units: [section] } }).get('[data-testid="home-status"]').text();
-
-            expect(status('draft')).toMatch(/^Your report is a draft\. It is due /);
-            expect(status('not_started')).toMatch(/^Your report is not started\. It is due /);
-            expect(status('sent')).toMatch(/^Your report is sent\. It is due /);
+            expect(wrapper('draft').get('[data-testid="home-status-label"]').text()).toBe('Draft');
+            expect(wrapper('draft').get('[data-testid="home-status-text"]').text()).toBe('Your section report');
+            expect(wrapper('not_started').get('[data-testid="home-status-label"]').text()).toBe('Not started');
+            expect(wrapper('sent').get('[data-testid="home-status-label"]').text()).toBe('Sent');
         });
 
         it('does not speak to a platoon leader of a one-section platoon as that section\'s leader (review findings)', () => {
-            const status = mount(Home, { props: { week: WEEK, steps: [step(5, 'draft')], units: [section], ownSection: false } }).get('[data-testid="home-status"]').text();
+            const text = mount(Home, { props: { week: WEEK, steps: [step(5, 'draft')], units: [section], ownSection: false } }).get('[data-testid="home-status-text"]').text();
 
-            expect(status).not.toMatch(/^Your report/);
+            expect(text).toBe('1 of 1 section report open');
         });
 
         it('says when every section report is sent, and when there is none this week', () => {
-            expect(mount(Home, { props: { week: WEEK, steps: [step(1, 'sent'), step(2, 'sent')], units: [platoon] } }).get('[data-testid="home-status"]').text()).toMatch(/^All 2 section reports are sent\./);
-            expect(factory().get('[data-testid="home-status"]').text()).toMatch(/^No section reports this week yet\. Reports are due /);
+            const sent = mount(Home, { props: { week: WEEK, steps: [step(1, 'sent'), step(2, 'sent')], units: [platoon] } });
+
+            expect(sent.get('[data-testid="home-status-label"]').text()).toBe('Sent');
+            expect(sent.get('[data-testid="home-status-text"]').text()).toBe('All 2 section reports sent');
+            expect(factory().find('[data-testid="home-status-label"]').exists()).toBe(false);
+            expect(factory().get('[data-testid="home-status-text"]').text()).toBe('No section reports this week yet');
         });
 
         it('folds the week step by step for a leader above a section, and opens it for a section leader', async () => {

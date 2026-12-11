@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { forumDate, forumDateTime, weekPhrase, zuluTime } from '@/lib/forumDate';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import { STATUS, statusLabel } from '@/lib/reportRollup';
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Notice from '@/components/Notice.vue';
@@ -133,15 +135,12 @@ const dueIn = computed(() => {
     return days >= 1 ? `in ${plural(days, 'day')}` : hours >= 1 ? `in ${plural(hours, 'hour')}` : 'in under an hour';
 });
 
-// The week's dates under the title, as the briefing gives them: "Sat 5 Dec – Fri 11 Dec 2026".
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const dayOf = (at) => `${WEEKDAYS[at.getUTCDay()]} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}`;
+// The week's dates under the title, in the house style: "Week Ending 11DEC26 (05DEC26 to 11DEC26)".
 const weekRange = computed(() => {
     const start = new Date(weekStart.value);
     const end = new Date(weekStart.value + 6 * DAY);
-    const startYear = start.getUTCFullYear() === end.getUTCFullYear() ? '' : ` ${start.getUTCFullYear()}`;
 
-    return `${dayOf(start)}${startYear} – ${dayOf(end)} ${end.getUTCFullYear()}`;
+    return `Week Ending ${forumDate(end)} (${forumDate(start)} to ${forumDate(end)})`;
 });
 
 const passed = computed(() => now.value >= new Date(props.week.reportDue).getTime());
@@ -152,24 +151,17 @@ const ownSection = computed(() => props.ownSection ?? (props.units.length === 1 
 // The week step by step: folded for anyone above a section, open for a section leader, whose week it is.
 const weekOpen = ref(ownSection.value);
 
-// Where the week stands, from the week's steps: how many section reports are still open. When it is due follows it.
+// Where the week stands, from the week's steps, as a status label and one short line (live review 11DEC26: the old
+// sentence read badly): the status, then how many section reports are open; when they are due sits on the line below.
 const standing = computed(() => {
     const total = props.steps.length;
     const open = props.steps.filter((step) => step.report !== 'sent');
 
-    const one = ownSection.value || total === 1;
-    const subject = !total ? 'Reports are' : passed.value ? (one ? 'It was' : 'They were') : one ? 'It is' : 'They are';
+    if (!total) return { status: null, text: 'No section reports this week yet' };
+    if (!open.length) return { status: 'sent', text: total === 1 ? 'Section report sent' : `All ${total} section reports sent` };
+    if (ownSection.value) return { status: open[0].report === 'draft' ? 'draft' : 'not_started', text: 'Your section report' };
 
-    if (!total) return { lead: 'No section reports this week yet.', word: null, tail: '', subject: passed.value ? 'Reports were' : subject };
-    if (!open.length) {
-        return { lead: ownSection.value ? 'Your report is ' : total === 1 ? 'The section report is ' : `All ${total} section reports are `, word: 'sent', tail: '.', subject };
-    }
-    if (ownSection.value) return { lead: 'Your report is ', word: open[0].report === 'draft' ? 'a draft' : 'not started', tail: '.', subject };
-
-    // Named in words when the scope is one unit: "Alpha Company's report is holding".
-    const whose = props.unitName ? `${props.unitName}${props.unitName.endsWith('s') ? "'" : "'s"}` : "This week's";
-
-    return { lead: `${whose} report is `, word: 'holding', tail: `: ${open.length} of ${total} section reports are still open.`, subject };
+    return { status: 'holding', text: `${open.length} of ${total} section report${total === 1 ? '' : 's'} open` };
 });
 
 const staffReportText = computed(() =>
@@ -224,11 +216,16 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
         </PageHeader>
 
         <div class="max-w-[820px]">
-            <p class="text-[18px] leading-7" data-testid="home-status">
-                {{ standing.lead }}<strong v-if="standing.word" class="font-semibold">{{ standing.word }}</strong>{{ standing.tail }}
-                <template v-if="passed">{{ standing.subject }} due {{ dueLabel }}: <span data-testid="countdown">Deadline passed</span>.</template>
-                <template v-else>{{ standing.subject }} due {{ dueLabel }}, <span data-testid="countdown">{{ dueIn }}</span>.</template>
-            </p>
+            <div data-testid="home-status">
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] leading-7">
+                    <StatusLabel v-if="standing.status" v-bind="statusLabel(standing.status)" data-testid="home-status-label">{{ STATUS[standing.status].label }}</StatusLabel>
+                    <span data-testid="home-status-text">{{ standing.text }}</span>
+                </p>
+                <p class="mt-1 text-[13px] text-muted-foreground" data-testid="home-due">
+                    Due {{ dueLabel }} ·
+                    <span :class="passed ? 'font-medium text-destructive' : ''" data-testid="countdown">{{ passed ? 'Deadline passed' : dueIn }}</span>
+                </p>
+            </div>
 
             <NeedsYou v-if="attention" class="mt-8" :attention="attention" />
             <section v-else class="mt-8" aria-labelledby="needs-you-title">
