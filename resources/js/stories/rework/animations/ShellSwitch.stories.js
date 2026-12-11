@@ -24,6 +24,6 @@ export const ActToViewC = { name: 'Act as → View only · C Colour morph', ...v
 export const LeaveViewA = { name: 'Exit view · A Collapse (picked)', ...variant('leave-view', 'a') };
 export const LeaveViewB = { name: 'Exit view · B Wipe out', ...variant('leave-view', 'b') };
 export const LeaveViewC = { name: 'Exit view · C Collapse and toast', ...variant('leave-view', 'c') };
-export const LeaveActA = { name: 'Stop acting · A Collapse', ...variant('leave-act', 'a') };
+export const LeaveActA = { name: 'Stop acting · A Collapse (picked)', ...variant('leave-act', 'a') };
 export const LeaveActB = { name: 'Stop acting · B Wipe out', ...variant('leave-act', 'b') };
 export const LeaveActC = { name: 'Stop acting · C Collapse and toast', ...variant('leave-act', 'c') };
