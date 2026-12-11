@@ -17,6 +17,7 @@ use App\Models\ArtifactType;
 use App\Models\Template;
 use App\Models\Trooper;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\IcsRepository;
 use App\Repositories\TrooperRepository;
@@ -76,16 +77,37 @@ class IcsController extends Controller
         $user = $request->user();
         $tree = $this->units->tree();
         $sections = $this->units->sectionsAmong($this->scope->resolve($user));
-        $section = $this->section($request, $user, $sections, $tree);
+        $counts = $this->troopers->countsBySection();
+        $section = $this->section($request, $user, $sections, $tree, $counts);
         $writable = $this->scope->writeScope($user)->flip();
 
+        // The picker leaves out sections nobody is placed in (live feedback 11DEC26: about half the regiment's sections
+        // are empty), except the one shown, and groups the rest by company.
+        $byId = $tree->keyBy('id');
+        $companyOf = function (Unit $unit) use ($byId): ?Unit {
+            for ($at = $byId->get($unit->parent_id); $at !== null; $at = $byId->get($at->parent_id)) {
+                if ($at->type === UnitType::Company) {
+                    return $at;
+                }
+            }
+
+            return null;
+        };
+
         return Inertia::render('Ics', [
-            'sections' => UnitDesignationOrder::sort($sections, $tree)->map(fn (Unit $unit) => [
-                'id' => $unit->id,
-                'designation' => $unit->callsign ?? $unit->name,
-                'name' => $unit->name,
-                'platoon' => $unit->parent?->callsign ?? $unit->parent?->name,
-            ])->values()->all(),
+            'sections' => UnitDesignationOrder::sort($sections, $tree)
+                ->filter(fn (Unit $unit) => $counts->get($unit->id, 0) > 0 || $unit->id === $section?->id)
+                ->map(function (Unit $unit) use ($companyOf) {
+                    $company = $companyOf($unit);
+
+                    return [
+                        'id' => $unit->id,
+                        'designation' => $unit->callsign ?? $unit->name,
+                        'name' => $unit->name,
+                        'platoon' => $unit->parent?->callsign ?? $unit->parent?->name,
+                        'company' => $company === null ? null : trim(($company->name).' '.($company->callsign ?? '')),
+                    ];
+                })->values()->all(),
             'newDays' => self::NEW_DAYS,
             'startedMinutes' => self::STARTED_MINUTES,
             ...($section === null ? ['section' => null] : $this->sectionProps($user, $section, $writable)),
@@ -163,20 +185,22 @@ class IcsController extends Controller
     /**
      * @param  Collection<int, Unit>  $sections  the sections in the viewer's scope
      * @param  Collection<int, Unit>  $tree
+     * @param  Collection<int, int>  $counts  troopers placed per unit
      */
-    private function section(Request $request, User $user, Collection $sections, Collection $tree): ?Unit
+    private function section(Request $request, User $user, Collection $sections, Collection $tree, Collection $counts): ?Unit
     {
         if ($request->filled('section')) {
             return $sections->firstWhere('id', (int) $request->query('section')) ?? abort(404);
         }
 
-        // The section the viewer leads, else the one they are in, else the first in designation order.
+        // The section the viewer leads, else the one they are in, else the first in designation order that has troopers.
         $account = $this->scope->landingAccount($user);
         $led = $account === null ? null : $this->scope->ledBy($account);
         $own = $account?->cav_id === null ? null : $this->troopers->byCavId([(int) $account->cav_id])->first()?->primary_section_id;
 
         return ($led === null ? null : $sections->firstWhere('id', $led->id))
             ?? ($own === null ? null : $sections->firstWhere('id', $own))
+            ?? UnitDesignationOrder::sort($sections, $tree)->first(fn (Unit $unit) => $counts->get($unit->id, 0) > 0)
             ?? UnitDesignationOrder::sort($sections, $tree)->first();
     }
 

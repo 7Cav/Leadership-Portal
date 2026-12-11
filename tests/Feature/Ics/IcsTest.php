@@ -123,6 +123,15 @@ describe('the page', function () {
         icsPage($this, $this->otherSl, $this->section->id)->assertNotFound();
     });
 
+    it('leaves empty sections out of the picker, groups the rest by company and opens on one with troopers', function () {
+        app(UnitRepository::class)->create(UnitType::Section, '3rd Section', '3/1/B/2-7', $this->platoon->id);
+
+        icsPage($this, $this->co)->assertInertia(fn (Assert $page) => $page
+            ->where('sections', fn ($sections) => ! collect($sections)->contains('designation', '3/1/B/2-7')
+                && collect($sections)->firstWhere('designation', '1/1/B/2-7')['company'] === 'Bravo Company B/2-7')
+            ->where('section.designation', '1/1/B/2-7'));
+    });
+
     it('fills the practice slot, the chain of command and the patch codes for the section', function () {
         SectionPracticeSlot::query()->create(['section_id' => $this->section->id, 'weekday' => 4, 'start_minute' => 120]);
         app(TemplateVersionRepository::class)->createTemplate($this->company->id, ArtifactType::IcsNewTrooper, 'Bravo ICS', "{{patch}}Practice {{sptime}}\n{{coc}}", $this->co->id);
