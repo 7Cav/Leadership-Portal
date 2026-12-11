@@ -12,7 +12,7 @@ const screen = (name) => ({
 });
 
 export default {
-    title: 'Rework/Epic 2 Roster and sync/Variant A Data grid',
+    title: 'Rework/Epic 2 Roster and sync/Picked A Data grid',
     parameters: { layout: 'fullscreen', docs: { description: { component: 'The roster is one grid grouped by section; unplaced troopers are a saved view of the roster; placing one opens the record flyout with section and required reason.' } } },
 };
 

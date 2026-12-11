@@ -1,42 +1,26 @@
 <script setup>
 import { computed } from 'vue';
-import { PhArrowsClockwise, PhCheck, PhPlus, PhUploadSimple, PhX } from '@phosphor-icons/vue';
+import { PhPlus, PhUploadSimple, PhX } from '@phosphor-icons/vue';
 import AppShell from '../foundation/AppShell.vue';
 import FButton from '../foundation/FButton.vue';
-import FNotice from '../foundation/FNotice.vue';
 import { input, panel, select, table } from '../foundation/foundation.js';
-import RollcallPicked from '../epic3/VPicked.vue';
-import { capture, collision, coverage, down, focus, games, HINT, missingAny, missingMain, people, SOURCE, troopersDown, unmatched } from './data.js';
+import { collision, coverage, focus, games, HINT, missingAny, missingMain, people, SOURCE } from './data.js';
 
 // Epic 7, variant A "Console": the identities page is a table of everyone in scope with a column per game, filter tabs
-// for who still needs a link and a flyout to add one. On the picked roll call (Epic 3), capture is a stats strip above
-// the rows (server, window, seen, matched, not matched, read at) and the unmatched players a table below them, each
-// with a trooper picker and Dismiss. When the server cannot be read the strip turns into a notice and marking is manual.
+// for who still needs a link and a flyout to add one. Only the identities page was picked from A; the roll call
+// capture is variant C's.
 const props = defineProps({
-    screen: { type: String, required: true, validator: (value) => ['identities', 'identities-collision', 'capture', 'unmatched-link', 'telemetry-down', 'not-configured'].includes(value) },
+    screen: { type: String, required: true, validator: (value) => ['identities', 'identities-collision'].includes(value) },
 });
 
-const identities = computed(() => props.screen.startsWith('identities'));
 const clash = computed(() => props.screen === 'identities-collision');
 const tail = (id) => (id.length > 12 ? `…${id.slice(-6)}` : id);
 const pct = (game) => Math.round((coverage[game].linked / coverage[game].total) * 100);
-const rollcallIntro = {
-    'telemetry-down': 'Signings are read from the replies in the thread. The server could not be read, so choose every SP mark by hand.',
-    'not-configured': 'Signings are read from the replies in the thread. No game server is set up for this section, so choose every SP mark by hand.',
-};
-const stats = [
-    { label: 'Server', value: `${capture.source} · ${capture.server}` },
-    { label: 'Window', value: capture.window },
-    { label: 'Seen', value: capture.seen },
-    { label: 'Matched', value: capture.matched },
-    { label: 'Not matched', value: capture.unmatched, warn: true },
-    { label: 'Read at', value: capture.capturedAt },
-];
 </script>
 
 <template>
     <!-- Game identities (7.2) -->
-    <AppShell v-if="identities" active="roster" :crumbs="['Roster', 'Game identities']" title="Game identities" description="Link each trooper's in-game ID once, so attendance at practice can be read from the server." :aside-width="380">
+    <AppShell active="roster" :crumbs="['Roster', 'Game identities']" title="Game identities" description="Link each trooper's in-game ID once, so attendance at practice can be read from the server." :aside-width="380">
         <template #actions><FButton><PhUploadSimple class="size-4" aria-hidden="true" />Import identities</FButton></template>
 
         <div class="mb-4 grid grid-cols-3 gap-3">
@@ -100,54 +84,4 @@ const stats = [
             </div>
         </template>
     </AppShell>
-
-    <!-- On the picked roll call (Epic 3): capture, unmatched, fallback (7.7 to 7.9) -->
-    <RollcallPicked v-else screen="mark" :rows-override="screen === 'telemetry-down' || screen === 'not-configured' ? troopersDown : null" :intro="rollcallIntro[screen] ?? null">
-        <template #capture>
-            <dl v-if="screen === 'capture' || screen === 'unmatched-link'" :class="[panel, 'mt-5 grid grid-cols-[1.3fr_1.4fr_0.6fr_0.7fr_0.8fr_1fr] divide-x divide-border']">
-                <div v-for="stat in stats" :key="stat.label" class="min-w-0 px-3 py-2">
-                    <dt class="text-[12px] text-muted-foreground">{{ stat.label }}</dt>
-                    <dd class="truncate tabular-nums" :class="stat.warn ? 'font-semibold text-warning' : 'font-medium'">{{ stat.value }}</dd>
-                </div>
-            </dl>
-            <FNotice v-else-if="screen === 'telemetry-down'" tone="warning" :title="`${down.title}: mark SP by hand`" class="mt-5">
-                {{ down.reason }} Tried {{ down.attempted }} and {{ down.retried }}; next try {{ down.next }}. Marks you set now stay yours if the server comes back.
-                <span class="mt-2 flex gap-2"><FButton size="sm"><PhArrowsClockwise class="size-4" aria-hidden="true" />Try again now</FButton></span>
-            </FNotice>
-            <FNotice v-else tone="info" title="Attendance is not read from a server for this section" class="mt-5">
-                Alpha Company plays Hell Let Loose, but no HLL server is set up for capture. An Admin adds one in Games and servers; until then SP is marked by hand.
-            </FNotice>
-        </template>
-        <template #after>
-            <section v-if="screen === 'capture' || screen === 'unmatched-link'" class="mt-8" aria-labelledby="a-unm">
-                <h3 id="a-unm" class="font-semibold">Players not matched to a trooper <span class="font-normal text-muted-foreground tabular-nums">{{ unmatched.length }}</span></h3>
-                <p class="mb-2 text-[12px] text-muted-foreground">Seen on {{ capture.server }} in the window, but their ID links to nobody. Nothing is assigned until you choose.</p>
-                <div :class="table.wrap">
-                    <table :class="table.table">
-                        <thead><tr :class="table.headRow"><th :class="table.th">Player</th><th :class="table.th">ID</th><th :class="table.th">On the server</th><th :class="table.th">Link to</th><th :class="table.th"><span class="sr-only">Actions</span></th></tr></thead>
-                        <tbody>
-                            <tr v-for="(player, index) in unmatched" :key="player.id" :class="[table.row, screen === 'unmatched-link' && index === 0 ? 'bg-primary/8 hover:bg-primary/8' : '']">
-                                <td :class="[table.td, 'font-medium']">{{ player.name }}</td>
-                                <td :class="[table.td, 'font-mono text-[12px] text-muted-foreground']">{{ tail(player.id) }} · {{ player.kind }}</td>
-                                <td :class="[table.td, 'tabular-nums']">{{ player.seen }}</td>
-                                <td :class="[table.td, 'w-[260px] py-1.5']">
-                                    <select :class="select" :aria-label="`Link ${player.name} to a trooper`">
-                                        <option>{{ player.suggest && screen === 'unmatched-link' ? player.suggest.name : 'Choose a trooper' }}</option>
-                                        <option v-if="player.suggest && screen !== 'unmatched-link'">{{ player.suggest.name }} (suggested)</option>
-                                    </select>
-                                    <span v-if="player.suggest" class="mt-0.5 block text-[12px] text-muted-foreground">Suggested: {{ player.suggest.why }}</span>
-                                </td>
-                                <td :class="[table.td, 'text-right whitespace-nowrap']">
-                                    <FButton v-if="screen === 'unmatched-link' && index === 0" size="sm" variant="primary"><PhCheck class="size-4" aria-hidden="true" />Link and mark Attended</FButton>
-                                    <FButton v-else size="sm" variant="ghost">Not one of ours</FButton>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <p v-if="screen === 'unmatched-link'" class="mt-2 text-[12px] text-muted-foreground">Saves {{ unmatched[0].name }}'s {{ unmatched[0].kind }} as {{ unmatched[0].suggest.name }}'s HLL identity (from roll call) and marks him Attended as auto. A manual mark would stay.</p>
-            </section>
-            <p v-else class="mt-3 text-[12px] text-muted-foreground">No auto marks this week: every SP mark above is set by hand.</p>
-        </template>
-    </RollcallPicked>
 </template>

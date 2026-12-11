@@ -32,7 +32,7 @@ test('a company commander reads the briefing and drills into a report', async ({
     // Needs you: the three sections still holding up the chain, numbered.
     const needs = page.getByTestId('needs-you');
     await expect(needs.locator('[data-item="holding"]')).toHaveCount(3);
-    await expect(needs.locator('[data-item="holding"]').first()).toContainText('2nd Section report is a draft');
+    await expect(needs.locator('[data-item="holding"]').first()).toContainText('2nd Section 2/1/A/1-7 report is a draft');
     await expect(needs.locator('[data-item="holding"]').first()).toContainText('Holding up 1st Platoon');
 
     // The units: both platoons, each holding on its sections.
