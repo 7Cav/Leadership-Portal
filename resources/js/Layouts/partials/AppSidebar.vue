@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { PhCaretUpDown, PhCheck, PhSidebarSimple } from '@phosphor-icons/vue';
+import { PhCaretDown, PhCaretUp, PhCheck, PhSidebarSimple } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import Guidon from '@/components/Guidon.vue';
 import {
@@ -43,6 +43,10 @@ const tip = (item) => navTooltip(item, page.props);
 // whole regiment. Read again on each opening: view as or act as may have changed the scope since.
 const tops = computed(() => page.props.scopeTop ?? []);
 const label = computed(() => scopeLabel(tops.value));
+// The switcher's top line: the one unit's full name (7th Cavalry Regiment), or the short label for several units.
+const topLine = computed(() => (tops.value.length === 1 ? tops.value[0].name : label.value));
+// Below the regiment a unit's name repeats across the Cav (1st Section), so its callsign follows it.
+const topCallsign = computed(() => (tops.value.length === 1 && tops.value[0].parent_id !== null && !/^7cav$/i.test(tops.value[0].designation ?? '') ? tops.value[0].designation : null));
 const scopeName = computed(() => (tops.value.length === 1 ? tops.value[0].name : tops.value.length ? `${tops.value.length} units` : 'Leadership Portal'));
 // The crest spot shows the one top unit's guidon; the list shows each unit's own (decorative, its name is beside it).
 const crestGuidon = computed(() => (tops.value.length === 1 ? (tops.value[0].guidon ?? null) : null));
@@ -107,11 +111,16 @@ function closeOnMobile() {
                                     <Guidon :design="crestGuidon" :height="23" :alt="`Guidon of ${tops[0].designation}`" />
                                 </span>
                                 <img v-else src="/assets/cav-shield.png" alt="" class="size-8 shrink-0 object-contain" />
+                                <!-- Live review 11DEC26: the unit's full name on top, what the control does below, and each caret
+                                     lined up with its own line (up with the name, down with "Switch units"). -->
                                 <span class="grid min-w-0 flex-1 leading-tight">
-                                    <span class="truncate text-[13px] font-semibold" data-testid="scope-switcher-label">{{ label }}</span>
-                                    <span class="truncate text-xs text-muted-foreground">{{ scopeName }}</span>
+                                    <span class="truncate text-[13px] font-semibold" data-testid="scope-switcher-label">{{ topLine }}<span v-if="topCallsign" class="ml-1.5 font-mono text-[11px] font-normal text-muted-foreground" data-testid="scope-switcher-callsign">{{ topCallsign }}</span></span>
+                                    <span class="truncate text-xs text-muted-foreground" data-testid="scope-switcher-hint">Switch units</span>
                                 </span>
-                                <PhCaretUpDown class="ml-auto size-4 text-muted-foreground" />
+                                <span class="ml-auto flex flex-col items-center justify-between self-stretch py-[3px] text-muted-foreground" aria-hidden="true">
+                                    <PhCaretUp class="size-3" weight="bold" />
+                                    <PhCaretDown class="size-3" weight="bold" />
+                                </span>
                             </SidebarMenuButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent class="w-72" align="start" :side-offset="6" data-testid="scope-switcher-menu">
