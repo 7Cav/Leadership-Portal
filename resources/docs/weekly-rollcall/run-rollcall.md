@@ -3,7 +3,7 @@ title: Run this week's roll call
 summary: Create the week's roll call, post it, record who signed, mark section practice, then close it for review.
 section: weekly-rollcall
 order: 1
-updated: 2026-12-10
+updated: 2026-12-11
 audience: leader
 page: /rollcall
 weekly: true
@@ -12,12 +12,15 @@ minutes: 10
 
 > [!why] Your section's weekly report is built from this roll call. A roll call left unfinished leaves your section's numbers wrong in every report above it.
 
-## Who can mark it
-
-1. The SL and ASL mark their own section.
-2. Platoon, company, battalion and regiment command can mark every section under them, signed in as themselves. So can an acting lead an Admin named, and Admins.
-3. View as is a read-only preview: the gold bar says so and every control is greyed out. Exit view as to mark.
-4. To do it in a section leader's place, a leader above them can [act as them](/docs/basics/act-as). It is recorded as you acting for them.
+> [!short]
+>
+> 1. Choose **Roll call** in the sidebar. It opens on your section and this week.
+> 2. **Create**: check the practice day, time and topic, then choose **Create roll call**.
+> 3. **Post**: choose **Copy the post** and paste it in the forum's roll call thread. Paste the thread's link under **Posted it?** and choose **Mark as posted**.
+> 4. **Sign and mark**: replies in the thread sign troopers every hour, and the game server fills in practice marks. Fill any empty choice, then confirm the practice.
+> 5. **Close for review**: update the forum post, give a reason for each trooper who missed, then choose **Close and send report**.
+>
+> The sections below go through each step, then cover the rest: posting early, the practice slot, clock changes and who can mark.
 
 ## Open the right section and week
 
@@ -49,6 +52,77 @@ On the new roll call, nothing else opens until the week's roll call is created.
 
 > [!good-to-know] With no practice slot, the roll call is created without a date; choose **Set the practice slot** to add one. The training date and topic go into the forum post, and the topic is the same one the weekly report shows: change it in either place and both show the change.
 
+## Copy the post and put it on the forum
+
+1. In step 3, **Review and post**, check the changes you made on this visit. On the new roll call this is step 2, **Post**, right after you create the roll call: the marks fill in as the week goes on.
+2. Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Administration**, then **Templates**, in the sidebar; [Roll call templates](/docs/admin/rollcall-templates) says who can edit which and how. The regiment default is only a starting point: while your post uses it, the page says so and, if you can edit templates, links to where you make your own.
+3. Choose **Copy BBCode** (on the new roll call, **Copy the post**) and paste it in the forum's roll call thread yourself. The portal never posts to the forum. **Show BBCode** swaps the preview for the text that is copied.
+4. With no roll call template for your section, the post step says **There is no post to copy yet**. You can still mark the section meanwhile.
+
+## Mark it posted
+
+1. Once the post is on the forum, choose **Mark roll call posted**. On the new roll call, under **Posted it?**, paste the thread's link (the close step and the report link to it), then choose **Mark as posted**, which takes you on to **Sign and mark**.
+2. If you change a mark later, the page says the copied BBCode is out of date. Repost the updated BBCode, then choose **Mark posted again**. A template that uses the live Signed RC and Attended SP images ([Roll call templates](/docs/admin/rollcall-templates) says how) shows the new marks in those images on its own, once the forum reloads them, which can take a minute; the rest of the post is still text you repost.
+3. Once the weekly report is sent, the roll call is locked and the page no longer asks for a repost. To change it, edit the report, or choose **Request edit** on it once it is past its deadline ([Send your report](/docs/weekly-report/send-your-report) says how).
+4. Then [write and send your report](/docs/weekly-report/send-your-report). On a week from before the new roll call, **Send for review** at the end of **Review and post** opens the report's send window for you.
+
+## Record the signatures
+
+Once the roll call is marked posted with its thread link, the portal reads the replies in that thread every hour and signs each trooper from their reply. It reads until the week's report is sent.
+
+1. A reply that says "will attend", "attending" or "present" signs **Will attend**. "Cannot attend", "can't attend" or "unable" signs **Will not attend**. "Makeup" or "make-up" signs **Make-up requested**. Capitals do not matter, and quoted text is not read.
+2. A trooper's latest reply counts. Replies from anyone not on your section's roll call are ignored.
+3. A card signed from the thread says **Signed in the thread**. A reply the portal could not read is listed under **Replied, but no answer recognised**, with a link to it. On **Sign and mark** the line under the trooper says so, with **Read the reply**, or **No reply in the thread yet**. Read it and sign the trooper yourself.
+4. In step 1, **Signatures**, set a trooper by hand to **Will attend**, **Will not attend**, **Make-up requested**, **Excused** or **Unsigned**, for one who told you directly or whose reply was not recognised. On the new roll call, step 3, **Sign and mark**, each trooper has two choices side by side: the **Roll call signing** and the **Attendance (SP)**. Values read from the thread or the game server are already chosen; change any that are wrong. An empty choice is outlined and keeps the step open. Troopers with both chosen fold into **Both chosen**.
+5. Every change saves as you click. If a save fails, the page says your last changes are not saved and keeps them on screen. Choose **Retry**.
+
+> [!good-to-know] A signature you set by hand is never overwritten by a reply. If the trooper's reply says something else, the card shows **Reply says** and their answer, with a link to the reply, so you can see the difference.
+
+> [!good-to-know] On **Sign and mark**, a trooper whose leave covers the week shows a dashed, locked label instead of the two choices: both are set from the LOA thread, not by hand. On a week from before the new roll call, troopers whose leave covers the week are locked and listed under **On LOA**, with the **LOA** button pressed on both tabs from the LOA data. Every other trooper shows the **LOA** button unpressed: it cannot be clicked, it is set only from the LOA thread. They post as LOA; you do not mark them. A trooper whose leave starts next Cav week shows **Leave from** and the date; mark them as usual this week.
+
+> [!good-to-know] **Excused** counts for nothing, like LOA: the week leaves the trooper's RC or SP and is accounted on the report. A trooper's first week in your section after a transfer, and a new recruit's first week, are excused for you: the card shows **Excused, automatic**. Choose any other button to override it.
+
+> [!good-to-know] **Make-up requested** counts as signed. The trooper then shows **Owes a make-up** here and on Home's **Needs you** until you mark **Make-up complete** for that week, or a host section adds them as a guest.
+
+## Mark section practice
+
+1. In step 2, **Section practice** (on the new roll call, **Attendance (SP)** in **Sign and mark**), mark each trooper **Attended**, **Not attended**, **Excused** or **Make-up complete**. A trooper who trained at another section's practice is **Make-up complete**.
+2. **Mark all attended** and **Mark the rest not attended** (on **Sign and mark**, **Mark the rest attended at SP**) fill many rows at once, and leave an automatically excused trooper alone. **Use last week's marks** fills in last week's. On **Sign and mark**, **Mark the rest not attended** and **Use last week's marks** are in the **More** (⋯) menu beside **Mark the rest attended at SP**, which can also show each trooper's recent weeks. Choose **Undo** on the notice to take it back. On **Sign and mark**, the troopers still needing a choice are listed first and **Both chosen** opens the rest.
+3. With the keyboard, J and K or the arrow keys move between troopers (on **Sign and mark**, between the choices). The number keys set the mark: 1 to 5 for signatures, 1 to 4 for practice. On **Sign and mark** they set the choice that has focus. On a phone, swipe a trooper right for attended and left for not attended. Press `?` for **All keyboard shortcuts**. On **Sign and mark** the keys are listed under **Counts and keys** below the list.
+
+## Check what the game server saw
+
+1. With a practice slot set, the portal reads the game server by itself within ten minutes of the practice ending. If the game server recorded the practice, the marks are already filled in and say where they came from. A trooper counts as attended after 40 minutes on the server during the hour, unless your battalion set another minimum. Check the marks and fix any that are wrong.
+2. Once the practice is over, confirm it: **Confirm practice took place** when it took place and every trooper is marked, or **Practice did not take place** when it did not. Once confirmed, the badge shows which, and **Change to: did not take place** or **Change to: took place** switches it. Changing a mark by hand afterwards clears the confirmation; confirm again.
+3. On the new roll call, a line above the list in step 3, **Sign and mark**, says what was read, for example "Read from CRCON · 14 of 16 players matched". Hover it for the source, the practice window and the time it was read. If it says the server could not be read, mark by hand, or choose **Try now** to read it again. If it says no server is set up for this section, the portal could read attendance but an Admin has not picked the game's training server: mark everyone by hand this week, and tell an Admin if it stays. If it says server data can't be read automatically for your game, nothing will ever be read for it: mark everyone by hand.
+4. Players the server saw who are linked to no trooper are listed for you to link or dismiss: under the list, choose the line that says how many players match nobody. See [Link or dismiss an unmatched player](/docs/weekly-rollcall/unmatched-players).
+
+> [!good-to-know] A trooper with no identity for the section's game has a warning icon by their name. The capture cannot see them. On the new roll call, choose the icon to link one there: it lists the players the server saw who match nobody, the closest name first, or choose **Type an ID instead**. Linking a player marks the trooper attended. Otherwise mark them by hand and link them on [Game identities](/docs/your-troopers/game-identities).
+
+> [!good-to-know] Until the practice hour is over, or you confirm it, its marks do not count in your section's numbers and Home does not call it held. The confirm buttons open when the hour ends. A section with no practice slot can confirm any time in the week. Your weekly report cannot be sent until the practice is confirmed as held or not held.
+
+## Guests and make-ups
+
+1. Anyone from outside your section who came to your practice is a guest. A trooper from another section gets **Make-up complete** on their own section's roll call. HQ staff, ELOA, Reservists and troopers no longer serving are listed with no make-up. See [Add a guest to practice](/docs/weekly-rollcall/add-a-guest).
+2. With a practice slot set, the game server adds guests by itself: a trooper from another section who was on the server for at least 40 minutes of your practice hour (or the minimum your battalion set) gets **Make-up complete** on their own roll call. A trooper whose own section practises at the same time on the same server is at their own practice, not a make-up.
+3. On your own roll call, a make-up the portal recorded says which practice it came from, for example "Make-up at 1/2/B/2-7, seen on the game server". You can change it like any mark, and the portal does not put it back.
+4. Staff who say they attended show as **Staff guest**, marked **Staff, not counted here**. HQ staff you add yourself show as **Staff guest** too, when your section is under their HQ.
+5. A guest added before the practice is over gets their make-up once the practice hour ends.
+6. If a guest's make-up did not reach their own roll call, choose **Retry make-up**.
+7. Once the practice is confirmed, its guests can no longer change.
+
+## Close for review
+
+On the new roll call, closing the week is sending its weekly report.
+
+1. When everyone is signed and marked, confirm the practice in the header, then choose **Next: close for review** (or step 4, **Close for review**).
+2. Under **Update the forum post with every mark**, choose **Copy the post**, edit your roll call post on the forum with it (**Open the thread** takes you there when you gave its link), then tick **I edited it in the thread**. Ticked it by mistake? Untick it.
+3. Under **Why did they miss practice?**, choose a reason for each trooper who missed. Then check the training, and write your **Notes for command**. They save as you type and are the report's own notes and reasons.
+4. Under **Before you close**, check **Practice slot set** (listed only while your section has none), **Practice confirmed**, **Every trooper has a mark**, **Forum post edited** and a reason for each trooper who missed. **Close and send report** opens once the section has a practice slot and the practice is confirmed.
+5. Choose **Close and send report**. The report opens with its send window: answer any make-up still owed, then send it. See [Write and send your report](/docs/weekly-report/send-your-report).
+
+> [!good-to-know] Once your section's report is sent, that week's roll call is locked: marks, the training topic, the practice confirmation and guests can no longer change. Choosing **Edit report** on the report before it is due opens the roll call again until you send the report again or the deadline passes. On the new roll call you then close it again from **Close for review**. A week too far back is read only too.
+
 ## Post next week's roll call early
 
 If your practice is early in the week, put its roll call up before the week starts so troopers have longer to sign.
@@ -77,30 +151,6 @@ The events on the 7Cav calendar for your section's game that start this week are
 
 The events are only listed. Nothing here marks anyone as having been at one.
 
-## Record the signatures
-
-Once the roll call is marked posted with its thread link, the portal reads the replies in that thread every hour and signs each trooper from their reply. It reads until the week's report is sent.
-
-1. A reply that says "will attend", "attending" or "present" signs **Will attend**. "Cannot attend", "can't attend" or "unable" signs **Will not attend**. "Makeup" or "make-up" signs **Make-up requested**. Capitals do not matter, and quoted text is not read.
-2. A trooper's latest reply counts. Replies from anyone not on your section's roll call are ignored.
-3. A card signed from the thread says **Signed in the thread**. A reply the portal could not read is listed under **Replied, but no answer recognised**, with a link to it. On **Sign and mark** the line under the trooper says so, with **Read the reply**, or **No reply in the thread yet**. Read it and sign the trooper yourself.
-4. In step 1, **Signatures**, set a trooper by hand to **Will attend**, **Will not attend**, **Make-up requested**, **Excused** or **Unsigned**, for one who told you directly or whose reply was not recognised. On the new roll call, step 3, **Sign and mark**, each trooper has two choices side by side: the **Roll call signing** and the **Attendance (SP)**. Values read from the thread or the game server are already chosen; change any that are wrong. An empty choice is outlined and keeps the step open. Troopers with both chosen fold into **Both chosen**.
-5. Every change saves as you click. If a save fails, the page says your last changes are not saved and keeps them on screen. Choose **Retry**.
-
-> [!good-to-know] A signature you set by hand is never overwritten by a reply. If the trooper's reply says something else, the card shows **Reply says** and their answer, with a link to the reply, so you can see the difference.
-
-> [!good-to-know] On **Sign and mark**, a trooper whose leave covers the week shows a dashed, locked label instead of the two choices: both are set from the LOA thread, not by hand. On a week from before the new roll call, troopers whose leave covers the week are locked and listed under **On LOA**, with the **LOA** button pressed on both tabs from the LOA data. Every other trooper shows the **LOA** button unpressed: it cannot be clicked, it is set only from the LOA thread. They post as LOA; you do not mark them. A trooper whose leave starts next Cav week shows **Leave from** and the date; mark them as usual this week.
-
-> [!good-to-know] **Excused** counts for nothing, like LOA: the week leaves the trooper's RC or SP and is accounted on the report. A trooper's first week in your section after a transfer, and a new recruit's first week, are excused for you: the card shows **Excused, automatic**. Choose any other button to override it.
-
-> [!good-to-know] **Make-up requested** counts as signed. The trooper then shows **Owes a make-up** here and on Home's **Needs you** until you mark **Make-up complete** for that week, or a host section adds them as a guest.
-
-## Mark section practice
-
-1. In step 2, **Section practice** (on the new roll call, **Attendance (SP)** in **Sign and mark**), mark each trooper **Attended**, **Not attended**, **Excused** or **Make-up complete**. A trooper who trained at another section's practice is **Make-up complete**.
-2. **Mark all attended** and **Mark the rest not attended** (on **Sign and mark**, **Mark the rest attended at SP**) fill many rows at once, and leave an automatically excused trooper alone. **Use last week's marks** fills in last week's. On **Sign and mark**, **Mark the rest not attended** and **Use last week's marks** are in the **More** (⋯) menu beside **Mark the rest attended at SP**, which can also show each trooper's recent weeks. Choose **Undo** on the notice to take it back. On **Sign and mark**, the troopers still needing a choice are listed first and **Both chosen** opens the rest.
-3. With the keyboard, J and K or the arrow keys move between troopers (on **Sign and mark**, between the choices). The number keys set the mark: 1 to 5 for signatures, 1 to 4 for practice. On **Sign and mark** they set the choice that has focus. On a phone, swipe a trooper right for attended and left for not attended. Press `?` for **All keyboard shortcuts**. On **Sign and mark** the keys are listed under **Counts and keys** below the list.
-
 ## Set the practice slot
 
 The header shows when your section practices, in Zulu, with your own time beside it. A section practice is always one hour.
@@ -123,49 +173,9 @@ The practice slot is kept in Zulu, so when daylight saving starts or ends where 
 
 > [!good-to-know] The portal goes by the time zone of your platoon leader's own browser, which it learns when they open the portal. A platoon with no platoon leader is not asked.
 
-## Check what the game server saw
+## Who can mark it
 
-1. With a practice slot set, the portal reads the game server by itself within ten minutes of the practice ending. If the game server recorded the practice, the marks are already filled in and say where they came from. A trooper counts as attended after 40 minutes on the server during the hour, unless your battalion set another minimum. Check the marks and fix any that are wrong.
-2. Once the practice is over, confirm it: **Confirm practice took place** when it took place and every trooper is marked, or **Practice did not take place** when it did not. Once confirmed, the badge shows which, and **Change to: did not take place** or **Change to: took place** switches it. Changing a mark by hand afterwards clears the confirmation; confirm again.
-3. On the new roll call, a line above the list in step 3, **Sign and mark**, says what was read, for example "Read from CRCON · 14 of 16 players matched". Hover it for the source, the practice window and the time it was read. If it says the server could not be read, mark by hand, or choose **Try now** to read it again. If it says no server is set up for this section, the portal could read attendance but an Admin has not picked the game's training server: mark everyone by hand this week, and tell an Admin if it stays. If it says server data can't be read automatically for your game, nothing will ever be read for it: mark everyone by hand.
-4. Players the server saw who are linked to no trooper are listed for you to link or dismiss: under the list, choose the line that says how many players match nobody. See [Link or dismiss an unmatched player](/docs/weekly-rollcall/unmatched-players).
-
-> [!good-to-know] A trooper with no identity for the section's game has a warning icon by their name. The capture cannot see them. On the new roll call, choose the icon to link one there: it lists the players the server saw who match nobody, the closest name first, or choose **Type an ID instead**. Linking a player marks the trooper attended. Otherwise mark them by hand and link them on [Game identities](/docs/your-troopers/game-identities).
-
-> [!good-to-know] Until the practice hour is over, or you confirm it, its marks do not count in your section's numbers and Home does not call it held. The confirm buttons open when the hour ends. A section with no practice slot can confirm any time in the week. Your weekly report cannot be sent until the practice is confirmed as held or not held.
-
-## Guests and make-ups
-
-1. Anyone from outside your section who came to your practice is a guest. A trooper from another section gets **Make-up complete** on their own section's roll call. HQ staff, ELOA, Reservists and troopers no longer serving are listed with no make-up. See [Add a guest to practice](/docs/weekly-rollcall/add-a-guest).
-2. With a practice slot set, the game server adds guests by itself: a trooper from another section who was on the server for at least 40 minutes of your practice hour (or the minimum your battalion set) gets **Make-up complete** on their own roll call. A trooper whose own section practises at the same time on the same server is at their own practice, not a make-up.
-3. On your own roll call, a make-up the portal recorded says which practice it came from, for example "Make-up at 1/2/B/2-7, seen on the game server". You can change it like any mark, and the portal does not put it back.
-4. Staff who say they attended show as **Staff guest**, marked **Staff, not counted here**. HQ staff you add yourself show as **Staff guest** too, when your section is under their HQ.
-5. A guest added before the practice is over gets their make-up once the practice hour ends.
-6. If a guest's make-up did not reach their own roll call, choose **Retry make-up**.
-7. Once the practice is confirmed, its guests can no longer change.
-
-## Copy the post and put it on the forum
-
-1. In step 3, **Review and post**, check the changes you made on this visit. On the new roll call this is step 2, **Post**, right after you create the roll call: the marks fill in as the week goes on.
-2. Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Administration**, then **Templates**, in the sidebar; [Roll call templates](/docs/admin/rollcall-templates) says who can edit which and how. The regiment default is only a starting point: while your post uses it, the page says so and, if you can edit templates, links to where you make your own.
-3. Choose **Copy BBCode** (on the new roll call, **Copy the post**) and paste it in the forum's roll call thread yourself. The portal never posts to the forum. **Show BBCode** swaps the preview for the text that is copied.
-4. With no roll call template for your section, the post step says **There is no post to copy yet**. You can still mark the section meanwhile.
-
-## Mark it posted
-
-1. Once the post is on the forum, choose **Mark roll call posted**. On the new roll call, under **Posted it?**, paste the thread's link (the close step and the report link to it), then choose **Mark as posted**, which takes you on to **Sign and mark**.
-2. If you change a mark later, the page says the copied BBCode is out of date. Repost the updated BBCode, then choose **Mark posted again**. A template that uses the live Signed RC and Attended SP images ([Roll call templates](/docs/admin/rollcall-templates) says how) shows the new marks in those images on its own, once the forum reloads them, which can take a minute; the rest of the post is still text you repost.
-3. Once the weekly report is sent, the roll call is locked and the page no longer asks for a repost. To change it, edit the report, or choose **Request edit** on it once it is past its deadline ([Send your report](/docs/weekly-report/send-your-report) says how).
-4. Then [write and send your report](/docs/weekly-report/send-your-report). On a week from before the new roll call, **Send for review** at the end of **Review and post** opens the report's send window for you.
-
-## Close for review
-
-On the new roll call, closing the week is sending its weekly report.
-
-1. When everyone is signed and marked, confirm the practice in the header, then choose **Next: close for review** (or step 4, **Close for review**).
-2. Under **Update the forum post with every mark**, choose **Copy the post**, edit your roll call post on the forum with it (**Open the thread** takes you there when you gave its link), then tick **I edited it in the thread**. Ticked it by mistake? Untick it.
-3. Under **Why did they miss practice?**, choose a reason for each trooper who missed. Then check the training, and write your **Notes for command**. They save as you type and are the report's own notes and reasons.
-4. Under **Before you close**, check **Practice slot set** (listed only while your section has none), **Practice confirmed**, **Every trooper has a mark**, **Forum post edited** and a reason for each trooper who missed. **Close and send report** opens once the section has a practice slot and the practice is confirmed.
-5. Choose **Close and send report**. The report opens with its send window: answer any make-up still owed, then send it. See [Write and send your report](/docs/weekly-report/send-your-report).
-
-> [!good-to-know] Once your section's report is sent, that week's roll call is locked: marks, the training topic, the practice confirmation and guests can no longer change. Choosing **Edit report** on the report before it is due opens the roll call again until you send the report again or the deadline passes. On the new roll call you then close it again from **Close for review**. A week too far back is read only too.
+1. The SL and ASL mark their own section.
+2. Platoon, company, battalion and regiment command can mark every section under them, signed in as themselves. So can an acting lead an Admin named, and Admins.
+3. View as is a read-only preview: the gold bar says so and every control is greyed out. Exit view as to mark.
+4. To do it in a section leader's place, a leader above them can [act as them](/docs/basics/act-as). It is recorded as you acting for them.

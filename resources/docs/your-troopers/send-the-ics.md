@@ -3,19 +3,27 @@ title: Send the ICS to new troopers
 summary: Send each new, returning or transferring trooper the right welcome message, filled in for them, and track who has had it.
 section: your-troopers
 order: 8
-updated: 2026-12-07
+updated: 2026-12-11
 audience: leader
 page: /ics
 ---
 
 > [!why] Every new trooper should get the ICS from their section staff. The ICS page keeps the message in one place, fills in each trooper's name for you, and shows who still needs it, so nobody is missed when leadership changes.
 
+
+> [!short]
+>
+> 1. Choose **ICS** in the sidebar. New troopers who still need it are listed first.
+> 2. On a trooper's row, choose **Copy message**, then **Open forum PM**.
+> 3. Paste the message in the PM and send it on the forum.
+> 4. Back in the portal, choose **Mark sent**.
+
 ## Open the ICS page
 
-1. Choose **ICS** in the sidebar.
+1. Choose **ICS** in the sidebar. The page is titled Initial Counseling Statement.
 2. It opens on your own section. Leaders of a platoon or above pick a section at the top, listed by company. Sections nobody is placed in are left out.
 3. New troopers who have not had the ICS are listed first. A trooper counts as new for 30 days after they arrived in the section. A trooper placed before the portal tracked placements shows **Joined before the portal**.
-4. Each row says how the trooper arrived, and they get the message for it:
+4. How the trooper arrived is in brackets behind their name, and they get the message for it:
    - **Re-enlisted** and the date: they left the Cav and came back. The portal knows this from 06DEC26 on.
    - **Transferred in** and the date, with the unit they came from: they moved here from another unit.
    - **Joined** and the date: anyone else.
