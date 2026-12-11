@@ -36,11 +36,11 @@ export const MarkD = { name: 'Mark Attended · D None (live today)', ...variant(
 
 export const AllA = { name: 'Everyone attended · A Wave (live today, hidden in the fold)', ...variant('all', 'a', ALL) };
 export const AllB = { name: 'Everyone attended · B Sweep', ...variant('all', 'b', ALL) };
-export const AllC = { name: 'Everyone attended · C Badge and glint', ...variant('all', 'c', ALL) };
+export const AllC = { name: 'Everyone attended · C Spark badge and glint (picked)', ...variant('all', 'c', ALL) };
 export const AllD = { name: 'Everyone attended · D Sparks', ...variant('all', 'd', ALL) };
 export const AllE = { name: 'Everyone attended · E Wave, fixed', ...variant('all', 'e', ALL) };
 
-export const DoneA = { name: 'Every choice made · A Next pulses', ...variant('done', 'a', DONE) };
+export const DoneA = { name: 'Every choice made · A Next pulses, Ready to close rises (picked)', ...variant('done', 'a', DONE) };
 export const DoneB = { name: 'Every choice made · B Check and Ready', ...variant('done', 'b', DONE) };
 export const DoneC = { name: 'Every choice made · C None (live today)', ...variant('done', 'c', DONE) };
 

@@ -10,8 +10,10 @@ import AppShell from '../foundation/AppShell.vue';
 // with its bar above the header, on the page the portal lands on. Variants, all from the motion system:
 //   a  Slide down   the bar opens from nothing and pushes the page down (`animate-motion-slide-down`)
 //   b  Wipe         the bar's colour wipes in from the left, then its words fade in (`animate-motion-wipe`)
-//   c  Edge glow    the bar fades in and a glow in its colour runs round the screen's edge once (`animate-motion-edge`)
-//   d  Slide + edge both, for the mode where every click is real
+//   c  Edge glow    a glow in the mode's colour runs round the screen's edge once (`animate-motion-edge`). In the
+//                   tutorial the blue frame stays for the whole tutorial, so there the frame itself draws in and
+//                   settles to its width (`animate-motion-frame`) instead of flashing and going.
+//   d  Slide + edge both
 //   e  None         as today: the bar is simply there
 const props = defineProps({
     mode: { type: String, required: true },
@@ -19,7 +21,7 @@ const props = defineProps({
 });
 
 const MODES = {
-    tutorial: { label: 'Start the tutorial', tone: 'var(--info)', icon: PhGraduationCap, text: 'Tutorial: you are on a practice copy, nothing here is real.', action: 'Exit tutorial' },
+    tutorial: { label: 'Start the tutorial', tone: 'var(--changelog)', icon: PhGraduationCap, text: 'Tutorial: you are on a practice copy, nothing here is real.', action: 'Exit tutorial' },
     view: { label: 'View as SGT J. Miller', tone: 'var(--primary)', icon: PhEye, text: 'You are viewing as SGT J. Miller (SL). Changes are disabled.', action: 'Exit view' },
     act: { label: 'Act as SGT J. Miller', tone: 'var(--destructive)', icon: PhWarningOctagon, text: 'Acting as SGT J. Miller. Changes are real and recorded as CPT R. Hale acting for them.', action: 'Stop acting' },
 };
@@ -57,7 +59,7 @@ const edges = computed(() => ['c', 'd'].includes(props.variant));
                             <template #actions><button type="button">{{ m.action }}</button></template>
                         </ShellBar>
                         <!-- The tutorial's blue bar, as the shell draws it once the tutorial moves to the bar. -->
-                        <div v-else role="status" class="flex h-9 items-center justify-center gap-3 bg-info px-4 text-[13px] text-white" data-slot="shell-bar">
+                        <div v-else role="status" class="flex h-9 items-center justify-center gap-3 bg-changelog px-4 text-[13px] text-changelog-foreground" data-slot="shell-bar">
                             <PhGraduationCap class="size-4 shrink-0" weight="bold" aria-hidden="true" />
                             <p class="min-w-0 truncate" :class="playing && variant === 'b' && 'animate-[motion-fade_240ms_280ms_ease-out_both]'">{{ m.text }}</p>
                             <button type="button" class="h-6 rounded border border-current/40 px-2 font-semibold">{{ m.action }}</button>
@@ -74,6 +76,13 @@ const edges = computed(() => ['c', 'd'].includes(props.variant));
                 <div v-for="i in 6" :key="i" class="h-10 rounded-md border border-border bg-card" />
             </div>
         </AppShell>
-        <div v-if="on && playing && edges" class="pointer-events-none fixed inset-0 z-50 animate-motion-edge" aria-hidden="true" />
+        <!-- The tutorial's frame (AppLayout's tutorial-frame) stays while the tutorial runs: it draws in, never flashes out. -->
+        <div
+            v-if="on && mode === 'tutorial'"
+            class="pointer-events-none fixed inset-0 z-50 border-4 border-changelog"
+            :class="playing && edges && 'animate-motion-frame'"
+            aria-hidden="true"
+        />
+        <div v-else-if="on && playing && edges" class="pointer-events-none fixed inset-0 z-50 animate-motion-edge" aria-hidden="true" />
     </div>
 </template>

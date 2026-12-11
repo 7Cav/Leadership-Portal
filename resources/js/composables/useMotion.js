@@ -6,6 +6,8 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 // `replay`     plays an `animate-motion-*` class on an element again from the start, even mid-play (a second press),
 //              and takes it off when it ends so the next press can play it.
 // `stagger`    the style for item i of a list that animates in turn (`--motion-i`, capped at 20).
+// `ripple`     a circle that grows from where the pointer pressed (`animate-motion-ripple`), inside `element`.
+// `countTo`    runs a number from one value to another on the motion curve, calling `set` each frame.
 // `onTurnsTrue` runs only when a condition changes from false to true while the page is open, never on load: a
 //              celebration is for the press that finished the job, not for opening a page where it was done already.
 const query = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -36,6 +38,45 @@ export function stagger(index) {
     return { '--motion-i': Math.min(index, 20) };
 }
 
+export function ripple(event, element = event.currentTarget) {
+    if (!element || reduced.value) return;
+    const box = element.getBoundingClientRect();
+    const size = Math.hypot(box.width, box.height) * 2;
+    const dot = document.createElement('span');
+    dot.setAttribute('aria-hidden', 'true');
+    dot.className = 'pointer-events-none absolute rounded-full bg-current animate-motion-ripple';
+    Object.assign(dot.style, {
+        width: `${size}px`,
+        height: `${size}px`,
+        left: `${(event.clientX ?? box.left + box.width / 2) - box.left - size / 2}px`,
+        top: `${(event.clientY ?? box.top + box.height / 2) - box.top - size / 2}px`,
+    });
+    if (getComputedStyle(element).position === 'static') element.style.position = 'relative';
+    element.style.overflow = 'hidden';
+    element.appendChild(dot);
+    dot.addEventListener('animationend', () => dot.remove());
+}
+
+// ease-out-soft as a function, for numbers driven from script.
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+export function countTo(from, to, set, ms = 700) {
+    if (reduced.value || from === to) {
+        set(to);
+        return () => {};
+    }
+    const start = performance.now();
+    let frame = 0;
+    const step = (now) => {
+        const t = Math.min(1, (now - start) / ms);
+        set(Math.round(from + (to - from) * easeOut(t)));
+        if (t < 1) frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+
+    return () => window.cancelAnimationFrame(frame);
+}
+
 export function useMotion() {
     const timers = new Set();
     onBeforeUnmount(() => timers.forEach((id) => window.clearTimeout(id)));
@@ -64,5 +105,5 @@ export function useMotion() {
         });
     }
 
-    return { reduced, replay, stagger, moment, onTurnsTrue };
+    return { reduced, replay, stagger, ripple, countTo, moment, onTurnsTrue };
 }

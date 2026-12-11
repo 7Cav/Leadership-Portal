@@ -7,6 +7,10 @@
      place      something came or went (a bar slides in, a row rises into view)
    Nothing loops forever, nothing moves on page load by itself, and nothing blocks a click while it plays.
 
+   Choreography: every keyframe carries its own easing, so a move has a dip before it (anticipation), a pass beyond
+   its end (overshoot) and a swing back (settle), and parts of one moment are timed against each other (the spark
+   badge gathers, then the sparks leave as it springs back). Foundations / Motion draws each curve from this file.
+
    Tokens: durations (--motion-*), easings (--ease-*), one stagger step, and a tone (--motion-tone, the colour a ring,
    glow or spark takes; success unless set). Each animation is a utility, `animate-motion-<name>`, and its keyframes
    `motion-<name>` can be reused in a component's own rule with the same tokens.
@@ -26,57 +30,117 @@
     --motion-tone: var(--success);
 }
 
+/* Every utility is always built, so a page or story may name one in a string (`animate-motion-${name}`). */
+@source inline("{animate-motion-badge,animate-motion-burst,animate-motion-collapse,animate-motion-draw,animate-motion-edge,animate-motion-enter,animate-motion-fade,animate-motion-fill,animate-motion-flash,animate-motion-flip,animate-motion-frame,animate-motion-glint,animate-motion-glow,animate-motion-highlight,animate-motion-leave,animate-motion-nudge,animate-motion-pop,animate-motion-progress,animate-motion-pulse,animate-motion-ripple,animate-motion-rise,animate-motion-shake,animate-motion-slide-down,animate-motion-spark,animate-motion-stamp,animate-motion-streak,animate-motion-swap-in,animate-motion-swap-out,animate-motion-toast,animate-motion-unwipe,animate-motion-wipe}");
+
+/* Keyframes cannot read a variable for their easing, so the curves in them are written out: these tokens are the
+   same curves for whole animations and for `ease-*` utilities. */
 @theme static {
     --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
     --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-in-sharp: cubic-bezier(0.5, 0, 0.75, 0);
     --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.35);
     --ease-stamp: cubic-bezier(0.5, 0, 0.6, 1.2);
+    --ease-launch: cubic-bezier(0.12, 0.75, 0.25, 1);
+
+    /* Each keyframe sets its own easing (the curve to the next keyframe), so the utilities run on `linear` and the
+       shape lives in the keyframes: a dip before the move (anticipation), a pass beyond the end (overshoot), and a
+       small swing back (settle). Foundations / Motion plots every one from the CSS itself. */
 
     /* confirm */
-    --animate-motion-pop: motion-pop 420ms var(--ease-spring);
-    --animate-motion-fill: motion-fill var(--motion-medium) var(--ease-out-soft) both;
-    --animate-motion-glow: motion-glow var(--motion-celebrate) ease-out;
+    --animate-motion-pop: motion-pop 520ms linear;
+    --animate-motion-fill: motion-fill 420ms linear both;
+    --animate-motion-glow: motion-glow var(--motion-celebrate) linear;
+    --animate-motion-ripple: motion-ripple 560ms var(--ease-launch) forwards;
+    --animate-motion-shake: motion-shake 460ms linear;
     /* celebrate */
-    --animate-motion-badge: motion-badge 480ms var(--ease-spring) both, motion-ring var(--motion-celebrate) 200ms ease-out;
-    --animate-motion-draw: motion-draw var(--motion-medium) 260ms ease-out both;
-    --animate-motion-flash: motion-flash 700ms ease-out;
-    --animate-motion-glint: motion-glint 520ms ease-out;
-    --animate-motion-stamp: motion-stamp 380ms 150ms var(--ease-stamp) both;
-    --animate-motion-spark: motion-spark 750ms 120ms cubic-bezier(0.1, 0.7, 0.3, 1) both;
+    --animate-motion-badge: motion-badge 640ms linear both, motion-ring 900ms 240ms var(--ease-launch);
+    --animate-motion-burst: motion-burst 900ms linear both, motion-ring 900ms 300ms var(--ease-launch);
+    --animate-motion-draw: motion-draw 420ms 240ms var(--ease-in-out-soft) both;
+    --animate-motion-flash: motion-flash 760ms linear;
+    --animate-motion-glint: motion-glint 640ms linear;
+    --animate-motion-stamp: motion-stamp 560ms 120ms linear both;
+    --animate-motion-spark: motion-spark 820ms var(--ease-launch) both;
+    --animate-motion-streak: motion-streak 520ms var(--ease-launch) both;
+    --animate-motion-progress: motion-progress 900ms linear both;
     /* attention */
-    --animate-motion-pulse: motion-pulse 800ms ease-out 2;
-    --animate-motion-edge: motion-edge 1200ms ease-out both;
+    --animate-motion-pulse: motion-pulse 1100ms linear;
+    --animate-motion-edge: motion-edge 1300ms linear both;
+    --animate-motion-frame: motion-frame 1000ms linear both;
+    --animate-motion-nudge: motion-nudge 700ms linear;
     /* place */
-    --animate-motion-rise: motion-rise 320ms ease-out both;
-    --animate-motion-slide-down: motion-slide-down var(--motion-medium) var(--ease-out-soft) both;
-    --animate-motion-wipe: motion-wipe 420ms var(--ease-in-out-soft) both;
+    --animate-motion-rise: motion-rise 420ms linear both;
+    --animate-motion-enter: motion-enter 460ms linear both;
+    --animate-motion-leave: motion-leave 260ms var(--ease-in-sharp) both;
+    --animate-motion-toast: motion-toast 560ms linear both;
+    --animate-motion-flip: motion-flip 380ms linear both;
+    --animate-motion-highlight: motion-highlight 1600ms linear;
+    --animate-motion-slide-down: motion-slide-down 420ms linear both;
+    --animate-motion-wipe: motion-wipe 460ms var(--ease-in-out-soft) both;
+    --animate-motion-unwipe: motion-wipe 300ms var(--ease-in-sharp) reverse both;
+    --animate-motion-collapse: motion-collapse 340ms linear both;
+    --animate-motion-swap-out: motion-swap-out 260ms var(--ease-in-sharp) both;
+    --animate-motion-swap-in: motion-swap-in 460ms 120ms linear both;
     --animate-motion-fade: motion-fade var(--motion-short) ease-out both;
 }
 
 /* The keyframes sit outside @theme so a component rule can use them without the utility. */
+
+/* A press: squash a little (anticipation), spring past full size with a ring, settle. */
 @keyframes motion-pop {
-    0% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--motion-tone) 55%, transparent); }
-    35% { transform: scale(1.07); }
-    65% { transform: scale(0.97); }
-    100% { transform: scale(1); box-shadow: 0 0 0 10px transparent; }
+    0% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--motion-tone) 55%, transparent); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    18% { transform: scale(0.93); box-shadow: 0 0 0 0 color-mix(in srgb, var(--motion-tone) 55%, transparent); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    48% { transform: scale(1.08); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    72% { transform: scale(0.98); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    88% { transform: scale(1.01); }
+    100% { transform: scale(1); box-shadow: 0 0 0 12px transparent; }
 }
 @keyframes motion-fill {
-    0% { background-size: 0% 100%; transform: scale(1); }
-    45% { transform: scale(1.04); }
+    0% { background-size: 0% 100%; transform: scale(1); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    15% { background-size: 0% 100%; transform: scale(0.96); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    60% { background-size: 100% 100%; transform: scale(1.04); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
     100% { background-size: 100% 100%; transform: scale(1); }
 }
 @keyframes motion-glow {
-    0% { background-color: color-mix(in srgb, var(--motion-tone) 20%, var(--card)); }
+    0% { background-color: var(--card); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    12% { background-color: color-mix(in srgb, var(--motion-tone) 22%, var(--card)); animation-timing-function: ease-in-out; }
     100% { background-color: var(--card); }
 }
+/* A circle that grows from the press point and fades (useMotion `ripple`). */
+@keyframes motion-ripple {
+    from { transform: scale(0); opacity: 0.35; }
+    to { transform: scale(1); opacity: 0; }
+}
+/* No: a quick, damped side to side. */
+@keyframes motion-shake {
+    0% { transform: translateX(0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    14% { transform: translateX(-7px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    32% { transform: translateX(6px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    50% { transform: translateX(-4px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    68% { transform: translateX(2.5px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    84% { transform: translateX(-1px); }
+    100% { transform: translateX(0); }
+}
+/* A badge arriving: grows past full size, swings back under, settles. */
 @keyframes motion-badge {
-    0% { transform: scale(0); }
-    60% { transform: scale(1.25); }
+    0% { transform: scale(0); opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    42% { transform: scale(1.18); opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    64% { transform: scale(0.93); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    82% { transform: scale(1.03); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { transform: scale(1); opacity: 1; }
+}
+/* The spark's badge: it gathers (shrinks) first, then springs back out as the sparks leave at 24%. */
+@keyframes motion-burst {
+    0% { transform: scale(1); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    24% { transform: scale(0.7); animation-timing-function: cubic-bezier(0.12, 0.75, 0.25, 1); }
+    46% { transform: scale(1.2); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    66% { transform: scale(0.95); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    84% { transform: scale(1.03); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
     100% { transform: scale(1); }
 }
 @keyframes motion-ring {
     0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--motion-tone) 55%, transparent); }
-    100% { box-shadow: 0 0 0 16px transparent; }
+    100% { box-shadow: 0 0 0 18px transparent; }
 }
 /* Draws an SVG stroke: give the path `stroke-dasharray` and `--motion-length` of the same length. */
 @keyframes motion-draw {
@@ -84,42 +148,128 @@
     to { stroke-dashoffset: 0; }
 }
 @keyframes motion-flash {
-    0%, 100% { background-color: var(--card); }
-    30% { background-color: color-mix(in srgb, var(--motion-tone) 18%, var(--card)); }
+    0% { background-color: var(--card); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    25% { background-color: color-mix(in srgb, var(--motion-tone) 20%, var(--card)); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { background-color: var(--card); }
 }
+/* A chosen control brightens and lifts for a beat, with a gleam that crosses it. */
 @keyframes motion-glint {
-    0%, 100% { filter: none; transform: none; }
-    40% { filter: brightness(1.25) saturate(1.3); transform: scale(1.08); }
+    0% { transform: scale(1); filter: brightness(1); background-position: 150% 0; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    35% { transform: scale(1.08); filter: brightness(1.2) saturate(1.3); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    70% { transform: scale(0.99); filter: brightness(1.05); }
+    100% { transform: scale(1); filter: brightness(1); background-position: -50% 0; }
 }
+/* A stamp: held up and tilted, slammed down fast (accelerating), a small bounce, square on. */
 @keyframes motion-stamp {
-    0% { opacity: 0; transform: rotate(-8deg) scale(2.4); }
-    70% { opacity: 1; transform: rotate(-8deg) scale(0.92); }
+    0% { opacity: 0; transform: rotate(-14deg) scale(2.3); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    48% { opacity: 1; transform: rotate(-7deg) scale(0.9); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    66% { transform: rotate(-8.6deg) scale(1.05); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    84% { transform: rotate(-7.8deg) scale(0.99); }
     100% { opacity: 1; transform: rotate(-8deg) scale(1); }
 }
-/* One spark: set --motion-angle and --motion-distance on it. */
+/* One spark (a dot): set --motion-angle and --motion-distance on it. It flares, flies out and dims. */
 @keyframes motion-spark {
-    0% { opacity: 1; transform: rotate(var(--motion-angle, 0deg)) translateX(0) scale(1); }
-    80% { opacity: 1; }
-    100% { opacity: 0; transform: rotate(var(--motion-angle, 0deg)) translateX(var(--motion-distance, 40px)) scale(0.4); }
+    0% { opacity: 0; transform: rotate(var(--motion-angle, 0deg)) translateX(0) scale(0.4); }
+    10% { opacity: 1; transform: rotate(var(--motion-angle, 0deg)) translateX(calc(var(--motion-distance, 40px) * 0.25)) scale(1.3); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: rotate(var(--motion-angle, 0deg)) translateX(var(--motion-distance, 40px)) scale(0.2); }
 }
+/* One streak: a short line that shoots out along its angle and shrinks to nothing. */
+@keyframes motion-streak {
+    0% { opacity: 1; transform: rotate(var(--motion-angle, 0deg)) translateX(6px) scaleX(0.2); }
+    35% { opacity: 1; transform: rotate(var(--motion-angle, 0deg)) translateX(calc(var(--motion-distance, 40px) * 0.55)) scaleX(1.2); }
+    100% { opacity: 0; transform: rotate(var(--motion-angle, 0deg)) translateX(var(--motion-distance, 40px)) scaleX(0); }
+}
+/* A bar fills to --motion-to (default full), passes it a hair and settles. */
+@keyframes motion-progress {
+    0% { width: 0; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    75% { width: calc(var(--motion-to, 100%) + 1.5%); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { width: var(--motion-to, 100%); }
+}
+/* Two rings, the second a beat after the first. */
 @keyframes motion-pulse {
-    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--motion-tone) 70%, transparent); }
-    100% { box-shadow: 0 0 0 12px transparent; }
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--motion-tone) 70%, transparent), 0 0 0 0 color-mix(in srgb, var(--motion-tone) 70%, transparent); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    40% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--motion-tone) 25%, transparent), 0 0 0 0 color-mix(in srgb, var(--motion-tone) 70%, transparent); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    100% { box-shadow: 0 0 0 16px transparent, 0 0 0 12px transparent; }
 }
-/* A glow round the inside of the viewport, on a fixed, click-through layer, that fades out. */
+/* A glow round the inside of the viewport, on a fixed, click-through layer: in fast, held, out slow. */
 @keyframes motion-edge {
-    0% { box-shadow: inset 0 0 0 0 transparent; opacity: 1; }
-    25% { box-shadow: inset 0 0 0 4px var(--motion-tone), inset 0 0 40px 0 color-mix(in srgb, var(--motion-tone) 45%, transparent); opacity: 1; }
-    100% { box-shadow: inset 0 0 0 4px var(--motion-tone), inset 0 0 40px 0 color-mix(in srgb, var(--motion-tone) 45%, transparent); opacity: 0; }
+    0% { box-shadow: inset 0 0 0 0 transparent; opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    20% { box-shadow: inset 0 0 0 4px var(--motion-tone), inset 0 0 48px 0 color-mix(in srgb, var(--motion-tone) 45%, transparent); opacity: 1; }
+    45% { opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { box-shadow: inset 0 0 0 4px var(--motion-tone), inset 0 0 48px 0 color-mix(in srgb, var(--motion-tone) 45%, transparent); opacity: 0; }
+}
+/* A frame that stays (the tutorial's border): it draws in thicker with a glow, then settles to its own width and
+   keeps it. The element's own border is the end state; set --motion-border to that width. */
+@keyframes motion-frame {
+    0% { border-width: 0; box-shadow: inset 0 0 0 0 transparent; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    45% { border-width: calc(var(--motion-border, 4px) + 3px); box-shadow: inset 0 0 48px 0 color-mix(in srgb, var(--motion-tone) 40%, transparent); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { border-width: var(--motion-border, 4px); box-shadow: inset 0 0 0 0 transparent; }
+}
+/* Look here: a lean one way, the other, smaller, then still. */
+@keyframes motion-nudge {
+    0% { transform: rotate(0) scale(1); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    15% { transform: rotate(-5deg) scale(1.06); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    35% { transform: rotate(4deg) scale(1.06); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    55% { transform: rotate(-2deg) scale(1.03); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    75% { transform: rotate(1deg) scale(1.01); }
+    100% { transform: rotate(0) scale(1); }
 }
 @keyframes motion-rise {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
+    0% { opacity: 0; transform: translateY(8px); filter: blur(2px); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    65% { opacity: 1; transform: translateY(-1.5px); filter: blur(0); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+/* An item added to a list. */
+@keyframes motion-enter {
+    0% { opacity: 0; transform: translateY(6px) scale(0.96); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    60% { opacity: 1; transform: translateY(-1px) scale(1.01); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { opacity: 1; transform: none; }
+}
+@keyframes motion-leave {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: scale(0.96); }
+}
+/* A toast from the right edge: past its place, back. */
+@keyframes motion-toast {
+    0% { opacity: 0; transform: translateX(28px); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    60% { opacity: 1; transform: translateX(-4px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+/* A number that changed: the new one comes up from below. */
+@keyframes motion-flip {
+    0% { opacity: 0; transform: translateY(70%); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    70% { opacity: 1; transform: translateY(-8%); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+/* A value that changed under you: a gold wash that fades. */
+@keyframes motion-highlight {
+    0% { background-color: transparent; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    10% { background-color: color-mix(in srgb, var(--primary) 35%, transparent); animation-timing-function: ease-in-out; }
+    100% { background-color: transparent; }
 }
 /* A bar that opens from nothing, pushing the page down: set --motion-height to its height. */
 @keyframes motion-slide-down {
-    from { height: 0; opacity: 0; }
-    to { height: var(--motion-height, 2.25rem); opacity: 1; }
+    0% { height: 0; opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    70% { height: calc(var(--motion-height, 2.25rem) + 3px); opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { height: var(--motion-height, 2.25rem); opacity: 1; }
+}
+/* The way out of slide-down: a small lift, then closed. */
+@keyframes motion-collapse {
+    0% { height: var(--motion-height, 2.25rem); opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    25% { height: calc(var(--motion-height, 2.25rem) + 2px); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    100% { height: 0; opacity: 0; }
+}
+/* One thing makes way for the next in the same place: the old one leaves upward, the new one comes up from below,
+   past its place and back. */
+@keyframes motion-swap-out {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-100%); }
+}
+@keyframes motion-swap-in {
+    0% { opacity: 0; transform: translateY(100%); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    65% { opacity: 1; transform: translateY(-6%); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { opacity: 1; transform: translateY(0); }
 }
 @keyframes motion-wipe {
     from { clip-path: inset(0 100% 0 0); }

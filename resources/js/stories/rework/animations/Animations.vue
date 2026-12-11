@@ -157,10 +157,10 @@ watch(playing, (now) => {
                         <span
                             v-if="(moment === 'all' && allAttended) || (moment === 'done' && !left)"
                             class="anim-badge relative grid size-6 place-items-center rounded-full bg-success text-white"
-                            :class="playing && 'animate-motion-badge'"
+                            :class="playing && (moment === 'all' && ['c', 'd'].includes(variant) ? 'animate-motion-burst' : 'animate-motion-badge')"
                         >
                             <MotionCheck class="size-4" :play="playing" />
-                            <MotionSparks v-if="moment === 'all' && variant === 'd'" :play="playing" :reach="52" />
+                            <MotionSparks v-if="moment === 'all' && ['c', 'd'].includes(variant)" :play="playing" :reach="56" :delay="216" />
                         </span>
                         <span :key="heading" class="anim-heading-text" :class="playing && riseHeading && 'animate-motion-rise'">{{ heading }}</span>
                     </h2>
@@ -177,7 +177,7 @@ watch(playing, (now) => {
                 <Button variant="ghost">Post to the forum</Button>
                 <div class="flex items-center gap-3">
                     <span v-if="left" class="text-[12px] text-muted-foreground">Choose a signing and an SP mark for {{ left }} more first</span>
-                    <span v-else-if="moment === 'done'" class="anim-ready text-[12px] font-semibold text-success" :class="variant === 'b' && playing && 'animate-motion-rise'">Ready to close</span>
+                    <span v-else-if="moment === 'done'" class="anim-ready text-[12px] font-semibold text-success" :class="['a', 'b'].includes(variant) && playing && 'animate-motion-rise'">Ready to close</span>
                     <span class="anim-next relative inline-flex rounded-md [--motion-tone:var(--primary)]" :class="variant === 'a' && playing && 'animate-motion-pulse'">
                         <Button variant="primary" :disabled="left > 0">Next: close for review<PhArrowRight class="size-4" aria-hidden="true" /></Button>
                     </span>
