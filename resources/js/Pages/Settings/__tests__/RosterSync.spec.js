@@ -111,6 +111,27 @@ describe('Roster sync page (10.8)', () => {
         expect(get.mock.calls.at(-1)[0]).toBe('/settings/roster-sync');
     });
 
+    it('hides the quiet runs by default, says how many, and shows them on a visit that keeps the filters', async () => {
+        const wrapper = factory({ filters: { period: '30', status: null, quiet: null }, quietCount: 160 });
+
+        expect(wrapper.get('[data-testid="quiet-runs"]').text()).toContain('160 quiet runs that changed nothing are hidden.');
+        await wrapper.get('[data-testid="quiet-runs-toggle"]').trigger('click');
+        expect(get.mock.calls.at(-1)[0]).toBe('/settings/roster-sync?period=30&quiet=shown');
+
+        const shown = factory({ filters: { period: '7', status: null, quiet: 'shown' }, quietCount: 1 });
+        expect(shown.get('[data-testid="quiet-runs"]').text()).toContain('Showing 1 quiet run that changed nothing.');
+        await shown.get('[data-testid="quiet-runs-toggle"]').trigger('click');
+        expect(get.mock.calls.at(-1)[0]).toBe('/settings/roster-sync');
+
+        expect(factory().find('[data-testid="quiet-runs"]').exists()).toBe(false);
+    });
+
+    it('says when every run in the list was quiet', () => {
+        const none = { runs: { data: [], page: 1, lastPage: 1, total: 0 }, selected: null, quietCount: 12 };
+
+        expect(factory(none).get('[data-testid="no-runs"]').text()).toBe('Every run here succeeded and changed nothing.');
+    });
+
     it('fills the Status chip in once set', () => {
         const chip = factory({ filters: { period: '7', status: 'failure' } }).get('[data-testid="filter-status"]');
 

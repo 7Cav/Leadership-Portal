@@ -15,6 +15,7 @@ test('an Admin sees the pages they opened in the activity log, filterable by use
     // Every user until one is picked, so each visit names who opened it.
     const visit = page.locator('[data-testid^="visit-row-"]').filter({ hasText: '/roster?probe=activity-log' }).first();
     await expect(visit.getByTestId('visit-user')).toHaveText('Pike.S');
+    await expect(visit.getByTestId('visit-page')).toHaveText('Roster');
     await expect(visit.getByTestId('visit-url')).toHaveText('/roster?probe=activity-log');
     await expect(page.getByText('e2e-secret')).toHaveCount(0);
 

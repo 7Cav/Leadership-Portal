@@ -41,13 +41,14 @@ describe('Settings/ActivityLog', () => {
         vi.useRealTimers();
     });
 
-    it('lists each visit under its day: the Zulu time, the address and, while no user is picked, who', () => {
+    it('lists each visit under its day: the Zulu time, the page by name with its address and, while no user is picked, who', () => {
         const wrapper = makeWrapper();
         const row = wrapper.get('[data-testid="visit-row-1"]');
 
         expect(wrapper.get('th[scope="rowgroup"]').text()).toBe('Wed 28OCT26');
+        expect(row.get('[data-testid="visit-page"]').text()).toBe('Roster');
+        expect(row.get('[data-testid="visit-page"]').attributes('href')).toBe('/roster?unit=4');
         expect(row.get('[data-testid="visit-url"]').text()).toBe('/roster?unit=4');
-        expect(row.get('[data-testid="visit-url"]').attributes('href')).toBe('/roster?unit=4');
         expect(row.text()).toContain('14 05Z');
         expect(row.get('[data-testid="visit-user"]').text()).toBe('Hale.S');
     });
@@ -71,7 +72,21 @@ describe('Settings/ActivityLog', () => {
 
         expect(wrapper.get('[data-testid="visit-row-1"] [data-testid="visit-url"]').text()).toBe('/roster?q=<b>x</b>');
         expect(wrapper.find('[data-testid="visit-url"] b').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="visit-row-2"] [data-testid="visit-url"]').element.tagName).toBe('SPAN');
+        expect(wrapper.get('[data-testid="visit-row-2"] [data-testid="visit-page"]').element.tagName).toBe('SPAN');
+        expect(wrapper.get('[data-testid="visit-row-2"] [data-testid="visit-page"]').text()).toBe('//evil.example/x');
+    });
+
+    it('names a page under a sidebar item by both, and an Administration page by its own name', () => {
+        const wrapper = makeWrapper({
+            visits: { ...VISITS, data: [{ ...VISIT, url: '/troopers/25' }, { ...VISIT, id: 2, url: '/settings/templates?type=ics_new_trooper&company=3' }, { ...VISIT, id: 3, url: '/no-such-page' }] },
+        });
+
+        expect(wrapper.get('[data-testid="visit-row-1"] [data-testid="visit-page"]').text()).toBe('Roster › Trooper');
+        expect(wrapper.get('[data-testid="visit-row-2"] [data-testid="visit-page"]').text()).toBe('Templates');
+        expect(wrapper.get('[data-testid="visit-row-2"] [data-testid="visit-url"]').text()).toBe('/settings/templates?type=ics_new_trooper&company=3');
+        // A page the sidebar does not know shows as its address alone.
+        expect(wrapper.get('[data-testid="visit-row-3"] [data-testid="visit-page"]').text()).toBe('/no-such-page');
+        expect(wrapper.get('[data-testid="visit-row-3"] [data-testid="visit-url"]').text()).toBe('');
     });
 
     it('tags a view-as quietly and an act-as in red', () => {

@@ -13,6 +13,7 @@ import PageHeader from '@/components/patterns/PageHeader.vue';
 import Pagination from '@/components/patterns/Pagination.vue';
 import { byDay } from '@/lib/auditActions';
 import { forumDate, zuluTime } from '@/lib/forumDate';
+import { locate } from '@/Layouts/navigation';
 
 // Story 10.22, the activity log as recommended (Rework/Activity log/Recommended: List, Empty): the audit log's frame
 // (filter chips, entries by day) for its one job, retracing what someone opened before they reported a bug. Every user
@@ -96,6 +97,20 @@ const page = computed({
 // read as `/` or drop, keeps it text, as `AuditLogController::pageLink()` does (Story 10.22 review findings).
 // eslint-disable-next-line no-control-regex
 const local = (url) => url.startsWith('/') && !url.startsWith('//') && !/[\u0000-\u001F\u007F\\]/.test(url);
+// The page's name, as the sidebar and breadcrumb call it ("Roster", "Roster › Trooper"), so the list reads as pages
+// rather than addresses. The address stays beside it for retracing the exact view. An address the sidebar does not
+// know (an old route, an outside one) has no name and shows as the address alone.
+const CHILD_NAMES = { '/troopers/': 'Trooper', '/readiness/': 'Training readiness', '/docs/': 'Guide', '/settings/placement-changes': 'Placement changes' };
+function pageName(url) {
+    if (!local(url)) return null;
+    const found = locate(url);
+    if (!found) return null;
+    if (!found.nested) return found.item.label;
+    const path = url.split(/[?#]/)[0];
+    const child = Object.entries(CHILD_NAMES).find(([prefix]) => path.startsWith(prefix));
+
+    return child ? `${found.item.label} › ${child[1]}` : found.item.label;
+}
 
 const pickedUser = computed(() => props.userOptions.find((user) => String(user.id) === String(props.filters.user_id))?.username ?? null);
 const emptyTitle = computed(() => {
@@ -158,23 +173,26 @@ const emptyTitle = computed(() => {
                     <TableRow class="hover:bg-transparent">
                         <TableHead class="w-[76px] text-[12px]">Time</TableHead>
                         <TableHead class="text-[12px]">Page</TableHead>
+                        <TableHead class="text-[12px]"><span class="sr-only">Address</span></TableHead>
                         <TableHead v-if="allUsers" class="text-[12px]">User</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody v-for="group in groups" :key="group.day" :data-testid="`day-${group.day}`">
                     <TableRow class="h-auto hover:bg-transparent">
-                        <th scope="rowgroup" :colspan="allUsers ? 3 : 2" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.label }}</th>
+                        <th scope="rowgroup" :colspan="allUsers ? 4 : 3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.label }}</th>
                     </TableRow>
                     <TableRow v-for="visit in group.rows" :key="visit.id" :data-testid="`visit-row-${visit.id}`">
                         <TableCell class="px-4 font-mono text-[12px] text-muted-foreground">{{ zuluTime(visit.visited_at) }}</TableCell>
                         <TableCell class="px-4 whitespace-normal">
-                            <Link v-if="local(visit.url)" :href="visit.url" class="font-mono text-[13px] break-all hover:underline" data-testid="visit-url">{{ visit.url }}</Link>
-                            <span v-else class="font-mono text-[13px] break-all" data-testid="visit-url">{{ visit.url }}</span>
+                            <Link v-if="pageName(visit.url)" :href="visit.url" class="hover:underline" data-testid="visit-page">{{ pageName(visit.url) }}</Link>
+                            <Link v-else-if="local(visit.url)" :href="visit.url" class="font-mono text-[13px] break-all hover:underline" data-testid="visit-page">{{ visit.url }}</Link>
+                            <span v-else class="font-mono text-[13px] break-all" data-testid="visit-page">{{ visit.url }}</span>
                             <span v-if="visit.viewingAs" class="ml-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground" data-testid="viewing-as">
                                 <PhEye class="size-3.5" aria-hidden="true" />Viewing as {{ visit.viewingAs }}
                             </span>
                             <span v-if="visit.actingAs" class="ml-2 text-[12px] text-destructive" data-testid="acting-as">Acting as {{ visit.actingAs }}</span>
                         </TableCell>
+                        <TableCell class="px-4 text-right font-mono text-[12px] break-all whitespace-normal text-muted-foreground" data-testid="visit-url">{{ pageName(visit.url) ? visit.url : '' }}</TableCell>
                         <TableCell v-if="allUsers" class="px-4 py-2 font-medium" data-testid="visit-user">{{ visit.user }}</TableCell>
                     </TableRow>
                 </TableBody>

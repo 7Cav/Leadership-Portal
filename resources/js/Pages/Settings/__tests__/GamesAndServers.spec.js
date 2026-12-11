@@ -232,7 +232,9 @@ describe('Games and servers, the Games tab', () => {
     });
 
     it('shows how each game\'s reading stands, with its last read or since when it fails', () => {
+        vi.useFakeTimers({ now: new Date('2026-10-28T10:00:00Z'), toFake: ['Date'] });
         const wrapper = factory();
+        vi.useRealTimers();
 
         expect(wrapper.get('[data-testid="reading-hll"]').text()).toBe('Reading');
         expect(wrapper.get('[data-testid="reading-line-hll"]').text()).toBe('Last read 27OCT26 20 05Z');
@@ -242,6 +244,15 @@ describe('Games and servers, the Games tab', () => {
         expect(wrapper.get('[data-testid="reading-line-wardogs"]').text()).toBe('Credentials not set');
         expect(wrapper.get('[data-testid="reading-squad"]').text()).toBe('Not set up');
         expect(wrapper.get('[data-testid="reading-line-squad"]').text()).toBe('Leaders mark it by hand');
+    });
+
+    it('calls a game whose last good read is over a week old stale, with that read', () => {
+        vi.useFakeTimers({ now: new Date('2026-12-11T10:00:00Z'), toFake: ['Date'] });
+        const wrapper = factory();
+        vi.useRealTimers();
+
+        expect(wrapper.get('[data-testid="reading-hll"]').text()).toBe('Stale');
+        expect(wrapper.get('[data-testid="reading-line-hll"]').text()).toBe('Last read 27OCT26 20 05Z');
     });
 
     it('notes a game that reads the server set in env, and marks one with no training server', () => {
@@ -266,7 +277,10 @@ describe('Games and servers, the Games tab', () => {
         const notice = wrapper.get('[data-testid="feed-down-arma"]');
 
         expect(notice.text()).toContain('BattleMetrics cannot be read since 27OCT26 23 59Z');
-        expect(notice.text()).toContain('battlemetrics: http_error');
+        expect(notice.text()).toContain('The service answered with an error.');
+        expect(wrapper.get('[data-testid="feed-down-raw-arma"]').text()).toBe('battlemetrics: http_error');
+        // Its key is set, but the chip does not call it fine while its reads fail.
+        expect(wrapper.get('[data-testid="credentials-battlemetrics"]').text()).toContain('BattleMetrics key set, reads failing');
         expect(notice.text()).toContain('Nothing is read for Arma Reforger until it answers again.');
         expect(wrapper.get('[data-testid="game-row-arma"]').classes()).toContain('bg-muted/60');
 
