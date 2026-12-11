@@ -294,6 +294,31 @@ describe('Needs attention (Story 5.10)', function () {
             ->where('attention.items.0.href', route('reports.show', ['unit' => $this->p1->id, 'week' => '2026-10-03'])));
     });
 
+    it('sums the reports still out per company on a battalion Home, once there are more than the list shows (11DEC26)', function () {
+        $units = app(UnitRepository::class);
+        foreach (['3rd', '4th', '5th'] as $n => $name) {
+            $section = $units->create(UnitType::Section, "{$name} Section", ($n + 3).'/1/A/1-7', $this->p1->id);
+            Trooper::factory()->create(['primary_section_id' => $section->id]);
+        }
+        app(WeeklyReportRepository::class)->saveDraft($this->s21->id, $this->week, [], null);
+        $battalionLead = User::factory()->serving()->create();
+        PortalRoleGrant::factory()->create(['user_id' => $battalionLead->id, 'unit_id' => $this->battalion->id]);
+
+        dashboard($battalionLead)(fn ($page) => $page
+            ->where('attention.totals.holding', 6)
+            ->has('attention.groups', 2)
+            ->where('attention.groups.0.unit.designation', 'A/1-7')
+            ->where('attention.groups.0.holding', 5)
+            ->where('attention.groups.0.drafts', 1)
+            ->where('attention.groups.0.href', route('reports.index', ['unit' => $this->alpha->id]))
+            ->where('attention.groups.1.unit.designation', 'B/1-7')
+            ->where('attention.groups.1.holding', 1));
+    });
+
+    it('sends no per-company sums on a company Home', function () {
+        dashboard($this->commander)(fn ($page) => $page->where('attention.groups', []));
+    });
+
     it('lists at-risk troopers by the shared definition, with their section and a roster link', function () {
         [$risky, $fine] = [$this->s11Troopers[0], $this->s11Troopers[1]];
         foreach ([0, 1] as $back) {
