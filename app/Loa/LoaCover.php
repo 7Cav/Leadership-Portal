@@ -21,8 +21,8 @@ use Carbon\CarbonInterface;
  * - `None`: no leave touches the week.
  *
  * A leave in the wrong LOA forum (`wrongForum()`, 11DEC26: the thread is in one forum and the trooper's primary billet
- * belongs in another) is stored as needing review by the sync, so it excuses nobody until it is reposted; the cover
- * names both forums so the screens can say so.
+ * belongs in another) is stored as needing review by the sync and, unlike other posts that need review, shields nothing:
+ * it excuses nobody until it is reposted. The cover names both forums so the screens can say so.
  */
 final readonly class LoaCover
 {
@@ -132,8 +132,18 @@ final readonly class LoaCover
         return $this->isCovered() && $this->endsAt === null;
     }
 
-    /** True for both a covering leave and one that needs review: neither may count the trooper as missing. */
+    /**
+     * True for both a covering leave and one that needs review: neither may count the trooper as missing. A leave in
+     * the wrong LOA forum is the exception (11DEC26): it excuses nothing until it is reposted, so the weeks count as
+     * usual, though the leave is still shown ({@see hasLeave()}).
+     */
     public function suppressesAtRisk(): bool
+    {
+        return $this->state !== LoaCoverageState::None && ! $this->wrongForum();
+    }
+
+    /** Some leave touches the week, read or not: what a screen shows a label for. */
+    public function hasLeave(): bool
     {
         return $this->state !== LoaCoverageState::None;
     }

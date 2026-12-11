@@ -1040,7 +1040,7 @@ class RollcallController extends Controller
                 ...$row,
                 // `LoaCover::toArray()` for a trooper with leave this week (covered or needs review), the badge's
                 // shape; null with none. A leave that needs review derives no status, so that row stays markable.
-                'loa' => $covers[$row['id']]->suppressesAtRisk() ? $covers[$row['id']]->toArray() : null,
+                'loa' => $covers[$row['id']]->hasLeave() ? $covers[$row['id']]->toArray() : null,
                 'leaveFrom' => $leaveFrom[$row['id']] ?? null,
                 'excused' => $excused[$row['id']] ?? null,
                 'history' => $history[$row['id']],

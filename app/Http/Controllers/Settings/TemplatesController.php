@@ -224,7 +224,7 @@ class TemplatesController extends Controller
             'events' => $weekEvents->forSection($section, $week)['items'],
             'troopers' => array_map(fn (array $row) => [
                 ...$row,
-                'loa' => $covers[$row['id']]->suppressesAtRisk() ? $covers[$row['id']]->toArray() : null,
+                'loa' => $covers[$row['id']]->hasLeave() ? $covers[$row['id']]->toArray() : null,
                 'excused' => $excused[$row['id']] ?? null,
             ], $troopers),
             'fireteams' => $fireteams->options($section, canEdit: false, canEditPolicy: false),

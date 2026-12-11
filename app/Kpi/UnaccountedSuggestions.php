@@ -55,7 +55,8 @@ final class UnaccountedSuggestions
                 $trooper->status !== null && ! $trooper->status->isServing() => UnaccountedReason::Departed,
                 // Out of the section by the week's end and not placed in it now: one who left and came back is not.
                 isset($movedOut[$trooper->id]) && $trooper->primary_section_id !== $section->id => UnaccountedReason::MovedOut,
-                $covers[$trooper->id]->needsReviewState() => UnaccountedReason::LoaNeedsReview,
+                // A leave in the wrong LOA forum excuses nothing until it is reposted (11DEC26), so it suggests no reason.
+                $covers[$trooper->id]->needsReviewState() && ! $covers[$trooper->id]->wrongForum() => UnaccountedReason::LoaNeedsReview,
                 default => null,
             };
 

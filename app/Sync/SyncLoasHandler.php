@@ -379,7 +379,7 @@ class SyncLoasHandler
      * Each LOA with the forum its trooper should have posted in, where that is not the one it is in (the 11DEC26 wrong
      * forum rule: the primary billet decides, see {@see ExpectedLoaForum}). A thread in the wrong forum does not excuse the
      * trooper until it is reposted where it belongs, so a clean one is stored as `needs_review`, its dates kept apart
-     * only to place its shield, like any other post a leader must look at. Judged by where the trooper sits now, so a
+     * only to say which weeks show it; unlike other posts that need review it shields nothing (see LoaCover). Judged by where the trooper sits now, so a
      * thread an hourly run re-reads follows a transfer. A row with no trooper, or no forum named, is left alone.
      *
      * @param  list<LoaWrite>  $writes

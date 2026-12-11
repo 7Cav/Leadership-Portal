@@ -249,6 +249,8 @@ describe('an LOA posted in the wrong forum (11DEC26)', function () {
             ->and($row->review_ends_at->toDateString())->toBe('2026-11-09')
             ->and(latestRosterLoaRun()->needs_review)->toBe(1)
             ->and($cover->state)->toBe(LoaCoverageState::NeedsReview)
+            ->and($cover->suppressesAtRisk())->toBeFalse()
+            ->and($cover->hasLeave())->toBeTrue()
             ->and($cover->toArray()['wrongForum'])->toBe(['posted' => 'Regimental LOA', 'expected' => '1-7 LOA']);
     });
 
