@@ -577,6 +577,21 @@ existing Steam links" (or Epic) with how many troopers it would link: one click 
 already on another game, audited, and it never runs on its own. It only adds rows, never changes one: a trooper already linked on that game, one with two
 different IDs of that account elsewhere, or one whose ID another trooper holds there, is left out.
 
+### Skill badges on the roll call
+
+`{{qualification}}` in a roll call template prints the image of each trooper's skill badge, and `{{qualification_name}}`
+its name. The badges come from the awards on the milpacs, read from the full Cav roster once a day
+(`portal:sync-qualifications`, `SyncQualificationsHandler`) into `trooper_qualifications`; only the badges in
+`QualificationBadge` are kept.
+
+- Which badge: the trooper's MOS picks a ladder (aviation 15A, 153A, 155A, 155F, 15T: Master, Senior and Army Aviator,
+  then the Aircrew badges; armor and cavalry 19A, 19C, 19D, 19K: Cavalry Spurs; medics 67A, 68W: Combat Medical, then
+  Expert Field Medical), and the highest badge held is shown. Any other MOS shows none.
+- Which game: a badge counts only in a section that plays the game it was earned in. The award's citation names the
+  game, or else the milpac records dated the day of the award do ("Passed DCS Ground School Evaluation"). When neither
+  names a game, the badge counts.
+- The image is the one Cav serves for the award, kept only when it is an https address on 7cav.us.
+
 ### Unit patches
 
 Each unit can have a patch (#757), kept by the portal and shown from one public address, `/patches/{unit}.png`: the

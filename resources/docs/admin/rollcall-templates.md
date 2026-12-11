@@ -5,7 +5,7 @@ section: admin
 order: 3
 audience: leader
 page: /settings/templates
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 > [!why] Every section's roll call post is built from a template. Leaders can edit their own unit's templates, not only Admins. A mistake in one shows in the roll call post of every section that uses it that week.
@@ -74,5 +74,7 @@ The regiment default is only a starting point, so that no section is ever left w
 10. Inside the trooper loop, `{{name_link}}` prints the trooper's name like `{{name}}`, linked to their milpac page on 7cav.us, such as `[url=https://7cav.us/rosters/profile/12345/]Jay.JH[/url]`. A trooper with no milpac page gets just the name. To link something else, such as the rank and name, `{{milpac_url}}` is only the address: write `[url={{milpac_url}}]{{display_name}}[/url]`.
 11. You can paste a roll call you already post on the forum, as it is, and put codes in it. A table written with the forum's `[XTABLE]` (rows and cells in braces, such as `{tr}{td}...{/td}{/tr}`) is kept exactly as written and posts the same way; the **Preview** draws it as a table, and **Visual** shows its braces as text, so it is easiest to edit in **Source**. To repeat a row for each trooper, put `{{#troopers}}` before its `{tr}` and `{{/troopers}}` after its `{/tr}`.
 12. `{{patch}}` prints the section's unit patch as an image 200 pixels high, or the patch of the nearest unit above it when the section has none. With no patch anywhere up the chain it prints nothing. A unit's patch is set on its roster's **Admin** tab (see [Set your unit's patch](/docs/your-troopers/unit-patch)).
+
+13. Inside the trooper loop, `{{qualification}}` prints the image of the trooper's skill badge from their milpac, and `{{qualification_name}}` its name. Which badge depends on the trooper's MOS: wings for aviation (Master, Senior or Army Aviator, then the Aircrew badges), the Cavalry Spurs for armor and cavalry scouts, and the Combat or Expert Field Medical Badge for medics. The highest one they hold is shown. A badge only counts in a section that plays the game it was earned in, which the award's citation names, or else the milpac record from the day of the award. Arma wings don't show in a DCS section. Both codes are empty for a trooper without a badge, so a Wings column reads `{{#qualification}}[img width="60" height="auto"]{{qualification}}[/img]{{/qualification}}{{^qualification}}-{{/qualification}}`. The badges are read from the milpacs once a day, so a new award shows the next day.
 
 > [!good-to-know] What this changes, and how to undo it: the next roll call post in every section using that template changes. To undo it, make the previous version active, or switch the template off. Every save, switch and activation is in the audit log.
