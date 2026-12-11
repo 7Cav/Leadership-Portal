@@ -1,8 +1,10 @@
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { Badge } from '@/components/ui/badge';
+import { PhCaretDown } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,7 +14,7 @@ import PageHeader from '@/components/patterns/PageHeader.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 import { byDay, dayHeading } from '@/lib/auditActions';
 import { visibleControls } from '@/lib/console';
-import { zuluTime } from '@/lib/forumDate';
+import { forumDate, zuluTime } from '@/lib/forumDate';
 
 // Administration › Console history (#834, the mockup in rework/console): every developer console session, for every
 // Admin, so oversight never depends on the people who hold console access. Built like the Audit log: filters for who
@@ -41,6 +43,36 @@ const pickUser = (id) => {
     filters.user_id = id;
     apply();
 };
+// One chip for when, as on the Activity log: a span from its menu, or From and To in a fold ("Pick dates…"). The chip
+// names the applied dates the portal's way (24OCT26), whatever the browser shows in its own date boxes.
+const datesOpen = ref(false);
+const day = (value) => forumDate(`${value}T00:00:00Z`);
+const datesChip = computed(() => {
+    const { from, to } = props.filters;
+    if (from && to) return `${day(from)} to ${day(to)}`;
+    if (from) return `From ${day(from)}`;
+    if (to) return `To ${day(to)}`;
+    return 'Any date';
+});
+const SPANS = [
+    { value: '1', label: 'Today', days: 1 },
+    { value: '7', label: 'Last 7 days', days: 7 },
+    { value: '30', label: 'Last 30 days', days: 30 },
+    { value: 'any', label: 'Any date', days: null },
+];
+const daysBack = (days) => new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+const span = computed(() => {
+    if (!props.filters.from && !props.filters.to) return 'any';
+    if (props.filters.to) return null;
+    return SPANS.find((option) => option.days && daysBack(option.days) === props.filters.from)?.value ?? null;
+});
+const spanChip = computed(() => SPANS.find((option) => option.value === span.value)?.label ?? datesChip.value);
+function pickSpan(value) {
+    const option = SPANS.find((candidate) => candidate.value === value);
+    filters.from = option?.days ? daysBack(option.days) : '';
+    filters.to = '';
+    apply();
+}
 const goTo = (page) => visit({ page, session: props.selected?.id });
 const open = (session) => visit({ page: props.sessions.page > 1 ? props.sessions.page : null, session: session.id });
 
@@ -82,15 +114,31 @@ const count = (n) => n.toLocaleString('en-US');
 
         <form class="mb-4 flex flex-wrap items-end gap-2" data-testid="console-history-filters" @submit.prevent="apply">
             <UserFilterPicker id="history-user" :model-value="filters.user_id" :users="users" testid="history-user" prefix="Who" any-label="Anyone" button-class="w-auto max-w-64" @update:model-value="pickUser" />
-            <div class="flex items-center gap-1.5">
-                <Label for="history-from" class="text-[13px] text-muted-foreground">From</Label>
-                <Input id="history-from" v-model="filters.from" type="date" class="h-8 w-auto" data-testid="history-from" @change="apply" />
-            </div>
-            <div class="flex items-center gap-1.5">
-                <Label for="history-to" class="text-[13px] text-muted-foreground">To</Label>
-                <Input id="history-to" v-model="filters.to" type="date" class="h-8 w-auto" data-testid="history-to" @change="apply" />
-            </div>
+            <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                    <Button type="button" class="h-8 bg-card px-2.5 text-[13px] font-normal" data-testid="history-span">
+                        {{ spanChip }}<PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                    <DropdownMenuRadioGroup :model-value="span ?? ''" @update:model-value="pickSpan">
+                        <DropdownMenuRadioItem v-for="option in SPANS" :key="option.value" :value="option.value" :data-testid="`history-span-${option.value}`">{{ option.label }}</DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem data-testid="history-span-dates" @select="datesOpen = true">Pick dates…</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
             <span class="ml-auto text-[13px] text-muted-foreground tabular-nums" data-testid="history-count">{{ sessions.total ? `${count(sessions.total)} ${sessions.total === 1 ? 'session' : 'sessions'}` : 'No sessions' }}</span>
+            <div v-show="datesOpen" class="flex basis-full flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3" data-testid="history-dates">
+                <div class="grid gap-1.5">
+                    <Label for="history-from" class="text-[13px] text-muted-foreground">From</Label>
+                    <Input id="history-from" v-model="filters.from" type="date" class="h-8 w-auto" data-testid="history-from" @change="apply" />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="history-to" class="text-[13px] text-muted-foreground">To</Label>
+                    <Input id="history-to" v-model="filters.to" type="date" class="h-8 w-auto" data-testid="history-to" @change="apply" />
+                </div>
+            </div>
         </form>
 
         <EmptyState v-if="!sessions.data.length" :title="hasFilters ? 'Nothing matches these filters' : 'No console session yet'" class="py-12" data-testid="history-empty">

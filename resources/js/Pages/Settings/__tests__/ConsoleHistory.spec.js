@@ -51,6 +51,13 @@ describe('Settings/ConsoleHistory', () => {
         expect(getSpy).toHaveBeenCalledWith('/settings/console-history', { user_id: 3, from: '2026-12-01', session: 7 }, expect.any(Object));
     });
 
+    it('names the applied dates the portal way on one chip, the date boxes folded away', () => {
+        expect(makeWrapper().get('[data-testid="history-span"]').text()).toBe('Any date');
+        expect(makeWrapper({ filters: { from: '2026-12-01', to: '2026-12-05' } }).get('[data-testid="history-span"]').text()).toBe('01DEC26 to 05DEC26');
+        expect(makeWrapper({ filters: { from: '2026-12-01' } }).get('[data-testid="history-span"]').text()).toBe('From 01DEC26');
+        expect(makeWrapper().get('[data-testid="history-dates"]').attributes('style')).toContain('display: none');
+    });
+
     it('pages through, older and newer', async () => {
         const wrapper = makeWrapper();
         expect(wrapper.get('[data-testid="history-newer"]').attributes('disabled')).toBeDefined();
