@@ -331,6 +331,17 @@ interface TrooperRepository
      */
     public function servingHoldingPositions(array $positionIds): Collection;
 
+    /**
+     * The usernames of the serving troopers whose synced billet title is each of `$titles`, compared trimmed and
+     * ignoring case, keyed by the title as given, in the order given: who holds S6 1IC and S6 2IC now, for the
+     * security policy's forum message. A title nobody holds is absent; a trooper with no username is skipped. One
+     * query, none for an empty list.
+     *
+     * @param  list<string>  $titles
+     * @return array<string, list<string>>
+     */
+    public function servingUsernamesByBillet(array $titles): array;
+
     public function find(int $id): ?Trooper;
 
     /**

@@ -25,6 +25,7 @@ use App\Http\Controllers\RosterAccountabilityController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RosterPresenceMinimumController;
 use App\Http\Controllers\ScopeUnitsController;
+use App\Http\Controllers\SecurityReportController;
 use App\Http\Controllers\Settings\ActivityLogController;
 use App\Http\Controllers\Settings\AuditLogController;
 use App\Http\Controllers\Settings\DemoDataController;
@@ -120,6 +121,10 @@ Route::get('/patches/{unit}.png', [UnitPatchController::class, 'show'])
         PreventCachingAuthenticatedResponses::class,
     ])
     ->name('unit.patch');
+
+// A member's sensitive bug report: the link security.txt gives, a redirect to a prefilled 7cav.us direct message to the
+// maintainers and the current S6 1IC and 2IC (`SecurityReportController`). Public; the file itself is static.
+Route::get('/security/report', SecurityReportController::class)->name('security.report');
 
 // 7Cav SSO (Story 1.4). `login` is the name Laravel's auth middleware redirects to.
 // Login screen + starting the handshake are guest-only; the callback stays public so
