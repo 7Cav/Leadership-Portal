@@ -345,12 +345,13 @@ it('ignores a unit\'s team label, and a retired unit game, and falls back to the
         ->where('troopers', fn ($rows) => collect($rows)->every(fn ($row) => $row['game'] === 'arma')));
 });
 
+// Named by name and callsign, since every battalion has an Alpha Company (live review 11DEC26).
 it('sends each trooper the game their line unit plays as their main game, and none when it plays none', function () {
     $this->section->forceFill(['game_id' => game('hll-vietnam')->id])->save();
 
     $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
         ->where('troopers.0.mainGame', 'hll-vietnam')
-        ->where('troopers.0.mainGameUnit', $this->section->name));
+        ->where('troopers.0.mainGameUnit', $this->section->name.' 1/A'));
 
     // A game picked above the section names the unit that picked it.
     $this->section->forceFill(['game_id' => null])->save();
@@ -358,5 +359,11 @@ it('sends each trooper the game their line unit plays as their main game, and no
 
     $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
         ->where('troopers.0.mainGame', 'hll')
+        ->where('troopers.0.mainGameUnit', $this->platoon->name.' '.$this->platoon->callsign));
+
+    // Without a callsign, the name alone.
+    $this->platoon->forceFill(['callsign' => null])->save();
+
+    $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page
         ->where('troopers.0.mainGameUnit', $this->platoon->name));
 });

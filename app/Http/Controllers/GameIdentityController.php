@@ -146,8 +146,8 @@ class GameIdentityController extends Controller
                 // The game their line unit plays, as the roll call's missing-identity warning reads it: the row's first
                 // tab says whether they are linked on it. Null when their unit plays no game (or a retired one).
                 'mainGame' => $this->mainGame($units->get($trooper->primary_section_id), $unitGames, $gamesById),
-                // The unit that picked that game (the trooper's own, or the nearest one above it), by name, for the coverage
-                // tile ("Alpha Company's game"). Null with no main game.
+                // The unit that picked that game (the trooper's own, or the nearest one above it), by name and callsign, for
+                // the coverage tile ("Alpha Company A/ACD's game"). Null with no main game.
                 'mainGameUnit' => $this->mainGameUnit($units->get($trooper->primary_section_id), $unitGames, $gamesById),
                 'identities' => ($identities->get($trooper->id) ?? collect())
                     ->mapWithKeys(fn (TrooperGameIdentity $identity) => [$identity->game->slug => [
@@ -458,7 +458,14 @@ class GameIdentityController extends Controller
      */
     private function mainGameUnit(?Unit $unit, array $unitGames, Collection $gamesById): ?string
     {
-        return $this->mainGame($unit, $unitGames, $gamesById) === null ? null : ($unitGames[$unit->id]->from ?? $unit)->name;
+        if ($this->mainGame($unit, $unitGames, $gamesById) === null) {
+            return null;
+        }
+
+        // The name and the callsign ("Alpha Company A/ACD"): every battalion has an Alpha Company.
+        $from = $unitGames[$unit->id]->from ?? $unit;
+
+        return $from->callsign !== null && $from->callsign !== $from->name ? "{$from->name} {$from->callsign}" : $from->name;
     }
 
     private function designation(?Unit $unit): ?string
