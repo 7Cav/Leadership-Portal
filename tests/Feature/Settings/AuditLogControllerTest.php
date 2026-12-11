@@ -2,6 +2,8 @@
 
 use App\Models\ArtifactType;
 use App\Models\AuditLogEntry;
+use App\Models\ConsoleCommand;
+use App\Models\ConsoleSession;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamRole;
 use App\Models\FireteamSetting;
@@ -250,6 +252,21 @@ describe('what each entry changed', function () {
             ->and($links[$entries['course']->id])->toBe(['href' => "/troopers/{$this->trooper->id}", 'label' => 'SGT Vasquez.R'])
             ->and($links[$entries['template']->id])->toBe(['href' => "/settings/templates?company={$this->company->id}&template={$template->template_id}", 'label' => 'A/1-7 template "Company template", version 3'])
             ->and($links[$entries['grant']->id])->toBe(['href' => '/settings/staff-grants', 'label' => 'Staff grants']);
+    });
+
+    it('links a console session and a line entered in it to that session on Console history', function () {
+        $session = ConsoleSession::query()->create(['user_id' => $this->actor->id, 'reason' => 'Testing', 'sso_confirmed_at' => now(), 'expires_at' => now()->addHour()]);
+        $line = ConsoleCommand::query()->create(['console_session_id' => $session->id, 'line' => 'php artisan about', 'entered_at' => now()]);
+
+        $entries = [
+            'opened' => auditAbout($this, $session, 'console.session_opened'),
+            'line' => auditAbout($this, $line, 'console.command'),
+        ];
+
+        $links = auditLinksOn($this);
+
+        expect($links[$entries['opened']->id])->toBe(['href' => "/settings/console-history?session={$session->id}", 'label' => "Console session {$session->id} on Console history"])
+            ->and($links[$entries['line']->id])->toBe(['href' => "/settings/console-history?session={$session->id}", 'label' => "Console session {$session->id} on Console history"]);
     });
 
     it('links the fireteam, training-topic and dismissal entries to the page that shows them', function () {
