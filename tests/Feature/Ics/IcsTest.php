@@ -4,6 +4,7 @@ use App\Models\ArtifactType;
 use App\Models\AuditLogEntry;
 use App\Models\IcsRecord;
 use App\Models\PlacementSource;
+use App\Models\SectionPracticeSlot;
 use App\Models\Template;
 use App\Models\Trooper;
 use App\Models\TrooperPlacement;
@@ -120,6 +121,16 @@ describe('the page', function () {
 
     it('answers 404 for a section outside the viewer\'s scope', function () {
         icsPage($this, $this->otherSl, $this->section->id)->assertNotFound();
+    });
+
+    it('fills the practice slot, the chain of command and the patch codes for the section', function () {
+        SectionPracticeSlot::query()->create(['section_id' => $this->section->id, 'weekday' => 4, 'start_minute' => 120]);
+        app(TemplateVersionRepository::class)->createTemplate($this->company->id, ArtifactType::IcsNewTrooper, 'Bravo ICS', "{{patch}}Practice {{sptime}}\n{{coc}}", $this->co->id);
+
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page
+            ->where('troopers.0.message', fn (string $text) => str_starts_with($text, "Practice Thursdays 0200Z\nAssistant Section Leader: ")
+                && str_contains($text, 'Section Leader: ')
+                && ! str_contains($text, '{{')));
     });
 
     it('keeps a name from opening a BBCode tag in the message', function () {

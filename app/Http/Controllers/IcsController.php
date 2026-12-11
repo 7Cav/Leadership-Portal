@@ -10,6 +10,7 @@ use App\Commands\Ics\SetIcsKind;
 use App\Commands\Ics\SetIcsKindHandler;
 use App\Commands\Ics\StartIcs;
 use App\Commands\Ics\StartIcsHandler;
+use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Templates\InvalidTemplateException;
 use App\Commands\Templates\PickSectionTemplate;
 use App\Models\ArtifactType;
@@ -21,9 +22,11 @@ use App\Repositories\IcsRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitDesignationOrder;
 use App\Repositories\UnitRepository;
+use App\Rollcall\ChainOfCommand;
 use App\Rollcall\IcsArrivals;
 use App\Rollcall\IcsMessage;
 use App\Rollcall\ResolvedTemplate;
+use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -63,6 +66,9 @@ class IcsController extends Controller
         private readonly IcsRepository $ics,
         private readonly TemplateResolver $resolver,
         private readonly IcsArrivals $arrivals,
+        private readonly ChainOfCommand $chainOfCommand,
+        private readonly SectionPatch $patch,
+        private readonly PracticeSchedule $practice,
     ) {}
 
     public function index(Request $request): Response
@@ -194,8 +200,15 @@ class IcsController extends Controller
         $names = $this->leaderNames($records->pluck('sentBy')->merge($starts->pluck('startedBy'))->filter());
         $sender = $this->sender($user);
         $newFrom = CarbonImmutable::now()->subDays(self::NEW_DAYS);
+        // The codes that are the same for every trooper: the practice slot, the chain of command and the patch.
+        $slot = $this->practice->slotOf($section->id);
+        $sectionValues = IcsMessage::sectionValues(
+            $slot === null ? null : [$slot->weekday, $slot->start_minute],
+            $this->chainOfCommand->lines($section),
+            $this->patch->url($section),
+        );
 
-        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom) {
+        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom, $sectionValues) {
             $arrival = $arrivals[$trooper->id];
             $record = $records->get($trooper->id);
             $start = $record === null ? $starts->get($trooper->id) : null;
@@ -223,7 +236,7 @@ class IcsController extends Controller
                     'byName' => $names->get($start->started_by) ?? $start->startedBy?->username,
                     'byYou' => $start->started_by === $user->id,
                 ],
-                'message' => IcsMessage::render($bodies[$arrival['type']->value], $trooper, $section, $platoon, $sender, $arrival['from']),
+                'message' => IcsMessage::render($bodies[$arrival['type']->value], $trooper, $section, $platoon, $sender, $arrival['from'], $sectionValues),
             ];
         })
             // Who still needs it first: new and not sent, then the rest not sent, then those sent, newest arrival first.
