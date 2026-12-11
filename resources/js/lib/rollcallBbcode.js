@@ -2,7 +2,7 @@ import { previewContext, render, WEEK_JOIN } from './bbcode';
 import { fireteamNames, orderTroopers, roleLabel } from './fireteams';
 import { forumDate } from './forumDate';
 import { insigniaWidth } from './rankInsignia';
-import { displayName, fullName, practiceOf, rankIconOf, rankOf, signatureOf } from './rollcall';
+import { displayName, fullName, practiceOf, qualificationOf, rankIconOf, rankOf, signatureOf } from './rollcall';
 
 // The forum post keeps its own date form, `03Oct26` with the month in title case, so a posted roll call reads the same
 // as before the portal moved to capital months on screen (#568). Only the post: everything on screen uses `forumDate()`.
@@ -60,6 +60,7 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         const signed = signatureOf(trooper);
         const rc = sp === 'loa' && (!signed || signed === 'unsigned') ? 'loa' : signed;
         const icon = rankIconOf(trooper);
+        const badge = qualificationOf(trooper);
 
         return {
             n: String(index + 1),
@@ -72,6 +73,9 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
             rank_icon: icon,
             // The width that gives this insignia the same weight as every other rank's, for [IMG width="..."].
             rank_icon_width: icon ? `${insigniaWidth(icon)}px` : '',
+            // The highest skill badge their MOS counts, earned in the section's game (`SectionQualifications`).
+            qualification: badge.image,
+            qualification_name: badge.name,
             name: displayName(trooper),
             // The same name, which `{{name_link}}` links to `milpac_url` as it prints (`nameLink()`).
             name_link: displayName(trooper),
