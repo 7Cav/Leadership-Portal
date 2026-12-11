@@ -122,13 +122,14 @@ function ratioLine(child) {
                     {{ node.coverage.of === 1 ? 'unit' : 'units' }} below it. Waiting on:
                 </span>
             </p>
-            <ul class="space-y-1.5 pl-6">
-                <li v-for="child in missing" :key="child.id" class="flex flex-wrap items-center gap-2">
-                    <button type="button" class="underline-offset-2 hover:underline" @click="emit('select', child.id)">
+            <!-- One grid for every row (subgrid): the labels share a column, so the badges line up whatever each label's width. -->
+            <ul class="grid grid-cols-[max-content_max-content_minmax(0,1fr)] gap-x-2 gap-y-1.5 pl-6">
+                <li v-for="child in missing" :key="child.id" class="col-span-full grid grid-cols-subgrid items-center">
+                    <button type="button" class="text-left underline-offset-2 hover:underline" @click="emit('select', child.id)">
                         {{ unitLabel(child) }}
                     </button>
                     <StatusLabel v-bind="statusLabel(displayStatus(child))" :data-status="displayStatus(child)">{{ STATUS[displayStatus(child)].label }}</StatusLabel>
-                    <Button variant="ghost" size="xs" class="ml-auto" data-testid="copy-reminder-child" :data-reminder-unit="child.id" @click="emit('copy-reminder', child)">
+                    <Button variant="ghost" size="xs" class="justify-self-end" data-testid="copy-reminder-child" :data-reminder-unit="child.id" @click="emit('copy-reminder', child)">
                         <PhCopy />Copy reminder
                     </Button>
                 </li>
