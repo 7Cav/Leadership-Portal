@@ -10,6 +10,7 @@ use App\Http\Middleware\RunInTutorial;
 use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
+use App\Http\Middleware\VerifyConsoleBridge;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,12 +18,17 @@ use Illuminate\Foundation\Http\Middleware\TrimStrings as BaseTrimStrings;
 use Illuminate\Http\Middleware\TrustProxies as BaseTrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // The developer console bridge's internal calls (#834): signed, and outside the web middleware.
+        then: function () {
+            Route::middleware(VerifyConsoleBridge::class)->prefix('console/internal')->group(base_path('routes/console-bridge.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Global rather than `web`-only, and prepended so it is the outermost global middleware: the

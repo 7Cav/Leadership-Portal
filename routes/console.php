@@ -5,6 +5,7 @@ use App\Commands\Attendance\ReadRollcallRepliesHandler;
 use App\Commands\Capture\BackfillPracticeCaptures;
 use App\Commands\Capture\CapturePracticesDue;
 use App\Commands\Capture\CaptureSectionPracticeHandler;
+use App\Commands\Console\SweepConsoleSessions;
 use App\Commands\Demo\GenerateDemoHistory;
 use App\Commands\Demo\GenerateDemoHistoryHandler;
 use App\Commands\Demo\PurgeDemoHistory;
@@ -373,6 +374,18 @@ Artisan::command('portal:console {username? : The exact forum username; the matc
 
     return 0;
 })->purpose('Grant (or with --revoke, remove) developer console access for an existing Admin');
+
+// The developer console (#834): close the sessions nothing holds any more (a bridge that stopped checking in, a token
+// never claimed, the 4-hour limit), so Console history never shows one open for ever.
+Artisan::command('portal:console-sweep', function (SweepConsoleSessions $sweep) {
+    $closed = $sweep->handle();
+
+    $this->info("Closed {$closed} console ".($closed === 1 ? 'session' : 'sessions').' nothing holds any more.');
+
+    return 0;
+})->purpose('Close developer console sessions whose bridge stopped checking in');
+
+Schedule::command('portal:console-sweep')->everyMinute()->withoutOverlapping();
 
 // Demo attendance history for the real roster (#115). Off unless DEMO_TOOLS=true. The console has
 // no portal identity, so the audited actor (and the reports' sender) is the `--as` user or, by

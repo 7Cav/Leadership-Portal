@@ -9,6 +9,8 @@ use App\Models\CavBillet;
 use App\Models\CavBilletAcknowledgement;
 use App\Models\ChangelogEntry;
 use App\Models\ChangelogState;
+use App\Models\ConsoleCommand;
+use App\Models\ConsoleSession;
 use App\Models\CounselingRecord;
 use App\Models\Course;
 use App\Models\CrossSectionSighting;
@@ -121,7 +123,7 @@ final class AuditSubject
         Unit::class => ['name' => 'Name', 'callsign' => 'Callsign', 'label' => 'Label'],
         Game::class => ['name' => 'Name', 'event_tags' => 'Calendar tags', 'event_calendars' => 'Forum calendars'],
         GameServer::class => ['name' => 'Name'],
-        User::class => ['is_admin' => 'Admin'],
+        User::class => ['is_admin' => 'Admin', 'has_console_access' => 'Console access'],
         CavBillet::class => ['confirmed_title' => 'Confirmed name', 'unplaced_at' => 'Left unplaced'],
     ];
 
@@ -238,6 +240,8 @@ final class AuditSubject
             $target instanceof Unit => trim("{$target->callsign} {$target->name}"),
             $target instanceof Trooper => $target->display_name,
             $target instanceof User => $target->username,
+            $target instanceof ConsoleSession => "Console session {$target->id}",
+            $target instanceof ConsoleCommand => "Line in console session {$target->console_session_id}",
             $target instanceof Course => "Course {$target->name}",
             $target instanceof Game => "Game {$target->name}",
             $target instanceof GameServer => "Server {$target->name}",
