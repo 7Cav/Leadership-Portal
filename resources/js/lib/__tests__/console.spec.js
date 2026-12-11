@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PALETTE, clock, countLevels, endingText, filterLogs, filterPalette, hoursMinutes, socketUrl } from '../console';
+import { PALETTE, clock, countLevels, endingText, filterLogs, filterPalette, hoursMinutes, socketUrl, visibleControls } from '../console';
 
 describe('console', () => {
     it('narrows the command list to every word typed, dropping empty groups', () => {
@@ -44,5 +44,12 @@ describe('console', () => {
     it('says how a session ended', () => {
         expect(endingText('idle')).toBe('Session closed after 30 minutes without input.');
         expect(endingText('something-new')).toBe('Session closed.');
+    });
+
+    it('shows control and direction-changing characters in a recorded line instead of letting them act', () => {
+        expect(visibleControls('ls\u202e; txt.sh\u202c')).toBe('ls⟨U+202E⟩; txt.sh⟨U+202C⟩');
+        expect(visibleControls('echo \x1b[2Kfake')).toBe('echo ⟨U+001B⟩[2Kfake');
+        expect(visibleControls('a\tb é')).toBe('a\tb é');
+        expect(visibleControls(null)).toBe('');
     });
 });

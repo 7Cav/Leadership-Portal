@@ -32,3 +32,5 @@ Only people given console access see **Developer › Console**. It is granted fr
 2. **End session**, signing out, reloading the page, or losing your console access ends it within seconds. The scrollback stays readable until you leave the page.
 
 > [!good-to-know] Every line you enter is recorded, in tinker too, but never what it prints: what the screen shows, and the keys you typed where they differ. If a line cannot be recorded, or is longer than 10,000 characters, it does not run and the session closes.
+
+> [!warning] Keys typed at a hidden prompt, such as a password prompt, are recorded too, and every Admin can read Console history. Never type a secret into the console: read it from the environment or a file instead.

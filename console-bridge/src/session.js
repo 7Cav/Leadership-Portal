@@ -33,7 +33,7 @@ export const LIMITS = {
 // Keys that end a line in the terminal's line mode: recorded before they reach the shell. Ctrl+D ends one only when
 // there is text before it (alone, it is end of input).
 const SUBMITS = /[\r\n\x04]/;
-const INTERRUPT = '\x03';
+const INTERRUPTS = /[\x03\x1c\x1a]/g;
 
 export class BridgeSession {
     /**
@@ -63,7 +63,7 @@ export class BridgeSession {
     }
 
     start() {
-        this.pty = this.spawnShell(this.cols, this.rows);
+        this.pty = this.spawnShell(this.cols, this.rows, this.id);
         this.pty.onData((data) => {
             if (this.closed) return;
             this.lastOutputAt = this.now();
@@ -115,16 +115,18 @@ export class BridgeSession {
             const keys = enter === -1 ? rest : rest.slice(0, enter);
 
             if (keys) {
-                if (this.capture.awaitingStart) {
-                    await this.screenDrawn();
-                    this.capture.markStart();
-                }
-                this.pty.write(keys);
-                this.typed += keys;
-                if (keys.includes(INTERRUPT)) {
+                // Ctrl+C, Ctrl+\\ and Ctrl+Z drop the line typed so far (the terminal flushes its input): what comes after
+                // the last one is a new line, read on its own.
+                const interrupt = Math.max(-1, ...[...keys.matchAll(INTERRUPTS)].map((match) => match.index));
+                if (interrupt !== -1) {
+                    await this.writeKeys(keys.slice(0, interrupt + 1));
+                    // Let the shell draw its fresh prompt first, so the next line starts after it. (Were it slower, the
+                    // screen line would carry the prompt; the keys typed are recorded beside it either way.)
+                    await this.settle();
                     this.capture.forget();
                     this.typed = '';
                 }
+                await this.writeKeys(keys.slice(interrupt + 1));
             }
 
             if (enter === -1) return;
@@ -133,7 +135,7 @@ export class BridgeSession {
             rest = rest.slice(enter + 1);
             await this.settle();
             // Nothing typed since the last line: an empty one, not whatever the prompt shows.
-            const line = this.capture.awaitingStart ? '' : this.capture.capture();
+            const line = this.capture.awaitingStart && this.typed === '' ? '' : this.capture.capture();
             const typed = visibleKeys(this.typed);
 
             // Ctrl+D with nothing typed is end of input, not a line: it goes straight through (sh exits on it).
@@ -151,6 +153,8 @@ export class BridgeSession {
                 return;
             }
 
+            // A copy in the container's own log (docker logs) first, which nothing in the shell can rewrite.
+            this.log(`session ${this.id}: line ${JSON.stringify(line)}${typed === line ? '' : ` keys ${JSON.stringify(typed)}`}`);
             try {
                 await this.laravel.line(this.id, line, typed === line ? null : typed);
             } catch (error) {
@@ -166,6 +170,17 @@ export class BridgeSession {
             this.capture.forget();
             this.typed = '';
         }
+    }
+
+    /** Keys for the current line: the screen copy marks where it starts, and they are kept for the record. */
+    async writeKeys(keys) {
+        if (!keys) return;
+        if (this.capture.awaitingStart) {
+            await this.screenDrawn();
+            this.capture.markStart();
+        }
+        this.pty.write(keys);
+        this.typed += keys;
     }
 
     /** What the shell printed has reached the screen copy; a screen that never catches up closes the session. */

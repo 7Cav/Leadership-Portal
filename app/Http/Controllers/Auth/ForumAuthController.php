@@ -56,19 +56,18 @@ class ForumAuthController extends Controller
     /**
      * The key the developer console's tabs are filed under in this portal session (#834), so signing out closes them.
      * A random value kept in the session rather than the session id, which a 7cav.us re-confirmation regenerates: a tab
-     * opened before one must still close when the person signs out after it.
+     * opened before one must still close when the person signs out after it. Set only at a 7cav.us sign-in (kept by a
+     * re-confirmation), never while opening a tab: a request running beside that one (the Logs panel's poll) writes
+     * the whole session back when it ends, and would drop a key added meanwhile.
      */
-    private const CONSOLE_KEY = 'console_web_key';
+    public const CONSOLE_KEY = 'console_web_key';
 
-    public static function consoleKey(Session $session): string
+    /** This portal session's console key; null for one signed in before the console existed, which must sign in again. */
+    public static function consoleKey(Session $session): ?string
     {
         $key = $session->get(self::CONSOLE_KEY);
-        if (! is_string($key) || $key === '') {
-            $key = Str::random(40);
-            $session->put(self::CONSOLE_KEY, $key);
-        }
 
-        return $key;
+        return is_string($key) && $key !== '' ? $key : null;
     }
 
     /** The session key holding this login's Cav roster snapshot (Story 1.6). */
@@ -223,6 +222,7 @@ class ForumAuthController extends Controller
 
         $record->signedIn($user, $via, $headedTo);
         $request->session()->put(self::SSO_CONFIRMED_KEY, now()->toIso8601String());
+        $request->session()->put(self::CONSOLE_KEY, self::consoleKey($request->session()) ?? Str::random(40));
 
         $this->attachCavProfile($request, $cav);
 
@@ -354,7 +354,10 @@ class ForumAuthController extends Controller
     {
         // The developer console tabs opened in this session end with it (#834), those opened before a re-confirmation
         // too; their bridge kills the shells within one check.
-        $closeConsole->handle(self::consoleKey($request->session()));
+        $consoleKey = self::consoleKey($request->session());
+        if ($consoleKey !== null) {
+            $closeConsole->handle($consoleKey);
+        }
 
         // Acting as someone (#379) ends with the session, recorded as stopped like any other stop.
         $admin = $request->attributes->get(ActAs::ADMIN_ATTRIBUTE);

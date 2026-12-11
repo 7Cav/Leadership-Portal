@@ -23,7 +23,10 @@ afterEach(fn () => CarbonImmutable::setTestNow());
 
 function signedInMinutesAgo(int $minutes): array
 {
-    return [ForumAuthController::SSO_CONFIRMED_KEY => CarbonImmutable::now()->subMinutes($minutes)->toIso8601String()];
+    return [
+        ForumAuthController::SSO_CONFIRMED_KEY => CarbonImmutable::now()->subMinutes($minutes)->toIso8601String(),
+        ForumAuthController::CONSOLE_KEY => 'console-key-of-this-portal-session',
+    ];
 }
 
 it('is a 404 for anyone without console access, Admins included, and hides the nav entry', function () {
@@ -132,6 +135,15 @@ it('ends its own session, and not someone else’s', function () {
 
     $this->actingAs($this->developer)->postJson("/settings/console/sessions/{$mine}/end")->assertOk()->assertExactJson(['ended' => 'by-user']);
     expect(ConsoleSession::query()->sole()->ended)->toBe(ConsoleSessionEnd::ByUser);
+});
+
+it('asks a portal session from before the console to confirm its sign-in, as it has no key to close tabs by', function () {
+    $this->actingAs($this->developer)->withSession([ForumAuthController::SSO_CONFIRMED_KEY => CarbonImmutable::now()->toIso8601String()])
+        ->postJson('/settings/console/sessions', ['reason' => 'Check', 'tab' => 1])
+        ->assertStatus(409)
+        ->assertJson(['refused' => 'sign-in-stale']);
+
+    expect(ConsoleSession::count())->toBe(0);
 });
 
 it('closes the console tabs of the portal session that signs out', function () {

@@ -144,3 +144,11 @@ export const ENDINGS = {
 };
 
 export const endingText = (ended) => ENDINGS[ended] ?? 'Session closed.';
+
+// Control and direction-changing characters in a recorded line, made visible: a line kept as typed must not be able to
+// hide part of itself or reorder how it reads (Trojan Source). Tab stays; each of the others shows as ⟨U+XXXX⟩.
+const HIDDEN = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
+export function visibleControls(text) {
+    return String(text ?? '').replace(HIDDEN, (char) => `⟨U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
+}

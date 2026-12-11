@@ -239,8 +239,18 @@ Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOver
  * The one portal user a host-shell command names, by exact forum username or by `--forum-id`, as `portal:admin` and
  * `portal:console` both take it; null, after saying why, when there is not exactly one. `$becoming` finishes "They must
  * sign in once before they can ...". A closure, not a function: this file is loaded again with every app boot.
+ *
+ * Refused inside a developer console tab (#834), whose shell the bridge marks with PORTAL_CONSOLE_SESSION: these
+ * grants are for the host shell, and the console must not hand out Admin or console access to a second account.
+ * Unsetting the variable gets round it, but that line is in the audit log.
  */
 $portalUserNamed = function (ClosureCommand $command, UserRepository $users, string $becoming): ?User {
+    if (getenv('PORTAL_CONSOLE_SESSION') !== false) {
+        $command->error('Run this from the host shell, not from the developer console.');
+
+        return null;
+    }
+
     $username = $command->argument('username');
     $forumId = $command->option('forum-id');
 

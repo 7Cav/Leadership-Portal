@@ -22,18 +22,25 @@ const log = (message) => process.stderr.write(`[console-bridge] ${message}\n`);
 // The prompt: the user in the portal's gold, the directory in blue. dash expands $PWD in PS1 each time it prints it.
 const PS1 = '\x1b[1;33mwww-data@portal-app\x1b[0m:\x1b[36m$PWD\x1b[0m$ ';
 
-function spawnShell(cols, rows) {
+// PORTAL_CONSOLE_SESSION marks the shell as a console tab: `portal:admin` and `portal:console` refuse to grant in one.
+function spawnShell(cols, rows, sessionId) {
     return pty.spawn('/bin/sh', [], {
         name: 'xterm-256color',
         cols,
         rows,
         cwd: '/var/www/html',
-        env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', PS1, HOME: process.env.HOME ?? '/var/www' },
+        env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', PS1, HOME: process.env.HOME ?? '/var/www', PORTAL_CONSOLE_SESSION: String(sessionId) },
     });
 }
 
-const server = new WebSocketServer({ host: '127.0.0.1', port, path: '/console/ws', maxPayload: 1024 * 1024, verifyClient: originCheck(appUrl) });
-server.on('connection', (ws) => handleConnection(ws, { laravel, spawnShell, log }));
+// A key message is a few bytes and a paste a few KiB: 64 KiB is plenty, and keeps a flood of big frames cheap. The few
+// people with access never need many sockets at once; more than MAX_SOCKETS is refused before it costs a claim.
+const MAX_SOCKETS = 32;
+const server = new WebSocketServer({ host: '127.0.0.1', port, path: '/console/ws', maxPayload: 64 * 1024, verifyClient: originCheck(appUrl) });
+server.on('connection', (ws) => {
+    if (server.clients.size > MAX_SOCKETS) return ws.close(1013, 'Too many console connections');
+    handleConnection(ws, { laravel, spawnShell, log });
+});
 server.on('listening', () => log(`listening on 127.0.0.1:${port}`));
 server.on('error', (error) => log(`the server failed: ${error.message}`));
 

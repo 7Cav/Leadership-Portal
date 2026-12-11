@@ -22,11 +22,11 @@ function bridgeUser(): User
     return $user;
 }
 
-function bridgeCall(string $path, array $payload = [], ?int $timestamp = null, ?string $key = null): TestResponse
+function bridgeCall(string $path, array $payload = [], ?int $timestamp = null, ?string $key = null, ?string $signedPath = null): TestResponse
 {
     $body = json_encode($payload);
     $timestamp ??= time();
-    $signature = VerifyConsoleBridge::signature($key ?? VerifyConsoleBridge::key(), (string) $timestamp, 'POST', $path, $body);
+    $signature = VerifyConsoleBridge::signature($key ?? VerifyConsoleBridge::key(), (string) $timestamp, 'POST', $signedPath ?? $path, $body);
 
     return test()->call('POST', $path, [], [], [], [
         'CONTENT_TYPE' => 'application/json',
@@ -142,4 +142,12 @@ it('closes with the ending the bridge saw, and not with one only Laravel decides
     bridgeCall($path, ['ended' => 'by-user'])->assertOk()->assertExactJson(['ended' => 'idle']);
 
     expect(ConsoleSession::query()->sole()->ended)->toBe(ConsoleSessionEnd::Idle);
+});
+
+it('refuses a signed call that carries a query string, which the signature does not cover', function () {
+    $opened = openedForBridge(bridgeUser());
+
+    bridgeCall("/console/internal/sessions/{$opened->session->id}/line?line=rm", ['line' => 'ls'], signedPath: "/console/internal/sessions/{$opened->session->id}/line")->assertNotFound();
+
+    expect(ConsoleCommand::query()->count())->toBe(0);
 });

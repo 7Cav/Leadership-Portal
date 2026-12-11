@@ -26,7 +26,9 @@ class VerifyConsoleBridge
         $fresh = ctype_digit($timestamp) && abs(time() - (int) $timestamp) <= self::MAX_AGE_SECONDS;
         $expected = $key === null ? null : self::signature($key, $timestamp, $request->method(), '/'.ltrim($request->path(), '/'), $request->getContent());
 
-        if (! $fresh || $expected === null || ! hash_equals($expected, $signature)) {
+        // The signature covers the path and body, not a query string, so a call carrying one is refused outright: the
+        // bridge never sends one, and the input bag would merge it in.
+        if (! $fresh || $expected === null || $request->getQueryString() !== null || ! hash_equals($expected, $signature)) {
             Log::warning('Console bridge call refused: missing, stale or wrong signature.', ['path' => $request->path(), 'ip' => $request->ip()]);
 
             abort(404);

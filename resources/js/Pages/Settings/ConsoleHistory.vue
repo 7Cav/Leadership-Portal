@@ -11,6 +11,7 @@ import UserFilterPicker from '@/components/UserFilterPicker.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 import { byDay, dayHeading } from '@/lib/auditActions';
+import { visibleControls } from '@/lib/console';
 import { zuluTime } from '@/lib/forumDate';
 
 // Administration › Console history (#834, the mockup in rework/console): every developer console session, for every
@@ -166,9 +167,9 @@ const count = (n) => n.toLocaleString('en-US');
                 <ol v-if="selected.commands.length" class="divide-y divide-border rounded-md border border-border" data-testid="history-lines">
                     <li v-for="command in selected.commands" :key="command.id" class="px-3 py-2">
                         <p class="font-mono text-[12px] text-muted-foreground">{{ zuluTime(command.at) }}</p>
-                        <p class="font-mono text-[13px] break-all whitespace-pre-wrap">{{ command.line || '(an empty line)' }}</p>
+                        <p class="font-mono text-[13px] break-all whitespace-pre-wrap">{{ command.line ? visibleControls(command.line) : '(an empty line)' }}</p>
                         <p v-if="command.keys" class="mt-0.5 font-mono text-[12px] break-all whitespace-pre-wrap text-muted-foreground" :data-testid="`history-keys-${command.id}`">
-                            <span class="font-sans">Keys typed:</span> {{ command.keys }}
+                            <span class="font-sans">Keys typed:</span> {{ visibleControls(command.keys) }}
                         </p>
                     </li>
                 </ol>

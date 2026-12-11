@@ -44,7 +44,17 @@ it('stamps the time of every 7cav.us sign-in in the portal session', function ()
 
     $this->withSession(['forum_oauth_state' => 'valid-state'])->get('/auth/callback?code=c&state=valid-state')->assertRedirect(route('home'));
 
-    expect(session(ForumAuthController::SSO_CONFIRMED_KEY))->toBe('2026-12-11T19:42:00+00:00');
+    expect(session(ForumAuthController::SSO_CONFIRMED_KEY))->toBe('2026-12-11T19:42:00+00:00')
+        ->and(session(ForumAuthController::CONSOLE_KEY))->toBeString()->toHaveLength(40);
+});
+
+it('keeps the console key through a re-confirmation, so tabs opened before it still close at sign-out', function () {
+    $this->actingAs($this->developer)->withSession([ForumAuthController::CONSOLE_KEY => 'key-from-the-first-sign-in'])->get('/auth/reconfirm');
+    forumAnswersAs($this->developer->forum_user_id, 'Hale.R');
+
+    $this->get('/auth/callback?code=c&state='.session('forum_oauth_state'))->assertRedirect(route('settings.console'));
+
+    expect(session(ForumAuthController::CONSOLE_KEY))->toBe('key-from-the-first-sign-in');
 });
 
 it('sends someone signed in to the forum again, and back to the developer console', function () {

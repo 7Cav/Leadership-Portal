@@ -9,7 +9,7 @@ import { BridgeSession } from './session.js';
 export const AUTH_TIMEOUT_MS = 10000;
 export const PING_EVERY_MS = 10000;
 // The most messages kept while the claim is out; a client sending more is not a browser typing.
-const PENDING_MAX = 1000;
+const PENDING_MAX = 200;
 
 export function handleConnection(ws, { laravel, spawnShell, log = () => {}, limits, killSession } = {}) {
     let session = null;

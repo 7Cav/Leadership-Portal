@@ -78,6 +78,13 @@ class DeveloperConsoleController extends Controller
             'tab' => ['required', 'integer', 'min:1', 'max:99'],
         ]);
 
+        // A portal session signed in before the console existed has no key to file the tab under, so sign-out could not
+        // find it: such a session confirms on 7cav.us first, which sets one.
+        $consoleKey = ForumAuthController::consoleKey($request->session());
+        if ($consoleKey === null) {
+            return response()->json(['refused' => ConsoleRefused::SIGN_IN_STALE, 'message' => 'Confirm your 7cav.us sign-in to open a console session.'], 409);
+        }
+
         try {
             $opened = $open->handle(
                 $user,
@@ -86,7 +93,7 @@ class DeveloperConsoleController extends Controller
                 $request->ip(),
                 $request->userAgent(),
                 $this->signedInAt($request),
-                ForumAuthController::consoleKey($request->session()),
+                $consoleKey,
             );
         } catch (ConsoleRefused $refused) {
             return response()->json(['refused' => $refused->why, 'message' => $refused->getMessage()], $refused->why === ConsoleRefused::NO_ACCESS ? 404 : 409);

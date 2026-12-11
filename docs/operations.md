@@ -310,7 +310,11 @@ docker compose exec portal-app php artisan portal:console "Forum Username" --rev
 - The audit log records the opening (who, reason, address, browser, sign-in time), every line handed to the shell
   (Enter, Ctrl+J, or Ctrl+D after text: the line as the screen showed it, and the keys typed where they differ; never
   the output) and the close. If a line cannot be recorded, or is over 10,000 characters, it is not run and the session
-  closes. A program reading raw keys (an editor, say) is recorded only by the lines that started it. Admins read every
+  closes. A program reading raw keys (an editor, say) is recorded only by the lines that started it. Keys typed with
+  echo off (a password prompt) are recorded too, and kept: never type a secret into the console. The bridge also
+  writes every line to the container's own log (`docker logs portal-app`), a copy nothing in the shell can rewrite.
+- `portal:admin` and `portal:console` refuse to run inside a console tab (the bridge sets `PORTAL_CONSOLE_SESSION`):
+  grants are made from the host shell. Admins read every
   session in Administration › Console history.
 - The shell runs in a small Node service in the image (the console bridge, an s6 service beside nginx and PHP-FPM).
   It listens on 127.0.0.1:8081 only; nginx passes `/console/ws` to it, so the reverse proxy must pass WebSocket

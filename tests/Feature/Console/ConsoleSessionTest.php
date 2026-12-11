@@ -93,9 +93,18 @@ it('refuses a blank reason', function () {
 
 it('opens another tab on the same page without a new sign-in, inside the first tab’s 4 hours', function () {
     $user = consoleUser();
-    $first = openConsole($user)->session;
+    $opened = openConsole($user);
+    $first = $opened->session;
 
+    // Not beside a tab whose token is still waiting: only one the bridge has claimed and still hears from.
     CarbonImmutable::setTestNow('2026-12-11 22:00:00');
+    expect(fn () => openConsole($user, signedInAt: CarbonImmutable::parse('2026-12-11 19:39:00'), tab: 2))->toThrow(ConsoleRefused::class);
+    CarbonImmutable::setTestNow('2026-12-11 19:42:30');
+    app(ClaimConsoleSession::class)->handle($first->id, $opened->token);
+    CarbonImmutable::setTestNow('2026-12-11 22:00:00');
+    expect(fn () => openConsole($user, signedInAt: CarbonImmutable::parse('2026-12-11 19:39:00'), tab: 2))->toThrow(ConsoleRefused::class);
+    app(ConsoleSessionRepository::class)->seen(freshSession($first->id), CarbonImmutable::now()->subSeconds(5));
+
     $second = openConsole($user, signedInAt: CarbonImmutable::parse('2026-12-11 19:39:00'), tab: 2)->session;
 
     expect($second->tab)->toBe(2)

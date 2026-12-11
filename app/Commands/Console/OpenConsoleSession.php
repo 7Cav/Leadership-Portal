@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  * browser and when the 7cav.us sign-in was confirmed, and a single-use token for the WebSocket, valid for 60 seconds.
  *
  * Opening takes a 7cav.us sign-in from the last 15 minutes, and gives the tab 4 hours. Another tab in a portal session
- * that already holds an open one may open without a fresh sign-in: it takes that session's sign-in time and its limit,
+ * that already holds a live one (claimed and connected) may open without a fresh sign-in: it takes that session's sign-in time and its limit,
  * so it never outlives the session it was opened beside.
  */
 class OpenConsoleSession
@@ -51,7 +51,9 @@ class OpenConsoleSession
             [$confirmedAt, $expiresAt] = [$signedInAt, $now->addHours(self::LIMIT_HOURS)];
         } else {
             $alongside = $this->sessions->openInWebSession($webSessionHash)
-                ->filter(fn (ConsoleSession $open) => $open->user_id === $user->id && $open->expires_at->isAfter($now))
+                // Live: claimed, and heard from by the bridge within the last minute, not a token still waiting.
+                ->filter(fn (ConsoleSession $open) => $open->user_id === $user->id && $open->expires_at->isAfter($now)
+                    && $open->connected_at !== null && $open->last_seen_at?->isAfter($now->subMinute()) === true)
                 ->sortBy('id')
                 ->first();
 

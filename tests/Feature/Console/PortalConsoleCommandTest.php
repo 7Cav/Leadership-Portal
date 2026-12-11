@@ -131,3 +131,23 @@ it('refuses console access for a non-Admin in the Command itself, whoever calls 
     expect($user->fresh()->has_console_access)->toBeFalse()
         ->and(AuditLogEntry::count())->toBe(0);
 });
+
+it('refuses to grant Admin or console access from inside a developer console tab', function () {
+    $user = User::factory()->serving()->admin()->create(['username' => 'Jarvis.A']);
+    putenv('PORTAL_CONSOLE_SESSION=12');
+
+    try {
+        $this->artisan('portal:console', ['--forum-id' => $user->forum_user_id])
+            ->expectsOutput('Run this from the host shell, not from the developer console.')
+            ->assertFailed();
+        $this->artisan('portal:admin', ['--forum-id' => $user->forum_user_id, '--revoke' => true])
+            ->expectsOutput('Run this from the host shell, not from the developer console.')
+            ->assertFailed();
+    } finally {
+        putenv('PORTAL_CONSOLE_SESSION');
+    }
+
+    expect($user->fresh()->has_console_access)->toBeFalse()
+        ->and($user->fresh()->is_admin)->toBeTrue()
+        ->and(AuditLogEntry::count())->toBe(0);
+});
