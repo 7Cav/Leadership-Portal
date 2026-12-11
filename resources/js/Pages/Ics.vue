@@ -386,7 +386,7 @@ function setFrom(trooper, event) {
                                 {{ sourceText(message) }}
                             </p>
                             <div
-                                class="ml-auto flex flex-wrap items-center gap-1.5"
+                                class="ml-auto flex shrink-0 items-center gap-1.5"
                             >
                                 <template
                                     v-if="
@@ -399,9 +399,10 @@ function setFrom(trooper, event) {
                                         class="sr-only"
                                         >Template for {{ message.label }}</Label
                                     >
+                                    <div class="w-52 shrink-0">
                                     <NativeSelect
                                         :id="`ics-pick-${message.type}`"
-                                        class="h-7 w-52 text-xs"
+                                        class="h-7 text-xs"
                                         :model-value="
                                             String(message.picker.picked ?? '')
                                         "
@@ -428,6 +429,7 @@ function setFrom(trooper, event) {
                                             }}
                                         </NativeSelectOption>
                                     </NativeSelect>
+                                    </div>
                                 </template>
                                 <button
                                     type="button"
