@@ -303,7 +303,7 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                         </div>
                     </div>
 
-                    <StepLanes :steps="steps" />
+                    <StepLanes :steps="steps" :today-index="todayIndex" />
                     </Card>
 
                     <!-- The week's calendar events for each game the units here play (moved from the roll call, 06DEC26). -->
