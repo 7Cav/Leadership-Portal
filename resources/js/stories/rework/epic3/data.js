@@ -58,36 +58,6 @@ export const reasonsNeeded = [
     { id: 5, rank: 'PFC', name: 'L. Brandt', why: 'Requested a make-up, not done', reason: '' },
 ];
 
-// Players the server saw who match nobody on the roster.
-export const unmatched = [
-    { player: 'Hawk_77', seen: '1 h 42 min', guess: 'PVT N. Ferreira' },
-    { player: 'ghost.ru', seen: '12 min', guess: null },
-];
-
-export const MARKS = ['present', 'missed', 'excused', 'makeup'];
-
-export const PRACTICE = {
-    present: { label: 'Attended', short: 'Att', tone: 'good' },
-    missed: { label: 'Not attended', short: 'Miss', tone: 'bad' },
-    excused: { label: 'Excused', short: 'Exc', tone: 'neutral' },
-    makeup: { label: 'Make-up complete', short: 'M-up', tone: 'info' },
-    loa: { label: 'LOA', short: 'LOA', tone: 'neutral' },
-};
-
-export const SIGNATURE = {
-    will_attend: { label: 'Will attend', tone: 'good' },
-    cannot_attend: { label: 'Will not attend', tone: 'bad' },
-    makeup_requested: { label: 'Make-up requested', tone: 'info' },
-    excused: { label: 'Excused', tone: 'neutral' },
-    unsigned: { label: 'Unsigned', tone: 'warn' },
-};
-
-export const SOURCE = {
-    auto: { label: 'Auto', hint: `Seen on the server by ${practice.capture}` },
-    manual: { label: 'Manual', hint: 'Set by hand; wins over auto' },
-    makeup: { label: 'Make-up', hint: 'Practised at a make-up session' },
-};
-
 // The two required choices per trooper in the picked flow, with labels short enough to sit side by side.
 export const SIGN_OPTIONS = [
     { value: 'will_attend', label: 'Will attend', tone: 'good' },
@@ -109,9 +79,6 @@ export const UNREAD_REPLY = { 7: 'Replied "can probably make it, will confirm"; 
 export const missingChoice = (trooper) => trooper.status !== 'loa' && (trooper.signature === 'unsigned' || trooper.status === null);
 
 export const PLACEMENT = { joined: 'Joined this week', moved_out: 'Moved out this week' };
-
-// What still needs the leader: unsigned, unmarked, owing a make-up.
-export const needsLook = (rows) => rows.filter((trooper) => trooper.status !== 'loa' && (trooper.status === null || trooper.signature === 'unsigned' || trooper.owesMakeup));
 
 export const counts = (rows) => {
     const counted = rows.filter((trooper) => trooper.status !== 'loa');
@@ -200,8 +167,6 @@ export const earlier = [
     { week: 'Sat 7 Nov – Fri 13 Nov', forum: '07Nov26', rows: [], summary: '6 of 6 closed · 29 of 35 attended' },
 ];
 
-export const sectionsInScope = thisWeek.map((row) => `${row.section} · ${row.designation}`);
-
 // Admin template authoring (3.5) and resolution up the tree (3.6).
 export const templateVersions = [
     { version: 4, active: true, at: 'Tue 1 Dec 18:40Z', by: 'CPT R. Hale', reason: 'Show the practice topic under the title' },
@@ -223,14 +188,6 @@ export const templateBody = [
     '{{#loa}}[b]LOA ({{count}})[/b]',
     '[list]{{#troopers}}[*]{{rank}} {{name}}{{/troopers}}[/list]{{/loa}}',
 ].join('\n');
-
-export const templateCodes = [
-    { code: '{{designation}}', means: 'The section, e.g. 2/1/A/1-7' },
-    { code: '{{week}}', means: 'The week in forum format, e.g. 05Dec26' },
-    { code: '{{topic}} · {{practice}}', means: 'The practice topic, and its day and time' },
-    { code: '{{#present}} … {{/present}}', means: 'Shown when anyone has the mark; also #missed, #excused, #makeup, #loa' },
-    { code: '{{#troopers}} … {{/troopers}}', means: 'Once per trooper inside a mark, with {{rank}} and {{name}}' },
-];
 
 // Which template each unit of Alpha Company renders with: none below the company has its own.
 export const resolution = [
