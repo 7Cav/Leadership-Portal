@@ -115,6 +115,12 @@ interface DemoHistoryRepository
     public function count(?array $sectionIds = null, ?array $unitIds = null): DemoHistoryCounts;
 
     /**
+     * Whether any demo history is held at all: Home, the roll call list and the report roll-up say so above their
+     * figures (11DEC26), since demo weeks count in them like real ones. Two exists queries.
+     */
+    public function any(): bool;
+
+    /**
      * Delete every demo row of the subtree and nothing else: demo attendance on the sections'
      * practices, the demo practices no real attendance row still hangs off, and the units' demo
      * reports. Returns what was deleted.

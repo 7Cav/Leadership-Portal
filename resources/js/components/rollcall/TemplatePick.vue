@@ -78,10 +78,10 @@ function choose(picked) {
         <p v-if="onRegimentDefault" class="basis-full text-xs text-muted-foreground" data-testid="template-default-hint">
             The regiment default is only a starting point.
             <template v-if="canEditTemplates">
-                <a :href="templatesHref" class="font-medium text-foreground underline underline-offset-2" data-testid="template-default-link">Make your own in Settings, Templates</a>:
+                <a :href="templatesHref" class="font-medium text-foreground underline underline-offset-2" data-testid="template-default-link">Make your own in Administration, Templates</a>:
                 New template starts as a copy of it, and the default stays as it is for everyone else.
             </template>
-            <template v-else>Your section leader or company command can make one of your own in Settings, Templates.</template>
+            <template v-else>Your section leader or company command can make one of your own in Administration, Templates.</template>
         </p>
         <p v-if="moved" role="status" class="basis-full rounded-md border border-warning/40 bg-warning/7 px-3 py-2 text-xs" data-testid="template-moved">
             <template v-if="moved.from">This platoon moved here from {{ moved.from }}. </template>Its template came along as

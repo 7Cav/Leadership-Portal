@@ -231,6 +231,24 @@
         @apply border-border outline-ring/50;
     }
 
+    /* No word left alone on the last line of a paragraph or list item, and headings that break into even lines.
+       Both only move line breaks, never the text, so they are safe everywhere; tables and inputs are left alone. */
+    p,
+    li,
+    dd,
+    blockquote,
+    figcaption,
+    label {
+        text-wrap: pretty;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        text-wrap: balance;
+    }
+
     /* Thin scrollbars in the theme's colours instead of the thick grey OS bars (the matrix's sideways
        scroll, the page, dialogs, the sidebar). Still always visible, so it stays clear what scrolls. */
     * {
@@ -396,6 +414,21 @@
     .docs-prose ul {
         padding-left: 1.25rem;
     }
+    /* A getting started step (Rework/Tutorial/Recommended): the 14px body and plain 16px section headings of the
+       reworked pages, the step bar above already numbering the place in the tutorial. */
+    .docs-prose.docs-prose-step {
+        font-size: 14px;
+        line-height: 22px;
+    }
+    .docs-prose.docs-prose-step h2 {
+        margin-top: 1.5rem;
+        font-size: 16px;
+        line-height: 24px;
+        letter-spacing: 0;
+    }
+    .docs-prose.docs-prose-step h2::before {
+        content: none;
+    }
     /* A numbered list is a run of steps: each number sits in a small ring on a rail that joins them. */
     .docs-prose ol {
         counter-reset: docs-li;
@@ -509,6 +542,9 @@
         color: color-mix(in oklab, var(--callout) 75%, var(--foreground));
         font-size: 13px;
     }
+    .docs-prose blockquote.callout-short {
+        --callout: var(--foreground);
+    }
     .docs-prose blockquote.callout-why {
         --callout: var(--primary);
     }
@@ -517,6 +553,46 @@
     }
     .docs-prose blockquote.callout-warning {
         --callout: var(--warning);
+    }
+    /* A tutorial step reads as the story's step page: plain "1." numbers (letters under a numbered step) with no rings
+       or rail, and a quiet grey panel for "Good to know" and "Why". "Watch out" keeps its own colour. */
+    .docs-prose.docs-prose-step ol > li {
+        padding-left: 1.5rem;
+        min-height: 0;
+    }
+    .docs-prose.docs-prose-step ol > li::before {
+        content: counter(docs-li) '.';
+        display: block;
+        top: 0;
+        width: auto;
+        height: auto;
+        border: 0;
+        background: none;
+        color: var(--muted-foreground);
+        font-size: inherit;
+        font-weight: 400;
+    }
+    .docs-prose.docs-prose-step ol.docs-substeps > li::before {
+        content: counter(docs-li, upper-alpha) '.';
+    }
+    .docs-prose.docs-prose-step ol > li:not(:last-child)::after {
+        content: none;
+    }
+    .docs-prose.docs-prose-step ol > li + li {
+        margin-top: 0.375rem;
+    }
+    .docs-prose.docs-prose-step blockquote.callout:not(.callout-warning) {
+        display: block;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--muted);
+        padding: 0.75rem 1rem;
+        font-size: 13px;
+    }
+    .docs-prose.docs-prose-step blockquote.callout:not(.callout-warning) > p:first-child > strong:first-child {
+        display: inline;
+        margin: 0;
+        color: var(--foreground);
     }
     /* A search hit in the docs search's results. */
     .docs-hit {

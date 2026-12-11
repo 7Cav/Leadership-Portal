@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhCheck, PhCheckCircle, PhClock, PhFlagPennant } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhCheck, PhCheckCircle, PhClock } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import DocsLayout from '@/components/docs/DocsLayout.vue';
 import GuideFeedback from '@/components/docs/GuideFeedback.vue';
@@ -60,18 +60,29 @@ function advance() {
     <Head :title="`${guide.title} · Getting started · Docs · 7Cav Leadership Portal`" />
 
     <DocsLayout :contents="contents" :current="guide.url" :search="search" :tutorial="tutorial">
-        <article class="max-w-[680px]" data-testid="tutorial-step">
-            <nav aria-label="Breadcrumb" class="mb-3 text-[13px] text-muted-foreground">
-                <ol class="flex flex-wrap items-center gap-1">
+        <template #head>
+            <nav aria-label="Breadcrumb" class="mb-2 text-[12px] text-muted-foreground">
+                <ol class="flex flex-wrap items-center gap-1.5">
                     <li><Link href="/docs" class="hover:text-foreground hover:underline">Docs</Link></li>
                     <li aria-hidden="true">/</li>
-                    <li class="font-medium text-gold-ink">Getting started</li>
+                    <li>Getting started</li>
+                    <li aria-hidden="true">/</li>
+                    <li aria-current="page">{{ guide.title }}</li>
                 </ol>
             </nav>
-
+            <header class="flex flex-wrap items-start gap-x-4 gap-y-1">
+                <div class="min-w-0 flex-1">
+                    <h1 class="text-[24px] leading-8 font-semibold">{{ guide.title }}</h1>
+                    <p class="mt-1 text-muted-foreground">{{ guide.summary }}</p>
+                </div>
+                <span v-if="guide.minutes" class="inline-flex h-8 items-center gap-1.5 text-[13px] text-muted-foreground">
+                    <PhClock class="size-4" aria-hidden="true" />About {{ guide.minutes }} {{ guide.minutes === 1 ? 'minute' : 'minutes' }}
+                </span>
+            </header>
+        </template>
+        <article class="max-w-[680px]" data-testid="tutorial-step">
             <div class="mb-6">
-                <p class="mb-2 flex items-center gap-2 text-[13px] font-semibold" data-testid="tutorial-position">
-                    <PhFlagPennant weight="bold" class="text-[var(--nav-active-icon)]" aria-hidden="true" />
+                <p class="mb-2 flex items-center text-[13px] font-semibold" data-testid="tutorial-position">
                     Step {{ index + 1 }} of {{ steps.length }}
                     <span class="ml-auto font-normal text-muted-foreground tabular-nums">{{ progress.count.value }} done</span>
                 </p>
@@ -79,8 +90,8 @@ function advance() {
                     <li v-for="(s, i) in steps" :key="s.id" class="flex-1">
                         <Link
                             :href="s.url"
-                            class="block h-1.5 rounded-full transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                            :class="i === index ? 'bg-foreground' : progress.isDone(s.id) ? 'bg-primary' : 'bg-border hover:bg-input'"
+                            class="block h-1 rounded-full transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                            :class="i === index ? 'bg-primary' : progress.isDone(s.id) ? 'bg-foreground/70' : 'bg-border hover:bg-input'"
                             :aria-current="i === index ? 'step' : undefined"
                             :aria-label="`Step ${i + 1}: ${s.title}${progress.isDone(s.id) ? ', done' : ''}`"
                             :data-testid="`tutorial-bar-${s.id}`"
@@ -89,18 +100,12 @@ function advance() {
                 </ol>
             </div>
 
-            <h1 class="mb-2.5 text-[32px] leading-[1.15] font-semibold tracking-tight text-balance">{{ guide.title }}</h1>
-            <p class="mb-3 max-w-[60ch] text-[17px] leading-relaxed text-muted-foreground">{{ guide.summary }}</p>
-            <p v-if="guide.minutes" class="mb-6 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <PhClock aria-hidden="true" />About {{ guide.minutes }} {{ guide.minutes === 1 ? 'minute' : 'minutes' }}
-            </p>
-
             <!-- eslint-disable-next-line vue/no-v-html -- server-rendered markdown, raw HTML stripped (#408) -->
-            <div class="docs-prose" data-testid="guide-body" v-html="guide.html" />
+            <div class="docs-prose docs-prose-step" data-testid="guide-body" v-html="guide.html" />
 
-            <section v-if="tryIt" class="mt-8 flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center" aria-label="Try it">
-                <div class="min-w-0 flex-1">
-                    <p class="text-sm font-semibold">Try it</p>
+            <section v-if="tryIt" class="mt-8 flex flex-wrap items-center gap-3 rounded-md border border-border bg-card px-4 py-3" aria-label="Try it">
+                <div class="min-w-0 flex-1 basis-[16rem]">
+                    <p class="font-semibold">Try it</p>
                     <p class="text-[13px] text-muted-foreground">Open the page and look for what this step describes. Come back here with your browser's back button.</p>
                 </div>
                 <Button as-child variant="secondary">
@@ -108,7 +113,7 @@ function advance() {
                 </Button>
             </section>
 
-            <label for="tutorial-done" class="mt-6 flex w-fit items-center gap-2 text-sm" :class="portalDone ? '' : 'cursor-pointer'">
+            <label for="tutorial-done" class="mt-6 flex w-fit items-center gap-2" :class="portalDone ? '' : 'cursor-pointer'">
                 <Checkbox
                     id="tutorial-done"
                     :model-value="step ? progress.isDone(step.id) : false"
@@ -137,24 +142,24 @@ function advance() {
         </article>
 
         <template #rail>
-            <nav class="rounded-lg border border-border bg-card p-3.5 text-[13px]" aria-labelledby="tutorial-steps-title" data-testid="tutorial-steps">
-                <h2 id="tutorial-steps-title" class="mb-2 text-sm font-semibold tracking-tight">Getting started</h2>
+            <nav class="rounded-md border border-border bg-card p-3 text-[13px]" aria-labelledby="tutorial-steps-title" data-testid="tutorial-steps">
+                <h2 id="tutorial-steps-title" class="mb-1.5 px-1.5 font-semibold">Getting started</h2>
                 <ol>
                     <li v-for="(s, i) in steps" :key="s.id">
                         <Link
                             :href="s.url"
-                            class="flex items-center gap-2.5 rounded-md px-1.5 py-1.5 hover:bg-accent"
-                            :class="i === index ? 'bg-primary/15 font-semibold' : 'text-muted-foreground'"
+                            class="relative flex h-8 items-center gap-2.5 rounded-md px-1.5 hover:bg-muted"
+                            :class="i === index ? 'bg-muted font-semibold' : progress.isDone(s.id) ? 'text-muted-foreground' : ''"
                             :aria-current="i === index ? 'step' : undefined"
                         >
-                            <PhCheckCircle v-if="progress.isDone(s.id)" weight="fill" class="size-[18px] flex-none text-success" aria-label="Done" />
+                            <PhCheckCircle v-if="progress.isDone(s.id)" weight="fill" class="size-4 shrink-0 text-success" aria-label="Done" />
                             <span
                                 v-else
-                                class="grid size-[18px] flex-none place-items-center rounded-full border border-current text-[10px] font-semibold tabular-nums"
+                                class="grid size-4 shrink-0 place-items-center rounded-full border border-current text-[10px] font-semibold tabular-nums"
                                 aria-hidden="true"
                                 >{{ i + 1 }}</span
                             >
-                            <span class="min-w-0">{{ s.title }}</span>
+                            <span class="min-w-0 truncate">{{ s.title }}</span>
                         </Link>
                     </li>
                 </ol>

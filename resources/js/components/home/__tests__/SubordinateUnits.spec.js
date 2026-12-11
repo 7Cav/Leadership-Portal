@@ -30,7 +30,7 @@ describe('SubordinateUnits', () => {
 
         expect(row.text()).toContain('1/A/1-7 name');
         // A rate with nothing eligible says so, never 0%.
-        expect(row.get('[data-testid="unit-kpis-1"]').text()).toBe('24 troopers · RC 92% · no SP yet · 2 at risk · 1 on LOA');
+        expect(row.get('[data-testid="unit-kpis-1"]').text()).toBe('24 in sections · RC 92% · no SP yet · 2 at risk · 1 on LOA');
         expect(row.find('a').attributes('href')).toBe('/reports/1/2026-10-03');
         expect(wrapper.find('[aria-label="Open the 1/A/1-7 report"]').attributes('href')).toBe('/reports/1/2026-10-03');
         // Nothing else on the row, as the story draws it: no strength-trends link, no sent count.
@@ -41,7 +41,7 @@ describe('SubordinateUnits', () => {
         const guidon = { format: 'diagonal', primary: '#f47a20', secondary: '#ffffff', topLeft: 'ACD', bottomRight: 'B', topAlign: 'left', bottomAlign: 'left', large: '7' };
         const wrapper = mountTable([unit(1, 'P1', { guidon }), unit(2, 'P2')]);
 
-        expect(wrapper.get('[data-testid="unit-kpis-1"]').text()).toBe('10 troopers · RC 90% · SP 80% · 0 at risk');
+        expect(wrapper.get('[data-testid="unit-kpis-1"]').text()).toBe('10 in sections · RC 90% · SP 80% · 0 at risk');
         expect(wrapper.find('[data-unit="1"] [data-testid="guidon"]').exists()).toBe(true);
         expect(wrapper.find('[data-unit="2"] [data-testid="guidon"]').exists()).toBe(false);
     });

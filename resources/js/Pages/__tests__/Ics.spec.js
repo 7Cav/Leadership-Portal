@@ -145,7 +145,7 @@ describe("Ics page", () => {
                     '[data-testid="ics-message-ics_reenlistment"] [data-testid="ics-message-from"]',
                 )
                 .text(),
-        ).toBe("Regiment default, the regiment default, version 1");
+        ).toBe("Regiment default, version 1");
         expect(
             wrapper.get('[data-testid="ics-message-ics_transfer"]').text(),
         ).toContain("0 troopers");
@@ -169,18 +169,29 @@ describe("Ics page", () => {
                 `[data-testid="ics-row-${id}"] [data-testid="ics-joined"]`,
             );
 
-        expect(line(1).text()).toMatch(
-            /^Joined 01DEC26 · new in the last 30 days · New trooper message$/,
-        );
-        expect(line(2).text()).toContain("Joined before the portal");
-        expect(line(3).text()).toMatch(
-            /^Re-enlisted 03DEC26 · new in the last 30 days · Re-enlistment message$/,
-        );
+        const more = (id) => wrapper.get(`[data-testid="ics-row-${id}"] [data-testid="ics-joined-more"]`).text();
+
+        // How they arrived sits in brackets behind the name; the rest on the line under it.
+        expect(wrapper.get('[data-testid="ics-row-1"]').text()).toMatch(/\(Joined 01DEC26\)/);
+        expect(line(1).text()).toBe("(Joined 01DEC26)");
+        expect(more(1)).toBe("New in the last 30 days · New trooper message");
+        expect(line(2).text()).toBe("(Joined before the portal)");
+        expect(line(3).text()).toBe("(Re-enlisted 03DEC26)");
+        expect(more(3)).toBe("New in the last 30 days · Re-enlistment message");
         expect(line(3).attributes("title")).toContain("come back to the Cav");
-        expect(line(4).text()).toMatch(
-            /^Transferred in 02DEC26 from 2\/2\/B\/1-7 · new in the last 30 days · Incoming transfer message$/,
-        );
+        expect(line(4).text()).toBe("(Transferred in 02DEC26 from 2/2/B/1-7)");
+        expect(more(4)).toBe("New in the last 30 days · Incoming transfer message");
         expect(line(4).attributes("title")).toContain("another unit");
+    });
+
+    it("keeps each message row to one line, its text under a Preview toggle", async () => {
+        const wrapper = factory();
+        const body = wrapper.get('[data-testid="ics-message-body-ics_new_trooper"]');
+        expect(body.element.style.display).toBe("none");
+
+        await wrapper.get('[data-testid="ics-preview-ics_new_trooper"]').trigger("click");
+        expect(body.element.style.display).toBe("");
+        expect(wrapper.get('[data-testid="ics-edit-ics_transfer"]').text()).toBe("Edit");
     });
 
     it("picks another template of a kind for the section, or goes back to the company's", async () => {
@@ -391,17 +402,30 @@ describe("Ics page", () => {
             "SGT Vasquez.R already marked",
         );
     });
-    it("shows Send via IMO.Bot greyed out, as it is not built yet, and only to a leader who may mark", () => {
+    it("groups the section picker by company", () => {
+        const wrapper = factory({
+            sections: [
+                { ...SECTION, company: "Bravo Company B/2-7" },
+                { id: 48, designation: "2/1/B/2-7", name: "", company: "Bravo Company B/2-7" },
+                { id: 49, designation: "1/1/A/2-7", name: "", company: "Alpha Company A/2-7" },
+            ],
+        });
+        const groups = wrapper.findAll('[data-testid="ics-section"] optgroup');
+
+        expect(groups.map((group) => group.attributes("label"))).toEqual(["Bravo Company B/2-7", "Alpha Company A/2-7"]);
+        expect(groups[0].findAll("option")).toHaveLength(2);
+    });
+
+    it("shows Send via IMO.Bot greyed out once above the list, as it is not built yet, and only to a leader who may mark", () => {
         const wrapper = factory();
-        const bot = wrapper.get(
-            '[data-testid="ics-row-1"] [data-testid="ics-bot"]',
-        );
+        const bot = wrapper.get('[data-testid="ics-bot"]');
 
         expect(bot.get("button").attributes("disabled")).toBeDefined();
         expect(bot.attributes("title")).toContain("Coming later");
+        expect(wrapper.findAll('[data-testid="ics-bot"]')).toHaveLength(1);
         expect(
             wrapper
-                .find('[data-testid="ics-row-2"] [data-testid="ics-bot"]')
+                .find('[data-testid="ics-row-1"] [data-testid="ics-bot"]')
                 .exists(),
         ).toBe(false);
         expect(
@@ -427,7 +451,7 @@ describe("Ics page", () => {
 
         expect(kind(1).element.value).toBe("");
         expect(kind(1).find("option").text()).toContain(
-            "New trooper (as the portal read it)",
+            "New trooper (from the roster)",
         );
         expect(wrapper.find('[data-testid="ics-from-1"]').exists()).toBe(false);
 

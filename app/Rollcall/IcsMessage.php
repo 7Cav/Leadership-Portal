@@ -8,7 +8,7 @@ use App\Models\Unit;
 
 /**
  * The ICS message (B/2-7 feedback, 29OCT26): the text a section sends a trooper who has just joined it. It is a template
- * like the roll call's (Settings > Templates > ICS, 06DEC26), in three kinds: for a new trooper, a re-enlistment and an
+ * like the roll call's (Administration > Templates > ICS, 06DEC26), in three kinds: for a new trooper, a re-enlistment and an
  * incoming transfer ({@see ArtifactType::ics()}). Leaders write it once with codes such as `{{display_name}}`, and the ICS
  * page fills them in for each trooper. The portal never sends it: the leader copies it into a forum conversation and
  * marks the trooper sent.
@@ -31,7 +31,19 @@ final class IcsMessage
         'nickname' => "The section's nickname, its own or its platoon's, such as Jaegers. Empty when neither has one",
         'sender' => 'You, the leader sending it, such as SGT Vasquez.R',
         'from_unit' => 'Where a trooper who transferred in came from, such as 1/1/A/1-7. Empty for anyone else',
+        'sptime' => "The section's weekly practice slot, such as Thursdays 0200Z. Empty when none is set",
+        'coc' => "The section's chain of command up to its battalion, one line per billet, each holder linked to their milpac",
+        'patch' => "The section's unit patch as an image, its own or the nearest unit above it that has one. Nothing when none has one",
     ];
+
+    /**
+     * The codes whose value is already BBCode the portal built ({@see sectionValues()}): printed as they are, not made
+     * inert, since the names and words inside them were made inert when they were built.
+     */
+    private const BUILT = ['coc', 'patch'];
+
+    /** The weekday names `{{sptime}}` prints, 0 Sunday to 6 Saturday, as `SectionPracticeSlot::weekday`. */
+    private const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
     /** The text a section starts from for a new trooper while nobody has written their own. */
     public const STARTER = "Hello {{display_name}},\n\nWelcome to {{unit_name}} ({{unit}})! This is your ICS from your section staff.\n\n"
@@ -90,8 +102,10 @@ final class IcsMessage
      *
      * @param  ?Unit  $platoon  the section's parent, for the nickname when the section has none of its own.
      * @param  ?string  $fromUnit  where a trooper who transferred in came from, for `{{from_unit}}`.
+     * @param  array{sptime?: string, coc?: string, patch?: string}  $sectionValues  the section's own codes, the same for
+     *                                                                               every trooper: {@see sectionValues()}.
      */
-    public static function render(string $body, Trooper $trooper, Unit $section, ?Unit $platoon, string $sender, ?string $fromUnit = null): string
+    public static function render(string $body, Trooper $trooper, Unit $section, ?Unit $platoon, string $sender, ?string $fromUnit = null, array $sectionValues = []): string
     {
         $values = [
             'display_name' => $trooper->display_name,
@@ -103,10 +117,73 @@ final class IcsMessage
             'nickname' => (string) ($section->label ?? $platoon?->label ?? ''),
             'sender' => $sender,
             'from_unit' => (string) $fromUnit,
+            'sptime' => '',
+            'coc' => '',
+            'patch' => '',
+            ...array_intersect_key($sectionValues, array_flip(['sptime', 'coc', 'patch'])),
         ];
 
-        return preg_replace_callback(self::CODE, fn (array $match) => array_key_exists($match[1], $values) ? self::inert($values[$match[1]]) : $match[0], $body);
+        return preg_replace_callback(self::CODE, function (array $match) use ($values) {
+            if (! array_key_exists($match[1], $values)) {
+                return $match[0];
+            }
+
+            return in_array($match[1], self::BUILT, true) ? $values[$match[1]] : self::inert($values[$match[1]]);
+        }, $body);
     }
+
+    /**
+     * The codes that depend on the section only, built once for the ICS page: the practice slot, the chain of command
+     * as {@see ChainOfCommand::lines()} gives it, and the patch address as {@see SectionPatch::url()} gives it.
+     *
+     * @param  ?array{0: int, 1: int}  $slot  the slot as `[weekday, startMinute]`, or null when none is set.
+     * @param  list<array{role: string, holders: list<array{rank: string, name: string, url: string}>, acting: bool}>  $chain
+     * @return array{sptime: string, coc: string, patch: string}
+     */
+    public static function sectionValues(?array $slot, array $chain, ?string $patchUrl): array
+    {
+        return [
+            'sptime' => self::practiceTime($slot),
+            'coc' => self::chainText($chain),
+            'patch' => $patchUrl !== null && preg_match(self::OWN_IMAGE, $patchUrl) === 1 ? "[img]{$patchUrl}[/img]" : '',
+        ];
+    }
+
+    /** `{{sptime}}`: "Thursdays 0200Z", or empty when the section has no slot. */
+    public static function practiceTime(?array $slot): string
+    {
+        if ($slot === null || ! isset(self::WEEKDAYS[$slot[0]])) {
+            return '';
+        }
+
+        return self::WEEKDAYS[$slot[0]].' '.sprintf('%02d%02dZ', intdiv($slot[1], 60) % 24, $slot[1] % 60);
+    }
+
+    /**
+     * `{{coc}}` as the roll call prints it (`bbcode.js` `chainText()`): one line per billet, `Role: [url=milpac]Rank
+     * Name[/url]`, `Role: Vacant` when nobody holds it, an acting lead followed by "(acting)".
+     *
+     * @param  list<array{role: string, holders: list<array{rank: string, name: string, url: string}>, acting: bool}>  $chain
+     */
+    public static function chainText(array $chain): string
+    {
+        return implode("\n", array_map(function (array $line) {
+            $names = array_map(function (array $holder) {
+                $who = self::inert(trim(($holder['rank'] ?? '').' '.($holder['name'] ?? '')));
+
+                return preg_match(self::LINK, (string) ($holder['url'] ?? '')) === 1 ? "[url={$holder['url']}]{$who}[/url]" : $who;
+            }, $line['holders'] ?? []);
+
+            return self::inert($line['role']).': '.($names === [] ? 'Vacant' : implode(', ', $names))
+                .(($line['acting'] ?? false) && $names !== [] ? ' (acting)' : '');
+        }, $chain));
+    }
+
+    /** A milpac link the message may carry, as `bbcode.js` `LINK`. */
+    private const LINK = '/^https:\/\/[^\s\[\]"]+$/';
+
+    /** The patch address, the portal's own route, as `bbcode.js` `OWN_IMAGE`. */
+    private const OWN_IMAGE = '/^https?:\/\/[^\s\[\]"]+$/';
 
     /** The forum conversation's title: "ICS: 2/1/A/1-7". */
     public static function title(Unit $section): string

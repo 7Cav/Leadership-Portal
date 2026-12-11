@@ -195,11 +195,12 @@ describe('a senior in a command team', function () {
         $this->actingAs($this->sl1)->get('/home')->assertInertia(fn (Assert $page) => $page->where('auth.user.id', $this->sl1->id)->where('actingAs', null));
     });
 
-    it('does not chain: the RCO acting as the RXO must stop before acting as the RCSM', function () {
+    it('switches from the RCO\'s own place: the RCO acting as the RXO goes straight to the RCSM, the RXO ended first', function () {
         ctStarts($this, $this->rco, $this->rxo);
 
-        $this->actingAs($this->rco)->post('/act-as', ['kind' => 'user', 'id' => $this->rcsm->id])->assertSessionHasErrors('act_as');
-        $this->actingAs($this->rco)->get('/home')->assertInertia(fn (Assert $page) => $page->where('auth.user.id', $this->rxo->id));
+        $this->actingAs($this->rco)->post('/act-as', ['kind' => 'user', 'id' => $this->rcsm->id])->assertSessionHasNoErrors();
+        $this->actingAs($this->rco)->get('/home')->assertInertia(fn (Assert $page) => $page->where('auth.user.id', $this->rcsm->id));
+        expect(AuditLogEntry::orderBy('id')->pluck('action')->all())->toBe(['act_as.started', 'act_as.stopped', 'act_as.started']);
     });
 });
 

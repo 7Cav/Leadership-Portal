@@ -172,7 +172,16 @@ const totalEntries = computed(() => props.days.reduce((total, day) => total + da
 const entriesLabel = (count) => (count === 1 ? '1 entry' : `${count} entries`);
 const deleteAllOpen = ref(false);
 const deletingAll = ref(false);
+// The confirm asks for the word "delete" typed out, so the whole changelog is never wiped by a stray click.
+const DELETE_WORD = 'delete';
+const deleteAllTyped = ref('');
+const deleteAllReady = computed(() => deleteAllTyped.value.trim().toLowerCase() === DELETE_WORD);
+function openDeleteAll() {
+    deleteAllTyped.value = '';
+    deleteAllOpen.value = true;
+}
 function deleteAll() {
+    if (!deleteAllReady.value) return;
     router.post(
         '/changelog/delete-all',
         {},
@@ -511,18 +520,16 @@ function runImport() {
                 <Button v-if="totalEntries > 0" as-child size="sm" variant="secondary">
                     <a href="/changelog/export" download data-testid="changelog-export"><PhDownloadSimple aria-hidden="true" />Export</a>
                 </Button>
-                <Button v-if="totalEntries > 0" size="sm" variant="danger" data-testid="changelog-delete-all" @click="deleteAllOpen = true">
-                    <PhTrash aria-hidden="true" />Delete all
-                </Button>
             </template>
-            <Popover v-if="technicalSetting">
+            <!-- Delete all lives in this menu, not beside Export: a slip on the header must not start it. -->
+            <Popover v-if="technicalSetting || (isEditor && totalEntries > 0)">
                 <PopoverTrigger as-child>
                     <Button size="icon-sm" variant="secondary" aria-label="Changelog settings" title="Changelog settings" data-testid="changelog-settings">
                         <PhGear aria-hidden="true" />
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent align="end" class="w-72 space-y-1 p-3" data-testid="changelog-technical-setting">
-                    <label class="flex items-center gap-2 text-[13px] font-medium">
+                    <label v-if="technicalSetting" class="flex items-center gap-2 text-[13px] font-medium">
                         <Checkbox
                             :model-value="technicalSetting.enabled"
                             :disabled="settingSaving"
@@ -531,10 +538,15 @@ function runImport() {
                         />
                         Make technical and security items available to everyone
                     </label>
-                    <p class="pl-6 text-xs text-muted-foreground">When off, only the changelog editors see them.</p>
-                    <p v-if="technicalSetting.deployedAt" class="mt-2 border-t border-border pt-2 text-xs text-muted-foreground tabular-nums" data-testid="changelog-last-deployed">
+                    <p v-if="technicalSetting" class="pl-6 text-xs text-muted-foreground">When off, only the changelog editors see them.</p>
+                    <p v-if="technicalSetting?.deployedAt" class="mt-2 border-t border-border pt-2 text-xs text-muted-foreground tabular-nums" data-testid="changelog-last-deployed">
                         Last deployed {{ zulu(technicalSetting.deployedAt) }}
                     </p>
+                    <div v-if="isEditor && totalEntries > 0" :class="technicalSetting ? 'mt-2 border-t border-border pt-2' : ''">
+                        <button type="button" class="flex items-center gap-1.5 text-[13px] text-destructive hover:underline" data-testid="changelog-delete-all" @click="openDeleteAll">
+                            <PhTrash class="size-3.5" aria-hidden="true" />Delete all entries
+                        </button>
+                    </div>
                 </PopoverContent>
             </Popover>
             <Button v-if="isEditor" variant="primary" size="sm" data-testid="changelog-add" @click="openAdd"><PhPlus aria-hidden="true" />Add</Button>
@@ -926,11 +938,13 @@ function runImport() {
             <DialogContent class="sm:max-w-md" data-testid="changelog-delete-all-dialog">
                 <DialogHeader>
                     <DialogTitle>Delete all {{ entriesLabel(totalEntries) }}?</DialogTitle>
-                    <DialogDescription>You can restore them for 72 hours.</DialogDescription>
+                    <DialogDescription>You can restore them for 72 hours. Type "delete" to confirm.</DialogDescription>
                 </DialogHeader>
+                <Label for="changelog-delete-all-word" class="sr-only">Type delete to confirm</Label>
+                <Input id="changelog-delete-all-word" v-model="deleteAllTyped" autocomplete="off" placeholder="delete" data-testid="changelog-delete-all-word" @keydown.enter.prevent="deleteAll" />
                 <DialogFooter>
                     <Button type="button" variant="ghost" size="sm" :disabled="deletingAll" @click="deleteAllOpen = false">Cancel</Button>
-                    <Button type="button" variant="danger" size="sm" :disabled="deletingAll" data-testid="changelog-delete-all-confirm" @click="deleteAll">
+                    <Button type="button" variant="danger" size="sm" :disabled="deletingAll || !deleteAllReady" data-testid="changelog-delete-all-confirm" @click="deleteAll">
                         Delete all
                     </Button>
                 </DialogFooter>

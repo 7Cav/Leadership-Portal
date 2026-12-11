@@ -15,6 +15,7 @@ import { isSearchChord } from '@/lib/shortcuts';
 import { useTheme } from '@/composables/useTheme';
 import { useTrooperSearch } from '@/composables/useTrooperSearch';
 import { useViewAs } from '@/composables/useViewAs';
+import { setTutorialIcons } from '@/lib/favicon';
 import { zuluTime } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
 import { postJson } from '@/lib/postJson';
@@ -45,6 +46,7 @@ const { openSearch } = useTrooperSearch();
 const actingAs = computed(() => page.props.actingAs != null);
 // The hands-on tutorial (App\Tutorial): a blue frame round the whole portal, its notice and the coach card.
 const inTutorial = computed(() => page.props.tutorialMode != null);
+watch(inTutorial, (on) => setTutorialIcons(on), { immediate: true });
 
 // The page's place (Story 10.5 moved it from the header into the page body): the nav item, linked while it is not the
 // last step, and whatever the page adds after it, as the Epic 1 shell draws it ("Roster › Alpha Company › 1st Platoon").
@@ -57,7 +59,8 @@ const trail = computed(() => {
 
     const steps = [];
     if (found.group.crumb) steps.push({ label: found.group.crumb, href: null });
-    steps.push({ label: found.item.label, href: found.item.href });
+    // An item with a short sidebar label can name itself in full on the trail (`title`: ICS, Initial Counseling Statement).
+    steps.push({ label: found.item.title ?? found.item.label, href: found.item.href });
 
     // A page that adds its own steps (the roster's unit trail, a trooper's section) puts them after its nav item (Story 10.7).
     steps.push(...pageTrail.value);
@@ -173,9 +176,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
          that shows. The sidebar starts under it, and a page's own sticky parts offset from it so they stop below it. -->
     <SidebarProvider
         class="flex-col"
-        :style="{ '--sidebar-width': '15rem', '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0)}rem` }"
+        :style="{ '--sidebar-width': '15rem', '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0) + (inTutorial ? 2.25 : 0)}rem` }"
     >
         <div class="sticky top-0 z-30 w-full">
+            <TutorialBanner v-if="inTutorial" />
             <ActingAsBanner />
             <ViewAsBanner />
             <header class="flex h-12 items-center gap-3 border-b border-border bg-card px-3 sm:gap-4 sm:px-4" data-testid="global-header">
@@ -242,10 +246,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                         <BookmarkToggle quiet />
                     </div>
 
-                    <!-- The shell's messages go through the page's one notice (Story 10.3): the tutorial, the reports due
+                    <!-- The shell's messages go through the page's one notice (Story 10.3): the reports due
                          today and an outdated changelog, the most urgent first. -->
                     <NoticeStack class="mt-3 empty:hidden">
-                        <TutorialBanner v-if="inTutorial" data-pinned />
                         <Notice v-if="reportsDue" tone="warning" data-testid="report-due-banner">
                             <ul class="space-y-0.5">
                                 <li v-for="report in reportsDue.reports" :key="report.href" data-testid="report-due-item">

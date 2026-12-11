@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { computed, nextTick, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { PhCaretDown, PhCaretRight, PhChecks, PhTreeStructure } from '@phosphor-icons/vue';
@@ -25,6 +26,7 @@ import {
 import RollupReport from './RollupReport.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
+import DemoHistoryNotice from '@/components/DemoHistoryNotice.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 
 // The command roll-up (Story 5.8; the picked Epic 5 briefing outline since Story 10.16): the chain of the viewer's scope
@@ -35,6 +37,8 @@ import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 const props = defineProps({
     // `{ start, reportDue, isCurrent, options: ['YYYY-MM-DD', ...] }`, newest first.
     week: { type: Object, required: true },
+    // Demo history is held in the portal (#115): a notice says the figures include it (11DEC26).
+    demoHistory: { type: Boolean, default: false },
     // The unit in the URL (`/reports/{unit}`), or null for the viewer's whole scope.
     scopeUnitId: { type: Number, default: null },
     // The guidon of the one unit the chain starts from (or the nearest one above it) and its designation; null for none.
@@ -209,6 +213,7 @@ function rowClass(row, next) {
                 <!-- The briefing draws no summary bar: the outline is the state. Screen readers still get it in one line. -->
                 <span id="progress-label" class="sr-only" data-testid="progress-label">{{ progress.label }}</span>
             </template>
+            <template v-if="demoHistory" #notice><DemoHistoryNotice /></template>
         </PageHeader>
 
         <div class="max-w-[880px]">
@@ -257,7 +262,7 @@ function rowClass(row, next) {
                                 </button>
                                 <span class="min-w-0 flex-1">
                                     <span :class="row.level === 1 ? 'text-[16px] font-semibold' : row.hasChildren ? 'font-semibold' : 'font-medium group-hover:underline'">{{ row.node.name }}</span>
-                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="outline-callsign">{{ row.node.callsign }}</span>
+                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="outline-callsign">{{ shownCallsign(row.node.callsign) }}</span>
                                     <!-- A sent snapshot this row depends on cannot be read: no numbers, never a plausible zero. -->
                                     <span v-if="!row.node.kpis && !row.node.coverage?.missing?.length" class="block text-[12px] text-warning" data-testid="kpis-unavailable">
                                         Figures unavailable: a sent report below cannot be read

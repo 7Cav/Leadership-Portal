@@ -118,7 +118,6 @@ export const attention = [
     { kind: 'loa', label: 'CPL F. Rossi returns Thu 10 Dec', detail: 'LOA ends this week', unit: '3/1/A/1-7', action: 'Open trooper' },
     { kind: 'loa', label: 'PFC M. Petrov returns Sun 20 Dec', detail: 'LOA ends next week', unit: '2/1/A/1-7', action: 'Open trooper' },
 ];
-export const ATTENTION = { report: 'Reports holding the chain', risk: 'At risk', loa: 'LOAs ending soon' };
 
 // Who can see what: the dashboard is CPT R. Hale's, scope Alpha Company.
 export const scope = { label: 'Alpha Company', units: 2 };

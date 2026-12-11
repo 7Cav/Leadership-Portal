@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { slotLabel } from '@/lib/practiceSlot';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
@@ -543,7 +544,7 @@ function clearAll() {
                                             <span class="flex items-center gap-1.5">
                                                 <component :is="row.open ? PhCaretDown : PhCaretRight" class="size-3.5 text-muted-foreground" aria-hidden="true" />
                                                 <span class="font-medium">{{ row.unit.name }}</span>
-                                                <span v-if="row.unit.callsign" class="font-mono text-xs text-muted-foreground">{{ row.unit.callsign }}</span>
+                                                <span v-if="row.unit.callsign" class="font-mono text-xs text-muted-foreground">{{ shownCallsign(row.unit.callsign) }}</span>
                                                 <span v-if="!grouped && showNicknames && row.unit.label" class="truncate text-xs text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                                 <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" />
                                             </span>

@@ -48,7 +48,7 @@ describe('tutorial shell', () => {
         setTutorial({ steps: STEPS });
         const bar = mount(TutorialBanner);
 
-        expect(bar.text()).toContain('Works like the portal, with practice data. Nothing you do here counts.');
+        expect(bar.text()).toContain('on practice data. Nothing you do here counts.');
         expect(bar.get('[data-testid="tutorial-step-label"]').text()).toBe('Step 2 of 2: Read the roster');
         expect(bar.findAll('[data-testid="tutorial-dots"] i').map((dot) => dot.attributes('data-state'))).toEqual(['done', 'now']);
 

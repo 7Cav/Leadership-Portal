@@ -75,6 +75,11 @@ describe('Docs home', () => {
         expect(home.get('[data-testid="docs-group-weekly"]').text()).toContain('Run this week\'s rollcall summary');
     });
 
+    it('shows one search box on docs home, not a second one above the contents', () => {
+        const home = mount(Index, { props: { audience: 'leader', contents: CONTENTS, search: [] } });
+        expect(home.findAll('[data-testid="docs-search-trigger"]')).toHaveLength(1);
+    });
+
     it('points to S6 for help and shows no Start here list beside the tutorial', () => {
         const home = mount(Index, { props: { audience: 'leader', contents: CONTENTS, search: [] } });
 

@@ -1,34 +1,44 @@
 <script setup>
 import { PhGraduationCap } from '@phosphor-icons/vue';
-import Notice from '@/components/Notice.vue';
-import { Button } from '@/components/ui/button';
 import { dotState, stepLabel } from '@/lib/tutorial';
 import { useTutorial } from '@/composables/useTutorial';
 
-// The tutorial notice: on every page while the request runs on the person's practice copy. Since Story 10.5 it is the
-// page's one notice (10.3) rather than a bar of its own; the blue frame round the portal and the coach card still mark
-// the tutorial. The step dots and label follow the coach card.
+// The tutorial bar (Rework/Tutorial/Recommended): on every page while the request runs on the person's practice copy,
+// in the tutorial blue, in the sticky top above the header with the view-as and act-as bars, so Start over and Exit
+// tutorial never scroll away. The dots and the step label follow the coach card.
 const { active, title, steps, index, restart, exit } = useTutorial();
 </script>
 
 <template>
-    <Notice v-if="active" tone="info" :icon="PhGraduationCap" :title="title" live="status" data-testid="tutorial-banner">
-        <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>Works like the portal, with practice data. Nothing you do here counts.</span>
-            <span class="flex items-center gap-1" :aria-label="stepLabel(steps, index)" data-testid="tutorial-dots">
-                <i
-                    v-for="(step, i) in steps"
-                    :key="step.id"
-                    :data-state="dotState(step, i, index)"
-                    class="block size-2 rounded-full border border-info"
-                    :class="{ 'bg-info': dotState(step, i, index) === 'done', 'w-4 bg-info/60': dotState(step, i, index) === 'now' }"
-                />
-            </span>
-            <span class="text-muted-foreground" data-testid="tutorial-step-label">{{ stepLabel(steps, index) }}</span>
+    <div
+        v-if="active"
+        role="status"
+        class="flex h-9 items-center gap-3 bg-changelog px-4 text-[13px] text-white"
+        data-slot="shell-bar"
+        data-tone="tutorial"
+        data-testid="tutorial-banner"
+    >
+        <PhGraduationCap class="size-4 shrink-0" weight="bold" aria-hidden="true" />
+        <p class="min-w-0 truncate">
+            <strong class="font-semibold">{{ title }}</strong>
+            <span class="hidden md:inline"> on practice data. Nothing you do here counts.</span>
+        </p>
+        <span class="ml-auto hidden items-center gap-1 sm:flex" :aria-label="stepLabel(steps, index)" data-testid="tutorial-dots">
+            <i
+                v-for="(step, i) in steps"
+                :key="step.id"
+                :data-state="dotState(step, i, index)"
+                class="block h-1.5 rounded-full"
+                :class="dotState(step, i, index) === 'now' ? 'w-4 bg-white' : dotState(step, i, index) === 'done' ? 'w-1.5 bg-white/80' : 'w-1.5 bg-white/30'"
+                aria-hidden="true"
+            />
         </span>
-        <template #action>
-            <Button variant="ghost" size="sm" data-testid="tutorial-restart" @click="restart">Start over</Button>
-            <Button variant="secondary" size="sm" data-testid="tutorial-exit" @click="exit">Exit tutorial</Button>
-        </template>
-    </Notice>
+        <span class="hidden shrink-0 tabular-nums lg:inline" data-testid="tutorial-step-label">{{ stepLabel(steps, index) }}</span>
+        <div
+            class="ml-auto flex shrink-0 items-center gap-2 sm:ml-2 [&_button]:h-6 [&_button]:rounded [&_button]:border [&_button]:border-white/40 [&_button]:px-2 [&_button]:font-semibold [&_button]:whitespace-nowrap [&_button]:hover:bg-white/10"
+        >
+            <button type="button" data-testid="tutorial-restart" @click="restart">Start over</button>
+            <button type="button" data-testid="tutorial-exit" @click="exit">Exit tutorial</button>
+        </div>
+    </div>
 </template>

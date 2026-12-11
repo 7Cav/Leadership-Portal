@@ -22,7 +22,7 @@ enum TutorialTrack: string
     public function title(): string
     {
         return match ($this) {
-            self::Basics => 'Tutorial',
+            self::Basics => 'Getting started tutorial',
             self::FixProblems => 'Fixing problems tutorial',
         };
     }

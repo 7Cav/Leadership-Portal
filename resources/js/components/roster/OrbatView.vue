@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import {
@@ -6,6 +7,7 @@ import {
     PhArrowUp,
     PhCaretRight,
     PhCaretUpDown,
+    PhLinkBreak,
     PhLockSimple,
     PhMagnifyingGlass,
     PhUserPlus,
@@ -25,6 +27,7 @@ import PracticeSlotMissingIcon from '@/components/PracticeSlotMissingIcon.vue';
 import { useSlashClaim } from '@/composables/useSlashShortcut';
 import {
     aggregateWeek,
+    billetLabel,
     compareOrbat,
     displayName,
     highlightParts,
@@ -52,6 +55,7 @@ import CellLegend from '@/components/patterns/CellLegend.vue';
 import GridToolbar from '@/components/patterns/GridToolbar.vue';
 import RowMenu from '@/components/patterns/RowMenu.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import RankInsignia from '@/components/RankInsignia.vue';
 import WeekCell from '@/components/patterns/WeekCell.vue';
 import FloatingTip from './FloatingTip.vue';
 
@@ -153,12 +157,14 @@ const STATUS = {
     risk: { label: 'At risk', test: (t) => !!t.kpis?.atRisk },
     fresh: { label: 'Joined recently', test: (t) => !t.departed && isNewRecruit(t, props.currentWeek) },
 };
-// A section by name, and where two share one ("1st Section" in each platoon of a company) with its parent's name.
+// A section by name. Where two share one ("1st Section" in each platoon of a company), every section below the page's
+// unit carries its parent's name, so the list reads one way ("2nd Section, 2nd Platoon", never a bare "2nd Section").
 function sectionLabel(unit, all) {
-    const twin = all.some((other) => other.id !== unit.id && other.name === unit.name);
+    const twins = all.some((one) => all.some((other) => other.id !== one.id && other.name === one.name));
     const parent = unitById.value.get(unit.parentId);
+    const name = unit.name ?? unitName(unit);
 
-    return twin && parent ? `${unit.name}, ${parent.name ?? unitName(parent)}` : (unit.name ?? unitName(unit));
+    return twins && unit.type === 'section' && parent && parent.id !== root.value.id ? `${name}, ${parent.name ?? unitName(parent)}` : name;
 }
 const filters = computed(() => {
     const placedIn = new Set(props.troopers.map((t) => t.sectionId));
@@ -256,8 +262,29 @@ function counts(list) {
         risk: list.filter((t) => t.kpis?.atRisk).length,
         loa: list.filter((t) => t.kpis?.onLoa).length,
         fresh: list.filter((t) => !t.departed && isNewRecruit(t, props.currentWeek)).length,
+        // Troopers with no identity for their unit's game: a count on the header, not a warning on every row.
+        noId: list.filter((t) => !t.departed && t.missingGame).length,
+        noIdGames: [...new Set(list.filter((t) => !t.departed && t.missingGame).map((t) => t.missingGame))],
+        noIdAutomatic: list.some((t) => !t.departed && t.missingGame && t.missingGameAutomatic !== false),
+        // Whether any roll call was posted for these troopers in the history weeks: a 0% where none was is a unit not
+        // using portal roll calls yet, not one whose troopers are failing to sign.
+        posted: list.some((t) => (t.weeks ?? []).some((week) => week && week.rollcall)),
     };
 }
+
+// A unit's RC or SP figure tone: red or amber only when roll calls were posted, so the figure measures something.
+function unitTone(ratio, rowCounts) {
+    const tone = percentTone(ratio);
+
+    return rowCounts && !rowCounts.posted && (tone === 'bad' || tone === 'warn') ? 'muted' : tone;
+}
+const quietTitle = (rowCounts) => (rowCounts && !rowCounts.posted ? 'No roll call posted for this unit in these weeks' : undefined);
+const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
+const noIdLabel = (rowCounts) => {
+    const game = rowCounts.noIdGames.length === 1 ? rowCounts.noIdGames[0] : 'game';
+
+    return `${rowCounts.noId} without ${article(game)} ${game} ID`;
+};
 
 // The table as a flat row list: group headers (company, platoon), section headers, and trooper rows.
 const rows = computed(() => {
@@ -430,6 +457,20 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
 
         <div ref="table" v-sticky-head class="overflow-x-auto">
             <table class="orbat w-full border-separate border-spacing-0 text-[14px]" :class="span > 6 && 'min-w-[1000px]'" aria-describedby="orbat-showing" :aria-busy="loading || undefined">
+                <!-- Fixed widths, so the columns stand where they are whether a section is folded or open. -->
+                <colgroup>
+                    <col />
+                    <col v-if="shows('billet')" class="w-[13rem]" />
+                    <col v-if="shows('mos')" class="w-[16rem]" />
+                    <col v-if="shows('status')" class="w-[12rem]" />
+                    <col v-if="shows('tis')" class="w-[5rem]" />
+                    <col v-if="shows('tig')" class="w-[5rem]" />
+                    <col v-if="shows('weeks')" class="w-[9rem]" />
+                    <col v-if="shows('rc')" class="w-[5.5rem]" />
+                    <col v-if="shows('sp')" class="w-[5.5rem]" />
+                    <col v-if="shows('flags')" class="w-[12rem]" />
+                    <col class="w-12" />
+                </colgroup>
                 <thead>
                     <tr>
                         <th scope="col" class="group/trooper sticky left-0 z-[4]" :aria-sort="ariaSort('rank', 'name')" data-testid="th-trooper">
@@ -514,19 +555,20 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                                         <!-- The company's or platoon's guidon, or the nearest one above; the name beside it says whose. -->
                                         <Guidon v-if="['company', 'platoon'].includes(row.unit.type)" :design="row.unit.headerGuidon" :height="12" />
                                         <span class="text-[14px] leading-tight font-semibold">
-                                            {{ row.unit.name }} <span class="font-mono text-[12px] font-normal text-muted-foreground">{{ row.unit.callsign }}</span>
+                                            {{ row.unit.name }} <span class="font-mono text-[12px] font-normal text-muted-foreground">{{ shownCallsign(row.unit.callsign) }}</span>
                                             <span v-if="showNicknames && row.unit.label" class="text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                         </span>
                                     </div>
                                     <dl class="flex items-center gap-6 font-normal">
                                         <div title="Everyone serving in the unit and under it, HQ staff included. New Recruits, ELOA and Reservists count on their own group."><dt class="text-[11px] leading-tight text-muted-foreground">Headcount</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums">{{ row.unit.kpis.strength }}</dd></div>
-                                        <div><dt class="text-[11px] leading-tight text-muted-foreground">RC 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.rc)]">{{ percentLabel(row.unit.kpis.rc) }}</dd></div>
-                                        <div><dt class="text-[11px] leading-tight text-muted-foreground">SP 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[percentTone(row.unit.kpis.sp)]">{{ percentLabel(row.unit.kpis.sp) }}</dd></div>
+                                        <div><dt class="text-[11px] leading-tight text-muted-foreground">RC 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[unitTone(row.unit.kpis.rc, row.counts)]" :title="quietTitle(row.counts)">{{ percentLabel(row.unit.kpis.rc) }}</dd></div>
+                                        <div><dt class="text-[11px] leading-tight text-muted-foreground">SP 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[unitTone(row.unit.kpis.sp, row.counts)]" :title="quietTitle(row.counts)">{{ percentLabel(row.unit.kpis.sp) }}</dd></div>
                                     </dl>
                                     <span class="inline-flex gap-1 font-normal">
                                         <StatusLabel v-if="row.counts.risk" tone="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</StatusLabel>
                                         <StatusLabel v-if="row.counts.loa" :icon="PhLockSimple" class="tabular-nums">{{ row.counts.loa }} LOA</StatusLabel>
                                         <StatusLabel v-if="row.counts.fresh" tone="info" class="tabular-nums">{{ row.counts.fresh }} joined recently</StatusLabel>
+                                        <StatusLabel v-if="row.counts.noId" :tone="row.counts.noIdAutomatic ? 'warn' : 'neutral'" :icon="PhLinkBreak" class="tabular-nums" :hint="row.counts.noIdAutomatic ? 'The game server cannot see them until an ID is linked' : 'Attendance on this game is marked by hand, so nothing is missed'" data-testid="group-no-id">{{ noIdLabel(row.counts) }}</StatusLabel>
                                     </span>
                                 </div>
                             </th>
@@ -535,6 +577,7 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                         <!-- A section, or a unit's HQ staff: a collapsible group header with its name, count and callsign. -->
                         <tr v-else-if="row.kind === 'section'" class="section-row" :data-testid="`section-${row.key}`">
                             <th scope="colgroup" class="sticky left-0">
+                                <span class="inline-flex flex-nowrap items-center gap-3">
                                 <button
                                     type="button"
                                     class="flex items-center gap-2 rounded-sm py-0.5 pr-1 text-left"
@@ -546,13 +589,13 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                                 >
                                     <PhCaretRight class="size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none" :class="row.open && 'rotate-90'" aria-hidden="true" />
                                     <span>
-                                        <span class="block leading-tight font-semibold">
-                                            <template v-for="(part, i) in highlightParts(row.label, query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
-                                            <span class="ml-2 font-normal text-muted-foreground tabular-nums" data-testid="section-count">{{ searching ? `${row.shown} of ${row.total}` : row.total }}</span>
-                                            <span v-if="row.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="section-callsign">{{ row.callsign }}</span>
+                                        <span class="flex flex-wrap items-baseline gap-x-2 leading-tight font-semibold">
+                                            <span><template v-for="(part, i) in highlightParts(row.label, query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span>
+                                            <span class="font-normal text-muted-foreground tabular-nums" data-testid="section-count">({{ searching ? `${row.shown} of ${row.total}` : row.total }})</span>
+                                            <span v-if="row.callsign" class="font-mono text-[12px] font-normal text-muted-foreground" data-testid="section-callsign">{{ row.callsign }}</span>
                                             <template v-if="!row.hq">
-                                                <span v-if="showNicknames && row.unit.label" class="ml-1 text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
-                                                <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" class="ml-1 align-[-2px]" />
+                                                <span v-if="showNicknames && row.unit.label" class="text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
+                                                <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" class="self-center" />
                                             </template>
                                         </span>
                                         <!-- The leader is a pinned row of the group; named here only when they are not placed in it. -->
@@ -561,10 +604,13 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                                         </span>
                                     </span>
                                 </button>
-                                <span v-if="row.counts.risk || row.counts.loa || row.counts.fresh" class="mt-1 ml-5.5 flex gap-1 font-normal" data-testid="section-counts">
+                                <!-- Inline beside the name, as the company and platoon rows show theirs. -->
+                                <span v-if="row.counts.risk || row.counts.loa || row.counts.fresh || row.counts.noId" class="inline-flex gap-1 font-normal" data-testid="section-counts">
                                     <StatusLabel v-if="row.counts.risk" tone="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</StatusLabel>
                                     <StatusLabel v-if="row.counts.loa" :icon="PhLockSimple" class="tabular-nums">{{ row.counts.loa }} LOA</StatusLabel>
                                     <StatusLabel v-if="row.counts.fresh" tone="info" class="tabular-nums">{{ row.counts.fresh }} joined recently</StatusLabel>
+                                    <StatusLabel v-if="row.counts.noId" :tone="row.counts.noIdAutomatic ? 'warn' : 'neutral'" :icon="PhLinkBreak" class="tabular-nums" :hint="row.counts.noIdAutomatic ? 'The game server cannot see them until an ID is linked' : 'Attendance on this game is marked by hand, so nothing is missed'" data-testid="section-no-id">{{ noIdLabel(row.counts) }}</StatusLabel>
+                                </span>
                                 </span>
                             </th>
                             <td v-if="middleSpan" :colspan="middleSpan"></td>
@@ -576,8 +622,8 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                                 </span>
                             </td>
                             <!-- An HQ group has no figures of its own: the unit's RC and SP cover everyone under it. -->
-                            <td v-if="shows('rc')" class="text-right font-semibold tabular-nums" :class="!row.hq && toneClass[percentTone(row.unit.kpis.rc)]"><template v-if="!row.hq">{{ percentLabel(row.unit.kpis.rc) }}</template></td>
-                            <td v-if="shows('sp')" class="text-right font-semibold tabular-nums" :class="!row.hq && toneClass[percentTone(row.unit.kpis.sp)]"><template v-if="!row.hq">{{ percentLabel(row.unit.kpis.sp) }}</template></td>
+                            <td v-if="shows('rc')" class="text-right font-semibold tabular-nums" :class="!row.hq && toneClass[unitTone(row.unit.kpis.rc, row.counts)]" :title="row.hq ? undefined : quietTitle(row.counts)"><template v-if="!row.hq">{{ percentLabel(row.unit.kpis.rc) }}</template></td>
+                            <td v-if="shows('sp')" class="text-right font-semibold tabular-nums" :class="!row.hq && toneClass[unitTone(row.unit.kpis.sp, row.counts)]" :title="row.hq ? undefined : quietTitle(row.counts)"><template v-if="!row.hq">{{ percentLabel(row.unit.kpis.sp) }}</template></td>
                             <td v-if="shows('flags')"></td>
                             <td></td>
                         </tr>
@@ -592,16 +638,17 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                             <td class="sticky left-0">
                                 <!-- "SSG Ruiz.B": the rank dim and inline, the name bold, one link to the trooper page. -->
                                 <div class="flex items-center gap-2" :class="root.type !== 'section' && 'pl-6'">
+                                    <RankInsignia :rank="row.trooper.rank" />
                                     <Link :href="trooperHref(row.trooper)" class="nm font-semibold hover:underline" data-testid="trooper-link">
                                         <span class="font-normal text-muted-foreground" :title="rankStatus(row.trooper.rank, row.trooper.rankFull).hint" data-testid="trooper-rank"><template v-for="(part, i) in highlightParts(row.trooper.rank || '?', query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span
                                         >{{ ' ' }}<template v-for="(part, i) in highlightParts(displayName(row.trooper), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
                                     </Link>
-                                    <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" />
+                                    <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" quiet />
                                 </div>
                             </td>
                             <td v-if="shows('billet')">
                                 <span class="inline-flex items-center gap-1.5">
-                                    <span><template v-for="(part, i) in highlightParts(row.trooper.billet ?? 'No billet on record', query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was">,</template></span>
+                                    <span :title="row.trooper.billet && billetLabel(row.trooper.billet) !== row.trooper.billet ? row.trooper.billet : undefined" data-testid="billet"><template v-for="(part, i) in highlightParts(row.trooper.billet ? billetLabel(row.trooper.billet) : 'No billet on record', query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was">,</template></span>
                                     <span v-if="row.trooper.was" class="font-mono text-[12px] text-muted-foreground" :data-testid="`was-${row.trooper.id}`">was: {{ row.trooper.was }}</span>
                                 </span>
                             </td>

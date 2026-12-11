@@ -81,6 +81,11 @@ const linkedOf = (trooper) => props.platforms.filter((p) => trooper.identities[p
 const platformOf = (value) => props.platforms.find((p) => p.value === value);
 
 const needsLink = computed(() => props.troopers.filter((trooper) => wantsLink(trooper)));
+// Troopers with no identity on any game in use: nothing can be read for them at all.
+const noIdentity = computed(() => props.troopers.filter((trooper) => !linkedOf(trooper).some((p) => !p.retired)));
+// Missing any game says nothing once it holds everyone, as it does when nobody plays every game (live review 11DEC26):
+// where the page opens on the unit game, the view is left out then. A scope with no unit game keeps it, as its queue.
+const needsTellsApart = computed(() => needsLink.value.length < props.troopers.length || !props.troopers.some((trooper) => trooper.mainGame));
 // The game the trooper's unit plays (the one the roll call warns about), linked or not; null when their unit plays none.
 const mainOf = (trooper) => (trooper.mainGame ? platformOf(trooper.mainGame) : null) ?? null;
 // Linked the way the roll call's warning reads it: any kind counts, except on a game that names one (EOS on HLL Vietnam).
@@ -93,7 +98,7 @@ const mainMissing = computed(() => props.troopers.filter((trooper) => mainOf(tro
 // The games a row shows as small chips after the main game's tab: every other game they are linked on.
 const otherLinked = (trooper) => linkedOf(trooper).filter((p) => !p.retired && p.value !== trooper.mainGame);
 const short = (p) => p.abbreviation || p.label;
-const queue = computed(() => ({ needs: needsLink.value, main: mainMissing.value })[view.value] ?? props.troopers);
+const queue = computed(() => ({ needs: needsLink.value, main: mainMissing.value, none: noIdentity.value })[view.value] ?? props.troopers);
 
 // Coverage counts troopers, not game slots: each one whose unit plays a game, and whether they are linked on it. Other games
 // are optional, so a trooper missing only those is not counted against the leader (C/ACD feedback, 59 of 576).
@@ -124,17 +129,17 @@ const coverage = computed(() =>
         const pool = played ? players : props.troopers;
         const count = pool.filter((trooper) => (played ? mainLinked(trooper) : Boolean(trooper.identities[game.value]))).length;
 
-        return { game, played, unit: played ? players[0].mainGameUnit : null, linked: count, total: pool.length, percent: pool.length ? Math.round((count * 100) / pool.length) : 0 };
+        // The tile names the game alone: which unit plays it is not repeated there.
+        return { game, played, linked: count, total: pool.length, percent: pool.length ? Math.round((count * 100) / pool.length) : 0 };
     }),
 );
-// The Read on the server tile: each active game read by a capture, as "HLL by CRCON".
-const readBy = computed(() => active.value.filter((game) => game.readBy).map((game) => `${short(game)} by ${game.readBy}`).join(' · '));
 // The unit game the first view is named after: the one most troopers here play, or a plain "unit game" for a mix.
 const mainGames = computed(() => [...new Set(props.troopers.map((trooper) => trooper.mainGame).filter(Boolean))]);
 const mainLabel = computed(() => (mainGames.value.length === 1 ? short(platformOf(mainGames.value[0]) ?? { label: 'unit game' }) : 'unit game'));
 const views = computed(() => [
     ...(props.troopers.some((trooper) => trooper.mainGame) ? [{ key: 'main', label: `Missing ${mainLabel.value}`, count: mainMissing.value.length, tone: mainMissing.value.length ? 'bad' : null }] : []),
-    { key: 'needs', label: 'Missing any game', count: needsLink.value.length },
+    ...(needsTellsApart.value ? [{ key: 'needs', label: 'Missing any game', count: needsLink.value.length }] : []),
+    { key: 'none', label: 'No ID on any game', count: noIdentity.value.length },
     { key: 'everyone', label: 'Everyone', count: props.troopers.length },
     ...(props.kept && !viewAs.value ? [{ key: 'kept', label: 'Kept identities', count: props.kept.length }] : []),
 ]);
@@ -418,6 +423,7 @@ function removeAccount(value) {
         onFinish: () => (removeProcessing.value = false),
     });
 }
+
 </script>
 
 <template>
@@ -444,19 +450,15 @@ function removeAccount(value) {
 
         <template v-else>
             <!-- Coverage per game (Story 10.14): of the troopers whose unit plays it, or of everyone where no unit does. -->
-            <div class="mb-4 grid gap-3 sm:auto-cols-fr sm:grid-flow-col" data-testid="coverage">
-                <div v-for="tile in coverage" :key="tile.game.value" class="min-w-0 rounded-md border border-border bg-card px-4 py-3" :data-testid="`coverage-${tile.game.value}`">
-                    <p class="text-[12px] text-muted-foreground">{{ tile.game.label }}<span v-if="tile.played"> · {{ tile.unit ? `${tile.unit}'s game` : "the unit's game" }}</span></p>
-                    <p class="mt-0.5 text-[18px] font-semibold tabular-nums">
+            <!-- Any number of games: compact tiles that wrap, each a fixed height, so nine games read as two tidy rows. -->
+            <div class="mb-4 grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" data-testid="coverage">
+                <div v-for="tile in coverage" :key="tile.game.value" class="min-w-0 rounded-md border border-border bg-card px-3 py-2.5" :data-testid="`coverage-${tile.game.value}`">
+                    <p class="truncate text-[12px] text-muted-foreground" :title="tile.game.label">{{ tile.game.label }}</p>
+                    <p class="mt-0.5 truncate text-[16px] leading-6 font-semibold tabular-nums">
                         {{ tile.percent }}%
                         <span class="text-[13px] font-normal text-muted-foreground" :data-testid="`coverage-${tile.game.value}-count`">{{ tile.linked }} of {{ tile.total }} linked</span>
                     </p>
                     <span class="mt-2 block h-1 overflow-hidden rounded-full bg-border" aria-hidden="true"><span class="block h-full bg-foreground/60" :style="{ width: `${tile.percent}%` }" /></span>
-                </div>
-                <div class="min-w-0 rounded-md border border-border bg-card px-4 py-3" data-testid="coverage-read">
-                    <p class="text-[12px] text-muted-foreground">Read on the server</p>
-                    <p class="mt-0.5">{{ readBy || 'No game is read on a server yet' }}</p>
-                    <p class="mt-1 text-[12px] text-muted-foreground">Read-only. Matching is by ID, never by name.</p>
                 </div>
             </div>
 
@@ -465,6 +467,7 @@ function removeAccount(value) {
             <KeptIdentitiesList v-if="view === 'kept'" :kept="kept ?? []" />
             <EmptyState v-else-if="!queue.length" :icon="PhGameController" title="Everyone is linked" class="rounded-lg border border-border py-10" data-testid="queue-empty">
                 <template v-if="view === 'main'">Every trooper in your scope is linked on their unit's game. Other games are optional: see Missing any game.</template>
+                <template v-else-if="view === 'none'">Every trooper in your scope has an identity on at least one game.</template>
                 <template v-else>Every trooper in your scope has an identity on every game.</template>
             </EmptyState>
             <div v-else ref="queueList" class="overflow-x-auto rounded-md border border-border bg-card" data-testid="queue">
@@ -495,7 +498,10 @@ function removeAccount(value) {
                                 </button>
                                 <span v-if="trooper.billet" class="ml-1.5 text-[12px] text-muted-foreground">{{ trooper.billet }}</span>
                             </td>
-                            <td class="px-4 align-middle text-muted-foreground" :title="trooper.sectionName ? trooper.section : undefined">{{ trooper.sectionName ?? trooper.section }}</td>
+                            <td class="px-4 align-middle text-muted-foreground" data-testid="section-cell">
+                                <template v-if="trooper.sectionName && trooper.section && trooper.section !== trooper.sectionName">{{ trooper.sectionName }} <span class="font-mono text-[12px]">{{ trooper.section }}</span></template>
+                                <template v-else>{{ trooper.sectionName ?? trooper.section }}</template>
+                            </td>
                             <td v-for="p in shown" :key="p.value" class="px-4 align-middle" :data-testid="`cell-${trooper.id}-${p.value}`">
                                 <button
                                     v-if="trooper.identities[p.value]"

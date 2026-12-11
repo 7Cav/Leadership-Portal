@@ -6,6 +6,7 @@ use App\Models\SyncRun;
 use App\Models\SyncRunStatus;
 use App\Repositories\SyncRunRepository;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class Eloquent implements SyncRunRepository
@@ -131,15 +132,37 @@ class Eloquent implements SyncRunRepository
         return SyncRun::query()->where('source', $source)->where('section_practice_id', $sectionPracticeId)->exists();
     }
 
-    public function pageOf(array $sources, int $perPage, int $page, ?CarbonImmutable $since = null, ?string $status = null): LengthAwarePaginator
+    public function pageOf(array $sources, int $perPage, int $page, ?CarbonImmutable $since = null, ?string $status = null, bool $hideQuiet = false): LengthAwarePaginator
     {
         return SyncRun::query()
             ->whereIn('source', $sources)
             ->when($since !== null, fn ($query) => $query->where('started_at', '>=', $since))
             ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->when($hideQuiet, fn ($query) => $query->whereNot(fn ($quiet) => $this->quiet($quiet)))
             ->orderByDesc('started_at')
             ->orderByDesc('id')
             ->paginate(perPage: $perPage, page: $page);
+    }
+
+    public function quietCountOf(array $sources, ?CarbonImmutable $since = null, ?string $status = null): int
+    {
+        return SyncRun::query()
+            ->whereIn('source', $sources)
+            ->when($since !== null, fn ($query) => $query->where('started_at', '>=', $since))
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->where(fn ($quiet) => $this->quiet($quiet))
+            ->count();
+    }
+
+    /** A quiet run: it succeeded, and added, updated, left and skipped nothing. */
+    /** @param  Builder<SyncRun>  $query */
+    private function quiet(Builder $query): void
+    {
+        $query->where('status', SyncRunStatus::Success->value)
+            ->where('inserted', 0)
+            ->where('updated', 0)
+            ->where('inactivated', 0)
+            ->where('errored', 0);
     }
 
     public function findOf(array $sources, int $id): ?SyncRun

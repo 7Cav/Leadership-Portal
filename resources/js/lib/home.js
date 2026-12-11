@@ -116,6 +116,9 @@ export function laneTotals(steps) {
 // sections share a name across platoons. The callsign stands in for a unit the server sent without a name.
 const named = (unit) => unit.name ?? unit.designation;
 const withParent = (unit) => (unit.parent ? `${named(unit)}, ${unit.parent}` : named(unit));
+// A unit with its callsign ("2nd Section 2/1/A/1-7"): on a long list of reports, sections share names across platoons and
+// companies, so the callsign is what tells them apart (11DEC26).
+const withCode = (unit) => (unit.name && unit.designation && unit.designation !== unit.name ? `${unit.name} ${unit.designation}` : named(unit));
 
 // One "Needs you" line on Home (Story 10.15): what the item is, the detail under it and the action its link takes, in
 // words as the picked briefing says them ("3rd Section report not started", "PFC L. Brandt is at risk"). The same five
@@ -133,8 +136,8 @@ export function attentionLine(item) {
             };
         case 'holding':
             return {
-                label: `${named(item.unit)} report ${item.status === 'draft' ? 'is a draft' : 'not started'}`,
-                detail: `Holding up ${named(item.holds)}`,
+                label: `${withCode(item.unit)} report ${item.status === 'draft' ? 'is a draft' : 'not started'}`,
+                detail: `Holding up ${withCode(item.holds)}`,
                 action: 'Open report',
             };
         case 'loa_review':
@@ -156,4 +159,17 @@ export function attentionLine(item) {
                 action: 'Open trooper',
             };
     }
+}
+
+// One "Needs you" line for the reports still out under one battalion or company, on a regiment or battalion Home
+// (11DEC26): the count, how many of them are drafts, and the roll-up that lists them.
+export function holdingGroupLine(group) {
+    const notStarted = group.holding - group.drafts;
+    const parts = [group.drafts ? `${group.drafts} ${group.drafts === 1 ? 'draft' : 'drafts'}` : null, notStarted ? `${notStarted} not started` : null].filter(Boolean);
+
+    return {
+        label: `${withCode(group.unit)}: ${group.holding} ${group.holding === 1 ? 'report' : 'reports'} not sent`,
+        detail: parts.join(', '),
+        action: 'Open roll-up',
+    };
 }

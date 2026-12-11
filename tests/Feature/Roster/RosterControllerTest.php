@@ -321,11 +321,11 @@ it('reports no sync yet rather than inventing a time', function () {
         ->where('sync.stale', false));
 });
 
-it('lands an Admin on the first battalion, not the whole regiment, and offers Sync now', function () {
+it('lands an Admin on the regiment the scope switcher names, and offers Sync now', function () {
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)->get('/roster')->assertInertia(fn ($page) => $page
-        ->where('unit.id', $this->battalion->id)
+        ->where('unit.id', $this->regiment->id)
         ->where('can.sync', true)
         ->where('scopeOptions.0.id', $this->regiment->id)
         ->where('scopeOptions.1.id', $this->battalion->id)

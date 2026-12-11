@@ -47,8 +47,8 @@ describe('StaffReports', () => {
         const page = mount(StaffReports, { props: { week: WEEK, groups: [] } });
 
         expect(page.find('h1').text()).toBe('Staff reports');
-        expect(page.get('[data-testid="week-heading"]').text()).toBe('Week of Sat 3 Oct · Sat 3 Oct – Fri 9 Oct 2026');
-        expect(page.get('[data-testid="due-line"]').text()).toBe('due Sat 10 Oct 23:59Z');
+        expect(page.get('[data-testid="week-heading"]').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+        expect(page.get('[data-testid="due-line"]').text()).toBe('due Sat 10OCT26 23\u200A59Z');
         expect(page.find('a[aria-label^="Previous week"]').attributes('aria-label')).toBe('Previous week, 26SEP26 to 02OCT26');
     });
 
@@ -58,8 +58,8 @@ describe('StaffReports', () => {
         const page = mount(StaffReports, { props: { week: { ...WEEK, ended: false, next: null }, own, groups } });
 
         expect(page.find('[data-testid="staff-reports-row-7"]').text()).toContain('Not due yet');
-        expect(page.find('[data-testid="due-line"]').text()).toContain('Sat 10 Oct 23:59Z');
-        expect(page.get('[data-testid="own-staff-report"]').text()).toContain('Not sent yet · due Sat 10 Oct 23:59Z');
+        expect(page.find('[data-testid="due-line"]').text()).toContain('Sat 10OCT26 23\u200A59Z');
+        expect(page.get('[data-testid="own-staff-report"]').text()).toContain('Not sent yet · due Sat 10OCT26 23\u200A59Z');
         expect(page.find('[data-testid="own-staff-report-send"]').attributes('href')).toBe('/staff-report/7/2026-10-10');
     });
 
@@ -73,6 +73,21 @@ describe('StaffReports', () => {
         expect(page.get('[data-testid="staff-reports-row-7"] [data-testid="row-owes-previous"]').text()).toBe('Last week not sent');
         expect(page.find('[data-testid="staff-reports-row-8"] [data-testid="row-owes-previous"]').exists()).toBe(false);
         expect(mount(StaffReports, { props: { week: running, groups, owed: { week: '2026-10-03', count: 3 } } }).get('[data-testid="staff-owed-week"]').text()).toContain('3 staff have not sent');
+    });
+
+    // Live review 11DEC26: 73 names in one paragraph. Past three, the names fold under the count.
+    it('folds the names of who owes last week past three, and shows them on request', async () => {
+        const running = { ...WEEK, date: '2026-10-10', start: '2026-10-10T00:00:00+00:00', previous: '2026-10-03', ended: false, next: null };
+        const rows = [1, 2, 3, 4].map((n) => row({ trooperId: n, name: `SGT Owes.${n}`, status: 'notDue', owesPrevious: true }));
+        const page = mount(StaffReports, { props: { week: running, groups: [{ id: 4, label: '1/A/1-7', rows }], owed: { week: '2026-10-03', count: 4 } } });
+        const notice = () => page.get('[data-testid="staff-owed-week"]');
+
+        expect(notice().text()).not.toContain('SGT Owes.1');
+        expect(notice().text()).toContain('Show all 4 names');
+
+        await page.get('[data-testid="staff-owed-names-toggle"]').trigger('click');
+        expect(notice().text()).toContain('SGT Owes.1, SGT Owes.2, SGT Owes.3, SGT Owes.4, marked below.');
+        expect(notice().text()).toContain('Hide the names');
     });
 
     it('flags a row whose report claims a practice the section marked as not held', () => {
@@ -224,7 +239,9 @@ describe('StaffReports', () => {
         expect(panel.find('[data-testid="health-strength"]').text()).toContain('12 of 14');
         expect(panel.find('[data-testid="health-atRisk"]').text()).toContain('2');
         expect(panel.find('[data-testid="health-staff"]').text()).toContain('1 of 3');
-        expect(panel.findAll('[data-testid="sparkline"]')).toHaveLength(4);
+        // RC has no week with a figure, so it draws no flat line (live review 11DEC26).
+        expect(panel.findAll('[data-testid="sparkline"]')).toHaveLength(3);
+        expect(panel.find('[data-testid="health-rc"] [data-testid="sparkline"]').exists()).toBe(false);
         expect(panel.find('[data-testid="health-sp"] [data-testid="sparkline"]').attributes('aria-label')).toBe('SP attendance by week: 26SEP26 to 02OCT26 40%, 03OCT26 to 09OCT26 50%');
         expect(panel.findAll('[data-testid="health-hqs"] a').map((a) => a.attributes('href'))).toEqual(['/staff-reports?week=2026-10-03&hq=4', '/staff-reports?week=2026-10-03&hq=5']);
     });

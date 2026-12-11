@@ -54,7 +54,7 @@ it('runs every request as the person: their identity, the red bar, and no Admin 
         ->where('auth.user.id', $this->leader->id)
         ->where('auth.user.is_admin', false)
         ->where('auth.profile', null)
-        ->where('actingAs', ['kind' => 'user', 'label' => 'SGT Vasquez.R', 'admin' => 'Hale.S']));
+        ->where('actingAs', ['kind' => 'user', 'label' => 'SGT Vasquez.R', 'admin' => 'Hale.S', 'view' => true]));
 
     $this->actingAs($this->admin)->get('/settings/audit-log')->assertForbidden();
 });
@@ -83,6 +83,23 @@ it('stops acting, recorded with the Admin as actor, and the Admin is themselves 
 
     $this->actingAs($this->admin)->get('/home')->assertInertia(fn (Assert $page) => $page->where('auth.user.id', $this->admin->id)->where('actingAs', null));
     $this->actingAs($this->admin)->get('/settings/audit-log')->assertOk();
+});
+
+it('goes from acting as a person back to viewing them read only, both recorded with the Admin as actor', function () {
+    startActing($this);
+
+    $this->actingAs($this->admin)->post('/act-as/view')->assertRedirect('/home')->assertSessionHasNoErrors();
+
+    expect(AuditLogEntry::orderBy('id')->pluck('action')->all())->toBe(['act_as.started', 'act_as.stopped', 'view_as.started']);
+    $viewing = AuditLogEntry::where('action', 'view_as.started')->sole();
+    expect($viewing->actor_id)->toBe($this->admin->id)
+        ->and($viewing->target_id)->toBe((string) $this->leader->id)
+        ->and($viewing->on_behalf_of_id)->toBeNull();
+
+    $this->actingAs($this->admin)->get('/home')->assertInertia(fn (Assert $page) => $page
+        ->where('actingAs', null)
+        ->where('viewAs.kind', 'user')
+        ->where('viewAs.id', $this->leader->id));
 });
 
 it('ends a preview opened while acting when acting stops, recorded as the Admin acting for them', function () {
