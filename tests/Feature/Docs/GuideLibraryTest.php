@@ -105,6 +105,21 @@ it('renders the "Why this matters" and "Good to know" call-outs, on the marker\'
         ->and($html)->not->toContain('[!');
 });
 
+it('renders "The short version" call-out with its list of steps', function () {
+    docWrite($this->docs, 'basics/short.md', docMeta('basics'), <<<'MD'
+        > [!short]
+        >
+        > 1. Open the roll call.
+        > 2. Mark it posted.
+        MD);
+
+    $html = docLibrary($this)->find(Audience::Everyone, 'basics', 'short')->html;
+
+    expect($html)->toContain('<blockquote class="callout callout-short">'."\n".'<p><strong>The short version.</strong></p>')
+        ->and($html)->toContain('<li>Open the roll call.</li>')
+        ->and($html)->not->toContain('[!');
+});
+
 it('renders a table', function () {
     docWrite($this->docs, 'basics/roles.md', docMeta('basics'), "| Who | Can do |\n| --- | --- |\n| Section Leader | Rollcall |\n");
 

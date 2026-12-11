@@ -12,6 +12,7 @@ import { coachSide, onStepPage, targetCss } from '@/lib/tutorial';
 const { active, steps, index, step, stepDone, next, skip, back } = useTutorial();
 const page = usePage();
 const open = ref(true);
+const doneCount = computed(() => step.value?.checklist?.filter((item) => item.done).length ?? 0);
 const card = ref(null);
 
 const REFRESH_MS = 4000;
@@ -105,59 +106,63 @@ onBeforeUnmount(() => {
         ref="card"
         :data-side="side"
         :class="[
-            'pointer-events-auto fixed bottom-4 w-[min(22rem,calc(100vw-2rem))] rounded-lg border-2 border-changelog bg-card text-card-foreground shadow-floating',
-            side === 'left' ? 'left-4' : 'right-4',
+            'pointer-events-auto fixed bottom-5 w-[min(352px,calc(100vw-2rem))] overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-floating',
+            side === 'left' ? 'left-5' : 'right-5',
             overPanel ? 'z-[60]' : 'z-40',
         ]"
     >
-        <div class="flex items-center gap-2 px-4 pt-3">
-            <p class="text-xs font-semibold text-changelog dark:text-foreground">Step {{ index + 1 }} of {{ steps.length }}</p>
+        <div class="flex items-center gap-2 border-b border-border px-4 py-2.5">
+            <p class="text-[12px] font-semibold text-changelog dark:text-foreground">Step {{ index + 1 }} of {{ steps.length }}</p>
+            <p class="text-[12px] text-muted-foreground tabular-nums" data-testid="tutorial-coach-count">· {{ doneCount }} of {{ step.checklist?.length ?? 0 }} done</p>
             <button
                 type="button"
-                class="ml-auto rounded-sm p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                class="ml-auto grid size-6 place-items-center rounded text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 :aria-expanded="open"
                 aria-controls="tutorial-coach-body"
                 :aria-label="open ? 'Hide the step' : 'Show the step'"
                 data-testid="tutorial-coach-toggle"
                 @click="open = !open"
             >
-                <PhCaretDown v-if="open" aria-hidden="true" />
-                <PhCaretUp v-else aria-hidden="true" />
+                <PhCaretDown v-if="open" class="size-3.5" aria-hidden="true" />
+                <PhCaretUp v-else class="size-3.5" aria-hidden="true" />
             </button>
         </div>
-        <h2 id="tutorial-coach-title" class="px-4 pb-1 text-base font-semibold tracking-tight">{{ step.title }}</h2>
-        <div v-show="open" id="tutorial-coach-body" class="px-4 pb-4">
-            <p class="text-sm text-muted-foreground">{{ step.body }}</p>
-            <ol class="mt-3 space-y-1.5 text-sm" data-testid="tutorial-checklist">
-                <li v-for="item in step.checklist" :key="item.label" class="flex items-start gap-2" :data-done="item.done">
-                    <PhCheckCircle v-if="item.done" weight="fill" class="mt-0.5 size-4 shrink-0 text-changelog dark:text-foreground" aria-hidden="true" />
-                    <PhCircle v-else class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span :class="item.done ? 'text-muted-foreground line-through' : ''">{{ item.label }}</span>
-                    <span class="sr-only">{{ item.done ? '(done)' : '(to do)' }}</span>
-                </li>
-            </ol>
-            <p v-if="step.note" class="mt-3 rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">{{ step.note }}</p>
-            <div class="mt-4 flex items-center gap-2">
-                <Button variant="secondary" size="sm" :disabled="index === 0" data-testid="tutorial-back" @click="back">Back</Button>
-                <Link :href="step.href" class="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground">Go to the page</Link>
-                <template v-if="index < steps.length - 1">
-                    <Button v-if="!stepDone" variant="ghost" size="sm" class="ml-auto" data-testid="tutorial-skip" @click="skip">Skip</Button>
-                    <Button variant="primary"
-                        size="sm"
-                        :class="['bg-changelog text-white hover:bg-changelog/90', stepDone ? 'ml-auto' : '']"
-                        :disabled="!stepDone"
-                        :title="stepDone ? undefined : 'Finish every item above first, or Skip'"
-                        data-testid="tutorial-next"
-                        @click="next"
-                    >
-                        Next step
-                    </Button>
-                </template>
-                <span v-else-if="steps.every((s) => s.done)" class="ml-auto inline-flex items-center gap-1.5 text-sm font-medium" data-testid="tutorial-last">
-                    <PhCheckCircle weight="fill" class="size-4 text-changelog dark:text-foreground" aria-hidden="true" />Finished
-                </span>
-                <span v-else class="ml-auto text-sm font-medium" data-testid="tutorial-last">Last step</span>
+        <div class="px-4 pt-3 pb-4">
+            <h2 id="tutorial-coach-title" class="text-[15px] leading-[22px] font-semibold">{{ step.title }}</h2>
+            <div v-show="open" id="tutorial-coach-body">
+                <p class="mt-1 text-[13px] leading-[19px] text-muted-foreground">{{ step.body }}</p>
+                <ol class="mt-3 space-y-1.5 text-[13px]" data-testid="tutorial-checklist">
+                    <li v-for="item in step.checklist" :key="item.label" class="flex items-start gap-2" :data-done="item.done">
+                        <PhCheckCircle v-if="item.done" weight="fill" class="mt-px size-4 shrink-0 text-changelog dark:text-foreground" aria-hidden="true" />
+                        <PhCircle v-else class="mt-px size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span :class="item.done ? 'text-muted-foreground line-through decoration-foreground/30' : ''">{{ item.label }}</span>
+                        <span class="sr-only">{{ item.done ? '(done)' : '(to do)' }}</span>
+                    </li>
+                </ol>
+                <p v-if="step.note" class="mt-3 border-l-2 border-border pl-2.5 text-[12px] leading-[18px] text-muted-foreground">{{ step.note }}</p>
             </div>
+        </div>
+        <div v-show="open" class="flex items-center gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
+            <Button variant="ghost" size="sm" :disabled="index === 0" data-testid="tutorial-back" @click="back">Back</Button>
+            <Link :href="step.href" class="text-[12px] text-muted-foreground underline underline-offset-2 hover:text-foreground">Go to the page</Link>
+            <template v-if="index < steps.length - 1">
+                <Button v-if="!stepDone" variant="ghost" size="sm" class="ml-auto" data-testid="tutorial-skip" @click="skip">Skip</Button>
+                <button
+                    type="button"
+                    class="inline-flex h-7 items-center rounded-md border border-changelog bg-changelog px-2.5 text-[12px] font-medium text-white hover:bg-changelog/90 disabled:cursor-not-allowed disabled:opacity-45"
+                    :class="stepDone ? 'ml-auto' : ''"
+                    :disabled="!stepDone"
+                    :title="stepDone ? undefined : 'Finish every item above first, or Skip'"
+                    data-testid="tutorial-next"
+                    @click="next"
+                >
+                    Next step
+                </button>
+            </template>
+            <span v-else-if="steps.every((s) => s.done)" class="ml-auto inline-flex items-center gap-1.5 text-[12px] font-semibold" data-testid="tutorial-last">
+                <PhCheckCircle weight="fill" class="size-4 text-changelog dark:text-foreground" aria-hidden="true" />Finished
+            </span>
+            <span v-else class="ml-auto text-[12px] font-medium text-muted-foreground" data-testid="tutorial-last">Last step</span>
         </div>
     </aside>
 </template>

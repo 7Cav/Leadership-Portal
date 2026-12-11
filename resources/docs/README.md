@@ -65,6 +65,17 @@ best guide for the page the reader is on.
 
   Keep `warning` for a step that cannot be undone or is easy to get wrong.
 
+- A long task guide opens with `> [!short]` (shown as "The short version."): the common path in three to five numbered
+  steps, under the `why` call-out and before the first `##` section. The sections then follow in the order the task is done,
+  with reference material (settings, edge cases, who may do it) after them.
+
+  ```markdown
+  > [!short]
+  >
+  > 1. Choose **Reports** in the sidebar.
+  > 2. Choose **Review and send**, then **Send report**.
+  ```
+
 - Link another guide as `/docs/{section}/{slug}`, and the screen as its portal path.
 - Raw HTML is not rendered.
 
