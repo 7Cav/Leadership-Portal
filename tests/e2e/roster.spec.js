@@ -14,8 +14,12 @@ test('a section leader reads their section in both views and opens a trooper', a
     // The e2e seed records no roster sync, so the stamp reads "Cav roster, never synced" there.
     await expect(page.getByTestId('roster-sync-stamp')).toContainText('Cav roster');
 
+    // Eight troopers, under the section's lead: the seed places Vasquez.R in no section, so the roster pins him as its
+    // first row, its SL, without counting him (11DEC26).
     const rows = page.locator('tr[data-member]');
-    await expect(rows).toHaveCount(8);
+    await expect(rows).toHaveCount(9);
+    await expect(rows.first()).toHaveAttribute('data-testid', /^lead-\d+$/);
+    await expect(rows.first()).toContainText('Vasquez.R');
 
     // Each name links to the trooper's page (10.7).
     await expect(rows.first().getByTestId('trooper-link')).toHaveAttribute('href', /\/troopers\/\d+$/);
