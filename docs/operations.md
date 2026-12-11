@@ -327,8 +327,10 @@ A generated section report does not lock its week's roll call. A real sent repor
 for a week is sent, that week's roll call is read-only, unless the report is reopened with *Edit report* before its
 deadline (`ReportEditWindow`). Marking over a demo week is how a leader makes it real.
 
-The same tools are on Settings > Demo data (Admin only, shown only while `DEMO_TOOLS=true`): pick a unit, choose 1 to
-12 weeks, then Generate or Purge.
+The same tools are on Administration > Demo data (Admin only, shown only while `DEMO_TOOLS=true`, which the page's
+header says): pick a unit, choose 1 to 12 weeks back, then Generate, or *Purge this unit's demo data*. Both ask first.
+*In the portal now* totals the demo weeks, roll calls, SP marks and reports across every unit, and the last run shows
+as a notice under the header, with any weeks it skipped.
 
 ## Technical appendix
 

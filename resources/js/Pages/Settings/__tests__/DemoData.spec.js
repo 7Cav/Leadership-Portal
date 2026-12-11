@@ -51,8 +51,14 @@ function render(props = {}) {
 
 const inBody = (selector) => document.body.querySelector(selector);
 
+async function openPicker(wrapper) {
+    await wrapper.find('[data-testid="unit-picker"]').trigger('click');
+    await flushPromises();
+}
+
 async function pick(wrapper, id) {
-    await wrapper.find(`[data-testid="unit-option-${id}"]`).trigger('click');
+    await openPicker(wrapper);
+    inBody(`[data-testid="unit-option-${id}"]`).click();
     await flushPromises();
 }
 
@@ -66,13 +72,18 @@ afterEach(() => {
 });
 
 describe('Settings/DemoData', () => {
-    it('lists the units by echelon with their placed troopers', () => {
+    it('lists the units by echelon with their placed troopers', async () => {
         const wrapper = render();
+        await openPicker(wrapper);
 
-        expect(wrapper.text()).toContain('Battalions');
-        expect(wrapper.text()).toContain('Sections');
-        expect(wrapper.find('[data-testid="unit-option-2"]').text()).toContain('A/1-7');
-        expect(wrapper.find('[data-testid="unit-option-2"]').text()).toContain('12 troopers');
+        expect(document.body.textContent).toContain('Battalions');
+        expect(document.body.textContent).toContain('Sections');
+        expect(inBody('[data-testid="unit-option-2"]').textContent).toContain('A/1-7');
+        expect(inBody('[data-testid="unit-option-2"]').textContent).toContain('12 troopers');
+    });
+
+    it('says demo tools are on in the header', () => {
+        expect(render().find('[data-testid="demo-tools-on"]').text()).toBe('Demo tools are on');
     });
 
     it('keeps Generate and Purge disabled until a unit is picked', async () => {
@@ -83,17 +94,18 @@ describe('Settings/DemoData', () => {
 
         await pick(wrapper, 2);
 
-        expect(wrapper.find('[data-testid="selected-unit"]').text()).toContain('A/1-7');
+        expect(wrapper.find('[data-testid="selected-unit"]').text()).toBe('2 sections, 12 troopers');
+        expect(wrapper.find('[data-testid="unit-picker"]').text()).toContain('Alpha Company · A/1-7');
         expect(wrapper.find('[data-testid="generate"]').attributes('disabled')).toBeUndefined();
     });
 
-    it('names the completed weeks a generation covers', async () => {
+    it('says how many weeks back a generation can go', async () => {
         const wrapper = render();
 
-        expect(wrapper.text()).toContain('Completed weeks 2026-09-05 to 2026-09-12');
+        expect(wrapper.find('[data-testid="weeks-hint"]').text()).toBe('Up to 12');
 
         await wrapper.find('[data-testid="weeks"]').setValue(13);
-        expect(wrapper.text()).toContain('Choose 1 to 12 completed weeks.');
+        expect(wrapper.find('[data-testid="weeks-hint"]').text()).toBe('Choose 1 to 12');
     });
 
     it('confirms, then posts the unit and weeks', async () => {
@@ -104,7 +116,7 @@ describe('Settings/DemoData', () => {
         await flushPromises();
 
         expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('Generate demo data for A/1-7?');
-        expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('2026-09-05 to 2026-09-12');
+        expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('05SEP26 to 12SEP26');
 
         inBody('[data-testid="confirm"]').click();
 
@@ -139,7 +151,7 @@ describe('Settings/DemoData', () => {
         expect(mockForm.post).toHaveBeenCalledWith(expect.objectContaining({ unit_id: 2, weeks: 3 }), '/settings/demo-data', expect.any(Object));
     });
 
-    it('toasts the result the run redirects back with', async () => {
+    it('closes the dialog when the run succeeds, leaving the result to the notice', async () => {
         const wrapper = render();
         await pick(wrapper, 2);
         await wrapper.find('[data-testid="generate"]').trigger('click');
@@ -147,16 +159,20 @@ describe('Settings/DemoData', () => {
         inBody('[data-testid="confirm"]').click();
 
         mockForm.post.mock.calls[0][2].onSuccess({ props: { result: { action: 'generated', empty: false, summary: 'Generated 8 weeks of demo history for A/1-7.' } } });
+        await flushPromises();
 
-        expect(mockToast.success).toHaveBeenCalledWith('Generated 8 weeks of demo history for A/1-7.');
+        expect(inBody('[data-testid="confirm-dialog"]')).toBeNull();
+        expect(mockToast.success).not.toHaveBeenCalled();
     });
 
-    // Going back to the page restores its props, result included; that is not a new run.
-    it('does not toast a result the page is merely shown with', () => {
-        render({ result: { action: 'purged', empty: false, summary: 'Purged demo history for A/1-7.' } });
+    it('shows the last purge as a success notice', () => {
+        const wrapper = render({ result: { action: 'purged', empty: false, summary: 'Purged demo history for A/1-7.' } });
 
+        const notice = wrapper.find('[data-testid="result"]');
+        expect(notice.attributes('data-tone')).toBe('success');
+        expect(notice.text()).toContain('Purged');
+        expect(notice.text()).toContain('Purged demo history for A/1-7.');
         expect(mockToast.success).not.toHaveBeenCalled();
-        expect(mockToast.info).not.toHaveBeenCalled();
     });
 
     it('confirms a purge, then deletes with only the unit', async () => {
@@ -165,7 +181,8 @@ describe('Settings/DemoData', () => {
 
         await wrapper.find('[data-testid="purge"]').trigger('click');
         await flushPromises();
-        expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('Purge demo data for 1/1/A/1-7?');
+        expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('Purge 1/1/A/1-7’s demo data?');
+        expect(inBody('[data-testid="confirm-dialog"]').textContent).toContain('Every demo roll call, SP mark and weekly report in 1/1/A/1-7 and the units under it goes.');
 
         inBody('[data-testid="confirm"]').click();
 
@@ -189,16 +206,19 @@ describe('Settings/DemoData', () => {
         expect(wrapper.find('[data-testid="read-only"]').text()).toBe('Read-only while viewing as A/1-7.');
     });
 
-    it('shows the demo rows held, or an empty state', () => {
-        expect(render().text()).toContain('No demo data yet');
+    it('shows the demo rows held as a table, or an empty state', () => {
+        expect(render().find('[data-testid="no-demo-data"]').text()).toContain('No demo data yet');
 
         document.body.innerHTML = '';
-        const wrapper = render({ existing: { practices: 9, attendance: 42, reports: 18, weeks: 3 } });
-        expect(wrapper.find('[data-testid="existing-attendance"]').text()).toBe('42');
-        expect(wrapper.find('[data-testid="existing-weeks"]').text()).toBe('3');
+        const wrapper = render({ existing: { practices: 9, attendance: 4200, reports: 18, weeks: 3 } });
+        expect(wrapper.find('[data-testid="no-demo-data"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="existing"] thead').text()).toBe('UnitWeeksRoll callsSP marksReports');
+        expect(wrapper.find('[data-testid="existing-practices"]').text()).toBe('9');
+        expect(wrapper.find('[data-testid="existing-attendance"]').text()).toBe('4,200');
+        expect(wrapper.find('[data-testid="existing-weeks"]').text()).toBe('3 weeks');
     });
 
-    it('shows the last result, including skipped weeks', () => {
+    it('shows the last result, with the skipped weeks folded into its notice', () => {
         const result = {
             action: 'generated',
             empty: false,
@@ -208,26 +228,22 @@ describe('Settings/DemoData', () => {
         };
         const wrapper = render({ result });
 
-        expect(wrapper.find('[data-testid="result"]').text()).toContain('2026-09-12');
-        expect(wrapper.find('[data-testid="skipped"]').text()).toContain('2026-08-29');
+        expect(wrapper.find('[data-testid="result"]').attributes('data-tone')).toBe('success');
+        expect(wrapper.find('[data-testid="result"]').text()).toContain('Weeks 05SEP26 – 12SEP26.');
+        expect(wrapper.find('[data-testid="result"] [data-testid="skipped"]').text()).toContain('Skipped 29AUG26');
     });
 
-    it('toasts an empty outcome as information, not success', async () => {
-        const wrapper = render();
-        await pick(wrapper, 2);
-        await wrapper.find('[data-testid="purge"]').trigger('click');
-        await flushPromises();
-        inBody('[data-testid="confirm"]').click();
+    it('shows an empty outcome as information, not success', () => {
+        const wrapper = render({ result: { action: 'purged', empty: true, summary: 'There is no demo history for A/1-7 to purge.' } });
 
-        mockForm.delete.mock.calls[0][2].onSuccess({ props: { result: { action: 'purged', empty: true, summary: 'There is no demo history for A/1-7 to purge.' } } });
-
-        expect(mockToast.info).toHaveBeenCalledWith('There is no demo history for A/1-7 to purge.');
-        expect(mockToast.success).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-testid="result"]').attributes('data-tone')).toBe('info');
+        expect(wrapper.find('[data-testid="result"]').text()).toContain('Nothing to purge');
     });
 
     it('points to the org import when there are no units', () => {
         const wrapper = render({ units: [] });
 
+        expect(wrapper.find('[data-testid="no-units"]').text()).toContain('No units');
         expect(wrapper.find('[data-testid="no-units"]').text()).toContain('Org structure');
         expect(wrapper.find('[data-testid="generate"]').exists()).toBe(false);
     });
