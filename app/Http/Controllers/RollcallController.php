@@ -889,6 +889,9 @@ class RollcallController extends Controller
                 'signed' => $strength > $onLoa ? [$strength - $onLoa - $unsigned, $strength - $onLoa] : null,
                 'marked' => $strength > $onLoa ? [max(0, $strength - $onLoa - $unmarked), $strength - $onLoa] : null,
                 'stage' => self::stage(in_array($option['id'], $closed, true), $created, $v1 || $week?->postedAt !== null, $ended, $unsigned + $unmarked === 0),
+                // Nobody on its roll call and nothing started or sent for the week: the week list folds it away and the
+                // rail does not count it as needing action (11DEC26), as the report roll-up leaves out an empty section.
+                'empty' => $strength === 0 && $practice === null && ! in_array($option['id'], $closed, true),
             ];
         }, $this->roster->options($sections));
     }
@@ -965,12 +968,15 @@ class RollcallController extends Controller
 
             if ($back === 0) {
                 $options = $week->equalTo($selectedWeek) ? $selected : $this->pickerOptions($sections, $week);
-                $needs = count(array_filter($options, fn (array $option) => ! in_array($option['stage'], ['ready', 'closed'], true)));
+                $needs = count(array_filter($options, fn (array $option) => ! $option['empty'] && ! in_array($option['stage'], ['ready', 'closed'], true)));
             } else {
                 // Only the sections that existed by the week's end owe it, and a week a demo report closed is done
-                // (review findings).
-                $owing = $sections->filter(fn (Unit $section) => $section->created_at === null || $section->created_at->lessThan($week->addWeek()))->modelKeys();
-                $needs = count($owing) - count($this->closedSections($owing, $week, withDemo: true));
+                // (review findings). A section nobody was on the roll call of owes nothing (11DEC26).
+                $existing = $sections->filter(fn (Unit $section) => $section->created_at === null || $section->created_at->lessThan($week->addWeek()))->modelKeys();
+                $manned = array_values(array_unique($this->troopers->onRollcalls($existing, $week)->sections));
+                $closed = $this->closedSections($existing, $week, withDemo: true);
+                $owing = array_values(array_unique([...array_intersect($existing, $manned), ...$closed]));
+                $needs = count($owing) - count($closed);
             }
 
             // A past week is overdue only once its report is: last week is still due through reporting Saturday.

@@ -51,11 +51,14 @@ final class RollcallRoster
 
     /**
      * @param  Collection<int, Unit>  $sections  the sections in the viewer's scope, with `parent` loaded
-     * @return array{id: int, designation: string, name: string, platoon: ?string, platoonName: ?string, label: ?string}
+     * @return array{id: int, designation: string, name: string, platoon: ?string, platoonName: ?string, company: ?string, companyName: ?string, label: ?string}
      */
     public function section(Unit $section, Collection $sections): array
     {
         $parent = $sections->firstWhere('id', $section->id)?->parent;
+        // The platoon's company, when the sections came with it ({@see UnitRepository::sectionsAmong()}), for the week
+        // list's company headings (11DEC26): never a lazy load.
+        $company = $parent !== null && $parent->relationLoaded('parent') ? $parent->parent : null;
 
         return [
             'id' => $section->id,
@@ -64,6 +67,8 @@ final class RollcallRoster
             'platoon' => $parent ? ($parent->callsign ?? $parent->name) : null,
             // Its name ("1st Platoon") for the week list's group heading, with the callsign beside it (Story 10.12 review findings).
             'platoonName' => $parent?->name,
+            'company' => $company ? ($company->callsign ?? $company->name) : null,
+            'companyName' => $company?->name,
             // The team label an Admin set (2026-10-24): the section's own, else its platoon's.
             'label' => $section->label ?? $parent?->label,
         ];
