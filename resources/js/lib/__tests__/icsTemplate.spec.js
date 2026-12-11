@@ -27,6 +27,32 @@ describe('the ICS template language', () => {
         });
     });
 
+    it('prints the practice slot, the chain of command and the patch as the roll call does', () => {
+        const codes = { ...CODES, sptime: 'Practice slot', coc: 'Chain', patch: 'Patch' };
+        const values = {
+            sptime: 'Thursdays 0200Z',
+            coc: [
+                { role: 'Section Leader', holders: [{ rank: 'Sergeant', name: 'Jay.JH', url: 'https://7cav.us/rosters/profile?uniqueid=1' }], acting: false },
+                { role: 'Platoon Leader', holders: [], acting: false },
+            ],
+            patch: 'https://portal.example/patches/12.png',
+        };
+
+        expect(renderIcs('{{patch}}\nPractice: {{sptime}}\n{{coc}}', codes, values).text).toBe(
+            '[img]https://portal.example/patches/12.png[/img]\nPractice: Thursdays 0200Z\nSection Leader: [url=https://7cav.us/rosters/profile?uniqueid=1]Sergeant Jay.JH[/url]\nPlatoon Leader: Vacant',
+        );
+        expect(renderIcs('{{patch}}{{sptime}}', codes, { patch: '', sptime: '' }).text).toBe('');
+        expect(renderIcs('{{patch}}', codes, { patch: 'javascript:alert(1)' }).text).toBe('');
+    });
+
+    it('fills every sample code, so a template using any of them previews', () => {
+        const sample = icsSample('ics_new_trooper');
+
+        expect(sample.sptime).toBe('Thursdays 0200Z');
+        expect(renderIcs('{{patch}}{{coc}}', { patch: 'p', coc: 'c' }, sample).text).toMatch(/^\[img\]https:\/\/example\.com\/patches\/sample\.png\[\/img\]Assistant Section Leader: Vacant\n/);
+        expect(codeLabel('sptime')).toBe('Practice slot');
+    });
+
     it('says where a transferring sample trooper came from, and nothing for the other kinds', () => {
         expect(icsSample('ics_transfer').from_unit).toBe('2/2/B/1-7');
         expect(icsSample('ics_new_trooper').from_unit).toBe('');
