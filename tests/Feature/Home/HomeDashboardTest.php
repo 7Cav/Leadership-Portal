@@ -19,6 +19,7 @@ use App\Models\Unit;
 use App\Models\UnitKind;
 use App\Models\UnitType;
 use App\Models\User;
+use App\Models\WeeklyReport;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\SyncRunRepository;
@@ -663,4 +664,12 @@ describe('LOA posts that need review after a move (the 2026-10-29 audit)', funct
             ->where('attention.items.0.section.designation', '1/1/A/1-7')
             ->where('attention.items.0.href', route('rollcall.show', ['unit' => $this->s11->id, 'week' => '2026-10-10', 'focus' => $this->joining->id])));
     });
+});
+
+it('says whether demo history is held, so the page can say its figures include it (11DEC26)', function () {
+    dashboard($this->commander)(fn ($page) => $page->where('demoHistory', false));
+
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->s11->id, 'week_start' => $this->week->subWeek(), 'is_demo' => true]);
+
+    dashboard($this->commander)(fn ($page) => $page->where('demoHistory', true));
 });

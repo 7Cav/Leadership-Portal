@@ -27,6 +27,7 @@ use App\Models\UnitType;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportStatus;
 use App\Repositories\AttendanceRepository;
+use App\Repositories\DemoHistoryRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\StaffReportRepository;
 use App\Repositories\TrooperRepository;
@@ -136,6 +137,8 @@ class HomeController extends Controller
                 'start' => $weekStart->toIso8601String(),
                 'reportDue' => WeekOf::reportDue($weekStart)->toIso8601String(),
             ],
+            // Demo history is held (#115): the page says its figures include demo weeks (11DEC26).
+            'demoHistory' => fn () => app(DemoHistoryRepository::class)->any(),
             'kpis' => $roots->isEmpty() ? null : $this->kpiProps($attendance, $roots, $scope, $weekStart),
             'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart, $tree),
             'steps' => $this->stepProps($scope, $weekStart, $reports, $sent),

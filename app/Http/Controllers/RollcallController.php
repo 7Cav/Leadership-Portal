@@ -67,6 +67,7 @@ use App\Models\WeeklyReportStatus;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\CountingMark;
 use App\Repositories\CrossSectionSightingRepository;
+use App\Repositories\DemoHistoryRepository;
 use App\Repositories\GameIdentityLinkException;
 use App\Repositories\GameRepository;
 use App\Repositories\GameServerRepository;
@@ -201,6 +202,8 @@ class RollcallController extends Controller
                 'sections' => $options,
                 'week' => $this->weekProps($weekStart, $currentWeek),
                 'weekRail' => $this->weekRail($sections, $currentWeek, $weekStart, $options),
+                // Demo history is held (#115): the page says its figures include demo weeks (11DEC26).
+                'demoHistory' => fn () => app(DemoHistoryRepository::class)->any(),
             ]);
         }
 
