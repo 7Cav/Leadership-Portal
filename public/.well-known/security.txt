@@ -1,0 +1,51 @@
+# 7Cav Leadership Portal: how to report a bug or a security issue
+#
+# A security issue is anything that lets someone see or change data they
+# should not, act as someone else, or take the portal down. Keep those out
+# of public tickets and issues until they are fixed.
+#
+# Regular bug
+#   7Cav member:   open a ticket at https://7cav.us/tickets/categories/31/create
+#   Not a member:  open an issue at https://github.com/7Cav/Leadership-Portal/issues
+#
+# Sensitive issue
+#   7Cav member:   send a direct message on 7cav.us titled
+#                  "Leadership portal sensitive bug report". This link opens
+#                  it with the portal's maintainers and the current S6 1IC and
+#                  2IC as recipients and the report template filled in:
+#                  https://portal.7cav.us/security/report
+#   Not a member:  report it privately on GitHub:
+#                  https://github.com/7Cav/Leadership-Portal/security/advisories/new
+#
+# What a report needs. A rough report is fine, screenshots help, and you do
+# not need a proof of concept:
+#   What happened:
+#   Where (page or link):
+#   Steps to get there:
+#   What someone could do with it (security issues only):
+#
+# Scope
+#   In:  the Leadership Portal and every page behind its sign-in, and its
+#        source code at https://github.com/7Cav/Leadership-Portal
+#   Out: the 7cav.us forums, milpacs, tickets and other 7Cav websites;
+#        game servers, Discord and TeamSpeak; third-party services the
+#        portal uses or links to; denial of service, load testing and spam;
+#        social engineering or phishing of members and staff; scanner output
+#        with no working issue behind it.
+#
+# While you test: use your own account. Do not open, change or delete
+# another trooper's data beyond what you need to show the issue. Stop once
+# you have shown it, and keep it private until it is fixed.
+#
+# No bounty: 7Cav is a non-profit, so we cannot pay bug bounties. Valid
+# reports are credited in the changelog and in SECURITY.md (tell us if you
+# would rather stay anonymous). Valid reports by 7Cav members may be subject
+# to award recommendations. We aim to reply within 7 days.
+
+Contact: https://portal.7cav.us/security/report
+Contact: https://github.com/7Cav/Leadership-Portal/security/advisories/new
+Expires: 2027-12-01T00:00:00Z
+Acknowledgments: https://github.com/7Cav/Leadership-Portal/blob/develop/SECURITY.md#thanks
+Policy: https://github.com/7Cav/Leadership-Portal/blob/develop/SECURITY.md
+Preferred-Languages: en
+Canonical: https://portal.7cav.us/.well-known/security.txt
