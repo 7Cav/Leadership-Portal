@@ -28,14 +28,26 @@ class Eloquent implements FireteamRepository
             ->keyBy('trooper_id');
     }
 
-    public function makeLeader(int $sectionId, int $trooperId): FireteamAssignment
+    public function makeLeader(int $sectionId, int $trooperId, ?int $team = null): FireteamAssignment
     {
-        return $this->writeAssignment($sectionId, $trooperId, FireteamRole::Leader, null);
+        return $this->writeAssignment($sectionId, $trooperId, FireteamRole::Leader, null, $team);
+    }
+
+    public function keepLetters(int $sectionId, array $teams): void
+    {
+        foreach ($teams as $trooperId => $team) {
+            FireteamAssignment::query()
+                ->where('section_id', $sectionId)
+                ->where('trooper_id', $trooperId)
+                ->where('role', FireteamRole::Leader->value)
+                ->whereNull('team')
+                ->update(['team' => $team]);
+        }
     }
 
     public function makeMember(int $sectionId, int $trooperId, int $leaderTrooperId): FireteamAssignment
     {
-        return $this->writeAssignment($sectionId, $trooperId, FireteamRole::Member, $leaderTrooperId);
+        return $this->writeAssignment($sectionId, $trooperId, FireteamRole::Member, $leaderTrooperId, null);
     }
 
     /**
@@ -83,13 +95,13 @@ class Eloquent implements FireteamRepository
         });
     }
 
-    private function writeAssignment(int $sectionId, int $trooperId, FireteamRole $role, ?int $leaderTrooperId): FireteamAssignment
+    private function writeAssignment(int $sectionId, int $trooperId, FireteamRole $role, ?int $leaderTrooperId, ?int $team): FireteamAssignment
     {
-        return DB::transaction(function () use ($sectionId, $trooperId, $role, $leaderTrooperId) {
+        return DB::transaction(function () use ($sectionId, $trooperId, $role, $leaderTrooperId, $team) {
             FireteamAssignment::query()->upsert(
-                [['section_id' => $sectionId, 'trooper_id' => $trooperId, 'role' => $role->value, 'leader_trooper_id' => $leaderTrooperId]],
+                [['section_id' => $sectionId, 'trooper_id' => $trooperId, 'role' => $role->value, 'leader_trooper_id' => $leaderTrooperId, 'team' => $team]],
                 ['section_id', 'trooper_id'],
-                ['role', 'leader_trooper_id'],
+                ['role', 'leader_trooper_id', 'team'],
             );
 
             return FireteamAssignment::query()->where('section_id', $sectionId)->where('trooper_id', $trooperId)->lockForUpdate()->sole();
