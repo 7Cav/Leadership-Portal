@@ -1,5 +1,0 @@
-#!/command/with-contenv sh
-# The developer console's PTY bridge (#834): a WebSocket on 127.0.0.1:8081 that nginx proxies /console/ws to. It runs
-# as the container's user, www-data, so the shells it starts do too. Its code is in /opt, root's (see the Dockerfile).
-cd /opt/console-bridge || exit 1
-exec node src/server.js

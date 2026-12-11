@@ -60,12 +60,16 @@ test('a section leader links their troopers, hits a collision, then edits and re
     await expect(page.getByTestId('identity-game')).toHaveValue('hll-vietnam');
     await page.getByTestId('identity-id').fill(steam);
     await page.getByTestId('identity-save').click();
-    await expect(rows).toHaveCount(7);
+    // Everyone keeps them, now linked on every game, with the flyout still on them until it is closed.
+    await expect(page.getByTestId('identity-hll-vietnam')).toContainText(steam);
+    await page.getByTestId('identity-cancel').click();
+    await expect(page.getByTestId('identity-form')).toHaveCount(0);
+    await expect(rows).toHaveCount(8);
     // Optional games do not move the count.
     await expect(page.getByTestId('coverage-hll-count')).toHaveText('1 of 8 linked');
 
     // The same Steam ID on another trooper is a readable error on the field, not a 500, and Link stays off until it changes.
-    await rows.first().locator('[data-testid^="open-"]').click();
+    await rows.filter({ hasNotText: firstName }).first().locator('[data-testid^="open-"]').click();
     await page.getByTestId('identity-id').fill(steam);
     await page.getByTestId('identity-save').click();
     await expect(page.getByTestId('error-platform_id')).toContainText(`Already linked to ${firstName} on Hell Let Loose (WW2). One ID belongs to one trooper`);

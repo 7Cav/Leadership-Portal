@@ -170,10 +170,6 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      # The developer console's PTY bridge (#834) is its own package; its tests need ws and xterm, not node-pty's build.
-      - name: Install the console bridge's dependencies
-        run: npm ci --ignore-scripts --prefix console-bridge
-
       - name: Vitest (Vue unit tests)
         run: npm run test:unit
 
@@ -220,9 +216,6 @@ jobs:
       # moderate and below are reported by `npm audit` locally but do not block a merge.
       - name: npm audit (high and above)
         run: npm audit --audit-level=high --package-lock-only
-
-      - name: npm audit, the console bridge (high and above)
-        run: npm audit --audit-level=high --package-lock-only --prefix console-bridge
 
       - name: Set up PHP 8.4
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
