@@ -34,7 +34,8 @@ audience: leader
 ## Stop acting
 
 1. Choose **Stop acting** on the red bar. You are yourself again, on the same page.
-2. If the person stops qualifying while you act, for example they leave their billet or the Cav, act as ends on its own and you are yourself again.
+2. Admins can choose **View only** instead. Acting stops and you view the same person or billet read only, on the same page, under the gold bar.
+3. If the person stops qualifying while you act, for example they leave their billet or the Cav, act as ends on its own and you are yourself again.
 
 ## What act as cannot do
 

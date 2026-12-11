@@ -8,6 +8,7 @@ use App\Authorization\ViewAsKind;
 use App\Authorization\ViewAsTarget;
 use App\Commands\ActAs\StartActingAs;
 use App\Commands\ActAs\StopActingAs;
+use App\Commands\ViewAs\EnterViewAs;
 use App\Models\User;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitCommandMappingRepository;
@@ -89,6 +90,26 @@ class ActAsController extends Controller
     public function destroy(Request $request, StopActingAs $stop): RedirectResponse
     {
         $stop->handle($this->realUser($request));
+
+        return redirect()->to(PreviousPage::of($request) ?? route('home', absolute: false));
+    }
+
+    /**
+     * Stop acting and view the same person or billet read only instead, without going back to the Admin's own view
+     * first. Only an Admin may view as someone, so anyone else is refused before acting stops. Both steps are recorded
+     * as usual: `act_as.stopped`, then `view_as.started`, each with the Admin as actor.
+     */
+    public function view(Request $request, StopActingAs $stop, EnterViewAs $enter): RedirectResponse
+    {
+        $real = $this->realUser($request);
+        abort_unless($this->scope->isAdmin($real), 403);
+
+        $target = $this->actAs->storedFor($real);
+        $stop->handle($real);
+
+        if ($target === null || ! $enter->handle($real, $target)) {
+            throw ValidationException::withMessages(['act_as' => 'Acting stopped, but they can no longer be viewed as.']);
+        }
 
         return redirect()->to(PreviousPage::of($request) ?? route('home', absolute: false));
     }

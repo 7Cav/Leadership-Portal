@@ -30,6 +30,23 @@ describe('act as (#379)', () => {
         expect(del).toHaveBeenCalledWith('/act-as', expect.any(Object));
     });
 
+    it('offers an Admin the way back to viewing them read only, beside Stop acting', async () => {
+        page.props = { actingAs: { kind: 'user', label: 'SGT Vasquez.R', admin: 'Hale.S', view: true }, viewAs: null };
+        const bar = mount(ActingAsBanner);
+
+        const buttons = bar.findAll('button').map((button) => button.text());
+        expect(buttons).toEqual(['View only', 'Stop acting']);
+
+        await bar.get('[data-testid="acting-as-view"]').trigger('click');
+        expect(post).toHaveBeenCalledWith('/act-as/view', {}, expect.any(Object));
+    });
+
+    it('offers a leader acting as someone below them no way to view, since only an Admin views as someone', () => {
+        page.props = { actingAs: { kind: 'user', label: 'SGT Vasquez.R', admin: 'Hale.S', view: false }, viewAs: null };
+
+        expect(mount(ActingAsBanner).find('[data-testid="acting-as-view"]').exists()).toBe(false);
+    });
+
     it('shows no red bar when nobody is acting', () => {
         page.props = { actingAs: null, viewAs: null };
 

@@ -87,7 +87,16 @@ describe('starting', function () {
         $this->actingAs($this->pl)->get('/home')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('auth.user.id', $this->sl1->id)
             ->where('auth.user.is_admin', false)
-            ->where('actingAs', ['kind' => 'user', 'label' => 'SGT Vasquez.R', 'admin' => 'Hale.S']));
+            ->where('actingAs', ['kind' => 'user', 'label' => 'SGT Vasquez.R', 'admin' => 'Hale.S', 'view' => false]));
+    });
+
+    it('refuses a leader the way back to viewing, since only an Admin views as someone, and keeps them acting', function () {
+        leaderStarts($this, $this->pl, $this->sl1);
+
+        $this->actingAs($this->pl)->post('/act-as/view')->assertForbidden();
+
+        expect(AuditLogEntry::where('action', 'act_as.stopped')->exists())->toBeFalse()
+            ->and(AuditLogEntry::where('action', 'view_as.started')->exists())->toBeFalse();
     });
 
     it('gives exactly the person\'s permissions: their section, not the leader\'s platoon', function () {

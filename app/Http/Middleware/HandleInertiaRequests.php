@@ -115,6 +115,8 @@ class HandleInertiaRequests extends Middleware
                 'kind' => $request->attributes->get(ActAs::ACTING_ATTRIBUTE)->billet === null ? 'user' : 'unit',
                 'label' => $request->attributes->get(ActAs::ACTING_ATTRIBUTE)->label,
                 'admin' => $request->attributes->get(ActAs::ADMIN_ATTRIBUTE)->username,
+                // Whether the bar offers to go back to viewing them read only: only an Admin may view as someone.
+                'view' => $this->scope->isAdmin($request->attributes->get(ActAs::ADMIN_ATTRIBUTE)),
             ] : null,
             // Whether the shell offers the act-as picker (#432): a leader with people below them, or an Admin acting as
             // one. Navigation only: every start is checked again by ActAs.
