@@ -36,8 +36,8 @@ const shown = computed(() => {
 
     return showEmpty.value ? props.sections : props.sections.filter((s) => !s.empty);
 });
-// Grouped by platoon, each platoon headed by its company the first time that company comes up (11DEC26): platoon names
-// repeat across companies ("1st Platoon 1/A/1-7", "1st Platoon 1/B/1-7").
+// Grouped by platoon. Across several companies, each platoon is headed by its company the first time that company comes up
+// (11DEC26): platoon names repeat across companies ("1st Platoon 1/A/1-7", "1st Platoon 1/B/1-7").
 const groups = computed(() => {
     const byPlatoon = new Map();
     for (const section of shown.value) {
@@ -46,10 +46,12 @@ const groups = computed(() => {
         byPlatoon.get(key).rows.push(section);
     }
 
+    // A company's own list is the story's, with no company heading: only a wider scope gets them.
+    const several = new Set([...byPlatoon.values()].map((group) => group.company)).size > 1;
     let company = null;
 
     return [...byPlatoon].map(([platoon, group]) => {
-        const opens = group.company !== null && group.company !== company;
+        const opens = several && group.company !== null && group.company !== company;
         company = group.company;
 
         return { platoon, ...group, opensCompany: opens };

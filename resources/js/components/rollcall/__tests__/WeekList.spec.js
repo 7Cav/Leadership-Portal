@@ -107,4 +107,10 @@ describe('WeekList (Story 10.12)', () => {
         expect(wrapper.findAll('[data-section]').map((link) => link.attributes('data-section'))).toEqual(['1', '2', '3']);
         expect(wrapper.get('[data-testid="toggle-empty"]').text()).toBe('Hide the empty sections');
     });
+
+    it('draws no company heading on one company\'s list, as the story does', () => {
+        const sections = [row({ id: 1, company: 'A/1-7', companyName: 'Alpha Company' }), row({ id: 2, platoon: '2/A/1-7', company: 'A/1-7', companyName: 'Alpha Company' })];
+
+        expect(factory({ sections }).find('[data-testid="company-heading"]').exists()).toBe(false);
+    });
 });
