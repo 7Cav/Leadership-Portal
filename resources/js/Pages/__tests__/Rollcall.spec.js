@@ -107,7 +107,9 @@ describe('Rollcall page', () => {
         vi.setSystemTime(new Date('2026-10-08T16:50:00Z'));
         const wrapper = factory();
 
-        expect(wrapper.find('h1').text()).toBe('Roll call, week ending 09OCT26 (03OCT26 to 09OCT26)');
+        expect(wrapper.find('h1').text()).toBe('2nd Section2/1/A/1-7');
+        // As the story: "Week of" its Saturday, in the portal's date style (Story 10.12 story match).
+        expect(wrapper.find('[data-testid="week-heading"]').text()).toBe('Week of Sat 03OCT26');
         expect(wrapper.find('[data-testid="roster-provenance"]').text()).toBe('Roster from milpac, synced 08OCT26 09\u200A14Z (7 h ago)');
         expect(wrapper.find('[data-testid="roster-provenance"] time').attributes('datetime')).toBe('2026-10-08T09:14:00.000Z');
         expect(wrapper.text()).toContain('Signatures close Fri 09OCT26 23\u200A59Z');
@@ -343,7 +345,9 @@ describe('Rollcall page', () => {
     });
 
     it('renders an empty roster as an empty state, not an error', () => {
-        expect(factory({ troopers: [] }).text()).toContain('No troopers placed in this section');
+        const wrapper = factory({ troopers: [] });
+        expect(wrapper.text()).toContain('No troopers are placed in this section');
+        expect(wrapper.get('[data-testid="empty-open-roster"]').attributes('href')).toBe('/roster/12');
     });
 
     it('flags a past week', () => {
@@ -365,7 +369,7 @@ describe('Rollcall page', () => {
         expect(wrapper.find('[data-testid="past-week-notice"]').exists()).toBe(false);
     });
 
-    describe('unfinished past weeks', () => {
+    describe('unfinished past weeks (the section head keeps the flags, Story 10.12 review findings)', () => {
         const STATUS = [
             { date: '2026-09-26', unmarked: 0, posted: true },
             { date: '2026-09-19', unmarked: 3, posted: false },
@@ -419,11 +423,35 @@ describe('Rollcall page', () => {
         expect(wrapper.find('[data-testid="at-risk"]').text()).toContain('PFC Trooper2.A has missed 2 of the last 4 weeks');
     });
 
-    it('shows the section picker when no section is chosen', () => {
-        const wrapper = factory({ section: null, troopers: [] });
+    it('shows the week list when no section is chosen (Story 10.12)', () => {
+        const wrapper = factory({ section: null, troopers: [], weekRail: [{ date: '2026-10-03', needs: 1, current: true }] });
 
-        expect(wrapper.find('h1').text()).toBe('Choose a section');
-        expect(wrapper.find('[data-picker]').text()).toBe('2');
+        expect(wrapper.find('h1').text()).toBe('Roll call');
+        expect(wrapper.find('[data-testid="week-list"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="rail-note"]').text()).toBe('1 need action');
+    });
+
+    it('heads the week list as the story: the week, and "New roll call" with its key in place of the week arrows (Story 10.12 story match)', async () => {
+        const sections = [{ ...SECTION, stage: 'open' }, { ...SECTIONS[1], stage: 'not_created' }];
+        const wrapper = factory({ section: null, troopers: [], sections, weekRail: [{ date: '2026-10-03', needs: 1, current: true }] });
+
+        expect(wrapper.get('[data-testid="list-week"]').text()).toBe('03OCT26 to 09OCT26');
+        expect(wrapper.find('[data-testid="previous-week"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="next-week"]').exists()).toBe(false);
+        const button = wrapper.get('[data-slot="page-actions"] [data-testid="new-rollcall"]');
+        expect(button.attributes('href')).toBe('/rollcall/13');
+        expect(button.text()).toBe('New roll callN');
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }));
+        expect(visit).toHaveBeenCalledWith('/rollcall/13');
+        expect(factory({ section: null, troopers: [], sections: [SECTION] }).find('[data-testid="new-rollcall"]').exists()).toBe(false);
+    });
+
+    it('titles a section in words with its platoon, the callsign a tag beside it (Story 10.12 story match)', () => {
+        const wrapper = factory({ section: { ...SECTION, platoonName: '1st Platoon' } });
+
+        expect(wrapper.find('h1').text()).toBe('2nd Section, 1st Platoon2/1/A/1-7');
+        expect(wrapper.get('[data-testid="section-designation"]').text()).toBe('2/1/A/1-7');
     });
 
     it('explains an empty scope instead of an empty picker', () => {
@@ -952,7 +980,7 @@ describe('Rollcall page', () => {
         it('shows the post from the active template, with its version, and keeps it in step with the marks', async () => {
             const wrapper = factory();
 
-            expect(wrapper.find('[data-testid="template-version"]').text()).toBe('Template version 2');
+            expect(wrapper.find('[data-testid="template-version"]').text()).toBe('· template version 2');
             expect(wrapper.find('[data-testid="forum-bbcode"]').text()).toContain('[b]2/1/A/1-7 Rollcall, week of 03Oct26[/b]');
             expect(wrapper.find('[data-testid="forum-bbcode"]').text()).toContain('[tr][td]PFC[/td][td]Trooper3.A[/td][td]Unsigned[/td][td]Not marked[/td][/tr]');
 
@@ -968,24 +996,24 @@ describe('Rollcall page', () => {
         it('renders from whichever template the server sent, so a new version changes the post', () => {
             const wrapper = factory({ template: { ...TEMPLATE, version: 3, body: 'v3 {{unit}} {{count}}' } });
 
-            expect(wrapper.find('[data-testid="template-version"]').text()).toBe('Template version 3');
+            expect(wrapper.find('[data-testid="template-version"]').text()).toBe('· template version 3');
             expect(wrapper.find('[data-testid="forum-bbcode"]').text()).toBe('v3 2/1/A/1-7 3');
         });
 
-        it('opens on a preview drawn as the forum shows the post, with the BBCode one tab away', async () => {
+        it('opens on the post as the forum will show it, with "Show BBCode" swapping in the text that is copied', async () => {
             const wrapper = factory({ template: { ...TEMPLATE, body: '[B]{{unit}}[/B] [I]{{count}} troopers[/I]' } });
-            const panel = (testid) => wrapper.get(`[data-testid="${testid}"]`).element.closest('[role="tabpanel"]');
+            const shown = (testid) => wrapper.get(`[data-testid="${testid}"]`).element.style.display !== 'none';
 
             expect(wrapper.get('[data-testid="forum-preview"] strong').text()).toBe('2/1/A/1-7');
             expect(wrapper.get('[data-testid="forum-preview"] em').text()).toBe('3 troopers');
-            expect(wrapper.get('[data-testid="forum-view-preview"]').attributes('aria-selected')).toBe('true');
-            expect(panel('forum-bbcode').hidden).toBe(true);
+            expect(shown('forum-bbcode')).toBe(false);
 
-            await wrapper.get('[data-testid="forum-view-bbcode"]').trigger('mousedown', { button: 0 });
+            await wrapper.get('[data-testid="forum-view-bbcode"]').trigger('click');
 
-            expect(panel('forum-bbcode').hidden).toBe(false);
-            expect(panel('forum-preview').hidden).toBe(true);
+            expect(shown('forum-bbcode')).toBe(true);
+            expect(shown('forum-preview')).toBe(false);
             expect(wrapper.get('[data-testid="forum-bbcode"]').text()).toBe('[B]2/1/A/1-7[/B] [I]3 troopers[/I]');
+            expect(wrapper.get('[data-testid="forum-view-preview"]').text()).toBe('Show the preview');
         });
 
         it.each([
@@ -1437,7 +1465,7 @@ describe('Rollcall page', () => {
 
                 expect(count(wrapper).text()).toBe('2 unmatched players');
                 expect(wrapper.find('[data-step="2"]').attributes('aria-label')).toBe('Step 2, Section practice, All marked, 2 unmatched players');
-                expect(wrapper.find('[data-step="2"]').classes()).toContain('after:bg-warning/70');
+                expect(wrapper.find('[data-step="2"]').attributes('data-state')).toBe('warn');
             });
 
             it('is hidden with nobody unlinked, or with no capture', () => {
@@ -2211,7 +2239,10 @@ describe('Rollcall page', () => {
             expect(factory({ week: { ...WEEK, date: '2026-09-26', isCurrent: false } }).find('[data-testid="choose-section"]').attributes('href')).toBe(
                 '/rollcall?pick=1&week=2026-09-26',
             );
-            expect(factory({ sections: [SECTION] }).find('[data-testid="choose-section"]').exists()).toBe(false);
+            expect(factory({ sections: [SECTION] }).find('[data-testid="choose-section"]').exists()).toBe(true);
+            // "Switch section" on the title row whatever the scope, as the story; All sections sits in the More menu.
+            expect(factory({ sections: [SECTION] }).get('[data-testid="switch-section"]').text()).toBe('Switch section');
+            expect(factory().get('[data-testid="rollcall-more"]').attributes('aria-label')).toBe('More for this roll call');
         });
     });
 
@@ -2221,18 +2252,27 @@ describe('Rollcall page', () => {
         it('names the running week in "Go to this week", since the bare URL opens the week still due', () => {
             const wrapper = factory({ week: DUE });
 
-            expect(wrapper.findAll('a').find((a) => a.text() === 'Go to this week').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
+            expect(wrapper.findAll('a').find((a) => a.text() === 'This week').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
             expect(wrapper.find('[data-testid="next-week"]').attributes('href')).toBe('/rollcall/12?week=2026-10-03');
         });
 
-        it('grays out "Go to this week" while on this week, and links it from any other week', () => {
-            const here = factory().find('[data-testid="go-to-this-week"]');
-            expect(here.element.tagName).toBe('BUTTON');
-            expect(here.attributes('disabled')).toBeDefined();
-            expect(here.text()).toBe('Go to this week');
+        it('leaves "This week" out while on this week, and links it from any other week', () => {
+            expect(factory().find('[data-testid="go-to-this-week"]').exists()).toBe(false);
 
             const away = factory({ week: { ...WEEK, date: '2026-09-26', isCurrent: false } }).find('[data-testid="go-to-this-week"]');
             expect(away.element.tagName).toBe('A');
+        });
+
+        it('keeps one meta line and folds the close time, sync, slot and confirmation under Details (10.12 review findings)', async () => {
+            const wrapper = factory();
+            const toggle = wrapper.get('[data-testid="week-details-toggle"]');
+            const details = wrapper.get('[data-testid="week-details"]');
+            const open = details.attributes('style') ?? '';
+
+            await toggle.trigger('click');
+            expect(toggle.attributes('aria-expanded')).toBe(open.includes('display: none') ? 'true' : 'false');
+            expect(details.find('[data-testid="roster-provenance"]').exists()).toBe(true);
+            expect(wrapper.get('[data-slot="page-actions"]').find('[data-testid="save-state"]').exists()).toBe(true);
         });
 
         it('keeps the running week in the picker link once there', () => {
@@ -2525,28 +2565,72 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         expect(push.mock.calls.at(-1)[0].url).toBe('/rollcall/12?step=3');
     });
 
-    it('lists signatures and practice marks together on sign and mark, the number keys setting the focused card\'s own kind', async () => {
+    it('asks two choices per trooper on sign and mark, the number keys setting the focused choice (Story 10.12)', async () => {
         page.url = '/rollcall/12?step=3';
         const wrapper = cycle({ flow: CREATED, practice: POSTED });
 
         expect(wrapper.get('[data-testid="cycle-state"]').text()).toBe('Posted · open');
-        const signature = wrapper.find('[data-kind="signature"] [data-trooper="3"] [data-card-face]');
-        expect(signature.exists()).toBe(true);
-        expect(wrapper.find('[data-kind="practice"] [data-trooper="3"] [data-card-face]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sign-tallies"]').exists()).toBe(true);
+        const row = () => wrapper.get('[data-testid="open-list"] [data-trooper="3"]');
+        const signature = row().get('[data-kind="signature"][data-card-face]');
+        expect(signature.attributes('aria-invalid')).toBe('true');
+        expect(row().find('[data-kind="practice"][data-card-face]').exists()).toBe(true);
+        expect(row().find('[data-testid="choice-note-none"]').text()).toBe('No reply in the thread yet');
+        expect(wrapper.get('[data-testid="sign-heading"]').text()).toMatch(/troopers? still needs? a choice$/);
 
         signature.element.focus();
         await signature.trigger('keydown', { key: '2' });
-        expect(wrapper.find('[data-kind="signature"] [data-trooper="3"] button[data-value="cannot_attend"]').attributes('aria-pressed')).toBe('true');
+        expect(row().get('[data-kind="signature"] button[data-value="cannot_attend"]').attributes('aria-checked')).toBe('true');
 
-        // The signature moved the trooper's practice card into another group: read it again.
-        const practice = wrapper.find('[data-kind="practice"] [data-trooper="3"] [data-card-face]');
+        const practice = row().get('[data-kind="practice"][data-card-face]');
         practice.element.focus();
         await practice.trigger('keydown', { key: '2' });
-        expect(wrapper.find('[data-kind="practice"] [data-trooper="3"] button[data-value="missed"]').attributes('aria-pressed')).toBe('true');
+        expect(row().get('[data-kind="practice"] button[data-value="missed"]').attributes('aria-checked')).toBe('true');
+        // Chosen on this visit, so the row stays in the open list rather than jumping into "Both chosen".
+        expect(wrapper.find('[data-testid="open-list"] [data-trooper="3"]').exists()).toBe(true);
 
         await wrapper.get('[data-testid="continue-to-close"]').trigger('click');
         expect(push.mock.calls.at(-1)[0].url).toBe('/rollcall/12?step=4');
+    });
+
+    it('keeps sign and mark to the story: one bulk action top right, the rest in its More menu and folds (Story 10.12 story match)', async () => {
+        page.url = '/rollcall/12?step=3';
+        const wrapper = cycle({ flow: CREATED, practice: POSTED });
+        const toolbar = wrapper.get('[data-testid="sign-mark-toolbar"]');
+
+        expect(toolbar.get('[data-testid="mark-all-present"]').text()).toBe('Mark the rest attended at SP');
+        expect(toolbar.get('[data-testid="sign-more"]').attributes('aria-expanded')).toBe('false');
+        expect(toolbar.find('[data-testid="mark-rest-missed"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sign-mark-filter"]').exists()).toBe(false);
+        // The counts and the keys fold under the list.
+        expect(wrapper.get('[data-testid="counts-fold"]').attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('#sign-counts').attributes('style')).toContain('display: none');
+        expect(wrapper.get('#sign-counts').find('[data-testid="keyboard-card"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="guests-fold"]').text()).toContain('Guests at this practice');
+        // The step rail reads as the story.
+        expect(wrapper.get('[data-step="3"]').text()).toMatch(/still needs? a choice/);
+    });
+
+    it('folds troopers with both chosen into "Both chosen", and locks a trooper on leave (Story 10.12)', async () => {
+        page.url = '/rollcall/12?step=3';
+        const wrapper = cycle({
+            flow: CREATED,
+            practice: POSTED,
+            troopers: [trooper(1, 'will_attend', 'present'), trooper(2, 'unsigned', null), { ...trooper(4, 'unsigned', null), loa: { state: 'covered', typeLabel: 'LOA', endsAt: '2026-10-20' } }],
+        });
+
+        expect(wrapper.get('[data-testid="settled-count"]').text()).toBe('2');
+        // A button, not <details>, so the folded rows keep the open list's columns.
+        const fold = wrapper.get('[data-testid="settled"]');
+        expect(fold.element.tagName).toBe('BUTTON');
+        expect(fold.attributes('aria-expanded')).toBe('false');
+        await fold.trigger('click');
+        expect(fold.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.findAll('[data-testid="open-list"] [data-trooper]').map((li) => li.attributes('data-trooper'))).toEqual(['2']);
+        const locked = wrapper.get('[data-trooper="4"] [data-slot="choice-locked"]');
+        expect(locked.text()).toContain('signing and SP set from the leave');
+        expect(locked.attributes('title')).toBe('Set from the LOA thread, not by hand');
+        expect(wrapper.get('[data-testid="sign-missing"]').text()).toBe('Choose a signing and an SP mark for 1 more first');
     });
 
     it('closes for review through the weekly report\'s send dialog', async () => {
@@ -2619,7 +2703,7 @@ describe('Rollcall page: a week on each flow (#703)', () => {
             reportDraft: DRAFT,
         });
 
-        expect(wrapper.get('[data-reason-trooper="2"]').text()).toContain('missed without signing. Why?');
+        expect(wrapper.get('[data-reason-trooper="2"]').text()).toContain('· missed without signing');
         await wrapper.get('[data-testid="close-notes"]').setValue('Good session.');
         await wrapper.get('[data-reason-trooper="2"] select').setValue('no_notice');
         post.mockResolvedValue({ ok: true, status: 200, data: { reportDraft: DRAFT } });

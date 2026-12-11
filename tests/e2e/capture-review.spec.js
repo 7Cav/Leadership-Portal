@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // Story 7.8 happy path, against CaptureReviewSeeder: Brandt.K leads a section whose practice this week
 // was captured from CRCON, with Okafor.D and Lindqvist.E pre-marked present (auto) and Reyes.J not seen.
 
 test('a section leader reviews a captured practice, overrides an auto mark and confirms it', async ({ page }) => {
-    await page.goto('/__e2e/login/Brandt.K?to=/rollcall');
+    await openOwnRollcall(page, 'Brandt.K');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await page.getByRole('button', { name: /^Step 2, Section practice/ }).click();
 
@@ -42,7 +43,7 @@ test('a section leader reviews a captured practice, overrides an auto mark and c
 // write makeups until practice time slots exist (2026-10-23). The card
 // shows it with the auto source rather than "by hand".
 test('an automatic makeup shows on the trooper\'s own rollcall with the auto source', async ({ page }) => {
-    await page.goto('/__e2e/login/Brandt.K?to=/rollcall');
+    await openOwnRollcall(page, 'Brandt.K');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await page.getByRole('button', { name: /^Step 2, Section practice/ }).click();
 

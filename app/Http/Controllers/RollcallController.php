@@ -45,7 +45,6 @@ use App\Commands\Practices\SectionsWithoutSlot;
 use App\Commands\Practices\SetPracticeSlot;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Kpi\AutoExcused;
-use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\TrooperAttendance;
 use App\Loa\LoaCover;
@@ -73,12 +72,11 @@ use App\Repositories\GameRepository;
 use App\Repositories\PracticeCapturePlayerRepository;
 use App\Repositories\PracticeTiming;
 use App\Repositories\ReportEditWindow;
+use App\Repositories\RollcallFlow;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperGameIdentityRepository;
 use App\Repositories\TrooperRepository;
-use App\Repositories\UnitActingLeadRepository;
 use App\Repositories\UnitCommandMappingRepository;
-use App\Repositories\UnitDesignationOrder;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\WeeklyReportRepository;
@@ -91,13 +89,13 @@ use App\Rollcall\SectionFireteams;
 use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateResolver;
 use App\Rollcall\WeekEvents;
+use App\Support\Time\PracticeWindow;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -121,16 +119,6 @@ use Throwable;
  */
 class RollcallController extends Controller
 {
-    /**
-     * The cookie that remembers the section a user last opened, suffixed with their user id so two
-     * people sharing a browser keep their own. Encrypted like every portal cookie, so it is only
-     * ever a section id the portal set; it is still checked against the scope before it is used.
-     */
-    private const REMEMBERED_SECTION_COOKIE = 'rollcall_section_';
-
-    /** How long the remembered section is kept: a year, in minutes. */
-    private const REMEMBERED_SECTION_MINUTES = 525_600;
-
     /**
      * How many past weeks the week navigation flags when they still need work: the KPI window, the
      * weeks whose marks still feed the at-risk flags (AD-21).
@@ -164,8 +152,6 @@ class RollcallController extends Controller
         private readonly SectionFireteams $fireteams,
         private readonly RollcallGuests $guests,
         private readonly GameRepository $games,
-        private readonly Headcount $headcount,
-        private readonly UnitActingLeadRepository $actingLeads,
         private readonly CrossSectionSightingRepository $sightings,
         private readonly MarkAttendanceHandler $makeups,
         private readonly UpcomingLeave $upcomingLeave,
@@ -180,12 +166,9 @@ class RollcallController extends Controller
     ) {}
 
     /**
-     * The rollcall of `$unit` for the requested week. Without a unit, a section leader lands on
-     * their own section and anyone whose scope holds exactly one section on that one; everyone
-     * else gets the section picker. The section the user last opened in this browser wins over
-     * both while it is still in their scope. `?pick=1` always gets the picker (the page's "Choose a
-     * section" link). A view-as preview neither follows nor records the remembered section, so it
-     * never moves the real user's choice.
+     * The rollcall of `$unit` for the requested week. Without a unit, everyone gets the week list of
+     * the sections in their scope (Story 10.12: the list is the landing, a section leader included);
+     * `?pick=1` is still accepted and reads the same.
      *
      * Without `?week`, a section opens on the week whose report is still due ({@see WeekOf::reporting()}) while
      * that section has not sent it: on the Saturday after a week ends, the leader lands on the week they still
@@ -207,35 +190,20 @@ class RollcallController extends Controller
 
         $scope = $this->scope->resolve($user);
         $sections = $this->units->sectionsAmong($scope);
-        // A week the leader named is kept on the redirect, even the running one: without it the section would open
-        // on a report still due instead.
-        $weekQuery = $request->query('week') === null ? [] : ['week' => $weekStart->toDateString()];
-        $previewing = $this->scope->activeViewAs($user) !== null;
 
         if ($unit === null) {
-            $landing = match (true) {
-                $request->boolean('pick') => null,
-                $previewing => $this->landingSection($user, $sections),
-                default => $this->rememberedSection($request, $user, $sections) ?? $this->landingSection($user, $sections),
-            };
-
-            if ($landing !== null) {
-                return redirect()->route('rollcall.show', ['unit' => $landing->id, ...$weekQuery]);
-            }
+            $options = $this->pickerOptions($sections, $weekStart);
 
             return Inertia::render('Rollcall', [
                 'section' => null,
-                'sections' => $this->pickerOptions($sections, $weekStart),
+                'sections' => $options,
                 'week' => $this->weekProps($weekStart, $currentWeek),
+                'weekRail' => $this->weekRail($sections, $currentWeek, $weekStart, $options),
             ]);
         }
 
         // Scope first, so a unit outside it is a 403 whether or not it exists (AD-8).
         $section = $this->pages->rollcall($user, $unit, $scope)->orAbort();
-
-        if (! $previewing) {
-            Cookie::queue(self::REMEMBERED_SECTION_COOKIE.$user->id, (string) $section->id, self::REMEMBERED_SECTION_MINUTES);
-        }
 
         $reportingWeek = WeekOf::reporting(CarbonImmutable::now());
 
@@ -823,49 +791,6 @@ class RollcallController extends Controller
     }
 
     /**
-     * The section this user last opened in this browser, when it is still one of `$sections` (their
-     * scope); null otherwise.
-     *
-     * @param  Collection<int, Unit>  $sections
-     */
-    private function rememberedSection(Request $request, User $user, Collection $sections): ?Unit
-    {
-        $id = (int) $request->cookie(self::REMEMBERED_SECTION_COOKIE.$user->id);
-
-        return $id > 0 ? $sections->firstWhere('id', $id) : null;
-    }
-
-    /**
-     * The section a user opens the rollcall on without choosing: the one their billet commands, else
-     * one they are acting lead of, else the first section of the first platoon in their scope, in
-     * designation order ({@see UnitDesignationOrder}). Only a section with troopers is landed on
-     * ({@see Headcount::withoutEmptyLineUnits()}, #426) unless every one in scope is empty; the
-     * picker still lists the empty ones. In a person preview the billet and acting leads are the
-     * previewed person's ({@see ScopeResolver::landingAccount()}), so the preview opens where they
-     * would. Null only when their scope holds no section, which leaves the (empty) picker.
-     *
-     * @param  Collection<int, Unit>  $sections  the sections in the user's scope
-     */
-    private function landingSection(User $user, Collection $sections): ?Unit
-    {
-        $withTroopers = $this->headcount->withoutEmptyLineUnits($sections);
-        $candidates = $withTroopers->isEmpty() ? $sections : $withTroopers;
-
-        $account = $this->scope->landingAccount($user);
-        $commanded = $account === null ? null : $this->commands->commandedUnitFor($account);
-        $own = $commanded === null ? null : $candidates->firstWhere('id', $commanded->id);
-
-        if ($own !== null) {
-            return $own;
-        }
-
-        $ordered = $candidates->count() <= 1 ? $candidates : UnitDesignationOrder::sort($candidates, $this->units->tree());
-        $actingFor = ($account === null ? collect() : $this->actingLeads->unitsLedBy($account))->pluck('id')->flip();
-
-        return $ordered->first(fn (Unit $section) => $actingFor->has($section->id)) ?? $ordered->first();
-    }
-
-    /**
      * The section's report for the week shown, for the deadline banner: when it falls due (AD-11,
      * `WeekOf::reportDue`), whether it is sent, where to write it, and when an unsent one stops
      * being called overdue: once the week leaves the KPI window ({@see KpiService::WINDOW_WEEKS}
@@ -902,7 +827,9 @@ class RollcallController extends Controller
     }
 
     /**
-     * The picker's sections ({@see RollcallRoster::options()}), each with where its rollcall stands for the week.
+     * The picker's sections ({@see RollcallRoster::options()}), each with where its rollcall stands for the week: the
+     * progress counts, and for the week list (Story 10.12) who leads the section (`leader`, null with nobody in the
+     * billet), when practice starts (`practiceAt`, null with no slot or a cancelled week), the signed and marked tallies and the stage the week's cycle is at ({@see self::stage()}).
      *
      * @param  Collection<int, Unit>  $sections
      * @return list<array<string, mixed>>
@@ -922,22 +849,133 @@ class RollcallController extends Controller
             fn (LoaCover $cover) => $cover->isCovered(),
         )), ...array_keys($this->autoExcused->forTroopers(array_keys($rollcalls->sections), $weekStart))];
         $progress = $this->attendance->weekProgress($ids, $weekStart, $covered, $rollcalls->asPlaced ? $rollcalls->sections : null);
+        $practices = $this->practices->forSections($ids, $weekStart);
+        $slots = $this->schedule->slotsOf($ids);
+        $closed = $this->closedSections($ids, $weekStart);
+        // Late only once the report is overdue (2359Z the Saturday after the week), not all through reporting Saturday
+        // (Story 10.12 review findings).
+        $ended = WeekOf::reportDue($weekStart)->lessThan(CarbonImmutable::now());
+        // Who leads each section, named under it on the week list (Story 10.12 review): the trooper its billet maps to.
+        $leaders = $this->commands->commandersOf($ids);
+        // A section with no practice row yet takes the week's own flow: read once, not once per section.
+        $weekFlow = RollcallFlow::forWeek($weekStart);
 
-        return array_map(function (array $option) use ($progress) {
+        return array_map(function (array $option) use ($progress, $practices, $slots, $closed, $ended, $weekStart, $leaders, $weekFlow) {
             $week = $progress->get($option['id']);
+            $practice = $practices->get($option['id']);
+            $strength = $week?->strength ?? 0;
+            $onLoa = $week?->onLoa ?? 0;
+            $unsigned = $week?->unsigned ?? 0;
+            $unmarked = $week === null ? 0 : $week->strength - $week->marked;
+            // The three-step flow has no create or post step, so its week is open from the start.
+            $v1 = ($practice === null ? $weekFlow : (int) $practice->flow_version) === RollcallFlow::V1;
+            $created = $v1 || $practice?->rollcall_created_at !== null;
 
             return [
                 ...$option,
                 'progress' => [
-                    'strength' => $week?->strength ?? 0,
-                    'onLoa' => $week?->onLoa ?? 0,
-                    'unsigned' => $week?->unsigned ?? 0,
-                    'unmarked' => $week === null ? 0 : $week->strength - $week->marked,
+                    'strength' => $strength,
+                    'onLoa' => $onLoa,
+                    'unsigned' => $unsigned,
+                    'unmarked' => $unmarked,
                     'started' => $week !== null && ($week->signed > 0 || $week->marked > $week->onLoa),
                     'posted' => $week?->postedAt !== null,
                 ],
+                'leader' => $leaders->get($option['id'])?->display_name,
+                'practiceAt' => $this->practiceStart($practice, $slots[$option['id']] ?? null, $weekStart)?->toIso8601String(),
+                // Out of those with something to sign or mark: a trooper on leave counts as neither.
+                'signed' => $strength > $onLoa ? [$strength - $onLoa - $unsigned, $strength - $onLoa] : null,
+                'marked' => $strength > $onLoa ? [max(0, $strength - $onLoa - $unmarked), $strength - $onLoa] : null,
+                'stage' => self::stage(in_array($option['id'], $closed, true), $created, $v1 || $week?->postedAt !== null, $ended, $unsigned + $unmarked === 0),
             ];
         }, $this->roster->options($sections));
+    }
+
+    /**
+     * Where a section's week stands on the week list (Story 10.12): `closed` once its report is sent, `not_created`
+     * before a flow 2 roll call is created, `created` until it is marked posted, `late` once the week ended without
+     * closing, `ready` when everyone has signed and is marked, else `open`.
+     */
+    private static function stage(bool $closed, bool $created, bool $posted, bool $ended, bool $settled): string
+    {
+        return match (true) {
+            $closed => 'closed',
+            ! $created => 'not_created',
+            ! $posted && ! $ended => 'created',
+            $ended => 'late',
+            $settled => 'ready',
+            default => 'open',
+        };
+    }
+
+    /**
+     * When the week's practice starts, from the one-off move or the slot as it stands now; null with no slot or a
+     * cancelled week. The list only names it: the roll call itself reads the slot the week had ({@see PracticeSchedule}).
+     *
+     * @param  array{weekday: int, startMinute: int}|null  $slot
+     */
+    private function practiceStart(?SectionPractice $practice, ?array $slot, CarbonImmutable $weekStart): ?CarbonImmutable
+    {
+        if ($practice?->slot_cancelled === true) {
+            return null;
+        }
+        if ($practice?->slot_moved_to !== null) {
+            return CarbonImmutable::instance($practice->slot_moved_to)->utc();
+        }
+
+        return $slot === null ? null : PracticeWindow::inWeek($weekStart, $slot['weekday'], $slot['startMinute'])->start;
+    }
+
+    /**
+     * The sections of `$ids` whose report for the week is sent and not reopened for an edit: the week is closed. A demo
+     * report closes it only when `$withDemo` (the week rail, which asks only whether anything is left to do).
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    private function closedSections(array $ids, CarbonImmutable $weekStart, bool $withDemo = false): array
+    {
+        return $this->reports->forUnits($ids, $weekStart)
+            ->filter(fn ($report) => ReportEditWindow::isFrozen($report) && ($withDemo || ! $report->is_demo))
+            ->keys()
+            ->all();
+    }
+
+    /**
+     * The rail of weeks beside the week list (Story 10.12): this week and the four before it, newest first, each with
+     * how many sections still need something. This week counts the sections not yet ready to close; an earlier week
+     * the ones whose report is not sent. It replaces the unfinished-week flags the week arrows carried.
+     *
+     * @param  Collection<int, Unit>  $sections
+     * @param  list<array<string, mixed>>  $selected  the options of `$selectedWeek`, reused when it is this week
+     * @return list<array{date: string, needs: int, current: bool, overdue: bool}>
+     */
+    private function weekRail(Collection $sections, CarbonImmutable $currentWeek, CarbonImmutable $selectedWeek, array $selected): array
+    {
+        $rail = [];
+
+        for ($back = 0; $back < 5; $back++) {
+            $week = $currentWeek->subWeeks($back);
+
+            if (WeekOf::isBeforeFloor($week)) {
+                break;
+            }
+
+            if ($back === 0) {
+                $options = $week->equalTo($selectedWeek) ? $selected : $this->pickerOptions($sections, $week);
+                $needs = count(array_filter($options, fn (array $option) => ! in_array($option['stage'], ['ready', 'closed'], true)));
+            } else {
+                // Only the sections that existed by the week's end owe it, and a week a demo report closed is done
+                // (review findings).
+                $owing = $sections->filter(fn (Unit $section) => $section->created_at === null || $section->created_at->lessThan($week->addWeek()))->modelKeys();
+                $needs = count($owing) - count($this->closedSections($owing, $week, withDemo: true));
+            }
+
+            // A past week is overdue only once its report is: last week is still due through reporting Saturday.
+            $rail[] = ['date' => $week->toDateString(), 'needs' => $needs, 'current' => $back === 0, 'overdue' => $back > 0 && WeekOf::reportDue($week)->lessThan(CarbonImmutable::now())];
+        }
+
+        return $rail;
     }
 
     /**

@@ -190,10 +190,10 @@ it('points at each roll call step in turn: its tab while another step is open, t
     expect($highlight())->toBe('[data-step="2"]:not([aria-current="step"]), section[aria-labelledby="step-2-title"] [data-testid="mark-posted"]');
 
     $this->postJson("/rollcall/{$section}/posted", ['week' => $week])->assertOk();
-    expect($highlight())->toBe('[data-step="3"]:not([aria-current="step"]), section[aria-labelledby="step-3-title"] [data-kind="signature"] [data-trooper="'.$demo.'"]');
+    expect($highlight())->toBe('[data-step="3"]:not([aria-current="step"]), section[aria-labelledby="step-3-title"] [data-kind="signature"] [data-trooper="'.$demo.'"], section[aria-labelledby="step-3-title"] [data-trooper="'.$demo.'"] [data-kind="signature"]');
 
     $this->postJson("/rollcall/{$section}", ['week' => $week, 'marks' => [['trooper_id' => $demo, 'rollcall' => 'will_attend']]])->assertOk();
-    expect($highlight())->toBe('[data-step="3"]:not([aria-current="step"]), section[aria-labelledby="step-3-title"] [data-kind="practice"] [data-trooper="'.$demo.'"]');
+    expect($highlight())->toBe('[data-step="3"]:not([aria-current="step"]), section[aria-labelledby="step-3-title"] [data-kind="practice"] [data-trooper="'.$demo.'"], section[aria-labelledby="step-3-title"] [data-trooper="'.$demo.'"] [data-kind="practice"]');
 
     markDemo($this, $leader->id, $section, $week);
     expect($highlight())->toBe('[data-testid="confirm-practice"]');

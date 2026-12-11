@@ -7,7 +7,8 @@ import { Link } from '@inertiajs/vue3';
 // `crumbs` is `[{ label, href }]`; the last one is where you are and has no link. `title-suffix` sits in the heading
 // after the title, for a mark that belongs to it (a unit's guidon and nickname). The actions share the title row, top
 // right, as in the Epic 1 shell (rework/foundation/AppShell.vue), with no rule under the header: a tab row draws its own
-// line. The actions drop under the title only when the row is too narrow for both (a phone).
+// line. The actions drop under the title only when the row is too narrow for both (a phone). `details` is a row under it
+// all for the page's working state that needs controls rather than a line of text (the roll call's slot, confirm and save state).
 defineProps({
     title: { type: String, required: true },
     crumbs: { type: Array, default: () => [] },
@@ -32,6 +33,7 @@ defineProps({
             </div>
             <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2" data-slot="page-actions"><slot name="actions" /></div>
         </div>
+        <div v-if="$slots.details" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground" data-slot="page-details"><slot name="details" /></div>
         <div v-if="$slots.notice" class="mt-4"><slot name="notice" /></div>
         <div v-if="$slots.tabs" class="mt-4"><slot name="tabs" /></div>
     </header>

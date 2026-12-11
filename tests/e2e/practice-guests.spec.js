@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openOwnRollcall } from './open-rollcall.js';
 
 // JSAM evidence (decided 2026-10-23), against GuestPracticeSeeder: Osei.K leads 1/1/D/1-7, where he added Faraday.M
 // (1/2/D/1-7) as a guest at the last two practices. Osei adds him by hand for this week's practice: he is listed on the
@@ -6,7 +7,7 @@ import { expect, test } from '@playwright/test';
 // section's roster.
 
 test('a section leader adds a guest from another section, who then shows as a JSAM candidate on the roster', async ({ page }) => {
-    await page.goto('/__e2e/login/Osei.K?to=/rollcall');
+    await openOwnRollcall(page, 'Osei.K');
     await expect(page).toHaveURL(/\/rollcall\/\d+$/);
     await page.getByRole('button', { name: /^Step 2, Section practice/ }).click();
 

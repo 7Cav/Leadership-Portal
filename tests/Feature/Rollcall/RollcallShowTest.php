@@ -17,7 +17,6 @@ use App\Models\UnitType;
 use App\Models\User;
 use App\Models\WeeklyReport;
 use App\Repositories\SectionPracticeRepository;
-use App\Repositories\UnitRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -253,20 +252,23 @@ it('403s a unit nobody can scope (it does not exist) and 404s a unit that is not
     $this->actingAs($admin)->get("/rollcall/{$this->platoon->id}")->assertNotFound();
 });
 
-it('lands a section leader on the section their billet commands', function () {
+it('opens the week list for a section leader too, on the week they named', function () {
     $leader = User::factory()->serving()->create(['cav_id' => 4242]);
     Trooper::factory()->create(['cav_id' => 4242, 'cav_position_id' => 77]);
     UnitCommandMapping::factory()->create(['unit_id' => $this->sibling->id, 'cav_position_id' => 77]);
 
     $this->actingAs($leader)->get('/rollcall?week=2026-09-30')
-        ->assertRedirect("/rollcall/{$this->sibling->id}?week=2026-09-26");
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Rollcall')->where('section', null)->where('week.date', '2026-09-26')->has('sections', 1));
 });
 
-it('lands a user whose scope holds a single section on it', function () {
-    $this->actingAs($this->leader)->get('/rollcall')->assertRedirect("/rollcall/{$this->section->id}");
+it('opens the week list for a user whose scope holds a single section (Story 10.12)', function () {
+    $this->actingAs($this->leader)->get('/rollcall')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('section', null)->has('sections', 1));
 });
 
-it('gives the picker to anyone who asks for it with ?pick, instead of landing them on a section', function () {
+it('still reads ?pick, the old link to the list, the same as the bare URL', function () {
     $leader = User::factory()->serving()->create(['cav_id' => 4242]);
     Trooper::factory()->create(['cav_id' => 4242, 'cav_position_id' => 77]);
     UnitCommandMapping::factory()->create(['unit_id' => $this->sibling->id, 'cav_position_id' => 77]);
@@ -285,77 +287,10 @@ it('gives the picker to anyone who asks for it with ?pick, instead of landing th
         ->assertInertia(fn ($page) => $page->where('section', null)->has('sections', 1));
 });
 
-it('remembers the section a user opens, per user, but not during a view-as preview', function () {
+it('no longer remembers the section a user opens', function () {
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
         ->assertOk()
-        ->assertCookie("rollcall_section_{$this->leader->id}", (string) $this->section->id);
-
-    $admin = User::factory()->admin()->create();
-    $this->actingAs($admin)->post('/view-as', ['kind' => 'unit', 'id' => $this->platoon->id]);
-    $this->actingAs($admin)->get("/rollcall/{$this->sibling->id}")
-        ->assertOk()
-        ->assertCookieMissing("rollcall_section_{$admin->id}");
-});
-
-it('lands a leader on the section they last opened, ahead of the one their billet commands', function () {
-    $leader = User::factory()->serving()->create(['cav_id' => 4242]);
-    Trooper::factory()->create(['cav_id' => 4242, 'cav_position_id' => 77]);
-    UnitCommandMapping::factory()->create(['unit_id' => $this->sibling->id, 'cav_position_id' => 77]);
-    PortalRoleGrant::factory()->create(['user_id' => $leader->id, 'unit_id' => $this->section->id]);
-
-    $this->actingAs($leader)->withCookie("rollcall_section_{$leader->id}", (string) $this->section->id)
-        ->get('/rollcall?week=2026-09-30')
-        ->assertRedirect("/rollcall/{$this->section->id}?week=2026-09-26");
-});
-
-it('ignores a remembered section outside the scope, or remembered for another user, and for ?pick', function () {
-    $leader = User::factory()->serving()->create(['cav_id' => 4242]);
-    Trooper::factory()->create(['cav_id' => 4242, 'cav_position_id' => 77]);
-    UnitCommandMapping::factory()->create(['unit_id' => $this->sibling->id, 'cav_position_id' => 77]);
-    PortalRoleGrant::factory()->create(['user_id' => $leader->id, 'unit_id' => $this->section->id]);
-    $outside = Unit::factory()->create(['type' => UnitType::Section, 'name' => '1st Section', 'path' => '800/']);
-
-    $this->actingAs($leader)->withCookie("rollcall_section_{$leader->id}", (string) $outside->id)
-        ->get('/rollcall')->assertRedirect("/rollcall/{$this->sibling->id}");
-    $this->actingAs($leader)->withCookie("rollcall_section_{$this->leader->id}", (string) $this->section->id)
-        ->get('/rollcall')->assertRedirect("/rollcall/{$this->sibling->id}");
-
-    $this->actingAs($leader)->withCookie("rollcall_section_{$leader->id}", (string) $this->section->id)
-        ->get('/rollcall?pick=1')
-        ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('section', null)->has('sections', 2));
-});
-
-it('does not follow the remembered section during a view-as preview', function () {
-    $admin = User::factory()->admin()->create();
-    $this->actingAs($admin)->post('/view-as', ['kind' => 'unit', 'id' => $this->platoon->id]);
-
-    $this->actingAs($admin)->withCookie("rollcall_section_{$admin->id}", (string) $this->sibling->id)
-        ->get('/rollcall')
-        ->assertRedirect("/rollcall/{$this->section->id}");
-});
-
-it('lands anyone with several sections and no remembered one on the first section of the first platoon', function () {
-    $platoonLeader = User::factory()->serving()->create();
-    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
-
-    $this->actingAs($platoonLeader)->get('/rollcall?week=2026-09-30')
-        ->assertRedirect("/rollcall/{$this->section->id}?week=2026-09-26");
-});
-
-it('picks that first section by designation, not by the order the units were created in', function () {
-    // Bravo's 2nd Platoon came first, then its 1st Platoon with the 2nd Section before the 1st.
-    $units = app(UnitRepository::class);
-    $company = $units->create(UnitType::Company, 'Bravo Company', 'B/1-7', null);
-    $second = $units->create(UnitType::Platoon, '2nd Platoon', '2/B/1-7', $company->id);
-    $units->create(UnitType::Section, '1st Section', '1/2/B/1-7', $second->id);
-    $first = $units->create(UnitType::Platoon, '1st Platoon', '1/B/1-7', $company->id);
-    $units->create(UnitType::Section, '2nd Section', '2/1/B/1-7', $first->id);
-    $wanted = $units->create(UnitType::Section, '1st Section', '1/1/B/1-7', $first->id);
-    $commander = User::factory()->serving()->create();
-    PortalRoleGrant::factory()->create(['user_id' => $commander->id, 'unit_id' => $company->id]);
-
-    $this->actingAs($commander)->get('/rollcall')->assertRedirect("/rollcall/{$wanted->id}");
+        ->assertCookieMissing("rollcall_section_{$this->leader->id}");
 });
 
 it('gives anyone else a picker of the sections in their scope, grouped by platoon', function () {
@@ -368,12 +303,77 @@ it('gives anyone else a picker of the sections in their scope, grouped by platoo
             ->component('Rollcall')
             ->where('section', null)
             ->where('sections', [
-                ['id' => $this->section->id, 'designation' => '2/1/A/1-7', 'name' => '2nd Section', 'platoon' => '1/A/1-7', 'label' => null, 'progress' => EMPTY_PROGRESS],
-                ['id' => $this->sibling->id, 'designation' => '3/1/A/1-7', 'name' => '3rd Section', 'platoon' => '1/A/1-7', 'label' => null, 'progress' => EMPTY_PROGRESS],
+                ['id' => $this->section->id, 'designation' => '2/1/A/1-7', 'name' => '2nd Section', 'platoon' => '1/A/1-7', 'platoonName' => '1st Platoon', 'label' => null, 'progress' => EMPTY_PROGRESS, ...EMPTY_LIST_ROW],
+                ['id' => $this->sibling->id, 'designation' => '3/1/A/1-7', 'name' => '3rd Section', 'platoon' => '1/A/1-7', 'platoonName' => '1st Platoon', 'label' => null, 'progress' => EMPTY_PROGRESS, ...EMPTY_LIST_ROW],
             ]));
 });
 
+it('names who leads each section on the week list, by the trooper its billet maps to (Story 10.12 review)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    Trooper::factory()->create(['cav_id' => 4242, 'cav_position_id' => 77, 'rank_short' => 'SGT', 'username' => 'Okafor.B']);
+    UnitCommandMapping::factory()->create(['unit_id' => $this->sibling->id, 'cav_position_id' => 77]);
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
+        ->assertInertia(fn ($page) => $page
+            ->where('sections.0.leader', null)
+            ->where('sections.1.leader', 'SGT Okafor.B'));
+});
+
 const EMPTY_PROGRESS = ['strength' => 0, 'onLoa' => 0, 'unsigned' => 0, 'unmarked' => 0, 'started' => false, 'posted' => false];
+
+// A section with nobody to sign or mark and no slot, on the week list (Story 10.12): on the three-step flow there is
+// no create or post step, so with nothing left to do it reads ready.
+const EMPTY_LIST_ROW = ['leader' => null, 'practiceAt' => null, 'signed' => null, 'marked' => null, 'stage' => 'ready'];
+
+it('gives the week list each section\'s tallies and stage, and a rail of weeks with what still needs doing (Story 10.12)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    // Both sections existed before the weeks the rail looks back on.
+    Unit::query()->whereKey([$this->section->id, $this->sibling->id])->update(['created_at' => '2026-08-01 00:00:00']);
+    rollcallTrooper($this->section);
+    rollcallTrooper($this->sibling);
+    $practice = SectionPractice::factory()->create(['section_id' => $this->section->id, 'week_start' => $this->week]);
+    $practice->forceFill(['rollcall_posted_at' => '2026-10-04 20:00:00'])->save();
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->sibling->id, 'week_start' => $this->week->subWeek()]);
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
+        ->assertInertia(fn ($page) => $page
+            ->where('sections.0.signed', [0, 1])
+            ->where('sections.0.marked', [0, 1])
+            ->where('sections.0.stage', 'open')
+            ->where('sections.1.stage', 'open')
+            ->where('weekRail.0', ['date' => '2026-10-03', 'needs' => 2, 'current' => true, 'overdue' => false])
+            ->where('weekRail.1', ['date' => '2026-09-26', 'needs' => 1, 'current' => false, 'overdue' => true]));
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1&week=2026-09-26')
+        ->assertInertia(fn ($page) => $page->where('sections.0.stage', 'late')->where('sections.1.stage', 'closed'));
+});
+
+it('leaves a week off a section created after it, and counts a week a demo report closed as done (Story 10.12 review findings)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    // The section existed for the week of 26SEP26; the sibling was only created this week (the beforeEach's now).
+    Unit::query()->whereKey($this->section->id)->update(['created_at' => '2026-08-01 00:00:00']);
+    rollcallTrooper($this->section);
+    rollcallTrooper($this->sibling);
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => $this->week->subWeek(), 'is_demo' => true]);
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
+        ->assertInertia(fn ($page) => $page->where('weekRail.1.needs', 0));
+});
+
+it('does not call last week late on reporting Saturday, before its report is due at 2359Z (Story 10.12 review findings)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    rollcallTrooper($this->section);
+    Carbon::setTestNow(CarbonImmutable::parse('2026-10-10 12:00:00', 'UTC'));
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1&week=2026-10-03')
+        ->assertInertia(fn ($page) => $page
+            ->where('sections.0.stage', 'open')
+            ->where('weekRail.1.overdue', false));
+});
 
 it('tells the picker where each section stands for the week shown', function () {
     $platoonLeader = User::factory()->serving()->create();
@@ -722,11 +722,11 @@ describe('the week a bare URL opens while last week\'s report is due', function 
             ->assertOk()->assertInertia(fn ($page) => $page->where('week.date', '2026-10-10')->where('week.reporting', '2026-10-03'));
     });
 
-    it('keeps a named week on the landing redirect, the running one included', function () {
+    it('opens the week list on the week named, the running one included, and never on the week still due', function () {
         $this->actingAs($this->leader)->get('/rollcall?week=2026-10-10')
-            ->assertRedirect("/rollcall/{$this->section->id}?week=2026-10-10");
+            ->assertOk()->assertInertia(fn ($page) => $page->where('section', null)->where('week.date', '2026-10-10'));
         $this->actingAs($this->leader)->get('/rollcall')
-            ->assertRedirect("/rollcall/{$this->section->id}");
+            ->assertOk()->assertInertia(fn ($page) => $page->where('section', null)->where('week.date', '2026-10-10'));
     });
 });
 

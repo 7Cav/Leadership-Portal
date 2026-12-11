@@ -50,7 +50,7 @@ final class RollcallRoster
 
     /**
      * @param  Collection<int, Unit>  $sections  the sections in the viewer's scope, with `parent` loaded
-     * @return array{id: int, designation: string, name: string, platoon: ?string, label: ?string}
+     * @return array{id: int, designation: string, name: string, platoon: ?string, platoonName: ?string, label: ?string}
      */
     public function section(Unit $section, Collection $sections): array
     {
@@ -61,6 +61,8 @@ final class RollcallRoster
             'designation' => $section->callsign ?? $section->name,
             'name' => $section->name,
             'platoon' => $parent ? ($parent->callsign ?? $parent->name) : null,
+            // Its name ("1st Platoon") for the week list's group heading, with the callsign beside it (Story 10.12 review findings).
+            'platoonName' => $parent?->name,
             // The team label an Admin set (2026-10-24): the section's own, else its platoon's.
             'label' => $section->label ?? $parent?->label,
         ];

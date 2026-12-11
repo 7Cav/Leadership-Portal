@@ -55,9 +55,24 @@ final class TutorialSteps
      * `$selector` while roll call step `$n` is open, and that step's tab while another one is: the page shows one step
      * at a time, in a section labelled by the step's heading (`step-{n}-title`).
      */
-    private static function onRollcallStep(int $n, string $selector): string
+    private static function onRollcallStep(int $n, string ...$selectors): string
     {
-        return '[data-step="'.$n.'"]:not([aria-current="step"]), section[aria-labelledby="step-'.$n.'-title"] '.$selector;
+        return '[data-step="'.$n.'"]:not([aria-current="step"])'.implode('', array_map(fn (string $selector) => ', section[aria-labelledby="step-'.$n.'-title"] '.$selector, $selectors));
+    }
+
+    /**
+     * A trooper's signature or practice choice on the roll call, as either layout nests it: the three-step weeks group
+     * the troopers by kind (`data-kind` above `data-trooper`), the Sign and mark rows hold both choices in the trooper's
+     * row (Story 10.12 review findings).
+     *
+     * @return list<string>
+     */
+    private static function choiceOf(string $kind, int $trooperId): array
+    {
+        return [
+            '[data-kind="'.$kind.'"] [data-trooper="'.$trooperId.'"]',
+            '[data-trooper="'.$trooperId.'"] [data-kind="'.$kind.'"]',
+        ];
     }
 
     /**
@@ -106,8 +121,8 @@ final class TutorialSteps
                 'highlight' => match (true) {
                     ! $facts['created'] => self::onRollcallStep(1, '[data-testid="create-rollcall"]'),
                     ! $facts['posted'] => self::onRollcallStep(2, '[data-testid="mark-posted"]'),
-                    $demo !== null && ! $facts['demoSigned'] => self::onRollcallStep(3, '[data-kind="signature"] [data-trooper="'.$demo->id.'"]'),
-                    $demo !== null && ! $facts['demoMarked'] => self::onRollcallStep(3, '[data-kind="practice"] [data-trooper="'.$demo->id.'"]'),
+                    $demo !== null && ! $facts['demoSigned'] => self::onRollcallStep(3, ...self::choiceOf('signature', $demo->id)),
+                    $demo !== null && ! $facts['demoMarked'] => self::onRollcallStep(3, ...self::choiceOf('practice', $demo->id)),
                     ! $facts['confirmed'] => '[data-testid="confirm-practice"]',
                     default => null,
                 },
@@ -259,7 +274,7 @@ final class TutorialSteps
                 'note' => 'A mark you set by hand always wins over the game server.',
                 'guide' => null,
                 'nav' => self::nav('Roll call'),
-                'highlight' => $facts['madeUp'] || $madeUp === null ? null : self::onRollcallStep(3, '[data-kind="practice"] [data-trooper="'.$madeUp->id.'"]'),
+                'highlight' => $facts['madeUp'] || $madeUp === null ? null : self::onRollcallStep(3, ...self::choiceOf('practice', $madeUp->id)),
                 'checklist' => [
                     ['label' => 'Open the roll call of 1st Section', 'done' => $opened($rollcall)],
                     ['label' => 'Mark CPL Sample.R Make-up complete', 'done' => $facts['madeUp']],
