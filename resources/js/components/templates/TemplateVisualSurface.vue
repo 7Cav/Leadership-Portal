@@ -161,7 +161,7 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
 <template>
     <div
         ref="root"
-        class="template-visual min-h-72 max-w-full overflow-x-auto rounded-md border border-input bg-background px-3.5 py-3 text-[13px] leading-relaxed whitespace-pre-wrap outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-invalid:border-destructive/60"
+        class="template-visual h-[300px] max-w-full overflow-auto rounded-md border border-input bg-background px-3.5 py-3 text-[13px] leading-relaxed whitespace-pre-wrap outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-invalid:border-destructive/60"
         role="textbox"
         aria-multiline="true"
         :contenteditable="disabled ? 'false' : 'true'"

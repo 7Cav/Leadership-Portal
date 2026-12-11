@@ -79,7 +79,10 @@ const props = (overrides = {}) => ({
 });
 
 const page = (overrides = {}) => mount(Templates, { props: props(overrides), attachTo: document.body });
-const dialog = () => document.body.querySelector('[data-testid="activate-dialog"]');
+// Making a version active is confirmed in place, under the versions.
+const dialog = () => document.body.querySelector('[data-testid="activate-panel"]');
+// Reka's tab trigger activates on mousedown.
+const openTab = (wrapper, name) => wrapper.get(`[data-testid="tab-${name}"]`).trigger('mousedown', { button: 0 });
 const starterDialog = () => document.body.querySelector('[data-testid="starter-dialog"]');
 const field = (testid) => document.body.querySelector(`[data-testid="${testid}"]`);
 const typeReason = async (text) => {
@@ -209,8 +212,24 @@ describe('Settings/Templates', () => {
         expect(toastError).toHaveBeenCalledWith('The template was not saved. Your session expired; reload the page and try again.');
     });
 
-    it('asks for a reason in a labelled dialog before making an older version active, and cancelling does nothing', async () => {
+    it('opens on Edit, with Versions and its count as the second tab of the open template', async () => {
         const wrapper = page();
+
+        expect(wrapper.get('[data-testid="tab-edit"]').attributes('aria-selected')).toBe('true');
+        expect(wrapper.get('[data-testid="tab-versions"]').text()).toBe('Versions2');
+        expect(wrapper.get('[data-testid="tab-versions-panel"]').attributes('hidden')).toBeDefined();
+
+        await openTab(wrapper, 'versions');
+
+        expect(wrapper.get('[data-testid="tab-versions"]').attributes('aria-selected')).toBe('true');
+        expect(wrapper.get('[data-testid="tab-versions-panel"]').attributes('hidden')).toBeUndefined();
+        // The editor stays mounted behind Edit, so a draft survives a look at the versions.
+        expect(wrapper.find('[data-testid="template-body"]').exists()).toBe(true);
+    });
+
+    it('asks for a reason in place before making an older version active, and cancelling does nothing', async () => {
+        const wrapper = page();
+        await openTab(wrapper, 'versions');
 
         expect(dialog()).toBeNull();
 
@@ -218,12 +237,14 @@ describe('Settings/Templates', () => {
         await flushPromises();
 
         expect(dialog()).not.toBeNull();
-        expect(dialog().textContent).toContain('Make version 1 the active template?');
-        expect(dialog().querySelector('label[for="activate-reason"]').textContent).toContain('Reason for the record');
+        expect(dialog().textContent).toContain('Make version 1 active again?');
+        expect(dialog().textContent).toContain('Roll calls that use Standard read as version 1 from now on. Version 2 stays in the list');
+        expect(dialog().querySelector('label[for="activate-reason"]').textContent).toContain('Reason');
 
-        [...dialog().querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel').click();
+        field('activate-cancel').click();
         await flushPromises();
 
+        expect(dialog()).toBeNull();
         expect(routerPost).not.toHaveBeenCalled();
     });
 
@@ -453,7 +474,7 @@ describe('Settings/Templates', () => {
             expect(post).not.toHaveBeenCalled();
             expect(routerPost).not.toHaveBeenCalled();
             expect(formState.reason).toBe('');
-            expect(wrapper.get('[data-testid="save-template"]').text()).toBe('Save as a new version');
+            expect(wrapper.get('[data-testid="save-template"]').text()).toBe('Save as version 3');
         });
 
         it('asks before replacing edits that are not saved, and keeping them changes nothing', async () => {
@@ -539,7 +560,7 @@ describe('Settings/Templates', () => {
 
         it('heads each group with its name and where its codes go', () => {
             const wrapper = page();
-            const heading = (key) => [wrapper.get(`[data-testid="legend-${key}"] h3`).text(), wrapper.get(`[data-testid="legend-${key}"] [data-testid="legend-where"]`).text()];
+            const heading = (key) => [wrapper.get(`[data-testid="legend-${key}"] h4`).text(), wrapper.get(`[data-testid="legend-${key}"] [data-testid="legend-where"]`).text()];
 
             expect(heading('values')).toEqual(['Values', 'Anywhere in the template']);
             expect(heading('topFlags')).toEqual(['Yes/no flags for the post', 'Anywhere in the template']);
@@ -802,7 +823,10 @@ describe('Settings/Templates', () => {
         });
 
         it('shows nothing for an empty editor', () => {
-            expect(page({ active: null, history: [] }).find('[data-testid="template-preview"]').exists()).toBe(false);
+            const wrapper = page({ active: null, history: [] });
+
+            expect(wrapper.find('[data-testid="template-preview-post"]').exists()).toBe(false);
+            expect(wrapper.get('[data-testid="template-preview-empty"]').text()).toBe('The forum post shows here as you write the template.');
         });
 
         describe('with a real section', () => {
@@ -977,6 +1001,63 @@ describe('Settings/Templates', () => {
     });
 });
 
+describe('Settings/Templates: the open template (Story 10.23)', () => {
+    it('marks a draft Not saved, and Discard puts back the active text and clears the reason', async () => {
+        const wrapper = page();
+        expect(wrapper.find('[data-testid="template-unsaved"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="discard-template"]').exists()).toBe(false);
+
+        formState.body = '[B]draft[/B]';
+        formState.reason = 'why';
+        await nextTick();
+        expect(wrapper.get('[data-testid="template-unsaved"]').text()).toBe('Not saved');
+
+        await wrapper.get('[data-testid="discard-template"]').trigger('click');
+
+        expect(formState.body).toBe('[B]second[/B]');
+        expect(formState.reason).toBe('');
+        expect(wrapper.find('[data-testid="template-unsaved"]').exists()).toBe(false);
+    });
+
+    it('saves the first version as version 1', () => {
+        expect(page({ active: null, history: [] }).get('[data-testid="save-template"]').text()).toBe('Save as version 1');
+    });
+
+    it('folds the template codes until asked for', async () => {
+        const wrapper = page();
+        const toggle = wrapper.get('[data-testid="syntax-help-toggle"]');
+
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('#template-codes').isVisible()).toBe(false);
+
+        await toggle.trigger('click');
+
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.get('#template-codes').isVisible()).toBe(true);
+    });
+
+    it('says the company has no templates yet, and offers its command a new one', async () => {
+        const wrapper = page({ templates: [], template: null, active: null, history: [] });
+
+        expect(wrapper.get('[data-testid="no-templates"]').text()).toContain('This company has no templates yet.');
+        expect(wrapper.find('[data-testid="open-template"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="empty-new-template"]').trigger('click');
+        await flushPromises();
+        expect(document.body.querySelector('[data-testid="create-dialog"]')).not.toBeNull();
+    });
+
+    it('stays on Versions after a rollback, and opens another template on Edit', async () => {
+        const wrapper = page();
+        await openTab(wrapper, 'versions');
+        await wrapper.setProps({ active: { ...VERSION_1 } });
+        expect(wrapper.get('[data-testid="tab-versions"]').attributes('aria-selected')).toBe('true');
+
+        await wrapper.setProps({ template: 8 });
+        expect(wrapper.get('[data-testid="tab-edit"]').attributes('aria-selected')).toBe('true');
+    });
+});
+
 describe('Settings/Templates: the company list (#375)', () => {
     const row = (wrapper, id) => wrapper.get(`[data-testid="template-row-${id}"]`);
 
@@ -985,25 +1066,31 @@ describe('Settings/Templates: the company list (#375)', () => {
 
         expect(row(wrapper, 5).find('[data-testid="badge-regiment-default"]').exists()).toBe(true);
         expect(row(wrapper, 7).find('[data-testid="badge-company-default"]').exists()).toBe(true);
-        expect(row(wrapper, 8).find('[data-testid="badge-off"]').text()).toBe('Off for sections');
+        expect(row(wrapper, 5).get('[data-testid="badge-regiment-default"]').text()).toBe('Default');
+        expect(row(wrapper, 7).get('[data-testid="badge-company-default"]').text()).toBe("Company's");
+        expect(row(wrapper, 7).text()).toContain('v2 · sections may use it');
+        expect(row(wrapper, 8).find('[data-testid="badge-off"]').text()).toBe('not offered');
         expect(wrapper.get('[data-testid="open-template-name"]').text()).toBe('Standard');
         expect(wrapper.get('[data-testid="open-template-7"]').attributes('aria-current')).toBe('true');
     });
 
-    it('offers the company command a switch and a company default for its own templates only, never for the regiment default', () => {
-        const wrapper = page();
+    it('offers the company command Offer to sections and Make company default on its own open template, never on the regiment default', () => {
+        expect(page({ template: 5 }).find('[data-testid="switch-5"]').exists()).toBe(false);
+        expect(page({ template: 5 }).find('[data-testid="make-default-5"]').exists()).toBe(false);
 
-        expect(row(wrapper, 5).find('[data-testid="switch-5"]').exists()).toBe(false);
-        expect(row(wrapper, 7).get('[data-testid="switch-7"]').text()).toBe('Switch off');
-        expect(row(wrapper, 8).get('[data-testid="switch-8"]').text()).toBe('Switch on');
-        expect(row(wrapper, 7).find('[data-testid="make-default-7"]').exists()).toBe(false);
+        const wrapper = page();
+        expect(wrapper.get('[data-testid="open-template-meta"]').text()).toBe("Version 2, active · the company's own, its default · sections may use it");
+        expect(wrapper.get('[data-testid="switch-7"]').attributes('aria-checked')).toBe('true');
+        expect(wrapper.get('[data-testid="switch-7"]').element.closest('label').textContent).toContain('Offer to sections');
+        expect(wrapper.find('[data-testid="make-default-7"]').exists()).toBe(false);
+        expect(page({ template: 8 }).get('[data-testid="switch-8"]').attributes('aria-checked')).toBe('false');
         // Switched off: it would be passed over for the regiment default, so it is switched on first.
-        expect(row(wrapper, 8).find('[data-testid="make-default-8"]').exists()).toBe(false);
-        expect(page({ templates: TEMPLATES.map((item) => ({ ...item, enabled: true })) }).find('[data-testid="make-default-8"]').exists()).toBe(true);
+        expect(page({ template: 8 }).find('[data-testid="make-default-8"]').exists()).toBe(false);
+        expect(page({ template: 8, templates: TEMPLATES.map((item) => ({ ...item, enabled: true })) }).find('[data-testid="make-default-8"]').exists()).toBe(true);
     });
 
     it('switches a template and makes one the company default through their own requests', async () => {
-        const wrapper = page();
+        const wrapper = page({ template: 8 });
 
         await wrapper.get('[data-testid="switch-8"]').trigger('click');
         await wrapper.setProps({ templates: TEMPLATES.map((item) => (item.id === 8 ? { ...item, enabled: true } : item)) });
@@ -1140,7 +1227,7 @@ describe("Settings/Templates: a section's own templates", () => {
     it('says when the section has none yet, and shows no editor', () => {
         const wrapper = sectionPage({ templates: [], template: null, active: null, history: [], canManage: false });
 
-        expect(wrapper.get('[data-testid="no-section-templates"]').text()).toBe('This section has no templates of its own yet.');
+        expect(wrapper.get('[data-testid="no-section-templates"]').text()).toContain('This section has no templates of its own yet.');
         expect(wrapper.find('[data-testid="template-form"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="new-template"]').exists()).toBe(true);
     });
@@ -1224,8 +1311,8 @@ describe('the ICS tab', () => {
     it('shows the roll call and ICS tabs, the three ICS kinds, and the kind open', () => {
         const wrapper = ics();
 
-        expect(wrapper.get('[data-testid="template-tab-ics"]').attributes('aria-current')).toBe('page');
-        expect(wrapper.get('[data-testid="template-tab-rollcall"]').attributes('aria-current')).toBeUndefined();
+        expect(wrapper.get('[data-testid="template-tab-ics"]').attributes('aria-selected')).toBe('true');
+        expect(wrapper.get('[data-testid="template-tab-rollcall"]').attributes('aria-selected')).toBe('false');
         expect(wrapper.findAll('[data-testid="ics-kinds"] button').map((button) => button.text())).toEqual(['New trooper', 'Re-enlistment', 'Incoming transfer']);
         expect(wrapper.get('[data-testid="ics-kind-ics_transfer"]').attributes('aria-pressed')).toBe('true');
         expect(wrapper.get('[data-testid="ics-intro"]').text()).toContain('a new trooper, a re-enlistment and an incoming transfer');
@@ -1237,7 +1324,7 @@ describe('the ICS tab', () => {
         await wrapper.get('[data-testid="ics-kind-ics_reenlistment"]').trigger('click');
         expect(routerGet).toHaveBeenLastCalledWith('/settings/templates', { type: 'ics_reenlistment', company: 1 }, expect.anything());
 
-        await wrapper.get('[data-testid="template-tab-rollcall"]').trigger('click');
+        await wrapper.get('[data-testid="template-tab-rollcall"]').trigger('mousedown', { button: 0 });
         expect(routerGet).toHaveBeenLastCalledWith('/settings/templates', { company: 1 }, expect.anything());
     });
 
