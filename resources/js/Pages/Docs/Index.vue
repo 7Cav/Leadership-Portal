@@ -98,13 +98,15 @@ function moveRole(event, index) {
     <Head title="Docs · 7Cav Leadership Portal" />
 
     <DocsLayout :contents="contents" :search="search" :tutorial="tutorial">
-        <div class="max-w-[720px] space-y-6" data-testid="docs-home">
-            <header>
+        <template #head>
+            <header data-testid="docs-home-head">
                 <h1 class="text-[24px] leading-8 font-semibold">What do you need to do?</h1>
                 <p class="mt-1 text-muted-foreground">
                     Guides shown for your role: <strong class="font-semibold text-foreground" data-testid="docs-role">{{ roleLabel(audience) }}</strong>.
                 </p>
             </header>
+        </template>
+        <div class="max-w-[720px] space-y-6" data-testid="docs-home">
 
             <section
                 v-if="tutorial && resume"

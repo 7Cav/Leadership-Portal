@@ -60,7 +60,7 @@ function advance() {
     <Head :title="`${guide.title} · Getting started · Docs · 7Cav Leadership Portal`" />
 
     <DocsLayout :contents="contents" :current="guide.url" :search="search" :tutorial="tutorial">
-        <article class="max-w-[680px]" data-testid="tutorial-step">
+        <template #head>
             <nav aria-label="Breadcrumb" class="mb-2 text-[12px] text-muted-foreground">
                 <ol class="flex flex-wrap items-center gap-1.5">
                     <li><Link href="/docs" class="hover:text-foreground hover:underline">Docs</Link></li>
@@ -70,7 +70,7 @@ function advance() {
                     <li aria-current="page">{{ guide.title }}</li>
                 </ol>
             </nav>
-            <header class="mb-6 flex flex-wrap items-start gap-x-4 gap-y-1">
+            <header class="flex flex-wrap items-start gap-x-4 gap-y-1">
                 <div class="min-w-0 flex-1">
                     <h1 class="text-[24px] leading-8 font-semibold">{{ guide.title }}</h1>
                     <p class="mt-1 text-muted-foreground">{{ guide.summary }}</p>
@@ -79,7 +79,8 @@ function advance() {
                     <PhClock class="size-4" aria-hidden="true" />About {{ guide.minutes }} {{ guide.minutes === 1 ? 'minute' : 'minutes' }}
                 </span>
             </header>
-
+        </template>
+        <article class="max-w-[680px]" data-testid="tutorial-step">
             <div class="mb-6">
                 <p class="mb-2 flex items-center text-[13px] font-semibold" data-testid="tutorial-position">
                     Step {{ index + 1 }} of {{ steps.length }}

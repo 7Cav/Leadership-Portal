@@ -28,6 +28,10 @@ const contentsOpen = ref(false);
 </script>
 
 <template>
+    <!-- A page title that heads every column, as on the docs home in the tutorial story. -->
+    <div v-if="$slots.head" class="mb-6">
+        <slot name="head" />
+    </div>
     <div
         class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[220px_minmax(0,1fr)_260px]"
     >
