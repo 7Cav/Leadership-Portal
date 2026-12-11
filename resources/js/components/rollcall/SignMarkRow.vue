@@ -38,7 +38,7 @@ const props = defineProps({
     loaSync: { type: Object, default: null },
     // The trooper a milpac link jumped to (`?focus=`).
     spotlight: { type: Boolean, default: false },
-    // Its place in the wave that runs when everyone not on leave is marked Attended, or null.
+    // Its place in the wave that runs when everyone not on leave is marked Attended, or null: its Attended glints in turn.
     wave: { type: Number, default: null },
     // In the collapsed "Both chosen" list: one line, no note row.
     compact: { type: Boolean, default: false },
@@ -54,6 +54,8 @@ const emit = defineEmits(['set']);
 const shortMakeup = (options) => options.map((option) => (option.value === 'makeup_requested' || option.value === 'makeup' ? { ...option, label: 'Make-up', title: option.label } : option));
 const SIGN_SHORT = shortMakeup(SIGN_CHOICES);
 const PRACTICE_SHORT = shortMakeup(PRACTICE);
+// Marking Attended pops the button (motion system, Mark A "Confirm pop", picked 11DEC26).
+const CONFIRM = { present: 'animate-motion-pop' };
 
 const name = computed(() => fullName(props.trooper));
 const locked = computed(() => isLocked(props.trooper));
@@ -119,6 +121,7 @@ function onPointerUp() {
     <li
         :class="cn('relative col-span-full grid touch-pan-y grid-cols-1 gap-y-1.5 overflow-hidden bg-card px-4 py-3 lg:grid-cols-subgrid lg:items-center lg:px-5', compact && 'py-2.5', locked && 'bg-muted/40', spotlight && 'ring-2 ring-primary/40 ring-inset')"
         :data-trooper="trooper.id"
+        data-slot="sign-mark-row"
         :data-wave="wave === null ? undefined : wave"
         :style="wave === null ? undefined : { '--wave-delay': `${Math.min(wave, 20) * 45}ms` }"
         :data-spotlight="spotlight || undefined"
@@ -209,6 +212,7 @@ function onPointerUp() {
                 :disabled-reason="disabledReason"
                 kind="practice"
                 face
+                :confirm="CONFIRM"
                 data-testid="choice-practice"
                 @set="(value) => emit('set', 'practice', value)"
             />
