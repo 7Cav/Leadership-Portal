@@ -83,6 +83,15 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="coverage-read"]').text()).toContain('Matching is by ID, never by name.');
     });
 
+    it('lists each game read on the server beside its source, one game a line', () => {
+        const platforms = PLATFORMS.map((p, i) => ({ ...p, readBy: i === 0 ? 'CRCON' : 'BattleMetrics' }));
+        const wrapper = factory(TROOPERS, { platforms });
+        const list = wrapper.get('[data-testid="coverage-read-list"]');
+
+        expect(list.findAll('dt').length).toBe(list.findAll('dd').length);
+        expect(list.findAll('dd').map((dd) => dd.text())).toContain('CRCON');
+    });
+
     it('opens on the troopers missing their unit game, the Add for that game in red, the others plain', async () => {
         const wrapper = factory([
             { ...TROOPERS[0], mainGame: 'hll' },
@@ -113,7 +122,7 @@ describe('GameIdentities page', () => {
         const wrapper = factory(troopers, { platforms });
 
         expect(wrapper.findAll('[data-testid^="coverage-"][data-testid$="-count"]').map((tile) => tile.attributes('data-testid'))).toEqual(['coverage-hll-count', 'coverage-arma-count']);
-        expect(wrapper.get('[data-testid="coverage-hll"]').text()).toContain("Hell Let Loose · Alpha Company's game");
+        expect(wrapper.get('[data-testid="coverage-hll"]').text()).toContain("Hell Let Loose");
         expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Missing Hell Let Loose');
         expect(wrapper.find('[data-testid="coverage-wardogs"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="column-wardogs"]').exists()).toBe(false);
@@ -147,15 +156,10 @@ describe('GameIdentities page', () => {
         expect(rows).toEqual(['row-2']);
     });
 
-    it('names the unit by callsign on the tile, and says how many units when several play the game', () => {
+    it('names the game alone on its tile, never the unit that plays it', () => {
         const one = factory([{ ...TROOPERS[0], mainGame: 'hll', mainGameUnit: 'Alpha Company A/ACD' }]);
-        expect(one.get('[data-testid="coverage-hll-unit"]').text()).toBe("· Alpha Company A/ACD's game");
-
-        const two = factory([
-            { ...TROOPERS[0], mainGame: 'hll', mainGameUnit: 'Alpha Company A/ACD' },
-            { ...TROOPERS[1], mainGame: 'hll', mainGameUnit: 'Alpha Company A/1-7' },
-        ]);
-        expect(two.get('[data-testid="coverage-hll-unit"]').text()).toBe('· played by 2 units');
+        expect(one.get('[data-testid="coverage-hll"]').text()).not.toContain("'s game");
+        expect(one.find('[data-testid="coverage-hll-unit"]').exists()).toBe(false);
     });
 
     it('shows the section with its callsign', () => {
