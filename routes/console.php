@@ -19,6 +19,7 @@ use App\Jobs\CaptureSectionPracticeJob;
 use App\Jobs\ReadRollcallRepliesJob;
 use App\Jobs\SyncCalendarJob;
 use App\Jobs\SyncLoasJob;
+use App\Jobs\SyncQualificationsJob;
 use App\Jobs\SyncRosterJob;
 use App\Models\ChangelogEntry;
 use App\Models\PageVisit;
@@ -186,6 +187,19 @@ Artisan::command('portal:sync-calendar {--now : Run the sync in the foreground i
 })->purpose('Read the 7Cav calendar from the forum into the portal (queued unless --now)');
 
 Schedule::command('portal:sync-calendar')->hourlyAt(50);
+
+// The skill badges on the milpacs (`{{qualification}}` on the roll call): read from the full roster, which is far larger
+// than the hourly roster sync's, so once a day, early, away from the other daily jobs. `--now` runs it in the
+// foreground, for a first read or a check without a queue worker.
+Artisan::command('portal:sync-qualifications {--now : Run the sync in the foreground instead of queueing it}', function () {
+    $this->option('now') ? SyncQualificationsJob::dispatchSync() : SyncQualificationsJob::dispatch();
+
+    $this->info($this->option('now') ? 'Qualification sync finished.' : 'Qualification sync queued.');
+
+    return 0;
+})->purpose('Read the skill badges on the milpacs from the Cav API (queued unless --now)');
+
+Schedule::command('portal:sync-qualifications')->dailyAt('03:50');
 
 // The activity log keeps 30 days (#382). Deleted in chunks so the prune never holds a long lock on a table every page
 // view writes to. Daily, at a quiet hour away from the 03:30 leave sync.

@@ -137,6 +137,15 @@ export function rankIconOf(trooper) {
     return typeof trooper.rankIcon === 'string' && RANK_ICON.test(trooper.rankIcon) ? trooper.rankIcon : '';
 }
 
+// The trooper's skill badge (`RollcallRoster::forWeek()`, `qualification`): its image when it is an https address on
+// 7cav.us, as the rank insignia must be, else empty, and its name. Both empty when they hold none.
+export function qualificationOf(trooper) {
+    const badge = trooper.qualification;
+    if (!badge || typeof badge.name !== 'string') return { image: '', name: '' };
+
+    return { image: typeof badge.imageUrl === 'string' && RANK_ICON.test(badge.imageUrl) ? badge.imageUrl : '', name: badge.name };
+}
+
 // The short rank the forum uses ("SGT"), falling back to the full one.
 export function rankOf(trooper) {
     return trooper.rankShort ?? trooper.rank ?? null;

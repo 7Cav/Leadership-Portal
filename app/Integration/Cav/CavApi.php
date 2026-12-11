@@ -2,6 +2,8 @@
 
 namespace App\Integration\Cav;
 
+use App\Integration\Cav\Data\AwardsFetchResult;
+use App\Integration\Cav\Data\CavAward;
 use App\Integration\Cav\Data\CavLoa;
 use App\Integration\Cav\Data\CavPositionGroup;
 use App\Integration\Cav\Data\CavRosterEntry;
@@ -12,6 +14,7 @@ use App\Integration\Cav\Data\PositionGroupsFetchResult;
 use App\Integration\Cav\Data\RosterFetchResult;
 use App\Integration\Cav\Data\RosterRowError;
 use App\Integration\Cav\Data\RosterType;
+use App\Integration\Cav\Requests\FetchFullRosterRequest;
 use App\Integration\Cav\Requests\FetchLoasRequest;
 use App\Integration\Cav\Requests\FetchMilpacProfileRequest;
 use App\Integration\Cav\Requests\FetchPositionGroupsRequest;
@@ -249,6 +252,71 @@ class CavApi
         }
 
         return new RosterFetchResult($troopers, $errors, $emptyRosters);
+    }
+
+    /**
+     * Read the awards of every trooper on the serving rosters (Combat, Reserve, ELOA) from the full roster, keeping only
+     * those whose name is one of `$names` (compared ignoring case), for the daily qualification sync. Every trooper the
+     * rosters list is in the answer, with an empty list when they hold none of those awards, so the caller can tell
+     * "holds none" from "not read".
+     *
+     * A roster that fails aborts the read, as {@see fetchRoster()} does: half the regiment's awards read as "none" would
+     * take badges off troopers who still hold them. A row that cannot be read is collected and left out instead.
+     *
+     * @param  list<string>  $names
+     *
+     * @throws CavRequestException when any roster call fails or returns an unusable shape
+     */
+    public function fetchAwards(array $names): AwardsFetchResult
+    {
+        $wanted = array_flip(array_map(fn (string $name) => mb_strtolower(trim($name)), $names));
+        $awards = [];
+        $errors = [];
+
+        foreach (RosterType::serving() as $roster) {
+            $payload = $this->sendForJson(
+                new FetchFullRosterRequest($roster),
+                fn (int $status) => CavRequestException::rosterFetchFailed($roster->value, $status),
+            );
+
+            $profiles = $payload['profiles'] ?? null;
+
+            if (! is_array($profiles) || ($profiles !== [] && array_is_list($profiles))) {
+                throw CavRequestException::malformedRoster('it carried no `profiles` map keyed by milpac id');
+            }
+
+            foreach ($profiles as $key => $entry) {
+                try {
+                    $cavId = $this->parseRosterKey($key);
+                } catch (CavRequestException $e) {
+                    $errors[] = new RosterRowError($key, $e->getMessage());
+
+                    continue;
+                }
+
+                if (! is_array($entry) || (array_key_exists('awards', $entry) && $entry['awards'] !== null && ! is_array($entry['awards']))) {
+                    $errors[] = new RosterRowError($key, 'the entry or its awards were not readable');
+
+                    continue;
+                }
+
+                $held = $awards[$cavId] ?? [];
+                // The service records, read for the day of each award: they name the game a citation may leave out.
+                $records = is_array($entry['records'] ?? null) ? $entry['records'] : [];
+
+                foreach ($entry['awards'] ?? [] as $raw) {
+                    $award = CavAward::fromPayload($raw, $records);
+
+                    if ($award !== null && isset($wanted[mb_strtolower($award->name)])) {
+                        $held[] = $award;
+                    }
+                }
+
+                $awards[$cavId] = $held;
+            }
+        }
+
+        return new AwardsFetchResult($awards, $errors);
     }
 
     /**

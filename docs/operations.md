@@ -68,6 +68,7 @@ Each job sets its own timeout and retry limit, which take precedence over the wo
 | `CaptureSectionPracticeJob` | 120 s | 5 tries |
 | `ReadRollcallRepliesJob` | 300 s | 3 tries |
 | `SyncCalendarJob` | 120 s | 3 tries, a minute apart |
+| `SyncQualificationsJob` | 330 s (it reads the full rosters, awards included) | 3 tries, a minute apart |
 | `UploadCounselingDocumentJob` | 120 s | 5 tries, with growing pauses |
 | `PushStaffReportToSheetJob` | 60 s | 5 tries, with growing pauses |
 
@@ -94,6 +95,7 @@ change its schedule there. All times are UTC.
 | `portal:sync-loas --full` | daily, at 03:30 | queues `SyncLoasJob` (the whole year, and removes leave the forum no longer has) | the same |
 | `portal:read-rollcall-replies` | hourly, at :45 | queues `ReadRollcallRepliesJob` | `SEVENCAV_FORUM_API_KEY` is set |
 | `portal:sync-calendar` | hourly, at :50 | queues `SyncCalendarJob` | always |
+| `portal:sync-qualifications` | daily, at 03:50 | queues `SyncQualificationsJob` (the skill badges on the milpacs, for `{{qualification}}`) | always |
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |

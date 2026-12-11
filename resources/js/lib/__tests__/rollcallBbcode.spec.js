@@ -184,6 +184,24 @@ describe('rollcallContext (3.11)', () => {
         expect(out.text).toBe('Adams.P:MU|MU\nBaker.Q:✗|EX\n');
     });
 
+    it('gives each trooper their skill badge for {{qualification}} and {{qualification_name}}, the image only when it is on 7cav.us', () => {
+        const row = (qualification) => rollcallContext(input([{ ...t(1, 'Forrest.D', 'unsigned', null), qualification }])).troopers[0];
+        const wings = 'https://7cav.us/data/roster_awards/0/12.jpg?1741376797';
+
+        expect(row({ name: 'Army Aviator Badge', imageUrl: wings })).toMatchObject({ qualification: wings, qualification_name: 'Army Aviator Badge' });
+        expect(row({ name: 'Army Aviator Badge', imageUrl: 'https://example.com/wings.png' })).toMatchObject({ qualification: '', qualification_name: 'Army Aviator Badge' });
+        expect(row({ name: 'Cavalry Spurs', imageUrl: null })).toMatchObject({ qualification: '', qualification_name: 'Cavalry Spurs' });
+        expect(row(null)).toMatchObject({ qualification: '', qualification_name: '' });
+        expect(row(undefined)).toMatchObject({ qualification: '', qualification_name: '' });
+
+        const post = rollcallPost(
+            resolved('{{#troopers}}{{#qualification}}[IMG]{{qualification}}[/IMG]{{/qualification}}{{^qualification}}-{{/qualification}} {{name}}\n{{/troopers}}'),
+            input([{ ...t(1, 'Forrest.D', 'unsigned', null), qualification: { name: 'Army Aviator Badge', imageUrl: wings } }, t(2, 'Abbasi.M', 'unsigned', null)]),
+        );
+        expect(post.text).toContain(`[IMG]${wings}[/IMG] Forrest.D`);
+        expect(post.text).toContain('- Abbasi.M');
+    });
+
     it('gives each trooper their rank insignia for {{rank_icon}}, only an https URL on 7cav.us, else empty', () => {
         const icon = (rankIcon) => rollcallContext(input([{ ...t(1, 'Vasquez.R', 'unsigned', null), rankIcon }])).troopers[0].rank_icon;
 

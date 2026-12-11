@@ -35,6 +35,7 @@ final class RollcallRoster
         private readonly SectionFireteams $fireteams,
         private readonly CrossSectionSightingRepository $sightings,
         private readonly RollcallReplyRepository $replies,
+        private readonly SectionQualifications $qualifications,
     ) {}
 
     /**
@@ -110,6 +111,7 @@ final class RollcallRoster
         $placed = $roster->troopers;
         $roles = $this->fireteams->roles($section, $placed);
         $guests = $this->sightings->firstGuestInWeek($placed->pluck('id')->all(), $weekStart);
+        $badges = $this->qualifications->forSection($section, $placed);
 
         $troopers = $placed->map(fn (Trooper $trooper) => [
             'id' => $trooper->id,
@@ -120,6 +122,9 @@ final class RollcallRoster
             'rankShort' => $trooper->rank_short,
             // The synced rank insignia (an https URL on 7cav.us, or null), printed by the template's `{{rank_icon}}`.
             'rankIcon' => $trooper->rank_image_url,
+            // The highest skill badge their MOS counts, earned in the section's game ({@see SectionQualifications}), printed by
+            // `{{qualification}}` (its image) and `{{qualification_name}}`; null with none.
+            'qualification' => $badges[$trooper->id] ?? null,
             'name' => $trooper->username,
             'displayName' => $trooper->display_name,
             // Their milpac page, linked by the template's `{{name_link}}` and printed by `{{milpac_url}}`.

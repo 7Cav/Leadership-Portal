@@ -26,7 +26,7 @@ export const TOP_FLAGS = ['fireteams_shown'];
  */
 export const LISTS = ['troopers', 'events'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'qualification', 'qualification_name', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
@@ -77,6 +77,11 @@ const MEANINGS = {
     rank_short: ['The short rank', 'SGT'],
     rank_icon: ['The rank insignia image from Cav, for an [IMG] tag. Empty when Cav has none, so wrap it in {{#rank_icon}}...{{/rank_icon}}', '{{#rank_icon}}[img]{{rank_icon}}[/img]{{/rank_icon}}'],
     rank_icon_width: ['The width to show the rank insignia at, such as 11px, so every rank looks the same size. Empty when Cav has no insignia', '[IMG width="{{rank_icon_width}}" height="auto"]{{rank_icon}}[/IMG]'],
+    qualification: [
+        "The image of the trooper's skill badge from their milpac, for an [IMG] tag: the highest one their MOS counts, earned in the section's game. Wings for aviation (Master, Senior or Army Aviator, then the Aircrew badges), the Cavalry Spurs for armor and cavalry scouts, the Combat or Expert Field Medical Badge for medics. Empty when they hold none, or Cav has no image for it, so wrap it in {{#qualification}}...{{/qualification}} and use {{^qualification}}-{{/qualification}} for the others",
+        '{{#qualification}}[img]{{qualification}}[/img]{{/qualification}}{{^qualification}}-{{/qualification}}',
+    ],
+    qualification_name: ["The name of the trooper's skill badge, as {{qualification}} picks it. Empty when they hold none", 'Army Aviator Badge'],
     name: ['The forum username', 'Jay.JH'],
     name_link: ["The forum username, like {{name}}, linked to the trooper's milpac page on 7cav.us. Just the name when Cav has no milpac page for them", '[url=https://7cav.us/rosters/profile/12345/]Jay.JH[/url]'],
     display_name: ['Short rank and username, as the forum names a member', 'SGT Jay.JH'],
@@ -137,6 +142,8 @@ const LABELS = {
     rank_short: 'Short rank',
     rank_icon: 'Rank insignia',
     rank_icon_width: 'Insignia width',
+    qualification: 'Skill badge',
+    qualification_name: 'Skill badge name',
     name: 'Trooper name',
     name_link: 'Name linked to milpac',
     display_name: 'Rank and name',
@@ -234,6 +241,9 @@ const SAMPLE_EVENTS = [
 // The forum's own rank insignia, for the sample section's rows.
 const SAMPLE_ICON = (file) => `https://7cav.us/data/roster_ranks/0/${file}`;
 
+// A stand-in skill badge for the sample's rows: a real trooper's is the image on their milpac.
+const SAMPLE_BADGE = 'https://example.com/awards/army-aviator-badge.png';
+
 /**
  * A made-up section to fill a template with, for the preview on Settings > Templates. The section and the first trooper
  * are the legend's own examples; the other rows show the other marks, and one has no rank insignia. The totals are
@@ -241,7 +251,7 @@ const SAMPLE_ICON = (file) => `https://7cav.us/data/roster_ranks/0/${file}`;
  */
 export function sampleContext() {
     const example = (name) => MEANINGS[name][1];
-    const row = (n, role, rank, rankShort, icon, name, rc, sp) => ({
+    const row = (n, role, rank, rankShort, icon, name, rc, sp, badge = null) => ({
         n: String(n),
         role,
         is_sl: role.startsWith('Section Leader'),
@@ -251,6 +261,8 @@ export function sampleContext() {
         rank_short: rankShort,
         rank_icon: icon ? SAMPLE_ICON(icon) : '',
         rank_icon_width: icon ? `${insigniaWidth(SAMPLE_ICON(icon))}px` : '',
+        qualification: badge ? SAMPLE_BADGE : '',
+        qualification_name: badge ?? '',
         name,
         name_link: name,
         display_name: `${rankShort} ${name}`,
@@ -273,7 +285,7 @@ export function sampleContext() {
     });
     const troopers = [
         row(1, example('role'), example('rank'), example('rank_short'), '18.jpg?1741376797', example('name'), 'yes', 'makeup'),
-        row(2, 'FTL Bravo', 'Corporal', 'CPL', '19.jpg?1741376805', 'Adams.P', 'yes', 'present'),
+        row(2, 'FTL Bravo', 'Corporal', 'CPL', '19.jpg?1741376805', 'Adams.P', 'yes', 'present', example('qualification_name')),
         row(3, '', 'Specialist', 'SPC', '20.jpg?1741376814', 'Reyes.M', 'no', 'loa'),
         row(4, '', 'Private First Class', 'PFC', '21.jpg?1741376823', 'Novak.T', 'makeup', 'missed'),
         row(5, '', 'Private', 'PVT', '22.jpg?1741376831', 'Okafor.B', null, null),
