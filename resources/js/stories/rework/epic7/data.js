@@ -76,9 +76,3 @@ export const down = {
     next: 'Mon 7 Dec 00:12Z',
 };
 export const troopersDown = troopers.map((trooper) => (trooper.source === 'auto' ? { ...trooper, status: null, source: null } : trooper));
-
-// Dismissed players: not members, kept out of later unmatched lists until someone links the ID.
-export const dismissed = [{ name: 'xX_Recon_Xx', id: steam('8810033'), by: 'SGT J. Miller', at: '29Nov26' }];
-
-// After the leader links Hawk_77 to Ferreira: he is marked Attended as auto (a manual mark would have stayed).
-export const troopersLinked = troopers.map((trooper) => (trooper.id === 9 ? { ...trooper, status: 'present', source: 'auto' } : trooper));
