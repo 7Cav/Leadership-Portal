@@ -310,7 +310,8 @@ On the same page:
   are listed there too: "Staff guest" when the section is under the platoon or company HQ they were on when the week
   ended, "Guest" otherwise. They are shown only: they never count in the section's numbers, KPIs, strength, JSAM counts
   or makeups, are never on its roster, and the host leader cannot remove them.
-- Fireteams: mark fireteam leaders (FTLs), put troopers in their fireteams, and choose how the post shows them. A company
+- Fireteams: start as many fireteams as a section needs (each keeps its letter, Alpha to Zulu, and FTLs are listed in
+  letter order), put troopers in them, and choose how the post shows them. A company
   command can set a policy for all its sections (show or hide FTLs, leaders first, and whether SL and ASL may lead a
   fireteam), which overrides the sections' own choices while it is set.
 - Report deadline banner with a link to the section's report.
