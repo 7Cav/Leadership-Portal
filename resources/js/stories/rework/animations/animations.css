@@ -98,3 +98,26 @@
         animation: none !important;
     }
 }
+
+/* Bookmarking (BookmarkLand.vue). The landing: squashed flat as it hits, up past its size, settled. */
+@keyframes bm-land {
+    0% { transform: scale(1.25, 0.7); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    40% { transform: scale(0.9, 1.18); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    70% { transform: scale(1.06, 0.96); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { transform: scale(1); }
+}
+/* B: the row drops in from above, falling faster as it goes, past its place and back. */
+@keyframes bm-drop {
+    0% { opacity: 0; transform: translateY(-14px) scale(0.97); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    45% { opacity: 1; transform: translateY(2px) scale(1.01, 0.97); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    70% { transform: translateY(-2px) scale(1); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { opacity: 1; transform: none; }
+}
+/* The first bookmark: the group's label comes in with it. */
+@keyframes bm-group {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-bookmark-ghost] { display: none; }
+}

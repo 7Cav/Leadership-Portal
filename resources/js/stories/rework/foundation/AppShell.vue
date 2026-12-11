@@ -26,7 +26,8 @@ import { kbd, SCOPE } from './foundation.js';
 // The app shell Jens picked for Epic 1 (variant 4, "Enterprise console"), shared by every later epic's variants:
 // global header (search, help, notifications, account), grouped left nav, breadcrumbs and the page header. The page
 // body goes in the default slot, the page's buttons in #actions, anything right of the page (a flyout) in #aside, and
-// a shell bar above the header (tutorial, View as, Act as) in #bar.
+// a shell bar above the header (tutorial, View as, Act as) in #bar, sidebar bookmarks in #after-operations and the
+// bookmark button after the trail in #crumb-after.
 const props = defineProps({
     active: { type: String, required: true },
     crumbs: { type: Array, default: () => [] },
@@ -118,6 +119,8 @@ const groups = computed(() => [
                                 </a>
                             </li>
                         </ul>
+                        <!-- The person's bookmarks sit right under Operations (SidebarBookmarks), when a story shows them. -->
+                        <slot v-if="group.label === 'Operations'" name="after-operations" />
                     </div>
                 </nav>
                 <button type="button" class="flex h-10 items-center gap-2.5 border-t border-sidebar-border px-5 text-muted-foreground hover:text-foreground">
@@ -134,6 +137,8 @@ const groups = computed(() => [
                             <a v-if="index < crumbs.length - 1" href="#" class="hover:text-foreground hover:underline">{{ crumb }}</a>
                             <span v-else aria-current="page">{{ crumb }}</span>
                         </template>
+                        <!-- The bookmark button sits at the end of the trail (BookmarkToggle), when a story shows it. -->
+                        <slot name="crumb-after" />
                     </nav>
                     <div class="mb-5 flex flex-wrap items-start justify-between gap-4">
                         <div class="min-w-0">
