@@ -444,7 +444,7 @@ function removeAccount(value) {
 
         <template v-else>
             <!-- Coverage per game (Story 10.14): of the troopers whose unit plays it, or of everyone where no unit does. -->
-            <div class="mb-4 grid gap-3 sm:grid-cols-3" data-testid="coverage">
+            <div class="mb-4 grid gap-3 sm:auto-cols-fr sm:grid-flow-col" data-testid="coverage">
                 <div v-for="tile in coverage" :key="tile.game.value" class="min-w-0 rounded-md border border-border bg-card px-4 py-3" :data-testid="`coverage-${tile.game.value}`">
                     <p class="text-[12px] text-muted-foreground">{{ tile.game.label }}<span v-if="tile.played"> · {{ tile.unit ? `${tile.unit}'s game` : "the unit's game" }}</span></p>
                     <p class="mt-0.5 text-[18px] font-semibold tabular-nums">

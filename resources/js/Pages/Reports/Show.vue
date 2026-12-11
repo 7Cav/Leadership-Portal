@@ -14,6 +14,7 @@ import {
     PhPaperPlaneTilt,
     PhPencilSimpleLine,
     PhSealCheck,
+    PhPencilSimple,
 } from '@phosphor-icons/vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
@@ -132,7 +133,8 @@ const statusLabel = computed(() => {
     if (editing.value) return { tone: 'warn', text: 'Being edited' };
     if (notStarted.value) return { tone: 'neutral', dashed: true, text: 'Not started' };
 
-    return { tone: 'warn', text: 'Draft' };
+    // The picked console's draft pill: blue with a pencil (Story 10.17).
+    return { tone: 'info', icon: PhPencilSimple, text: 'Draft' };
 });
 const baseUrl = computed(() => `/reports/${props.unit.id}/${weekDate.value}`);
 const weekUrl = (date) => `/reports/${props.unit.id}/${date}`;
@@ -556,7 +558,7 @@ function useSuggestion() {
                     </template>
                     <template v-else>
                         <span>due {{ stamp(week.due) }}</span>
-                        <template v-if="countdown"><span aria-hidden="true">·</span><span class="font-medium text-foreground tabular-nums" data-testid="countdown">{{ countdown }}</span></template>
+                        <span v-if="countdown" class="sr-only" data-testid="countdown">{{ countdown }}</span>
                     </template>
                 </span>
             </template>
