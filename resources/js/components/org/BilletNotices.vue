@@ -243,7 +243,7 @@ function assigned() {
                     <p class="text-[13px] text-muted-foreground">
                         A new Cav billet nothing places<template v-if="billet.group">, listed under {{ billet.group }}</template>.
                         <template v-if="billet.holders">{{ holdersLabel(billet.holders) }} {{ billet.holders === 1 ? 'counts' : 'count' }} nowhere until it is placed.</template>
-                        <template v-else>Nobody holds it yet: vacant.</template>
+                        <template v-else>Nobody holds it yet.</template>
                     </p>
                     <BilletAssignForm
                         v-if="assigning === billet.positionId"
