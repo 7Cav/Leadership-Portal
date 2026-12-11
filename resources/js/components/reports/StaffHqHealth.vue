@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
+import { NativeSelect } from '@/components/ui/native-select';
 import Figure from '@/components/patterns/Figure.vue';
 import FiguresRow from '@/components/patterns/FiguresRow.vue';
 import Sparkline from '@/components/patterns/Sparkline.vue';
@@ -19,6 +20,11 @@ const props = defineProps({
     // not in a card of its own.
     variant: { type: String, default: 'card', validator: (value) => ['card', 'section'].includes(value) },
 });
+
+// A long list of HQs (an Admin reads 40 and more) is a picker, not rows of chips (live review 11DEC26).
+const MAX_CHIPS = 8;
+const picker = computed(() => (props.health.hqs?.length ?? 0) > MAX_CHIPS);
+const pickHq = (id) => router.visit(props.hqHref(Number(id)), { preserveScroll: true });
 
 const pct = (v) => (v === null || v === undefined ? null : Math.round(v * 100));
 const trend = computed(() => props.health.trend ?? []);
@@ -91,7 +97,13 @@ function spoken(tile) {
         <header class="flex flex-wrap items-center gap-x-3 gap-y-1" :class="variant === 'card' ? 'border-b border-border px-4 py-2.5' : 'mb-2'">
             <h2 class="font-semibold" :class="variant === 'card' ? 'text-[14px]' : 'text-[16px]'">{{ health.unit.label }} this week</h2>
             <p class="text-[12px] text-muted-foreground">{{ span }}</p>
-            <nav v-if="hqHref && health.hqs?.length > 1" class="flex flex-wrap gap-1 sm:ml-auto" aria-label="Show the health of" data-testid="health-hqs">
+            <label v-if="hqHref && picker" class="flex items-center gap-2 text-[12px] text-muted-foreground sm:ml-auto">
+                Show
+                <NativeSelect :model-value="String(health.unit.id)" class="h-8 w-56 text-[13px]" aria-label="Show the health of" data-testid="health-hq-picker" @update:model-value="pickHq">
+                    <option v-for="hq in health.hqs" :key="hq.id" :value="String(hq.id)">{{ hq.label }}</option>
+                </NativeSelect>
+            </label>
+            <nav v-else-if="hqHref && health.hqs?.length > 1" class="flex flex-wrap gap-1 sm:ml-auto" aria-label="Show the health of" data-testid="health-hqs">
                 <Link
                     v-for="hq in health.hqs"
                     :key="hq.id"
