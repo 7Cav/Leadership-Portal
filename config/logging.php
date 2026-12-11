@@ -1,6 +1,5 @@
 <?php
 
-use App\Support\Logs\LogSource;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -72,19 +71,6 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
-        ],
-
-        // The file portal-app, queue and scheduler share (#834): under storage/app, the folder all three mount, one per
-        // day, kept 14 days. Each line names the container that wrote it (LogSource). The developer console's Logs panel
-        // follows it. In production `LOG_STACK=stderr,shared` writes here and to `docker logs` both.
-        'shared' => [
-            'driver' => 'daily',
-            'path' => storage_path('app/logs/laravel.log'),
-            'level' => env('LOG_LEVEL', 'debug'),
-            'days' => 14,
-            'permission' => 0664,
-            'replace_placeholders' => true,
-            'tap' => [LogSource::class],
         ],
 
         'slack' => [

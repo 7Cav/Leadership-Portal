@@ -6,8 +6,6 @@ use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLogEntry;
-use App\Models\ConsoleCommand;
-use App\Models\ConsoleSession;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
 use App\Models\Game;
@@ -248,15 +246,6 @@ class AuditLogController extends Controller
             $target instanceof TrainingPlan && $target->unit !== null => [
                 'href' => route('training-plans.show', ['unit' => $target->unit_id, 'month' => $target->month], false),
                 'label' => "{$unit($target->unit)} training plan, {$target->month}",
-            ],
-            // A console session, and a line entered in one, open that session on Console history, every line it ran.
-            $target instanceof ConsoleSession => [
-                'href' => route('settings.console-history', ['session' => $target->id], false),
-                'label' => "Console session {$target->id} on Console history",
-            ],
-            $target instanceof ConsoleCommand => [
-                'href' => route('settings.console-history', ['session' => $target->console_session_id], false),
-                'label' => "Console session {$target->console_session_id} on Console history",
             ],
             $target instanceof Game => [
                 'href' => route('settings.games', [], false),

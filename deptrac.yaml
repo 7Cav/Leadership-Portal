@@ -10,7 +10,7 @@
 #           composer deptrac:unassigned (list app/ classes that match no layer)
 #
 # The graph (arrows = "may depend on"):
-#   Controller     → CommandHandler, Repository, Model, Authorization, Job, Support\Time, Support\Logs, Kpi, Milpac, Rollcall, Loa, Docs, Bookmarks  # writes via Commands; reads direct
+#   Controller     → CommandHandler, Repository, Model, Authorization, Job, Support\Time, Kpi, Milpac, Rollcall, Loa, Docs, Bookmarks  # writes via Commands; reads direct
 #   CommandHandler → Repository, Model, Integration, Support\Audit, Authorization, Support\Time, Kpi, Loa, Rollcall, Notification  # write-side business logic
 #   Kpi            → Repository, Model, Support\Time, Loa  # the one shared KPI service (AD-21)
 #   Milpac         → Repository, Model                     # what the Epic 6 pages show: the milpac and the readiness matrix
@@ -25,11 +25,10 @@
 #   Support\Audit  → Repository                            # audited-action envelope (AD-16)
 #   Support\Time   → (nothing)                             # WeekOf, the one week_start mapper (AD-11)
 #   Support\Text   → (nothing)                             # FreeText, the request string cleaner
-#   Support\Logs   → (nothing)                             # the shared log file's source tag and the console's Logs feed (#834)
 #   Repository     → Model, DB, Support\Time               # sole DB access (AD-2)
 #   Model          → DB
 #   Integration    → External                              # sole path out — Saloon lives here (AD-3)
-#   Provider       → Controller, CommandHandler, Repository, Model, Integration, Authorization, DB, Kpi, Support\Logs  # DI composition root
+#   Provider       → Controller, CommandHandler, Repository, Model, Integration, Authorization, DB, Kpi  # DI composition root
 #   Tutorial       → Repository, Model, CommandHandler, Authorization, Support\Time, DB, External  # the hands-on tutorial's sandbox: switches the database and fakes the way out
 #   Middleware     → Authorization, Support\Audit, Support\Text, Repository, Bookmarks  # shares + guards the view-as preview (Story 1.13); runs a request as the person an Admin acts as (#379); logs page visits (#382)
 # Integration is reached from CommandHandler and Sync (and wired by Provider), nothing else.
@@ -74,10 +73,6 @@ deptrac:
       collectors:
         - type: directory
           value: app/Support/Text/.*
-    - name: Support\Logs
-      collectors:
-        - type: directory
-          value: app/Support/Logs/.*
     - name: Authorization
       collectors:
         - type: directory
@@ -175,8 +170,6 @@ deptrac:
       - Authorization
       - Job
       - Support\Time
-      # The developer console's Logs panel reads the shared log file (#834).
-      - Support\Logs
       # Dashboard and report pages read the six KPIs from the shared service (AD-21, Story 5.1).
       - Kpi
       # The trooper detail page reads its props from the Milpac layer (Epic 6).
@@ -293,7 +286,6 @@ deptrac:
     # layer needs to bucket a time into a week.
     Support\Time: ~
     Support\Text: ~
-    Support\Logs: ~
     # A notification only shapes its stored message from what it is given; it reads nothing itself.
     Notification: ~
     Model:
@@ -319,8 +311,6 @@ deptrac:
       - Kpi
       # Makes the tutorial sandbox a singleton and leaves it when the request ends.
       - Tutorial
-      # A queue worker or the scheduler names itself in the shared log for the processes it starts (#834).
-      - Support\Logs
     # Request glue (Inertia shared props, request guards). Reads the active view-as preview
     # from the ScopeResolver (Story 1.13) to share it with every page and to refuse writes while
     # it is active (AD-9) — the scope decision itself stays in Authorization.
