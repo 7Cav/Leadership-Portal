@@ -120,7 +120,9 @@ describe('StaffReport page', () => {
     it('names the week and the week before by their end date, keeping its own dates as a range (#568)', () => {
         const wrapper = page();
 
-        expect(wrapper.find('h1').text()).toContain('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+        // The title says whose report; the week sits in the meta line with its arrows (10.18).
+        expect(wrapper.find('h1').text()).toBe('Your staff report');
+        expect(wrapper.find('[data-slot="page-header"] p').text()).toContain('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
         expect(wrapper.text()).toContain('03OCT26 to 09OCT26');
         expect(wrapper.get('a[aria-label^="Previous week"]').attributes('aria-label')).toBe('Previous week, 26SEP26 to 02OCT26');
     });
@@ -181,7 +183,7 @@ describe('StaffReport page', () => {
         const wrapper = await toPicker();
 
         const groups = wrapper.findAll('[data-testid="practice-picker"] [data-testid^="sections-"]');
-        expect(groups.map((group) => group.find('p').text())).toEqual(['In 1/A/1-7']);
+        expect(groups.map((group) => group.find('h3').text())).toEqual(['In 1/A/1-7']);
         expect(groups[0].findAll('li').map((li) => li.text())).toEqual(['1/1/A/1-7', '2/1/A/1-7', '3/1/A/1-7']);
         expect(wrapper.find('[data-testid="practice-picker"]').text()).toContain('Sections in your platoon that play its game. You are on their roll call as a staff guest.');
     });
@@ -536,7 +538,7 @@ describe('StaffReport page', () => {
             health: HEALTH,
         });
 
-        expect(wrapper.find('[data-testid="staff-hq-health"]').text()).toContain('1/A/1-7 health');
+        expect(wrapper.find('[data-testid="staff-hq-health"]').text()).toContain('1/A/1-7 this week');
         expect(wrapper.find('[data-testid="health-sp"]').text()).toContain('75%');
     });
 
@@ -595,6 +597,20 @@ describe('StaffReport page', () => {
         expect(bar.find('[data-testid="staff-report-reason"]').attributes('placeholder')).toContain('For example');
     });
 
+    it('reads a sent report back as a document, Edit report in the head and the change-until line (10.18)', () => {
+        const wrapper = page({
+            canEdit: true,
+            report: { sentAt: '2026-10-08T20:00:00+00:00', attended: false, practices: [], presenceType: 'none', notes: 'Quiet week.' },
+        });
+
+        expect(wrapper.get('[data-slot="page-actions"] [data-testid="staff-report-edit"]').text()).toContain('Edit report');
+        expect(wrapper.get('[data-testid="staff-report-sent-line"]').text()).toContain('You can change it until Sat 10OCT26');
+        const doc = wrapper.get('[data-testid="staff-report-sent"] article').text();
+        expect(doc).toContain('Accountability');
+        expect(doc).toContain('Presence');
+        expect(doc).toContain('Quiet week.');
+    });
+
     it('reads the presence answer back, with the public server check for a reader', () => {
         const wrapper = page({
             self: false,
@@ -602,14 +618,14 @@ describe('StaffReport page', () => {
             report: { sentAt: '2026-10-08T20:00:00+00:00', attended: false, practices: [], presenceType: 'public_server', publicServer: { check: 'conflict', source: 'public server', minutes: 43 } },
         });
 
-        expect(wrapper.find('[data-testid="staff-report-presence-answer"]').text()).toContain('Presence: Public server hour');
+        expect(wrapper.find('[data-testid="staff-report-presence-answer"]').text()).toContain('Public server hour');
         expect(wrapper.find('[data-testid="staff-report-public-server"]').text()).toBe('43 minutes of server data');
 
         const unlinked = page({ canSend: false, report: { sentAt: '2026-10-08T20:00:00+00:00', attended: false, practices: [], presenceType: 'public_server', publicServer: { check: 'no_data', source: 'public server', minutes: null, reason: 'no_identity' } } });
         expect(unlinked.find('[data-testid="staff-report-public-server"]').text()).toBe('No game server data: no game account linked for PVT Brandt.L');
 
         const none = page({ canSend: false, report: { sentAt: '2026-10-08T20:00:00+00:00', attended: false, practices: [], presenceType: 'none' } });
-        expect(none.find('[data-testid="staff-report-presence-answer"]').text()).toBe('Presence: I did not (no public server hour or office hour)');
+        expect(none.find('[data-testid="staff-report-presence-answer"]').text()).toBe('I did not (no public server hour or office hour)');
 
         const confirmed = page({ canSend: false, report: { sentAt: '2026-10-08T20:00:00+00:00', attended: false, practices: [], presenceType: 'public_server', publicServer: { check: 'confirmed', source: 'public server', minutes: 75 } } });
         // A confirmed check reads back in green.
@@ -724,12 +740,12 @@ describe('StaffReport page', () => {
         expect(wrapper.find('[data-testid="send-summary"]').text()).toBe('Yes: 1/1/A/1-7');
     });
 
-    it('shows the state label next to the section name, on the same line', async () => {
+    it('shows the state label on the line under the section name, as the picked list does', async () => {
         const wrapper = await toPicker({ sections: [{ ...SECTIONS[1], held: 'upcoming' }] });
         const label = wrapper.get('[data-testid="held-5"]');
 
-        expect(label.element.parentElement.querySelector('.font-mono').textContent).toBe('2/1/A/1-7');
-        expect(label.element.parentElement.classList.contains('flex')).toBe(true);
+        expect(label.element.parentElement.previousElementSibling.textContent).toBe('2/1/A/1-7');
+        expect(label.element.parentElement.classList.contains('block')).toBe(true);
     });
 
     it('lets a practice be ticked once its time has passed, marked held or not', async () => {

@@ -4,7 +4,7 @@ import { PhCaretRight } from '@phosphor-icons/vue';
 import { forumDate, zuluTime } from '@/lib/forumDate';
 import { namedSentence, presenceAnswer } from '@/lib/staffReport';
 
-// The versions an edit replaced on a sent staff report, newest first: each opens to what it said, and when and why it
+// The versions an edit replaced on a sent staff report, newest first, under a "Versions" fold: each opens to what it said, and when and why it
 // was sent again. `revisions` are `[{ sentAt, sentBy, attended, practiceType, ftx, officeHour, presenceType, practices, otherEvents,
 // notes, replaced: { at, by, reason } | null }]`.
 defineProps({
@@ -12,6 +12,8 @@ defineProps({
 });
 
 const open = ref(null);
+// The list itself folds under "Versions" (Story 10.18), shut until asked for.
+const shown = ref(false);
 
 // "24OCT26 23 59Z".
 function at(value) {
@@ -31,8 +33,20 @@ function answer(revision) {
 
 <template>
     <div class="border-t border-border px-4 py-3" data-testid="staff-report-revisions">
-        <h3 class="mb-1.5 text-[13px] font-semibold">Earlier versions</h3>
-        <ul class="space-y-1">
+        <h3 class="text-[13px] font-semibold">
+            <button
+                type="button"
+                class="flex items-center gap-1.5 rounded-md hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                :aria-expanded="shown"
+                aria-controls="staff-report-versions"
+                data-testid="staff-report-versions-toggle"
+                @click="shown = !shown"
+            >
+                <PhCaretRight class="size-3.5 flex-none transition-transform" :class="{ 'rotate-90': shown }" aria-hidden="true" />Versions
+                <span class="font-normal text-muted-foreground tabular-nums">{{ revisions.length }}</span>
+            </button>
+        </h3>
+        <ul v-show="shown" id="staff-report-versions" class="mt-1.5 space-y-1">
             <li v-for="revision in revisions" :key="revision.sentAt" data-testid="staff-report-revision">
                 <button
                     type="button"

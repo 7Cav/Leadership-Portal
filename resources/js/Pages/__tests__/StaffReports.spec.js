@@ -36,17 +36,19 @@ describe('StaffReports', () => {
         expect(sent.text()).toContain('Platoon Sergeant');
         expect(sent.text()).toContain('Sent');
         expect(sent.text()).toContain('Yes: 1/1/A/1-7, 2/1/A/1-7');
-        expect(sent.find('[data-testid="row-rule"]').text()).toBe('1 SP met');
+        expect(sent.find('[data-testid="row-rule"]').text()).toBe('Met');
         expect(sent.find('a').attributes('href')).toBe('/staff-report/7/2026-10-03');
         expect(page.find('[data-testid="staff-reports-row-8"]').text()).toContain('Not sent');
         expect(page.find('[data-testid="staff-reports-hq-4"]').text()).toContain('1/A/1-7 HQ');
         expect(page.find('a[aria-label^="Previous week"]').attributes('href')).toBe('/staff-reports?week=2026-09-26');
     });
 
-    it('names the week and its neighbours by their end date, as the Google Form does (#568)', () => {
+    it('words the week and its due time as the picked overview, and names the neighbours by their dates (#568)', () => {
         const page = mount(StaffReports, { props: { week: WEEK, groups: [] } });
 
-        expect(page.find('h1').text()).toBe('Week Ending 09OCT26 (03OCT26 to 09OCT26)');
+        expect(page.find('h1').text()).toBe('Staff reports');
+        expect(page.get('[data-testid="week-heading"]').text()).toBe('Week of Sat 3 Oct · Sat 3 Oct – Fri 9 Oct 2026');
+        expect(page.get('[data-testid="due-line"]').text()).toBe('due Sat 10 Oct 23:59Z');
         expect(page.find('a[aria-label^="Previous week"]').attributes('aria-label')).toBe('Previous week, 26SEP26 to 02OCT26');
     });
 
@@ -56,7 +58,8 @@ describe('StaffReports', () => {
         const page = mount(StaffReports, { props: { week: { ...WEEK, ended: false, next: null }, own, groups } });
 
         expect(page.find('[data-testid="staff-reports-row-7"]').text()).toContain('Not due yet');
-        expect(page.find('[data-testid="due-line"]').text()).toContain('10OCT26');
+        expect(page.find('[data-testid="due-line"]').text()).toContain('Sat 10 Oct 23:59Z');
+        expect(page.get('[data-testid="own-staff-report"]').text()).toContain('Not sent yet · due Sat 10 Oct 23:59Z');
         expect(page.find('[data-testid="own-staff-report-send"]').attributes('href')).toBe('/staff-report/7/2026-10-10');
     });
 
@@ -96,7 +99,12 @@ describe('StaffReports', () => {
         const page = mount(StaffReports, { props: { week: WEEK, own: row({ status: 'notSent', attended: null, practices: [], metRule: null }), groups: [] } });
 
         expect(page.find('[data-testid="own-staff-report-send"]').attributes('href')).toBe('/staff-report/7/2026-10-03');
-        expect(page.find('[data-testid="staff-reports-none"]').exists()).toBe(true);
+        expect(page.get('[data-testid="own-staff-report"]').text()).toContain('Your staff report, 1/A/1-7 HQ');
+        // With nobody to read, one quiet panel follows: no table frame, no dashed box inside it.
+        const none = page.get('[data-testid="staff-reports-none"]');
+        expect(none.text()).toContain('No HQ staff to read this week');
+        expect(none.find('table').exists()).toBe(false);
+        expect(none.find('[data-slot="empty-state"]').exists()).toBe(false);
     });
 
     it('shows an FTX, other events, notes and the sheet marker on a row', () => {
@@ -119,20 +127,21 @@ describe('StaffReports', () => {
         ];
         const page = mount(StaffReports, { props: { week: WEEK, groups } });
 
-        expect(page.find('[data-testid="filter-notSent"]').text()).toBe('Not sent1');
-        expect(page.find('[data-testid="filter-missed"]').text()).toBe('Missed1');
+        // Saved views (10.18): All, Not sent and Missed the rule, each with its count.
+        expect(page.find('[data-testid="view-notSent"]').text()).toBe('Not sent1');
+        expect(page.find('[data-testid="view-missed"]').text()).toBe('Missed the rule1');
 
-        await page.find('[data-testid="filter-notSent"]').trigger('click');
-        expect(page.find('[data-testid="filter-notSent"]').attributes('aria-checked')).toBe('true');
+        await page.find('[data-testid="view-notSent"]').trigger('mousedown', { button: 0 });
+        expect(page.find('[data-testid="view-notSent"]').attributes('aria-selected')).toBe('true');
         expect(page.findAll('[data-testid^="staff-reports-row-"]').map((tr) => tr.attributes('data-testid'))).toEqual(['staff-reports-row-8']);
         expect(page.find('[data-testid="staff-reports-hq-5"]').exists()).toBe(false);
 
-        await page.find('[data-testid="filter-missed"]').trigger('click');
+        await page.find('[data-testid="view-missed"]').trigger('mousedown', { button: 0 });
         expect(page.findAll('[data-testid^="staff-reports-row-"]').map((tr) => tr.attributes('data-testid'))).toEqual(['staff-reports-row-9']);
         expect(page.find('[data-testid="staff-reports-row-9"] [data-testid="row-rule"]').text()).toBe('Missed');
 
         const allSent = mount(StaffReports, { props: { week: WEEK, groups: [{ id: 4, label: '1/A/1-7', rows: [row()] }] } });
-        await allSent.find('[data-testid="filter-notSent"]').trigger('click');
+        await allSent.find('[data-testid="view-notSent"]').trigger('mousedown', { button: 0 });
         expect(allSent.find('[data-testid="staff-reports-filtered-none"]').text()).toContain('Everyone has sent theirs');
     });
 
@@ -152,7 +161,7 @@ describe('StaffReports', () => {
         const tr = page.find('[data-testid="staff-reports-row-7"]');
 
         expect(tr.classes()).toContain('cursor-pointer');
-        expect(tr.classes()).toContain('hover:bg-accent/50');
+        expect(tr.classes()).toContain('hover:bg-muted/50');
         await tr.find('[data-testid="row-attended"]').trigger('click');
         expect(visit).toHaveBeenCalledOnce();
         expect(visit).toHaveBeenCalledWith('/staff-report/7/2026-10-03');
@@ -171,7 +180,7 @@ describe('StaffReports', () => {
         expect(link.attributes('href')).toBe('/staff-report/7/2026-10-03');
         expect(link.attributes('tabindex')).toBeUndefined();
         expect(link.classes()).toContain('focus-visible:ring-2');
-        expect(page.find('[data-testid="staff-reports-row-7"]').classes()).toContain('focus-within:bg-accent/50');
+        expect(page.find('[data-testid="staff-reports-row-7"]').classes()).toContain('focus-within:bg-muted/50');
     });
 
     it('gives every HQ table the same column widths so the columns line up down the page', () => {
@@ -187,7 +196,7 @@ describe('StaffReports', () => {
 
             return table.findAll('colgroup col').map((col) => col.classes().join(' '));
         });
-        expect(widths[0]).toEqual(['w-[30%]', 'w-44', '', 'w-32']);
+        expect(widths[0]).toEqual(['w-[26%]', 'w-[150px]', '', 'w-[120px]']);
         expect(widths[1]).toEqual(widths[0]);
     });
 
@@ -232,7 +241,7 @@ describe('StaffReports', () => {
         const flags = page.findAll('[data-testid="guidon"]');
         expect(flags).toHaveLength(1);
         expect(flags[0].attributes('alt')).toBe('');
-        expect(flags[0].attributes('height')).toBe('12');
+        expect(flags[0].attributes('height')).toBe('14');
         expect(decodeURIComponent(flags[0].attributes('src'))).not.toContain('data-text');
     });
 
@@ -263,8 +272,8 @@ describe('StaffReports', () => {
         const unsent = mount(StaffReports, { props: { week: WEEK, own, groups: [] } });
         const sent = mount(StaffReports, { props: { week: WEEK, own: row(), groups: [] } });
 
-        expect(unsent.find('[data-testid="due-line"]').text()).toMatch(/\(in 6h\)$/);
-        expect(sent.find('[data-testid="due-line"]').text()).not.toContain('(in');
+        expect(unsent.find('[data-testid="due-line"]').text()).toMatch(/, in 6 hours$/);
+        expect(sent.find('[data-testid="due-line"]').text()).not.toContain(', in');
         unsent.unmount();
         sent.unmount();
         vi.useRealTimers();

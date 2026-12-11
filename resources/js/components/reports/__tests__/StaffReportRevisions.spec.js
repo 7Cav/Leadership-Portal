@@ -16,6 +16,18 @@ const revision = {
 };
 
 describe('StaffReportRevisions', () => {
+    it('folds the versions under "Versions" with their count, shut until opened (10.18)', async () => {
+        const wrapper = mount(StaffReportRevisions, { props: { revisions: [revision] } });
+        const toggle = wrapper.get('[data-testid="staff-report-versions-toggle"]');
+
+        expect(toggle.text()).toBe('Versions 1');
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('#staff-report-versions').attributes('style')).toContain('display: none');
+        await toggle.trigger('click');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.get('#staff-report-versions').attributes('style') ?? '').not.toContain('display: none');
+    });
+
     it('names each earlier version and opens it to what it said and why it was sent again', async () => {
         const wrapper = mount(StaffReportRevisions, { props: { revisions: [revision] } });
         const toggle = wrapper.get('[data-testid="staff-report-revision"] button');

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dueCountdown, reportDeadline, spanLabel } from '../reportDeadline';
+import { countdownWords, dueCountdown, reportDeadline, spanLabel } from '../reportDeadline';
 
 const DUE = '2026-10-10T23:59:00+00:00';
 const at = (iso) => new Date(iso).getTime();
@@ -74,5 +74,14 @@ describe('due countdown', () => {
         expect(left(0)).toBe('overdue');
         expect(left(-3 * H)).toBe('overdue');
         expect(dueCountdown(null, Date.now())).toBeNull();
+    });
+
+    it('words a countdown note for a page head', () => {
+        expect(countdownWords('in 4d')).toBe('in 4 days');
+        expect(countdownWords('in 1h')).toBe('in 1 hour');
+        expect(countdownWords('in 6h')).toBe('in 6 hours');
+        expect(countdownWords('in 40m')).toBe('in 40 min');
+        expect(countdownWords('overdue')).toBe('overdue');
+        expect(countdownWords(null)).toBeNull();
     });
 });

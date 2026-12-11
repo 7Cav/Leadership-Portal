@@ -6,6 +6,7 @@ use App\Kpi\WeeklyReportKpis;
 use App\Models\ArtifactType;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
+use App\Models\PlacementSource;
 use App\Models\RollcallSignature;
 use App\Models\Trooper;
 use App\Models\Unit;
@@ -73,7 +74,12 @@ BBCODE;
 
         // Each leader holds their unit's command billet: the roster-derived scope, which writes (a staff
         // grant only reads). Their trooper is placed in no section, so no unit's strength moves.
-        User::factory()->commanding($company, ['username' => 'Hale.S'])->create(['username' => 'Hale.S']);
+        $hale = User::factory()->commanding($company, ['username' => 'Hale.S'])->create(['username' => 'Hale.S']);
+        // The CO, though, stands on the company HQ node, where the roster sync puts a billet by its command mapping
+        // (2026-10-24): he files a staff report from Alpha Company HQ, so his Staff reports page shows his own card
+        // (Story 10.18). An HQ placement moves no section's strength.
+        Trooper::query()->where('cav_id', $hale->cav_id)->firstOrFail()
+            ->forceFill(['primary_section_id' => $company->id, 'placement_source' => PlacementSource::Sync])->save();
 
         // The company's rollcall template (Story 3.11, #375): every section under it renders its forum post from it, and
         // its command (`Hale.S`) or an Admin (`Pike.S`) edits it from Settings. A company without one uses the regiment

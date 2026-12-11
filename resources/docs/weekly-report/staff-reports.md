@@ -28,7 +28,7 @@ minutes: 2
 ## Read the list
 
 1. Staff are grouped by their HQ, from the top of the tree down. Each line shows the name, billet, status, what they attended (an SP and its sections, or an FTX, operation, class or event with its name and date), their presence answer, their other events and notes, and **1 SP met** or **Missed**.
-2. Choose **Not sent** or **Missed** above the list to see only those staff. **All** shows everyone again.
+2. Choose **Not sent** or **Missed the rule** above the list to see only those staff. **All** shows everyone again. The view is kept in the link, so a shared link opens the same one.
 3. A sent report says **Sent to the sheet** once it is copied to the regiment's reports sheet, or **Not sent to the sheet yet** while that is still to happen.
 4. **Sent** means they sent it, **Not sent** means the week has ended and it is still missing, and **Not due yet** means the week is still running.
 5. Choose anywhere on a line to open their full staff report. With the keyboard, Tab to the name and press Enter.
