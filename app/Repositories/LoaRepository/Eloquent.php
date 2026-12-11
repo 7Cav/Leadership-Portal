@@ -113,6 +113,7 @@ class Eloquent implements LoaRepository
                     'forum_thread_id' => $write->forumThreadId,
                     'forum_node_id' => $write->forumNodeId,
                     'forum' => $write->forum,
+                    'expected_forum' => $write->expectedForum,
                     'type' => $write->type,
                     'starts_at' => $write->startsAt,
                     'ends_at' => $write->endsAt,

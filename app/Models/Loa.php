@@ -25,7 +25,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * it when the thread is read again, and deletes the row if the thread is still gone and falls in what that sync
  * checks. `forum_node_id` is the forum section an ELOA was read from; a
  * dated LOA is read from the roster API, which names only the LOA forum (`forum`: `1-7`, `2-7`, `3-7`, `acd`,
- * `regimental`), so its node id is null.
+ * `regimental`), so its node id is null. `expected_forum` is the LOA forum the trooper should have posted in, set only
+ * when it is not `forum` (the thread is in the wrong forum, so a leader has it reposted); null when it is where it
+ * belongs, or the sync could not tell.
  * `review_starts_at`/`review_ends_at` are the leave dates a `needs_review` row's post still gives, kept apart
  * from `starts_at`/`ends_at` because they assert no leave: they only place the row's needs-review shield.
  *
@@ -34,7 +36,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * gives them no row of their own.
  */
 #[Fillable([
-    'trooper_id', 'forum_thread_id', 'return_thread_id', 'forum_node_id', 'forum', 'type', 'starts_at', 'ends_at', 'expected_return_at', 'parse_status',
+    'trooper_id', 'forum_thread_id', 'return_thread_id', 'forum_node_id', 'forum', 'expected_forum', 'type', 'starts_at', 'ends_at', 'expected_return_at', 'parse_status',
     'review_reason', 'review_starts_at', 'review_ends_at', 'source_thread', 'posted_at', 'withdrawn_at', 'raw_username', 'raw_start_date', 'raw_end_date', 'raw_excerpt',
 ])]
 class Loa extends Model

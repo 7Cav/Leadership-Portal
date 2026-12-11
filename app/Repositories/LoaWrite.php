@@ -12,7 +12,8 @@ use Carbon\CarbonImmutable;
  * thread was posted on the forum. `reviewStartsAt`/`reviewEndsAt` are set only on a row that needs review whose
  * post still gives usable leave dates (see ParsedLoaThread): they place its shield and never assert leave.
  * A thread read from the forum carries the section it was found in (`forumNodeId`); one read from the roster API
- * carries the LOA forum that API names (`forum`) and no section id.
+ * carries the LOA forum that API names (`forum`) and no section id, and, when the trooper should have posted in
+ * another one, that forum (`expectedForum`).
  */
 final readonly class LoaWrite
 {
@@ -35,5 +36,6 @@ final readonly class LoaWrite
         public ?CarbonImmutable $reviewStartsAt = null,
         public ?CarbonImmutable $reviewEndsAt = null,
         public ?string $forum = null,
+        public ?string $expectedForum = null,
     ) {}
 }
