@@ -148,14 +148,15 @@ function closeOnMobile() {
 
         <SidebarContent class="py-2">
             <!-- The primary-navigation landmark (the sidebar itself renders plain divs). The active item carries the gold
-                 marker on its left edge (app.css, `[data-slot=primary-nav]`). -->
-            <nav aria-label="Primary" class="flex flex-col gap-3" data-slot="primary-nav">
+                 marker on its left edge (app.css, `[data-slot=primary-nav]`). On a screen under 1000 px high (a 1080p browser
+                 window) the groups, labels and items sit closer, so Help is reachable without scrolling the sidebar. -->
+            <nav aria-label="Primary" class="flex flex-col gap-3 [@media(max-height:1000px)]:gap-1.5" data-slot="primary-nav">
                 <template v-for="group in groups" :key="group.id">
                     <SidebarGroup :data-testid="`nav-group-${group.id}`" class="py-0">
-                        <SidebarGroupLabel v-if="group.label" class="h-7 text-xs font-semibold text-muted-foreground">{{ group.label }}</SidebarGroupLabel>
+                        <SidebarGroupLabel v-if="group.label" class="h-7 text-xs font-semibold text-muted-foreground [@media(max-height:1000px)]:h-6">{{ group.label }}</SidebarGroupLabel>
                         <SidebarMenu class="gap-0.5">
                             <SidebarMenuItem v-for="item in group.items" :key="item.label">
-                                <SidebarMenuButton v-if="item.href" as-child :is-active="isActive(page.url, item.href)" :tooltip="tip(item)">
+                                <SidebarMenuButton v-if="item.href" as-child :is-active="isActive(page.url, item.href)" :tooltip="tip(item)" class="[@media(max-height:1000px)]:h-7">
                                     <Link
                                         :href="item.href"
                                         :aria-current="isActive(page.url, item.href) ? 'page' : undefined"
