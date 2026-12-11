@@ -5,8 +5,6 @@
 // and changing the end are audited with a reason. Admins come from approved Admin billets; a billet in an Admin group
 // waits for an Admin to approve or reject it. Regimental HQ staff read the whole regiment from their placement.
 
-export const today = 'Mon 7 Dec 2026';
-
 // `mode`: none · ends · renew. `status`: how the end reads now; `soon`: within a week or past.
 export const grants = [
     { id: 1, name: 'SFC D. Morrow', billet: 'S1 Personnel NCO', unit: 'Bravo Company', callsign: 'B/1-7', mode: 'renew', ends: '9Dec26', status: 'Renew by 9Dec26', tone: 'warn', soon: true, every: 30, reason: 'Covering Bravo Company personnel actions', by: 'MAJ P. Lund', since: '9Nov26' },
@@ -15,8 +13,6 @@ export const grants = [
     { id: 4, name: 'MSG A. Quill', billet: 'S7 Training NCOIC', unit: '1st Battalion', callsign: '1-7', mode: 'none', reason: 'Runs training records for the battalion', by: 'COL J. Harker', since: '3Sep26' },
     { id: 5, name: 'SSG O. Brandt', billet: 'S1 Clerk', unit: 'DEVCOM', callsign: 'DEVCOM', mode: 'none', reason: 'DEVCOM in-processing', by: 'MAJ P. Lund', since: '14Oct26', inactive: true },
 ];
-
-export const soonCount = grants.filter((grant) => grant.soon).length;
 
 // The form, granting SGT R. Vance scope over 2nd Platoon.
 export const draft = {
@@ -32,8 +28,6 @@ export const draft = {
 };
 
 export const revoking = grants[2];
-
-export const regimentalHq = ['COL J. Harker', 'LTC H. Brooks', 'CSM T. Rowe'];
 
 // Admins by billet: approved, and the ones waiting or rejected.
 export const admins = [

@@ -7,23 +7,20 @@ import FBadge from '../foundation/FBadge.vue';
 import FButton from '../foundation/FButton.vue';
 import FNotice from '../foundation/FNotice.vue';
 import { input, select, table } from '../foundation/foundation.js';
-import { credentials, down, editing, fetched, firstRun, gameName, games, INTERFACES, READING, serverName, servers, toCheck } from './data.js';
+import { credentials, down, editing, fetched, games, INTERFACES, READING, servers, toCheck } from './data.js';
 
 // Games and servers, variant A "Console": one admin page with two tabs. Games is a table with one status column for
-// how attendance reading stands; editing, adding and a game's connections open in a flyout on the right. Servers is
-// the fetched list edited in place, a row with unsaved changes marked and saved on its own.
+// how attendance reading stands; editing and a game's connections open in a flyout on the right. The picked Servers
+// tab is variant B's lists sorted by what needs doing (ServerSort), and the picked first run is variant B's.
 const props = defineProps({
-    screen: { type: String, required: true, validator: (value) => ['games', 'game-edit', 'servers', 'feed-down', 'first-run'].includes(value) },
-    // The Servers tab as this variant's table edited in place, or as variant B's lists sorted by what needs doing.
-    serversView: { type: String, default: 'table', validator: (value) => ['table', 'sorted'].includes(value) },
+    screen: { type: String, required: true, validator: (value) => ['games', 'game-edit', 'servers', 'feed-down'].includes(value) },
 });
 
 const tab = computed(() => (props.screen === 'servers' ? 'servers' : 'games'));
 const failing = computed(() => props.screen === 'feed-down');
-const empty = computed(() => props.screen === 'first-run');
-const flyout = computed(() => (props.screen === 'game-edit' ? 'edit' : failing.value ? 'connections' : props.screen === 'first-run' ? 'add' : null));
-const list = computed(() => (empty.value ? [] : games.map((game) => (failing.value && game.slug === down.game ? { ...game, reading: 'failing' } : game))));
-const keys = computed(() => (empty.value ? firstRun.credentials : credentials));
+const flyout = computed(() => (props.screen === 'game-edit' ? 'edit' : failing.value ? 'connections' : null));
+const list = computed(() => games.map((game) => (failing.value && game.slug === down.game ? { ...game, reading: 'failing' } : game)));
+const keys = credentials;
 const hll = games[0];
 // With the flyout open the table loses its Player IDs column, so every row stays on one line.
 const compact = computed(() => flyout.value !== null);
@@ -38,7 +35,7 @@ const compact = computed(() => flyout.value !== null);
 
         <div class="mb-4 flex items-center justify-between gap-4 border-b border-border">
             <div class="flex items-center gap-1" role="tablist">
-                <button v-for="item in [{ id: 'games', label: 'Games', n: list.length }, { id: 'servers', label: 'Servers', n: empty ? 0 : servers.length }]" :key="item.id" type="button" role="tab" :aria-selected="tab === item.id" class="-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3" :class="tab === item.id ? 'border-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'">
+                <button v-for="item in [{ id: 'games', label: 'Games', n: list.length }, { id: 'servers', label: 'Servers', n: servers.length }]" :key="item.id" type="button" role="tab" :aria-selected="tab === item.id" class="-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3" :class="tab === item.id ? 'border-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'">
                     {{ item.label }}<span class="text-[12px] font-normal text-muted-foreground">{{ item.n }}</span>
                 </button>
             </div>
@@ -58,7 +55,7 @@ const compact = computed(() => flyout.value !== null);
                 {{ down.reason }} {{ down.affected }}
             </FNotice>
 
-            <div v-if="list.length" :class="table.wrap">
+            <div :class="table.wrap">
                 <table :class="table.table">
                     <thead>
                         <tr :class="table.headRow">
@@ -95,12 +92,8 @@ const compact = computed(() => flyout.value !== null);
                     </tbody>
                 </table>
             </div>
-            <div v-else class="rounded-md border border-dashed border-border px-6 py-12 text-center">
-                <p class="font-semibold">No games yet</p>
-                <p class="mx-auto mt-1 max-w-[440px] text-muted-foreground">Add the first game in the panel on the right. Troopers can link an identity for it once it is here, and its servers can be picked on Servers.</p>
-            </div>
 
-            <section v-if="!empty && !failing && screen === 'games'" class="mt-8" aria-labelledby="a-check">
+            <section v-if="!failing && screen === 'games'" class="mt-8" aria-labelledby="a-check">
                 <h2 id="a-check" class="text-[16px] font-semibold">Identities to check <span class="font-normal text-muted-foreground">{{ toCheck.length }}</span></h2>
                 <p class="mb-3 text-muted-foreground">Saved before the ID checks existed. Nothing was changed; fix each one on Game identities.</p>
                 <div :class="table.wrap">
@@ -119,69 +112,30 @@ const compact = computed(() => flyout.value !== null);
             </section>
         </template>
 
-        <!-- Servers, sorted (the picked tab) -->
-        <template v-else-if="serversView === 'sorted'">
+        <!-- Servers, sorted -->
+        <template v-else>
             <p class="mb-5 text-[13px] text-muted-foreground">Fetched {{ fetched.at }}. Only a training server you select is read for attendance.</p>
             <ServerSort />
         </template>
 
-        <!-- Servers -->
-        <template v-else>
-            <p class="mb-3 text-[13px] text-muted-foreground">
-                Fetched {{ fetched.at }}:
-                <template v-for="(line, index) in fetched.lines" :key="line.interface">{{ index ? '; ' : ' ' }}{{ INTERFACES[line.interface].label }} listed {{ line.listed }}<template v-if="line.added">, {{ line.added }} new</template><template v-if="line.missing">, {{ line.missing }} no longer listed</template></template>.
-                Only a selected training server is read.
-            </p>
-            <div :class="table.wrap">
-                <table :class="table.table">
-                    <thead>
-                        <tr :class="table.headRow">
-                            <th :class="[table.th, 'w-[44px]']" scope="col"><span class="sr-only">Selected</span></th>
-                            <th :class="table.th" scope="col">Server</th>
-                            <th :class="[table.th, 'w-[190px]']" scope="col">Game</th>
-                            <th :class="[table.th, 'w-[130px]']" scope="col">Type</th>
-                            <th :class="[table.th, 'w-[200px]']" scope="col">Fallback</th>
-                            <th :class="[table.th, 'w-[92px]']" scope="col"><span class="sr-only">Save</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="server in servers" :key="server.id" :class="[table.row, server.changed ? 'bg-primary/8' : '', !server.selected && !server.changed ? 'text-muted-foreground' : '']">
-                            <td :class="table.td"><input type="checkbox" class="size-4" :checked="server.selected || server.changed" :aria-label="`Read ${server.name}`" /></td>
-                            <td :class="[table.td, 'py-2']">
-                                <p class="flex items-center gap-2 font-medium">{{ server.name }}<FBadge v-if="server.isNew" tone="info">New</FBadge><FBadge v-if="server.missing" tone="warn">No longer listed</FBadge></p>
-                                <p class="text-[12px] text-muted-foreground">{{ INTERFACES[server.interface].label }} · <span class="font-mono">{{ server.externalId }}</span></p>
-                            </td>
-                            <td :class="table.td"><select :class="select" :aria-label="`Game of ${server.name}`"><option>{{ gameName(server.game) }}</option></select></td>
-                            <td :class="table.td"><select :class="select" :aria-label="`Type of ${server.name}`"><option>{{ server.type === 'training' ? 'Training' : 'Public' }}</option></select></td>
-                            <td :class="table.td">
-                                <select v-if="server.interface === 'crcon'" :class="select" :aria-label="`Fallback of ${server.name}`"><option>{{ server.fallback ? `${serverName(server.fallback)} (BM)` : 'No fallback' }}</option></select>
-                                <span v-else class="text-muted-foreground">–</span>
-                            </td>
-                            <td :class="[table.td, 'text-right']"><FButton v-if="server.changed" size="sm" variant="primary">Save</FButton></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </template>
-
         <template #aside>
             <!-- Edit or add a game -->
-            <div v-if="flyout === 'edit' || flyout === 'add'" class="flex h-full flex-col">
+            <div v-if="flyout === 'edit'" class="flex h-full flex-col">
                 <header class="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-                    <h2 class="text-[16px] font-semibold">{{ flyout === 'edit' ? `Edit ${editing.name}` : 'Add a game' }}</h2>
+                    <h2 class="text-[16px] font-semibold">{{ `Edit ${editing.name}` }}</h2>
                     <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Close"><PhX class="size-4" aria-hidden="true" /></button>
                 </header>
                 <form class="flex-1 space-y-4 overflow-y-auto px-5 py-4" @submit.prevent>
                     <div class="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
-                        <label class="block"><span class="mb-1.5 block text-[13px] font-semibold">Name</span><input :class="input" :value="flyout === 'edit' ? editing.name : ''" placeholder="Hell Let Loose" /></label>
-                        <label class="block"><span class="mb-1.5 block text-[13px] font-semibold">Short</span><input :class="[input, 'font-mono uppercase']" :value="flyout === 'edit' ? editing.abbreviation : ''" maxlength="6" /></label>
+                        <label class="block"><span class="mb-1.5 block text-[13px] font-semibold">Name</span><input :class="input" :value="editing.name" placeholder="Hell Let Loose" /></label>
+                        <label class="block"><span class="mb-1.5 block text-[13px] font-semibold">Short</span><input :class="[input, 'font-mono uppercase']" :value="editing.abbreviation" maxlength="6" /></label>
                     </div>
                     <p class="-mt-2 text-[12px] text-muted-foreground">The short name shows on Org structure. Left blank, it is made from the name.</p>
 
                     <fieldset>
                         <legend class="mb-1.5 text-[13px] font-semibold">Player ID kinds</legend>
                         <ul class="space-y-1.5">
-                            <li v-for="(kind, index) in flyout === 'edit' ? editing.idKinds : ['']" :key="index" class="flex items-center gap-2">
+                            <li v-for="(kind, index) in editing.idKinds" :key="index" class="flex items-center gap-2">
                                 <input :class="input" :value="kind" :aria-label="`Player ID kind ${index + 1}`" placeholder="Steam ID" />
                                 <span v-if="index === 0" class="w-[64px] shrink-0 text-[12px] text-muted-foreground">Default</span>
                                 <button v-else type="button" class="grid size-8 w-[64px] shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted" :aria-label="`Remove ${kind}`"><PhX class="size-4" aria-hidden="true" /></button>
@@ -192,17 +146,17 @@ const compact = computed(() => flyout.value !== null);
 
                     <label class="block">
                         <span class="mb-1.5 block text-[13px] font-semibold">Attendance read by</span>
-                        <select :class="select"><option>{{ flyout === 'edit' ? INTERFACES[editing.interface].label : 'None yet' }}</option></select>
+                        <select :class="select"><option>{{ INTERFACES[editing.interface].label }}</option></select>
                         <span class="mt-1 block text-[12px] text-muted-foreground">None yet: leaders mark by hand until it is set up. None possible: always by hand, and reports say it is self-reported.</span>
                     </label>
 
                     <label class="block">
                         <span class="mb-1.5 block text-[13px] font-semibold">Calendar tags</span>
-                        <input :class="input" :value="flyout === 'edit' ? editing.eventTags.join(', ') : ''" placeholder="[HLL], HLL |" />
+                        <input :class="input" :value="editing.eventTags.join(', ')" placeholder="[HLL], HLL |" />
                         <span class="mt-1 block text-[12px] text-muted-foreground">Text in a calendar event's title that marks it as this game's, separated by commas.</span>
                     </label>
 
-                    <div class="flex gap-2 border-t border-border pt-4"><FButton variant="primary">{{ flyout === 'edit' ? 'Save changes' : 'Add game' }}</FButton><FButton variant="ghost">Cancel</FButton></div>
+                    <div class="flex gap-2 border-t border-border pt-4"><FButton variant="primary">{{ 'Save changes' }}</FButton><FButton variant="ghost">Cancel</FButton></div>
                     <p v-if="flyout === 'edit'" class="text-[12px] text-muted-foreground">In use by {{ hll.identities }} identities, so it can be retired but not deleted.</p>
                 </form>
             </div>
