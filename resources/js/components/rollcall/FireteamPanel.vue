@@ -253,10 +253,10 @@ const segment =
                         <option v-for="trooper in candidates" :key="trooper.id" :value="String(trooper.id)">{{ fullName(trooper) }}</option>
                     </NativeSelect>
                 </label>
-                <Button type="button" variant="primary" size="sm" :disabled="newLeader === ''" :loading="busy" data-testid="fireteams-create-save" @click="createFireteam">
+                <Button type="button" variant="primary" size="md" :disabled="newLeader === ''" :loading="busy" data-testid="fireteams-create-save" @click="createFireteam">
                     Create fireteam
                 </Button>
-                <Button type="button" variant="ghost" size="sm" :disabled="busy" @click="creating = false">Cancel</Button>
+                <Button type="button" variant="ghost" size="md" :disabled="busy" @click="creating = false">Cancel</Button>
             </div>
             <ul v-show="open" id="fireteams-list" :key="revision" class="mx-2 mt-1.5 divide-y divide-border" data-testid="fireteams-list">
                 <li
