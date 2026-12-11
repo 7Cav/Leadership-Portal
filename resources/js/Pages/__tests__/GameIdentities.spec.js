@@ -132,6 +132,38 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('active');
     });
 
+    // Live review 11DEC26: "Missing any game" counted everyone, since nobody plays every game.
+    it('leaves out Missing any game while it holds everyone, and lists troopers with no ID at all', async () => {
+        const wrapper = factory([
+            { ...TROOPERS[0], mainGame: 'hll' },
+            { ...TROOPERS[1], mainGame: 'hll' },
+        ]);
+
+        expect(wrapper.find('[data-testid="view-needs"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="view-none"]').text()).toContain('No ID on any game');
+
+        await wrapper.get('[data-testid="view-none"]').trigger('mousedown');
+        const rows = wrapper.findAll('[data-testid^="row-"]').map((row) => row.attributes('data-testid'));
+        expect(rows).toEqual(['row-2']);
+    });
+
+    it('names the unit by callsign on the tile, and says how many units when several play the game', () => {
+        const one = factory([{ ...TROOPERS[0], mainGame: 'hll', mainGameUnit: 'Alpha Company A/ACD' }]);
+        expect(one.get('[data-testid="coverage-hll-unit"]').text()).toBe("· Alpha Company A/ACD's game");
+
+        const two = factory([
+            { ...TROOPERS[0], mainGame: 'hll', mainGameUnit: 'Alpha Company A/ACD' },
+            { ...TROOPERS[1], mainGame: 'hll', mainGameUnit: 'Alpha Company A/1-7' },
+        ]);
+        expect(two.get('[data-testid="coverage-hll-unit"]').text()).toBe('· played by 2 units');
+    });
+
+    it('shows the section with its callsign', () => {
+        const wrapper = factory([{ ...TROOPERS[1], section: '2/1/A/1-7', sectionName: '2nd Section' }]);
+
+        expect(wrapper.get('[data-testid="row-2"] [data-testid="section-cell"]').text()).toBe('2nd Section 2/1/A/1-7');
+    });
+
     it('counts a unit game that names a kind as linked only by that kind (EOS on HLL Vietnam)', async () => {
         const platforms = [{ value: 'hllv', label: 'Hell Let Loose: Vietnam', abbreviation: 'HLLV', idKinds: ['EOS ID', 'Steam ID'], requiredKind: 'EOS ID' }];
         const wrapper = mount(GameIdentities, {

@@ -43,8 +43,8 @@ test('a section leader links their troopers, hits a collision, then edits and re
     await expect(page.getByTestId('identity-form')).toHaveCount(0);
     await expect(rows).toHaveCount(7);
 
-    // The other games are optional, and wait under Missing any game.
-    await page.getByTestId('view-needs').click();
+    // The other games are optional, and wait under Everyone (Missing any game is left out while it holds everyone).
+    await page.getByTestId('view-everyone').click();
     await expect(rows).toHaveCount(8);
     const first = rows.filter({ hasText: firstName });
     // Only the unit's game is a column (Story 10.14): the optional ones are added from the trooper's flyout.
@@ -104,8 +104,8 @@ for (const [label, width, height] of [['phone', 375, 800], ['tablet', 820, 1000]
         const longId = randomBytes(16).toString('hex'); // 32 characters, unbroken, and no other test's
         await page.setViewportSize({ width, height });
         await page.goto(`/__e2e/login/${leader}?to=/game-identities`);
-        // Missing any game: the flyout stays on the trooper after the save, on their next game, with the identity listed.
-        await page.getByTestId('view-needs').click();
+        // Everyone: the flyout stays on the trooper after the save, on their next game, with the identity listed.
+        await page.getByTestId('view-everyone').click();
 
         await page.locator('[data-testid^="open-"]').last().click();
         await page.getByTestId('identity-game').selectOption('hll');
