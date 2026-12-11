@@ -28,14 +28,14 @@ The **Servers** tab sorts every fetched server into one of three lists:
 
 1. In **Needs a decision**, a new server's choices are open: choose its **Game** and its **Type**, training or public.
 2. For a CRCON server, you can choose a **Fallback**: the same server tracked on BattleMetrics, read when CRCON cannot be reached.
-3. Choose **Read it for** the game (a training server) or **Keep it as known** (a public one). The server is selected and moves to the list it now belongs in.
+3. Choose **Save as (game) training server** or **Save as public server**. The server is selected and moves to the list it now belongs in.
 4. To change a server in the other two lists, or one no longer listed, choose **Change** on its row, change **Selected**, **Game**, **Type** or **Fallback**, and choose **Save**.
 
 ## Add the 7Cav Hell Let Loose servers
 
 The unit runs a CRCON for each Hell Let Loose server, both WW2 and Vietnam. Once all of them are set up for the portal, **Fetch servers** lists each one by its name, with its game filled in.
 
-1. For each training server, check the **Game**, set **Type** to training and choose **Read it for** the game.
+1. For each training server, check the **Game**, set **Type** to training and choose **Save as (game) training server**.
 2. Leave the public servers unselected, or select them as public: a public server is never read for attendance.
 3. A CRCON server from before this list existed shows as **No longer listed**. It keeps reading the same CRCON it always did; once the new rows are set up, choose **Change** on it, untick **Selected** and save.
 

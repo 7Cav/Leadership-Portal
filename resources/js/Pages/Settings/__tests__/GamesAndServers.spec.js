@@ -623,7 +623,7 @@ describe('Games and servers, the Servers tab', () => {
         await wrapper.setProps({ telemetry: telemetry({ servers: [...SERVERS, server(4, { name: 'New one' })] }) });
 
         expect(wrapper.get('[data-testid="server-row-4"]').text()).toContain('New one');
-        expect(wrapper.get('[data-testid="adopt-4"]').text()).toBe('Keep it as known');
+        expect(wrapper.get('[data-testid="adopt-4"]').text()).toBe('Save as public server');
     });
 
     it('reads a server that needs a decision for its game with one button, selecting it as it saves', async () => {
@@ -631,7 +631,7 @@ describe('Games and servers, the Servers tab', () => {
         await wrapper.get('[data-testid="game-4-select"]').setValue('1');
         await wrapper.get('[data-testid="type-4"]').setValue('training');
 
-        expect(wrapper.get('[data-testid="adopt-4"]').text()).toBe('Read it for Hell Let Loose');
+        expect(wrapper.get('[data-testid="adopt-4"]').text()).toBe('Save as Hell Let Loose training server');
         await wrapper.get('[data-testid="adopt-4"]').trigger('click');
         expect(routerPatch).toHaveBeenCalledWith('/settings/servers/4', { selected: true, game_id: 1, type: 'training', fallback_server_id: null }, expect.any(Object));
     });
