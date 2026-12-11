@@ -524,18 +524,28 @@ describe('Changelog page', () => {
     });
 
     describe('delete all and restore', () => {
-        it('confirms with the count before deleting every entry, for editors only', async () => {
+        it('keeps Delete all in the settings menu and asks for the word delete, for editors only', async () => {
             mountPage();
-            expect(wrapper.find('[data-testid="changelog-delete-all"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="changelog-settings"]').exists()).toBe(false);
             wrapper.unmount();
 
             mountPage({ isEditor: true });
-            await wrapper.get('[data-testid="changelog-delete-all"]').trigger('click');
+            // Not a header button beside Export: it sits in the settings menu.
+            expect(wrapper.find('[data-testid="changelog-delete-all"]').exists()).toBe(false);
+            await wrapper.get('[data-testid="changelog-settings"]').trigger('click');
+            await flushPromises();
+            body('[data-testid="changelog-delete-all"]').click();
             await flushPromises();
 
             const dialog = body('[data-testid="changelog-delete-all-dialog"]');
             expect(dialog.textContent).toContain('Delete all 3 entries?');
             expect(dialog.textContent).toContain('You can restore them for 72 hours.');
+            expect(body('[data-testid="changelog-delete-all-confirm"]').disabled).toBe(true);
+
+            const word = body('[data-testid="changelog-delete-all-word"]');
+            word.value = 'delete';
+            word.dispatchEvent(new Event('input'));
+            await flushPromises();
             expect(routerPost).not.toHaveBeenCalled();
 
             body('[data-testid="changelog-delete-all-confirm"]').click();
@@ -545,7 +555,7 @@ describe('Changelog page', () => {
 
         it('hides Delete all with no entries', () => {
             mountPage({ isEditor: true, days: [] });
-            expect(wrapper.find('[data-testid="changelog-delete-all"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="changelog-settings"]').exists()).toBe(false);
         });
 
         it('shows the restore bar with Zulu stamps and restores on click', async () => {
