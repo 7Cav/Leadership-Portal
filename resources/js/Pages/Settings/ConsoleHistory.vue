@@ -106,7 +106,7 @@ const count = (n) => n.toLocaleString('en-US');
 </script>
 
 <template>
-    <Head title="Settings · Console history · 7Cav Leadership Portal" />
+    <Head title="Console history · 7Cav Leadership Portal" />
     <div data-testid="console-history-page">
         <PageHeader title="Console history" class="mb-5! border-b-0! pb-0!">
             <template #meta>Every console session: who opened it, why, and each line they entered.</template>

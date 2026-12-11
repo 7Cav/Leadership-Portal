@@ -978,7 +978,7 @@ function confirmDelete() {
 </script>
 
 <template>
-    <Head title="Settings · Org structure · 7Cav Leadership Portal" />
+    <Head title="Org structure · 7Cav Leadership Portal" />
 
     <PageHeader title="Org structure">
         <template #meta>

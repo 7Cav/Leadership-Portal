@@ -286,7 +286,7 @@ const entryClass = (active) => [
 </script>
 
 <template>
-    <Head title="Settings · Staff grants · 7Cav Leadership Portal" />
+    <Head title="Staff grants · 7Cav Leadership Portal" />
 
     <div class="max-w-[1200px]" data-testid="staff-grants-page">
         <PageHeader title="Staff grants">

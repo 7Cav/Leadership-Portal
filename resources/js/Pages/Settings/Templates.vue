@@ -431,7 +431,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
 
 
 <template>
-    <Head title="Settings · Templates · 7Cav Leadership Portal" />
+    <Head title="Templates · 7Cav Leadership Portal" />
 
     <div class="flex max-w-[1400px] flex-col" data-testid="templates-page">
         <PageHeader title="Templates" class="!mb-5 !border-b-0 !pb-0">

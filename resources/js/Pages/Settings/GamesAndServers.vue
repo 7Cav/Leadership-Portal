@@ -157,7 +157,7 @@ function testConnection(game) {
 </script>
 
 <template>
-    <Head title="Settings · Games and servers · 7Cav Leadership Portal" />
+    <Head title="Games and servers · 7Cav Leadership Portal" />
 
     <PageHeader title="Games and servers">
         <template #meta>

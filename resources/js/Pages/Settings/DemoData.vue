@@ -139,7 +139,7 @@ const count = (value) => Number(value).toLocaleString('en-US');
 </script>
 
 <template>
-    <Head title="Settings · Demo data · 7Cav Leadership Portal" />
+    <Head title="Demo data · 7Cav Leadership Portal" />
 
     <!-- The story's header: title and one line, no rule under it; the last run sits at the top of the body. -->
     <PageHeader title="Demo data" class="mb-5! border-b-0! pb-0!">

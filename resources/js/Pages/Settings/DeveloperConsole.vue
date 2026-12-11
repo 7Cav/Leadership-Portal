@@ -197,7 +197,7 @@ const darkKbd = 'inline-grid h-5 min-w-5 place-items-center rounded border borde
 </script>
 
 <template>
-    <Head title="Settings · Developer console · 7Cav Leadership Portal" />
+    <Head title="Developer console · 7Cav Leadership Portal" />
     <div data-testid="developer-console-page">
         <PageHeader title="Console">
             <template #meta>
