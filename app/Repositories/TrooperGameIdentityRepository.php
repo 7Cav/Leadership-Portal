@@ -55,6 +55,13 @@ interface TrooperGameIdentityRepository
     public function all(): Collection;
 
     /**
+     * How many identities each game has, by game id; a game with none is left out (Games and servers, Story 10.19).
+     *
+     * @return array<int, int>
+     */
+    public function countsByGame(): array;
+
+    /**
      * The trooper's identity in `$game`, or null, read with a row lock held until the caller's
      * transaction ends — for a write that must only go ahead if that identity is still the one a
      * leader was shown (#176's replace), so a concurrent change cannot land between the check and

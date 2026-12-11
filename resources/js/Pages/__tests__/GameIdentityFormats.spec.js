@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { config, mount } from '@vue/test-utils';
 import GameIdentities from '../GameIdentities.vue';
-import Games from '../Settings/Games.vue';
+import Games from '../Settings/GamesAndServers.vue';
 
 // The identity form sits in the record flyout (Story 10.14); rendered in place while open.
 config.global.stubs = { ...config.global.stubs, RecordFlyout: { name: 'RecordFlyout', props: ['open', 'title', 'kind'], template: '<section v-if="open"><slot /></section>' } };
@@ -72,8 +72,8 @@ describe('GameIdentities page, ID shapes', () => {
     });
 });
 
-describe('Settings Games page, identities to check', () => {
-    const GAMES = [{ id: 1, slug: 'hll', name: 'Hell Let Loose', idKinds: ['Steam ID', 'Xbox ID'], checkedKinds: ['Steam ID'], interface: 'crcon', retired: false, inUse: true }];
+describe('Games and servers, identities to check', () => {
+    const GAMES = [{ id: 1, slug: 'hll', name: 'Hell Let Loose', identities: 1, sections: 0, idKinds: ['Steam ID', 'Xbox ID'], checkedKinds: ['Steam ID'], interface: 'crcon', retired: false, inUse: true }];
     const INTERFACES = [{ value: 'crcon', label: 'CRCON' }];
     const ROWS = [{ id: 9, trooper: 'SGT Ortega.M', game: 'Hell Let Loose', idKind: 'Steam ID', platformId: `Hid[U+200B]den${MARKUP}`, problems: ['This is not a valid Steam ID.'] }];
 

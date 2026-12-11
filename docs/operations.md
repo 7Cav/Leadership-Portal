@@ -198,7 +198,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | In-portal guides | `DOCS_ENABLED` (off: every /docs route answers 404), `DOCS_FEEDBACK_URL` |
 | Demo | `DEMO_TOOLS` (keep false in production) |
 
-Which of these a game uses is set per game on Settings > Games. A game whose interface has no keys set (or is set to
+Which of these a game uses is set per game on Administration > Games and servers. A game whose interface has no keys set (or is set to
 none) shows "not configured" on the roll call instead of failing.
 
 ## Counseling documents and Google Drive

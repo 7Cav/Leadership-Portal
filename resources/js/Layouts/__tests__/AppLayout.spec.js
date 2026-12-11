@@ -187,7 +187,7 @@ describe('AppLayout', () => {
             const linkHrefs = wrapper.findAllComponents({ name: 'Link' }).map((link) => link.props('href'));
             const navHrefs = wrapper.findAll('nav[aria-label="Primary"] a').map((a) => a.attributes('href'));
 
-            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/games', '/settings/servers', '/settings/templates', '/roadmap', '/settings/audit-log', '/settings/activity-log', '/changelog']);
+            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/games', '/settings/templates', '/roadmap', '/settings/audit-log', '/settings/activity-log', '/changelog']);
             for (const href of navHrefs) expect(linkHrefs).toContain(href);
         });
 
@@ -262,6 +262,16 @@ describe('AppLayout', () => {
             const help = wrapper.find('[data-testid="help-trigger"]');
             expect(help.attributes('href')).toBe('/docs/help?from=%2Frollcall%2F12%3Fweek%3D2026-10-24');
             expect(help.attributes('aria-label')).toBe('Help for this page');
+        });
+
+        it('points Help at the tab in the address bar when the page changed it without a visit', async () => {
+            wrapper = mountLayout({ url: '/settings/games', features: { docs: true } });
+            window.history.replaceState(window.history.state, '', '/settings/games?tab=servers');
+
+            const help = wrapper.find('[data-testid="help-trigger"]');
+            await help.trigger('pointerdown');
+            expect(help.attributes('href')).toBe('/docs/help?from=%2Fsettings%2Fgames%3Ftab%3Dservers');
+            window.history.replaceState(window.history.state, '', '/');
         });
 
         it('shows no Help and no Docs entry while the docs are off', () => {

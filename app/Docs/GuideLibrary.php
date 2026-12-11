@@ -157,16 +157,18 @@ final class GuideLibrary
      * The URL of the guide the "?" help opens on a portal path (#411), or null to open docs home. A guide's `page` matches the
      * path exactly, with `{name}` standing for one segment (`/reports/{unit}/{week}`) and `{name?}` for an optional
      * one; failing that, the page the path sits beneath (`/rollcall` for `/rollcall/12`). Among several, the most
-     * specific page wins: the most fixed segments.
+     * specific page wins: the most fixed segments. A page may name a query too (`/settings/games?tab=servers`, a tab
+     * of a page): it matches only a path that carries every pair of it, and then beats the page without one.
      */
     public function guideFor(Audience $reader, string $path): ?string
     {
+        parse_str((string) parse_url(strtok($path, '#') ?: '/', PHP_URL_QUERY), $query);
         $path = '/'.trim(strtok($path, '?#') ?: '/', '/');
 
         $best = null;
         $bestScore = -1;
         foreach ($this->pages($reader) as $page => $url) {
-            $score = $this->pageScore($page, $path);
+            $score = $this->pageScore($page, $path, $query);
             if ($score > $bestScore) {
                 [$best, $bestScore] = [$url, $score];
             }
@@ -175,9 +177,24 @@ final class GuideLibrary
         return $best;
     }
 
-    /** How well `$page` matches `$path`: -1 for not at all; an exact match beats any page the path only sits beneath. */
-    private function pageScore(string $page, string $path): int
+    /**
+     * How well `$page` matches `$path`: -1 for not at all; an exact match beats any page the path only sits beneath,
+     * and a page whose query the path carries beats the same page without one.
+     *
+     * @param  array<array-key, mixed>  $query
+     */
+    private function pageScore(string $page, string $path, array $query): int
     {
+        // `{unit?}` is an optional segment, not a query: only a `?` outside braces starts one.
+        [$page, $pageQuery] = array_pad(preg_split('/\?(?![^{]*})/', $page, 2), 2, '');
+        parse_str($pageQuery, $wants);
+        foreach ($wants as $key => $value) {
+            if (($query[$key] ?? null) !== $value) {
+                return -1;
+            }
+        }
+        $bonus = $wants === [] ? 0 : 1;
+
         $segments = array_values(array_filter(explode('/', $page), fn (string $s) => $s !== ''));
         $fixed = count(array_filter($segments, fn (string $s) => ! str_starts_with($s, '{')));
         $pattern = implode('', array_map(fn (string $s) => match (true) {
@@ -187,10 +204,10 @@ final class GuideLibrary
         }, $segments));
 
         if (preg_match("#^{$pattern}$#", $path) === 1) {
-            return 1000 + $fixed;
+            return 2000 + 2 * $fixed + $bonus;
         }
 
-        return preg_match("#^{$pattern}/#", $path) === 1 ? $fixed : -1;
+        return preg_match("#^{$pattern}/#", $path) === 1 ? 2 * $fixed + $bonus : -1;
     }
 
     /**

@@ -140,7 +140,7 @@ class AuditLogController extends Controller
      * unit's roster, a trooper's milpac (also for their game identities, courses and placement, and for the portal user
      * they sign in as), a template (a company's or the regiment default), a section's template pick,
      * the staff grants, a platoon's training plan, a section's rollcall (for its fireteams and fireteam display), a platoon's report week (for its
-     * training topic), the Games page (for a game), the Servers page (for a game server), or the rollcall week where a dismissed player was last captured. Null
+     * training topic), the Games page (for a game), the Servers tab of Games and servers (for a game server), or the rollcall week where a dismissed player was last captured. Null
      * when the target is gone or has no page.
      *
      * @return array{href: string, label: string}|null

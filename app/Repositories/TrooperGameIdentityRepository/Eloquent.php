@@ -51,6 +51,16 @@ class Eloquent implements TrooperGameIdentityRepository
         return TrooperGameIdentity::query()->with(['game', 'trooper'])->orderBy('id')->get();
     }
 
+    public function countsByGame(): array
+    {
+        return TrooperGameIdentity::query()
+            ->selectRaw('game_id, count(*) as identities')
+            ->groupBy('game_id')
+            ->pluck('identities', 'game_id')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+    }
+
     public function lockForTrooper(int $trooperId, Game $game): ?TrooperGameIdentity
     {
         return TrooperGameIdentity::query()
