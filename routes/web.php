@@ -182,9 +182,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
         ->where('month', '\d{4}-\d{2}')->middleware('throttle:audited-writes')->name('training-plans.return');
 
     // The roster (Stories 2.8, 4.6, 4.7, 4.9): the selected unit's subtree, `?view=orbat|matrix`.
-    // Scope-gated in the controller through the ScopeResolver (AD-8). The trooper Sheet reads its
-    // detail as JSON; that route is declared first so `troopers` is never taken for a unit id.
-    Route::get('/roster/troopers/{trooper}', [RosterController::class, 'trooper'])->name('roster.trooper');
+    // Scope-gated in the controller through the ScopeResolver (AD-8). A trooper opens on their own page
+    // (/troopers/{trooper}); the Sheet's JSON route went with the Sheet (Story 10.10).
     // The old strength trends address: redirects to the roster with the Strength tab open.
     Route::get('/roster/{unit}/strength', [StrengthTrendsController::class, 'show'])->name('roster.strength');
     Route::get('/roster/{unit?}', [RosterController::class, 'index'])->name('roster.index');

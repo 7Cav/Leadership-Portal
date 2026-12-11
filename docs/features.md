@@ -73,7 +73,7 @@ Your scope's units and troopers, from the cached Cav roster.
 - Trooper sheet: click a trooper for their unit, their billet tag and who leads the unit ("leads this platoon as PL"
   for the lead themselves), KPIs and 20 weeks of marks with where each mark came from. It links to the trooper's
   milpac page and their section's roll call.
-- Leave from: the trooper sheet shows a "Leave from 17OCT26" chip when the trooper's leave starts the next Cav week.
+- Leave from: the trooper page shows a "Leave from 17OCT26" label when the trooper's leave starts the next Cav week.
 - Acting leads and portfolio leads are marked; HQ staff appear on their HQ node (platoon, company, battalion or
   regiment).
 - Guests at our practices: troopers from outside the unit recorded at its sections' practices, with visits, last week
@@ -707,7 +707,7 @@ acting identity's command shows.
 
 Staff (troopers placed on an HQ node, or in a staff department such as S6) are on no section's roll call. ELOA,
 Reservists and New Recruits are groups but not staff. On a staff member's milpac page, "Section practices attended"
-lists the section practices they attended, newest week first; the roster's trooper sheet shows the same list, read only.
+lists the section practices they attended, newest week first; the roster does not repeat it.
 
 - Add one: the section (any section of the regiment with troopers in it) and the Cav week (this week and up to 11 back, never before the
   week floor; the server refuses an older week too). One entry per staff member per section per week. A practice holds

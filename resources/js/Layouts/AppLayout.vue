@@ -59,10 +59,10 @@ const trail = computed(() => {
     if (found.group.crumb) steps.push({ label: found.group.crumb, href: null });
     steps.push({ label: found.item.label, href: found.item.href });
 
+    // A page that adds its own steps (the roster's unit trail, a trooper's section) puts them after its nav item (Story 10.7).
+    steps.push(...pageTrail.value);
     // A page nested under a nav item names its own last crumb (the trooper's name) in a `crumb` prop.
     if (found.nested && page.props.crumb) steps.push({ label: page.props.crumb, href: null });
-    // A page that adds its own steps (the roster's unit trail) puts them after its nav item (Story 10.7).
-    steps.push(...pageTrail.value);
 
     return steps;
 });

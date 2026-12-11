@@ -227,18 +227,6 @@ export function displayName(trooper) {
     return trooper?.name || (trooper?.cavId ? `#${trooper.cavId}` : 'Unknown');
 }
 
-/**
- * The Sheet's header line, billet then unit: "Rifleman, 1/1/C/ACD". A milpac billet often names the unit already
- * ("Trooper 1/1/C/ACD"), and then it is shown alone rather than naming the unit twice.
- */
-export function billetLine(billet, unit) {
-    const text = billet || 'No billet on record';
-    if (!unit) return text;
-    const named = text.toLowerCase().split(/[\s,()]+/).includes(unit.toLowerCase());
-
-    return named ? text : `${text}, ${unit}`;
-}
-
 /** Where a week's SP mark came from, for tooltips and the Sheet. */
 export function sourceLabel(mark) {
     if (!mark) return null;

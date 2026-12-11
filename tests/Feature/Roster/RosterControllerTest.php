@@ -225,7 +225,6 @@ it('keeps a departed trooper\'s past marks in their history (2.8)', function () 
 
     expect($row['departed'])->toBeTrue()
         ->and($row['weeks'][16]['status'])->toBe('present');
-    $this->getJson("/roster/troopers/{$gone->id}")->assertJsonPath('trooper.weeks.16.status', 'present');
 });
 
 it('links the trooper Sheet to rollcall, milpac and the trooper page', function () {
@@ -301,7 +300,6 @@ it('sends the weeks each trooper\'s leave covers, as the milpac reads them, and 
         ->where('troopers', fn ($rows) => collect($rows)->firstWhere('id', $away->id)['loaWeeks'] === ['2026-09-19', '2026-09-26', '2026-10-03']
             && collect($rows)->firstWhere('id', $review->id)['loaWeeks'] === []
             && collect($rows)->firstWhere('id', $this->leaderTrooper->id)['loaWeeks'] === []));
-    $this->getJson("/roster/troopers/{$away->id}")->assertJsonPath('trooper.loaWeeks', ['2026-09-19', '2026-09-26', '2026-10-03']);
 });
 
 it('sends this week\'s leave per trooper for the attendance grid status: type and end, or needs review (10.9)', function () {
@@ -382,116 +380,6 @@ it('reads a battalion in a constant number of queries, however many sections and
     expect($count())->toBe($small);
 });
 
-describe('trooper detail (Sheet)', function () {
-    // Decided 2026-10-27: after a transfer the new leadership sees the trooper's history from before the move.
-    it('shows the new leadership the weeks from before a transfer, each with its section, and the move itself', function () {
-        $t = rosterTrooper($this->section3);
-        rosterMark($t, $this->section3, 2, AttendanceStatus::Present, RollcallSignature::WillAttend);
-        $this->travelTo(rosterWeek(1)->addDays(4)->setTime(18, 0));
-        app(TrooperRepository::class)->updatePrimarySections([$t->cav_id => $this->section1->id]);
-        $this->travelTo(CarbonImmutable::parse(ROSTER_NOW, 'UTC'));
-        practiceOver($this->section1); // this week's mark counts once the practice is over (#634)
-        rosterMark($t, $this->section1, 0, AttendanceStatus::Present, RollcallSignature::WillAttend);
-
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$t->id}")
-            ->assertOk()
-            ->assertJsonPath('trooper.weeks.17.status', 'present')
-            ->assertJsonPath('trooper.weeks.17.rollcall', 'will_attend')
-            ->assertJsonPath('trooper.weeks.17.section', '1/2/A/1-7')
-            ->assertJsonPath('trooper.weeks.19.section', '1/1/A/1-7')
-            ->assertJsonPath('trooper.kpis.sp', [2, 2])
-            ->assertJsonPath('trooper.kpis.rc', [2, 3])
-            ->assertJsonPath('trooper.transfers', [['at' => '2026-09-30T18:00:00Z', 'from' => '1/2/A/1-7', 'to' => '1/1/A/1-7', 'reversedAt' => null, 'reverses' => false]]);
-    });
-
-    it('gives the first day of a leave starting next Cav week, for the "Leave from" chip, and null without one', function () {
-        $leaving = rosterTrooper($this->section1);
-        $staying = rosterTrooper($this->section1);
-        Loa::factory()->create(['trooper_id' => $leaving->id, 'starts_at' => '2026-10-11', 'ends_at' => '2026-10-20']);
-
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$leaving->id}")->assertOk()->assertJsonPath('trooper.leaveFrom', '2026-10-11');
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$staying->id}")->assertOk()->assertJsonPath('trooper.leaveFrom', null);
-    });
-
-    it('lists no transfers for a trooper who never moved', function () {
-        $t = rosterTrooper($this->section1);
-
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$t->id}")->assertJsonPath('trooper.transfers', []);
-    });
-
-    it('returns identity, section, leader, KPIs, marks and the milpac link for an in-scope trooper', function () {
-        $t = rosterTrooper($this->section1, ['cav_id' => 4242, 'mos' => '68W', 'tig' => '2026-01-02']);
-        rosterMark($t, $this->section1, 0, AttendanceStatus::Makeup, RollcallSignature::CannotAttend);
-
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$t->id}")
-            ->assertOk()
-            ->assertJsonPath('trooper.cavId', 4242)
-            ->assertJsonPath('trooper.mos', '68W')
-            ->assertJsonPath('trooper.tig', '2026-01-02')
-            ->assertJsonPath('trooper.section.id', $this->section1->id)
-            ->assertJsonPath('trooper.sectionLeader.id', $this->leaderTrooper->id)
-            ->assertJsonPath('trooper.milpacUrl', 'https://7cav.us/rosters/profile/4242/')
-            ->assertJsonPath('trooper.weeks.19.status', 'makeup')
-            ->assertJsonPath('trooper.kpis.sp', [1, 1])
-            ->assertJsonPath('currentWeek', ROSTER_WEEK);
-    });
-
-    it('names the weeks the trooper missed, for the Sheet\'s makeup PM, and none for a departed trooper', function () {
-        $t = rosterTrooper($this->section1);
-        practiceOver($this->section1); // this week's miss counts once the practice is over (#634)
-        rosterMark($t, $this->section1, 0, AttendanceStatus::Missed);
-        rosterMark($t, $this->section1, 2, AttendanceStatus::Missed);
-        rosterMark($t, $this->section1, 1, AttendanceStatus::Present);
-        $gone = rosterTrooper($this->section1, ['status' => TrooperStatus::Inactive]);
-
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$t->id}")
-            ->assertJsonPath('trooper.missedWeeks', [rosterWeek(2)->toDateString(), ROSTER_WEEK]);
-        $this->getJson("/roster/troopers/{$gone->id}")->assertJsonPath('trooper.missedWeeks', []);
-    });
-
-    it('opens a trooper anywhere in a granted subtree', function () {
-        $staff = User::factory()->serving()->create();
-        PortalRoleGrant::factory()->create(['user_id' => $staff->id, 'unit_id' => $this->platoon1->id]);
-        $t = rosterTrooper($this->section2);
-
-        $this->actingAs($staff)->getJson("/roster/troopers/{$t->id}")->assertOk()->assertJsonPath('trooper.id', $t->id);
-    });
-
-    it('refuses a trooper outside a view-as preview\'s narrowed scope (1.13, AD-9)', function () {
-        $admin = User::factory()->admin()->create();
-        $outside = rosterTrooper($this->section2);
-        $this->actingAs($admin)->post('/view-as', ['kind' => 'unit', 'id' => $this->section1->id]);
-
-        $this->getJson("/roster/troopers/{$outside->id}")->assertNotFound();
-    });
-
-    it('shows a departed trooper as departed and unmeasured', function () {
-        $gone = rosterTrooper($this->section1, ['status' => TrooperStatus::Inactive]);
-
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$gone->id}")
-            ->assertOk()
-            ->assertJsonPath('trooper.departed', true)
-            ->assertJsonPath('trooper.kpis', null);
-    });
-
-    it('requires authentication', function () {
-        $this->get('/roster/troopers/1')->assertRedirect(route('login'));
-    });
-
-    it('answers 404 for a trooper outside scope, unknown or unplaced alike, so ids cannot be enumerated', function () {
-        $outside = rosterTrooper($this->section2);
-        $unplaced = Trooper::factory()->create();
-
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$outside->id}")->assertNotFound();
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$unplaced->id}")->assertNotFound();
-        $this->actingAs($this->leader)->getJson('/roster/troopers/999999')->assertNotFound();
-    });
-
-    it('404s a trooper id too long for an integer rather than erroring', function () {
-        $this->actingAs($this->leader)->getJson('/roster/troopers/99999999999999999999')->assertNotFound();
-    });
-});
-
 // Acting leads (2026-10-25): the roster opens on the unit a leader leads, by billet or as acting lead.
 
 it('opens an acting lead with no command billet on the unit they act as lead of, not the top of a wider scope', function () {
@@ -526,24 +414,23 @@ describe('week cells by placement and departure (#623)', function () {
         $gone = rosterTrooper($this->section1, ['status' => TrooperStatus::Inactive, 'departed_at' => '2026-09-30 10:00:00']);
         $serving = rosterTrooper($this->section1);
 
-        $this->actingAs($this->leader)->getJson("/roster/troopers/{$gone->id}")->assertJsonPath('trooper.departedAt', '2026-09-30');
-        $this->getJson("/roster/troopers/{$serving->id}")->assertJsonPath('trooper.departedAt', null);
+        $rows = collect($this->actingAs($this->leader)->get('/roster')->viewData('page')['props']['troopers'])->keyBy('id');
+
+        expect($rows[$gone->id]['departedAt'])->toBe('2026-09-30')
+            ->and($rows[$serving->id]['departedAt'])->toBeNull();
     });
 
     it('marks every week of a trooper in a section as in one', function () {
         $t = rosterTrooper($this->section1);
 
-        $weeks = $this->actingAs($this->leader)->getJson("/roster/troopers/{$t->id}")->json('trooper.inSection');
+        $weeks = collect($this->actingAs($this->leader)->get('/roster')->viewData('page')['props']['troopers'])->firstWhere('id', $t->id)['inSection'];
 
         expect($weeks)->toHaveCount(20)->and(array_unique($weeks))->toBe([true]);
     });
 
-    it('marks HQ staff placed in a company as in no section, on the Sheet and the roster rows', function () {
+    it('marks HQ staff placed in a company as in no section on the roster rows', function () {
         $staff = rosterTrooper($this->company);
         $this->actingAs(User::factory()->admin()->create());
-
-        $weeks = $this->getJson("/roster/troopers/{$staff->id}")->json('trooper.inSection');
-        expect(array_unique($weeks))->toBe([false]);
 
         $row = collect($this->get(route('roster.index', $this->company->id))->viewData('page')['props']['troopers'])->firstWhere('id', $staff->id);
         expect(array_unique($row['inSection']))->toBe([false]);

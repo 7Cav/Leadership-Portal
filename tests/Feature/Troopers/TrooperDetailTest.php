@@ -189,15 +189,14 @@ describe('the ID block (6.3)', function () {
         milpacOpen($this->actingAs($this->leader), $trooper)->assertInertia(fn ($page) => $page->where('crumb', 'SPC Milkovic.D'));
     });
 
-    it('answers the same 404 for an out-of-scope trooper as for one that does not exist, on both routes', function () {
+    it('answers the same 404 for an out-of-scope trooper as for one that does not exist', function () {
         $outside = milpacTrooper($this->section2);
         $this->actingAs($this->leader);
 
         $page = $this->get("/troopers/{$outside->id}")->assertNotFound();
         $missing = $this->get('/troopers/999999')->assertNotFound();
-        $sheet = $this->getJson("/roster/troopers/{$outside->id}")->assertNotFound();
 
-        expect($page->status())->toBe($missing->status())->toBe($sheet->status());
+        expect($page->status())->toBe($missing->status());
     });
 
     it('renders a departed trooper from their last cached identity, not a 404', function () {
@@ -500,7 +499,7 @@ describe('the leadership quick actions (6.7)', function () {
         milpacOpen($this->actingAs($this->leader), $trooper)->assertInertia(fn ($page) => $page
             ->where('actions', [
                 ['key' => 'section-roster', 'label' => 'Open section roster', 'href' => "/roster/{$this->section1->id}"],
-                ['key' => 'rollcall', 'label' => 'Jump to roll call', 'href' => "/rollcall/{$this->section1->id}?focus={$trooper->id}"],
+                ['key' => 'rollcall', 'label' => 'Open in roll call', 'href' => "/rollcall/{$this->section1->id}?focus={$trooper->id}"],
             ]));
     });
 
@@ -553,7 +552,7 @@ describe('the leadership quick actions (6.7)', function () {
         PortalRoleGrant::factory()->create(['user_id' => $staff->id, 'unit_id' => $platoonId]);
 
         milpacOpen($this->actingAs($staff), milpacTrooper($this->section2))->assertInertia(fn ($page) => $page
-            ->where('actions.2', ['key' => 'readiness-matrix', 'label' => 'View platoon readiness matrix', 'href' => "/readiness/{$platoonId}"]));
+            ->where('actions.2', ['key' => 'readiness-matrix', 'label' => 'Platoon training', 'href' => "/readiness/{$platoonId}"]));
     });
 
     it('offers an Admin the same section actions, and none for a trooper the sync has not placed', function () {
@@ -604,6 +603,25 @@ describe('the makeup PM (Command Brief principle 2)', function () {
 
         milpacOpen($this->actingAs($this->leader), $trooper)->assertInertia(fn ($page) => $page
             ->where('makeup', ['username' => 'Reyes.M', 'missedWeeks' => ['2026-09-19', '2026-10-03']]));
+    });
+
+    it('sends the KPI row the roster Sheet showed: RC, SP, missed, at risk and leave (Story 10.10)', function () {
+        $trooper = milpacTrooper($this->section1, ['username' => 'Reyes.M']);
+        milpacMark($trooper, $this->section1, 2, AttendanceStatus::Missed);
+        milpacMark($trooper, $this->section1, 1, AttendanceStatus::Missed);
+        Loa::factory()->create(['trooper_id' => $trooper->id, 'starts_at' => '2026-10-12', 'ends_at' => '2026-10-20']);
+
+        milpacOpen($this->actingAs($this->leader), $trooper)->assertInertia(fn ($page) => $page
+            ->where('kpis.missed', 2)
+            ->where('kpis.atRisk', true)
+            ->where('kpis.onLoa', false)
+            ->where('leaveFrom', '2026-10-12'));
+    });
+
+    it('sends no KPI row for a trooper the sync has not placed (Story 10.10)', function () {
+        $this->actingAs(User::factory()->admin()->create());
+
+        milpacOpen($this, Trooper::factory()->create())->assertInertia(fn ($page) => $page->where('kpis', null)->where('leaveFrom', null));
     });
 
     it('offers none for a trooper who missed nothing in the window', function () {

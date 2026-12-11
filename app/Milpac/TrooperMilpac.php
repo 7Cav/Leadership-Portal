@@ -95,8 +95,36 @@ final class TrooperMilpac
             'tig' => $trooper->tig?->toDateString(),
             'tigMonths' => $departed ? null : $this->monthsSince($trooper->tig?->toDateString(), $today),
             'section' => $section === null ? null : ['id' => $section->id, 'name' => $section->name, 'callsign' => $section->callsign, 'type' => $section->type->value],
+            // Their unit in words up to the company, the unit itself first ("2nd Section", "1st Platoon", "Alpha
+            // Company"), for the page's subtitle and facts strip (Story 10.10); empty when not placed.
+            'unitPath' => $section === null ? [] : $this->unitPath($section),
             'milpacUrl' => $trooper->milpacUrl(),
         ];
+    }
+
+    /**
+     * The names of `$section` and the units above it up to its company, the section first. A unit above every company
+     * (a battalion, the regiment) ends the path, so a trooper placed straight under a battalion reads that unit alone.
+     *
+     * @return list<string>
+     */
+    private function unitPath(Unit $section): array
+    {
+        $names = [];
+
+        foreach ($this->units->chainOf($section) as $unit) {
+            if (! in_array($unit->type, [UnitType::Section, UnitType::Platoon, UnitType::Company], true)) {
+                break;
+            }
+
+            $names[] = $unit->name;
+
+            if ($unit->type === UnitType::Company) {
+                break;
+            }
+        }
+
+        return $names === [] ? [$section->name] : $names;
     }
 
     /**
@@ -196,14 +224,14 @@ final class TrooperMilpac
             if ($section->type === UnitType::Section) {
                 $actions[] = $trooper->status?->isServing() !== true
                     ? ['key' => 'rollcall', 'label' => 'Open in roll call', 'href' => route('rollcall.show', $section->id, absolute: false)]
-                    : ['key' => 'rollcall', 'label' => 'Jump to roll call', 'href' => route('rollcall.show', ['unit' => $section->id, 'focus' => $trooper->id], absolute: false)];
+                    : ['key' => 'rollcall', 'label' => 'Open in roll call', 'href' => route('rollcall.show', ['unit' => $section->id, 'focus' => $trooper->id], absolute: false)];
             }
         }
 
         $platoon = $section->parent_id === null ? null : $this->units->find($section->parent_id);
 
         if ($platoon?->type === UnitType::Platoon && $scope->contains($platoon->id)) {
-            $actions[] = ['key' => 'readiness-matrix', 'label' => 'View platoon readiness matrix', 'href' => route('readiness.matrix', $platoon->id, absolute: false)];
+            $actions[] = ['key' => 'readiness-matrix', 'label' => 'Platoon training', 'href' => route('readiness.matrix', $platoon->id, absolute: false)];
         }
 
         return $actions;

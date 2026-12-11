@@ -18,7 +18,7 @@ it('answers a 20-digit id with 404, not a 500', function (string $method, string
     'report roll-up' => ['GET', '/reports/99999999999999999999'],
     'rename a unit' => ['PATCH', '/settings/org-structure/99999999999999999999'],
     'delete a unit' => ['DELETE', '/settings/org-structure/99999999999999999999'],
-    'trooper sheet' => ['GET', '/roster/troopers/99999999999999999999'],
+    'trooper page' => ['GET', '/troopers/99999999999999999999'],
     'revoke a grant' => ['DELETE', '/settings/staff-grants/99999999999999999999'],
     'approve an Admin billet' => ['POST', '/settings/staff-grants/admin-billets/99999999999999999999/approve'],
     'reject an Admin billet' => ['POST', '/settings/staff-grants/admin-billets/99999999999999999999/reject'],

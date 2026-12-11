@@ -131,7 +131,7 @@ No = refused (the page answers 403 or 404, or the control is not shown).
 | Page or read | Adm | Rgt | Pf | Bn | Co | Plt | Act | Sec | None | Grant | VA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Home dashboard (line units in scope) | All | All | Empty (1) | Own | Own | Own | Own | Own | Empty | Read | Target |
-| Roster, trooper sheet, readiness matrix | All | All | Own | Own | Own | Own | Own | Own | Empty | Read | Target |
+| Roster, readiness matrix | All | All | Own | Own | Own | Own | Own | Own | Empty | Read | Target |
 | A trooper's milpac page | All, plus unplaced | All | Own | Own | Own | Own | Own | Own | Their own only (2) | Read | Target |
 | Find trooper (shell search) | All, plus unplaced | All | Own | Own | Own | Own | Own | Own | Themselves only (2) | Read | Target |
 | Roll call (sections in scope) | All | All | None (1) | Own | Own | Own | Own | Own | Empty picker | Read | Target |

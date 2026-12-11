@@ -7,6 +7,7 @@ import Roster from '../Roster.vue';
 import { CURRENT, roster, WEEKS } from '../../components/roster/__tests__/fixture';
 
 const replace = vi.fn();
+const visit = vi.fn();
 const reload = vi.fn();
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
@@ -18,11 +19,8 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
     Head: { props: ['title'], template: '<head :data-title="title"></head>' },
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
-    router: { replace: (...a) => replace(...a), reload: (...a) => reload(...a), post: (...a) => post(...a), on: () => () => {} },
+    router: { replace: (...a) => replace(...a), visit: (...a) => visit(...a), reload: (...a) => reload(...a), post: (...a) => post(...a), on: () => () => {} },
     usePage: () => mockPage,
-}));
-vi.mock('@/components/roster/TrooperSheet.vue', () => ({
-    default: { props: ['trooperId', 'loaSync'], template: '<div data-testid="sheet-stub" :data-loa-source="loaSync?.source">{{ trooperId }}</div>' },
 }));
 
 function props(over = {}) {
@@ -42,7 +40,7 @@ function props(over = {}) {
         sync: { source: 'milpac', lastSuccessAt: '2026-10-08T09:14:00+00:00', stale: false, lastAttempt: null },
         loaSync: { source: 'Forum thread', lastSyncedAt: '2026-10-08T09:14:00+00:00', stale: false, neverSynced: false, latestStatus: 'success', latestFinishedAt: '2026-10-08T09:14:00+00:00' },
         can: { sync: false },
-        links: { rollcall: '/rollcall/' },
+        links: { rollcall: '/rollcall/', trooper: '/troopers/' },
         ...over,
     };
 }
@@ -292,11 +290,10 @@ describe('Roster page', () => {
         expect(overdue.find('[data-testid="roster-sync-stamp"]').text()).not.toContain('failed');
     });
 
-    it('names the leave source and last sync, and hands it to the trooper sheet (4.3, AD-20)', () => {
+    it('names the leave source and last sync (4.3, AD-20)', () => {
         const wrapper = factory();
 
         expect(wrapper.get('[data-testid="loa-sync"]').text()).toBe('Leave from Forum thread, synced 08OCT26 09\u200A14Z');
-        expect(wrapper.get('[data-testid="sheet-stub"]').attributes('data-loa-source')).toBe('Forum thread');
 
         const stale = factory({ loaSync: { ...props().loaSync, stale: true, latestStatus: 'failure' } });
         expect(stale.get('[data-testid="loa-sync"]').attributes('role')).toBe('status');
@@ -425,13 +422,16 @@ describe('Roster page', () => {
         expect(factory({ units: empty, troopers: [] }).text()).toContain('No troopers in 1/A/1-7 yet');
     });
 
-    it("opens the trooper sheet from a row's Quick look and records it in the URL", async () => {
+    it('opens a trooper from the attendance grid on their page, and sends an old ?trooper= link there too (10.10)', async () => {
+        mockPage.url = '/roster/1?view=matrix';
         const wrapper = factory();
-        wrapper.findComponent({ name: 'OrbatView' }).vm.$emit('open', 11);
-        await wrapper.vm.$nextTick();
+        wrapper.findComponent({ name: 'MatrixView' }).vm.$emit('open', 11);
+        expect(visit).toHaveBeenLastCalledWith('/troopers/11');
 
-        expect(wrapper.find('[data-testid="sheet-stub"]').text()).toBe('11');
-        expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/roster/1?view=orbat&trooper=11' }));
+        // In place of the roster in the history, so Back does not land on the old link and forward again.
+        mockPage.url = '/roster/1?view=orbat&trooper=12';
+        factory();
+        expect(visit).toHaveBeenLastCalledWith('/troopers/12', { replace: true });
     });
 
     it('offers All troopers, Leaders and Departed, and Unplaced with a warning count only when the server sends it (10.7)', async () => {
