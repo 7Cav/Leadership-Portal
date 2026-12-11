@@ -111,7 +111,7 @@ function moveRole(event, index) {
                 <p class="mb-5 text-base text-muted-foreground">
                     Guides shown for your role: <b class="font-semibold text-foreground" data-testid="docs-role">{{ roleLabel(audience) }}</b>.
                 </p>
-                <DocsSearchBox placeholder="Search, for example: weekly report, guest, link player" class="h-12 max-w-[600px] text-[15px] shadow-xs" />
+                <DocsSearchBox placeholder="Search, for example: weekly report, guest, link player" class="h-12 max-w-[600px] text-[15px]" />
             </header>
 
             <section

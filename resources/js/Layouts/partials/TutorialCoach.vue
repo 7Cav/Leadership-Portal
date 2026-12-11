@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
         ref="card"
         :data-side="side"
         :class="[
-            'pointer-events-auto fixed bottom-4 w-[min(22rem,calc(100vw-2rem))] rounded-lg border-2 border-changelog bg-card text-card-foreground shadow-lg',
+            'pointer-events-auto fixed bottom-4 w-[min(22rem,calc(100vw-2rem))] rounded-lg border-2 border-changelog bg-card text-card-foreground shadow-floating',
             side === 'left' ? 'left-4' : 'right-4',
             overPanel ? 'z-[60]' : 'z-40',
         ]"

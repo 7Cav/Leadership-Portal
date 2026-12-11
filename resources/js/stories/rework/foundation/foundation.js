@@ -1,6 +1,6 @@
-// Foundation A, "Field manual" (picked 7 December 2026 as the one foundation for every epic of the rework). These are
-// the class recipes the prototype components share until they move into resources/js/components/ui. The token
-// values live in ../systems.css under `.sys-a`; wrap a story in that class.
+// Foundation A, "Field manual" (picked 7 December 2026 as the one foundation for every epic of the rework): the class
+// recipes the picked mockups still share. Buttons, badges and notices are the real primitives (FButton, FBadge and
+// FNotice wrap them, Story 10.25). The token values live in ../systems.css under `.sys-a`; wrap a story in that class.
 
 export const SCOPE = 'sys-a';
 
@@ -30,6 +30,6 @@ export const table = {
 export const panel = 'rounded-md border border-border bg-card';
 
 // A popover or menu surface: the one place foundation A allows a shadow, because it floats over the page.
-export const floating = 'rounded-md border border-border bg-card shadow-[0_8px_24px_-8px_hsl(75_20%_10%/0.25)]';
+export const floating = 'rounded-md border border-border bg-card shadow-floating';
 
 export const kbd = 'inline-grid h-5 min-w-5 place-items-center rounded border border-border bg-muted px-1 font-mono text-[11px] text-muted-foreground';

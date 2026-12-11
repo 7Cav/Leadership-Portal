@@ -19,7 +19,7 @@ export const tokenGroups = [
     },
     {
         title: 'Alert banners and the changelog bar',
-        tokens: ['alert-critical', 'alert-high', 'alert-medium', 'changelog'],
+        tokens: ['alert-critical', 'alert-high', 'alert-medium', 'changelog', 'changelog-foreground'],
     },
     {
         title: 'Sidebar',

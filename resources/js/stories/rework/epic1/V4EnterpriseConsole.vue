@@ -114,7 +114,7 @@ const views = {
     <div :class="[SCOPE, 'min-h-screen bg-background text-[14px] text-foreground']">
         <!-- Sign in: an identity-provider card. -->
         <main v-if="signIn" class="flex min-h-screen flex-col items-center justify-center bg-muted px-6 py-16">
-            <div :class="[panel, 'w-full max-w-[400px] px-10 pt-10 pb-8 shadow-[0_1px_2px_hsl(75_20%_10%/0.06),0_12px_32px_-12px_hsl(75_20%_10%/0.18)]']">
+            <div :class="[panel, 'w-full max-w-[400px] px-10 pt-10 pb-8 shadow-floating']">
                 <img src="/assets/cav-shield.png" alt="7th Cavalry" class="h-12 w-auto" />
                 <h1 class="mt-6 text-[20px] leading-7 font-semibold">Sign in to Leadership Portal</h1>
                 <p class="mt-1 text-muted-foreground">7th Cavalry Gaming Regiment</p>

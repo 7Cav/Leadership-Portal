@@ -78,6 +78,20 @@ describe('Changelog page', () => {
         expect(wrapper.get('[data-testid="changelog-full-toggle"]').attributes('aria-expanded')).toBe('true');
     });
 
+    it('folds the major changes on request and remembers it', async () => {
+        mountPage();
+
+        const toggle = wrapper.get('[data-testid="changelog-major-toggle"]');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        await toggle.trigger('click');
+        expect(wrapper.find('[data-testid="changelog-major-days"]').exists()).toBe(false);
+        expect(window.localStorage.getItem('changelog.majorOpen')).toBe('0');
+
+        wrapper.unmount();
+        mountPage();
+        expect(wrapper.get('[data-testid="changelog-major-toggle"]').attributes('aria-expanded')).toBe('false');
+    });
+
     it('renders collapsed when localStorage throws', () => {
         vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
             throw new Error('blocked');

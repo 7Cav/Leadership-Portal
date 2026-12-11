@@ -157,6 +157,16 @@ watch(view, syncUrl);
 // The strength numbers are not part of the roster load: picking the tab, or a range on it, asks for
 // just that prop with a partial reload.
 const strengthLoading = ref(false);
+
+// The Admin tab's platoon and section accountability, each folded behind its name (Story 10.25: a button and v-show,
+// the folds' pattern, rather than <details>).
+const openAccountability = ref(new Set());
+function toggleAccountability(unitId) {
+    const next = new Set(openAccountability.value);
+    if (next.has(unitId)) next.delete(unitId);
+    else next.add(unitId);
+    openAccountability.value = next;
+}
 function loadStrength(range) {
     strengthLoading.value = true;
     router.reload({
@@ -586,35 +596,38 @@ function syncNow() {
 
         <template v-else>
             <!-- The Strength tab has no toolbar, so its way back sits above the charts. -->
-            <Link
-                v-if="view === 'strength' && parentCrumb"
-                :href="unitHref(parentCrumb.id)"
-                class="inline-flex h-8 w-fit items-center gap-1 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                data-testid="roster-up"
-                ><PhCaretRight class="size-3.5 rotate-180" aria-hidden="true" />Return to {{ parentCrumb.callsign ?? parentCrumb.name }}</Link
-            >
+            <Button v-if="view === 'strength' && parentCrumb" variant="secondary" size="sm" as-child class="w-fit">
+                <Link :href="unitHref(parentCrumb.id)" data-testid="roster-up"
+                    ><PhCaretRight class="rotate-180" aria-hidden="true" />Return to {{ parentCrumb.callsign ?? parentCrumb.name }}</Link
+                >
+            </Button>
             <section v-if="view === 'admin'" class="grid gap-3" data-testid="roster-admin">
                 <div v-if="can.editGuidon" class="flex items-center gap-3 rounded-md border border-border bg-card p-4">
-                    <h2 class="text-[14px] font-semibold">Guidon</h2>
+                    <h2 class="text-[16px] leading-6 font-semibold">Guidon</h2>
                     <Guidon v-if="unit.guidon" :design="unit.guidon" :height="16" />
-                    <Button size="sm" data-testid="roster-guidon" @click="guidonOpen = true"><PhFlag />Edit guidon</Button>
+                    <Button size="sm" variant="secondary" class="ml-auto" data-testid="roster-guidon" @click="guidonOpen = true"><PhFlag />Edit guidon</Button>
                 </div>
                 <PatchPanel v-if="can.editPatch && patch" :patch="patch" :unit-id="unit.id" />
                 <AccountabilityPanel v-if="accountability" :accountability="accountability" :unit-id="unit.id" />
                 <template v-for="group in [{ key: 'platoons', title: 'Platoon HQ' }, { key: 'sections', title: 'Sections' }]" :key="group.key">
                     <div v-if="accountabilityUnits?.[group.key]?.length" class="rounded-md border border-border bg-card p-4" :data-testid="`accountability-${group.key}`">
-                        <h2 class="text-[14px] font-semibold">{{ group.title }}</h2>
-                        <details
-                            v-for="child in accountabilityUnits[group.key]"
-                            :key="child.unitId"
-                            class="mt-2 border-t border-border pt-2"
-                            :data-testid="`accountability-unit-${child.unitId}`"
-                        >
-                            <summary class="cursor-pointer text-[14px]">{{ child.label }}</summary>
-                            <div class="mt-2 pl-4">
+                        <h2 class="text-[16px] leading-6 font-semibold">{{ group.title }}</h2>
+                        <div v-for="child in accountabilityUnits[group.key]" :key="child.unitId" class="mt-2 border-t border-border pt-2" :data-testid="`accountability-unit-${child.unitId}`">
+                            <button
+                                type="button"
+                                class="flex items-center gap-1.5 rounded-sm text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                :aria-expanded="openAccountability.has(child.unitId)"
+                                :aria-controls="`accountability-body-${child.unitId}`"
+                                data-testid="accountability-toggle"
+                                @click="toggleAccountability(child.unitId)"
+                            >
+                                <PhCaretRight class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-90': openAccountability.has(child.unitId) }" weight="bold" aria-hidden="true" />
+                                {{ child.label }}
+                            </button>
+                            <div v-show="openAccountability.has(child.unitId)" :id="`accountability-body-${child.unitId}`" class="mt-2 pl-5">
                                 <AccountabilityPanel :accountability="child" :unit-id="child.unitId" nested />
                             </div>
-                        </details>
+                        </div>
                     </div>
                 </template>
             </section>
