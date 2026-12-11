@@ -1,17 +1,18 @@
 import { KPIS, changeTone, kpiValue } from '@/lib/report';
+import { forumDate, weekLabel } from '@/lib/forumDate';
 
 // Presentation rules for the Home dashboard tiles (Story 5.9). The numbers come from the server
 // (KpiService and sent snapshots, AD-21); this only turns them into a series per KPI.
 
-// The tile labels of dashboard-v1-tiles.html. `KPIS` carries the order, polarity and delta keys.
+// The figure labels of the picked Home briefing (Story 10.15). `KPIS` carries the order, polarity and delta keys.
 const LABELS = {
-    // The rollcall population the rates are over; the headcount with staff sits beside it (#424).
-    strength: 'In roll call',
+    // The rollcall population the rates are over; the headcount with staff is in its tooltip (#424).
+    strength: 'Strength',
     rc: 'RC % · 30d',
     sp: 'SP % · 30d',
-    atRisk: 'At-risk',
+    atRisk: 'At risk',
     onLoa: 'On LOA',
-    makeups: 'Makeups',
+    makeups: 'Make-ups',
 };
 
 export const TILES = KPIS.map((kpi) => ({ ...kpi, label: LABELS[kpi.key] }));
@@ -25,9 +26,10 @@ export function tileSeries(kpi, current, history) {
     ];
 }
 
-// A sparkline needs at least one sent week behind the live point, and two points to draw a line.
+// A sparkline needs at least two sent weeks behind the live point: with only one, the "line" is a single diagonal
+// segment that reads as broken, so the tile says it is building history instead.
 export function hasTrend(series) {
-    return series.filter((point) => point.value !== null).length >= 2 && series.some((point) => !point.live && point.value !== null);
+    return series.filter((point) => point.value !== null).length >= 3 && series.some((point) => !point.live && point.value !== null);
 }
 
 // The change since the latest sent week, in the shape `Delta` takes; null without a baseline.
@@ -108,4 +110,50 @@ export function laneTotals(steps) {
         lane('Attendance marked', sum('marked'), sum('strength'), `${sum('marked')} of ${sum('strength')} marked`),
         lane('Report sent', sent, steps.length, `${sent} sent, ${draft} draft, ${steps.length - sent - draft} not started`),
     ];
+}
+
+// A unit in words: its name ("2nd Section"), and with `parent` the unit above it too ("2nd Section, 1st Platoon"), since two
+// sections share a name across platoons. The callsign stands in for a unit the server sent without a name.
+const named = (unit) => unit.name ?? unit.designation;
+const withParent = (unit) => (unit.parent ? `${named(unit)}, ${unit.parent}` : named(unit));
+
+// One "Needs you" line on Home (Story 10.15): what the item is, the detail under it and the action its link takes, in
+// words as the picked briefing says them ("3rd Section report not started", "PFC L. Brandt is at risk"). The same five
+// kinds and links as the grouped Needs attention list, said as a sentence for the numbered briefing list.
+export function attentionLine(item) {
+    const where = item.section ? ` in ${withParent(item.section)}` : '';
+    const weeks = (list) => `${list.length === 1 ? 'the week' : 'the weeks'} ${list.map(weekLabel).join(', ')}`;
+
+    switch (item.kind) {
+        case 'clock_change':
+            return {
+                label: `${withParent(item.unit)}: confirm the practice slot`,
+                detail: `Clocks ${item.phase === 'before' ? 'change' : 'changed'} on ${forumDate(item.at)}: keep or move the practice slot`,
+                action: 'Open roll call',
+            };
+        case 'holding':
+            return {
+                label: `${named(item.unit)} report ${item.status === 'draft' ? 'is a draft' : 'not started'}`,
+                detail: `Holding up ${named(item.holds)}`,
+                action: 'Open report',
+            };
+        case 'loa_review':
+            return {
+                label: `${item.trooper.displayName}: ${item.typeLabel ?? 'LOA'} post needs review`,
+                detail: [`The LOA sync could not read it${where}`, item.reviewReason].filter(Boolean).join('. '),
+                action: item.section ? 'Open roll call' : 'Open trooper',
+            };
+        case 'makeup_owed':
+            return {
+                label: `${item.trooper.displayName} owes a make-up`,
+                detail: `Make-up requested for ${weeks(item.weeks)}${where}`,
+                action: item.section ? 'Open roll call' : 'Open trooper',
+            };
+        default:
+            return {
+                label: `${item.trooper.displayName} is at risk`,
+                detail: `Missed ${item.missed} of the last ${item.windowWeeks} practices`,
+                action: 'Open trooper',
+            };
+    }
 }

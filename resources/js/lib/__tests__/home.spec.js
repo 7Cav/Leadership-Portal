@@ -97,12 +97,14 @@ describe('tile series', () => {
         expect(series.map((p) => [p.value, p.reported])).toEqual([[null, false], [null, true], [90, true]]);
     });
 
-    it('needs a sent week behind the live value to draw a trend', () => {
+    it('needs two sent weeks behind the live value to draw a trend, so one week never draws a lone diagonal', () => {
         const none = tileSeries(kpi, { rc: { numerator: 9, denominator: 10 } }, [point('a', null), point('b', null)]);
-        const some = tileSeries(kpi, { rc: { numerator: 9, denominator: 10 } }, [point('a', null), point('b', 8, 10)]);
+        const one = tileSeries(kpi, { rc: { numerator: 9, denominator: 10 } }, [point('a', null), point('b', 8, 10)]);
+        const two = tileSeries(kpi, { rc: { numerator: 9, denominator: 10 } }, [point('a', 7, 10), point('b', 8, 10)]);
 
         expect(hasTrend(none)).toBe(false);
-        expect(hasTrend(some)).toBe(true);
+        expect(hasTrend(one)).toBe(false);
+        expect(hasTrend(two)).toBe(true);
     });
 
     it('changes against the latest sent week, skipping gaps, with the right tone', () => {

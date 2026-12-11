@@ -1,46 +1,57 @@
 ---
 title: Home
-summary: See where your units stand this week, what needs attention, and how your numbers are trending.
+summary: See where your units stand this week, what needs you, and how your numbers are trending.
 section: basics
 order: 6
-updated: 2026-12-06
+updated: 2026-12-10
 audience: everyone
 page: /home
 ---
 
 > [!why] Home shows what is still to do this week across every section you lead, and who to chase.
 
-## Troopers missing a game identity
+## Read the opening line
 
-If you lead a unit and one of your troopers has no identity for the game your unit plays, a warning at the top of Home names them. Link them on [Game identities](/docs/your-troopers/game-identities); until then the game server cannot record their practice attendance. For a game whose attendance is marked by hand (no training server set for it), such as Battlefield 6, there is no warning at the top: nothing is missed there, so only the icon beside each name on the roster and roll call reminds you.
+The line under the heading says where this week's report stands and how long is left until it is due. As a section leader it speaks of your own report; above a section it counts the section reports still open.
 
-## Fix a missing practice slot
+## Act on what needs you
 
-If a section you lead plays a game and has no practice slot, a warning at the top of Home names it. Without a slot, its practices are not captured automatically and make-ups are not given from the game server. Choose the section's callsign, or **Set it on the section's roll call**, and set the slot there. The warning goes away once every section has one. When the section's game has its attendance marked by hand, the line about captures is left out.
+1. **Needs you** numbers the first four things to act on: practice slots to confirm for a clock change, reports holding up the chain, troopers at risk, LOA posts that need review, and troopers who owe a make-up. Each one links to where you fix it.
+2. For a trooper at risk, use the envelope beside the row to send them a message about a make-up practice.
+3. An LOA post that needs review is one the leave sync could not read. Choose the trooper to mark them on your roll call, or open the post on the forum and ask them to fix it. For the week it was posted and the week after, the portal neither counts them as on leave nor flags them at risk.
+4. Choose **N more** to see the whole list grouped by kind, with a link to see all of each kind.
 
-Both warnings are for leaders at battalion level and below. If you lead the regiment or a regimental HQ, Home does not show them; as an Admin you see them only while you view as or act as someone who would.
-
-## Read the week bar
-
-1. The bar at the top shows the days of the Cav week and when the report is due.
-2. Its five lanes count your sections: **Roll call posted**, **Roll call signed**, **SP held**, **Attendance marked** and **Report sent**.
-3. **Roll call signed** counts only troopers who signed. Troopers on leave, or excused in their first week after joining or a transfer, have nothing to sign: they are left out of both numbers and named after them, as in "3 of 5 signed, 2 on LOA". That is how RC leaves them out on the reports.
-4. Choose a section's step to go to the place where it gets done.
-
-## See this week's events
-
-Under the week bar, one box per game your units play lists that game's events on the 7Cav calendar starting this week, with the start in Zulu and the name linked to the calendar. A unit with no game set has none. Your roll call post can still print them with `{{events}}`.
+When nothing is waiting, it says "Nothing needs you this week".
 
 ## Read the numbers
 
-1. The tiles show the six numbers for everything you lead, live for this week, with the last four weeks beside them.
-2. A past week only shows once every section you lead with troopers sent its report that week.
-3. The table below lists the units directly under you, with where each report stands and their numbers.
+1. **Last 30 days** shows the six numbers for everything you lead, live for this week, with the change since the last sent week and the last four weeks as a line.
+2. Hover over **Strength**, **At risk** or **On LOA** to see where the number comes from and when it last synced. If a sync failed or is overdue, that is also said under the numbers.
+3. A past week only shows once every section you lead with troopers sent its report that week.
+4. The units directly under you are listed below, each with its guidon, its numbers, where its report stands and a link to it. Use **Sort** to order them by unit, a number or the report.
 
-## Act on what needs attention
+## Warnings at the top
 
-1. **Needs attention** lists the units holding up the report chain, the troopers at risk and the LOA posts that need review, each with a link to fix it.
-2. For a trooper at risk, use the makeup link to send them a message about a makeup practice.
-3. An LOA post that needs review is one the leave sync could not read. Choose the trooper to mark them on your roll call, or open the post on the forum and ask them to fix it. For the week it was posted and the week after, the portal neither counts them as on leave nor flags them at risk.
+Only the most urgent warning shows under the heading; the others fold into "N more". They are: troopers missing a game identity, sections without a practice slot, your staff report still to send, and roster details missing for this session.
+
+### Troopers missing a game identity
+
+If you lead a unit and one of your troopers has no identity for the game your unit plays, a warning names them. Link them on [Game identities](/docs/your-troopers/game-identities); until then the game server cannot record their practice attendance. For a game whose attendance is marked by hand (no training server set for it), such as Battlefield 6, there is no warning: nothing is missed there, so only the icon beside each name on the roster and roll call reminds you.
+
+### Fix a missing practice slot
+
+If a section you lead plays a game and has no practice slot, a warning names it. Without a slot, its practices are not captured automatically and make-ups are not given from the game server. Choose the section's callsign, or **Set it on the section's roll call**, and set the slot there. The warning goes away once every section has one. When the section's game has its attendance marked by hand, the line about captures is left out.
+
+Both warnings are for leaders at battalion level and below. If you lead the regiment or a regimental HQ, Home does not show them; as an Admin you see them only while you view as or act as someone who would.
+
+## Follow the week step by step
+
+**This week, step by step** at the bottom opens the week in detail. It is open from the start for a section leader.
+
+1. The bar shows the days of the Cav week and when the report is due.
+2. Its five lanes count your sections: **Roll call posted**, **Roll call signed**, **SP held**, **Attendance marked** and **Report sent**.
+3. **Roll call signed** counts only troopers who signed. Troopers on leave, or excused in their first week after joining or a transfer, have nothing to sign: they are left out of both numbers and named after them, as in "3 of 5 signed, 2 on LOA". That is how RC leaves them out on the reports.
+4. Below the bar, one box per game your units play lists that game's events on the 7Cav calendar starting this week, with the start in Zulu and the name linked to the calendar. A unit with no game set has none. Your roll call post can still print them with `{{events}}`.
+5. The table under it has a row per section. Choose a section's step to go to the place where it gets done.
 
 > [!good-to-know] Home counts the line units only: sections, platoons, companies, battalions and the regiment. Staff groups have no report chain, and a unit with nobody in it is left out until someone is placed there. The week shown stays the closing one until its report is due, 2359Z on the Saturday after it ends.

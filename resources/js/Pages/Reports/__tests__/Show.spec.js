@@ -632,9 +632,9 @@ describe('Reports/Show', () => {
         });
         const badge = (key) => wrapper.get(`[data-testid="kpi-grid"] [data-kpi="${key}"] [data-testid="delta"]`);
 
-        expect(badge('rc').text()).toContain('+5');
+        expect(badge('rc').text()).toContain('▲5pt');
         expect(badge('rc').classes()).toContain('text-success');
-        expect(badge('sp').text()).toContain('-3');
+        expect(badge('sp').text()).toContain('▼3pt');
         expect(badge('sp').classes()).toContain('text-destructive');
         expect(badge('atRisk').classes()).toContain('text-destructive');
         expect(wrapper.get('[data-testid="baseline"]').text()).toContain('the week ending 02OCT26 (26SEP26 to 02OCT26)');
