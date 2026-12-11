@@ -54,22 +54,21 @@ const emit = defineEmits(['select-unit']);
                 </ul>
             </section>
 
-            <!-- Troopers the sync could not place (Story 2.6): placed by hand on the roster's Unplaced view (Story 10.7). -->
-            <section v-if="unplacedCount !== null" data-testid="unplaced-panel" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3.5">
+            <!-- Troopers the sync could not place (Story 2.6): placed by hand on the roster's Unplaced view (Story 10.7). With
+                 nobody waiting it is a quiet footer line, not a row that reads like one more thing to do. -->
+            <section v-if="unplacedCount" data-testid="unplaced-panel" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3.5">
                 <div>
-                    <p class="font-medium" data-testid="unplaced-count">
-                        <template v-if="unplacedCount">{{ unplacedCount }} {{ unplacedCount === 1 ? 'trooper' : 'troopers' }} the roster sync could not place</template>
-                        <template v-else>Every trooper is placed</template>
-                    </p>
-                    <p v-if="noUnits && unplacedCount" data-testid="unplaced-hint" class="text-[13px] text-muted-foreground">
+                    <p class="font-medium" data-testid="unplaced-count">{{ unplacedCount }} {{ unplacedCount === 1 ? 'trooper' : 'troopers' }} the roster sync could not place</p>
+                    <p v-if="noUnits" data-testid="unplaced-hint" class="text-[13px] text-muted-foreground">
                         The chain of command is empty, so no trooper can be mapped yet. Import it from the Cav roster first.
                     </p>
-                    <p v-else-if="unplacedCount" class="text-[13px] text-muted-foreground">Their Cav position names no section the portal knows.</p>
+                    <p v-else class="text-[13px] text-muted-foreground">Their Cav position names no section the portal knows.</p>
                 </div>
-                <Link v-if="unplacedCount" href="/roster?show=unplaced" class="flex items-center gap-1 text-[13px] underline underline-offset-2" data-testid="unplaced-link">
+                <Link href="/roster?show=unplaced" class="flex items-center gap-1 text-[13px] underline underline-offset-2" data-testid="unplaced-link">
                     Place them on the roster<PhArrowRight class="size-3.5" aria-hidden="true" />
                 </Link>
             </section>
+            <p v-else-if="unplacedCount === 0" data-testid="unplaced-count" class="px-6 py-2.5 text-[12px] text-muted-foreground">Every trooper is placed.</p>
 
             <p v-if="!total" class="px-6 py-6 text-[13px] text-muted-foreground" data-testid="inbox-empty">Nothing needs a look.</p>
         </div>

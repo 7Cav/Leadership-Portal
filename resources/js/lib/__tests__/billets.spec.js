@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { conflictHeading, holdersLabel, joinAnd, otherUnitsLabel, placementBadge, postBillet, sameNameSentence, sourceLabel } from '../billets';
+import { conflictHeading, holdersLabel, joinAnd, otherUnitsLabel, placementBadge, postBillet, sameNameSentence, shortBilletTitle, sourceLabel } from '../billets';
 
 const post = vi.fn();
 vi.mock('@inertiajs/vue3', () => ({ router: { post: (...args) => post(...args) } }));
@@ -11,6 +11,8 @@ describe('billets', () => {
         expect([holdersLabel(0), holdersLabel(1), holdersLabel(3)]).toEqual(['vacant', '1 holder', '3 holders']);
         expect(sourceLabel({ source: 'rule', rule: 'staff billet of S1' })).toBe('Rule: staff billet of S1');
         expect(sourceLabel({ source: 'rule', rule: null })).toBe('Rule');
+        expect(sourceLabel({ source: 'rule', rule: null, title: 'Section Leader 1/1/A/1-7' })).toBe('Rule: Section Leader, 1/1/A/1-7');
+        expect(sourceLabel({ source: 'rule', rule: null, title: 'Recruiting NCO' })).toBe('Rule: Recruiting NCO');
         expect(sourceLabel({ source: 'admin' })).toBe('Placed by an Admin');
         expect(sourceLabel({ source: 'command' })).toBe('Commands this unit');
         expect([placementBadge({ source: 'admin' }), placementBadge({ source: 'rule' }), placementBadge({ source: 'command' })]).toEqual([
@@ -51,5 +53,18 @@ describe('billets', () => {
             ['Not placed. Try again.', null],
             ['Not placed. You are not allowed to do that; reload the page, or exit view as first.', null],
         ]);
+    });
+});
+
+describe('shortBilletTitle', () => {
+    it('drops the unit the billet already sits under', () => {
+        expect(shortBilletTitle('Section Leader 1/1/A/1-7', '1/1/A/1-7')).toBe('Section Leader');
+        expect(shortBilletTitle('Trooper 2/2/B/ACD')).toBe('Trooper');
+    });
+
+    it('keeps a name with no designation, or one that is only a designation', () => {
+        expect(shortBilletTitle('Platoon Medic', '1/A/1-7')).toBe('Platoon Medic');
+        expect(shortBilletTitle('1/A/1-7', '1/A/1-7')).toBe('1/A/1-7');
+        expect(shortBilletTitle(null)).toBeNull();
     });
 });

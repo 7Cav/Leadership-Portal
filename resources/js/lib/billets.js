@@ -10,10 +10,29 @@ export function holdersLabel(count) {
 }
 
 // Why the billet lands in its unit, as the list shows it beside the title.
+// A billet's name without the unit it already sits under (11DEC26): "Section Leader 1/1/A/1-7" reads "Section Leader"
+// in the 1/1/A/1-7 list, as on the Storybook story. With no callsign given, a trailing designation such as "2/1/A/1-7"
+// is dropped all the same; a name that is nothing but the designation stays as it is.
+const DESIGNATION = /\s+[0-9A-Za-z]+(?:\/[0-9A-Za-z-]+)+$/;
+export function shortBilletTitle(title, callsign = null) {
+    if (!title) return title;
+    if (callsign && title.endsWith(` ${callsign}`) && title.length > callsign.length + 1) {
+        return title.slice(0, -(callsign.length + 1)).trim();
+    }
+    const short = title.replace(DESIGNATION, '').trim();
+    return short || title;
+}
+
+// Why a billet lands in its unit, in words. A rule's placement spells out the rule; when the import kept no words for
+// it, the billet's own name and unit stand in, "Rule: Section Leader, 1/1/A/1-7".
 export function sourceLabel(billet) {
     if (billet.source === 'command') return 'Commands this unit';
     if (billet.source === 'admin') return 'Placed by an Admin';
-    return billet.rule ? `Rule: ${billet.rule}` : 'Rule';
+    if (billet.rule) return `Rule: ${billet.rule}`;
+    const title = billet.title ?? '';
+    const short = shortBilletTitle(title);
+    if (!title) return 'Rule';
+    return short !== title ? `Rule: ${short}, ${title.slice(short.length).trim()}` : `Rule: ${title}`;
 }
 
 // A billet in two units at once (2026-11-13), in words an Admin reads at a glance. `title`: two or more Cav billets
