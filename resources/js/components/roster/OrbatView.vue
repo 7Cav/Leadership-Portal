@@ -55,6 +55,7 @@ import CellLegend from '@/components/patterns/CellLegend.vue';
 import GridToolbar from '@/components/patterns/GridToolbar.vue';
 import RowMenu from '@/components/patterns/RowMenu.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import RankInsignia from '@/components/RankInsignia.vue';
 import WeekCell from '@/components/patterns/WeekCell.vue';
 import FloatingTip from './FloatingTip.vue';
 
@@ -156,12 +157,14 @@ const STATUS = {
     risk: { label: 'At risk', test: (t) => !!t.kpis?.atRisk },
     fresh: { label: 'Joined recently', test: (t) => !t.departed && isNewRecruit(t, props.currentWeek) },
 };
-// A section by name, and where two share one ("1st Section" in each platoon of a company) with its parent's name.
+// A section by name. Where two share one ("1st Section" in each platoon of a company), every section below the page's
+// unit carries its parent's name, so the list reads one way ("2nd Section, 2nd Platoon", never a bare "2nd Section").
 function sectionLabel(unit, all) {
-    const twin = all.some((other) => other.id !== unit.id && other.name === unit.name);
+    const twins = all.some((one) => all.some((other) => other.id !== one.id && other.name === one.name));
     const parent = unitById.value.get(unit.parentId);
+    const name = unit.name ?? unitName(unit);
 
-    return twin && parent ? `${unit.name}, ${parent.name ?? unitName(parent)}` : (unit.name ?? unitName(unit));
+    return twins && unit.type === 'section' && parent && parent.id !== root.value.id ? `${name}, ${parent.name ?? unitName(parent)}` : name;
 }
 const filters = computed(() => {
     const placedIn = new Set(props.troopers.map((t) => t.sectionId));
@@ -586,13 +589,13 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                                 >
                                     <PhCaretRight class="size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none" :class="row.open && 'rotate-90'" aria-hidden="true" />
                                     <span>
-                                        <span class="block leading-tight font-semibold">
-                                            <template v-for="(part, i) in highlightParts(row.label, query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
-                                            <span class="ml-2 font-normal text-muted-foreground tabular-nums" data-testid="section-count">{{ searching ? `${row.shown} of ${row.total}` : row.total }}</span>
-                                            <span v-if="row.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="section-callsign">{{ row.callsign }}</span>
+                                        <span class="flex flex-wrap items-baseline gap-x-2 leading-tight font-semibold">
+                                            <span><template v-for="(part, i) in highlightParts(row.label, query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span>
+                                            <span class="font-normal text-muted-foreground tabular-nums" data-testid="section-count">({{ searching ? `${row.shown} of ${row.total}` : row.total }})</span>
+                                            <span v-if="row.callsign" class="font-mono text-[12px] font-normal text-muted-foreground" data-testid="section-callsign">{{ row.callsign }}</span>
                                             <template v-if="!row.hq">
-                                                <span v-if="showNicknames && row.unit.label" class="ml-1 text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
-                                                <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" class="ml-1 align-[-2px]" />
+                                                <span v-if="showNicknames && row.unit.label" class="text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
+                                                <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" class="self-center" />
                                             </template>
                                         </span>
                                         <!-- The leader is a pinned row of the group; named here only when they are not placed in it. -->
@@ -635,6 +638,7 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                             <td class="sticky left-0">
                                 <!-- "SSG Ruiz.B": the rank dim and inline, the name bold, one link to the trooper page. -->
                                 <div class="flex items-center gap-2" :class="root.type !== 'section' && 'pl-6'">
+                                    <RankInsignia :rank="row.trooper.rank" />
                                     <Link :href="trooperHref(row.trooper)" class="nm font-semibold hover:underline" data-testid="trooper-link">
                                         <span class="font-normal text-muted-foreground" :title="rankStatus(row.trooper.rank, row.trooper.rankFull).hint" data-testid="trooper-rank"><template v-for="(part, i) in highlightParts(row.trooper.rank || '?', query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span
                                         >{{ ' ' }}<template v-for="(part, i) in highlightParts(displayName(row.trooper), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
