@@ -37,6 +37,9 @@ class SyncRun extends Model
     /** The `source` the reader of the roll call threads' replies records its runs under. */
     public const SOURCE_ROLLCALL_REPLIES = 'rollcall-replies';
 
+    /** The `source` the daily sync of the skill badges on the milpacs records its runs under (`{{qualification}}`). */
+    public const SOURCE_QUALIFICATIONS = 'qualifications';
+
     public $timestamps = false;
 
     protected function casts(): array
