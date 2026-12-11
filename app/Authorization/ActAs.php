@@ -224,7 +224,8 @@ class ActAs
      */
     public function viaFor(User $actor): ?ViewAsTarget
     {
-        if (! $this->scope->isAdmin($actor)) {
+        // Session first: someone acting as nobody costs no Admin check (the picker's query count stays fixed).
+        if ($this->storedFor($actor) === null || ! $this->scope->isAdmin($actor)) {
             return null;
         }
 
