@@ -571,8 +571,9 @@ describe('AppLayout', () => {
         it('keeps the banner inside the sticky top bar, above the header', () => {
             wrapper = mountLayout({ viewAs: AS_PERSON });
 
-            const bar = wrapper.find('[data-testid="view-as-banner"]').element.parentElement;
-            expect(bar.className).toContain('sticky');
+            // The bar sits in the shell bar's motion wrapper, inside the sticky top.
+            const bar = wrapper.find('[data-testid="view-as-banner"]').element.closest('.sticky');
+            expect(bar).not.toBeNull();
             expect(bar.querySelector('header')).not.toBeNull();
         });
 
