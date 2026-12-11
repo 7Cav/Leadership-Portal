@@ -9,6 +9,9 @@ use App\Models\LoaType;
 use App\Models\SyncRun;
 use App\Models\SyncRunStatus;
 use App\Models\Trooper;
+use App\Models\UnitKind;
+use App\Models\UnitType;
+use App\Repositories\UnitRepository;
 use App\Sync\SyncLoasHandler;
 use Carbon\CarbonImmutable;
 use Saloon\Http\Faking\MockClient;
@@ -213,6 +216,89 @@ describe('storing what the roster API lists', function () {
         rosterSyncRun();
 
         expect(Loa::sole()->source_thread)->toBe('https://7cav.us/threads/101150/');
+    });
+});
+
+describe('an LOA posted in the wrong forum (11DEC26)', function () {
+    // Regiment ─┬─ 1-7 ─ A/1-7 ─ 1/A/1-7 ─ 1/1/A/1-7
+    //           └─ S6 (a staff group)
+    beforeEach(function () {
+        $units = app(UnitRepository::class);
+        $regiment = $units->create(UnitType::Regiment, '7th Cavalry', '7CAV', null);
+        $battalion = $units->create(UnitType::Battalion, '1st Battalion', '1-7', $regiment->id);
+        $company = $units->create(UnitType::Company, 'Alpha Company', 'A/1-7', $battalion->id);
+        $platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/A/1-7', $company->id);
+        $this->section = $units->create(UnitType::Section, '1st Section', '1/1/A/1-7', $platoon->id);
+        $this->staff = $units->create(UnitType::Group, 'S6', 'S6', $regiment->id, UnitKind::Staff);
+    });
+
+    it('sends a line trooper\'s LOA in the Regimental forum for review, naming the forum it belongs in, and does not excuse them', function () {
+        $trooper = colt(['primary_section_id' => $this->section->id]);
+        rosterApiReturns([rosterApiLoa(['forum' => 'LOA_FORUM_REGIMENTAL'])]);
+
+        rosterSyncRun();
+
+        $row = Loa::sole();
+        $cover = app(LoaCoverage::class)->forTrooper($trooper->id, CarbonImmutable::parse('2026-11-07', 'UTC'));
+        expect($row->parse_status)->toBe(LoaParseStatus::NeedsReview)
+            ->and($row->forum)->toBe('regimental')
+            ->and($row->expected_forum)->toBe('1-7')
+            ->and($row->review_reason)->toBe('Posted in Regimental LOA, but it belongs in 1-7 LOA.')
+            ->and($row->starts_at)->toBeNull()
+            ->and($row->review_starts_at->toDateString())->toBe('2026-11-02')
+            ->and($row->review_ends_at->toDateString())->toBe('2026-11-09')
+            ->and(latestRosterLoaRun()->needs_review)->toBe(1)
+            ->and($cover->state)->toBe(LoaCoverageState::NeedsReview)
+            ->and($cover->toArray()['wrongForum'])->toBe(['posted' => 'Regimental LOA', 'expected' => '1-7 LOA']);
+    });
+
+    it('flags a staff trooper\'s LOA in a battalion forum', function () {
+        colt(['primary_section_id' => $this->staff->id]);
+        rosterApiReturns([rosterApiLoa(['forum' => 'LOA_FORUM_2_7'])]);
+
+        rosterSyncRun();
+
+        expect(Loa::sole()->expected_forum)->toBe('regimental')->and(Loa::sole()->parse_status)->toBe(LoaParseStatus::NeedsReview);
+    });
+
+    it('takes an LOA in the trooper\'s own forum as leave, with no flag', function (string $forum, string $placedIn) {
+        $trooper = colt(['primary_section_id' => $this->{$placedIn}->id]);
+        rosterApiReturns([rosterApiLoa(['forum' => $forum])]);
+
+        rosterSyncRun();
+
+        expect(Loa::sole()->expected_forum)->toBeNull()
+            ->and(Loa::sole()->parse_status)->toBe(LoaParseStatus::Ok)
+            ->and(app(LoaCoverage::class)->forTrooper($trooper->id, CarbonImmutable::parse('2026-11-07', 'UTC'))->toArray()['wrongForum'])->toBeNull();
+    })->with([['LOA_FORUM_1_7', 'section'], ['LOA_FORUM_REGIMENTAL', 'staff']]);
+
+    it('flags nothing for a trooper the portal has not placed', function () {
+        colt();
+        rosterApiReturns([rosterApiLoa(['forum' => 'LOA_FORUM_REGIMENTAL'])]);
+
+        rosterSyncRun();
+
+        expect(Loa::sole()->expected_forum)->toBeNull()->and(Loa::sole()->parse_status)->toBe(LoaParseStatus::Ok);
+    });
+
+    it('keeps the API\'s own review reason on a post it already sent for review, and still names the right forum', function () {
+        colt(['primary_section_id' => $this->section->id]);
+        rosterApiReturns([rosterApiLoa(['forum' => 'LOA_FORUM_3_7', 'state' => 'LOA_STATE_NEEDS_REVIEW', 'reviewReason' => 'LOA_REVIEW_REASON_TOO_LONG'])]);
+
+        rosterSyncRun();
+
+        expect(Loa::sole()->review_reason)->toBe('The leave is longer than 14 days.')->and(Loa::sole()->expected_forum)->toBe('1-7');
+    });
+
+    it('clears the flag once the trooper is placed where the forum fits', function () {
+        $trooper = colt(['primary_section_id' => $this->section->id]);
+        rosterApiReturns([rosterApiLoa(['forum' => 'LOA_FORUM_REGIMENTAL'])]);
+        rosterSyncRun();
+        $trooper->forceFill(['primary_section_id' => $this->staff->id])->save();
+
+        rosterSyncRun();
+
+        expect(Loa::sole()->expected_forum)->toBeNull()->and(Loa::sole()->parse_status)->toBe(LoaParseStatus::Ok);
     });
 });
 

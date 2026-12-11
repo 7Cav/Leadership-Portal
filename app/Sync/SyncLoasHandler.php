@@ -7,6 +7,7 @@ use App\Integration\Cav\Data\CavLoa;
 use App\Integration\Forum\Data\ForumThreadSummary;
 use App\Integration\Forum\ForumApi;
 use App\Integration\Forum\ForumRequestException;
+use App\Models\LoaForum;
 use App\Models\LoaParseStatus;
 use App\Models\LoaType;
 use App\Models\SyncRun;
@@ -15,6 +16,7 @@ use App\Repositories\LoaReturn;
 use App\Repositories\LoaWrite;
 use App\Repositories\SyncRunRepository;
 use App\Repositories\TrooperRepository;
+use App\Sync\Loa\ExpectedLoaForum;
 use App\Sync\Loa\LoaPostParser;
 use App\Sync\Loa\LoaThreadKind;
 use App\Sync\Loa\ParsedLoaThread;
@@ -134,6 +136,7 @@ class SyncLoasHandler
         private readonly TrooperRepository $troopers,
         private readonly SyncRunRepository $syncRuns,
         private readonly LoaPostParser $parser,
+        private readonly ExpectedLoaForum $expectedForum,
     ) {}
 
     /**
@@ -286,6 +289,7 @@ class SyncLoasHandler
 
         $match = $this->matchRoster($result->loas);
         $writes = array_map(fn (CavLoa $loa) => $this->rosterWrite($loa, $match), $result->loas);
+        $writes = $this->withExpectedForum($writes);
         $tally['needsReview'] += count(array_filter($writes, fn (LoaWrite $write) => $write->parseStatus === LoaParseStatus::NeedsReview));
 
         $counts = $this->loas->sync($writes, []);
@@ -369,6 +373,46 @@ class SyncLoasHandler
             reviewEndsAt: ! $clean && $hasDates ? $loa->endsOn : null,
             forum: $loa->forum,
         );
+    }
+
+    /**
+     * Each LOA with the forum its trooper should have posted in, where that is not the one it is in (the 11DEC26 wrong
+     * forum rule: the primary billet decides, see {@see ExpectedLoaForum}). A thread in the wrong forum does not excuse the
+     * trooper until it is reposted where it belongs, so a clean one is stored as `needs_review`, its dates kept apart
+     * only to place its shield, like any other post a leader must look at. Judged by where the trooper sits now, so a
+     * thread an hourly run re-reads follows a transfer. A row with no trooper, or no forum named, is left alone.
+     *
+     * @param  list<LoaWrite>  $writes
+     * @return list<LoaWrite>
+     */
+    private function withExpectedForum(array $writes): array
+    {
+        $expected = $this->expectedForum->forTroopers(array_values(array_filter(array_map(fn (LoaWrite $write) => $write->trooperId, $writes))));
+
+        return array_map(function (LoaWrite $write) use ($expected) {
+            $should = $write->trooperId === null ? null : ($expected[$write->trooperId] ?? null);
+            $posted = LoaForum::tryFrom((string) $write->forum);
+
+            if ($posted === null || $should === null || $should === $posted) {
+                return $write;
+            }
+
+            $fields = [...get_object_vars($write), 'expectedForum' => $should->value];
+
+            if ($write->parseStatus === LoaParseStatus::Ok) {
+                $fields = [
+                    ...$fields,
+                    'startsAt' => null,
+                    'endsAt' => null,
+                    'parseStatus' => LoaParseStatus::NeedsReview,
+                    'reviewReason' => "Posted in {$posted->label()}, but it belongs in {$should->label()}.",
+                    'reviewStartsAt' => $write->startsAt,
+                    'reviewEndsAt' => $write->endsAt,
+                ];
+            }
+
+            return new LoaWrite(...$fields);
+        }, $writes);
     }
 
     /**
