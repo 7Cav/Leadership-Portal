@@ -20,7 +20,7 @@ import {
 } from '@phosphor-icons/vue';
 
 // The shell's primary navigation (Story 1.15; grouped as the picked Enterprise console since Story 10.5): Home on its own,
-// then Operations, Administration and Help. An item with `href: null` has no screen yet: the sidebar renders it disabled
+// then Operations, Administration, Developer and Help. An item with `href: null` has no screen yet: the sidebar renders it disabled
 // with a "Soon" hint instead of a link that would 404. Give it an href when its story ships the page.
 //
 // `crumb` is the breadcrumb's step before the page: "Administration" for the settings, so a trail reads Administration >
@@ -49,7 +49,7 @@ export const NAV_GROUPS = [
             { label: 'Roster', href: '/roster', icon: PhUsersThree },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
             // ICS: the welcome message a section sends each new trooper, and who has had it.
-            { label: 'ICS', href: '/ics', icon: PhEnvelopeSimple },
+            { label: 'ICS', title: 'Initial Counseling Statement', href: '/ics', icon: PhEnvelopeSimple },
         ],
     },
     {
@@ -71,13 +71,18 @@ export const NAV_GROUPS = [
             // Games and servers (Story 10.19): the servers are its second tab; /settings/servers redirects there.
             { label: 'Games and servers', href: '/settings/games', icon: PhJoystick },
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
-            // The roadmap board: Admins, and the roadmap editors and S6 HQ who are not Admins.
-            { label: 'Roadmap', href: '/roadmap', icon: PhKanban, allow: 'canSeeRoadmap' },
             { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass },
             { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints },
-            // Only while DEMO_TOOLS is on (#115): `feature` names the shared `features` flag it needs.
-            { label: 'Demo data', href: '/settings/demo-data', icon: PhFlask, feature: 'demoTools' },
         ],
+    },
+    {
+        // Demo history for a walkthrough (#115), kept under Developer: Admins only (`admin`), and only while DEMO_TOOLS is
+        // on (`feature` names the shared `features` flag it needs).
+        id: 'developer',
+        label: 'Developer',
+        adminOnly: false,
+        crumb: 'Developer',
+        items: [{ label: 'Demo data', href: '/settings/demo-data', icon: PhFlask, feature: 'demoTools', admin: true }],
     },
     {
         // The guides (#411), for every signed-in viewer while DOCS_ENABLED is on, and the changelog.
@@ -87,6 +92,8 @@ export const NAV_GROUPS = [
         crumb: null,
         items: [
             { label: 'Docs', href: '/docs', icon: PhBookOpenText, feature: 'docs' },
+            // The roadmap board: Admins, and the roadmap editors and S6 HQ who are not Admins (`allow`).
+            { label: 'Roadmap', href: '/roadmap', icon: PhKanban, allow: 'canSeeRoadmap' },
             // `dot` names a shared prop that, while true, puts a dot beside the item: here an entry newer than when the
             // viewer last opened the changelog.
             { label: 'Changelog', href: '/changelog', icon: PhClockCounterClockwise, dot: 'changelogUnseen' },
@@ -114,7 +121,8 @@ export function visibleGroups(isAdmin, features = {}, props = {}, viewing = fals
     return NAV_GROUPS.filter((group) => !(viewing && group.adminOnly)).map((group) => ({
         ...group,
         items: group.items
-            .filter((item) => isAdmin || !group.adminOnly || (item.allow && props[item.allow] === true))
+            .filter((item) => isAdmin || !(group.adminOnly || item.admin || item.allow) || (item.allow && props[item.allow] === true))
+            .filter((item) => !(viewing && item.admin))
             .filter((item) => !item.feature || features[item.feature] === (item.featureValue ?? true)),
     })).filter((group) => group.items.length);
 }

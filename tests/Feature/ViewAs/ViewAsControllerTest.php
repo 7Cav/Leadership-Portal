@@ -194,14 +194,17 @@ describe('entering and leaving', function () {
         $this->get('/home')->assertInertia(fn ($page) => $page->where('viewAs', null));
     })->with(['company', 'regiment', 'otherBattalion']);
 
-    it('refuses a non-Admin viewing as a person', function () {
+    it('lets a leader view as a person below them, never as one above', function () {
         $tree = vcTree();
         $commander = vcLeaderOf($tree['company'], 100, 'Hale.S', 'CPT');
         $sectionLeader = vcLeaderOf($tree['section'], 200, 'Vasquez.R', 'SGT');
 
-        $this->actingAs($commander)
-            ->post('/view-as', ['kind' => 'user', 'id' => $sectionLeader->id])
-            ->assertSessionHasErrors(['view_as' => 'Only an Admin can view the portal as another person.']);
+        $this->actingAs($commander)->post('/view-as', ['kind' => 'user', 'id' => $sectionLeader->id])->assertSessionHasNoErrors();
+        $this->actingAs($commander)->get('/home')->assertInertia(fn ($page) => $page->where('viewAs.kind', 'user')->where('viewAs.id', $sectionLeader->id));
+
+        $this->actingAs($sectionLeader)
+            ->post('/view-as', ['kind' => 'user', 'id' => $commander->id])
+            ->assertSessionHasErrors(['view_as' => 'You can only view as someone below you.']);
     });
 
     it('validates the shape of the request', function (array $payload) {

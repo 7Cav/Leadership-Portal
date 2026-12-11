@@ -297,7 +297,8 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
 
                         <div class="px-5 py-4">
                             <div class="w-fit max-w-full">
-                                <div class="flex gap-1 overflow-x-auto pb-1" role="img" :aria-label="`Attendance over the last ${weeks.length} Cav weeks, from the week ${weekLabel(weeks[0].week)} to this week`" data-testid="attendance-strip">
+                                <!-- Room inside the scroller for the current week's outline (outline-offset 2 + 1.5px), which overflow-x would clip (live review 11DEC26). -->
+                                <div class="-m-1 flex gap-1 overflow-x-auto p-1 pb-2" role="img" :aria-label="`Attendance over the last ${weeks.length} Cav weeks, from the week ${weekLabel(weeks[0].week)} to this week`" data-testid="attendance-strip">
                                     <span v-for="week in weeks" :key="week.week" :title="stripTitle(week)" :class="week.current && 'rounded-[4px] outline outline-[1.5px] outline-offset-2 outline-primary'">
                                         <WeekCell :rc="week.rc" :sp="week.sp" :staff="week.staff" size="sm" />
                                     </span>

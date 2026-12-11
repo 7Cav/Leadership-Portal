@@ -42,7 +42,7 @@ The list keeps itself up to date while the page is open, so you see another lead
 The section has three messages: one for a new trooper, one for a re-enlistment and one for an incoming transfer. The **Messages** box shows which template the section uses for each, and why: picked for this section, the company default, or the regiment default.
 
 1. To use another one, choose it in the list beside that kind. **The company's choice** goes back to the company default.
-2. Choose **Show the message** to read it, and **Open in Templates** to see or edit it there.
+2. Choose **Preview** to read it, and **Edit** to open it in Templates.
 
 ## Write the messages
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { httpErrorMessage, onHttpException, onPreviewHttpException } from '../httpError';
+import { httpErrorMessage, onHttpException, onPreviewHttpException, quietHttpException } from '../httpError';
 
 describe('httpError', () => {
     it.each([
@@ -26,5 +26,25 @@ describe('httpError', () => {
         expect(show).not.toHaveBeenCalled();
         expect(handler({ status: 403, data: { component: 'Roster', props: {} } })).toBe(false);
         expect(show).toHaveBeenCalledWith('The preview did not start. You are not allowed to do that; reload the page, or exit view as first.');
+    });
+});
+
+describe('quietHttpException', () => {
+    it('turns a plain error page into one short message and stops the full-screen dialog', () => {
+        const show = vi.fn();
+
+        expect(quietHttpException({ status: 403, headers: {}, data: '<html>View as is a read-only preview.</html>' }, show)).toBe(false);
+        expect(show).toHaveBeenCalledWith('Read-only while viewing as someone. Exit view to make changes.');
+
+        show.mockClear();
+        expect(quietHttpException({ status: 500, headers: {}, data: '<html></html>' }, show)).toBe(false);
+        expect(show.mock.calls[0][0]).toContain('That did not go through (error 500)');
+    });
+
+    it('leaves a page of this app to render', () => {
+        const show = vi.fn();
+
+        expect(quietHttpException({ status: 403, headers: { 'x-inertia': 'true' }, data: {} }, show)).toBeUndefined();
+        expect(show).not.toHaveBeenCalled();
     });
 });

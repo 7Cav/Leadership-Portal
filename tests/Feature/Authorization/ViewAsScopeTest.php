@@ -178,14 +178,14 @@ it('previews a person with no scope as seeing nothing, not as the Admin\'s full 
         ->and(app(ScopeResolver::class)->activeViewAs($admin)->label)->toBe('Doyle.K');
 });
 
-it('refuses person view-as for a non-Admin, even for someone inside their own scope', function () {
+it('lets a leader view as a person below them, and refuses one above', function () {
     $tree = vaTree();
     $commander = vaLeaderOf($tree['company'], 100, username: 'Hale.S');
     $sectionLeader = vaLeaderOf($tree['section1'], 200);
-    vaViewAs($commander, ViewAsKind::User, $sectionLeader->id);
+    $resolver = app(ScopeResolver::class);
 
-    expect(app(ScopeResolver::class)->activeViewAs($commander))->toBeNull()
-        ->and(app(ScopeResolver::class)->resolve($commander))->toHaveCount(4);
+    expect($resolver->evaluate($commander, new ViewAsTarget(ViewAsKind::User, $sectionLeader->id)))->not->toBeNull()
+        ->and($resolver->evaluate($sectionLeader, new ViewAsTarget(ViewAsKind::User, $commander->id)))->toBeNull();
 });
 
 it('refuses an Admin viewing as themselves or a missing user', function () {

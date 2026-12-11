@@ -129,14 +129,10 @@ const coverage = computed(() =>
         const pool = played ? players : props.troopers;
         const count = pool.filter((trooper) => (played ? mainLinked(trooper) : Boolean(trooper.identities[game.value]))).length;
 
-        // The units that picked this game, by name and callsign; a game several units play says how many.
-        const units = [...new Set(players.map((trooper) => trooper.mainGameUnit).filter(Boolean))];
-
-        return { game, played, unit: units.length === 1 ? units[0] : null, units: units.length, linked: count, total: pool.length, percent: pool.length ? Math.round((count * 100) / pool.length) : 0 };
+        // The tile names the game alone: which unit plays it is not repeated there.
+        return { game, played, linked: count, total: pool.length, percent: pool.length ? Math.round((count * 100) / pool.length) : 0 };
     }),
 );
-// The Read on the server tile: each active game read by a capture, as "HLL by CRCON".
-const readBy = computed(() => active.value.filter((game) => game.readBy).map((game) => `${short(game)} by ${game.readBy}`));
 // The unit game the first view is named after: the one most troopers here play, or a plain "unit game" for a mix.
 const mainGames = computed(() => [...new Set(props.troopers.map((trooper) => trooper.mainGame).filter(Boolean))]);
 const mainLabel = computed(() => (mainGames.value.length === 1 ? short(platformOf(mainGames.value[0]) ?? { label: 'unit game' }) : 'unit game'));
@@ -454,20 +450,15 @@ function removeAccount(value) {
 
         <template v-else>
             <!-- Coverage per game (Story 10.14): of the troopers whose unit plays it, or of everyone where no unit does. -->
-            <div class="mb-4 grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]" data-testid="coverage">
-                <div v-for="tile in coverage" :key="tile.game.value" class="min-w-0 rounded-md border border-border bg-card px-4 py-3" :data-testid="`coverage-${tile.game.value}`">
-                    <p class="text-[12px] text-muted-foreground">{{ tile.game.label }}<span v-if="tile.played" :data-testid="`coverage-${tile.game.value}-unit`"> · {{ tile.unit ? `${tile.unit}'s game` : tile.units > 1 ? `played by ${tile.units} units` : "the unit's game" }}</span></p>
-                    <p class="mt-0.5 text-[18px] font-semibold tabular-nums">
+            <!-- Any number of games: compact tiles that wrap, each a fixed height, so nine games read as two tidy rows. -->
+            <div class="mb-4 grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" data-testid="coverage">
+                <div v-for="tile in coverage" :key="tile.game.value" class="min-w-0 rounded-md border border-border bg-card px-3 py-2.5" :data-testid="`coverage-${tile.game.value}`">
+                    <p class="truncate text-[12px] text-muted-foreground" :title="tile.game.label">{{ tile.game.label }}</p>
+                    <p class="mt-0.5 truncate text-[16px] leading-6 font-semibold tabular-nums">
                         {{ tile.percent }}%
                         <span class="text-[13px] font-normal text-muted-foreground" :data-testid="`coverage-${tile.game.value}-count`">{{ tile.linked }} of {{ tile.total }} linked</span>
                     </p>
                     <span class="mt-2 block h-1 overflow-hidden rounded-full bg-border" aria-hidden="true"><span class="block h-full bg-foreground/60" :style="{ width: `${tile.percent}%` }" /></span>
-                </div>
-                <div class="min-w-0 rounded-md border border-border bg-card px-4 py-3" data-testid="coverage-read">
-                    <p class="text-[12px] text-muted-foreground">Read on the server</p>
-                    <ul v-if="readBy.length" class="mt-0.5 text-[13px] leading-snug"><li v-for="line in readBy" :key="line">{{ line }}</li></ul>
-                    <p v-else class="mt-0.5">No game is read on a server yet</p>
-                    <p class="mt-1 text-[12px] text-muted-foreground">Read-only. Matching is by ID, never by name.</p>
                 </div>
             </div>
 

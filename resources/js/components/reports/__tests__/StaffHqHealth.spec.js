@@ -30,7 +30,7 @@ describe('StaffHqHealth', () => {
     it('names the weeks it covers plainly, first day to last', () => {
         const card = mount(StaffHqHealth, { props: { health: health() } });
 
-        expect(card.find('[data-testid="staff-hq-health"]').text()).toContain('Last 8 weeks, 19SEP26 to 13NOV26');
+        expect(card.find('[data-testid="staff-hq-health"]').text()).toContain('Figures for this week; lines over the last 8 weeks, 19SEP26 to 13NOV26');
         expect(card.text()).not.toContain('weeks from the week');
     });
 

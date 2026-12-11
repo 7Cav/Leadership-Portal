@@ -29,9 +29,9 @@ test('a company commander acts as a section leader under the red bar, then stops
     // Starting keeps the page it was started from.
     await expect(page).toHaveURL(/\/home$/);
 
-    // As the section leader the picker is not offered: no chains.
+    // While acting, the picker stays on offer: switching starts again from the commander's own command.
     await page.getByTestId('user-menu').click();
-    await expect(page.getByTestId('act-as')).toHaveCount(0);
+    await expect(page.getByTestId('act-as')).toBeVisible();
     await page.keyboard.press('Escape');
 
     await page.getByTestId('acting-as-stop').click();

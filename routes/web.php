@@ -369,6 +369,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/act-as/options', [ActAsController::class, 'options'])->middleware('throttle:act-as-options')->name('act-as.options');
     Route::post('/act-as', [ActAsController::class, 'store'])->middleware('throttle:audited-writes')->name('act-as.store');
     Route::delete('/act-as', [ActAsController::class, 'destroy'])->middleware('throttle:audited-writes')->name('act-as.destroy');
+    Route::post('/act-as/view', [ActAsController::class, 'view'])->middleware('throttle:audited-writes')->name('act-as.view');
 
     // Report roll-up workspace (Story 5.8): the chain of the viewer's scope for one week
     // (`?week=YYYY-MM-DD`), scope-gated in the controller (AD-8). Read-only; each unit's own

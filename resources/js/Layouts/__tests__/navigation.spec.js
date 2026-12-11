@@ -50,7 +50,7 @@ describe('navigation', () => {
 
     it('hides only the admin-only groups from a non-Admin', () => {
         expect(visibleGroups(false).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
-        expect(visibleGroups(true, { docs: true }).map((group) => group.id)).toEqual(NAV_GROUPS.map((group) => group.id));
+        expect(visibleGroups(true, { docs: true, demoTools: true }).map((group) => group.id)).toEqual(NAV_GROUPS.map((group) => group.id));
     });
 
     it('shows Help > Docs to every viewer only while the docs are on, and Help > Changelog always', () => {
@@ -76,11 +76,9 @@ describe('navigation', () => {
         expect(found.nested).toBe(true);
     });
 
-    it('shows Demo data only while the demoTools feature is on (#115)', () => {
+    it('shows Demo data under Developer, to Admins only, while the demoTools feature is on (#115)', () => {
         const settingsItems = (features) =>
-            visibleGroups(true, features)
-                .find((group) => group.id === 'administration')
-                .items.map((item) => item.label);
+            (visibleGroups(true, features).find((group) => group.id === 'developer')?.items ?? []).map((item) => item.label);
 
         expect(settingsItems(undefined)).not.toContain('Demo data');
         expect(settingsItems({ demoTools: false })).not.toContain('Demo data');
@@ -119,6 +117,15 @@ describe('navigation', () => {
         expect(leadership({ staffReports: 'overview' })).not.toContain('Staff report');
         expect(isActive('/staff-reports?week=2026-10-03', '/staff-reports')).toBe(true);
         expect(isActive('/staff-report/12/2026-10-03', '/staff-report')).toBe(true);
+    });
+
+    it('lists Roadmap under Help, for Admins and whoever canSeeRoadmap', () => {
+        const help = (isAdmin, props) => visibleGroups(isAdmin, { docs: true }, props).find((group) => group.id === 'help').items.map((item) => item.label);
+
+        expect(help(true, {})).toContain('Roadmap');
+        expect(help(false, { canSeeRoadmap: true })).toContain('Roadmap');
+        expect(help(false, {})).not.toContain('Roadmap');
+        expect(visibleGroups(true).find((group) => group.id === 'administration').items.map((item) => item.label)).not.toContain('Roadmap');
     });
 
     it('locates the Demo data page for its breadcrumb', () => {

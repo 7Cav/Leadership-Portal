@@ -12,7 +12,7 @@ page: /roadmap
 
 ## Open the roadmap
 
-1. Open **Settings**, then **Roadmap**.
+1. Open **Help**, then **Roadmap**.
 2. The first column, **Topics (not planned)**, holds topics with no month yet. Then comes one column per month, from the earliest month anything is planned in to five months from now. The current month says **This month**.
 3. Each card shows its title and its status: **Idea**, **Planned**, **In pre-development**, **In development**, **Development finished** or **Live**.
 4. Under **Epics**, choose an epic to show only its topics, and **Show all** to show everything again. In a month, an epic's name sits above its run of cards.

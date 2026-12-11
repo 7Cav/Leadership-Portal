@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { computed, nextTick, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { PhCaretDown, PhCaretRight, PhChecks, PhTreeStructure } from '@phosphor-icons/vue';
@@ -261,7 +262,7 @@ function rowClass(row, next) {
                                 </button>
                                 <span class="min-w-0 flex-1">
                                     <span :class="row.level === 1 ? 'text-[16px] font-semibold' : row.hasChildren ? 'font-semibold' : 'font-medium group-hover:underline'">{{ row.node.name }}</span>
-                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="outline-callsign">{{ row.node.callsign }}</span>
+                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="outline-callsign">{{ shownCallsign(row.node.callsign) }}</span>
                                     <!-- A sent snapshot this row depends on cannot be read: no numbers, never a plausible zero. -->
                                     <span v-if="!row.node.kpis && !row.node.coverage?.missing?.length" class="block text-[12px] text-warning" data-testid="kpis-unavailable">
                                         Figures unavailable: a sent report below cannot be read

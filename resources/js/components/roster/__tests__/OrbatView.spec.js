@@ -35,7 +35,7 @@ describe('Order of battle (roster-s2)', () => {
         const wrapper = factory();
         const header = wrapper.get('[data-testid="toggle-2"]');
 
-        expect(header.text()).toMatch(/^1st Section\s*2\s*1\/1\/A\/1-7/);
+        expect(header.text()).toMatch(/^1st Section\s*\(2\)\s*1\/1\/A\/1-7/);
         expect(header.get('[data-testid="section-count"]').element.nextElementSibling.dataset.testid).toBe('section-callsign');
         expect(header.find('[data-testid="section-leader"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="trooper-10"]').classes()).toContain('is-pin');
@@ -107,7 +107,7 @@ describe('Order of battle (roster-s2)', () => {
         const wrapper = factory({ troopers: [...troopers, trooper(16, 1, { name: 'Brennan.J', rank: '2LT', role: 'PL', billet: 'Platoon Leader' }), trooper(17, 1, { name: 'Haas.L', billet: 'Platoon Medic' })], units });
         const header = wrapper.get('[data-testid="toggle-hq-1"]');
 
-        expect(header.text()).toMatch(/^Platoon HQ\s*2\s*1\/A\/1-7 HQ/);
+        expect(header.text()).toMatch(/^Platoon HQ\s*\(2\)\s*1\/A\/1-7 HQ/);
         expect(wrapper.get('[data-testid="trooper-16"]').classes()).toContain('is-pin');
 
         await header.trigger('click');
@@ -253,6 +253,25 @@ describe('Order of battle (roster-s2)', () => {
         await wrapper.vm.$nextTick();
 
         expect(wrapper.findAll('[data-member]').map((tr) => tr.attributes('data-testid'))).toEqual(['trooper-12']);
+    });
+
+    it('draws the rank insignia before each trooper on the roster rows', () => {
+        const row = factory().get('[data-testid="trooper-link"]').element.parentElement;
+
+        expect(row.querySelector('[data-testid="rank-insignia"]')).not.toBeNull();
+    });
+
+    it('names every section with its platoon once two sections share a name, so the Section filter reads one way', () => {
+        const { units, troopers } = roster();
+        units.unshift({ id: 9, type: 'company', name: 'Alpha Company', callsign: 'A/1-7', parentId: null, leader: null, kpis: units[0].kpis });
+        units.push({ id: 6, type: 'platoon', name: '2nd Platoon', callsign: '2/A/1-7', parentId: 9, leader: null, kpis: units[0].kpis });
+        units.push({ id: 7, type: 'section', name: '1st Section', callsign: '1/2/A/1-7', parentId: 6, leader: null, kpis: units[0].kpis });
+        const wrapper = factory({ units, troopers });
+        const labels = wrapper.findComponent(GridToolbar).props('filters').find((filter) => filter.key === 'section').options.map((option) => option.label);
+
+        expect(labels).toContain('2nd Section, 1st Platoon');
+        expect(labels).toContain('1st Section, 2nd Platoon');
+        expect(labels.filter((label) => /Section$/.test(label))).toEqual([]);
     });
 
     it('offers to clear a filter that matches nobody', async () => {

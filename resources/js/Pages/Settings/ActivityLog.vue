@@ -124,7 +124,7 @@ const emptyTitle = computed(() => {
 </script>
 
 <template>
-    <Head title="Settings · Activity log · 7Cav Leadership Portal" />
+    <Head title="Activity log · 7Cav Leadership Portal" />
 
     <div data-testid="activity-log-page">
         <PageHeader title="Activity log" class="mb-5! border-b-0! pb-0!">

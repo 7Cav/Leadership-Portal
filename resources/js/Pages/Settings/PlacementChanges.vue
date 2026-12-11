@@ -53,7 +53,7 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
 </script>
 
 <template>
-    <Head title="Settings · Org structure · Placement changes · 7Cav Leadership Portal" />
+    <Head title="Org structure · Placement changes · 7Cav Leadership Portal" />
 
     <PageHeader title="Org structure">
         <template #tabs>

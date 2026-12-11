@@ -35,7 +35,7 @@ const span = computed(() => {
     const from = weekLabel(weeks[0].week).split(' to ')[0];
     const to = weekEnding(weeks[weeks.length - 1].week);
 
-    return `${weeks.length === 1 ? 'Last week' : `Last ${weeks.length} weeks`}, ${from} to ${to}`;
+    return `Figures for this week; lines over the ${weeks.length === 1 ? 'last week' : `last ${weeks.length} weeks`}, ${from} to ${to}`;
 });
 
 const withUnit = (value, unit) => (value === null || value === undefined ? null : `${value}${unit ?? ''}`);
@@ -95,7 +95,7 @@ function spoken(tile) {
         data-testid="staff-hq-health"
     >
         <header class="flex flex-wrap items-center gap-x-3 gap-y-1" :class="variant === 'card' ? 'border-b border-border px-4 py-2.5' : 'mb-2'">
-            <h2 class="font-semibold" :class="variant === 'card' ? 'text-[14px]' : 'text-[16px]'">{{ health.unit.label }} this week</h2>
+            <h2 class="font-semibold" :class="variant === 'card' ? 'text-[14px]' : 'text-[16px]'">{{ health.unit.label }}</h2>
             <p class="text-[12px] text-muted-foreground">{{ span }}</p>
             <label v-if="hqHref && picker" class="flex items-center gap-2 text-[12px] text-muted-foreground sm:ml-auto">
                 Show
@@ -124,13 +124,13 @@ function spoken(tile) {
                 v-for="tile in tiles"
                 :key="tile.key"
                 :label="tile.label"
-                :value="withUnit(tile.value, tile.unit)"
+                :value="withUnit(tile.value, tile.unit) ?? (tile.key === 'sp' ? 'No SP marked' : null)"
                 :warn="tile.warn"
                 compact
                 :class="variant === 'section' ? '!px-3 [&_[data-slot=figure-value]]:!text-[14px]' : '[&_[data-slot=figure-value]]:!text-[18px]'"
                 :data-testid="`health-${tile.key}`"
             >
-                <template #trend>
+                <template v-if="tile.series.some((v) => v !== null && v !== undefined)" #trend>
                     <Sparkline :values="tile.series" :domain="tile.domain" :color="tile.color" :label="spoken(tile)" :width="variant === 'section' ? 104 : 120" :height="22" />
                 </template>
             </Figure>

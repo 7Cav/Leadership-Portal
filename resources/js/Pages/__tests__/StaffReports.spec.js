@@ -239,7 +239,9 @@ describe('StaffReports', () => {
         expect(panel.find('[data-testid="health-strength"]').text()).toContain('12 of 14');
         expect(panel.find('[data-testid="health-atRisk"]').text()).toContain('2');
         expect(panel.find('[data-testid="health-staff"]').text()).toContain('1 of 3');
-        expect(panel.findAll('[data-testid="sparkline"]')).toHaveLength(4);
+        // RC has no week with a figure, so it draws no flat line (live review 11DEC26).
+        expect(panel.findAll('[data-testid="sparkline"]')).toHaveLength(3);
+        expect(panel.find('[data-testid="health-rc"] [data-testid="sparkline"]').exists()).toBe(false);
         expect(panel.find('[data-testid="health-sp"] [data-testid="sparkline"]').attributes('aria-label')).toBe('SP attendance by week: 26SEP26 to 02OCT26 40%, 03OCT26 to 09OCT26 50%');
         expect(panel.findAll('[data-testid="health-hqs"] a').map((a) => a.attributes('href'))).toEqual(['/staff-reports?week=2026-10-03&hq=4', '/staff-reports?week=2026-10-03&hq=5']);
     });
