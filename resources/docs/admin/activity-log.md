@@ -11,7 +11,7 @@ page: /settings/activity-log
 
 ## Find their visits
 
-1. Open **Settings**, then **Activity log**. The newest visits are first, grouped by day, for every user until you pick one.
+1. Open **Administration**, then **Activity log**. The newest visits are first, grouped by day, for every user until you pick one.
 2. Open the **User** chip, type part of the name, such as "Pike.S" or "pike", and pick the person. It applies at once. Then set when: pick a span on the next chip, such as **Last 7 days**, or choose **Pick dates…** there for **From** and **To** around when the bug happened. Each applies as soon as you pick.
 3. Pick **Anyone** or **Any time** to drop a filter. The arrows at the foot move a page at a time and keep the filters.
 

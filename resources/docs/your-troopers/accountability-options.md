@@ -28,7 +28,7 @@ On a battalion, company or platoon the options say what counts for its HQ staff 
 
 ## Set a battalion
 
-1. Admins and Regimental HQ staff open **Settings**, then **Org structure**, and select the battalion.
+1. Admins and Regimental HQ staff open **Administration**, then **Org structure**, and select the battalion.
 2. Under **What counts for Battalion HQ accountability**, tick the options and choose **Save**. **Use the default** puts the battalion back on the default.
 3. Below it, greyed out, is what each of its companies, platoons and sections uses now, grouped by **Company HQ**, **Platoon HQ** and **Section makeups**, with (set) or (default). Each unit links to its roster's Admin tab, where it is changed.
 

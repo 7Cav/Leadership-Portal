@@ -11,7 +11,7 @@ page: /settings/placement-changes
 
 ## Read the list
 
-1. Open **Settings**, then **Org structure**, and choose **Placement changes** in the line under the title. The page opens on its **Placement changes** tab, with **Units** beside it to go back. The newest moves are first, grouped by day, for the last 14 days. Choose **7 days** or **30 days** beside the tabs to see less or more.
+1. Open **Administration**, then **Org structure**, and choose **Placement changes** in the line under the title. The page opens on its **Placement changes** tab, with **Units** beside it to go back. The newest moves are first, grouped by day, for the last 14 days. Choose **7 days** or **30 days** beside the tabs to see less or more.
 2. Each row is one move: the time in Zulu, who, from which unit to which, and whether the roster sync or an Admin made it. An Admin's move names them, from 15NOV26 on; an older one just says **Admin**. Moves from one sync share a time.
 3. A trooper moved and put straight back has both rows marked: the move that was undone is struck through with when it was undone, and the one that undid it says so. That's usually a wrong edit on the milpac.
 

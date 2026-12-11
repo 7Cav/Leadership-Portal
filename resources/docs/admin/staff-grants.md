@@ -18,7 +18,7 @@ Choose a person to see their access on the right: what their billet gives them (
 
 ## Grant or revoke scope
 
-1. Open **Settings**, then **Staff grants**.
+1. Open **Administration**, then **Staff grants**.
 2. Choose **Grant scope** at the top, or **Add a grant** on the person.
 3. Choose the **Staff member** and the unit under **Scope over**. The grant covers the unit and everything under it.
 4. Under **Ends**, leave **No end**, or choose **Ends on a date** or **Lapses until renewed** and pick 7, 30 or 90 days or a date.

@@ -22,7 +22,7 @@ The unit you choose opens on the right: its actions at the top (**Add a ... unde
 
 ## Import from the Cav roster
 
-1. Open **Settings**, then **Org structure**. On a portal with nothing imported yet, the page shows "Import the regiment".
+1. Open **Administration**, then **Org structure**. On a portal with nothing imported yet, the page shows "Import the regiment".
 2. Choose **Import from Cav roster**. It adds units the roster has and the portal does not, and maps billets to units. When Cav has moved a billet to another unit, the import moves its mapping too, so the next roster sync places the holder in the new unit. A mapping someone corrected by hand is kept, and the import says how many it kept.
 
 The page then says what the import did. **Roster sync** keeps each import run with when it ran and who started it.
@@ -121,7 +121,7 @@ Admins and Regimental HQ staff can change any unit's game. An overseer can chang
 
 ## Set what counts for battalion accountability
 
-1. Select a battalion. Under **What counts for Battalion HQ accountability**, tick the options and choose **Save**. Regimental HQ staff can do this too: they see **Org structure** under **Settings** in the sidebar.
+1. Select a battalion. Under **What counts for Battalion HQ accountability**, tick the options and choose **Save**. Regimental HQ staff can do this too: they see **Org structure** under **Administration** in the sidebar.
 2. Below it, greyed out, is what each unit under the battalion uses now, each linked to its roster's Admin tab. See [Set what counts for accountability](/docs/your-troopers/accountability-options).
 
 ## Set a nickname
