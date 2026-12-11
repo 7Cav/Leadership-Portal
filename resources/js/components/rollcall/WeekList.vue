@@ -158,13 +158,15 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                     <p v-if="!groups.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="search-empty">
                         {{ search.trim() ? 'No section in your scope matches.' : 'Nobody is on any section in your scope this week.' }}
                     </p>
-                    <section v-for="group in groups" :key="group.platoon" :aria-label="group.name ?? group.platoon">
+                    <!-- Each platoon stands apart (live review 11DEC26): a band of page background between platoons, and a tinted
+                         heading, so the last section of one platoon never runs into the next platoon's heading. -->
+                    <section v-for="group in groups" :key="group.platoon" :aria-label="group.name ?? group.platoon" class="border-t-8 border-background first-of-type:border-t-0" data-testid="platoon-group">
                         <h3 v-if="group.opensCompany" class="border-b border-border bg-muted/40 px-4 pt-3 pb-1.5 text-[13px] font-semibold" data-testid="company-heading">
                             <template v-if="group.companyName && group.companyName !== group.company">{{ group.companyName }} <span class="ml-1 font-mono text-[12px] font-normal text-muted-foreground">{{ group.company }}</span></template>
                             <template v-else>{{ group.company }}</template>
                         </h3>
                         <!-- The platoon by name, its callsign beside it in grey (Story 10.12 review findings). -->
-                        <h3 class="border-b border-border px-4 pt-3 pb-1.5 text-[12px] font-semibold" data-testid="platoon-heading">
+                        <h3 class="border-b border-border bg-muted/40 px-4 pt-3 pb-2 text-[13px] font-semibold" data-testid="platoon-heading">
                             <template v-if="group.name && group.name !== group.platoon">{{ group.name }} <span class="ml-1 font-mono font-normal text-muted-foreground">{{ group.platoon }}</span></template>
                             <span v-else class="text-muted-foreground">{{ group.platoon }}</span>
                         </h3>
