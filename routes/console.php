@@ -13,6 +13,7 @@ use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
+use App\Commands\Users\SetConsoleAccess;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Jobs\ReadRollcallRepliesJob;
 use App\Jobs\SyncCalendarJob;
@@ -30,6 +31,7 @@ use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
 use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -232,6 +234,52 @@ Artisan::command('portal:expire-staff-grants', function (ExpireEndedStaffGrants 
 
 Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOverlapping();
 
+/**
+ * The one portal user a host-shell command names, by exact forum username or by `--forum-id`, as `portal:admin` and
+ * `portal:console` both take it; null, after saying why, when there is not exactly one. `$becoming` finishes "They must
+ * sign in once before they can ...". A closure, not a function: this file is loaded again with every app boot.
+ */
+$portalUserNamed = function (ClosureCommand $command, UserRepository $users, string $becoming): ?User {
+    $username = $command->argument('username');
+    $forumId = $command->option('forum-id');
+
+    if (($username === null) === ($forumId === null)) {
+        $command->error('Name the user by forum username or by --forum-id (one of the two).');
+
+        return null;
+    }
+
+    if ($forumId !== null) {
+        $user = ctype_digit((string) $forumId) ? $users->withForumUserId((int) $forumId) : null;
+
+        if ($user === null) {
+            $command->error("No portal user has forum id '{$forumId}'. They must sign in once before they can {$becoming}.");
+        }
+
+        return $user;
+    }
+
+    $username = (string) $username;
+    $matches = $users->withUsername($username);
+    $exact = $matches->filter(fn (User $match) => $match->username === $username)->values();
+
+    if ($exact->isEmpty()) {
+        $near = $matches->map(fn (User $match) => "{$match->username} (forum id {$match->forum_user_id})")->implode(', ');
+        $command->error("No portal user is named '{$username}'. They must sign in once before they can {$becoming}."
+            .($near === '' ? '' : " Not an exact match: {$near}."));
+
+        return null;
+    }
+
+    if ($exact->count() > 1) {
+        $command->error("{$exact->count()} portal users are named '{$username}'; refusing to guess which one. Use --forum-id.");
+
+        return null;
+    }
+
+    return $exact->first();
+};
+
 // Bootstrap or remove an Admin without SQL (story 2.9). The user must already exist — i.e. have
 // signed in once via 7Cav SSO. Audited through `SetAdminFlag` (AD-16); see its docblock for why
 // the target is recorded as the actor. Every account that finishes the forum sign-in has a row, refused
@@ -242,44 +290,11 @@ Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOver
 Artisan::command('portal:admin {username? : The exact forum username; the match is shown and must be confirmed}
     {--forum-id= : The forum user id instead of a username; no confirmation prompt}
     {--revoke : Clear the Admin flag instead of setting it}
-    {--force : Grant even though the account has no Cav profile linked}', function (UserRepository $users, TrooperRepository $troopers, SetAdminFlag $setAdminFlag) {
-    $username = $this->argument('username');
-    $forumId = $this->option('forum-id');
+    {--force : Grant even though the account has no Cav profile linked}', function (UserRepository $users, TrooperRepository $troopers, SetAdminFlag $setAdminFlag) use ($portalUserNamed) {
+    $user = $portalUserNamed($this, $users, 'be made Admin');
 
-    if (($username === null) === ($forumId === null)) {
-        $this->error('Name the user by forum username or by --forum-id (one of the two).');
-
+    if ($user === null) {
         return 1;
-    }
-
-    if ($forumId !== null) {
-        $user = ctype_digit((string) $forumId) ? $users->withForumUserId((int) $forumId) : null;
-
-        if ($user === null) {
-            $this->error("No portal user has forum id '{$forumId}'. They must sign in once before they can be made Admin.");
-
-            return 1;
-        }
-    } else {
-        $username = (string) $username;
-        $matches = $users->withUsername($username);
-        $exact = $matches->filter(fn (User $match) => $match->username === $username)->values();
-
-        if ($exact->isEmpty()) {
-            $near = $matches->map(fn (User $match) => "{$match->username} (forum id {$match->forum_user_id})")->implode(', ');
-            $this->error("No portal user is named '{$username}'. They must sign in once before they can be made Admin."
-                .($near === '' ? '' : " Not an exact match: {$near}."));
-
-            return 1;
-        }
-
-        if ($exact->count() > 1) {
-            $this->error("{$exact->count()} portal users are named '{$username}'; refusing to guess which one. Use --forum-id.");
-
-            return 1;
-        }
-
-        $user = $exact->first();
     }
 
     $status = $user->cav_id === null ? null : $troopers->statusOf((int) $user->cav_id);
@@ -303,7 +318,7 @@ Artisan::command('portal:admin {username? : The exact forum username; the match 
         return 1;
     }
 
-    if ($forumId === null && ! $this->confirm($grant ? "Make {$user->username} an Admin?" : "Remove Admin from {$user->username}?")) {
+    if ($this->option('forum-id') === null && ! $this->confirm($grant ? "Make {$user->username} an Admin?" : "Remove Admin from {$user->username}?")) {
         $this->warn('Nothing changed. Without a terminal, name the user with --forum-id instead.');
 
         return 1;
@@ -315,6 +330,49 @@ Artisan::command('portal:admin {username? : The exact forum username; the match 
 
     return 0;
 })->purpose('Grant (or with --revoke, remove) the portal Admin flag for an existing user');
+
+// Developer console access (#834): a shell in portal-app from the portal. Granted and revoked only here, from the host
+// shell, never in the portal; only an Admin (the flag) can hold it, and `portal:admin --revoke` takes it away too.
+// Matched and confirmed like `portal:admin`; `--forum-id` skips the prompt.
+Artisan::command('portal:console {username? : The exact forum username; the match is shown and must be confirmed}
+    {--forum-id= : The forum user id instead of a username; no confirmation prompt}
+    {--revoke : Take console access away instead of granting it}', function (UserRepository $users, SetConsoleAccess $setConsoleAccess) use ($portalUserNamed) {
+    $user = $portalUserNamed($this, $users, 'be given console access');
+
+    if ($user === null) {
+        return 1;
+    }
+
+    $this->line("Matched {$user->username}, forum id {$user->forum_user_id}, ".($user->is_admin ? 'an Admin.' : 'not an Admin.'));
+
+    $grant = ! $this->option('revoke');
+
+    if ($grant === (bool) $user->has_console_access) {
+        $this->info($grant
+            ? "{$user->username} already has developer console access; nothing changed."
+            : "{$user->username} does not have developer console access; nothing changed.");
+
+        return 0;
+    }
+
+    if ($grant && ! $user->is_admin) {
+        $this->error("{$user->username} is not an Admin. Only an Admin can hold console access: run php artisan portal:admin first. Nothing changed.");
+
+        return 1;
+    }
+
+    if ($this->option('forum-id') === null && ! $this->confirm($grant ? "Give {$user->username} developer console access?" : "Take developer console access away from {$user->username}?")) {
+        $this->warn('Nothing changed. Without a terminal, name the user with --forum-id instead.');
+
+        return 1;
+    }
+
+    $setConsoleAccess->handle($user, $user, $grant, 'Set from the host shell: php artisan portal:console'.($grant ? '' : ' --revoke'));
+
+    $this->info($grant ? "{$user->username} now has developer console access." : "{$user->username} no longer has developer console access.");
+
+    return 0;
+})->purpose('Grant (or with --revoke, remove) developer console access for an existing Admin');
 
 // Demo attendance history for the real roster (#115). Off unless DEMO_TOOLS=true. The console has
 // no portal identity, so the audited actor (and the reports' sender) is the `--as` user or, by

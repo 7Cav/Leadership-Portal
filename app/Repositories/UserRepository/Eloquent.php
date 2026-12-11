@@ -106,6 +106,13 @@ class Eloquent implements UserRepository
         return $user;
     }
 
+    public function setConsoleAccess(User $user, bool $hasAccess): User
+    {
+        $user->forceFill(['has_console_access' => $hasAccess])->save();
+
+        return $user;
+    }
+
     /**
      * What the transaction does **not** do is make concurrent logins collision-free, and it is
      * worth being precise since a future reader will trust this comment. The `lockForUpdate()`
