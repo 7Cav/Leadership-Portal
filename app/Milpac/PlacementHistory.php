@@ -48,22 +48,23 @@ final class PlacementHistory
     }
 
     /**
-     * Every move made at or after `$since`, newest first, for the Admin's list of placement changes: who moved, from
+     * Every move made at or after `$since` (and, given `$until`, at or before it), newest first, for the Admin's list of placement changes: who moved, from
      * where to where, whether the roster sync or an Admin did it, and whether it was undone (`reversedAt`) or undid one
      * (`reverses`), however soon. Moves written by one sync run share their time.
      *
      * @return list<array{at: string, trooperId: int, trooper: string, from: ?string, to: ?string, source: ?string, by: ?string, reversedAt: ?string, reverses: bool}>
      */
-    public function changesSince(CarbonInterface $since): array
+    public function changesSince(CarbonInterface $since, ?CarbonInterface $until = null): array
     {
         $since = CarbonImmutable::instance($since)->utc();
+        $until = $until === null ? null : CarbonImmutable::instance($until)->utc();
         $changes = [];
 
-        foreach ($this->placements->historiesChangedSince($since) as $trooperId => $rows) {
+        foreach ($this->placements->historiesChangedSince($since, $until) as $trooperId => $rows) {
             $trooper = $rows->first()?->trooper;
 
             foreach (self::markRoundTrips(self::movesIn($rows), dropWithinWeek: false) as $move) {
-                if ($move['at']->lt($since)) {
+                if ($move['at']->lt($since) || ($until !== null && $move['at']->gt($until))) {
                     continue;
                 }
 

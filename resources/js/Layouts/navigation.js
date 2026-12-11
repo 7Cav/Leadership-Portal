@@ -1,4 +1,5 @@
 import {
+    PhArrowsClockwise,
     PhBookOpenText,
     PhClockCounterClockwise,
     PhClipboardText,
@@ -63,6 +64,8 @@ export const NAV_GROUPS = [
         items: [
             // The count: billets the Cav renamed, and new billets nothing places, waiting for an Admin there.
             { label: 'Org structure', href: '/settings/org-structure', icon: PhTreeStructure, allow: 'canSetBattalionAccountability', count: 'orgBilletsPending' },
+            // The recorded roster and LOA sync runs (Story 10.8).
+            { label: 'Roster sync', href: '/settings/roster-sync', icon: PhArrowsClockwise },
             // `count` names a shared prop whose number the sidebar shows beside the item while it is above zero: here the
             // Regimental HQ billets waiting for an Admin to confirm them.
             { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },

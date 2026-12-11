@@ -684,7 +684,8 @@ class OrgStructureController extends Controller
             throw ValidationException::withMessages(['import' => $e->getMessage()]);
         }
 
-        return redirect()->route('settings.org-structure')->with('org_import', [
+        // Back where it was run from: Org structure, or the Roster sync page (Story 10.8), which shows the same report.
+        return redirect()->back(fallback: route('settings.org-structure'))->with('org_import', [
             'unitsCreated' => $result->unitsCreated,
             'mappingsCreated' => $result->mappingsCreated,
             'mappingsDiffering' => $result->mappingsDiffering,

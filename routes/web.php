@@ -469,8 +469,12 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.
     Route::get('/settings/placement-changes', [PlacementChangesController::class, 'index'])->name('settings.placement-changes');
 
+    // Administration › Roster sync (Story 10.8): the recorded roster and LOA sync runs. Admin-only, gated in the controller
+    // like the audit log. Read-only, so no throttle.
+    Route::get('/settings/roster-sync', [RosterSyncController::class, 'index'])->name('settings.roster-sync');
+
     // Manual roster sync trigger (Story 2.4), posted by the roster screen's "Sync now" control
-    // (2.8); there is no GET view of its own. The Admin gate is enforced in the controller (AD-6),
+    // (2.8) and the Roster sync page. The Admin gate is enforced in the controller (AD-6),
     // matching every other admin-gated write here. Throttled per Admin by the `roster-sync`
     // limiter; the job itself is unique, so extra clicks never stack up queued syncs.
     Route::post('/settings/roster-sync', [RosterSyncController::class, 'store'])->middleware('throttle:roster-sync')->name('settings.roster-sync.store');

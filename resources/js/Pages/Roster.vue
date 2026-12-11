@@ -46,7 +46,6 @@ import SavedViews from "@/components/patterns/SavedViews.vue";
 import UnplacedView from "@/components/roster/UnplacedView.vue";
 import Guidon from "@/components/Guidon.vue";
 import LoaSyncNote from "@/components/LoaSyncNote.vue";
-import LoaSyncProblems from "@/components/LoaSyncProblems.vue";
 import MissingIdentities from "@/components/home/MissingIdentities.vue";
 import { missingIdentityGroups } from "@/lib/missingIdentities";
 import MissingPracticeSlots from "@/components/MissingPracticeSlots.vue";
@@ -87,8 +86,6 @@ const props = defineProps({
     // Where leave comes from and when it last synced (`LoaSyncState::toArray()`, 4.3, AD-20): the LOA weeks,
     // "On LOA" and at-risk all move with it.
     loaSync: { type: Object, default: null },
-    // Admins only: what the latest leave sync could not read (`LoaSyncProblems::latest()`).
-    loaSyncProblems: { type: Object, default: null },
     can: { type: Object, required: true },
     links: { type: Object, required: true },
     // "Guests at our practices" for a section, platoon or company (JSAM evidence, 2026-10-23): `{ criteria, rows }`,
@@ -512,6 +509,9 @@ function syncNow() {
                     >
                     <template v-else>No sync has succeeded recently.</template>
                     Changes on the forum since then are not here yet.
+                    <template v-if="can.sync" #action>
+                        <Button size="sm" as-child><Link href="/settings/roster-sync" data-testid="roster-see-runs">See sync runs</Link></Button>
+                    </template>
                 </Notice>
                 <MissingIdentities v-if="showsIdentities" tone="warning" :groups="identityGroups" :own="false" />
                 <MissingPracticeSlots v-if="sectionsWithoutSlot.length" tone="critical" :sections="sectionsWithoutSlot" :own="false" />
@@ -629,7 +629,6 @@ function syncNow() {
             <PracticeGuestsPanel v-if="guests" :guests="guests" :unit-label="unit.callsign ?? unit.name" />
 
             <LoaSyncNote v-if="loaSync" :sync="loaSync" />
-            <LoaSyncProblems v-if="loaSyncProblems" :run="loaSyncProblems" />
         </template>
     </div>
 
