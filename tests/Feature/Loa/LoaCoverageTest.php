@@ -499,6 +499,7 @@ it('gives the badge its props: a covering leave with dates, a review with none',
         'ended' => false,
         'sourceThread' => 'https://7cav.us/threads/a.1/',
         'reviewReason' => null,
+        'wrongForum' => null,
     ])->and(coverageOf($unclear)->toArray())->toBe([
         'state' => 'needs_review',
         'type' => 'eloa',
@@ -512,6 +513,7 @@ it('gives the badge its props: a covering leave with dates, a review with none',
         'ended' => false,
         'sourceThread' => 'https://7cav.us/threads/b.2/',
         'reviewReason' => 'No end date.',
+        'wrongForum' => null,
     ]);
 });
 

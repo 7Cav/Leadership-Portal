@@ -4,6 +4,7 @@ namespace App\Loa;
 
 use App\Models\AttendanceStatus;
 use App\Models\Loa;
+use App\Models\LoaForum;
 use App\Models\LoaType;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -18,6 +19,10 @@ use Carbon\CarbonInterface;
  * - `NeedsReview`: a leave exists that could not be read. No date and no absence is asserted, and no
  *   at-risk or AWOL attribution is made either: {@see suppressesAtRisk()}.
  * - `None`: no leave touches the week.
+ *
+ * A leave in the wrong LOA forum (`wrongForum()`, 11DEC26: the thread is in one forum and the trooper's primary billet
+ * belongs in another) is stored as needing review by the sync, so it excuses nobody until it is reposted; the cover
+ * names both forums so the screens can say so.
  */
 final readonly class LoaCover
 {
@@ -36,6 +41,8 @@ final readonly class LoaCover
         public bool $overdue = false,
         public ?int $endsInDays = null,
         public bool $ended = false,
+        public ?LoaForum $forum = null,
+        public ?LoaForum $expectedForum = null,
     ) {}
 
     public static function none(): self
@@ -86,6 +93,8 @@ final readonly class LoaCover
             $loa->type,
             sourceThread: $loa->source_thread,
             reviewReason: $loa->review_reason,
+            forum: LoaForum::tryFrom((string) $loa->forum),
+            expectedForum: LoaForum::tryFrom((string) $loa->expected_forum),
         );
     }
 
@@ -111,6 +120,12 @@ final readonly class LoaCover
         return $this->state === LoaCoverageState::NeedsReview;
     }
 
+    /** The thread is in another LOA forum than the one the trooper's primary billet belongs in: a leader has it reposted. */
+    public function wrongForum(): bool
+    {
+        return $this->forum !== null && $this->expectedForum !== null && $this->forum !== $this->expectedForum;
+    }
+
     /** Covered by an open-ended leave: an ELOA with no return yet. */
     public function ongoing(): bool
     {
@@ -125,9 +140,10 @@ final readonly class LoaCover
 
     /**
      * The Inertia prop shape the badge reads. Dates are `Y-m-d` calendar days; a needs-review cover has none.
-     * `expectedReturnAt` is an ELOA report's expected return: shown, but it never ends the leave.
+     * `expectedReturnAt` is an ELOA report's expected return: shown, but it never ends the leave. `wrongForum` names the
+     * forum the thread is in and the one it belongs in, when they differ, else null.
      *
-     * @return array{state: string, type: ?string, typeLabel: ?string, startsAt: ?string, endsAt: ?string, expectedReturnAt: ?string, ongoing: bool, overdue: bool, endsInDays: ?int, ended: bool, sourceThread: ?string, reviewReason: ?string}
+     * @return array{state: string, type: ?string, typeLabel: ?string, startsAt: ?string, endsAt: ?string, expectedReturnAt: ?string, ongoing: bool, overdue: bool, endsInDays: ?int, ended: bool, sourceThread: ?string, reviewReason: ?string, wrongForum: ?array{posted: string, expected: string}}
      */
     public function toArray(): array
     {
@@ -144,6 +160,7 @@ final readonly class LoaCover
             'ended' => $this->ended,
             'sourceThread' => $this->sourceThread,
             'reviewReason' => $this->reviewReason,
+            'wrongForum' => $this->wrongForum() ? ['posted' => $this->forum->label(), 'expected' => $this->expectedForum->label()] : null,
         ];
     }
 }
