@@ -13,7 +13,7 @@
 #                  "Leadership portal sensitive bug report". This link opens
 #                  it with the portal's maintainers and the current S6 1IC and
 #                  2IC as recipients and the report template filled in:
-#                  https://portal.laui.dev/security/report
+#                  https://portal.7cav.us/security/report
 #   Not a member:  report it privately on GitHub:
 #                  https://github.com/7Cav/Leadership-Portal/security/advisories/new
 #
@@ -42,10 +42,10 @@
 # would rather stay anonymous). Valid reports by 7Cav members may be subject
 # to award recommendations. We aim to reply within 7 days.
 
-Contact: https://portal.laui.dev/security/report
+Contact: https://portal.7cav.us/security/report
 Contact: https://github.com/7Cav/Leadership-Portal/security/advisories/new
 Expires: 2027-12-01T00:00:00Z
 Acknowledgments: https://github.com/7Cav/Leadership-Portal/blob/develop/SECURITY.md#thanks
 Policy: https://github.com/7Cav/Leadership-Portal/blob/develop/SECURITY.md
 Preferred-Languages: en
-Canonical: https://portal.laui.dev/.well-known/security.txt
+Canonical: https://portal.7cav.us/.well-known/security.txt
