@@ -144,6 +144,8 @@ it('lists a unit\'s lead placed elsewhere or nowhere as a leader row of that uni
     PortalRoleGrant::factory()->create(['user_id' => $staff->id, 'unit_id' => $this->company->id]);
     // 2/1/A's SL is placed in 1/1/A; 1st Platoon's PL is placed nowhere; the section 1/1/A's SL stands in it.
     [, $sl] = rosterLeaderOf($this->section2, 502, $this->section1, ['rank_short' => 'CPL', 'billet' => 'Rifleman']);
+    // One rifleman keeps 2/1/A on the order of battle (#442 leaves out a line unit with nobody placed in it).
+    rosterTrooper($this->section2);
     UnitCommandMapping::factory()->create(['unit_id' => $this->platoon1->id, 'cav_position_id' => 503]);
     $pl = Trooper::factory()->create(['cav_position_id' => 503, 'billet' => 'Platoon Leader 1/A/1-7']);
 
@@ -153,7 +155,7 @@ it('lists a unit\'s lead placed elsewhere or nowhere as a leader row of that uni
         ->and($units[$this->section2->id]['leaderRow'])->toMatchArray([
             'id' => $sl->id, 'sectionId' => $this->section2->id, 'role' => 'SL', 'leads' => true, 'placedIn' => '1/1/A/1-7',
         ])
-        ->and($units[$this->section2->id]['kpis']['strength'])->toBe(0)
+        ->and($units[$this->section2->id]['kpis']['strength'])->toBe(1)
         ->and($units[$this->platoon1->id]['leaderRow'])->toMatchArray([
             'id' => $pl->id, 'sectionId' => $this->platoon1->id, 'role' => 'PL', 'leads' => true, 'placedIn' => null, 'kpis' => null,
         ]);
