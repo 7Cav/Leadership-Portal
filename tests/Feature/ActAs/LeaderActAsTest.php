@@ -90,7 +90,6 @@ describe('starting', function () {
             ->where('actingAs', ['kind' => 'user', 'label' => 'SGT Vasquez.R', 'admin' => 'Hale.S', 'view' => true]));
     });
 
-
     it('gives exactly the person\'s permissions: their section, not the leader\'s platoon', function () {
         leaderStarts($this, $this->pl, $this->sl1);
 
