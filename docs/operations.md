@@ -101,6 +101,7 @@ change its schedule there. All times are UTC.
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
 | `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
+| `portal:console-sweep` | every minute | closes developer console sessions the bridge no longer holds (a crash, a restart) or past their 4-hour limit | always |
 
 The sync commands queue their job, so a queue worker picks it up; add `--now` to run one in the foreground instead,
 e.g. `php artisan portal:sync-roster --now` for the first sync. Locally, `php artisan schedule:work` runs the
@@ -173,6 +174,7 @@ The scheduled commands in the Scheduler table can all be run by hand as well. Th
 | `php artisan portal:capture-practices --dry-run` | List which practice captures would be queued and why the other sections are skipped; queues nothing |
 | `php artisan portal:backfill-practice-captures [--dry-run]` | Capture past practices again over their slot's hour, for sections that set their slot after practising. Writes marks unless `--dry-run` |
 | `php artisan portal:admin <username> [--revoke] [--force]` | Grant or remove the Admin flag (audited) |
+| `php artisan portal:console <username> [--forum-id=N] [--revoke]` | Grant or remove developer console access (audited). Only an Admin can hold it; revoking Admin removes it too |
 | `php artisan portal:tutorial-template` | Build the empty, migrated database every tutorial practice copy starts from. Run after a deploy with new migrations, or the first person to start the tutorial waits for it |
 | `php artisan portal:demo-history <unit> [--weeks=N] [--purge] [--as=<admin>]` | Demo history, only with `DEMO_TOOLS=true` (see Demo data) |
 
@@ -289,6 +291,31 @@ so the maintenance page, a 413 for an upload over the size limit and CORS prefli
 - A page pre-rendered with `php artisan down --render` is served before the app starts, without these headers.
 - The `/up` health page shows unstyled: the framework's page loads its styles from a CDN, which the policy blocks. The
   status code is unchanged, so the container health check still passes. Leave the CDN out of the policy.
+
+## Developer console
+
+Settings › Developer console is a shell in `portal-app` as `www-data` in `/var/www/html`, the same as
+`docker compose exec portal-app sh`, for the people given console access. Nobody else sees the page, not even an
+Admin. Access is granted only from the host, never in the portal, and only to an Admin:
+
+```bash
+docker compose exec portal-app php artisan portal:console "Forum Username"
+docker compose exec portal-app php artisan portal:console "Forum Username" --revoke
+```
+
+- Opening a session takes a reason and a 7cav.us sign-in from the last 15 minutes; an older one goes to 7cav.us and
+  straight back. A session closes after 30 minutes without input or 4 hours after it opened. Revoking access, signing
+  out or *End session* ends the shell within seconds.
+- The audit log records the opening (who, reason, address, browser, sign-in time), every line entered (never the
+  output) and the close. If a line cannot be recorded it is not run and the session closes. Admins read every
+  session in Administration › Console history.
+- The shell runs in a small Node service in the image (the console bridge, an s6 service beside nginx and PHP-FPM).
+  It listens on 127.0.0.1:8081 only; nginx passes `/console/ws` to it, so the reverse proxy must pass WebSocket
+  upgrades (see docker/README.md). Its calls back into the portal go to `/console/internal/`, which nginx answers
+  only from inside the container, and are signed with a key derived from `APP_KEY`: there is no key of its own.
+- Its Logs panel reads the shared daily log `storage/app/logs/laravel-YYYY-MM-DD.log` (kept 14 days), which every
+  container writes when `LOG_STACK` includes `shared`, as the compose file sets. Each line names the container it came
+  from: `app`, `queue` or `scheduler`.
 
 ## Tutorial practice copies
 

@@ -16,12 +16,27 @@ COPY --from=vendor /app/vendor ./vendor
 COPY . .
 RUN npm run build
 
+# --- Developer console bridge (#834): node-pty is native, so it is built here, on the runtime's Debian, with a compiler
+# the runtime never carries ---
+FROM node:22-trixie-slim AS console-bridge
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY console-bridge/package.json console-bridge/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
 # --- Runtime ---
 FROM serversideup/php:8.4-fpm-nginx AS runtime
 
 USER root
 # gd draws the roll call result images the forum embeds (#641)
 RUN install-php-extensions intl bcmath gd
+# The developer console (#834): Node for its PTY bridge, the bridge as an s6 service beside nginx and PHP-FPM, and the
+# nginx locations for its WebSocket and its internal calls.
+COPY --from=console-bridge /usr/local/bin/node /usr/local/bin/node
+COPY docker/s6/console-bridge /etc/s6-overlay/s6-rc.d/console-bridge
+RUN touch /etc/s6-overlay/user-bundles.d/user/contents.d/console-bridge \
+    && chmod +x /etc/s6-overlay/s6-rc.d/console-bridge/run
+COPY --chown=www-data:www-data docker/nginx/console.conf /etc/nginx/server-opts.d/console.conf
 USER www-data
 
 WORKDIR /var/www/html
@@ -29,6 +44,7 @@ WORKDIR /var/www/html
 COPY --chown=www-data:www-data --from=vendor /app/vendor ./vendor
 COPY --chown=www-data:www-data . .
 COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
+COPY --chown=www-data:www-data --from=console-bridge /app/node_modules ./console-bridge/node_modules
 
 RUN composer dump-autoload --no-dev --optimize --classmap-authoritative \
     && php artisan package:discover --ansi
