@@ -9,12 +9,12 @@ import { isLocked, owesMakeup, practiceOf, signatureOf } from '@/lib/rollcall';
 // The six KPIs in report order. `polarity` is what an increase means (5.4): +1 good, -1 needs
 // attention, 0 neither (see changeTone). `deltaKey` is the matching field of the server's delta (rates in basis points).
 export const KPIS = [
-    { key: 'strength', label: 'In roll call', polarity: 1, deltaKey: 'strength' },
-    { key: 'rc', label: 'RC % 30d', polarity: 1, deltaKey: 'rcBp', rate: true },
-    { key: 'sp', label: 'SP % 30d', polarity: 1, deltaKey: 'spBp', rate: true },
-    { key: 'atRisk', label: 'At-risk', polarity: -1, deltaKey: 'atRisk' },
+    { key: 'strength', label: 'Strength', polarity: 1, deltaKey: 'strength' },
+    { key: 'rc', label: 'RC % · 30d', polarity: 1, deltaKey: 'rcBp', rate: true },
+    { key: 'sp', label: 'SP % · 30d', polarity: 1, deltaKey: 'spBp', rate: true },
+    { key: 'atRisk', label: 'At risk', polarity: -1, deltaKey: 'atRisk' },
     { key: 'onLoa', label: 'On LOA', polarity: 0, deltaKey: 'onLoa' },
-    { key: 'makeups', label: 'Makeups', polarity: 0, deltaKey: 'makeups' },
+    { key: 'makeups', label: 'Make-ups', polarity: 0, deltaKey: 'makeups' },
 ];
 
 // A ratio as a whole percent, halves up, or null when nothing was eligible — rendered "—", never 0%. Worked in

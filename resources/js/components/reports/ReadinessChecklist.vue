@@ -1,14 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { PhArrowSquareOut, PhCaretDown, PhCheckCircle, PhCircleDashed, PhMinusCircle, PhEye, PhTextAa } from '@phosphor-icons/vue';
+import { PhArrowSquareOut, PhCaretDown, PhCheckCircle, PhCircle, PhMinusCircle, PhEye, PhTextAa } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { Progress } from '@/components/ui/progress';
 import { unaccountedTroopers, unitLabel } from '@/lib/report';
 
-// "Ready to send" (P3): each check with its inline fix. Rollcall and practice marks are fixed
+// "Before you send" (Story 10.17; "Ready to send", P3, before it): each check with its inline fix. Rollcall and practice marks are fixed
 // in the rollcall screen; a reason per unaccounted trooper, the subject and the review are fixed
 // here. Open checks start expanded; a check that completes folds itself away.
 const props = defineProps({
@@ -71,36 +70,36 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
 </script>
 
 <template>
-    <section class="rounded-lg border border-border bg-card" aria-labelledby="checklist-title" data-testid="checklist">
-        <div class="flex items-center gap-3 px-4 pt-3.5 pb-3">
-            <h2 id="checklist-title" class="text-[15px] font-semibold">Ready to send</h2>
-            <span class="ml-auto text-xs text-muted-foreground tabular-nums">{{ done }} of {{ checks.length }} done</span>
+    <section class="rounded-md border border-border bg-card" aria-labelledby="checklist-title" data-testid="checklist">
+        <div class="flex items-baseline gap-3 border-b border-border px-5 py-3">
+            <h2 id="checklist-title" class="font-semibold">Before you send</h2>
+            <span class="sr-only">{{ done }} of {{ checks.length }} done</span>
         </div>
-        <div class="px-4"><Progress :model-value="(done / checks.length) * 100" aria-label="Checks done" /></div>
 
-        <ol class="mt-1 p-2">
-            <li v-for="check in checks" :key="check.id" :data-check="check.id" :data-done="check.done ? '' : undefined" class="[&+li]:border-t [&+li]:border-border/70">
+        <ol class="divide-y divide-border">
+            <li v-for="check in checks" :key="check.id" :data-check="check.id" :data-done="check.done ? '' : undefined">
                 <button
                     type="button"
-                    class="grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto_1rem] items-start gap-x-2.5 gap-y-0.5 rounded-md p-3 text-left hover:bg-accent/55 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto_0.875rem] items-center gap-x-3 px-5 py-2.5 text-left enabled:hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     :aria-expanded="open.has(check.id)"
                     :aria-controls="`check-${check.id}`"
                     @click="toggle(check.id)"
                 >
-                    <PhMinusCircle v-if="check.na" class="size-[1.125rem] text-muted-foreground" aria-hidden="true" />
-                    <PhCheckCircle v-else-if="check.done" class="size-[1.125rem] text-success" aria-hidden="true" />
-                    <PhCircleDashed v-else class="size-[1.125rem] text-warning" aria-hidden="true" />
+                    <PhMinusCircle v-if="check.na" class="size-4 text-muted-foreground" aria-hidden="true" />
+                    <PhCheckCircle v-else-if="check.done" class="size-4 text-success" weight="fill" aria-hidden="true" />
+                    <PhCircle v-else class="size-4 text-muted-foreground" aria-hidden="true" />
                     <span class="min-w-0">
-                        <span class="block text-[13px] font-medium" :class="{ 'text-muted-foreground': check.done }">
+                        <span class="block">
                             {{ check.title }}<span class="sr-only">{{ check.na ? ', not applicable' : check.done ? ', done' : ', not done' }}</span>
                         </span>
-                        <span class="mt-0.5 block truncate text-xs text-muted-foreground">{{ check.detail }}</span>
+                        <span v-if="check.detail" class="sr-only">{{ check.detail }}</span>
                     </span>
-                    <span class="text-xs font-medium tabular-nums" :class="check.na ? 'text-muted-foreground' : check.done ? 'text-success' : 'text-warning'">{{ check.count }}</span>
-                    <PhCaretDown class="mt-0.5 text-muted-foreground transition-transform" :class="{ 'rotate-180': open.has(check.id) }" aria-hidden="true" />
+                    <!-- The picked list is plain ticked lines (Story 10.17): a done check shows no count or caret; an open one keeps its fix. -->
+                    <span class="text-[12px] tabular-nums" :class="check.done || check.na ? 'sr-only' : 'font-medium text-warning'">{{ check.count }}</span>
+                    <PhCaretDown class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-180': open.has(check.id), invisible: check.done || check.na }" aria-hidden="true" />
                 </button>
 
-                <div v-show="open.has(check.id)" :id="`check-${check.id}`" class="px-3 pb-3.5">
+                <div v-show="open.has(check.id)" :id="`check-${check.id}`" class="pr-5 pb-3 pl-12">
                     <template v-if="check.id === 'rollcall' || check.id === 'practice' || check.id === 'confirmed' || check.id === 'slot'">
                         <p v-if="check.id === 'practice'" class="mb-2.5 text-xs text-muted-foreground">
                             Practice marks are recorded in roll call, where the change is audited.

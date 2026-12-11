@@ -21,6 +21,9 @@ const props = defineProps({
     unaccounted: { type: Array, default: () => [] },
     names: { type: Object, default: () => ({}) },
     reasonLabels: { type: Object, default: () => ({}) },
+    // Beside a sent report: the card reads the roll call as it is now, not as it was sent, so it says so (Story 10.17
+    // review findings).
+    live: { type: Boolean, default: false },
 });
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -51,9 +54,10 @@ const practice = computed(
 <template>
     <Card class="gap-0 p-4 text-[13px] sm:p-5" data-testid="rollcall-summary">
         <div class="mb-2 flex items-baseline justify-between gap-3">
-            <h2 class="text-[15px] font-semibold">Roll call</h2>
+            <h2 class="text-[15px] font-semibold">{{ live ? 'Roll call now' : 'Roll call' }}</h2>
             <Link :href="rollcall.href" class="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Open the roll call</Link>
         </div>
+        <p v-if="live" class="mb-2 text-xs text-muted-foreground" data-testid="summary-live">As it stands today. Changes after the send are not in the report.</p>
         <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5">
             <dt class="text-muted-foreground">Training</dt>
             <dd data-testid="summary-training">{{ training }}</dd>

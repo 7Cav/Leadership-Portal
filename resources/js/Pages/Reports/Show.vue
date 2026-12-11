@@ -14,16 +14,14 @@ import {
     PhPaperPlaneTilt,
     PhPencilSimpleLine,
     PhSealCheck,
-    PhStack,
+    PhPencilSimple,
 } from '@phosphor-icons/vue';
 import { toast } from 'vue-sonner';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Progress } from '@/components/ui/progress';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import HistoryPanel from '@/components/reports/HistoryPanel.vue';
 import PlatoonTopicField from '@/components/reports/PlatoonTopicField.vue';
@@ -35,11 +33,14 @@ import EditReportDialog from '@/components/reports/EditReportDialog.vue';
 import OwedWeekNotice from '@/components/reports/OwedWeekNotice.vue';
 import ReportEditRequestPanel from '@/components/reports/ReportEditRequestPanel.vue';
 import SendDialog from '@/components/reports/SendDialog.vue';
-import RollcallSummary from '@/components/reports/RollcallSummary.vue';
 import SelfReportedNotice from '@/components/reports/SelfReportedNotice.vue';
 import StaffReportsPanel from '@/components/reports/StaffReportsPanel.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import Guidon from '@/components/Guidon.vue';
+import NoticeStack from '@/components/NoticeStack.vue';
+import PageHeader from '@/components/patterns/PageHeader.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import { usePageTrail } from '@/composables/usePageTrail';
 import { weekLabel, weekPhrase } from '@/lib/forumDate';
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
@@ -56,10 +57,12 @@ import {
     unitLabel,
 } from '@/lib/report';
 
-// The weekly report compose screen (Stories 5.3–5.5; binding design mockups/v2/report-p3.html,
-// "Compose and check"). Left: what still stands between the leader and sending, with inline
-// fixes, and the notes form. Right: the live preview. A sent report is the frozen snapshot,
-// read-only. All numbers come from ReportController; nothing here estimates one.
+// The weekly report as the picked console (Story 10.17, Epic 5 variant A "Command console"; Stories 5.3 to 5.5 before
+// it). The head says the week, the status and the deadline on one line, with the mode switch, the training plan and the
+// send on the right, and every page message in one notice. Left: the roll call summary, what still stands between the
+// leader and sending (each check links to its fix), the training subject and the notes. Right: the live preview, as
+// command will see it. A sent report is the frozen snapshot, read-only, with Edit report in the head. All numbers come
+// from ReportController; nothing here estimates one.
 const props = defineProps({
     unit: { type: Object, required: true },
     week: { type: Object, required: true },
@@ -123,6 +126,16 @@ const readOnlyNote = computed(() => {
 });
 
 const weekDate = computed(() => props.week.start.slice(0, 10));
+// The unit goes into the shell's breadcrumb after Reports (Story 10.17), so the page shows one path.
+usePageTrail(computed(() => [{ label: unitLabel(props.unit) }]));
+const statusLabel = computed(() => {
+    if (sent.value) return { tone: 'good', icon: PhLockSimple, text: 'Sent' };
+    if (editing.value) return { tone: 'warn', text: 'Being edited' };
+    if (notStarted.value) return { tone: 'neutral', dashed: true, text: 'Not started' };
+
+    // The picked console's draft pill: blue with a pencil (Story 10.17).
+    return { tone: 'info', icon: PhPencilSimple, text: 'Draft' };
+});
 const baseUrl = computed(() => `/reports/${props.unit.id}/${weekDate.value}`);
 const weekUrl = (date) => `/reports/${props.unit.id}/${date}`;
 const rollcallUrl = computed(() => (props.unit.isLeaf ? `/rollcall/${props.unit.id}?week=${weekDate.value}` : null));
@@ -177,6 +190,8 @@ function confirmSuggestion(trooperId) {
     next.delete(trooperId);
     unconfirmed.value = next;
 }
+// Report or History: History opens from the header, the picked console has no tab row (Story 10.17 story match).
+const tab = ref('report');
 const reviewed = ref(false);
 const staleReview = ref(false);
 const subjectTouched = ref(false);
@@ -523,333 +538,137 @@ function useSuggestion() {
 <template>
     <Head :title="`${unitLabel(unit)} report, ${weekPhrase(week.start)} · 7Cav Leadership Portal`" />
 
-    <div class="flex flex-col gap-4" data-testid="report-page">
-        <section aria-labelledby="page-title" class="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <div class="min-w-0">
-                <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Guidon :design="unit.guidon" :height="16" />{{ unitLabel(unit) }} weekly report
-                </p>
-                <h1 id="page-title" class="flex flex-wrap items-center gap-2.5 text-xl font-semibold tracking-tight sm:text-[22px]">
-                    <WeekHeading :week="week.start" />
-                    <Badge v-if="sent" variant="good" data-testid="status-badge"><PhLockSimple aria-hidden="true" />Sent</Badge>
-                    <Badge v-else-if="editing" variant="warn" data-testid="status-badge">Being edited</Badge>
-                    <Badge v-else-if="notStarted" variant="neutral" data-testid="status-badge">Not started</Badge>
-                    <Badge v-else variant="warn" data-testid="status-badge">Draft</Badge>
-                </h1>
-            </div>
-            <nav class="flex items-center gap-1" aria-label="Choose week">
-                <Button variant="ghost" size="icon-sm" as-child>
-                    <Link :href="weekUrl(week.previous)" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft /></Link>
+    <Tabs v-model="tab" class="gap-0" data-testid="report-page">
+        <PageHeader :title="`${unit.name || unitLabel(unit)} weekly report`">
+            <template #title-suffix>
+                <Guidon v-if="unit.guidon" :design="unit.guidon" :height="28" class="ml-3 inline-block align-[-6px]" />
+            </template>
+            <template #meta>
+                <span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <StatusLabel :tone="statusLabel.tone" :icon="statusLabel.icon" :dashed="statusLabel.dashed" data-testid="status-badge">{{ statusLabel.text }}</StatusLabel>
+                    <span class="inline-flex items-center gap-0.5" aria-label="Choose week" role="navigation">
+                        <Link :href="weekUrl(week.previous)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft class="size-3.5" /></Link>
+                        <WeekHeading :week="week.start" />
+                        <Link v-if="week.next" :href="weekUrl(week.next)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight class="size-3.5" /></Link>
+                        <span v-else class="grid size-6 place-items-center opacity-40" aria-label="Next week, not open yet" role="img"><PhCaretRight class="size-3.5" /></span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <template v-if="sent">
+                        <span data-testid="sent-line">Sent <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template></span>
+                    </template>
+                    <template v-else>
+                        <span>due {{ stamp(week.due) }}</span>
+                        <span v-if="countdown" class="sr-only" data-testid="countdown">{{ countdown }}</span>
+                    </template>
+                </span>
+            </template>
+            <template #actions>
+                <!-- History of the report's sends and edits, where the tab row used to be. -->
+                <Button variant="ghost" size="sm" data-testid="history-tab" :aria-pressed="tab === 'history'" @click="tab = tab === 'history' ? 'report' : 'history'">
+                    <PhClockCounterClockwise aria-hidden="true" />{{ tab === 'history' ? 'Back to the report' : `History (${historyEntries.length})` }}
                 </Button>
-                <Button v-if="week.next" variant="ghost" size="icon-sm" as-child>
-                    <Link :href="weekUrl(week.next)" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight /></Link>
+                <!-- The month's training plan (#380): a platoon's own, or above one, every platoon's beneath. -->
+                <Button v-if="!unit.isLeaf && !week.beforeFloor" variant="ghost" size="sm" as-child>
+                    <Link :href="`/reports/${unit.id}/plans/${weekDate.slice(0, 7)}`" data-testid="training-plan-link"><PhCalendarBlank aria-hidden="true" />Training plan</Link>
                 </Button>
-                <Button v-else variant="ghost" size="icon-sm" disabled aria-label="Next week, not open yet"><PhCaretRight /></Button>
-            </nav>
-            <div class="w-full sm:ml-auto sm:w-auto sm:text-right">
-                <p class="text-xs text-muted-foreground">{{ parentLabel ? `Due to ${parentLabel} ${stamp(week.due)}` : `Due ${stamp(week.due)}` }}</p>
-                <p v-if="!sent && countdown" class="text-lg leading-tight font-semibold tabular-nums" data-testid="countdown">{{ countdown }}</p>
-                <p v-else class="text-[13px] font-medium" data-testid="sent-line">
-                    Sent <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template>
-                </p>
-            </div>
-        </section>
-
-        <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
-            (due {{ deadline.dueLabel }})
-        </Notice>
-
-        <!-- The section's roll call in one place (#703, mockup 703-5): the review below is unchanged. -->
-        <RollcallSummary
-            v-if="unit.isLeaf && rollcall"
-            :rollcall="rollcall"
-            :subject="sent ? report.trainingSubject : content.trainingSubject || null"
-            :enforced="Boolean(topic?.enforced)"
-            :troopers="rollcall.troopers ?? troopers ?? []"
-            :unaccounted="sent ? (report.unaccounted ?? []) : chosen.unaccounted"
-            :names="names"
-            :reason-labels="reasonLabels"
-        />
-
-        <SelfReportedNotice v-if="selfReported" :game="selfReported" />
-
-        <OwedWeekNotice v-if="week.owed" :owed="week.owed" :href="weekUrl(week.owed)">This page sends the report for {{ weekLabel(week.start) }}.</OwedWeekNotice>
-
-        <!-- The shared mode switch (5.3 AC): this screen creates and sends; the roll-up navigates. -->
-        <nav aria-label="Report mode" class="inline-flex w-fit gap-0.5 rounded-md bg-muted p-0.5 text-xs font-medium">
-            <span aria-current="page" class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm bg-card px-2.5 text-foreground shadow-sm">
-                <PhPencilSimpleLine aria-hidden="true" />Create and send
-            </span>
-            <Link href="/reports" class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm px-2.5 text-muted-foreground hover:text-foreground">
-                <PhStack aria-hidden="true" />Command roll-up
-            </Link>
-            <!-- The month's training plan (#380): a platoon's own, or above one, every platoon's beneath. -->
-            <Link
-                v-if="!unit.isLeaf && !week.beforeFloor"
-                :href="`/reports/${unit.id}/plans/${weekDate.slice(0, 7)}`"
-                class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm px-2.5 text-muted-foreground hover:text-foreground"
-                data-testid="training-plan-link"
-            >
-                <PhCalendarBlank aria-hidden="true" />Training plan
-            </Link>
-        </nav>
-
-        <Tabs default-value="report" class="gap-4">
-            <TabsList aria-label="Report views">
-                <TabsTrigger value="report"><PhPencilSimpleLine aria-hidden="true" />{{ unit.isLeaf ? 'Report' : 'Roll-up' }}</TabsTrigger>
-                <TabsTrigger value="history" data-testid="history-tab">
-                    <PhClockCounterClockwise aria-hidden="true" />History
-                    <Badge variant="neutral" class="tabular-nums">{{ historyEntries.length }}</Badge>
-                </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="report" class="flex flex-col">
-                <div
-                    v-if="noAttendanceYet"
-                    class="mb-4 flex items-start gap-2.5 rounded-lg border border-info/30 bg-info/8 px-4 py-3 text-[13px]"
-                    data-testid="no-attendance"
-                >
-                    <PhInfo class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
-                    <p>
-                        No roll call signatures or practice marks yet this week. The 30-day rates below include earlier weeks; this
-                        week's numbers fill in as roll call is signed and practice is marked.
-                    </p>
+                <Button v-if="sent && report.canEdit" variant="secondary" size="sm" data-testid="edit-report" @click="openEdit">
+                    <PhPencilSimpleLine aria-hidden="true" />Edit report
+                </Button>
+                <template v-if="!sent && !week.beforeFloor">
+                    <Button
+                        variant="primary"
+                        size="sm"
+                        :disabled="readOnly || !!kpiError || openChecks.length > 0"
+                        :title="readOnlyNote ?? undefined"
+                        aria-describedby="send-bar-title"
+                        data-testid="send-button"
+                        @click="openSend"
+                    >
+                        <PhPaperPlaneTilt v-if="!openChecks.length" aria-hidden="true" />
+                        <PhLockSimple v-else aria-hidden="true" />
+                        {{ editing ? 'Review and send again' : 'Review and send' }}
+                    </Button>
+                </template>
+            </template>
+            <template #notice>
+                <!-- Every message on the page in one notice (10.3): the most urgent shows, the rest fold under it. -->
+                <div class="space-y-3">
+                    <NoticeStack>
+                        <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
+                            (due {{ deadline.dueLabel }})
+                        </Notice>
+                        <OwedWeekNotice v-if="week.owed" tone="critical" :owed="week.owed" :href="weekUrl(week.owed)">This page sends the report for {{ weekLabel(week.start) }}.</OwedWeekNotice>
+                        <Notice v-if="editing" tone="warning" :icon="PhPencilSimpleLine" data-testid="editing-banner">
+                            You are editing the report sent {{ stamp(report.sentAt) }}. Until you send it again, the sent version stays the record and your changes are
+                            kept on this page only. It locks at {{ stamp(editUntil) }}.
+                        </Notice>
+                        <Notice v-if="sent && report.changedChildren?.length" tone="info" data-testid="changed-children">
+                            {{ report.changedChildren.map(unitLabel).join(', ') }}
+                            {{ report.changedChildren.length === 1 ? 'changed its report' : 'changed their reports' }} after this one was sent. The numbers here are from
+                            before the {{ report.changedChildren.length === 1 ? 'change' : 'changes' }}.
+                        </Notice>
+                        <SelfReportedNotice v-if="selfReported" tone="warning" :game="selfReported" />
+                        <Notice v-if="noAttendanceYet" tone="info" data-testid="no-attendance">
+                            No roll call signatures or practice marks yet this week. The 30-day rates include earlier weeks; this week's numbers fill in as roll call is
+                            signed and practice is marked.
+                        </Notice>
+                    </NoticeStack>
+                    <!-- Outside the stack: the record's own state never folds under another notice, so the focus after Send lands on it. -->
+                    <Notice v-if="sent" tone="success" :icon="PhSealCheck" title="Sent and frozen" data-testid="sent-panel">
+                        <span id="sent-title" tabindex="-1" class="outline-none">
+                            This is the report as {{ parentLabel ?? 'command' }} received it, frozen <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo
+                            ><template v-if="report.sentBy"> by {{ report.sentBy }}</template>.
+                            <template v-if="missingChildren.length"> Sent without {{ missingChildren.length }} {{ missingChildren.length === 1 ? 'unit' : 'units' }} that had not reported.</template>
+                            <template v-if="report.canEdit"> Editing reopens it until {{ stamp(editUntil) }}; the sent version stays the record until you send again.</template>
+                            <template v-else> The snapshot never changes. Later roll call edits stay out of it.</template>
+                        </span>
+                    </Notice>
                 </div>
+            </template>
+        </PageHeader>
 
-                <div
-                    v-if="editing"
-                    class="mb-4 flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning/8 px-4 py-3 text-[13px]"
-                    data-testid="editing-banner"
-                >
-                    <PhPencilSimpleLine class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-                    <p>
-                        You are editing the report sent {{ stamp(report.sentAt) }}. Until you send it again, the sent version stays the
-                        record and your changes are kept on this page only. It locks at {{ stamp(editUntil) }}.
-                    </p>
-                </div>
+        <TabsContent value="report" class="flex flex-col">
+            <ReportEditRequestPanel v-if="sent && report.editRequest" class="mb-5 max-w-[760px]" :edit-request="report.editRequest" :request-url="`${baseUrl}/edit-request`" />
 
-                <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                    <div class="flex min-w-0 flex-col gap-5">
-                        <section v-if="sent" class="rounded-lg border border-border bg-card p-5" aria-labelledby="sent-title" data-testid="sent-panel">
-                            <div class="flex items-start gap-3">
-                                <span class="grid size-10 flex-none place-items-center rounded-md border border-success/30 bg-success/8 text-xl text-success" aria-hidden="true">
-                                    <PhSealCheck />
-                                </span>
-                                <div class="min-w-0">
-                                    <h2 id="sent-title" tabindex="-1" class="text-[15px] font-semibold outline-none">
-                                        Report sent{{ parentLabel ? ` to ${parentLabel}` : '' }}
-                                    </h2>
-                                    <p class="mt-0.5 text-[13px] text-muted-foreground">
-                                        Frozen <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template>.
-                                    </p>
-                                </div>
-                            </div>
-                            <dl class="mt-4 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-y-2 text-[13px]">
-                                <template v-if="unit.isLeaf">
-                                    <dt class="text-muted-foreground">Trained</dt>
-                                    <dd>{{ report.trainingSubject || 'Not filled in' }}</dd>
-                                </template>
-                                <template v-if="kpis">
-                                    <dt class="text-muted-foreground">Key figures</dt>
-                                    <dd class="tabular-nums">
-                                        RC {{ percentText(kpis.rc) }}, SP {{ percentText(kpis.sp) }}, {{ kpis.atRisk }} at-risk
-                                    </dd>
-                                </template>
-                                <template v-if="missingChildren.length">
-                                    <dt class="text-muted-foreground">Sent without</dt>
-                                    <dd>{{ missingChildren.length }} {{ missingChildren.length === 1 ? 'unit' : 'units' }} that had not reported</dd>
-                                </template>
-                            </dl>
-                            <div
-                                v-if="report.changedChildren?.length"
-                                class="mt-4 flex items-start gap-2.5 rounded-md border border-info/30 bg-info/8 px-3 py-2.5 text-[13px]"
-                                data-testid="changed-children"
-                            >
-                                <PhInfo class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
-                                <p>
-                                    {{ report.changedChildren.map(unitLabel).join(', ') }}
-                                    {{ report.changedChildren.length === 1 ? 'changed its report' : 'changed their reports' }} after this one was
-                                    sent. The numbers here are from before the {{ report.changedChildren.length === 1 ? 'change' : 'changes' }}.
-                                </p>
-                            </div>
-                            <div v-if="report.canEdit" class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-                                <Button variant="secondary" size="sm" data-testid="edit-report" @click="openEdit">
-                                    <PhPencilSimpleLine aria-hidden="true" />Edit report
-                                </Button>
-                                <p class="text-xs text-muted-foreground">Open until {{ stamp(editUntil) }}.</p>
-                            </div>
-                            <p v-else class="mt-4 text-xs text-muted-foreground">
-                                The snapshot never changes. Later roll call edits stay out of it.
-                            </p>
-                            <ReportEditRequestPanel v-if="report.editRequest" :edit-request="report.editRequest" :request-url="`${baseUrl}/edit-request`" />
-                        </section>
+            <div class="grid grid-cols-1 gap-6" :class="sent ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'">
+                <!-- Left: what the leader still has to do and fill in. -->
+                <div v-if="!sent" class="flex min-w-0 flex-col gap-5" data-testid="report-inputs">
+                    <ReadinessChecklist
+                        :checks="checks"
+                        :troopers="troopers ?? []"
+                        :children="children ?? []"
+                        :unaccounted="content.unaccounted"
+                        :suggested="suggested"
+                        :reasons="reasons"
+                        :rollcall-url="rollcallUrl"
+                        :week-date="weekDate"
+                        :read-only="readOnly"
+                        @update:unaccounted="content.unaccounted = $event"
+                        @confirm="confirmSuggestion"
+                        @focus="focusTarget"
+                    />
 
-                        <ReadinessChecklist
-                            v-else
-                            :checks="checks"
-                            :troopers="troopers ?? []"
-                            :children="children ?? []"
-                            :unaccounted="content.unaccounted"
-                            :suggested="suggested"
-                            :reasons="reasons"
-                            :rollcall-url="rollcallUrl"
-                            :week-date="weekDate"
-                            :read-only="readOnly"
-                            @update:unaccounted="content.unaccounted = $event"
-                            @confirm="confirmSuggestion"
-                            @focus="focusTarget"
-                        />
-
-                        <section class="rounded-lg border border-border bg-card lg:flex-1" aria-labelledby="notes-title" data-testid="notes-panel">
-                            <div class="flex items-center gap-2 border-b border-border px-4 pt-3.5 pb-3">
-                                <h2 id="notes-title" class="text-[15px] font-semibold">Leader notes</h2>
-                                <span class="ml-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite" data-testid="save-state">
-                                    <template v-if="sent"><PhLockSimple aria-hidden="true" />Locked with the snapshot</template>
-                                    <template v-else-if="readOnlyNote"><PhLockSimple aria-hidden="true" />{{ readOnlyNote }}</template>
-                                    <template v-else-if="editing">{{ save.state === 'pending' ? 'Unsaved changes' : 'Saved when you send it again' }}</template>
-                                    <template v-else>
-                                        <component :is="saveIcon" aria-hidden="true" :class="{ 'text-destructive': save.state === 'error' }" />
-                                        <span v-if="save.state === 'saved' && save.at">Draft saved <TimeAgo :at="save.at" quiet>{{ timeOf(save.at) }}</TimeAgo></span>
-                                        <template v-else>{{ saveLabel }}</template>
-                                        <button v-if="save.state === 'error'" type="button" class="underline underline-offset-2 hover:text-foreground" @click="saveDraft">Retry</button>
-                                    </template>
-                                </span>
-                            </div>
-                            <div class="space-y-5 p-4">
-                                <div v-if="unit.isLeaf" class="space-y-1.5">
-                                    <Label for="training-subject" class="text-[13px]">Training subject</Label>
-                                    <Input
-                                        id="training-subject"
-                                        v-model="content.trainingSubject"
-                                        :disabled="readOnly || subjectLocked"
-                                        maxlength="255"
-                                        autocomplete="off"
-                                        aria-required="true"
-                                        :aria-invalid="subjectInvalid"
-                                        :aria-describedby="`training-subject-help${subjectInvalid ? ' training-subject-error' : ''}`"
-                                        @blur="subjectTouched = true"
-                                    />
-                                    <p v-if="subjectLocked" id="training-subject-help" class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="topic-note">
-                                        <PhLockSimple aria-hidden="true" />Set by {{ topicFrom }} for this week. Your platoon leader locked it.
-                                    </p>
-                                    <p v-else-if="sectionTopic" id="training-subject-help" class="text-xs text-muted-foreground" data-testid="topic-note">
-                                        {{ topicFrom }} set "{{ sectionTopic.subject }}" for this week. You can change it.
-                                    </p>
-                                    <p v-else id="training-subject-help" class="text-xs text-muted-foreground">
-                                        One line, shown as the report headline. For example: Room clearing, two-man entries.
-                                    </p>
-                                    <p v-if="suggestion" class="text-xs text-muted-foreground" data-testid="subject-suggestion">
-                                        Last week: {{ suggestion }}.
-                                        <button type="button" class="font-medium text-foreground underline underline-offset-2" @click="useSuggestion">Use it again</button>
-                                    </p>
-                                    <p v-if="subjectInvalid" id="training-subject-error" class="text-xs text-destructive">
-                                        Add a training subject. Command uses it to track what each section trained.
-                                    </p>
-                                </div>
-                                <PlatoonTopicField
-                                    v-if="unit.type === 'platoon' && (topic || canSetTopic)"
-                                    :topic="topic"
-                                    :can-set="canSetTopic"
-                                    :read-only="readOnly"
-                                    :url="`${baseUrl}/topic`"
-                                />
-                                <div class="space-y-1.5">
-                                    <Label for="report-notes" class="text-[13px]">Notes to send with this report</Label>
-                                    <Textarea
-                                        id="report-notes"
-                                        v-model="content.notes"
-                                        :disabled="readOnly"
-                                        rows="5"
-                                        maxlength="5000"
-                                        aria-describedby="report-notes-help"
-                                    />
-                                    <p id="report-notes-help" class="text-xs text-muted-foreground">
-                                        What went well, concerns and follow-ups. Name troopers who stood out. Shown as written.
-                                    </p>
-                                </div>
-                                <div
-                                    v-if="!sent"
-                                    class="rounded-md border p-3"
-                                    :class="staleReview ? 'border-warning/45 bg-warning/6' : 'border-border'"
-                                >
-                                    <div class="flex items-start gap-2.5 text-[13px]">
-                                        <Checkbox id="reviewed" v-model="reviewed" :disabled="readOnly" aria-describedby="reviewed-help" class="mt-0.5" @update:model-value="staleReview = false" />
-                                        <div>
-                                            <Label for="reviewed" class="text-[13px] font-medium">I have read the preview and my notes as command will see them</Label>
-                                            <p id="reviewed-help" class="mt-0.5 text-xs text-muted-foreground">
-                                                {{
-                                                    staleReview
-                                                        ? 'You edited the notes after confirming. Read them once more, then tick again.'
-                                                        : 'Editing the notes afterwards unticks this.'
-                                                }}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-                    </div>
-
-                    <div class="flex min-w-0 flex-col">
-                        <ReportPreview
-                            class="lg:flex-1"
-                            :unit="unit"
-                            :week="week"
-                            :sent="sent"
-                            :not-started="notStarted"
-                            :sent-at="report.sentAt"
-                            :sent-by="report.sentBy"
-                            :kpis="kpis"
-                            :kpi-error="kpiError"
-                            :delta="delta"
-                            :baseline="baseline"
-                            :trend="trend"
-                            :highlights="highlightItems"
-                            :troopers="troopers"
-                            :children="children"
-                            :missing-children="missingChildren"
-                            :content="sent ? { ...content, makeupChecks: report.makeupChecks ?? [] } : chosen"
-                            :reason-labels="reasonLabels"
-                            :names="names"
-                            :roster-sync="rosterSync"
-                            :loa-sync="loaSync"
-                            :computed-at="computedAt"
-                            :self-reported="selfReported"
-                        />
-                    </div>
-                </div>
-
-                <StaffReportsPanel v-if="staffReports" class="mt-5" :rows="staffReports" :self-reported="selfReported" :notice="false" />
-
-                <div
-                    v-if="!sent && !week.beforeFloor"
-                    class="sticky bottom-0 z-20 -mx-4 mt-6 flex flex-col items-stretch gap-x-4 gap-y-2 sm:flex-row sm:items-center bg-background/95 px-4 py-3 shadow-[0_-1px_0_var(--border),0_-12px_24px_-18px_hsl(75_20%_10%/0.35)] backdrop-blur sm:-mx-6 sm:px-6"
-                    data-testid="send-bar"
-                >
-                    <div class="flex min-w-0 flex-1 items-center gap-3">
-                        <Progress :model-value="((checks.length - openChecks.length) / checks.length) * 100" class="w-16 flex-none" aria-hidden="true" />
-                        <div class="min-w-0">
+                    <!-- Where the send stands: the meter, and what blocks it or comes next. -->
+                    <div v-if="!week.beforeFloor" class="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-1" data-testid="send-bar">
+                        <div class="min-w-0 flex-1">
                             <p class="text-[13px] font-medium" id="send-bar-title">
-                                {{
-                                    openChecks.length
-                                        ? `${openChecks.length} ${openChecks.length === 1 ? 'check' : 'checks'} left before you can send`
-                                        : 'Ready to freeze and send'
-                                }}
+                                {{ openChecks.length ? `${openChecks.length} ${openChecks.length === 1 ? 'check' : 'checks'} left before you can send` : 'Ready to freeze and send' }}
                             </p>
-                            <p class="truncate text-xs text-muted-foreground">
+                            <p class="text-xs text-muted-foreground">
                                 <template v-if="readOnlyNote">{{ readOnlyNote }}.</template>
-                                <template v-else-if="openChecks.length">
+                                <template v-else-if="blockedNote">{{ blockedNote }}. </template>
+                                <template v-if="!readOnlyNote && openChecks.length">
                                     Next:
                                     <button type="button" class="underline underline-offset-2 hover:text-foreground" @click="jumpToNext">{{ openChecks[0].next }}</button>
                                 </template>
-                                <template v-else>Goes to {{ parentLabel ?? 'command' }}. You can edit it until {{ stamp(editUntil) }}.</template>
+                                <template v-else-if="!readOnlyNote">Goes to {{ parentLabel ?? 'command' }}. You can edit it until {{ stamp(editUntil) }}.</template>
                             </p>
                         </div>
-                    </div>
-                    <div class="flex flex-wrap justify-end gap-2">
+                        <!-- Past the open checks where the rules allow it; never past a blocking one. -->
                         <Button
                             v-if="openChecks.length"
                             variant="secondary"
+                            size="sm"
                             :disabled="readOnly || !!kpiError || blocked"
                             :title="readOnlyNote ?? blockedNote ?? undefined"
                             data-testid="send-anyway"
@@ -857,25 +676,105 @@ function useSuggestion() {
                         >
                             Send anyway
                         </Button>
-                        <Button variant="primary"
-                            :disabled="readOnly || !!kpiError || openChecks.length > 0"
-                            :title="readOnlyNote ?? undefined"
-                            aria-describedby="send-bar-title"
-                            data-testid="send-button"
-                            @click="openSend"
-                        >
-                            <PhPaperPlaneTilt v-if="!openChecks.length" aria-hidden="true" />
-                            <PhLockSimple v-else aria-hidden="true" />
-                            {{ editing ? 'Send again' : 'Freeze and send' }}
-                        </Button>
                     </div>
-                </div>
-            </TabsContent>
 
-            <TabsContent value="history">
-                <HistoryPanel :entries="historyEntries" :reason-labels="reasonLabels" :names="names" :is-leaf="unit.isLeaf" />
-            </TabsContent>
-        </Tabs>
+                    <div v-if="unit.isLeaf" class="space-y-1.5">
+                        <Label for="training-subject" class="text-[14px] font-semibold">Training subject</Label>
+                        <Input
+                            id="training-subject"
+                            v-model="content.trainingSubject"
+                            :disabled="readOnly || subjectLocked"
+                            maxlength="255"
+                            autocomplete="off"
+                            aria-required="true"
+                            :aria-invalid="subjectInvalid"
+                            :aria-describedby="`training-subject-help${subjectInvalid ? ' training-subject-error' : ''}`"
+                            @blur="subjectTouched = true"
+                        />
+                        <p v-if="subjectLocked" id="training-subject-help" class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="topic-note">
+                            <PhLockSimple aria-hidden="true" />Set by {{ topicFrom }} for this week. Your platoon leader locked it.
+                        </p>
+                        <p v-else-if="sectionTopic" id="training-subject-help" class="text-xs text-muted-foreground" data-testid="topic-note">
+                            {{ topicFrom }} set "{{ sectionTopic.subject }}" for this week. You can change it.
+                        </p>
+                        <p v-else id="training-subject-help" class="text-xs text-muted-foreground">One line, shown as the report headline. For example: Room clearing, two-man entries.</p>
+                        <p v-if="suggestion" class="text-xs text-muted-foreground" data-testid="subject-suggestion">
+                            Last week: {{ suggestion }}.
+                            <button type="button" class="font-medium text-foreground underline underline-offset-2" @click="useSuggestion">Use it again</button>
+                        </p>
+                        <p v-if="subjectInvalid" id="training-subject-error" class="text-xs text-destructive">Add a training subject. Command uses it to track what each section trained.</p>
+                    </div>
+                    <PlatoonTopicField v-if="unit.type === 'platoon' && (topic || canSetTopic)" :topic="topic" :can-set="canSetTopic" :read-only="readOnly" :url="`${baseUrl}/topic`" />
+
+                    <div class="space-y-1.5" data-testid="notes-panel">
+                        <Label for="report-notes" class="text-[14px] font-semibold">Notes for command</Label>
+                        <Textarea id="report-notes" v-model="content.notes" :disabled="readOnly" rows="6" maxlength="5000" placeholder="Anything command should know about this week" aria-describedby="report-notes-help" />
+                        <p id="report-notes-help" class="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                            <span class="inline-flex items-center gap-1.5" aria-live="polite" data-testid="save-state">
+                            <template v-if="readOnlyNote"><PhLockSimple aria-hidden="true" />{{ readOnlyNote }}</template>
+                            <template v-else-if="editing">{{ save.state === 'pending' ? 'Unsaved changes' : 'Saved when you send it again' }}</template>
+                            <template v-else>
+                                <component :is="saveIcon" aria-hidden="true" :class="{ 'text-destructive': save.state === 'error' }" />
+                                <span v-if="save.state === 'saved' && save.at">Draft saved <TimeAgo :at="save.at" quiet>{{ timeOf(save.at) }}</TimeAgo></span>
+                                <template v-else>{{ saveLabel }}</template>
+                                <button v-if="save.state === 'error'" type="button" class="underline underline-offset-2 hover:text-foreground" @click="saveDraft">Retry</button>
+                            </template>
+                            </span>
+                            <span v-if="!readOnlyNote && !editing">· frozen with the report when you send</span>
+                        </p>
+                    </div>
+
+                    <div class="rounded-md border p-3" :class="staleReview ? 'border-warning/45 bg-warning/6' : 'border-border'">
+                        <div class="flex items-start gap-2.5 text-[13px]">
+                            <Checkbox id="reviewed" v-model="reviewed" :disabled="readOnly" aria-describedby="reviewed-help" class="mt-0.5" @update:model-value="staleReview = false" />
+                            <div>
+                                <Label for="reviewed" class="text-[13px] font-medium">I have read the preview and my notes as command will see them</Label>
+                                <p id="reviewed-help" class="mt-0.5 text-xs text-muted-foreground">
+                                    {{ staleReview ? 'You edited the notes after confirming. Read them once more, then tick again.' : 'Editing the notes afterwards unticks this.' }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Right: the report as command will see it; a sent report is the frozen record on its own. -->
+                <div class="flex min-w-0 flex-col gap-5" :class="sent && 'max-w-[760px]'" data-testid="report-preview-column">
+                    <ReportPreview
+                        :unit="unit"
+                        :week="week"
+                        :sent="sent"
+                        :not-started="notStarted"
+                        :sent-at="report.sentAt"
+                        :sent-by="report.sentBy"
+                        :kpis="kpis"
+                        :kpi-error="kpiError"
+                        :delta="delta"
+                        :baseline="baseline"
+                        :trend="trend"
+                        :highlights="highlightItems"
+                        :troopers="troopers"
+                        :children="children"
+                        :missing-children="missingChildren"
+                        :content="sent ? { ...content, makeupChecks: report.makeupChecks ?? [] } : chosen"
+                        :reason-labels="reasonLabels"
+                        :names="names"
+                        :roster-sync="rosterSync"
+                        :loa-sync="loaSync"
+                        :computed-at="computedAt"
+                        :self-reported="selfReported"
+                        :practice-at="unit.isLeaf ? (rollcall?.trainingStart ?? null) : null"
+                    />
+                    <!-- A platoon leader still sets the sections' topic once the platoon's own report is sent. -->
+                    <PlatoonTopicField v-if="sent && unit.type === 'platoon' && (topic || canSetTopic)" :topic="topic" :can-set="canSetTopic" :read-only="readOnly" :url="`${baseUrl}/topic`" />
+                    <StaffReportsPanel v-if="staffReports" :rows="staffReports" :self-reported="selfReported" :notice="false" />
+                </div>
+            </div>
+        </TabsContent>
+
+        <TabsContent value="history">
+            <HistoryPanel :entries="historyEntries" :reason-labels="reasonLabels" :names="names" :is-leaf="unit.isLeaf" />
+        </TabsContent>
 
         <SendDialog
             v-model:open="dialogOpen"
@@ -889,10 +788,12 @@ function useSuggestion() {
             :default-reason="defaultSendReason(openItems, missingUnits)"
             :due="editUntil"
             :again="editing"
+            :reviewed="reviewed"
+            @update:reviewed="(value) => ((reviewed = value), (staleReview = false))"
             :processing="sending"
             :error="sendError"
             @confirm="confirmSend"
         />
         <EditReportDialog v-model:open="editOpen" :due="editUntil" :processing="reopening" :error="editError" @confirm="confirmEdit" />
-    </div>
+    </Tabs>
 </template>

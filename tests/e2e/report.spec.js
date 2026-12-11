@@ -8,11 +8,12 @@ test('a section leader completes and sends the weekly report', async ({ page }) 
     await page.goto('/__e2e/login/Mercer.J?to=/reports');
 
     await expect(page).toHaveURL(/\/reports\/\d+\/\d{4}-\d{2}-\d{2}$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Week Ending ');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('weekly report');
+    await expect(page.locator('[data-slot="page-header"]')).toContainText('Week Ending ');
     await expect(page.getByTestId('status-badge')).toHaveText('Draft');
     await expect(page.getByTestId('kpi-grid')).toBeVisible();
     // The rollcall figure and the headcount with staff, labelled apart (#424).
-    await expect(page.getByTestId('kpi-grid').locator('[data-kpi="strength"]')).toContainText('In roll call');
+    await expect(page.getByTestId('kpi-grid').locator('[data-kpi="strength"]')).toContainText('Strength');
     await expect(page.getByTestId('kpi-grid').locator('[data-kpi="strength"]')).toContainText(/Headcount \d+, with staff/);
 
     await page.getByLabel(/^Reason for .*Kowalczyk\.P$/).selectOption({ label: 'Sick' });
@@ -30,10 +31,11 @@ test('a section leader completes and sends the weekly report', async ({ page }) 
 
     await expect(page.getByTestId('status-badge')).toHaveText('Sent');
     await expect(page.getByTestId('sent-line')).toContainText('by SGT Mercer.J');
-    await expect(page.getByTestId('sent-panel')).toContainText('Room clearing, two-man entries');
+    await expect(page.getByTestId('sent-panel')).toContainText('Sent and frozen');
+    await expect(page.locator('#preview')).toContainText('Room clearing, two-man entries');
 
     // Reloading shows the frozen snapshot, read-only.
     await page.reload();
-    await expect(page.getByLabel('Training subject')).toBeDisabled();
+    await expect(page.getByLabel('Training subject')).toHaveCount(0);
     await expect(page.getByTestId('send-bar')).toHaveCount(0);
 });

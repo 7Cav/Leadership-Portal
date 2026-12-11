@@ -56,4 +56,12 @@ describe('RollcallSummary (#703)', () => {
         expect(wrapper.get('[data-testid="summary-thread"]').text()).toBe('No link given');
         expect(wrapper.find('[data-testid="summary-unaccounted"]').exists()).toBe(false);
     });
+
+    it('names itself the roll call now beside a sent report, whose snapshot it is not (Story 10.17 review findings)', () => {
+        const wrapper = factory({ live: true });
+
+        expect(wrapper.get('h2').text()).toBe('Roll call now');
+        expect(wrapper.get('[data-testid="summary-live"]').text()).toContain('not in the report');
+        expect(factory().find('[data-testid="summary-live"]').exists()).toBe(false);
+    });
 });

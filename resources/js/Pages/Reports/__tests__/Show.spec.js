@@ -289,7 +289,10 @@ describe('Reports/Show', () => {
         await flushPromises();
         const dialog = document.querySelector('[data-testid="send-dialog"]');
         expect(dialog.textContent).toContain('Send this report with items open?');
-        expect(dialog.textContent).toContain('Nothing is posted outside the portal');
+        expect(dialog.textContent).toContain('nothing is posted outside it');
+        // The picked dialog (10.17): titled by the section, the tick mirrored from the page.
+        expect(dialog.querySelector('h2').textContent).toBe('Send the 2nd Section report?');
+        expect(dialog.querySelector('[data-testid="send-reviewed"]').textContent).toContain('I have read the preview');
         expect(document.querySelector('#send-reason').value).toMatch(/^Weekly report, sent with open items: /);
 
         document.querySelector('[data-testid="send-confirm"]').click();
@@ -348,7 +351,7 @@ describe('Reports/Show', () => {
 
         await wrapper.get('[data-testid="send-anyway"]').trigger('click');
         await flushPromises();
-        [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Keep editing')).click();
+        [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Keep as draft')).click();
         await flushPromises();
 
         expect(post).not.toHaveBeenCalled();
@@ -375,7 +378,31 @@ describe('Reports/Show', () => {
         expect(wrapper.get('[data-testid="sent-line"]').text()).toBe('Sent Thu 08OCT26 16\u200A24Z (2 h ago) by SGT Vasquez.R');
         expect(wrapper.find('[data-testid="sent-panel"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="send-bar"]').exists()).toBe(false);
-        expect(wrapper.get('#training-subject').attributes('disabled')).toBeDefined();
+        // The frozen record stands alone (10.17): no inputs, the subject in the preview.
+        expect(wrapper.find('#training-subject').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="report-inputs"]').exists()).toBe(false);
+        expect(wrapper.get('#preview').text()).toContain('Land nav');
+        expect(wrapper.get('[data-testid="sent-panel"]').text()).toContain('Sent and frozen');
+    });
+
+    it('shows no live roll call card beside a sent report, as the picked console (10.17 story match)', () => {
+        const wrapper = mountShow({
+            report: { status: 'sent', notes: 'Good.', trainingSubject: 'Land nav', unaccounted: [], savedAt: null, sentAt: '2026-10-08T16:24:00+00:00', sentBy: 'SGT Vasquez.R' },
+            rollcall: { href: '/rollcall/12', trainingStart: null, threadUrl: null, troopers: [] },
+        });
+
+        expect(wrapper.find('[data-testid="rollcall-summary"]').exists()).toBe(false);
+    });
+
+    it('never folds the sent panel under another notice (10.17 review findings)', () => {
+        const wrapper = mountShow({
+            report: { status: 'sent', notes: 'Good.', trainingSubject: 'Land nav', unaccounted: [], savedAt: null, sentAt: '2026-10-08T16:24:00+00:00', sentBy: 'SGT Vasquez.R' },
+            selfReported: 'Battlefield 6',
+        });
+
+        expect(wrapper.find('[data-testid="self-reported-notice"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sent-panel"]').exists()).toBe(true);
+        expect(wrapper.find('#sent-title').exists()).toBe(true);
     });
 
     it('leaves the live roster sync out of a frozen report, and keeps it on a draft', () => {
@@ -400,7 +427,7 @@ describe('Reports/Show', () => {
         expect(wrapper.get('[data-testid="status-badge"]').text()).toBe('Being edited');
         expect(wrapper.find('[data-testid="editing-banner"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sent-panel"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="send-bar"]').text()).toContain('Send again');
+        expect(wrapper.get('[data-testid="send-button"]').text()).toContain('send again');
     });
 
     it('names a unit that changed its report after the roll-up was sent, with Edit report beside it', () => {
@@ -442,7 +469,7 @@ describe('Reports/Show', () => {
                 editRequest: { locked: false, editableUntil: '2026-10-17T23:59:00+00:00', canRequest: false, canDecide: false, latest: { id: 1, status: 'approved', decidedBy: 'CPT Hale.S' } },
             },
         });
-        expect(unlocked.get('[data-testid="sent-panel"]').text()).toContain('Open until Sat 17OCT26');
+        expect(unlocked.get('[data-testid="sent-panel"]').text()).toContain('Editing reopens it until Sat 17OCT26');
 
         const locked = mountShow({
             troopers: null,
@@ -452,14 +479,16 @@ describe('Reports/Show', () => {
         expect(locked.find('[data-testid="edit-request-open"]').exists()).toBe(true);
     });
 
-    it('shows a rate with nothing eligible as a bare dash in the sent panel, not "—%"', () => {
+    it('shows a rate with nothing eligible as a bare dash on a sent report, not "—%"', () => {
         const wrapper = mountShow({
             report: { status: 'sent', notes: '', trainingSubject: '', unaccounted: [], savedAt: null, sentAt: '2026-10-08T16:24:00+00:00', sentBy: null },
             kpis: { ...KPIS, rc: { numerator: 0, denominator: 0 } },
             troopers: null,
         });
 
-        expect(wrapper.get('[data-testid="sent-panel"]').text()).toContain('RC —, SP 75%, 0 at-risk');
+        const rc = wrapper.get('[data-testid="kpi-grid"] [data-kpi="rc"]').text();
+        expect(rc).toContain('—');
+        expect(rc).not.toContain('—%');
     });
 
     it('is read-only while viewing as someone else, saying so', async () => {
@@ -544,20 +573,20 @@ describe('Reports/Show', () => {
 
         const banner = wrapper.get('[data-testid="no-attendance"]').text();
         expect(banner).toContain('No roll call signatures or practice marks yet this week');
-        expect(banner).toContain('The 30-day rates below include earlier weeks');
+        expect(banner).toContain('The 30-day rates include earlier weeks');
         expect(banner).not.toContain('zero');
     });
 
-    it('calls a report nobody has saved "Not started", in the header and the preview, and a draft once saved', () => {
+    it('calls a report nobody has saved "Not started" in the header, and a draft once saved', () => {
         const fresh = mountShow({ report: { status: 'none', notes: '', trainingSubject: '', unaccounted: [], savedAt: null, sentAt: null, sentBy: null } });
 
         expect(fresh.get('[data-testid="status-badge"]').text()).toBe('Not started');
-        expect(fresh.get('#preview').text()).toContain('Not started');
+        // The picked preview carries no status pill (Story 10.17): the header badge says it once.
         expect(fresh.get('#preview').text()).not.toContain('Draft, live');
 
         const saved = mountShow({ report: { status: 'draft', notes: '', trainingSubject: '', unaccounted: [], savedAt: '2026-10-08T16:22:00+00:00', sentAt: null, sentBy: null } });
         expect(saved.get('[data-testid="status-badge"]').text()).toBe('Draft');
-        expect(saved.get('#preview').text()).toContain('Draft, live');
+        expect(saved.get('[data-testid="status-badge"]').text()).toContain('Draft');
     });
 
     it('drops the pending autosave when the leader sends, freezing what they typed', async () => {
@@ -581,7 +610,7 @@ describe('Reports/Show', () => {
         await wrapper.get('#report-notes').setValue('Comms tighter.');
         await wrapper.get('[data-testid="send-anyway"]').trigger('click');
         await flushPromises();
-        [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Keep editing')).click();
+        [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Keep as draft')).click();
         await flushPromises();
         vi.advanceTimersByTime(900);
 
@@ -617,12 +646,15 @@ describe('Reports/Show', () => {
         expect(wrapper.text()).toContain('You edited the notes after confirming');
     });
 
-    it('stretches the last card of each column on wide screens so both columns end on one line', () => {
+    it('puts what is left to do on the left and the preview on the right, as command will see it (10.17)', () => {
         const wrapper = mountShow();
+        const inputs = wrapper.get('[data-testid="report-inputs"]');
 
-        expect(wrapper.get('[data-testid="notes-panel"]').classes()).toContain('lg:flex-1');
-        expect(wrapper.get('#preview').classes()).toEqual(expect.arrayContaining(['lg:flex-1', 'lg:flex', 'lg:flex-col']));
-        expect(wrapper.get('[data-testid="provenance"]').classes()).toContain('lg:mt-auto');
+        expect(inputs.find('[data-testid="checklist"]').exists()).toBe(true);
+        expect(inputs.find('#training-subject').exists()).toBe(true);
+        expect(inputs.find('#report-notes').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="report-preview-column"]').find('#preview').exists()).toBe(true);
+        expect(wrapper.get('[data-slot="page-actions"]').find('[data-testid="send-button"]').text()).toContain('Review and send');
     });
 
     it('colours each change by what it means for that KPI', () => {
