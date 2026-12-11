@@ -165,7 +165,7 @@ function play(u, event) {
                         <div class="rounded-md border border-border px-3 py-1 text-[12px]">PFC D. Castillo</div>
                         <div data-target class="rounded-md border border-border px-3 py-1 text-[12px]">PV2 S. Haines</div>
                     </div>
-                    <div v-else-if="u.demo === 'toast'" data-target class="justify-self-end rounded-md border border-border bg-card px-3 py-2 text-[12px] shadow-md">Report sent for review.</div>
+                    <div v-else-if="u.demo === 'toast'" data-target class="justify-self-end rounded-md border border-border bg-card px-3 py-2 text-[12px] shadow-floating">Report sent for review.</div>
                     <p v-else-if="u.demo === 'number'" class="overflow-hidden text-[28px] font-semibold tabular-nums"><span :key="counts.number" data-target class="inline-block animate-motion-flip">{{ counts.number }}</span></p>
                     <p v-else-if="u.demo === 'value'" class="text-[13px]">Last sync <span data-target class="rounded px-1 font-semibold">2359Z</span></p>
                     <div v-else-if="u.demo === 'bar'" class="w-full self-start overflow-hidden rounded-md border border-border">
