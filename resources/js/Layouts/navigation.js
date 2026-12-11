@@ -14,6 +14,7 @@ import {
     PhKanban,
     PhKey,
     PhListMagnifyingGlass,
+    PhTerminalWindow,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -75,9 +76,21 @@ export const NAV_GROUPS = [
             { label: 'Roadmap', href: '/roadmap', icon: PhKanban, allow: 'canSeeRoadmap' },
             { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass },
             { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints },
+            // Every developer console session and its lines (#834), for every Admin: oversight never rests with the
+            // people who hold console access.
+            { label: 'Console history', href: '/settings/console-history', icon: PhListMagnifyingGlass },
             // Only while DEMO_TOOLS is on (#115): `feature` names the shared `features` flag it needs.
             { label: 'Demo data', href: '/settings/demo-data', icon: PhFlask, feature: 'demoTools' },
         ],
+    },
+    {
+        // The developer console (#834): only for the people given console access from the host shell. `require` names a
+        // shared prop that must be true for anyone, an Admin included, to see the item.
+        id: 'developer',
+        label: 'Developer',
+        adminOnly: false,
+        crumb: 'Developer',
+        items: [{ label: 'Console', href: '/settings/console', icon: PhTerminalWindow, require: 'hasConsoleAccess' }],
     },
     {
         // The guides (#411), for every signed-in viewer while DOCS_ENABLED is on, and the changelog.
@@ -108,14 +121,16 @@ export function navTooltip(item, props = {}) {
 
 // The groups and items this viewer sees: admin-only groups for an Admin, and for anyone else only their items whose
 // `allow` prop is true in `props` (the page's shared props), so no empty Administration heading is ever drawn; an item that needs an optional feature only while the
-// shared `features` prop switches it on (is true, or equals the item's `featureValue`).
+// shared `features` prop switches it on (is true, or equals the item's `featureValue`); an item with `require` only while
+// that shared prop is true, whoever the viewer is.
 // While viewing as someone the Administration group hides whole (`viewing`), as the preview is read only.
 export function visibleGroups(isAdmin, features = {}, props = {}, viewing = false) {
     return NAV_GROUPS.filter((group) => !(viewing && group.adminOnly)).map((group) => ({
         ...group,
         items: group.items
             .filter((item) => isAdmin || !group.adminOnly || (item.allow && props[item.allow] === true))
-            .filter((item) => !item.feature || features[item.feature] === (item.featureValue ?? true)),
+            .filter((item) => !item.feature || features[item.feature] === (item.featureValue ?? true))
+            .filter((item) => !item.require || props[item.require] === true),
     })).filter((group) => group.items.length);
 }
 
