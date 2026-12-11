@@ -279,7 +279,7 @@ it('queries the window in UTC and treats the window edges as inclusive', functio
         $query = $response->getPendingRequest()->query()->all();
 
         return $query['start'] === '2026-10-10T19:00:00Z' && $query['stop'] === '2026-10-10T21:00:00Z'
-            && $query['include'] === 'identifier' && $query['page[size]'] === 100;
+            && $query['include'] === 'identifier' && ! array_key_exists('page[size]', $query);
     });
 });
 
