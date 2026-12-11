@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import {
     PhBell,
+    PhBookOpenText,
     PhCaretDown,
     PhCaretRight,
     PhClipboardText,
@@ -39,6 +40,8 @@ const props = defineProps({
     developer: { type: Boolean, default: false },
     // Leaves room on the right for an #aside flyout of this width (px).
     asideWidth: { type: Number, default: 0 },
+    // The Help group at the foot of the nav (Docs and Changelog), as in the live shell (Layouts/navigation.js).
+    help: { type: Boolean, default: false },
 });
 
 const groups = computed(() => [
@@ -69,37 +72,51 @@ const groups = computed(() => [
           ]
         : []),
     ...(props.developer ? [{ label: 'Developer', items: [{ id: 'console', label: 'Console', icon: PhTerminalWindow }] }] : []),
+    ...(props.help
+        ? [
+              {
+                  label: 'Help',
+                  items: [
+                      { id: 'docs', label: 'Docs', icon: PhBookOpenText },
+                      { id: 'changelog', label: 'Changelog', icon: PhClockCounterClockwise },
+                  ],
+              },
+          ]
+        : []),
 ]);
 </script>
 
 <template>
     <div :class="[SCOPE, 'flex min-h-screen flex-col bg-background text-[14px] text-foreground']">
-        <!-- The shell bar above the header (tutorial, View as, Act as), when a story shows one. -->
-        <slot name="bar" />
-        <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border bg-card px-4">
-            <div class="flex w-[224px] items-center gap-2.5">
-                <img src="/assets/cav-shield.png" alt="" class="size-6 object-contain" />
-                <span class="font-semibold">Leadership Portal</span>
-            </div>
-            <label class="mx-auto flex h-8 w-full max-w-[520px] items-center gap-2 rounded-md border border-input bg-background px-2.5 text-muted-foreground">
-                <PhMagnifyingGlass class="size-4" aria-hidden="true" />
-                <span class="sr-only">Search</span>
-                <input class="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" placeholder="Search troopers, units and reports" />
-                <kbd :class="kbd">⌘K</kbd>
-            </label>
-            <div class="flex items-center gap-1">
-                <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Help"><PhQuestion class="size-[18px]" aria-hidden="true" /></button>
-                <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Notifications"><PhBell class="size-[18px]" aria-hidden="true" /></button>
-                <button type="button" class="ml-2 flex h-9 items-center gap-2.5 rounded-md pr-1.5 pl-1 hover:bg-muted">
-                    <span class="grid size-7 place-items-center rounded-full bg-[hsl(75_14%_22%)] text-[12px] font-semibold text-white">RH</span>
-                    <span class="text-left leading-tight">
-                        <span class="block font-medium">CPT R. Hale</span>
-                        <span class="block text-[12px] text-muted-foreground">Alpha Company</span>
-                    </span>
-                    <PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
-                </button>
-            </div>
-        </header>
+        <!-- A shell bar (#bar: view as, act as, the tutorial) rides above the header, and both stay put as the page scrolls,
+             as in the live shell. -->
+        <div class="sticky top-0 z-30">
+            <slot name="bar" />
+            <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border bg-card px-4">
+                <div class="flex w-[224px] items-center gap-2.5">
+                    <img src="/assets/cav-shield.png" alt="" class="size-6 object-contain" />
+                    <span class="font-semibold">Leadership Portal</span>
+                </div>
+                <label class="mx-auto flex h-8 w-full max-w-[520px] items-center gap-2 rounded-md border border-input bg-background px-2.5 text-muted-foreground">
+                    <PhMagnifyingGlass class="size-4" aria-hidden="true" />
+                    <span class="sr-only">Search</span>
+                    <input class="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" placeholder="Search troopers, units and reports" />
+                    <kbd :class="kbd">⌘K</kbd>
+                </label>
+                <div class="flex items-center gap-1">
+                    <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Help"><PhQuestion class="size-[18px]" aria-hidden="true" /></button>
+                    <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Notifications"><PhBell class="size-[18px]" aria-hidden="true" /></button>
+                    <button type="button" class="ml-2 flex h-9 items-center gap-2.5 rounded-md pr-1.5 pl-1 hover:bg-muted">
+                        <span class="grid size-7 place-items-center rounded-full bg-[hsl(75_14%_22%)] text-[12px] font-semibold text-white">RH</span>
+                        <span class="text-left leading-tight">
+                            <span class="block font-medium">CPT R. Hale</span>
+                            <span class="block text-[12px] text-muted-foreground">Alpha Company</span>
+                        </span>
+                        <PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    </button>
+                </div>
+            </header>
+        </div>
 
         <div class="flex min-h-0 flex-1">
             <aside class="flex w-[240px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar" aria-label="Main">
