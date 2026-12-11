@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { PhCaretUpDown, PhCheck } from '@phosphor-icons/vue';
+import { PhCaretDown, PhCaretUpDown, PhCheck } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -32,6 +32,8 @@ const props = defineProps({
     ariaDescribedby: { type: String, default: undefined },
     title: { type: String, default: undefined },
     buttonClass: { type: [String, Array, Object], default: '' },
+    // A filter chip's name before the value in the button ("User: Anyone"), Story 10.22.
+    prefix: { type: String, default: null },
     contentClass: { type: [String, Array, Object], default: 'w-72' },
 });
 
@@ -110,14 +112,19 @@ function onCloseAutoFocus(event) {
                 :title="title"
                 :class="[
                     'h-8 w-full justify-between bg-card px-2.5 text-[13px] font-normal aria-invalid:border-destructive aria-invalid:ring-destructive/20',
+                    prefix && 'justify-start gap-1.5',
                     buttonClass,
                 ]"
                 :data-testid="testid"
                 :data-value="model ?? ''"
                 v-bind="$attrs"
             >
-                <span class="truncate" :class="selected ? '' : 'text-muted-foreground'">{{ shown }}</span>
-                <PhCaretUpDown class="opacity-50" aria-hidden="true" />
+                <span v-if="prefix" class="truncate"
+                    >{{ prefix }}: <span class="font-medium">{{ shown }}</span></span
+                >
+                <span v-else class="truncate" :class="selected ? '' : 'text-muted-foreground'">{{ shown }}</span>
+                <PhCaretDown v-if="prefix" class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <PhCaretUpDown v-else class="opacity-50" aria-hidden="true" />
             </Button>
         </PopoverTrigger>
         <input v-if="name" type="hidden" :name="name" :value="model ?? ''" />

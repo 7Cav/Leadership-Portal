@@ -1,9 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import AuditLog from '../AuditLog.vue';
 import { chooseSearch, searchLabels, searchSelect, searchValue } from '@/testing/searchSelect';
 
 const getSpy = vi.fn();
+const copySpy = vi.fn();
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
@@ -11,171 +12,217 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     router: { get: (...args) => getSpy(...args) },
 }));
 
+vi.mock('@/lib/clipboard', () => ({ copyText: (...args) => copySpy(...args) }));
+
 const ENTRY = {
     id: 1,
     actor: 'jsmith',
+    onBehalfOf: null,
     action: 'unit.created',
     target_type: 'Unit',
     target_id: '7',
+    subject: null,
+    changes: [],
+    link: null,
+    page: null,
     reason: 'Reorganizing the chain of command',
-    content_digest: 'abc123',
+    content_digest: 'abc123def4567890fedcba',
     created_at: '2026-05-30T14:22:00Z',
 };
 
-const ENTRIES = {
-    data: [ENTRY],
-    total: 1,
-    current_page: 1,
-    last_page: 1,
-    prev_page_url: null,
-    next_page_url: null,
-};
+const ENTRIES = { data: [ENTRY], total: 1, from: 1, to: 1, current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null };
 
 const ACTOR_OPTIONS = [{ id: 10, username: 'jsmith' }];
-const ACTION_OPTIONS = ['unit.created'];
+const ACTION_OPTIONS = ['unit.created', 'unit.moved', 'brand.new_thing'];
+
+// The flyout renders its content in place while open, so the tests read it beside the list.
+const RecordFlyout = {
+    name: 'RecordFlyout',
+    props: ['open', 'title', 'kind', 'path'],
+    emits: ['update:open'],
+    template: '<section v-if="open" data-testid="flyout"><h2 data-testid="flyout-title">{{ title }}</h2><p data-testid="flyout-kind">{{ kind }} · {{ path }}</p><slot /></section>',
+};
 
 function makeWrapper(overrides = {}) {
     return mount(AuditLog, {
-        props: {
-            entries: ENTRIES,
-            filters: {},
-            actorOptions: ACTOR_OPTIONS,
-            actionOptions: ACTION_OPTIONS,
-            ...overrides,
-        },
+        props: { entries: ENTRIES, filters: {}, actorOptions: ACTOR_OPTIONS, actionOptions: ACTION_OPTIONS, ...overrides },
+        global: { stubs: { RecordFlyout } },
     });
 }
 
+const withEntries = (...data) => ({ entries: { ...ENTRIES, data } });
+
 describe('Settings/AuditLog', () => {
-    it('keeps the column headers in view while the log scrolls', () => {
-        expect(makeWrapper().find('[data-slot="table-container"]').attributes('data-sticky-head')).toBeDefined();
+    beforeEach(() => {
+        getSpy.mockClear();
+        copySpy.mockClear();
     });
 
-    it('renders every entry with a forum-convention timestamp', () => {
+    it('reads each entry as a sentence: who, the action in words, and what it was done to, with its reason and Zulu time', () => {
+        const row = makeWrapper().get('[data-testid="entry-row-1"]');
+
+        expect(row.text()).toContain('jsmith created a unit');
+        expect(row.get('[data-testid="subject-1"]').text()).toBe('Unit #7');
+        expect(row.text()).toContain('Reorganizing the chain of command');
+        expect(row.text()).toContain('14 22Z');
+        expect(row.text()).not.toContain('unit.created');
+    });
+
+    it('groups the entries by day, newest first, under a day heading in the portal format', () => {
+        const wrapper = makeWrapper(withEntries(ENTRY, { ...ENTRY, id: 2, created_at: '2026-05-30T09:00:00Z' }, { ...ENTRY, id: 3, created_at: '2026-05-29T22:00:00Z' }));
+
+        expect(wrapper.findAll('th[scope="rowgroup"]').map((th) => th.text())).toEqual(['Sat 30MAY26', 'Fri 29MAY26']);
+        expect(wrapper.get('[data-testid="day-2026-05-30"]').findAll('[data-testid^="entry-row-"]')).toHaveLength(2);
+    });
+
+    it('shows a raw action key it has no label for as it is', () => {
+        expect(makeWrapper(withEntries({ ...ENTRY, action: 'brand.new_thing' })).get('[data-testid="entry-row-1"]').text()).toContain('jsmith brand.new_thing');
+    });
+
+    it('names the target by its subject, else the page that shows it', () => {
+        const wrapper = makeWrapper(withEntries({ ...ENTRY, subject: 'Practice slot 1/2/B/2-7' }, { ...ENTRY, id: 2, link: { href: '/roster?unit=7', label: '1/A/1-7' } }));
+
+        expect(wrapper.get('[data-testid="subject-1"]').text()).toBe('Practice slot 1/2/B/2-7');
+        expect(wrapper.get('[data-testid="subject-2"]').text()).toBe('1/A/1-7');
+    });
+
+    it('says who an Admin was acting as, in red', () => {
+        const flag = makeWrapper(withEntries({ ...ENTRY, onBehalfOf: 'Vasquez.R' })).get('[data-testid="on-behalf-of"]');
+
+        expect(flag.text()).toBe('acting as Vasquez.R');
+        expect(flag.classes()).toContain('text-destructive');
+    });
+
+    it('marks an entry with no reason without leaving the cell blank', () => {
+        expect(makeWrapper(withEntries({ ...ENTRY, reason: null })).get('[data-testid="entry-row-1"]').text()).toContain('None given');
+    });
+
+    it('opens an entry in the flyout: target type and ID, the changes field by field, where to see it, where it was done, and the digest', async () => {
+        const wrapper = makeWrapper(
+            withEntries({
+                ...ENTRY,
+                onBehalfOf: 'Vasquez.R',
+                subject: 'Practice slot 1/2/B/2-7',
+                changes: [
+                    { field: 'Slot', from: null, to: 'Wed 2359Z' },
+                    { field: 'And 3 more', from: null, to: null },
+                ],
+                link: { href: '/rollcall/7?week=2026-10-03', label: '2/1/A/1-7 roll call' },
+                page: { href: '/rollcall/7?week=2026-11-14', label: 'Roll call' },
+            }),
+        );
+        expect(wrapper.find('[data-testid="flyout"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="entry-row-1"]').trigger('click');
+        const flyout = wrapper.get('[data-testid="flyout"]');
+
+        expect(flyout.get('[data-testid="flyout-title"]').text()).toBe('Created a unit');
+        expect(flyout.get('[data-testid="flyout-kind"]').text()).toBe('jsmith · Sat 30MAY26 14 22Z');
+        expect(flyout.get('[data-testid="flyout-target"]').text()).toBe('Practice slot 1/2/B/2-7Unit #7');
+        expect(flyout.get('[data-testid="flyout-on-behalf-of"]').text()).toBe('Vasquez.R');
+        expect(flyout.findAll('[data-testid="flyout-changes"] li').map((item) => item.text())).toEqual(['SlotnoneWed 2359Z', 'And 3 moreChanged']);
+        expect(flyout.get('[data-testid="target-link"]').attributes('href')).toBe('/rollcall/7?week=2026-10-03');
+        expect(flyout.get('[data-testid="page-link"]').text()).toBe('Roll call');
+        expect(flyout.get('[data-testid="page-link"]').attributes('href')).toBe('/rollcall/7?week=2026-11-14');
+        expect(flyout.get('[data-testid="flyout-digest"]').text()).toBe('abc123def4567890…');
+        expect(flyout.text()).toContain('cannot be edited or deleted');
+        expect(wrapper.get('[data-testid="entry-row-1"]').classes()).toContain('bg-primary/8');
+
+        await flyout.get('[data-testid="copy-digest"]').trigger('click');
+        expect(copySpy).toHaveBeenCalledWith('abc123def4567890fedcba', 'Digest copied');
+    });
+
+    it('leaves out See it on and Done on when the entry has neither', async () => {
+        const wrapper = makeWrapper();
+        await wrapper.get('[data-testid="open-entry-1"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="target-link"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="page-link"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="flyout-changes"]').exists()).toBe(false);
+    });
+
+    it('lists the actions in the Action filter in words, the key still searchable', () => {
         const wrapper = makeWrapper();
 
-        expect(wrapper.text()).toContain('jsmith');
-        expect(wrapper.text()).toContain('unit.created');
-        expect(wrapper.text()).toContain('Unit#7');
-        expect(wrapper.text()).toContain('Reorganizing the chain of command');
-        expect(wrapper.text()).toContain('abc123');
-        expect(wrapper.text()).toContain('30MAY26 14\u200A22Z');
+        expect(searchLabels(wrapper, 'filter-action')).toEqual(['Any action', 'brand.new_thing', 'Created a unit', 'Moved a unit']);
+        expect(searchSelect(wrapper, 'filter-action').props('options').find((o) => o.value === 'unit.moved').keywords).toEqual(['unit.moved']);
+        expect(wrapper.get('[data-testid="filter-action"]').text()).toBe('Action: Any action');
     });
 
-    it('shows an empty state when there are no entries', () => {
-        const wrapper = makeWrapper({ entries: { ...ENTRIES, data: [] } });
+    it('shows the User filter as a chip naming who is picked', () => {
+        const wrapper = makeWrapper({ filters: { actor_id: 10 } });
 
-        expect(wrapper.text()).toContain('No audit entries match these filters');
+        expect(wrapper.get('[data-testid="filter-actor_id"]').attributes('role')).toBe('combobox');
+        expect(wrapper.get('[data-testid="filter-actor_id"]').text()).toBe('User: jsmith');
+        expect(wrapper.text()).not.toMatch(/actor/i);
     });
 
-    it('says no reason was given for a null reason, rather than leaving the cell blank', () => {
-        const wrapper = makeWrapper({ entries: { ...ENTRIES, data: [{ ...ENTRY, reason: null }] } });
-
-        expect(wrapper.find('[data-testid="entry-row-1"]').text()).toContain('None given');
-    });
-
-    it('submits the filter form as a GET to the audit-log route', async () => {
+    it('applies the filters as a GET to the audit-log route', async () => {
         const wrapper = makeWrapper();
 
-        await wrapper.find('[data-testid="filter-form"]').trigger('submit');
+        await wrapper.get('[data-testid="filter-form"]').trigger('submit');
 
         expect(getSpy).toHaveBeenCalledWith('/settings/audit-log', expect.any(Object), expect.objectContaining({ preserveState: true }));
     });
 
-    it('disables Previous on the first page and Next on the last page', () => {
+    it('names the applied dates on the chip, not a From typed in the fold and not yet applied', async () => {
+        const wrapper = makeWrapper({ filters: {} });
+
+        await wrapper.get('[data-testid="dates-chip"]').trigger('click');
+        await wrapper.get('[data-testid="dates-fold"] input').setValue('2026-11-30');
+
+        expect(wrapper.get('[data-testid="dates-chip"]').text()).toBe('Any date');
+    });
+
+    it('folds the dates and the target type and ID under their chips, and names what is set on the chip', async () => {
+        const wrapper = makeWrapper({ filters: { date_from: '2026-11-30', date_to: '2026-12-07', target_type: 'Unit', target_id: '7' } });
+
+        expect(wrapper.get('[data-testid="dates-chip"]').text()).toBe('30NOV26 – 07DEC26');
+        expect(wrapper.get('[data-testid="more-chip"]').text()).toBe('More: Unit #7');
+        expect(wrapper.get('[data-testid="dates-fold"]').attributes('style')).toContain('display: none');
+
+        await wrapper.get('[data-testid="more-chip"]').trigger('click');
+        expect(wrapper.get('[data-testid="more-fold"]').attributes('style') ?? '').not.toContain('display: none');
+        expect(wrapper.get('[data-testid="more-chip"]').attributes('aria-expanded')).toBe('true');
+
+        // A target typed applies on change (leaving the field, or Enter), and a date on change, at once.
+        await wrapper.get('[data-testid="filter-target_id"]').setValue('9');
+        await wrapper.get('[data-testid="filter-date_to"]').setValue('2026-12-08');
+
+        expect(getSpy).toHaveBeenLastCalledWith(
+            '/settings/audit-log',
+            expect.objectContaining({ target_type: 'Unit', target_id: '9', date_from: '2026-11-30', date_to: '2026-12-08' }),
+            expect.objectContaining({ preserveState: true }),
+        );
+    });
+
+    it('applies a target typed in More on change, with no Apply', async () => {
         const wrapper = makeWrapper();
-
-        expect(wrapper.find('[data-testid="prev-page"]').attributes('disabled')).toBeDefined();
-        expect(wrapper.find('[data-testid="next-page"]').attributes('disabled')).toBeDefined();
+        await wrapper.get('[data-testid="more-chip"]').trigger('click');
+        await wrapper.get('[data-testid="filter-target_type"]').setValue('Unit');
+        expect(getSpy).toHaveBeenLastCalledWith('/settings/audit-log', expect.objectContaining({ target_type: 'Unit' }), expect.objectContaining({ preserveState: true }));
     });
 
-    it('requests the next page URL when Next is clicked', async () => {
-        const wrapper = makeWrapper({ entries: { ...ENTRIES, next_page_url: '/settings/audit-log?page=2' } });
-
-        await wrapper.find('[data-testid="next-page"]').trigger('click');
-
-        expect(getSpy).toHaveBeenCalledWith('/settings/audit-log?page=2', {}, expect.objectContaining({ preserveState: true }));
+    it('has no Apply (chips apply at once), and offers Clear filters only when the filters found nothing', async () => {
+        expect(makeWrapper().find('[data-testid="apply-filters"]').exists()).toBe(false);
+        expect(makeWrapper().find('[data-testid="clear-filters"]').exists()).toBe(false);
+        expect(makeWrapper({ filters: { target_id: '7' } }).find('[data-testid="clear-filters"]').exists()).toBe(false);
+        expect(makeWrapper({ entries: { ...ENTRIES, data: [], total: 0, from: null, to: null }, filters: { target_id: '7' } }).get('[data-testid="clear-filters"]').text()).toBe('Clear filters');
     });
 
-    it('resets every filter field and re-applies when Clear is clicked', async () => {
-        const wrapper = makeWrapper({ filters: { actor_id: 10, action: 'unit.created', unit_id: 3, target_type: 'Unit', target_id: '7', date_from: '2026-05-01', date_to: '2026-05-31' } });
+    it('resets every filter and re-applies when Clear is clicked', async () => {
+        const wrapper = makeWrapper({
+            entries: { ...ENTRIES, data: [], total: 0, from: null, to: null },
+            filters: { actor_id: 10, action: 'unit.created', unit_id: 3, target_type: 'Unit', target_id: '7', date_from: '2026-05-01', date_to: '2026-05-31' },
+        });
 
-        await wrapper.find('[data-testid="clear-filters"]').trigger('click');
+        await wrapper.get('[data-testid="clear-filters"]').trigger('click');
 
         expect(getSpy).toHaveBeenCalledWith(
             '/settings/audit-log',
             { actor_id: null, action: null, unit_id: null, target_type: '', target_id: '', date_from: '', date_to: '' },
             expect.objectContaining({ preserveState: true }),
         );
-    });
-
-    it('links an entry to what it changed, and keeps the raw target beside it', () => {
-        const wrapper = makeWrapper({
-            entries: { ...ENTRIES, data: [{ ...ENTRY, link: { href: '/rollcall/7?week=2026-10-03', label: '2/1/A/1-7 roll call, week of 03OCT26' } }] },
-        });
-        const link = wrapper.get('[data-testid="target-link-1"]');
-
-        expect(link.element.tagName).toBe('A');
-        expect(link.attributes('href')).toBe('/rollcall/7?week=2026-10-03');
-        expect(link.text()).toBe('2/1/A/1-7 roll call, week of 03OCT26');
-        expect(wrapper.get('[data-testid="entry-row-1"]').text()).toContain('Unit#7');
-    });
-
-    it('links an entry to the page the change was made on, and says nothing when no page was kept', () => {
-        const wrapper = makeWrapper({
-            entries: { ...ENTRIES, data: [{ ...ENTRY, page: { href: '/rollcall/7?week=2026-11-14', label: 'Roll call' } }, { ...ENTRY, id: 2, page: null }] },
-        });
-        const made = wrapper.get('[data-testid="page-link-1"]');
-
-        expect(made.text()).toBe('Made on Roll call');
-        expect(made.get('a').attributes('href')).toBe('/rollcall/7?week=2026-11-14');
-        expect(wrapper.find('[data-testid="page-link-2"]').exists()).toBe(false);
-    });
-
-    it('names what an entry is about and lists what it changed, before and after', () => {
-        const wrapper = makeWrapper({
-            entries: {
-                ...ENTRIES,
-                data: [
-                    {
-                        ...ENTRY,
-                        subject: 'Practice slot 1/2/B/2-7',
-                        changes: [
-                            { field: 'Slot', from: 'none', to: 'Wed 2359Z' },
-                            { field: 'And 3 more', from: null, to: null },
-                        ],
-                    },
-                ],
-            },
-        });
-
-        expect(wrapper.get('[data-testid="subject-1"]').text()).toBe('Practice slot 1/2/B/2-7');
-        const changes = wrapper.findAll('[data-testid="changes-1"] li').map((item) => item.text());
-        expect(changes).toEqual(['Slot: none → Wed 2359Z', 'And 3 more']);
-    });
-
-    it('shows no subject or changes for an entry without them', () => {
-        const wrapper = makeWrapper({ entries: { ...ENTRIES, data: [{ ...ENTRY, subject: null, changes: [] }] } });
-
-        expect(wrapper.find('[data-testid="subject-1"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="changes-1"]').exists()).toBe(false);
-    });
-
-    it('shows only the raw target for an entry with nothing to link to', () => {
-        const wrapper = makeWrapper({ entries: { ...ENTRIES, data: [{ ...ENTRY, link: null }] } });
-
-        expect(wrapper.find('[data-testid="target-link-1"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="entry-row-1"]').text()).toContain('Unit#7');
-    });
-
-    it('calls the person filter User, a searchable picker, and the column User too', () => {
-        const wrapper = makeWrapper({ filters: { actor_id: 10 } });
-
-        expect(wrapper.get('label[for="filter-user"]').text()).toBe('User');
-        expect(wrapper.get('[data-testid="filter-actor_id"]').attributes('role')).toBe('combobox');
-        expect(wrapper.get('[data-testid="filter-actor_id"]').text()).toBe('jsmith');
-        expect(wrapper.findAll('th').map((th) => th.text())).toContain('User');
-        expect(wrapper.text()).not.toMatch(/actor/i);
     });
 
     it('filters by a unit chosen from the tree, indented under its parent', async () => {
@@ -189,7 +236,7 @@ describe('Settings/AuditLog', () => {
         expect(searchSelect(wrapper, 'filter-unit_id').props('options').map((option) => option.depth)).toEqual([0, 1]);
 
         await chooseSearch(wrapper, 'filter-unit_id', 2);
-        await wrapper.find('[data-testid="filter-form"]').trigger('submit');
+        await wrapper.get('[data-testid="filter-form"]').trigger('submit');
 
         expect(getSpy).toHaveBeenLastCalledWith('/settings/audit-log', expect.objectContaining({ unit_id: 2 }), expect.objectContaining({ preserveState: true }));
     });
@@ -198,6 +245,31 @@ describe('Settings/AuditLog', () => {
         const wrapper = makeWrapper({ filters: { unit_id: 2 }, unitOptions: [{ id: 1, label: 'Alpha', depth: 0 }, { id: 2, label: 'Bravo', depth: 0 }] });
 
         expect(searchValue(wrapper, 'filter-unit_id')).toBe('2');
-        expect(wrapper.get('[data-testid="filter-unit_id"]').text()).toBe('Bravo');
+        expect(wrapper.get('[data-testid="filter-unit_id"]').text()).toBe('Unit: Bravo');
+    });
+
+    it('pages Newer and Older with the server-built links, disabled at the ends', async () => {
+        const first = makeWrapper();
+        expect(first.get('[data-testid="prev-page"]').text()).toBe('Newer');
+        expect(first.get('[data-testid="prev-page"]').attributes('disabled')).toBeDefined();
+        expect(first.get('[data-testid="next-page"]').attributes('disabled')).toBeDefined();
+
+        const wrapper = makeWrapper({ entries: { ...ENTRIES, total: 60, from: 1, to: 25, next_page_url: '/settings/audit-log?page=2' } });
+        expect(wrapper.get('[data-testid="page-range"]').text()).toBe('Showing 1–25 of 60');
+        expect(wrapper.get('[data-testid="next-page"]').text()).toBe('Older');
+        await wrapper.get('[data-testid="next-page"]').trigger('click');
+
+        expect(getSpy).toHaveBeenCalledWith('/settings/audit-log?page=2', {}, expect.objectContaining({ preserveState: true }));
+    });
+
+    it('says nothing is recorded yet when the log is empty, and which filters found nothing when filtered', () => {
+        const empty = { entries: { ...ENTRIES, data: [], total: 0, from: null, to: null } };
+
+        expect(makeWrapper(empty).get('[data-testid="audit-empty"]').text()).toContain('Nothing recorded yet');
+
+        const filtered = makeWrapper({ ...empty, filters: { actor_id: 10, action: 'unit.moved', date_from: '2026-11-30', date_to: '2026-12-07' } });
+        expect(filtered.get('[data-testid="audit-empty"]').text()).toContain('Nothing matches these filters');
+        expect(filtered.get('[data-testid="audit-empty"]').text()).toContain('No entries by jsmith for “Moved a unit” between 30NOV26 and 07DEC26.');
+        expect(filtered.get('[data-testid="entry-count"]').text()).toBe('No entries');
     });
 });

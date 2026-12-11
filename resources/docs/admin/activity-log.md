@@ -11,12 +11,13 @@ page: /settings/activity-log
 
 ## Find their visits
 
-1. Open **Settings**, then **Activity log**. The newest visits are first.
-2. Under **User**, type part of the name, such as "Pike.S" or "pike", and pick the person. Then set the dates around when the bug happened.
+1. Open **Settings**, then **Activity log**. The newest visits are first, grouped by day, for every user until you pick one.
+2. Open the **User** chip, type part of the name, such as "Pike.S" or "pike", and pick the person. It applies at once. Then set when: pick a span on the next chip, such as **Last 7 days**, or choose **Pick dates…** there for **From** and **To** around when the bug happened. Each applies as soon as you pick.
+3. Pick **Anyone** or **Any time** to drop a filter. The arrows at the foot move a page at a time and keep the filters.
 
 ## Read a visit
 
-1. Each row is one page they opened: its address and the time, in Zulu.
-2. If they were viewing as someone, or an Admin was acting as someone, the row says who.
+1. Each row is one page they opened: the time in Zulu and its address, which opens the page. While no user is picked, the row also names who.
+2. If they were viewing as someone, the row has a quiet **Viewing as** tag. If an Admin was acting as someone, it says **Acting as** in red.
 
 > [!good-to-know] Only page addresses and times are kept, never what anyone typed. Sign-in addresses and anything that looks like a token are left out. Visits are deleted after 30 days.
