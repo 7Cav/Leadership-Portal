@@ -387,7 +387,7 @@ describe('the ICS templates', function () {
     it("refuses a code the ICS has not, in the words the editor uses, and a section leader writing the company's", function () {
         $this->actingAs($this->co)->post('/settings/templates/new', [
             'company_id' => $this->company->id, 'type' => 'ics_new_trooper', 'name' => 'Bad', 'body' => 'Hi {{week}}', 'reason' => 'x',
-        ])->assertSessionHasErrors(['body' => 'There is no code {{week}}. Use one of: {{display_name}}, {{name}}, {{rank}}, {{rank_short}}, {{unit}}, {{unit_name}}, {{nickname}}, {{sender}}, {{from_unit}}.']);
+        ])->assertSessionHasErrors(['body' => 'There is no code {{week}}. Use one of: {{display_name}}, {{name}}, {{rank}}, {{rank_short}}, {{unit}}, {{unit_name}}, {{nickname}}, {{sender}}, {{from_unit}}, {{sptime}}, {{coc}}, {{patch}}.']);
 
         $this->actingAs($this->sl)->post('/settings/templates/new', [
             'company_id' => $this->company->id, 'type' => 'ics_new_trooper', 'name' => 'Mine', 'body' => 'Hi', 'reason' => 'x',
