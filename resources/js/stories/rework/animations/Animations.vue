@@ -66,15 +66,20 @@ function set(trooper, kind, value) {
     else row.rollcall = value;
 }
 
-// One Attended press: the button that was pressed, and its row.
+// One Attended press: the button that was pressed, and its row. The class goes on after the press has re-rendered
+// the control: Vue rewrites the button's class list when it turns chosen, which would wipe a class added before.
 function onClick(event) {
     if (props.moment !== 'mark') return;
     const button = event.target.closest('[data-kind="practice"] button[data-value="present"]');
     if (!button || button.getAttribute('aria-checked') === 'true') return;
-    const row = button.closest('[data-trooper]');
-    if (props.variant === 'a') replayClass(button, 'animate-motion-pop');
-    if (props.variant === 'b') replayClass(button, 'animate-motion-fill');
-    if (props.variant === 'c') replayClass(row, 'animate-motion-glow');
+    const id = button.closest('[data-trooper]')?.dataset.trooper;
+    nextTick(() => {
+        const row = document.querySelector(`[data-trooper="${id}"]`);
+        const pressed = row?.querySelector('[data-kind="practice"] button[data-value="present"]');
+        if (props.variant === 'a') replayClass(pressed, 'animate-motion-pop');
+        if (props.variant === 'b') replayClass(pressed, 'animate-motion-fill');
+        if (props.variant === 'c') replayClass(row, 'animate-motion-glow');
+    });
 }
 
 const open = computed(() => troopers.value.filter((t) => !isLocked(t)));

@@ -3,8 +3,8 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 // The motion system's script side (resources/css/motion.css holds the tokens and the `animate-motion-*` utilities).
 //
 // `reduced`    true while the reader's OS asks for reduced motion, or the portal's html carries data-motion="off".
-// `replay`     plays an `animate-motion-*` class on an element again from the start, even mid-play (a second press),
-//              and takes it off when it ends so the next press can play it.
+// `replay`     plays an `animate-motion-*` animation on an element again from the start, even mid-play (a second
+//              press), and clears it when it ends so the next press can play it. Nothing plays with motion reduced.
 // `stagger`    the style for item i of a list that animates in turn (`--motion-i`, capped at 20).
 // `ripple`     a circle that grows from where the pointer pressed (`animate-motion-ripple`), inside `element`.
 // `countTo`    runs a number from one value to another on the motion curve, calling `set` each frame.
@@ -22,13 +22,17 @@ function isReduced() {
 query?.addEventListener?.('change', () => (reduced.value = isReduced()));
 
 export function replay(element, className) {
-    if (!element) return;
-    element.classList.remove(className);
+    if (!element || reduced.value) return;
+    // Played as an inline animation, not by adding the class: Vue rewrites an element's class list whenever its bound
+    // classes change (a choice turning chosen on the same press), which would wipe a class added here. The utility's
+    // value is read from its theme variable, so `animate-motion-pop` and `var(--animate-motion-pop)` are the same.
+    const name = className.replace(/^animate-/, '');
+    element.style.animation = 'none';
     void element.offsetWidth;
-    element.classList.add(className);
+    element.style.animation = `var(--animate-${name})`;
     const done = (event) => {
         if (event.target !== element) return;
-        element.classList.remove(className);
+        element.style.animation = '';
         element.removeEventListener('animationend', done);
     };
     element.addEventListener('animationend', done);

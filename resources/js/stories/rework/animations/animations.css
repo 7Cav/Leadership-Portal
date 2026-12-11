@@ -2,12 +2,6 @@
    its keyframes, tokens and `animate-motion-*` utilities. What is here is only what a variant adds on top: which rows
    take part, the sweep band, the stamp's look. The picked ones move into the components. */
 
-/* Fill sweep (Mark B) paints from the left with the motion tone. */
-.animate-motion-fill {
-    background-image: linear-gradient(color-mix(in srgb, var(--motion-tone) 22%, transparent), color-mix(in srgb, var(--motion-tone) 22%, transparent));
-    background-repeat: no-repeat;
-}
-
 /* Everyone attended: A is the wave in app.css ([data-wave]); B to E replace it. */
 .anim-all-b [data-wave],
 .anim-all-c [data-wave],

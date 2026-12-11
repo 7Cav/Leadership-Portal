@@ -4,13 +4,16 @@ import { mount } from '@vue/test-utils';
 import { replay, stagger, useMotion } from '../useMotion';
 
 describe('useMotion', () => {
-    it('replays an animation class from the start and takes it off when it ends', () => {
+    it('replays an animation inline, so a class rewrite on the same press cannot wipe it, and clears it when it ends', () => {
         const el = document.createElement('button');
         replay(el, 'animate-motion-pop');
-        expect(el.classList.contains('animate-motion-pop')).toBe(true);
+        expect(el.style.animation).toBe('var(--animate-motion-pop)');
+
+        el.className = 'chosen';
+        expect(el.style.animation).toBe('var(--animate-motion-pop)');
 
         el.dispatchEvent(new Event('animationend'));
-        expect(el.classList.contains('animate-motion-pop')).toBe(false);
+        expect(el.style.animation).toBe('');
     });
 
     it('caps a wave at 20 steps', () => {

@@ -49,7 +49,7 @@
 
     /* confirm */
     --animate-motion-pop: motion-pop 520ms linear;
-    --animate-motion-fill: motion-fill 420ms linear both;
+    --animate-motion-fill: motion-fill 420ms linear;
     --animate-motion-glow: motion-glow var(--motion-celebrate) linear;
     --animate-motion-ripple: motion-ripple 560ms var(--ease-launch) forwards;
     --animate-motion-shake: motion-shake 460ms linear;
@@ -95,11 +95,12 @@
     88% { transform: scale(1.01); }
     100% { transform: scale(1); box-shadow: 0 0 0 12px transparent; }
 }
+/* The tone fills from the left; the fill is part of the keyframes, so the animation brings it and takes it away. */
 @keyframes motion-fill {
-    0% { background-size: 0% 100%; transform: scale(1); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
-    15% { background-size: 0% 100%; transform: scale(0.96); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
-    60% { background-size: 100% 100%; transform: scale(1.04); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
-    100% { background-size: 100% 100%; transform: scale(1); }
+    0% { background-image: linear-gradient(color-mix(in srgb, var(--motion-tone) 22%, transparent), color-mix(in srgb, var(--motion-tone) 22%, transparent)); background-repeat: no-repeat; background-size: 0% 100%; transform: scale(1); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    15% { background-image: linear-gradient(color-mix(in srgb, var(--motion-tone) 22%, transparent), color-mix(in srgb, var(--motion-tone) 22%, transparent)); background-repeat: no-repeat; background-size: 0% 100%; transform: scale(0.96); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    60% { background-image: linear-gradient(color-mix(in srgb, var(--motion-tone) 22%, transparent), color-mix(in srgb, var(--motion-tone) 22%, transparent)); background-repeat: no-repeat; background-size: 100% 100%; transform: scale(1.04); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { background-image: linear-gradient(color-mix(in srgb, var(--motion-tone) 22%, transparent), color-mix(in srgb, var(--motion-tone) 22%, transparent)); background-repeat: no-repeat; background-size: 100% 100%; transform: scale(1); }
 }
 @keyframes motion-glow {
     0% { background-color: var(--card); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
