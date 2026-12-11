@@ -152,3 +152,80 @@ const HIDDEN = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202
 export function visibleControls(text) {
     return String(text ?? '').replace(HIDDEN, (char) => `⟨U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
 }
+
+// The keys typed for a line, as the bridge records them (Enter as ⏎, control keys in caret form: ^? for Backspace,
+// ^[[D for the left arrow), read back into what a person did: the characters they typed, the ones they then erased
+// (`deleted`, shown struck through) and the other keys as named chips. The record itself is never changed; this only
+// reads it. `final` is what the plain typing and erasing left, to tell whether the keys add anything to the line.
+const ARROWS = { A: '↑', B: '↓', C: '→', D: '←', H: 'Home', F: 'End' };
+export function readKeys(keys) {
+    const parts = [];
+    const text = String(keys ?? '');
+    let cursorMoved = false;
+    const live = () => parts.filter((part) => part.kind === 'char' && !part.deleted);
+    const eraseLast = () => {
+        const chars = live();
+        if (cursorMoved || !chars.length) parts.push({ kind: 'key', label: '⌫' });
+        else chars[chars.length - 1].deleted = true;
+    };
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '⏎') {
+            parts.push({ kind: 'key', label: '⏎' });
+            continue;
+        }
+        if (char !== '^' || i + 1 >= text.length) {
+            parts.push({ kind: 'char', text: char, deleted: false });
+            continue;
+        }
+        const next = text[i + 1];
+        if (next === '?' || next === 'H') {
+            eraseLast();
+            i += 1;
+        } else if (next === '[') {
+            const csi = /^\^\[\[(\d*)([A-Za-z~])/.exec(text.slice(i));
+            if (csi) {
+                const label = csi[2] === '~' ? (csi[1] === '3' ? 'Del' : `Esc[${csi[1]}~`) : (ARROWS[csi[2]] ?? `Esc[${csi[2]}`);
+                parts.push({ kind: 'key', label });
+                cursorMoved = true;
+                i += csi[0].length - 1;
+            } else {
+                parts.push({ kind: 'key', label: 'Esc' });
+                i += 1;
+            }
+        } else if (next === 'I') {
+            parts.push({ kind: 'key', label: 'Tab' });
+            cursorMoved = true;
+            i += 1;
+        } else if (next === 'U') {
+            live().forEach((part) => (part.deleted = true));
+            parts.push({ kind: 'key', label: 'Ctrl+U' });
+            i += 1;
+        } else if (next === 'W') {
+            const chars = live();
+            let end = chars.length;
+            while (end > 0 && chars[end - 1].text === ' ') chars[--end].deleted = true;
+            while (end > 0 && chars[end - 1].text !== ' ') chars[--end].deleted = true;
+            parts.push({ kind: 'key', label: 'Ctrl+W' });
+            i += 1;
+        } else if (/[@A-Z\\\]^_]/.test(next)) {
+            parts.push({ kind: 'key', label: `Ctrl+${next}` });
+            cursorMoved = true;
+            i += 1;
+        } else {
+            parts.push({ kind: 'char', text: char, deleted: false });
+        }
+    }
+
+    // Neighbouring characters of the same kind read as one run.
+    const runs = [];
+    for (const part of parts) {
+        const last = runs[runs.length - 1];
+        if (part.kind === 'char' && last?.kind === 'char' && last.deleted === part.deleted) last.text += part.text;
+        else runs.push({ ...part });
+    }
+    const plain = !cursorMoved && parts.every((part) => part.kind === 'char' || part.label === '⏎');
+
+    return { parts: runs, final: plain ? live().map((part) => part.text).join('') : null };
+}
