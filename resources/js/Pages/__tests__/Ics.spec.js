@@ -145,7 +145,7 @@ describe("Ics page", () => {
                     '[data-testid="ics-message-ics_reenlistment"] [data-testid="ics-message-from"]',
                 )
                 .text(),
-        ).toBe("Regiment default, the regiment default, version 1");
+        ).toBe("Regiment default, version 1");
         expect(
             wrapper.get('[data-testid="ics-message-ics_transfer"]').text(),
         ).toContain("0 troopers");
@@ -391,17 +391,30 @@ describe("Ics page", () => {
             "SGT Vasquez.R already marked",
         );
     });
-    it("shows Send via IMO.Bot greyed out, as it is not built yet, and only to a leader who may mark", () => {
+    it("groups the section picker by company", () => {
+        const wrapper = factory({
+            sections: [
+                { ...SECTION, company: "Bravo Company B/2-7" },
+                { id: 48, designation: "2/1/B/2-7", name: "", company: "Bravo Company B/2-7" },
+                { id: 49, designation: "1/1/A/2-7", name: "", company: "Alpha Company A/2-7" },
+            ],
+        });
+        const groups = wrapper.findAll('[data-testid="ics-section"] optgroup');
+
+        expect(groups.map((group) => group.attributes("label"))).toEqual(["Bravo Company B/2-7", "Alpha Company A/2-7"]);
+        expect(groups[0].findAll("option")).toHaveLength(2);
+    });
+
+    it("shows Send via IMO.Bot greyed out once above the list, as it is not built yet, and only to a leader who may mark", () => {
         const wrapper = factory();
-        const bot = wrapper.get(
-            '[data-testid="ics-row-1"] [data-testid="ics-bot"]',
-        );
+        const bot = wrapper.get('[data-testid="ics-bot"]');
 
         expect(bot.get("button").attributes("disabled")).toBeDefined();
         expect(bot.attributes("title")).toContain("Coming later");
+        expect(wrapper.findAll('[data-testid="ics-bot"]')).toHaveLength(1);
         expect(
             wrapper
-                .find('[data-testid="ics-row-2"] [data-testid="ics-bot"]')
+                .find('[data-testid="ics-row-1"] [data-testid="ics-bot"]')
                 .exists(),
         ).toBe(false);
         expect(
@@ -427,7 +440,7 @@ describe("Ics page", () => {
 
         expect(kind(1).element.value).toBe("");
         expect(kind(1).find("option").text()).toContain(
-            "New trooper (as the portal read it)",
+            "New trooper (from the roster)",
         );
         expect(wrapper.find('[data-testid="ics-from-1"]').exists()).toBe(false);
 

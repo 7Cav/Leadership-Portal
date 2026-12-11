@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import {
     PhArrowSquareOut,
@@ -174,10 +174,27 @@ const SOURCES = {
     company: "the company default",
     default: "the regiment default",
 };
-const sourceText = (message) =>
-    message.name
-        ? `${message.name}, ${SOURCES[message.source] ?? "in use"}${message.version ? `, version ${message.version}` : ""}`
-        : "The portal's starting text";
+// A template named as its source ("Regiment default", the regiment default) is named once (live feedback 11DEC26).
+const sourceText = (message) => {
+    if (!message.name) return "The portal's starting text";
+    const source = SOURCES[message.source] ?? "in use";
+    const same = source.replace(/^the /, "") === message.name.toLowerCase();
+
+    return `${message.name}${same ? "" : `, ${source}`}${message.version ? `, version ${message.version}` : ""}`;
+};
+
+// The picker's sections grouped by their company, in the server's order (live feedback 11DEC26).
+const sectionGroups = computed(() => {
+    const groups = [];
+    for (const option of props.sections) {
+        const label = option.company ?? "Other sections";
+        const last = groups.at(-1);
+        if (last?.label === label) last.options.push(option);
+        else groups.push({ label, options: [option] });
+    }
+
+    return groups;
+});
 
 // Picking another template of a kind for the section, or going back to the company's (an empty value).
 const picking = ref(null);
@@ -282,18 +299,24 @@ function setFrom(trooper, event) {
                     data-testid="ics-section"
                     @change="pickSection"
                 >
-                    <NativeSelectOption
-                        v-for="option in sections"
-                        :key="option.id"
-                        :value="String(option.id)"
+                    <optgroup
+                        v-for="group in sectionGroups"
+                        :key="group.label"
+                        :label="group.label"
                     >
-                        {{ option.designation
-                        }}{{
-                            option.name && option.name !== option.designation
-                                ? ` · ${option.name}`
-                                : ""
-                        }}
-                    </NativeSelectOption>
+                        <NativeSelectOption
+                            v-for="option in group.options"
+                            :key="option.id"
+                            :value="String(option.id)"
+                        >
+                            {{ option.designation
+                            }}{{
+                                option.name && option.name !== option.designation
+                                    ? ` · ${option.name}`
+                                    : ""
+                            }}
+                        </NativeSelectOption>
+                    </optgroup>
                 </NativeSelect>
             </div>
         </div>
@@ -315,7 +338,7 @@ function setFrom(trooper, event) {
                         <h2 class="text-sm font-semibold">Messages</h2>
                         <p class="text-xs text-muted-foreground">
                             Each trooper gets the message for how they arrived.
-                            Write them under Settings, Templates, ICS.
+                            Write them under Administration, Templates, ICS.
                         </p>
                     </div>
                     <Button
@@ -435,6 +458,24 @@ function setFrom(trooper, event) {
                     <h2 class="text-sm font-semibold">
                         {{ section.designation }} troopers
                     </h2>
+                    <!-- Planned, not built (07DEC26): IMO.Bot sends the PM and adds the leaders to it. Shown greyed
+                         out once for the list, so leaders know it is coming (live feedback 11DEC26: not on every row). -->
+                    <span
+                        v-if="canMark"
+                        tabindex="0"
+                        class="ml-auto"
+                        title="Coming later: IMO.Bot sends the ICS for you and adds the section's leaders to the PM."
+                        data-testid="ics-bot"
+                    >
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled
+                            aria-describedby="ics-bot-later"
+                            ><PhRobot aria-hidden="true" />Send via
+                            IMO.Bot</Button
+                        >
+                    </span>
                     <p
                         class="text-xs text-muted-foreground tabular-nums"
                         data-testid="ics-counts"
@@ -515,9 +556,8 @@ function setFrom(trooper, event) {
                                         "
                                     >
                                         <NativeSelectOption value=""
-                                            >{{ labelOf(trooper.detected) }} (as
-                                            the portal read
-                                            it)</NativeSelectOption
+                                            >{{ labelOf(trooper.detected) }} (from
+                                            the roster)</NativeSelectOption
                                         >
                                         <NativeSelectOption
                                             v-for="message in messages"
@@ -605,23 +645,6 @@ function setFrom(trooper, event) {
                                     forum PM</a
                                 >
                             </Button>
-                            <!-- Planned, not built (07DEC26): IMO.Bot sends the PM and adds the leaders to it. Shown
-                                 greyed out so leaders know it is coming. -->
-                            <span
-                                v-if="canMark && !trooper.sent"
-                                tabindex="0"
-                                title="Coming later: IMO.Bot sends the ICS for you and adds the section's leaders to the PM."
-                                data-testid="ics-bot"
-                            >
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    disabled
-                                    aria-describedby="ics-bot-later"
-                                    ><PhRobot aria-hidden="true" />Send via
-                                    IMO.Bot</Button
-                                >
-                            </span>
                             <template v-if="canMark">
                                 <Button variant="primary"
                                     v-if="!trooper.sent"
