@@ -45,7 +45,7 @@ class TrooperFactory extends Factory
 
                 $joined = new \DateTimeImmutable($attributes['tis'] instanceof \DateTimeInterface ? $attributes['tis']->format('Y-m-d') : (string) $attributes['tis']);
 
-                return $joined > new \DateTimeImmutable ? $joined->format('Y-m-d') : fake()->dateTimeBetween($joined)->format('Y-m-d');
+                return $joined > new \DateTimeImmutable ? $joined->format('Y-m-d') : fake()->dateTimeBetween($joined->format('Y-m-d'))->format('Y-m-d');
             },
             'status' => TrooperStatus::Combat,
         ];
