@@ -108,6 +108,13 @@ const days = computed(() =>
 // Days are whole UTC days from the week start, matching the server's Saturday 0000Z boundary.
 const todayIndex = computed(() => Math.floor((now.value - weekStart.value) / DAY));
 
+// The game boxes all read the one 7Cav calendar, so a failed last read is said once above them, not in every box (11DEC26).
+const calendarStale = computed(() => {
+    const kept = props.events.find((listing) => listing.state === 'listed' && !listing.frozen && listing.lastReadFailed && listing.readAt);
+
+    return kept ? `The 7Cav calendar could not be read at the last try. Events are listed as read ${forumDateTime(kept.readAt)}Z.` : null;
+});
+
 const dueLabel = computed(() => {
     const due = new Date(props.week.reportDue);
     return `${WEEKDAYS[due.getUTCDay()]} ${forumDate(due)} ${zuluTime(due)}`;
@@ -307,8 +314,9 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                     </Card>
 
                     <!-- The week's calendar events for each game the units here play (moved from the roll call, 06DEC26). -->
+                    <p v-if="calendarStale" class="text-xs text-muted-foreground" data-testid="home-week-events-stale">{{ calendarStale }}</p>
                     <div v-if="events.length" class="grid gap-3 md:grid-cols-2" data-testid="home-week-events">
-                        <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" />
+                        <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" hide-stale />
                     </div>
 
                     <StepMatrix :steps="steps" />

@@ -52,6 +52,19 @@ describe('Home page', () => {
         expect(factory().find('[data-testid="home-week-events"]').exists()).toBe(false);
     });
 
+    it('says once above the boxes, not in each, that the calendar could not be read at the last try', () => {
+        const kept = { readAt: '2026-12-08T18:50:00Z', lastReadFailed: true };
+        const events = [
+            { state: 'listed', game: 'Hell Let Loose', items: [], ...kept },
+            { state: 'listed', game: 'Squad', items: [], ...kept },
+        ];
+        const wrapper = mount(Home, { props: { week: WEEK, events } });
+
+        expect(wrapper.findAll('[data-testid="home-week-events-stale"]')).toHaveLength(1);
+        expect(wrapper.get('[data-testid="home-week-events-stale"]').text()).toMatch(/^The 7Cav calendar could not be read at the last try\. Events are listed as read 08DEC26 18\s50Z\.$/);
+        expect(wrapper.find('[data-testid="week-events-stale"]').exists()).toBe(false);
+    });
+
     describe('week bar (real dates, no mock data)', () => {
         it('titles the page "This week" with its dates as the briefing gives them, and names the week in the week bar', () => {
             const wrapper = factory();
