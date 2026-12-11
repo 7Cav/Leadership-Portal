@@ -77,3 +77,13 @@ it('finds a stored unmatched player only for its own practice and platform', fun
         ->and($this->repo->findUnmatched($this->practice->id, game('arma'), '1'))->toBeNull()
         ->and($this->repo->findUnmatched(SectionPractice::factory()->create()->id, game('hll'), '1'))->toBeNull();
 });
+
+it('counts every player the practice\'s capture saw, matched or not, and only this practice\'s (Story 10.13)', function () {
+    $trooper = Trooper::factory()->create();
+    $other = SectionPractice::factory()->create();
+    $this->repo->replaceForPractice($other->id, game('hll'), [playerRow('z')]);
+    $this->repo->replaceForPractice($this->practice->id, game('hll'), [playerRow('a', 'A', $trooper->id), playerRow('b'), playerRow('c')]);
+
+    expect($this->repo->seenCountFor($this->practice->id))->toBe(3)
+        ->and($this->repo->seenCountFor($other->id))->toBe(1);
+});

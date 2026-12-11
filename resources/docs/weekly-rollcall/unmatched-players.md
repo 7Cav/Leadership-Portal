@@ -10,8 +10,8 @@ audience: leader
 
 ## Find the players who need a trooper
 
-1. On a captured practice's roll call, step 2 says how many players need a trooper.
-2. Open the panel to see them, each with the troopers whose names are closest. Where the server reports it, a player also shows how long they were on the server during the practice.
+1. On a captured practice's roll call, a line under the list says how many players on the server match nobody: in step 3, **Sign and mark**, on the new roll call, and in step 2 on the three-step one.
+2. Choose it to open the panel and see them, each with the troopers whose names are closest. Where the server reports it, a player also shows how long they were on the server during the practice.
 
 ## Link a player
 

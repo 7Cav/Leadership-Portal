@@ -69,6 +69,7 @@ use App\Repositories\CountingMark;
 use App\Repositories\CrossSectionSightingRepository;
 use App\Repositories\GameIdentityLinkException;
 use App\Repositories\GameRepository;
+use App\Repositories\GameServerRepository;
 use App\Repositories\PracticeCapturePlayerRepository;
 use App\Repositories\PracticeTiming;
 use App\Repositories\ReportEditWindow;
@@ -152,6 +153,7 @@ class RollcallController extends Controller
         private readonly SectionFireteams $fireteams,
         private readonly RollcallGuests $guests,
         private readonly GameRepository $games,
+        private readonly GameServerRepository $servers,
         private readonly CrossSectionSightingRepository $sightings,
         private readonly MarkAttendanceHandler $makeups,
         private readonly UpcomingLeave $upcomingLeave,
@@ -1034,6 +1036,8 @@ class RollcallController extends Controller
                 'excused' => $excused[$row['id']] ?? null,
                 'history' => $history[$row['id']],
                 'missingGame' => ($missingGame[$row['id']] ?? null)?->name,
+                // The game's slug, for linking an identity from the row (Story 10.13).
+                'missingPlatform' => ($missingGame[$row['id']] ?? null)?->slug,
                 // Whether that game's server is read automatically; the warning leaves out what the capture misses when not.
                 'missingGameAutomatic' => isset($missingGame[$row['id']]) && $this->automatic->reads($missingGame[$row['id']]),
             ], $week->troopers),
@@ -1049,7 +1053,7 @@ class RollcallController extends Controller
                 'source' => $lastSync->source,
                 'syncedAt' => $lastSync->lastSyncedAt?->toIso8601String(),
             ],
-            ...$this->captureProps($practice),
+            ...$this->captureProps($practice, $section->id),
             // Troopers from other sections recorded at this practice (JSAM evidence, 2026-10-23): what the capture saw
             // and who the leader added by hand, for the practice step's "Guests" area.
             // A hand-added guest whose makeup is missing (its step failed after the entry was saved) is offered a retry.
@@ -1188,9 +1192,12 @@ class RollcallController extends Controller
      * "Dismissed" list and its Undo (#176), in the same shape. `departed` are the players linked to a trooper who has
      * left, with that trooper's name: listed so they are not lost, with nothing to link or mark.
      *
-     * @return array{capture: ?array{source: string, capturedAt: string}, unmatched: list<array<string, string>>, dismissed: list<array<string, string>>, departed: list<array<string, ?string>>}
+     * `serverName` is the display name of the section game's training server(s) a capture reads, for the line's
+     * "Read from 7Cav HLL #2" (Story 10.13 story match); null when none is stored (the line then names the source).
+     *
+     * @return array{capture: ?array{source: string, capturedAt: string, seen: int, matched: int, serverName: ?string}, unmatched: list<array<string, string>>, dismissed: list<array<string, string>>, departed: list<array<string, ?string>>}
      */
-    private function captureProps(?SectionPractice $practice): array
+    private function captureProps(?SectionPractice $practice, int $sectionId): array
     {
         if ($practice?->captured_at === null) {
             return ['capture' => null, 'unmatched' => [], 'dismissed' => [], 'departed' => []];
@@ -1212,14 +1219,38 @@ class RollcallController extends Controller
             'minutes' => $player->minutes,
         ];
 
+        $unmatched = $this->capturePlayers->unmatchedFor($practice->id)->map($shape)->values()->all();
+        $dismissed = $this->capturePlayers->dismissedFor($practice->id)->map($shape)->values()->all();
+        $seen = $this->capturePlayers->seenCountFor($practice->id);
+        $departed = $this->capturePlayers->departedFor($practice->id)
+            ->map(fn (PracticeCapturePlayer $player) => [...$shape($player), 'trooperName' => $player->trooper?->display_name])
+            ->values()->all();
+
         return [
-            'capture' => ['source' => $practice->capture_source, 'capturedAt' => $practice->captured_at->toIso8601String()],
-            'unmatched' => $this->capturePlayers->unmatchedFor($practice->id)->map($shape)->values()->all(),
-            'dismissed' => $this->capturePlayers->dismissedFor($practice->id)->map($shape)->values()->all(),
-            'departed' => $this->capturePlayers->departedFor($practice->id)
-                ->map(fn (PracticeCapturePlayer $player) => [...$shape($player), 'trooperName' => $player->trooper?->display_name])
-                ->values()->all(),
+            // `seen` and `matched` for the status line (Story 10.13): every player the run saw, and those now linked
+            // to a serving trooper (not waiting for one, not dismissed as not ours, not linked to a departed trooper).
+            'capture' => [
+                'source' => $practice->capture_source,
+                'capturedAt' => $practice->captured_at->toIso8601String(),
+                'seen' => $seen,
+                'matched' => max(0, $seen - count($unmatched) - count($dismissed) - count($departed)),
+                'serverName' => $this->serverNameOf($sectionId),
+            ],
+            'unmatched' => $unmatched,
+            'dismissed' => $dismissed,
+            'departed' => $departed,
         ];
+    }
+
+    /**
+     * The display name of the training server(s) the section's game is read from, joined; null with none stored.
+     */
+    private function serverNameOf(int $sectionId): ?string
+    {
+        $game = $this->telemetry->gameOf($sectionId);
+        $names = $game === null ? [] : $this->servers->trainingServersFor($game)->pluck('name')->filter()->unique()->values()->all();
+
+        return $names === [] ? null : implode(', ', $names);
     }
 
     /**

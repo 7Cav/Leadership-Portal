@@ -60,6 +60,9 @@ import MoreMenu from '@/components/patterns/MoreMenu.vue';
 import { Kbd } from '@/components/ui/kbd';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import SignMarkList from '@/components/rollcall/SignMarkList.vue';
+import CaptureStatus from '@/components/rollcall/CaptureStatus.vue';
+import IdentityLinkPopover from '@/components/rollcall/IdentityLinkPopover.vue';
+import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 import ClockChangeCard from '@/components/rollcall/ClockChangeCard.vue';
 import { copyText } from '@/lib/clipboard';
 import { messageFor, unreachable, useRollcallAutosave, whenLeft } from '@/composables/useRollcallAutosave';
@@ -244,6 +247,9 @@ watch(
         linkedPlayers.value = [];
     },
 );
+// The capture line counts the players linked from the drawer since the page loaded as matched, so it follows the
+// links without a reload; an Undo takes one off again (review findings).
+const captureLine = computed(() => (props.capture ? { ...props.capture, matched: Math.min(props.capture.seen ?? Infinity, (props.capture.matched ?? 0) + linkedPlayers.value.length) } : null));
 const showUnmatched = computed(() => Boolean(props.capture) && unmatchedPlayers.value.length > 0);
 // How many are left, for the stepper and the review step (#176): a leader on any step sees that someone who was
 // online is not accounted for yet. It follows the drawer, so it drops as each player is linked or dismissed.
@@ -252,6 +258,16 @@ const unlinkedCount = computed(() => (showUnmatched.value ? unmatchedPlayers.val
 // after the toast is gone, even once nobody is left to link.
 const dismissedPlayers = ref(props.dismissed);
 watch(() => props.dismissed, (dismissed) => (dismissedPlayers.value = dismissed));
+// The footer link that opens the full list in a flyout (Story 10.13).
+const unmatchedOpen = ref(false);
+const unmatchedLinkLabel = computed(() => {
+    const n = unmatchedPlayers.value.length;
+    if (n) return `${n} ${n === 1 ? 'player' : 'players'} on the server ${n === 1 ? 'matches' : 'match'} nobody`;
+
+    return 'Players on the server';
+});
+// The legend under the rows (Story 10.13, as picked): a captured practice with a trooper the server cannot see.
+const captureNote = computed(() => Boolean(props.capture) && rows.value.some((t) => t.missingGame && t.missingGameAutomatic !== false));
 const showDrawer = computed(
     () =>
         Boolean(props.capture) &&
@@ -426,6 +442,11 @@ function onLinked({ player, marked, trooper, before, replaced, atRisk }) {
         clearMark: Boolean(marked),
         restoreMissed: before?.status === 'missed' && before?.source === 'auto',
     };
+    // The server has linked the ID, so the row's "no ID for this game" warning goes; an Undo puts it back (review findings).
+    if (row?.missingGame && row.missingPlatform === player.platform) {
+        entry.missing = { missingGame: row.missingGame, missingPlatform: row.missingPlatform };
+        Object.assign(row, { missingGame: null, missingPlatform: null });
+    }
     linkedPlayers.value = [...linkedPlayers.value.filter((e) => !sameUnmatched(e.player, player)), entry];
     const undo = { label: 'Undo', onClick: () => undoLink(entry) };
     const newerHere = autosave.isPending(trooper.id, 'status') || (practiceEdits.get(trooper.id) ?? 0) !== (editsAtLink.get(trooper.id) ?? 0);
@@ -466,6 +487,7 @@ async function undoLink(entry) {
     unmatchedPlayers.value = moveTo(unmatchedPlayers.value, entry.player);
     const { trooper, cleared, atRisk } = result.data ?? {};
     const row = rows.value.find((t) => t.id === entry.trooperId);
+    if (row && entry.missing) Object.assign(row, entry.missing);
     if (row && trooper && cleared && !autosave.isPending(entry.trooperId, 'status')) {
         Object.assign(row, { status: trooper.status ?? null, source: trooper.source ?? null });
         if (posted.value) editedSincePost.value = true;
@@ -1271,7 +1293,7 @@ const hasNotice = computed(() =>
             slotMissing.value ||
             clockChangeState.value ||
             deadline.value ||
-            missingPressing.value ||
+            (missingPressing.value && panel.value !== 'sign') ||
             previewReason.value ||
             lockedReason.value ||
             props.week.upcoming ||
@@ -1296,17 +1318,9 @@ watch(detailsWanted, (wanted) => wanted && (detailsOpen.value = true), { immedia
 const practiceFilter = ref('all');
 // The Sign and mark step's folds and its More menu's toggle (Story 10.12 story match): the unmatched players' panel,
 // the guests, the counts and keys, and each row's recent weeks.
-const drawerOpen = ref(false);
 const guestsOpen = ref(false);
 const countsOpen = ref(false);
 const showHistory = ref(false);
-const unmatchedLinkLabel = computed(() => {
-    const n = unmatchedPlayers.value.length;
-    if (!n) return 'Players from the game server';
-
-    return n === 1 ? '1 player on the server matches nobody' : `${n} players on the server match nobody`;
-});
-
 const signatureView = computed(() => signatureGroups(orderedRows.value));
 // Replies on the thread whose answer the reader did not recognise: listed on the signatures step for the leader to read.
 const unreadReplies = computed(() => unrecognisedReplies(orderedRows.value.filter((t) => !isLocked(t) && t.rollcall === 'unsigned')));
@@ -1339,13 +1353,13 @@ const signHeading = computed(() =>
 );
 // Where the pre-filled values came from: the thread's replies, and the game server or last week for SP.
 const signIntro = computed(() => {
+    // The server could not be read or is not set up (Story 10.13): say SP is chosen by hand this week.
+    if (!props.capture && props.telemetry) return 'Signings come from the thread. Choose every SP mark by hand this week.';
     const prefilled = Boolean(props.capture) || props.priorWeekMarked || rows.value.some((t) => !isLocked(t) && (t.rollcall ?? 'unsigned') !== 'unsigned');
     if (!prefilled) return 'Nothing was pre-filled: no marks last week, no replies read yet, and the server saw nobody. Choose a signing and an SP mark for each trooper.';
-    const sp = props.capture
-        ? `SP from ${captureLabel.value} (read ${capturedLabel.value})`
-        : props.priorWeekMarked
-          ? "SP is yours to set; last week's marks show as a suggestion"
-          : 'SP is yours to set';
+    // Read from the server (Story 10.13, as picked): the source and the time are on the capture line below.
+    if (props.capture) return 'Signings come from the thread and SP from the server. Change any that are wrong.';
+    const sp = props.priorWeekMarked ? "SP is yours to set; last week's marks show as a suggestion" : 'SP is yours to set';
 
     return `Each trooper needs a roll call signing and an attendance at SP. Signings are read from the replies in the thread every hour and ${sp}; change any that are wrong.`;
 });
@@ -1546,7 +1560,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <Link :href="report.href" class="font-medium underline underline-offset-2 hover:decoration-2" data-testid="report-deadline-link">Open report</Link>
                         </template>
                     </Notice>
-                    <MissingIdentities v-if="missingPressing" tone="warning" :groups="missingGroups" :own="false" />
+                    <MissingIdentities v-if="missingPressing && panel !== 'sign'" tone="warning" :groups="missingGroups" :own="false" />
                     <Notice v-if="previewReason" tone="info" :icon="PhEye" data-testid="read-only-notice">
                         {{ previewReason }}.<template v-if="viewAs"> Exit view as to mark attendance.</template>
                     </Notice>
@@ -1756,25 +1770,6 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </div>
                     </div>
 
-                    <Notice v-if="telemetry" tone="warning" :icon="telemetryFailed ? null : PhPlugsConnected" class="mt-3" data-testid="telemetry-banner" :data-state="telemetry.state">
-                        <template v-if="telemetryFailed && telemetry.detail === 'internal_error'">
-                            The portal hit an error capturing this practice<template v-if="telemetryTried">, last tried <TimeAgo :at="telemetry.lastAttemptAt" quiet>{{ telemetryTried }}</TimeAgo></template>. Nothing was pre-filled. Mark attendance by hand.
-                        </template>
-                        <template v-else-if="telemetryFailed">
-                            {{ telemetryFeed }} could not be read<template v-if="telemetryTried">, last tried <TimeAgo :at="telemetry.lastAttemptAt" quiet>{{ telemetryTried }}</TimeAgo></template>. Nothing was pre-filled. Mark attendance by hand.
-                        </template>
-                        <template v-else-if="telemetry.detail === 'impossible'">Server data can't be read automatically for {{ telemetry.platformLabel }}. Mark attendance by hand.</template>
-                        <template v-else-if="telemetry.detail === 'no_server'">
-                            The portal can read who joined {{ telemetry.platformLabel }} practice from a game server, but no server is set up for it yet, so nobody was
-                            marked for you. Mark attendance by hand. Nothing is wrong with your roll call: an Admin picks the server under Settings, Servers.
-                        </template>
-                        <template v-else>Capture is not set up yet<template v-if="telemetry.platformLabel"> for {{ telemetry.platformLabel }}</template>, so nothing was pre-filled. Mark attendance by hand.</template>
-                        <template v-if="telemetry.canRetry" #action>
-                            <Button variant="secondary" size="sm" :disabled="!editable || retrying" data-testid="telemetry-retry" @click="retryCapture">
-                                <PhCircleNotch v-if="retrying" class="animate-spin" aria-hidden="true" />{{ retrying ? 'Trying' : 'Try again' }}
-                            </Button>
-                        </template>
-                    </Notice>
 
                     <SignMarkList
                         :troopers="orderedRows"
@@ -1786,23 +1781,50 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         :history="showHistory"
                         @set="(trooper, kind, value) => set(trooper, kind, value)"
                     >
+                        <template #capture>
+                            <CaptureStatus
+                                :capture="captureLine"
+                                :telemetry="telemetry"
+                                :window-start="trainingStart"
+                                :window-end="practiceEndsAt"
+                                :retrying="retrying"
+                                :editable="editable"
+                                @retry="retryCapture"
+                            />
+                        </template>
+                        <template #after-name="{ trooper }">
+                            <IdentityLinkPopover
+                                v-if="trooper.missingGame"
+                                :trooper="trooper"
+                                :section-id="section.id"
+                                :week="week.date"
+                                :players="unmatchedPlayers"
+                                :editable="editable"
+                                :disabled-reason="readOnlyReason"
+                                :before-link="beforeLink"
+                                @linked="onLinked"
+                            />
+                        </template>
                         <template #after>
-                            <!-- The players the server saw and nobody matches: a link under the list, as the story, opening their panel. -->
-                            <p v-if="showDrawer" class="mt-3 text-right">
+                            <!-- The capture note and the players who are not ours, as the capture story (10.13) draws them under the list. -->
+                            <p v-if="captureNote || showDrawer" class="mt-2 text-[12px] text-muted-foreground" data-testid="capture-note">
+                                <template v-if="captureNote">
+                                    <PhWarning class="mr-1 inline size-3.5 text-warning" weight="fill" aria-hidden="true" />No game identity, so the server cannot see
+                                    them: click the icon to link one.
+                                </template>
                                 <button
+                                    v-if="showDrawer"
                                     type="button"
-                                    class="text-[12px] underline underline-offset-2 hover:text-foreground"
-                                    :class="unmatchedPlayers.length ? 'text-foreground' : 'text-muted-foreground'"
-                                    :aria-expanded="drawerOpen"
-                                    aria-controls="sign-unmatched"
-                                    data-testid="unmatched-link"
-                                    @click="drawerOpen = !drawerOpen"
+                                    class="underline underline-offset-2 hover:text-foreground hover:decoration-2"
+                                    data-testid="unmatched-open"
+                                    @click="unmatchedOpen = true"
                                 >
-                                    {{ unmatchedLinkLabel }}
+                                    Players who are not ours<span class="sr-only">: </span><span class="sr-only" data-testid="unmatched-banner">{{ unmatchedLinkLabel }}</span>
                                 </button>
                             </p>
-                            <div v-if="showDrawer" v-show="drawerOpen" id="sign-unmatched" class="mt-3">
+                            <RecordFlyout v-model:open="unmatchedOpen" title="Players on the server" kind="Practice capture">
                                 <UnmatchedDrawer
+                                    v-if="showDrawer"
                                     :section-id="section.id"
                                     :week="week.date"
                                     :players="unmatchedPlayers"
@@ -1818,8 +1840,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                     @linked="onLinked"
                                     @dismissed="onDismissed"
                                 />
-                            </div>
-
+                            </RecordFlyout>
                             <div class="mt-6 space-y-3">
                                 <button
                                     type="button"
@@ -1857,9 +1878,6 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                         {{ counts.willAttend }} will attend · <span :class="counts.unsigned && 'text-warning'">{{ counts.unsigned }} unsigned</span> · {{ counts.present }} attended ·
                                         <span :class="counts.missed && 'text-destructive'">{{ counts.missed }} not attended</span> · {{ counts.excused }} excused · {{ counts.makeup }} make-up complete ·
                                         <span :class="makeupOwed.length && 'text-warning'">{{ makeupOwed.length }} owe a make-up</span> · {{ counts.loa }} on LOA · signatures close {{ closesLabel }}
-                                    </p>
-                                    <p v-if="capture" class="text-[12px] text-muted-foreground" data-testid="capture-banner">
-                                        SP read from {{ captureLabel }}, <TimeAgo :at="capture.capturedAt" quiet>{{ capturedLabel }}</TimeAgo>.
                                     </p>
                                     <p v-if="editable" class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground pointer-coarse:hidden" data-testid="keyboard-card">
                                         <span data-testid="keyboard-move"><Kbd>{{ keyLabel(SHORTCUTS['rollcall.next'].keys[0]) }}</Kbd> <Kbd>{{ keyLabel(SHORTCUTS['rollcall.previous'].keys[0]) }}</Kbd> next or previous choice</span>

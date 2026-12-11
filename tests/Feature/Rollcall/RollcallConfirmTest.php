@@ -42,7 +42,7 @@ function markByHand(object $test, int $trooperId, string $status)
 
 it('shows each row its source and the capture stamp, so auto marks are reviewable', function () {
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
-        ->where('capture', ['source' => 'crcon', 'capturedAt' => '2026-10-08T12:00:00+00:00'])
+        ->where('capture', ['source' => 'crcon', 'capturedAt' => '2026-10-08T12:00:00+00:00', 'seen' => 0, 'matched' => 0, 'serverName' => null])
         ->where('troopers.0.source', 'auto')->where('troopers.1.source', 'auto')
         ->where('practice.confirmation', null));
 });

@@ -26,6 +26,11 @@ interface PracticeCapturePlayerRepository
     public function replaceForPractice(int $practiceId, Game $game, array $players): void;
 
     /**
+     * How many players the practice's latest capture saw, matched or not (Story 10.13: "x of y players matched").
+     */
+    public function seenCountFor(int $practiceId): int;
+
+    /**
      * The practice's players still needing a trooper: unmatched, not dismissed, and not linked
      * since the run. By name.
      *
