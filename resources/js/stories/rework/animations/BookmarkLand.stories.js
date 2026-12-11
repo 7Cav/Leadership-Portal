@@ -16,6 +16,8 @@ export default {
     parameters: { layout: 'fullscreen' },
 };
 
+export const DropSparksF = { name: 'F Drop in with sparks (picked)', ...variant('f') };
+export const FirstF = { name: 'First bookmark · F Drop in with sparks (picked)', ...variant('f', true) };
 export const FlyA = { name: 'A Fly in an arc', ...variant('a') };
 export const DropB = { name: 'B Drop in', ...variant('b') };
 export const PageC = { name: 'C Page flies in', ...variant('c') };

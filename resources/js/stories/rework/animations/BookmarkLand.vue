@@ -16,6 +16,7 @@ import './animations.css';
 //                      the new row where it lands
 //   d  Arc and sparks  a, with a small burst where it lands
 //   e  Pop only        as built today: the button's icon pops, the row is simply there
+//   f  Drop and sparks b, with d's burst as it lands (picked 11DEC26; what the portal does)
 // "First bookmark" starts with an empty group: the Bookmarks label opens with the row. Remove plays the way out (the
 // row closes). With motion reduced every variant shows the end state at once.
 const props = defineProps({
@@ -126,9 +127,10 @@ async function bookmark() {
     const row = rowOf(PAGE.id);
     if (reduced.value || props.variant === 'e') return settle(row, false);
     if (groupOpening.value) play(row.closest('[data-testid="nav-group-bookmarks"]'), 'bm-group 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both');
-    if (props.variant === 'b') {
+    if (props.variant === 'b' || props.variant === 'f') {
         open(row);
-        play(row.querySelector('[data-bookmark-body]'), 'bm-drop 620ms linear both');
+        replay(row.querySelector('[data-bookmark-body]'), 'animate-motion-drop');
+        if (props.variant === 'f') burst();
         return settle(row, true, 300);
     }
     open(row);
@@ -138,13 +140,16 @@ async function bookmark() {
     await fly(from, to, props.variant === 'c' ? chip() : icon(), { duration: props.variant === 'c' ? 760 : 700, lift: props.variant === 'c' ? 0.6 : 1 });
     arriving.value = false;
     play(target, 'bm-land 440ms linear');
-    if (props.variant === 'd') {
-        sparkAt.value = PAGE.id;
-        sparks.value = false;
-        window.requestAnimationFrame(() => (sparks.value = true));
-        window.setTimeout(() => (sparks.value = false), 1000);
-    }
+    if (props.variant === 'd') burst();
     settle(row, true);
+}
+
+// A small burst at the row's icon (in F it waits for the drop to land: MotionSparks' delay).
+function burst() {
+    sparkAt.value = PAGE.id;
+    sparks.value = false;
+    window.requestAnimationFrame(() => (sparks.value = true));
+    window.setTimeout(() => (sparks.value = false), 1300);
 }
 
 function settle(row, flash, delay = 0) {
@@ -219,7 +224,7 @@ function reset() {
                             </span>
                             <span class="truncate">{{ item.label }}</span>
                         </a>
-                        <span v-if="sparkAt === item.id" class="pointer-events-none absolute top-4 left-4"><MotionSparks :play="sparks" :count="8" :reach="26" /></span>
+                        <span v-if="sparkAt === item.id" class="pointer-events-none absolute top-4 left-4"><MotionSparks :play="sparks" :count="8" :reach="26" :delay="variant === 'f' ? 260 : 0" /></span>
                     </li>
                 </ul>
             </div>
