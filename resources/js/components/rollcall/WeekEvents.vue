@@ -10,6 +10,8 @@ const props = defineProps({
     events: { type: Object, required: true },
     // The heading: Home names the game, since it lists one box per game the viewer's units play.
     title: { type: String, default: 'Events this week' },
+    // Home lists one box per game from the one calendar, so it says once above them that the last read failed (11DEC26).
+    hideStale: { type: Boolean, default: false },
 });
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -35,7 +37,7 @@ const empty = computed(() => {
 
 // A list kept from before the last read failed may be missing a change made since.
 const stale = computed(() =>
-    props.events.state === 'listed' && !props.events.frozen && props.events.lastReadFailed && props.events.readAt
+    !props.hideStale && props.events.state === 'listed' && !props.events.frozen && props.events.lastReadFailed && props.events.readAt
         ? `The calendar could not be read at the last try. Listed as read ${forumDateTime(props.events.readAt)}Z.`
         : null,
 );
