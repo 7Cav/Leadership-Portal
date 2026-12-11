@@ -167,7 +167,7 @@ const emptyTitle = computed(() => {
             Visits older than {{ retentionDays }} days are gone. Try a longer span, or check they signed in.
         </EmptyState>
 
-        <div v-else class="max-w-[860px] overflow-clip rounded-md border border-border bg-card">
+        <div v-else class="max-w-page overflow-clip rounded-md border border-border bg-card">
             <Table class="text-[14px]">
                 <TableHeader>
                     <TableRow class="hover:bg-transparent">

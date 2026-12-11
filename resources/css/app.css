@@ -143,6 +143,11 @@
 }
 
 @theme inline {
+    /* Page widths (one rule for every page): a page of tables, grids or a tree runs the full width of the shell;
+       a reading page (a briefing, a roll-up, a form, a log) caps at `max-w-page`, wide enough to use a 1920 screen
+       without lines running across it. Prose inside a reading page keeps its own narrower measure. */
+    --container-page: 1240px;
+
     --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 

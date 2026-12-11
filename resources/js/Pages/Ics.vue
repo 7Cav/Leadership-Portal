@@ -280,7 +280,7 @@ function setFrom(trooper, event) {
 <template>
     <Head title="ICS · 7Cav Leadership Portal" />
 
-    <div class="max-w-6xl space-y-5">
+    <div class="max-w-page space-y-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h1 class="text-xl font-semibold tracking-tight">ICS</h1>

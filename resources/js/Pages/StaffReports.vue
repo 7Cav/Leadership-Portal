@@ -102,7 +102,7 @@ function openRow(event, row) {
 <template>
     <Head :title="`Staff reports, ${weekPhrase(week.start)} · 7Cav Leadership Portal`" />
 
-    <div class="flex max-w-[1100px] flex-col gap-4" data-testid="staff-reports-page">
+    <div class="flex max-w-page flex-col gap-4" data-testid="staff-reports-page">
         <PageHeader title="Staff reports" class="!mb-2">
             <template #meta>
                 <span data-testid="week-heading">{{ weekTitle(week.start) }}</span> ·
