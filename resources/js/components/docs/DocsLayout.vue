@@ -17,6 +17,9 @@ defineProps({
     search: { type: Array, required: true },
     // `{ url, steps }` for the tree's "Getting started" entry, or null.
     tutorial: { type: Object, default: null },
+    // The search box above the contents. Off on the docs home, whose own large search box leads the page: one search
+    // box on a screen, not two.
+    treeSearch: { type: Boolean, default: true },
 });
 
 useDocsSearchShortcut();
@@ -46,7 +49,7 @@ const contentsOpen = ref(false);
             </Button>
             <div id="docs-contents" :class="contentsOpen ? 'mt-3' : 'hidden lg:block'">
                 <DocsTree :contents="contents" :current="current" :tutorial="tutorial">
-                    <template #top><DocsSearchBox class="mb-3.5" /></template>
+                    <template v-if="treeSearch" #top><DocsSearchBox class="mb-3.5" /></template>
                 </DocsTree>
             </div>
         </div>
