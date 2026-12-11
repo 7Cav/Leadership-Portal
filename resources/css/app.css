@@ -396,6 +396,21 @@
     .docs-prose ul {
         padding-left: 1.25rem;
     }
+    /* A getting started step (Rework/Tutorial/Recommended): the 14px body and plain 16px section headings of the
+       reworked pages, the step bar above already numbering the place in the tutorial. */
+    .docs-prose.docs-prose-step {
+        font-size: 14px;
+        line-height: 22px;
+    }
+    .docs-prose.docs-prose-step h2 {
+        margin-top: 1.5rem;
+        font-size: 16px;
+        line-height: 24px;
+        letter-spacing: 0;
+    }
+    .docs-prose.docs-prose-step h2::before {
+        content: none;
+    }
     /* A numbered list is a run of steps: each number sits in a small ring on a rail that joins them. */
     .docs-prose ol {
         counter-reset: docs-li;
@@ -508,6 +523,9 @@
         margin-bottom: 0.125rem;
         color: color-mix(in oklab, var(--callout) 75%, var(--foreground));
         font-size: 13px;
+    }
+    .docs-prose blockquote.callout-short {
+        --callout: var(--foreground);
     }
     .docs-prose blockquote.callout-why {
         --callout: var(--primary);
