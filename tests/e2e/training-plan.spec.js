@@ -9,7 +9,7 @@ test('a platoon leader plans the month and the company commander sends it back, 
     // From the roll-up to the platoon's report, and from there to its plan for that week's month.
     await page.getByRole('treegrid').getByRole('row').first().click();
     const panel = page.getByTestId('report-panel');
-    await expect(panel.getByRole('heading', { name: '1/F/1-7' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: '1/F/1-7' })).toBeVisible();
     await panel.getByTestId('open-report').click();
     await expect(page).toHaveURL(/\/reports\/\d+\/\d{4}-\d{2}-\d{2}$/);
     await page.getByTestId('training-plan-link').click();

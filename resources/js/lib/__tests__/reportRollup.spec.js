@@ -4,6 +4,7 @@ import {
     defaultExpanded,
     displayStatus,
     indexTree,
+    outlineLine,
     percent,
     points,
     progress,
@@ -96,5 +97,31 @@ describe('reportRollup helpers', () => {
         const roots = [node(1, 'company', 'not_started', [node(2, 'platoon', 'not_started'), node(3, 'platoon', 'draft', [node(4, 'section', 'sent')])])];
 
         expect(progress(roots).label).toBe('Units sent 1 of 2');
+    });
+});
+
+describe('outlineLine (Story 10.16)', () => {
+    const kpis = { strength: 9, rc: { numerator: 3, denominator: 4 }, sp: { numerator: 0, denominator: 0 }, atRisk: 2 };
+    const leaf = (id, name, status, extra = {}) => ({ id, name, callsign: `${id}/1/A/1-7`, type: 'section', status, holding: false, kpis, coverage: null, children: [], ...extra });
+
+    it('names who a unit is waiting on, with each one\'s state', () => {
+        const a = leaf(11, '1st Section', 'draft');
+        const b = leaf(12, '2nd Section', 'not_started');
+        const platoon = { ...leaf(2, '1st Platoon', 'not_started'), holding: true, coverage: { sent: 0, of: 2, missing: [11, 12] }, children: [a, b] };
+
+        expect(outlineLine(platoon, indexTree([platoon]))).toBe('Waiting on 1st Section (draft), 2nd Section (not started)');
+        // The outline's top unit says it in a sentence when it waits on every unit under it.
+        expect(outlineLine(platoon, indexTree([platoon]), { summary: true })).toBe('Waiting on both sections.');
+        const c = leaf(13, '3rd Section', 'draft');
+        const three = { ...platoon, coverage: { sent: 0, of: 3, missing: [11, 12, 13] }, children: [a, b, c] };
+        expect(outlineLine(three, indexTree([three]), { summary: true })).toBe('Waiting on all 3 sections.');
+        const some = { ...platoon, coverage: { sent: 1, of: 2, missing: [12] } };
+        expect(outlineLine(some, indexTree([some]), { summary: true })).toBe('Waiting on 2nd Section (not started)');
+    });
+
+    it('says when a report was sent and its figures, and an unsent one by its leader and state', () => {
+        expect(outlineLine(leaf(1, 'A', 'sent', { sentAt: '2026-12-07T09:12:00Z' }), new Map())).toBe('Sent Mon 07DEC26 09 12Z · 9 troopers · RC 75% · SP n/a · 2 at risk');
+        expect(outlineLine({ ...leaf(1, 'A', 'draft'), leader: 'SGT Miller.J' }, new Map())).toBe('SGT Miller.J · not sent yet');
+        expect(outlineLine(leaf(1, 'A', 'not_started', { kpis: null }), new Map())).toBe('Leader vacant · not started');
     });
 });

@@ -1,4 +1,4 @@
-import { PhCheckCircle, PhCircleDashed, PhPauseCircle, PhPencilSimple } from '@phosphor-icons/vue';
+import { PhCheck, PhCircleDashed, PhHourglassMedium, PhPencilSimple } from '@phosphor-icons/vue';
 import { forumDate, weekPhrase, zuluTime } from './forumDate';
 
 // Pure helpers behind the report roll-up workspace (Story 5.8). The server sends the chain as a
@@ -7,21 +7,22 @@ import { forumDate, weekPhrase, zuluTime } from './forumDate';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// The status vocabulary. Holding uses info so it reads as "waiting on the chain", not late.
+// The status vocabulary, in the picked Epic 5 briefing's tones (Story 10.16, epic5/data.js): a draft is work in hand
+// (info), holding waits on the chain below it (warn).
 export const STATUS = {
     sent: { label: 'Sent', variant: 'good' },
-    draft: { label: 'Draft', variant: 'warn' },
-    holding: { label: 'Holding', variant: 'info' },
+    draft: { label: 'Draft', variant: 'info' },
+    holding: { label: 'Holding', variant: 'warn' },
     not_started: { label: 'Not started', variant: 'neutral' },
 };
 
 // A report's send status as a StatusLabel (Story 10.4, was Reports/StatusPill; report-p2.html `.pill`): sent, draft,
-// holding (waiting on the chain below it) or not started, which is dashed as nothing is settled yet. Text and icon both
-// carry the state, never colour alone. The word is `STATUS[status].label`.
-const STATUS_ICONS = { sent: PhCheckCircle, draft: PhPencilSimple, holding: PhPauseCircle, not_started: PhCircleDashed };
+// holding (waiting on the chain below it) or not started, with the briefing's icons (epic5/ReportStatus.vue). Text and
+// icon both carry the state, never colour alone. The word is `STATUS[status].label`.
+const STATUS_ICONS = { sent: PhCheck, draft: PhPencilSimple, holding: PhHourglassMedium, not_started: PhCircleDashed };
 
 export function statusLabel(status) {
-    return { tone: STATUS[status].variant, icon: STATUS_ICONS[status], dashed: status === 'not_started' };
+    return { tone: STATUS[status].variant, icon: STATUS_ICONS[status] };
 }
 
 export const TYPE_LABEL = {
@@ -159,4 +160,40 @@ export function reminderText(node, { weekStart, reportDue, origin, now = Date.no
 
     return `Reminder: the ${unit} weekly report for the ${weekPhrase(weekStart)} ${deadline}. `
         + `Send it from the Leadership Portal: ${origin}${node.reportUrl}`;
+}
+
+// A unit's line in the roll-up outline (Story 10.16, the picked Epic 5 briefing): who a unit is still waiting on, or
+// when it sent and its key figures in words. An unsent unit with nothing missing below it says its own state, its
+// leader and its state. `byId` is `indexTree()`'s map. Null figures (a sent snapshot that cannot be read) are never words.
+// With `{ summary: true }` (the outline's top unit) a unit waiting on every one of two or more children says so in a
+// sentence, as the briefing's header does: "Waiting on both platoons.", "Waiting on all 3 sections.".
+export function outlineLine(node, byId, { summary = false } = {}) {
+    const missing = node.status === 'sent' ? [] : (node.coverage?.missing ?? []).map((id) => byId.get(id)?.node).filter(Boolean);
+    const children = node.children ?? [];
+    if (summary && missing.length > 1 && missing.length === children.length) {
+        const types = new Set(missing.map((child) => child.type));
+        const noun = types.size === 1 && PLURAL[missing[0].type] ? PLURAL[missing[0].type].toLowerCase() : 'units';
+
+        return missing.length === 2 ? `Waiting on both ${noun}.` : `Waiting on all ${missing.length} ${noun}.`;
+    }
+    if (missing.length) {
+        return `Waiting on ${missing.map((child) => `${child.name} (${STATUS[displayStatus(child)].label.toLowerCase()})`).join(', ')}`;
+    }
+
+    if (node.status === 'sent') {
+        const figures = node.kpis ? outlineFigures(node.kpis) : null;
+
+        return [`Sent ${dayTime(node.sentAt)}`, figures].filter(Boolean).join(' · ');
+    }
+
+    // The briefing's unsent line: who leads it and where it stands ("SGT Miller.J · not sent yet"). Its live figures
+    // stay in the report flyout, never standing in for a sent report's.
+    return `${node.leader ?? 'Leader vacant'} · ${node.status === 'draft' ? 'not sent yet' : 'not started'}`;
+}
+
+function outlineFigures(kpis) {
+    const rc = percent(kpis.rc);
+    const sp = percent(kpis.sp);
+
+    return [`${kpis.strength} ${kpis.strength === 1 ? 'trooper' : 'troopers'}`, `RC ${rc === null ? 'n/a' : `${rc}%`}`, `SP ${sp === null ? 'n/a' : `${sp}%`}`, `${kpis.atRisk} at risk`].join(' · ');
 }

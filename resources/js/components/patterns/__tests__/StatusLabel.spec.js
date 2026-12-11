@@ -58,9 +58,10 @@ describe('StatusLabel', () => {
     describe('a report status (was Reports/StatusPill)', () => {
         it.each([
             ['sent', 'text-success', false],
-            ['draft', 'text-warning', false],
-            ['holding', 'text-info', false],
-            ['not_started', 'text-muted-foreground', true],
+            // The picked Epic 5 briefing's tones (Story 10.16): a draft is work in hand, holding waits on the chain below.
+            ['draft', 'text-info', false],
+            ['holding', 'text-warning', false],
+            ['not_started', 'text-muted-foreground', false],
         ])('draws %s in its tone with an icon', (status, tone, dashed) => {
             const wrapper = label(statusLabel(status));
 
