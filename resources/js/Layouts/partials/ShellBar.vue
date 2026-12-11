@@ -4,7 +4,7 @@
 // so it never scrolls away: a leader must never forget whose eyes or hands they are using. The words go in the default
 // slot, the way out in `actions`; `actions` buttons take the `shell-bar-action` look below.
 defineProps({
-    tone: { type: String, default: 'gold', validator: (value) => ['gold', 'red'].includes(value) },
+    tone: { type: String, default: 'gold', validator: (value) => ['gold', 'red', 'blue'].includes(value) },
     icon: { type: [Object, Function], required: true },
 });
 </script>
@@ -13,7 +13,7 @@ defineProps({
     <div
         role="status"
         class="flex h-9 items-center justify-center gap-3 px-3 text-[13px] sm:px-4"
-        :class="tone === 'red' ? 'bg-destructive text-white dark:bg-[hsl(3_68%_42%)]' : 'bg-primary text-primary-foreground'"
+        :class="tone === 'red' ? 'bg-destructive text-white dark:bg-[hsl(3_68%_42%)]' : tone === 'blue' ? 'bg-[hsl(206_64%_40%)] text-white' : 'bg-primary text-primary-foreground'"
         :data-tone="tone"
         data-slot="shell-bar"
     >

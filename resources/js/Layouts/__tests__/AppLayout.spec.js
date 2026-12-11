@@ -713,13 +713,20 @@ describe('AppLayout', () => {
             expect(shellTop()).toBe('7.5rem');
         });
 
-        it('shows the tutorial as the page notice, first even when a report falls due, with the frame round the portal', () => {
+        it('shows the tutorial as a bar across the top, above the header, and leaves the page notice to the report due', () => {
             wrapper = mountLayout({
                 extra: {
                     tutorialMode: { title: 'Run a roll call', steps: [{ id: 'a', title: 'Open it', done: false }] },
                     reportsDue: { due: '2026-10-10T23:59:00+00:00', reports: [{ kind: 'unit', label: '1/A/1-7', href: '/reports/4/2026-10-10' }] },
                 },
             });
+
+            const bar = wrapper.get('[data-testid="tutorial-banner"]');
+            expect(bar.attributes('data-slot')).toBe('shell-bar');
+            expect(bar.element.compareDocumentPosition(wrapper.get('[data-testid="global-header"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(wrapper.get('[data-slot="notice-stack"]').find('[data-testid="report-due-banner"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="tutorial-frame"]').exists()).toBe(true);
+        });
 
             const stack = wrapper.get('[data-slot="notice-stack"]');
             expect(stack.find('[data-testid="tutorial-banner"]').exists()).toBe(true);

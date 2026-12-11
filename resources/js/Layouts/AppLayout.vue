@@ -174,9 +174,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
          that shows. The sidebar starts under it, and a page's own sticky parts offset from it so they stop below it. -->
     <SidebarProvider
         class="flex-col"
-        :style="{ '--sidebar-width': '15rem', '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0)}rem` }"
+        :style="{ '--sidebar-width': '15rem', '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0) + (inTutorial ? 2.25 : 0)}rem` }"
     >
         <div class="sticky top-0 z-30 w-full">
+            <TutorialBanner v-if="inTutorial" />
             <ActingAsBanner />
             <ViewAsBanner />
             <header class="flex h-12 items-center gap-3 border-b border-border bg-card px-3 sm:gap-4 sm:px-4" data-testid="global-header">
@@ -243,10 +244,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                         <BookmarkToggle quiet />
                     </div>
 
-                    <!-- The shell's messages go through the page's one notice (Story 10.3): the tutorial, the reports due
+                    <!-- The shell's messages go through the page's one notice (Story 10.3): the reports due
                          today and an outdated changelog, the most urgent first. -->
                     <NoticeStack class="mt-3 empty:hidden">
-                        <TutorialBanner v-if="inTutorial" data-pinned />
                         <Notice v-if="reportsDue" tone="warning" data-testid="report-due-banner">
                             <ul class="space-y-0.5">
                                 <li v-for="report in reportsDue.reports" :key="report.href" data-testid="report-due-item">
