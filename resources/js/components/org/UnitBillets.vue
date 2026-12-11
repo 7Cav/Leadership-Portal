@@ -1,11 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { PhCaretDown, PhCaretRight, PhWarning } from '@phosphor-icons/vue';
+import { PhWarning } from '@phosphor-icons/vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import ReasonDialog from '@/components/ReasonDialog.vue';
 import BilletAssignForm from './BilletAssignForm.vue';
-import { conflictHeading, holdersLabel, joinAnd, otherUnitsLabel, placementUnits, postBillet, sameNameSentence, sourceLabel } from '@/lib/billets';
+import { conflictHeading, joinAnd, otherUnitsLabel, placementUnits, postBillet, sameNameSentence, sourceLabel } from '@/lib/billets';
 
 // The selected unit's billets on Org structure, for an Admin (2026-11-13): every billet whose holders land in this
 // unit, how many hold it now, and why (a rule, an Admin's placement, or the unit it commands). An Admin adds a billet
@@ -22,7 +22,6 @@ const props = defineProps({
     unitOptions: { type: Array, default: () => [] },
 });
 
-const open = ref(false);
 const moving = ref(null);
 const adding = ref(false);
 const removing = ref(null);
@@ -119,90 +118,98 @@ function remove(reason) {
 </script>
 
 <template>
-    <section data-testid="unit-billets" aria-label="Billets" class="mb-4 rounded-lg border border-border p-3">
-        <button
-            type="button"
-            class="flex w-full items-center gap-1.5 text-left text-[13px] font-semibold"
-            :aria-expanded="open"
-            aria-controls="unit-billets-list"
-            data-testid="unit-billets-toggle"
-            @click="open = !open"
-        >
-            <component :is="open ? PhCaretDown : PhCaretRight" class="size-3.5" aria-hidden="true" />
-            Billets
-            <span class="font-normal text-muted-foreground">{{ billets.length }}</span>
-            <PhWarning v-if="activeConflicts.length" class="size-3.5 text-warning" aria-label="A billet here is in two units" data-testid="unit-billets-conflict-icon" />
-        </button>
+    <section data-testid="unit-billets" aria-labelledby="unit-billets-heading">
+        <div class="mb-2 flex items-center justify-between gap-4">
+            <h3 id="unit-billets-heading" class="flex items-center gap-1.5 font-semibold">
+                Billets
+                <PhWarning v-if="activeConflicts.length" class="size-3.5 text-warning" aria-label="A billet here is in two units" data-testid="unit-billets-conflict-icon" />
+            </h3>
+            <Button v-if="!adding" type="button" variant="link" size="sm" class="h-auto p-0" data-testid="unit-billet-add" @click="adding = true">Place a billet here</Button>
+        </div>
 
-        <div v-show="open" id="unit-billets-list">
-            <ul v-if="activeConflicts.length" class="mt-2 space-y-1.5" aria-label="Billets in two units">
-                <li
-                    v-for="(conflict, index) in activeConflicts"
-                    :key="index"
-                    data-testid="unit-billet-conflict"
-                    role="alert"
-                    class="rounded-md border border-warning/40 bg-warning/8 px-2.5 py-1.5 text-xs"
-                >
-                    <span class="font-medium">{{ conflictHeading(conflict) }}.</span> {{ conflictSummary(conflict) }} Sort it out in the card at the top of the page.
-                </li>
-            </ul>
-            <ul v-if="acknowledgedConflicts.length" class="mt-2 space-y-1" aria-label="Billets in two units, marked fine">
-                <li v-for="(conflict, index) in acknowledgedConflicts" :key="index" data-testid="unit-billet-acknowledged" class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-                    <span>{{ conflict.title }}: also in {{ otherUnitsLabel(conflict, unitId) }} · marked fine</span>
-                    <Button type="button" variant="link" size="sm" class="h-auto p-0 text-xs" data-testid="unit-billet-acknowledged-undo" @click="undoing = conflict">Flag again</Button>
-                </li>
-            </ul>
-
-            <p v-if="!billets.length" class="mt-2 text-xs text-muted-foreground" data-testid="unit-billets-empty">No billet lands its holders in this unit.</p>
-            <ul v-else class="mt-2 max-h-72 space-y-1.5 overflow-y-auto text-[13px]">
-                <li v-for="billet in billets" :key="billet.positionId" data-testid="unit-billet" class="rounded-md border border-border px-2.5 py-1.5">
-                    <div class="flex flex-wrap items-baseline gap-x-2">
-                        <span class="font-medium">{{ billet.title }}</span>
-                        <span class="text-xs text-muted-foreground">{{ holdersLabel(billet.holders) }}</span>
-                    </div>
-                    <p class="text-xs text-muted-foreground" data-testid="unit-billet-source">{{ sourceLabel(billet) }}</p>
-                    <p v-if="billet.renamedFrom" data-testid="unit-billet-renamed" class="mt-1 text-xs">
-                        Renamed in the Cav: {{ billet.renamedFrom }} → {{ billet.title }}.
-                        <Button type="button" variant="link" size="sm" class="h-auto p-0 text-xs" :disabled="confirming === billet.positionId" data-testid="unit-billet-confirm" @click="confirmName(billet)">
-                            Confirm name
-                        </Button>
-                    </p>
-                    <div v-if="moving !== billet.positionId && (billet.movable || billet.removable)" class="mt-1 flex gap-3">
-                        <Button v-if="billet.movable" type="button" variant="link" size="sm" class="h-auto p-0 text-xs" data-testid="unit-billet-move" @click="moving = billet.positionId">
-                            Move
-                        </Button>
-                        <Button v-if="billet.removable" type="button" variant="link" size="sm" class="h-auto p-0 text-xs" data-testid="unit-billet-remove" @click="removing = billet">
-                            Remove
-                        </Button>
-                    </div>
-                    <BilletAssignForm
-                        v-if="moving === billet.positionId"
-                        :position-id="billet.positionId"
-                        :options="otherUnits"
-                        pick-label="Unit"
-                        submit-label="Move billet"
-                        testid="unit-billet-move-form"
-                        @done="done('Billet moved')"
-                        @cancel="moving = null"
-                    />
-                </li>
-            </ul>
-
-            <Button v-if="!adding" type="button" variant="secondary" size="sm" class="mt-2" data-testid="unit-billet-add" @click="adding = true">Add billet</Button>
-            <BilletAssignForm
-                v-else
-                :unit-id="unitId"
-                :options="addOptions"
-                pick-label="Billet"
-                submit-label="Add billet"
-                testid="unit-billet-add-form"
-                @done="done('Billet added')"
-                @cancel="adding = false"
-            />
+        <div v-if="adding" class="mb-3 rounded-md bg-muted/40 px-3 py-2.5">
+            <BilletAssignForm :unit-id="unitId" :options="addOptions" pick-label="Billet" submit-label="Add billet" testid="unit-billet-add-form" @done="done('Billet added')" @cancel="adding = false" />
             <p class="mt-1.5 text-xs text-muted-foreground" data-testid="unit-billets-footer">
                 A billet you place here stays here, even if the Cav would put it elsewhere. People move on the next roster sync.
             </p>
         </div>
+
+        <ul v-if="activeConflicts.length" class="mb-2 space-y-1.5" aria-label="Billets in two units">
+            <li
+                v-for="(conflict, index) in activeConflicts"
+                :key="index"
+                data-testid="unit-billet-conflict"
+                role="alert"
+                class="rounded-md border border-warning/40 bg-warning/8 px-2.5 py-1.5 text-xs"
+            >
+                <span class="font-medium">{{ conflictHeading(conflict) }}.</span> {{ conflictSummary(conflict) }} Sort it out under Needs a look.
+            </li>
+        </ul>
+        <ul v-if="acknowledgedConflicts.length" class="mb-2 space-y-1" aria-label="Billets in two units, marked fine">
+            <li v-for="(conflict, index) in acknowledgedConflicts" :key="index" data-testid="unit-billet-acknowledged" class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+                <span>{{ conflict.title }}: also in {{ otherUnitsLabel(conflict, unitId) }} · marked fine</span>
+                <Button type="button" variant="link" size="sm" class="h-auto p-0 text-xs" data-testid="unit-billet-acknowledged-undo" @click="undoing = conflict">Flag again</Button>
+            </li>
+        </ul>
+
+        <p v-if="!billets.length" class="text-[13px] text-muted-foreground" data-testid="unit-billets-empty">No billet lands its holders in this unit.</p>
+        <table v-else class="w-full text-[14px]">
+            <tbody>
+                <template v-for="billet in billets" :key="billet.positionId">
+                    <tr data-testid="unit-billet" class="border-b border-border last:border-b-0">
+                        <td class="py-2 pr-3 font-medium">{{ billet.title }}</td>
+                        <td class="py-2 pr-3 text-[13px] text-muted-foreground" data-testid="unit-billet-source">{{ sourceLabel(billet) }}</td>
+                        <td class="py-2 text-right text-[13px] whitespace-nowrap">
+                            <button
+                                v-if="billet.renamedFrom"
+                                type="button"
+                                class="text-warning underline underline-offset-2 disabled:opacity-60"
+                                :title="`Renamed in the Cav: ${billet.renamedFrom} → ${billet.title}. Confirm the unit still fits.`"
+                                :disabled="confirming === billet.positionId"
+                                data-testid="unit-billet-confirm"
+                                @click="confirmName(billet)"
+                            >
+                                <span data-testid="unit-billet-renamed"><span class="sr-only">Renamed in the Cav: {{ billet.renamedFrom }} → {{ billet.title }}. </span>Renamed: check</span>
+                            </button>
+                            <span v-else class="text-muted-foreground">{{ billet.holders ? `${billet.holders} ${billet.holders === 1 ? 'holds' : 'hold'} it` : 'vacant' }}</span>
+                            <template v-if="moving !== billet.positionId">
+                                <button
+                                    v-if="billet.movable"
+                                    type="button"
+                                    class="ml-3 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                    data-testid="unit-billet-move"
+                                    @click="moving = billet.positionId"
+                                >
+                                    Move
+                                </button>
+                                <button
+                                    v-if="billet.removable"
+                                    type="button"
+                                    class="ml-3 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                    data-testid="unit-billet-remove"
+                                    @click="removing = billet"
+                                >
+                                    Remove
+                                </button>
+                            </template>
+                        </td>
+                    </tr>
+                    <tr v-if="moving === billet.positionId" class="border-b border-border last:border-b-0">
+                        <td colspan="3" class="pb-2.5">
+                            <BilletAssignForm
+                                :position-id="billet.positionId"
+                                :options="otherUnits"
+                                pick-label="Unit"
+                                submit-label="Move billet"
+                                testid="unit-billet-move-form"
+                                @done="done('Billet moved')"
+                                @cancel="moving = null"
+                            />
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
 
         <ReasonDialog
             :open="undoing !== null"

@@ -36,11 +36,13 @@ function mountPage(props = {}) {
 }
 
 describe('Settings/OrgStructure placement', () => {
-    it('counts HQ staff in their unit: the platoon shows its own PSG plus its section', () => {
+    it('counts HQ staff in their unit: the platoon shows its own PSG plus its section', async () => {
         const wrapper = mountPage();
 
-        expect(wrapper.find('[data-testid="unit-row-2"]').text()).toContain('Headcount 3');
-        expect(wrapper.find('[data-testid="unit-row-3"]').text()).toContain('Headcount 2');
+        await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+        expect(wrapper.find('[data-testid="detail-panel"] header').text()).toContain('3 troopers');
+        await wrapper.find('[data-testid="unit-row-3"]').trigger('click');
+        expect(wrapper.find('[data-testid="detail-panel"] header').text()).toContain('2 troopers');
     });
 
     it('hides New Recruits by default and shows them on the toggle', async () => {
@@ -50,7 +52,7 @@ describe('Settings/OrgStructure placement', () => {
         expect(wrapper.find('[data-testid="unit-row-4"]').exists()).toBe(true);
 
         await wrapper.find('[data-testid="show-recruits"]').trigger('click');
-        expect(wrapper.find('[data-testid="unit-row-5"]').text()).toContain('Headcount 1');
+        expect(wrapper.find('[data-testid="unit-row-5"]').text()).toContain('New Recruits');
     });
 
     it('offers no toggle when there is no New Recruits group', () => {
@@ -89,11 +91,11 @@ describe('Settings/OrgStructure placement', () => {
     it('shows "Lead: vacant" for a unit whose lead billet nobody holds, and the holder otherwise', async () => {
         const wrapper = mountPage();
 
-        expect(wrapper.find('[data-testid="lead-vacant-2"]').text()).toBe('Lead: vacant');
+        expect(wrapper.find('[data-testid="lead-vacant-2"]').attributes('aria-label')).toBe('Lead: vacant');
         expect(wrapper.find('[data-testid="lead-vacant-3"]').exists()).toBe(false);
 
         await wrapper.find('[data-testid="unit-row-3"]').trigger('click');
-        expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('Lead: SGT Abernathy.L');
+        expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('SGT Abernathy.L');
         // The lead's rank insignia, decorative since the rank is written beside it.
         expect(wrapper.get('[data-testid="detail-lead"] [data-testid="rank-insignia"] img').attributes('src')).toBe('/assets/ranks/insignia/SGT.png');
     });
@@ -103,12 +105,12 @@ describe('Settings/OrgStructure placement', () => {
         const withLabel = (id, label, lead_standin = null) => UNITS.map((unit) => (unit.id === id ? { ...unit, lead_vacant_label: label, lead_standin } : unit));
         let wrapper = mountPage({ units: withLabel(2, 'PL vacant', standin) });
 
-        expect(wrapper.find('[data-testid="lead-vacant-2"]').text()).toBe('PL vacant');
+        expect(wrapper.find('[data-testid="lead-vacant-2"]').attributes('aria-label')).toBe('PL vacant');
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-        expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('Lead: SSG Hollis.P (PSG, acting PL)');
+        expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('SSG Hollis.P (PSG, acting PL)');
 
         wrapper = mountPage({ units: withLabel(2, 'HQ vacant') });
-        expect(wrapper.find('[data-testid="lead-vacant-2"]').text()).toBe('HQ vacant');
+        expect(wrapper.find('[data-testid="lead-vacant-2"]').attributes('aria-label')).toBe('HQ vacant');
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
         expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('HQ vacant');
     });
@@ -122,14 +124,13 @@ describe('Settings/OrgStructure placement', () => {
         expect(labelPatch).toHaveBeenCalledWith('/settings/org-structure/2/label', expect.any(Object));
     });
 
-    it('offers HQ nodes and groups as placement targets, not only sections', async () => {
+    it('points an Admin to the roster\'s Unplaced view to place troopers the sync could not place', async () => {
         const wrapper = mountPage({ isAdmin: true, unplacedTroopers: [{ id: 9, cav_id: 9, username: 'Doe.J', rank: 'PFC', mos: null, billet: 'S1 Clerk', position_id: 1 }], unplacedTotal: 1 });
 
-        await wrapper.find('[data-testid="assign-trooper"]').trigger('click');
-        const options = searchLabels(wrapper, 'assign-section');
-
-        expect(options.some((text) => text.includes('1/D/DEVCOM'))).toBe(true);
-        expect(options.some((text) => text.includes('Extended Leave of Absence'))).toBe(true);
+        await wrapper.find('[data-testid="needs-a-look"]').trigger('click');
+        expect(wrapper.get('[data-testid="unplaced-count"]').text()).toBe('1 trooper the roster sync could not place');
+        expect(wrapper.get('[data-testid="unplaced-link"]').attributes('href')).toBe('/roster?show=unplaced');
+        expect(wrapper.find('[data-testid="assign-trooper"]').exists()).toBe(false);
     });
 
     describe('acting lead', () => {
@@ -147,7 +148,7 @@ describe('Settings/OrgStructure placement', () => {
 
             expect(wrapper.find('[data-testid="lead-vacant-2"]').exists()).toBe(false);
             await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-            expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('Lead: SGT Taylor.C (acting)');
+            expect(wrapper.find('[data-testid="detail-lead"]').text()).toBe('SGT Taylor.C (acting)');
             // Not an Admin: no acting-lead controls.
             expect(wrapper.find('[data-testid="acting-lead"]').exists()).toBe(false);
         });

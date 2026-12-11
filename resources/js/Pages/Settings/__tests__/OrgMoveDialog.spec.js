@@ -8,6 +8,7 @@ import { moveOutcome, movePreview, ordinalOf } from '@/lib/unitDesignation';
 // The Move dialog (2026-11-02): a move rebuilds the designation from the new parent, and a clash there is settled before
 // the save. The edit form is reactive here so the dialog follows the picked parent, as it does in the page.
 const sent = [];
+const sentNames = [];
 
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
@@ -24,6 +25,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
             clearErrors: vi.fn(),
             patch(url) {
                 sent.push({ url, parent_id: this.parent_id, clash: this.clash, clash_ordinal: this.clash_ordinal });
+                sentNames.push({ name: this.name, callsign: this.callsign });
             },
         }),
 }));
@@ -47,8 +49,10 @@ const inBody = (testid) => document.body.querySelector(`[data-testid="${testid}"
 async function openMove(list, parentId) {
     const wrapper = mount(OrgStructure, { props: { units: list, isAdmin: true }, attachTo: document.body });
     await wrapper.find('[data-testid="unit-row-5"]').trigger('click');
+    // The Under line's pencil opens the Move dialog, which picks the new parent itself.
+    await wrapper.find('[data-testid="edit-line-under"]').trigger('click');
+    await flushPromises();
     await chooseSearch(wrapper, 'edit-parent_id', parentId);
-    await wrapper.find('[data-testid="edit-unit-form"]').trigger('submit');
     await flushPromises();
     return wrapper;
 }
@@ -75,6 +79,7 @@ async function choose(value) {
 
 afterEach(() => {
     sent.length = 0;
+    sentNames.length = 0;
     document.body.innerHTML = '';
 });
 
@@ -118,14 +123,30 @@ describe('moveOutcome', () => {
 });
 
 describe('Settings/OrgStructure Move dialog', () => {
+    it('moves the unit alone, leaving out a rename typed on the Name line and not saved (10.20 review findings)', async () => {
+        const wrapper = mount(OrgStructure, { props: { units: units(), isAdmin: true }, attachTo: document.body });
+        await wrapper.find('[data-testid="unit-row-5"]').trigger('click');
+        await wrapper.find('[data-testid="edit-line-name"]').trigger('click');
+        await wrapper.find('[data-testid="edit-name"]').setValue('Renamed Platoon');
+        await wrapper.find('[data-testid="edit-line-under"]').trigger('click');
+        await flushPromises();
+        await chooseSearch(wrapper, 'edit-parent_id', 9);
+        await flushPromises();
+
+        inBody('move-confirm').click();
+        expect(sent[0].parent_id).toBe(9);
+        expect(sentNames[0]).toEqual({ name: '1st Platoon', callsign: '1/A/1-7' });
+        wrapper.unmount();
+    });
+
     it('saves straight away when nothing under the new parent holds the designation', async () => {
         const wrapper = await openMove(units(), 9);
 
         expect(inBody('move-summary').textContent).toContain('1st Platoon moves from Alpha Company to Hotel Company');
         expect(inBody('move-summary').textContent).toContain('the unit under it');
         expect(inBody('move-clash')).toBeNull();
-        expect(rowText(5)).toEqual({ before: '1st Platoon, Alpha Company 1/A/1-7', after: 'becomes 1st Platoon, Hotel Company 1/H/1-7' });
-        expect(inBody('move-row-below-5').textContent).toContain('Its 1 section');
+        expect(rowText(5)).toEqual({ before: '1st Platoon, Alpha Company 1/A/1-7', after: '1st Platoon, Hotel Company 1/H/1-7' });
+        expect(inBody('move-row-below-toggle-5').textContent).toContain('Its 1 section');
         expect(inBody('move-row-below-5').textContent).toMatch(/1st Section\s*1\/1\/A\/1-7\s*→\s*1\/1\/H\/1-7/);
 
         inBody('move-confirm').click();
@@ -146,8 +167,8 @@ describe('Settings/OrgStructure Move dialog', () => {
 
         await pick('clash-swap');
         expect(inBody('move-confirm').disabled).toBe(false);
-        expect(rowText(5)).toEqual({ before: '1st Platoon, Alpha Company 1/A/1-7', after: 'becomes 1st Platoon, Golf Company 1/G/1-7' });
-        expect(rowText(7)).toEqual({ before: '1st Platoon, Golf Company 1/G/1-7', after: 'becomes 1st Platoon, Alpha Company 1/A/1-7' });
+        expect(rowText(5)).toEqual({ before: '1st Platoon, Alpha Company 1/A/1-7', after: '1st Platoon, Golf Company 1/G/1-7' });
+        expect(rowText(7)).toEqual({ before: '1st Platoon, Golf Company 1/G/1-7', after: '1st Platoon, Alpha Company 1/A/1-7' });
         inBody('move-confirm').click();
         expect(sent.at(-1)).toMatchObject({ parent_id: 4, clash: 'swap' });
         wrapper.unmount();
@@ -158,21 +179,21 @@ describe('Settings/OrgStructure Move dialog', () => {
 
         await pick('clash-renumber-existing');
         expect(inBody('clash-ordinal-label').textContent.trim()).toBe('New number for the 1st Platoon already in Golf Company');
-        expect(rowText(7).after).toBe('becomes 1st Platoon, Golf Company pick a number');
+        expect(rowText(7).after).toBe('1st Platoon, Golf Company pick a number');
         const offered = [...inBody('clash-ordinal').querySelectorAll('option')].map((option) => option.value).filter(Boolean);
         expect(offered).toEqual(['3', '4', '5', '6', '7', '8', '9']);
         expect(inBody('move-confirm').disabled).toBe(true);
 
         await choose('3');
-        expect(rowText(7)).toEqual({ before: '1st Platoon, Golf Company 1/G/1-7', after: 'becomes 3rd Platoon, Golf Company 3/G/1-7' });
-        expect(rowText(5).after).toBe('becomes 1st Platoon, Golf Company 1/G/1-7');
+        expect(rowText(7)).toEqual({ before: '1st Platoon, Golf Company 1/G/1-7', after: '3rd Platoon, Golf Company 3/G/1-7' });
+        expect(rowText(5).after).toBe('1st Platoon, Golf Company 1/G/1-7');
         inBody('move-confirm').click();
         expect(sent.at(-1)).toMatchObject({ clash: 'renumber_existing', clash_ordinal: '3' });
 
         await pick('clash-renumber-moved');
         expect(inBody('clash-ordinal-label').textContent.trim()).toBe('New number for the moved platoon');
         await choose('4');
-        expect(rowText(5).after).toBe('becomes 4th Platoon, Golf Company 4/G/1-7');
+        expect(rowText(5).after).toBe('4th Platoon, Golf Company 4/G/1-7');
         expect(inBody('move-row-below-5').textContent).toMatch(/1\/1\/A\/1-7\s*→\s*1\/4\/G\/1-7/);
         expect(inBody('move-row-7')).toBeNull();
         inBody('move-confirm').click();

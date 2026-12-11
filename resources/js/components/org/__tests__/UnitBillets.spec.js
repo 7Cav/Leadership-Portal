@@ -32,18 +32,17 @@ describe('UnitBillets', () => {
 
     it('opens to each billet with its holders and why it lands here', async () => {
         wrapper = mountList();
-        expect(wrapper.find('[data-testid="unit-billets-toggle"]').attributes('aria-expanded')).toBe('false');
-
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
 
         const rows = wrapper.findAll('[data-testid="unit-billet"]');
         expect(rows).toHaveLength(3);
-        expect(rows[0].text()).toContain('1 holder');
+        expect(rows[0].text()).toContain('1 holds it');
         expect(rows.map((row) => row.find('[data-testid="unit-billet-source"]').text())).toEqual(['Rule: line billet in A/1-7', 'Placed by an Admin', 'Commands this unit']);
-        expect(rows[1].text()).toContain('vacant');
+        expect(rows[1].text()).toContain('Renamed: check');
+        expect(rows[2].text()).toContain('2 hold it');
         // Only an Admin's placement can be removed.
         expect(rows.map((row) => row.find('[data-testid="unit-billet-remove"]').exists())).toEqual([false, true, false]);
-        // The footer in plain words, without the import's jargon.
+        // The footer in plain words, without the import's jargon, under the form that places a billet here.
+        await wrapper.find('[data-testid="unit-billet-add"]').trigger('click');
         expect(wrapper.find('[data-testid="unit-billets-footer"]').text()).toBe(
             'A billet you place here stays here, even if the Cav would put it elsewhere. People move on the next roster sync.',
         );
@@ -52,7 +51,6 @@ describe('UnitBillets', () => {
 
     it('shows a rename with old and new name and confirms it', async () => {
         wrapper = mountList();
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
 
         expect(wrapper.find('[data-testid="unit-billet-renamed"]').text()).toContain('WoR Start-Up → War of Rights Start-Up');
         await wrapper.find('[data-testid="unit-billet-confirm"]').trigger('click');
@@ -62,7 +60,6 @@ describe('UnitBillets', () => {
 
     it('moves a billet to another unit with a reason, never offering the unit it is in', async () => {
         wrapper = mountList();
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
         await wrapper.find('[data-testid="unit-billet-move"]').trigger('click');
 
         expect(searchLabels(wrapper, 'unit-billet-move-form-pick')).toEqual(['2/1/A/1-7 · 2nd Section']);
@@ -75,7 +72,6 @@ describe('UnitBillets', () => {
 
     it('adds a billet from the Cav list, and asks before moving one an Admin placed elsewhere', async () => {
         wrapper = mountList();
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
         await wrapper.find('[data-testid="unit-billet-add"]').trigger('click');
 
         // A billet already here is not offered.
@@ -97,7 +93,6 @@ describe('UnitBillets', () => {
 
     it('asks before placing a billet at another level than its title names, and keeps that answer when a move is asked next', async () => {
         wrapper = mountList();
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
         await wrapper.find('[data-testid="unit-billet-add"]').trigger('click');
         await chooseSearch(wrapper, 'unit-billet-add-form-pick', 780);
         await wrapper.find('[data-testid="unit-billet-add-form-reason"]').setValue('Company runner');
@@ -137,7 +132,6 @@ describe('UnitBillets', () => {
 
     it('asks the same before moving a company billet to a section', async () => {
         wrapper = mountList();
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
         await wrapper.findAll('[data-testid="unit-billet-move"]').at(2).trigger('click');
         await chooseSearch(wrapper, 'unit-billet-move-form-pick', 11);
         await wrapper.find('[data-testid="unit-billet-move-form-reason"]').setValue('Acting section lead');
@@ -167,10 +161,9 @@ describe('UnitBillets', () => {
         });
 
         expect(wrapper.find('[data-testid="unit-billets-conflict-icon"]').exists()).toBe(true);
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
 
         expect(wrapper.find('[data-testid="unit-billet-conflict"]').text()).toBe(
-            'Billet placed in two units. Commander A/1-7 is set up in both B/1-7 and A/1-7. Its holder is in B/1-7 now. Sort it out in the card at the top of the page.',
+            'Billet placed in two units. Commander A/1-7 is set up in both B/1-7 and A/1-7. Its holder is in B/1-7 now. Sort it out under Needs a look.',
         );
     });
 
@@ -191,7 +184,6 @@ describe('UnitBillets', () => {
         });
 
         expect(wrapper.find('[data-testid="unit-billets-conflict-icon"]').exists()).toBe(false);
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
 
         expect(wrapper.find('[data-testid="unit-billet-conflict"]').exists()).toBe(false);
         const marked = wrapper.find('[data-testid="unit-billet-acknowledged"]');
@@ -213,7 +205,6 @@ describe('UnitBillets', () => {
 
     it('removes an Admin placement with a reason', async () => {
         wrapper = mountList();
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
         await wrapper.find('[data-testid="unit-billet-remove"]').trigger('click');
         await flushPromises();
 

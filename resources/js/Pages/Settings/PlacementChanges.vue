@@ -1,17 +1,17 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { PhArrowsLeftRight, PhLockSimple } from '@phosphor-icons/vue';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PhArrowRight, PhArrowsLeftRight, PhArrowUUpLeft } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
+import PageHeader from '@/components/patterns/PageHeader.vue';
 import OrgStructureTabs from '@/components/settings/OrgStructureTabs.vue';
-import { forumDate, forumZulu } from '@/lib/forumDate';
+import { forumDate, zuluTime } from '@/lib/forumDate';
 
-// Placement changes: every move between units the roster sync or an Admin wrote over the last days, newest first, so a
-// wrong milpac edit is caught the day it happens. Each change is `{ at, trooperId, trooper, from, to, source, by,
-// reversedAt, reverses }` (`Milpac\PlacementHistory::changesSince()`): `reversedAt` is when the move was undone, and
-// `reverses` marks the move that undid one.
+// Placement changes, Org structure's second tab (Story 10.20, the recommended design): every move between units the
+// roster sync or an Admin wrote over the last days, newest first and grouped by day, so a wrong milpac edit is caught
+// the day it happens. Each change is `{ at, trooperId, trooper, from, to, source, by, reversedAt, reverses }`
+// (`Milpac\PlacementHistory::changesSince()`): `reversedAt` is when the move was undone (struck through), and `reverses`
+// marks the move that undid one.
 const props = defineProps({
     changes: { type: Array, required: true },
     days: { type: Number, required: true },
@@ -31,11 +31,23 @@ function move(change) {
 }
 
 function note(change) {
-    if (change.reversedAt) return `Moved back ${forumDate(change.reversedAt)}. Likely a wrong milpac edit`;
-    if (change.reverses) return 'Undoes the move before. Likely a milpac correction';
+    if (change.reversedAt) return `Undone ${forumDate(change.reversedAt)} ${zuluTime(change.reversedAt)}`;
+    if (change.reverses) return 'Undid the move before';
 
     return null;
 }
+
+// The changes by day (Zulu), newest first, as the server sends them.
+const groups = computed(() => {
+    const byDay = [];
+    for (const change of props.changes) {
+        const day = forumDate(change.at);
+        const last = byDay.at(-1);
+        if (last?.day === day) last.changes.push(change);
+        else byDay.push({ day, changes: [change] });
+    }
+    return byDay;
+});
 
 const show = (days) => router.get('/settings/placement-changes', { days }, { preserveScroll: true });
 </script>
@@ -43,67 +55,73 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
 <template>
     <Head title="Settings · Org structure · Placement changes · 7Cav Leadership Portal" />
 
-    <div class="space-y-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-                <h1 class="text-xl font-semibold tracking-tight">Org structure</h1>
-                <p class="mt-1 max-w-[70ch] text-[13px] text-muted-foreground">
-                    Every move between units the roster sync or an Admin made, newest first. A trooper moved and put straight back is marked: that is usually
-                    a wrong edit on the milpac, worth reporting to S1.
-                </p>
-            </div>
-            <Badge variant="neutral" class="gap-1"><PhLockSimple aria-hidden="true" />Admin only</Badge>
-        </div>
-
-        <OrgStructureTabs current="changes" />
-
-        <Card class="min-w-0 gap-0 py-0">
-            <div class="flex flex-wrap items-center gap-2 border-b border-border p-4 text-[13px]" role="group" aria-label="How far back">
-                <span class="text-muted-foreground">Last</span>
-                <button
-                    v-for="span in [...spans].sort((a, b) => a - b)"
-                    :key="span"
-                    type="button"
-                    class="rounded-md border px-2.5 py-1 tabular-nums"
-                    :class="span === days ? 'border-primary bg-primary/10 font-medium' : 'border-border text-muted-foreground hover:text-foreground'"
-                    :aria-pressed="span === days"
-                    :data-testid="`span-${span}`"
-                    @click="show(span)"
-                >
-                    {{ span }} days
-                </button>
-            </div>
-
-            <Table v-if="changes.length" sticky-header class="text-[13px]">
-                <TableHeader>
-                    <TableRow class="hover:bg-transparent">
-                        <TableHead class="h-8 px-4 text-xs font-medium text-muted-foreground">Time (Zulu)</TableHead>
-                        <TableHead class="h-8 text-xs font-medium text-muted-foreground">Trooper</TableHead>
-                        <TableHead class="h-8 text-xs font-medium text-muted-foreground">Move</TableHead>
-                        <TableHead class="h-8 px-4 text-xs font-medium text-muted-foreground">By</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    <TableRow
-                        v-for="(change, index) in changes"
-                        :key="`${change.trooperId}-${change.at}-${index}`"
-                        class="align-top"
-                        :class="(change.reversedAt || change.reverses) && 'bg-warning/8'"
-                        data-testid="placement-change"
+    <PageHeader title="Org structure">
+        <template #tabs>
+            <OrgStructureTabs current="changes">
+                <div class="flex items-center gap-1 text-[13px]" role="group" aria-label="How far back">
+                    <span class="mr-1 text-muted-foreground">Last</span>
+                    <button
+                        v-for="span in [...spans].sort((a, b) => a - b)"
+                        :key="span"
+                        type="button"
+                        class="h-7 rounded-md px-2.5 tabular-nums"
+                        :class="span === days ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted'"
+                        :aria-pressed="span === days"
+                        :data-testid="`span-${span}`"
+                        @click="show(span)"
                     >
-                        <TableCell class="px-4 tabular-nums">{{ forumZulu(change.at) }}</TableCell>
-                        <TableCell class="font-medium">
-                            <Link :href="`/troopers/${change.trooperId}`" class="underline-offset-2 hover:underline">{{ change.trooper }}</Link>
-                        </TableCell>
-                        <TableCell class="whitespace-normal">
-                            {{ move(change) }}
-                            <span v-if="note(change)" class="block text-xs text-muted-foreground" data-testid="change-note">{{ note(change) }}</span>
-                        </TableCell>
-                        <TableCell class="px-4 text-muted-foreground" data-testid="change-by">{{ byLabel(change) }}</TableCell>
-                    </TableRow>
-                </TableBody>
-            </Table>
-            <EmptyState v-else :icon="PhArrowsLeftRight" :title="`No placement changes in the last ${days} days`" class="py-10" />
-        </Card>
+                        {{ span }} days
+                    </button>
+                </div>
+            </OrgStructureTabs>
+        </template>
+    </PageHeader>
+
+    <p class="mb-3 max-w-[70ch] text-[13px] text-muted-foreground" data-testid="placement-intro">
+        Every move between units, by the roster sync or an Admin. A move the sync made from a wrong milpac edit shows here the same day.
+    </p>
+
+    <div v-if="changes.length" class="max-w-[960px] overflow-hidden rounded-md border border-border bg-card">
+        <table class="w-full border-collapse text-left text-[14px]">
+            <thead>
+                <tr class="bg-muted">
+                    <th scope="col" class="h-10 w-[76px] border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground"><abbr title="Zulu" class="no-underline">Time</abbr></th>
+                    <th scope="col" class="h-10 border-b border-border px-4 text-[12px] font-semibold text-muted-foreground">Trooper</th>
+                    <th scope="col" class="h-10 border-b border-border px-4 text-[12px] font-semibold text-muted-foreground">Move</th>
+                    <th scope="col" class="h-10 w-[180px] border-b border-border px-4 text-[12px] font-semibold text-muted-foreground">By</th>
+                </tr>
+            </thead>
+            <tbody v-for="group in groups" :key="group.day" data-testid="placement-day">
+                <tr>
+                    <th scope="rowgroup" colspan="4" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold" data-testid="placement-day-heading">{{ group.day }}</th>
+                </tr>
+                <tr
+                    v-for="(change, index) in group.changes"
+                    :key="`${change.trooperId}-${change.at}-${index}`"
+                    class="h-11 border-b border-border last:border-b-0 hover:bg-muted/50"
+                    data-testid="placement-change"
+                >
+                    <td class="px-4 align-middle font-mono text-[12px] text-muted-foreground tabular-nums">{{ zuluTime(change.at) }}</td>
+                    <td class="px-4 align-middle font-medium">
+                        <Link :href="`/troopers/${change.trooperId}`" class="underline-offset-2 hover:underline">{{ change.trooper }}</Link>
+                    </td>
+                    <td class="px-4 py-2 align-middle">
+                        <span class="flex flex-wrap items-center gap-x-2" :class="change.reversedAt && 'text-muted-foreground line-through decoration-muted-foreground/60'" data-testid="change-move">
+                            <PhArrowUUpLeft v-if="change.reverses" class="size-4 text-info" aria-label="Undid an earlier move" />
+                            <template v-if="change.from && change.to"
+                                ><span class="font-mono text-[13px]">{{ change.from }}</span><PhArrowRight class="size-3.5 text-muted-foreground" aria-hidden="true" /><span class="font-mono text-[13px]">{{ change.to }}</span></template
+                            >
+                            <template v-else>{{ move(change) }}</template>
+                            <span v-if="change.from && change.to" class="sr-only">{{ move(change) }}</span>
+                        </span>
+                        <span v-if="note(change)" class="block text-[12px] text-muted-foreground" data-testid="change-note">{{ note(change) }}</span>
+                    </td>
+                    <td class="px-4 align-middle" :class="change.source === 'sync' && 'text-muted-foreground'" data-testid="change-by">{{ byLabel(change) }}</td>
+                </tr>
+            </tbody>
+        </table>
     </div>
+    <EmptyState v-else :icon="PhArrowsLeftRight" :title="`No moves in the last ${days} days`" class="max-w-[960px] py-10">
+        Nobody changed unit. Moves made before then are on each trooper's page.
+    </EmptyState>
 </template>

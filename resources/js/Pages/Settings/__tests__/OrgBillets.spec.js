@@ -41,7 +41,6 @@ describe('Settings/OrgStructure billets', () => {
     it('lists the selected unit\'s billets in its details', async () => {
         const wrapper = mountPage();
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
-        await wrapper.find('[data-testid="unit-billets-toggle"]').trigger('click');
 
         expect(wrapper.find('[data-testid="unit-billet"]').text()).toContain('2-7 Commanding Officer');
         expect(mountPage({ isAdmin: false, billets: null }).find('[data-testid="unit-billets"]').exists()).toBe(false);
@@ -63,7 +62,7 @@ describe('Settings/OrgStructure billets', () => {
     it('offers no Add a staff group on an inactive staff group', async () => {
         const units = [...UNITS, { id: 5, parent_id: 1, type: 'group', kind: 'staff', name: 'Old Desk', callsign: null, path: '1/5/', trooper_count: 0, inactive: true, deactivated_at: '2026-11-01T00:00:00Z', placed_count: 0 }];
         const wrapper = mountPage({ units });
-        await wrapper.find('[data-testid="show-inactive-staff"]').trigger('click');
+        await wrapper.find('[data-testid="show-inactive"]').trigger('click');
         await wrapper.find('[data-testid="unit-row-5"]').trigger('click');
 
         expect(wrapper.find('[data-testid="add-staff-group-open"]').exists()).toBe(false);
