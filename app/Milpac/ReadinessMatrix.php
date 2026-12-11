@@ -9,6 +9,7 @@ use App\Models\Unit;
 use App\Repositories\CourseRepository;
 use App\Repositories\TrooperCourseRepository;
 use App\Repositories\TrooperRepository;
+use App\Repositories\UnitRepository;
 use Illuminate\Support\Collection;
 
 /**
@@ -34,14 +35,15 @@ final class ReadinessMatrix
         private readonly TrooperCourseRepository $trooperCourses,
         private readonly CourseRepository $courses,
         private readonly BilletTags $tags,
+        private readonly UnitRepository $units,
     ) {}
 
     /**
      * @return array{
-     *     crumb: string,
      *     unit: array{id: int, name: string, callsign: ?string, type: string},
      *     courses: list<array{id: int, code: string, name: string}>,
-     *     troopers: list<array{id: int, displayName: string, rankShort: ?string, billet: ?string, role: ?string, statuses: array<int, string>}>,
+     *     troopers: list<array{id: int, displayName: string, rankShort: ?string, billet: ?string, role: ?string, sectionId: ?int, statuses: array<int, string>}>,
+     *     sections: list<array{id: int, name: string, callsign: ?string, type: string}>,
      *     coverage: list<array{courseId: int, qualified: int, total: int, percent: ?int}>
      * }
      */
@@ -62,17 +64,24 @@ final class ReadinessMatrix
             'rankShort' => $trooper->rank_short,
             'billet' => $trooper->billet,
             'role' => $tags->get($trooper->id),
+            // The unit they are placed in, for the matrix's section groups (10.11).
+            'sectionId' => $trooper->primary_section_id,
             'statuses' => $courses->mapWithKeys(fn ($course) => [
                 $course->id => ($statuses->get($trooper->id)?->get($course->id) ?? CourseStatus::None)->value,
             ])->all(),
         ])->all();
 
         return [
-            // The page's last breadcrumb crumb (the shell reads `crumb` for a page nested under a nav item).
-            'crumb' => 'Training readiness',
             'unit' => ['id' => $unit->id, 'name' => $unit->name, 'callsign' => $unit->callsign, 'type' => $unit->type->value],
             'courses' => $courses->map(fn ($course) => ['id' => $course->id, 'code' => $course->code, 'name' => $course->name])->values()->all(),
             'troopers' => $rows,
+            // The units the rows sit in, in tree order: the row groups and the Section filter (10.11).
+            'sections' => $this->units->tree()
+                ->whereIn('id', $troopers->pluck('primary_section_id')->unique()->all())
+                ->sortBy('path', SORT_NATURAL)
+                ->map(fn (Unit $section) => ['id' => $section->id, 'name' => $section->name, 'callsign' => $section->callsign, 'type' => $section->type->value])
+                ->values()
+                ->all(),
             'coverage' => $this->coverage($courses, $rows),
         ];
     }
