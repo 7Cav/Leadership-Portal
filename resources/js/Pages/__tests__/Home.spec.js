@@ -65,6 +65,11 @@ describe('Home page', () => {
         expect(wrapper.find('[data-testid="week-events-stale"]').exists()).toBe(false);
     });
 
+    it('says the figures include demo weeks while demo history is held, and not otherwise', () => {
+        expect(mount(Home, { props: { week: WEEK, demoHistory: true } }).get('[data-testid="demo-history-notice"]').text()).toContain('These figures include demo weeks');
+        expect(mount(Home, { props: { week: WEEK } }).find('[data-testid="demo-history-notice"]').exists()).toBe(false);
+    });
+
     describe('week bar (real dates, no mock data)', () => {
         it('titles the page "This week" with its dates as the briefing gives them, and names the week in the week bar', () => {
             const wrapper = factory();

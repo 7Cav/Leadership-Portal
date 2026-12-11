@@ -25,6 +25,7 @@ import {
 import RollupReport from './RollupReport.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
+import DemoHistoryNotice from '@/components/DemoHistoryNotice.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 
 // The command roll-up (Story 5.8; the picked Epic 5 briefing outline since Story 10.16): the chain of the viewer's scope
@@ -35,6 +36,8 @@ import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 const props = defineProps({
     // `{ start, reportDue, isCurrent, options: ['YYYY-MM-DD', ...] }`, newest first.
     week: { type: Object, required: true },
+    // Demo history is held in the portal (#115): a notice says the figures include it (11DEC26).
+    demoHistory: { type: Boolean, default: false },
     // The unit in the URL (`/reports/{unit}`), or null for the viewer's whole scope.
     scopeUnitId: { type: Number, default: null },
     // The guidon of the one unit the chain starts from (or the nearest one above it) and its designation; null for none.
@@ -209,6 +212,7 @@ function rowClass(row, next) {
                 <!-- The briefing draws no summary bar: the outline is the state. Screen readers still get it in one line. -->
                 <span id="progress-label" class="sr-only" data-testid="progress-label">{{ progress.label }}</span>
             </template>
+            <template v-if="demoHistory" #notice><DemoHistoryNotice /></template>
         </PageHeader>
 
         <div class="max-w-[880px]">

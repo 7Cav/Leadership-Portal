@@ -9,6 +9,7 @@ import { forumDate, forumDateTime, weekPhrase, zuluTime } from '@/lib/forumDate'
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Notice from '@/components/Notice.vue';
+import DemoHistoryNotice from '@/components/DemoHistoryNotice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import KpiTiles from '@/components/home/KpiTiles.vue';
@@ -55,6 +56,8 @@ const props = defineProps({
     // This week's events on the 7Cav calendar, `[{ state, game, items, readAt, lastReadFailed }]`, one per game the units in
     // scope play (`Rollcall\WeekEvents::forUnits()`); empty when none plays a game.
     events: { type: Array, default: () => [] },
+    // Demo history is held in the portal (#115): a notice says the figures include it (11DEC26).
+    demoHistory: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -177,7 +180,7 @@ const staffReportText = computed(() =>
 
 // The page's warnings fold into one NoticeStack under the header (Story 10.3); only the most urgent shows.
 const pressingIdentities = computed(() => props.missingIdentities.some((group) => group.automatic !== false));
-const hasNotice = computed(() => pressingIdentities.value || props.sectionsWithoutSlot.length > 0 || Boolean(profileUnavailable.value) || Boolean(props.staffReport));
+const hasNotice = computed(() => pressingIdentities.value || props.sectionsWithoutSlot.length > 0 || Boolean(profileUnavailable.value) || Boolean(props.staffReport) || props.demoHistory);
 </script>
 
 <template>
@@ -205,6 +208,8 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                         Roster enrichment is unavailable right now, so your rank, billet and MOS are missing for this session.
                         They return the next time you sign in while the Cav roster is reachable.
                     </Notice>
+                    <!-- Demo history is held: the figures below count it (11DEC26). -->
+                    <DemoHistoryNotice v-if="demoHistory" />
                     <!-- A platoon or company HQ staff member's own staff report, until they send it. -->
                     <Notice v-if="staffReport" tone="info" data-testid="home-staff-report">
                         {{ staffReportText }}
