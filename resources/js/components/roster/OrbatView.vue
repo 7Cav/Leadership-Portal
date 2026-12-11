@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import {
@@ -551,7 +552,7 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                                         <!-- The company's or platoon's guidon, or the nearest one above; the name beside it says whose. -->
                                         <Guidon v-if="['company', 'platoon'].includes(row.unit.type)" :design="row.unit.headerGuidon" :height="12" />
                                         <span class="text-[14px] leading-tight font-semibold">
-                                            {{ row.unit.name }} <span class="font-mono text-[12px] font-normal text-muted-foreground">{{ row.unit.callsign }}</span>
+                                            {{ row.unit.name }} <span class="font-mono text-[12px] font-normal text-muted-foreground">{{ shownCallsign(row.unit.callsign) }}</span>
                                             <span v-if="showNicknames && row.unit.label" class="text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                         </span>
                                     </div>

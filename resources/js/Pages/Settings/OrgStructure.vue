@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import RankInsignia from '@/components/RankInsignia.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
@@ -1069,7 +1070,7 @@ function confirmDelete() {
                         >
                             <span class="block truncate">
                                 {{ result.name }}
-                                <span v-if="result.callsign" class="ml-1.5 font-mono text-[11px] text-muted-foreground">{{ result.callsign }}</span>
+                                <span v-if="result.callsign" class="ml-1.5 font-mono text-[11px] text-muted-foreground">{{ shownCallsign(result.callsign) }}</span>
                             </span>
                             <span class="block truncate text-xs text-muted-foreground">
                                 <span class="capitalize">{{ result.type }}</span><template v-if="result.trail"> in {{ result.trail }}</template>
@@ -1221,7 +1222,7 @@ function confirmDelete() {
                 <div class="min-w-0">
                     <h2 id="org-unit-heading" class="text-[18px] font-semibold">
                         {{ selectedUnit.name }}
-                        <span v-if="selectedUnit.callsign" class="font-mono text-[12px] font-normal text-muted-foreground" data-testid="detail-callsign">{{ selectedUnit.callsign }}</span>
+                        <span v-if="selectedUnit.callsign" class="font-mono text-[12px] font-normal text-muted-foreground" data-testid="detail-callsign">{{ shownCallsign(selectedUnit.callsign) }}</span>
                     </h2>
                     <p class="text-[13px] text-muted-foreground">
                         {{ plural(selectedUnit.trooper_count ?? 0, 'trooper') }}<template v-if="selectedUnit.label">
