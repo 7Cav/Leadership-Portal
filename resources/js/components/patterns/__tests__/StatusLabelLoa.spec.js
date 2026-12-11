@@ -62,6 +62,32 @@ const synced = (overrides = {}) => ({
 const badge = (props) => mount(LoaBadge, { props });
 
 describe('LOA status label', () => {
+    describe('a leave posted in the wrong LOA forum (11DEC26)', () => {
+        const misfiled = () =>
+            needsReview({
+                type: 'loa',
+                typeLabel: 'LOA',
+                reviewReason: 'Posted in Regimental LOA, but it belongs in 1-7 LOA.',
+                wrongForum: { posted: 'Regimental LOA', expected: '1-7 LOA' },
+            });
+
+        it('says the forum is wrong rather than that the post could not be read, with the warning icon', () => {
+            const status = loaStatus(misfiled(), synced());
+
+            expect(status.label).toBe('LOA in wrong forum');
+            expect(status.needsAction).toBe(true);
+            expect(status.tone).toBe('neutral');
+            expect(status.hint).toBe('LOA posted in the wrong forum: it does not count as leave until it is reposted');
+        });
+
+        it('names both forums in the details and does not say the post could not be read', () => {
+            const { details } = loaStatus(misfiled(), synced());
+
+            expect(details[0]).toBe('Posted in Regimental LOA, but it belongs in 1-7 LOA. Ask them to repost it there.');
+            expect(details.join(' ')).not.toContain('could not be read');
+        });
+    });
+
     describe('a leave that was read', () => {
         it('shows the type and the end date in forum convention', () => {
             const wrapper = badge({ cover: covered(), sync: synced() });

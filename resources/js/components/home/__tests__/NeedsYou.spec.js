@@ -62,6 +62,15 @@ describe('NeedsYou', () => {
         expect(rows[3].text()).toContain('in 1st Section, 1st Platoon');
     });
 
+    it('says an LOA posted in the wrong forum in words, naming where it belongs', () => {
+        const misfiled = { ...review(8, 'Rossi.F'), reviewReason: 'Posted in 2-7 LOA, but it belongs in 1-7 LOA.', wrongForum: { posted: '2-7 LOA', expected: '1-7 LOA' } };
+        const row = mountList([misfiled]).get('ol > li');
+
+        expect(row.text()).toContain('Rossi.F: LOA posted in the wrong forum');
+        expect(row.text()).toContain('Posted in 2-7 LOA, but it belongs in 1-7 LOA. Ask them to repost it there');
+        expect(row.text()).toContain('Open roll call');
+    });
+
     it('says a not-started report in words, and keeps the side links off the numbered rows', () => {
         const rows = mountList([holding(2, 'not_started'), ...FIVE]).findAll('ol > li');
 

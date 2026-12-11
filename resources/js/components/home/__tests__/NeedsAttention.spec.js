@@ -152,6 +152,18 @@ describe('NeedsAttention', () => {
             expect(wrapper.find('[data-testid="loa-review-reason"]').exists()).toBe(false);
         });
 
+        it('says where a post in the wrong LOA forum belongs, badged Wrong forum', () => {
+            const wrongForum = { posted: 'Regimental LOA', expected: '1-7 LOA' };
+            const wrapper = mountList([review(8, 'Lindqvist.E', { reviewReason: 'Posted in Regimental LOA, but it belongs in 1-7 LOA.', wrongForum })]);
+            const row = wrapper.get('[data-item="loa_review"]');
+
+            expect(row.text()).toContain('LOA posted in Regimental LOA from 1/1/A/1-7');
+            expect(row.get('[data-testid="loa-wrong-forum"]').text()).toBe('Belongs in 1-7 LOA: ask them to repost it there');
+            expect(row.find('[data-testid="loa-review-reason"]').exists()).toBe(false);
+            expect(row.text()).toContain('Wrong forum');
+            expect(row.text()).not.toContain('Needs review');
+        });
+
         it('counts the posts the cap left out', () => {
             const wrapper = mountList([review(8, 'Lindqvist.E')], { holding: 0, atRisk: 0, loaReview: 13 });
 

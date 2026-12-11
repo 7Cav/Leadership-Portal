@@ -17,6 +17,14 @@ import { forumDate, forumDateTime } from '@/lib/forumDate';
 // its date. The server counts the days, on its UTC day.
 const COUNTDOWN_DAYS = 7;
 
+// A leave thread in another LOA forum than the one the trooper's primary billet belongs in (11DEC26), in words: where it
+// is and where it belongs. The server decides (`LoaCover::wrongForum()`) and stores such a post as needing review, so it
+// excuses nobody until it is reposted. Null when the thread is where it belongs.
+export function loaWrongForumText(wrongForum) {
+    if (!wrongForum) return null;
+    return `Posted in ${wrongForum.posted}, but it belongs in ${wrongForum.expected}. Ask them to repost it there`;
+}
+
 export function loaStatus(cover, sync = null) {
     const covered = cover?.state === 'covered';
     const needsReview = cover?.state === 'needs_review';
@@ -30,9 +38,11 @@ export function loaStatus(cover, sync = null) {
     // The server decides (on its UTC day, AD-11), not this device's clock.
     const overdue = covered && cover.overdue === true;
     const ended = cover.ended === true && cover.endsAt;
+    const misfiled = loaWrongForumText(cover.wrongForum);
 
     let label;
-    if (needsReview) label = `${type} needs review`;
+    if (needsReview && misfiled) label = `${type} in wrong forum`;
+    else if (needsReview) label = `${type} needs review`;
     else if (ended) label = `${type} ended ${forumDate(cover.endsAt)}`;
     else if (overdue) label = `${type} overdue ${forumDate(cover.expectedReturnAt)}`;
     else if (typeof cover.endsInDays === 'number' && cover.endsInDays <= COUNTDOWN_DAYS) label = cover.endsInDays === 0 ? `${type} ends today` : `${type} ends in ${cover.endsInDays}d`;
@@ -41,7 +51,8 @@ export function loaStatus(cover, sync = null) {
     // The hover text: the label's date spelled out, so "LOA ends in 2d" can be read as a day without opening the
     // details ("LOA until 20OCT26"). A tap still opens the full details.
     let hint;
-    if (needsReview) hint = `${type} needs review: the leave post could not be read, so no dates are shown`;
+    if (needsReview && misfiled) hint = `${type} posted in the wrong forum: it does not count as leave until it is reposted`;
+    else if (needsReview) hint = `${type} needs review: the leave post could not be read, so no dates are shown`;
     else if (ended) hint = `${type} ended ${forumDate(cover.endsAt)}`;
     else if (overdue) hint = `${type} overdue, expected back ${forumDate(cover.expectedReturnAt)}, no return posted yet`;
     else if (cover.endsAt) hint = `${type} until ${forumDate(cover.endsAt)}`;
@@ -61,6 +72,9 @@ export function loaStatus(cover, sync = null) {
         } else {
             details.push(`${start}, no end date yet`);
         }
+    } else if (misfiled) {
+        details.push(`${misfiled}.`);
+        details.push('Until then it does not count as leave, so no dates are shown.');
     } else {
         details.push('The leave post could not be read, so no dates are shown.');
         if (cover.reviewReason) details.push(cover.reviewReason);
