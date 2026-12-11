@@ -25,7 +25,8 @@ import { kbd, SCOPE } from './foundation.js';
 
 // The app shell Jens picked for Epic 1 (variant 4, "Enterprise console"), shared by every later epic's variants:
 // global header (search, help, notifications, account), grouped left nav, breadcrumbs and the page header. The page
-// body goes in the default slot, the page's buttons in #actions, anything right of the page (a flyout) in #aside.
+// body goes in the default slot, the page's buttons in #actions, anything right of the page (a flyout) in #aside, and
+// a shell bar above the header (tutorial, View as, Act as) in #bar.
 const props = defineProps({
     active: { type: String, required: true },
     crumbs: { type: Array, default: () => [] },
@@ -72,6 +73,8 @@ const groups = computed(() => [
 
 <template>
     <div :class="[SCOPE, 'flex min-h-screen flex-col bg-background text-[14px] text-foreground']">
+        <!-- The shell bar above the header (tutorial, View as, Act as), when a story shows one. -->
+        <slot name="bar" />
         <header class="flex h-12 shrink-0 items-center gap-4 border-b border-border bg-card px-4">
             <div class="flex w-[224px] items-center gap-2.5">
                 <img src="/assets/cav-shield.png" alt="" class="size-6 object-contain" />
