@@ -9,7 +9,7 @@ import AppShell from '../foundation/AppShell.vue';
 // Switching between View as and Act as, and leaving either (asked for 11 December 2026, after View as D and Act as D,
 // slide down with an edge glow, were picked for entering). Variants:
 //   switch  a  Wipe over      the new bar's colour wipes across the old one; a glow in the new colour runs round the edge
-//           b  Swap           the old bar leaves upward, the new one comes up from below; the edge glows
+//           b  Swap           the old bar leaves upward, the new one comes up from below; no edge glow (picked)
 //           c  Colour morph   the bar stays and turns from one colour to the other; the edge glows
 //   leave   a  Collapse       the bar lifts a hair and closes (the way in, backwards); no glow, back to normal is quiet
 //           b  Wipe out       the colour wipes away to the left, then the bar closes
@@ -49,7 +49,8 @@ function replay() {
     toast.value = false;
     window.setTimeout(go, 400);
 }
-const edge = computed(() => !leaving.value && playing.value);
+// The swap (b, picked for View as to Act as) has no edge glow: the bar's own change is the signal.
+const edge = computed(() => !leaving.value && props.variant !== 'b' && playing.value);
 </script>
 
 <template>
