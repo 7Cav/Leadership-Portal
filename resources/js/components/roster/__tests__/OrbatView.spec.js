@@ -40,9 +40,30 @@ describe('Order of battle (roster-s2)', () => {
         expect(header.find('[data-testid="section-leader"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="trooper-10"]').classes()).toContain('is-pin');
 
+    });
+
+    it("pins a unit's lead placed elsewhere, or nowhere, as the first row of its group, out of the group's count (11DEC26)", () => {
         const { units, troopers } = roster();
-        const unplacedLead = factory({ units, troopers: troopers.filter((t) => t.id !== 10) });
-        expect(unplacedLead.get('[data-testid="toggle-2"] [data-testid="section-leader"]').text()).toBe('Led by SGT Abernathy.L');
+        const lead = trooper(10, 2, { name: 'Abernathy.L', rank: 'SGT', role: 'SL', billet: 'Rifleman', leads: true, placedIn: '2/1/A/1-7' });
+        const withLead = units.map((unit) => (unit.id === 2 ? { ...unit, leaderRow: lead } : unit));
+        const wrapper = factory({ units: withLead, troopers: troopers.filter((t) => t.id !== 10) });
+
+        const section = wrapper.get('[data-testid="section-2"]').element;
+        const first = section.nextElementSibling;
+        expect(first.dataset.testid).toBe('lead-2');
+        expect(first.classList).toContain('is-pin');
+        expect(first.querySelector('[data-testid="billet"]').textContent).toBe('SL,');
+        expect(first.querySelector('[data-testid="lead-placed-in"]').textContent).toBe('placed in 2/1/A/1-7');
+        expect(wrapper.get('[data-testid="toggle-2"] [data-testid="section-count"]').text()).toBe('(1)');
+        expect(wrapper.find('[data-testid="section-leader"]').exists()).toBe(false);
+
+        // A platoon's lead with no staff placed on it gets its HQ group, the lead its one row.
+        const pl = trooper(50, 1, { name: 'Brennan.J', rank: '1LT', role: 'PL', billet: null, leads: true, placedIn: null });
+        const withPl = units.map((unit) => (unit.id === 1 ? { ...unit, leaderRow: pl } : unit));
+        const platoon = factory({ units: [{ id: 9, type: 'company', name: 'Alpha Company', callsign: 'A/1-7', parentId: null, leader: null, kpis: units[0].kpis }, ...withPl], troopers });
+        const hq = platoon.get('[data-testid="section-hq-1"]').element;
+        expect(hq.nextElementSibling.dataset.testid).toBe('lead-1');
+        expect(hq.nextElementSibling.querySelector('[data-testid="lead-placed-in"]')).toBeNull();
     });
 
     it("shows a section's nickname on its row in a platoon roster, and none across a battalion", () => {

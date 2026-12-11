@@ -241,7 +241,7 @@ const hqKey = (unit) => `hq-${unit.id}`;
 // What folds: every section, and every unit above a section with troopers of its own.
 const foldKeys = computed(() => [
     ...props.units.filter((u) => u.type === 'section').map((u) => u.id),
-    ...props.units.filter((u) => u.type !== 'section' && membersBySection.value.get(u.id)?.length).map(hqKey),
+    ...props.units.filter((u) => u.type !== 'section' && (membersBySection.value.get(u.id)?.length || u.leaderRow)).map(hqKey),
 ]);
 // A big subtree opens folded so its structure reads first; a company or smaller opens unfolded.
 const collapsed = ref(new Set(props.units.filter((u) => u.type === 'section').length > 8 ? foldKeys.value : []));
@@ -286,6 +286,21 @@ const noIdLabel = (rowCounts) => {
     return `${rowCounts.noId} without ${article(game)} ${game} ID`;
 };
 
+// A unit's lead placed somewhere else, or nowhere (`leaderRow`), still heads its group: a pinned row before the rest,
+// left out of the group's counts, which stay those of the troopers placed in it.
+function leadRows(unit, list) {
+    const lead = unit.leaderRow;
+    if (!lead || sort.value || !visible(lead)) return list.map((trooper, index) => memberRow(trooper, list[index + 1]));
+
+    return [{ kind: 'member', trooper: lead, lead: true, unitId: unit.id, pinned: true, pinnedLast: !list[0]?.role }, ...list.map((trooper, index) => memberRow(trooper, list[index + 1]))];
+}
+// Tagged leaders (#443) are pinned on top only in the default order; a column sort puts them where they fall.
+function memberRow(trooper, next) {
+    const pinned = !sort.value && !!trooper.role;
+
+    return { kind: 'member', trooper, pinned, pinnedLast: pinned && !next?.role };
+}
+
 // The table as a flat row list: group headers (company, platoon), section headers, and trooper rows.
 const rows = computed(() => {
     const out = [];
@@ -293,25 +308,22 @@ const rows = computed(() => {
         const sections = sectionsUnder(unit);
         const all = sections.flatMap((id) => membersBySection.value.get(id) ?? []);
         const shown = all.filter(visible);
-        if (searching.value && !shown.length) continue;
+        const leadShown = unit.type === 'section' && !!unit.leaderRow && visible(unit.leaderRow);
+        if (searching.value && !shown.length && !leadShown) continue;
 
         if (unit.type !== 'section') {
             if (unit.id !== root.value.id) out.push({ kind: 'group', unit, depth: depthOf.value.get(unit.id), counts: counts(all) });
             // HQ staff and group members sit on the unit itself: a group of their own, "Platoon HQ", first under it.
             const own = membersBySection.value.get(unit.id) ?? [];
             const ownShown = own.filter(visible);
-            if (!own.length || (searching.value && !ownShown.length)) continue;
+            const leadShown = !!unit.leaderRow && visible(unit.leaderRow);
+            if ((!own.length && !unit.leaderRow) || (searching.value && !ownShown.length && !leadShown)) continue;
             const key = hqKey(unit);
             const open = searching.value || !collapsed.value.has(key);
             const label = HQ_LABELS[unit.type] ?? unit.name ?? unitName(unit);
             const callsign = unit.callsign ? `${unit.callsign}${HQ_LABELS[unit.type] ? ' HQ' : ''}` : null;
             out.push({ kind: 'section', key, hq: true, label, callsign, unit, open, total: own.filter((t) => !t.departed).length, shown: ownShown.length, members: own, counts: counts(own) });
-            if (open) {
-                ownShown.forEach((trooper, index) => {
-                    const pinned = !sort.value && !!trooper.role;
-                    out.push({ kind: 'member', trooper, pinned, pinnedLast: pinned && !ownShown[index + 1]?.role });
-                });
-            }
+            if (open) out.push(...leadRows(unit, ownShown));
             continue;
         }
 
@@ -320,19 +332,16 @@ const rows = computed(() => {
             const callsign = unit.callsign && unit.callsign !== unit.name ? unit.callsign : null;
             out.push({ kind: 'section', key: unit.id, hq: false, label: unit.name ?? unitName(unit), callsign, unit, open, total: all.filter((t) => !t.departed).length, shown: shown.length, members: all, counts: counts(all) });
         }
-        if (open || unit.id === root.value.id) {
-            // Tagged leaders (#443) are pinned on top only in the default order; a column sort puts them where they fall.
-            shown.forEach((trooper, index) => {
-                const pinned = !sort.value && !!trooper.role;
-                out.push({ kind: 'member', trooper, pinned, pinnedLast: pinned && !shown[index + 1]?.role });
-            });
-        }
+        if (open || unit.id === root.value.id) out.push(...leadRows(unit, shown));
     }
 
     return out;
 });
 
-const shownCount = computed(() => rows.value.filter((r) => r.kind === 'member').length);
+// A lead's row reads as the command they hold in this unit ("SL", "Acting PL"), whatever their own billet says.
+const billetText = (row) => (row.lead && row.trooper.role ? row.trooper.role : row.trooper.billet ? billetLabel(row.trooper.billet) : 'No billet on record');
+
+const shownCount = computed(() => rows.value.filter((r) => r.kind === 'member' && !r.lead).length);
 // Troopers in folded sections still match: Collapse all folds them away, it does not filter them out.
 const foldedSections = computed(() => rows.value.filter((r) => r.kind === 'section' && !r.open));
 const matchedCount = computed(() => shownCount.value + foldedSections.value.reduce((sum, r) => sum + r.shown, 0));
@@ -434,7 +443,7 @@ function clearAll() {
 }
 
 // The key a row is drawn under: a section and its unit's HQ group never share one.
-const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : row.kind === 'section' ? `section-${row.key}` : `group-${row.unit.id}`);
+const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}` : `member-${row.trooper.id}`) : row.kind === 'section' ? `section-${row.key}` : `group-${row.unit.id}`);
 </script>
 
 <template>
@@ -598,10 +607,6 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                                                 <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" class="self-center" />
                                             </template>
                                         </span>
-                                        <!-- The leader is a pinned row of the group; named here only when they are not placed in it. -->
-                                        <span v-if="!row.hq && row.unit.leader && !row.members.some((m) => m.id === row.unit.leader.id)" class="mt-0.5 block text-[12px] leading-tight font-normal text-muted-foreground" data-testid="section-leader">
-                                            Led by {{ row.unit.leader.displayName }}
-                                        </span>
                                     </span>
                                 </button>
                                 <!-- Inline beside the name, as the company and platoon rows show theirs. -->
@@ -633,7 +638,7 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                             class="member-row"
                             :class="[row.pinned && 'is-pin', row.pinnedLast && 'is-pin-last', (row.trooper.kpis?.onLoa || row.trooper.departed) && 'is-muted']"
                             data-member
-                            :data-testid="`trooper-${row.trooper.id}`"
+                            :data-testid="row.lead ? `lead-${row.unitId}` : `trooper-${row.trooper.id}`"
                         >
                             <td class="sticky left-0">
                                 <!-- "SSG Ruiz.B": the rank dim and inline, the name bold, one link to the trooper page. -->
@@ -648,8 +653,9 @@ const rowKey = (row) => (row.kind === 'member' ? `member-${row.trooper.id}` : ro
                             </td>
                             <td v-if="shows('billet')">
                                 <span class="inline-flex items-center gap-1.5">
-                                    <span :title="row.trooper.billet && billetLabel(row.trooper.billet) !== row.trooper.billet ? row.trooper.billet : undefined" data-testid="billet"><template v-for="(part, i) in highlightParts(row.trooper.billet ? billetLabel(row.trooper.billet) : 'No billet on record', query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was">,</template></span>
+                                    <span :title="row.trooper.billet && billetText(row) !== row.trooper.billet ? row.trooper.billet : undefined" data-testid="billet"><template v-for="(part, i) in highlightParts(billetText(row), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was || (row.lead && row.trooper.placedIn)">,</template></span>
                                     <span v-if="row.trooper.was" class="font-mono text-[12px] text-muted-foreground" :data-testid="`was-${row.trooper.id}`">was: {{ row.trooper.was }}</span>
+                                    <span v-if="row.lead && row.trooper.placedIn" class="font-mono text-[12px] text-muted-foreground" title="Placed in another unit on the roster, listed here as its lead" data-testid="lead-placed-in">placed in {{ row.trooper.placedIn }}</span>
                                 </span>
                             </td>
                             <td v-if="shows('mos')" class="text-muted-foreground" data-testid="mos"><template v-if="row.trooper.mos">{{ mosLabel(row.trooper.mos) }}</template><NoValue v-else /></td>
