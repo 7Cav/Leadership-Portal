@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { PhWarning } from '@phosphor-icons/vue';
+import { PhLinkBreak, PhWarning } from '@phosphor-icons/vue';
 
 // A small warning beside a trooper who has no identity linked for the game their unit plays, so the game server's
 // capture cannot see them. A native title, not a tooltip component, because it sits inside row buttons on the roster.
@@ -9,6 +9,9 @@ const props = defineProps({
     game: { type: String, default: null },
     // Whether that game's server is read; on a game marked by hand the link is only a reference, so the label says so.
     automatic: { type: Boolean, default: true },
+    // A muted link mark instead of the amber warning, where a header already counts the missing IDs (the roster), so
+    // it does not read like the section's "no practice slot set" warning.
+    quiet: { type: Boolean, default: false },
 });
 
 const label = computed(() =>
@@ -20,11 +23,13 @@ const label = computed(() =>
     <span
         v-if="game"
         role="img"
-        class="inline-flex shrink-0 items-center text-warning"
+        class="inline-flex shrink-0 items-center"
+        :class="quiet ? 'text-muted-foreground' : 'text-warning'"
         :title="label"
         :aria-label="label"
         data-testid="missing-identity"
     >
-        <PhWarning class="size-3.5" weight="fill" aria-hidden="true" />
+        <PhLinkBreak v-if="quiet" class="size-3.5" aria-hidden="true" />
+        <PhWarning v-else class="size-3.5" weight="fill" aria-hidden="true" />
     </span>
 </template>

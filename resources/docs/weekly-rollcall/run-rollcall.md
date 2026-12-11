@@ -147,7 +147,7 @@ The practice slot is kept in Zulu, so when daylight saving starts or ends where 
 ## Copy the post and put it on the forum
 
 1. In step 3, **Review and post**, check the changes you made on this visit. On the new roll call this is step 2, **Post**, right after you create the roll call: the marks fill in as the week goes on.
-2. Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Settings**, then **Templates**, in the sidebar; [Roll call templates](/docs/admin/rollcall-templates) says who can edit which and how. The regiment default is only a starting point: while your post uses it, the page says so and, if you can edit templates, links to where you make your own.
+2. Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Administration**, then **Templates**, in the sidebar; [Roll call templates](/docs/admin/rollcall-templates) says who can edit which and how. The regiment default is only a starting point: while your post uses it, the page says so and, if you can edit templates, links to where you make your own.
 3. Choose **Copy BBCode** (on the new roll call, **Copy the post**) and paste it in the forum's roll call thread yourself. The portal never posts to the forum. **Show BBCode** swaps the preview for the text that is copied.
 4. With no roll call template for your section, the post step says **There is no post to copy yet**. You can still mark the section meanwhile.
 

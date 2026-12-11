@@ -21,7 +21,7 @@ updated: 2026-12-11
 
 ## Open the templates
 
-1. In the sidebar, open **Settings**, then **Templates**. You see it if you can edit at least one unit's templates.
+1. In the sidebar, open **Administration**, then **Templates**. You see it if you can edit at least one unit's templates.
 2. Under **Company**, choose the company.
 3. Under **Templates of**, choose **The company** for the company's templates, or a section for that section's own.
 4. The list under them shows each template with its version and whether sections may use it. **Default** marks the regiment default and **Company's** the company default. Choose one to open it on the right, with two tabs: **Edit** and **Versions**.

@@ -8,6 +8,7 @@ use App\Authorization\ViewAsKind;
 use App\Authorization\ViewAsTarget;
 use App\Commands\ActAs\StartActingAs;
 use App\Commands\ActAs\StopActingAs;
+use App\Commands\ViewAs\EnterViewAs;
 use App\Models\User;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitCommandMappingRepository;
@@ -68,10 +69,12 @@ class ActAsController extends Controller
         abort_unless($this->scope->isAdmin($actor) || ($target->kind === ViewAsKind::User && $this->actAs->leads($actor)), 403);
 
         $held = ! $this->scope->isAdmin($actor) || $this->actAs->viaFor($actor) !== null;
+        $admin = $this->scope->isAdmin($actor);
         if (! $start->handle($actor, $target)) {
             throw ValidationException::withMessages([
                 'act_as' => match (true) {
                     $held && $target->kind === ViewAsKind::Unit => 'Stop acting as someone first: only an Admin acting as nobody can act as a billet.',
+                    $held && ! $admin => 'You can only act as a serving billet holder below you in your own scope, or junior to you in your own command team.',
                     $held => 'You can only act as a serving billet holder below you in your own scope, or junior to you in your own command team, and only while not already acting as someone.',
                     $target->kind === ViewAsKind::Trooper => 'They hold no billet to act as. Ask them to sign in once, then act as them by name.',
                     $target->kind === ViewAsKind::User => 'You can act as a serving trooper, never as yourself.',
@@ -89,6 +92,26 @@ class ActAsController extends Controller
     public function destroy(Request $request, StopActingAs $stop): RedirectResponse
     {
         $stop->handle($this->realUser($request));
+
+        return redirect()->to(PreviousPage::of($request) ?? route('home', absolute: false));
+    }
+
+    /**
+     * Stop acting and view the same person or billet read only instead, without going back to one's own view first.
+     * Refused before acting stops when the real user could not view as them (an Admin may view anyone; a leader, the
+     * people below them). Both steps are recorded as usual: `act_as.stopped`, then `view_as.started`.
+     */
+    public function view(Request $request, StopActingAs $stop, EnterViewAs $enter): RedirectResponse
+    {
+        $real = $this->realUser($request);
+        $target = $this->actAs->storedFor($real);
+        abort_unless($target !== null && $this->scope->evaluate($real, $target) !== null, 403);
+
+        $stop->handle($real);
+
+        if ($target === null || ! $enter->handle($real, $target)) {
+            throw ValidationException::withMessages(['act_as' => 'Acting stopped, but they can no longer be viewed as.']);
+        }
 
         return redirect()->to(PreviousPage::of($request) ?? route('home', absolute: false));
     }

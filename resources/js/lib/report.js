@@ -1,3 +1,4 @@
+import { shownCallsign } from './callsign';
 import { forumDate, weekPhrase, zuluTime } from '@/lib/forumDate';
 import { isLocked, owesMakeup, practiceOf, signatureOf } from '@/lib/rollcall';
 
@@ -79,7 +80,7 @@ export function timeOf(value) {
 }
 
 export function unitLabel(unit) {
-    return unit?.callsign || unit?.name || '';
+    return shownCallsign(unit?.callsign) || unit?.name || '';
 }
 
 // What the deltas are measured against (5.4), as one sentence under the KPI grid.

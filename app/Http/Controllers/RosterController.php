@@ -271,8 +271,8 @@ class RosterController extends Controller
      * them in), else the top of their scope. In a person preview the billet and acting leads are
      * the previewed person's, so the preview opens where they would (#426); a unit preview opens
      * at its unit.
-     * A regiment-wide scope lands on its first battalion instead — a whole regiment is too much
-     * to read at once, and the switcher is right there to widen it.
+     * A regiment-wide scope opens at the regiment, as the scope switcher names it: a subtree that big opens with its
+     * sections folded, so the battalions read first.
      *
      * @param  Collection<int, Unit>  $tree
      * @param  Collection<int, int>  $scope
@@ -293,17 +293,9 @@ class RosterController extends Controller
             return $acting;
         }
 
-        $top = $tree->filter(fn (Unit $u) => $scope->contains($u->id))
+        return $tree->filter(fn (Unit $u) => $scope->contains($u->id))
             ->sortBy(fn (Unit $u) => [substr_count($u->path, '/'), $u->id])
             ->first();
-
-        if ($top?->type === UnitType::Regiment) {
-            return $tree->filter(fn (Unit $u) => $u->parent_id === $top->id && $scope->contains($u->id))
-                ->sortBy('id')
-                ->first() ?? $top;
-        }
-
-        return $top;
     }
 
     /**

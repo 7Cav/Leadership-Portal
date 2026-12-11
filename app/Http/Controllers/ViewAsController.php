@@ -113,7 +113,7 @@ class ViewAsController extends Controller
             throw ValidationException::withMessages([
                 'view_as' => $target->kind === ViewAsKind::Unit
                     ? 'You can only view as a unit inside your own scope.'
-                    : 'Only an Admin can view the portal as another person.',
+                    : 'You can only view as someone below you.',
             ]);
         }
 

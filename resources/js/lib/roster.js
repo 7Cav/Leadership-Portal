@@ -73,6 +73,36 @@ function roleOfTitle(billet) {
     return TITLE_ROLES.find(([pattern]) => pattern.test(billet))?.[1] ?? null;
 }
 
+// A unit path token in a billet title: "1/1/A/1-7", "A/1-7", "1-7" or "2/B/ACD". The roster groups rows by unit, so the
+// path repeats what the group header already says.
+const UNIT_TOKEN = /^(?:[0-9A-Z]+\/)+[0-9A-Za-z-]+$|^\d+-\d+$/;
+// The command billets the roster shows by their short name (10DEC26): SL, ASL, PL, PSG, CO, XO, 1SG. Staff billets
+// ("Regimental Chief of Staff") stay as written.
+const SHORT_BILLETS = {
+    'section leader': 'SL',
+    'assistant section leader': 'ASL',
+    'platoon leader': 'PL',
+    'platoon sergeant': 'PSG',
+    'commanding officer': 'CO',
+    'executive officer': 'XO',
+    'first sergeant': '1SG',
+};
+
+/**
+ * A billet as a roster row shows it: the unit path dropped (the row sits under its unit), a command billet by its short
+ * name. "Trooper 1/1/A/1-7" reads "Trooper", "Section Leader 1/1/A/1-7" reads "SL", "1-7 Commanding Officer" reads "CO".
+ * The full title stays on the hover.
+ */
+export function billetLabel(billet) {
+    if (!billet) return billet;
+    const words = billet.trim().split(/\s+/);
+    while (words.length > 1 && UNIT_TOKEN.test(words[words.length - 1])) words.pop();
+    while (words.length > 1 && UNIT_TOKEN.test(words[0])) words.shift();
+    const title = words.join(' ');
+
+    return SHORT_BILLETS[title.toLowerCase()] ?? title;
+}
+
 // A trooper's place by their billet tag (#443), or else by their billet's title: an acting lead stands where the billet
 // they act for does, and everyone else comes after the command team.
 function roleRank(role, billet = null) {

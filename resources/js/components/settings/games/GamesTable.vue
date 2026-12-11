@@ -49,6 +49,7 @@ const accountLabel = (game) => `Apply ${game.pendingAccountLinks} ${(game.accoun
 function readingLine(game) {
     const reading = props.readings?.[game.id];
     if (!reading) return null;
+    if (reading.state === 'stale') return `Last read ${zulu(reading.lastRead)}`;
     if (reading.state === 'ok') return reading.lastRead ? `Last read ${zulu(reading.lastRead)}` : 'Never read yet';
     if (reading.state === 'failing') {
         const standIn = fallbackInterface(props.readingRows?.[game.id]);

@@ -281,7 +281,8 @@ class Eloquent implements UnitRepository
         // before "1/2/".
         return Unit::query()
             ->active()
-            ->with('parent')
+            // The platoon and its company: the roll call week list heads its platoons by company (11DEC26).
+            ->with('parent.parent')
             ->where('type', UnitType::Section->value)
             ->whereIn('id', $ids)
             ->get()

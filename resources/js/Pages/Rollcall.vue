@@ -95,6 +95,7 @@ import {
     weeksNeedingWork,
 } from '@/lib/rollcall';
 import { cn } from '@/lib/utils';
+import DemoHistoryNotice from '@/components/DemoHistoryNotice.vue';
 
 // The weekly rollcall of one section (Stories 3.7–3.10), binding design mockups/v2/rollcall-r3.html
 // "Guided week": three steps — signatures, Section Practice, review and post — over the section's
@@ -185,6 +186,8 @@ const props = defineProps({
     reportDraft: { type: Object, default: null },
     // The week list's rail (Story 10.12): `[{ date, needs, current }]`, this week and the four before it. Only without a section.
     weekRail: { type: Array, default: () => [] },
+    // Demo history is held in the portal (#115): the week list says its figures include it (11DEC26).
+    demoHistory: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -1387,6 +1390,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     </Link>
                 </Button>
             </template>
+            <template v-if="demoHistory" #notice><DemoHistoryNotice /></template>
         </PageHeader>
         <WeekList :sections="sections" :week="week" :rail="weekRail" />
     </div>

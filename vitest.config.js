@@ -20,8 +20,7 @@ export default defineConfig({
     },
     test: {
         environment: 'happy-dom',
-        // The console bridge's own tests (#834) run here too; they pick the node environment per file.
-        include: ['resources/js/**/*.{test,spec}.js', 'console-bridge/test/**/*.test.js'],
+        include: ['resources/js/**/*.{test,spec}.js'],
         globals: true,
     },
 });

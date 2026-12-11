@@ -4,7 +4,7 @@
 // so it never scrolls away: a leader must never forget whose eyes or hands they are using. The words go in the default
 // slot, the way out in `actions`; `actions` buttons take the `shell-bar-action` look below.
 defineProps({
-    tone: { type: String, default: 'gold', validator: (value) => ['gold', 'red'].includes(value) },
+    tone: { type: String, default: 'gold', validator: (value) => ['gold', 'red', 'blue'].includes(value) },
     icon: { type: [Object, Function], required: true },
 });
 </script>
@@ -13,7 +13,7 @@ defineProps({
     <div
         role="status"
         class="flex h-9 items-center justify-center gap-3 px-3 text-[13px] sm:px-4"
-        :class="tone === 'red' ? 'bg-destructive text-white dark:bg-[hsl(3_68%_42%)]' : 'bg-primary text-primary-foreground'"
+        :class="tone === 'red' ? 'bg-destructive text-white dark:bg-[hsl(3_68%_42%)]' : tone === 'blue' ? 'bg-[hsl(206_64%_40%)] text-white' : 'bg-primary text-primary-foreground'"
         :data-tone="tone"
         data-slot="shell-bar"
     >
@@ -21,7 +21,7 @@ defineProps({
         <p class="min-w-0 truncate">
             <slot />
         </p>
-        <div class="flex shrink-0 items-center gap-2 [&_button]:h-6 [&_button]:rounded [&_button]:border [&_button]:border-current/40 [&_button]:px-2 [&_button]:font-semibold [&_button]:whitespace-nowrap [&_button]:outline-none [&_button]:hover:bg-current/10 [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-current/70 [&_button]:disabled:opacity-60">
+        <div class="flex shrink-0 items-center gap-1.5 [&_button]:h-5 [&_button]:rounded-sm [&_button]:border [&_button]:border-current/40 [&_button]:px-1.5 [&_button]:text-[12px] [&_button]:leading-none [&_button]:font-medium [&_button]:whitespace-nowrap [&_button]:outline-none [&_button]:hover:bg-current/10 [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-current/70 [&_button]:disabled:opacity-60">
             <slot name="actions" />
         </div>
     </div>

@@ -14,6 +14,7 @@ use App\Milpac\SelfReportedGame;
 use App\Models\Unit;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportStatus;
+use App\Repositories\DemoHistoryRepository;
 use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
@@ -83,6 +84,8 @@ class ReportRollupController extends Controller
             ->map(fn ($trooper) => $trooper->display_name);
 
         return Inertia::render('Reports/Rollup', [
+            // Demo history is held (#115): the page says its figures include demo weeks (11DEC26).
+            'demoHistory' => fn () => app(DemoHistoryRepository::class)->any(),
             'week' => [
                 'start' => $week->toIso8601String(),
                 'reportDue' => WeekOf::reportDue($week)->toIso8601String(),

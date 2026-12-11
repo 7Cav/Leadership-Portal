@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { PhArrowLeft, PhCaretDown, PhCheck, PhFunnel, PhUsersThree } from '@phosphor-icons/vue';
@@ -100,7 +101,7 @@ function clearFilters() {
 
     <PageHeader :title="`Training readiness, ${unit.name}`">
         <template #meta>
-            <span data-testid="matrix-meta"><span v-if="unit.callsign" class="font-mono">{{ unit.callsign }} · </span>{{ troopers.length }} trooper{{ troopers.length === 1 ? '' : 's' }} · {{ courses.length }} course{{ courses.length === 1 ? '' : 's' }}</span>
+            <span data-testid="matrix-meta"><span v-if="unit.callsign" class="font-mono">{{ shownCallsign(unit.callsign) }} · </span>{{ troopers.length }} trooper{{ troopers.length === 1 ? '' : 's' }} · {{ courses.length }} course{{ courses.length === 1 ? '' : 's' }}</span>
         </template>
         <template #actions>
             <!-- Kept (AC), but quiet: a plain muted link, not a button. -->
@@ -181,7 +182,7 @@ function clearFilters() {
                         <tbody v-for="group in groups" :key="group.id" :data-testid="`section-${group.id}`">
                             <tr v-if="group.name">
                                 <th scope="rowgroup" :colspan="courses.length + 1" class="sticky left-0 h-8 border-b border-border bg-muted/40 px-4 text-left text-[12px] font-semibold">
-                                    {{ group.name }}<span v-if="group.callsign" class="ml-1 font-mono font-normal text-muted-foreground">{{ group.callsign }}</span>
+                                    {{ group.name }}<span v-if="group.callsign" class="ml-1 font-mono font-normal text-muted-foreground">{{ shownCallsign(group.callsign) }}</span>
                                 </th>
                             </tr>
                             <tr v-for="row in group.rows" :key="row.id" class="hover:bg-muted/50" data-testid="trooper-row">

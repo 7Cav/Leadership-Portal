@@ -101,7 +101,7 @@ function moveRole(event, index) {
 <template>
     <Head title="Docs · 7Cav Leadership Portal" />
 
-    <DocsLayout :contents="contents" :search="search" :tutorial="tutorial">
+    <DocsLayout :contents="contents" :search="search" :tutorial="tutorial" :tree-search="false">
         <div class="max-w-[720px]" data-testid="docs-home">
             <header class="mb-8">
                 <p class="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gold-ink">

@@ -5,7 +5,7 @@ import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import ReasonDialog from '@/components/ReasonDialog.vue';
 import BilletAssignForm from './BilletAssignForm.vue';
-import { conflictHeading, joinAnd, otherUnitsLabel, placementUnits, postBillet, sameNameSentence, sourceLabel } from '@/lib/billets';
+import { conflictHeading, joinAnd, otherUnitsLabel, placementUnits, postBillet, sameNameSentence, shortBilletTitle, sourceLabel } from '@/lib/billets';
 
 // The selected unit's billets on Org structure, for an Admin (2026-11-13): every billet whose holders land in this
 // unit, how many hold it now, and why (a rule, an Admin's placement, or the unit it commands). An Admin adds a billet
@@ -14,6 +14,8 @@ import { conflictHeading, joinAnd, otherUnitsLabel, placementUnits, postBillet, 
 // top of the page. One an Admin marked fine reads "Also in DCOS2 · marked fine" instead, with Flag again.
 const props = defineProps({
     unitId: { type: Number, required: true },
+    // The unit's callsign, dropped from billet names that repeat it ("Trooper 1/1/A/1-7" reads "Trooper" here).
+    unitCallsign: { type: String, default: null },
     billets: { type: Array, default: () => [] },
     conflicts: { type: Array, default: () => [] },
     // Every billet the Cav lists, `{ positionId, title, group, unitId }`, for Add billet.
@@ -157,7 +159,7 @@ function remove(reason) {
             <tbody>
                 <template v-for="billet in billets" :key="billet.positionId">
                     <tr data-testid="unit-billet" class="border-b border-border last:border-b-0">
-                        <td class="py-2 pr-3 font-medium">{{ billet.title }}</td>
+                        <td class="py-2 pr-3 font-medium" :title="billet.title" data-testid="unit-billet-title">{{ shortBilletTitle(billet.title, unitCallsign) }}</td>
                         <td class="py-2 pr-3 text-[13px] text-muted-foreground" data-testid="unit-billet-source">{{ sourceLabel(billet) }}</td>
                         <td class="py-2 text-right text-[13px] whitespace-nowrap">
                             <button

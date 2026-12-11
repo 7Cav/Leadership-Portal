@@ -136,7 +136,7 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
 </script>
 
 <template>
-    <Head title="Settings · Audit log · 7Cav Leadership Portal" />
+    <Head title="Audit log · 7Cav Leadership Portal" />
 
     <div data-testid="audit-log-page">
         <PageHeader title="Audit log" class="mb-5! border-b-0! pb-0!">

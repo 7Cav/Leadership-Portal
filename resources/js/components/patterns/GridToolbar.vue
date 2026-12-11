@@ -101,7 +101,7 @@ watch(hidden, (keys) => {
                 </DropdownMenuItem>
                 <template v-if="isSet(filter)">
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem @select="setFilter(filter.key, null)">Clear {{ filter.label.toLowerCase() }}</DropdownMenuItem>
+                    <DropdownMenuItem @select="setFilter(filter.key, null)">Clear {{ filter.label.toLowerCase() }} filter</DropdownMenuItem>
                 </template>
             </DropdownMenuContent>
         </DropdownMenu>

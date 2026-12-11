@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { computed } from 'vue';
 import { PhArrowBendDownRight, PhCaretDown, PhCaretRight } from '@phosphor-icons/vue';
 import Guidon from '@/components/Guidon.vue';
@@ -32,7 +33,7 @@ const gameChip = computed(() => {
 const vacancy = computed(() => (props.node.lead_vacant && !props.node.empty ? (props.node.vacancy_label ?? props.node.lead_vacant_label ?? 'Lead: vacant') : null));
 const indent = computed(() => ({ paddingLeft: `${8 + props.depth * 16}px` }));
 // The callsign, unless it only repeats the name (a group named by its callsign).
-const callsign = computed(() => (props.node.callsign && props.node.callsign !== props.node.name ? props.node.callsign : null));
+const callsign = computed(() => (props.node.callsign && props.node.callsign !== props.node.name ? shownCallsign(props.node.callsign) : null));
 </script>
 
 <template>

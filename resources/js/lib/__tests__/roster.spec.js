@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     aggregateWeek,
+    billetLabel,
     compareBillet,
     compareOrbat,
     FILTERS,
@@ -611,5 +612,27 @@ describe('transfers and the attendance history', () => {
 
     it("still shows each week's own section after a move", () => {
         expect(historyCell(week({ section: { id: 9, label: '1/2/A/1-7' } }))).toEqual({ rc: 'ok', sp: 'ok' });
+    });
+});
+
+describe('billetLabel', () => {
+    it('drops the unit path the row group already names', () => {
+        expect(billetLabel('Trooper 1/1/A/1-7')).toBe('Trooper');
+        expect(billetLabel('Rifleman')).toBe('Rifleman');
+        expect(billetLabel('Trooper 2/B/ACD')).toBe('Trooper');
+    });
+
+    it('writes a command billet by its short name, the unit path on either side dropped', () => {
+        expect(billetLabel('Section Leader 1/1/A/1-7')).toBe('SL');
+        expect(billetLabel('Assistant Section Leader 1/1/A/1-7')).toBe('ASL');
+        expect(billetLabel('Executive Officer C/1-7')).toBe('XO');
+        expect(billetLabel('1-7 Commanding Officer')).toBe('CO');
+        expect(billetLabel('First Sergeant C/1-7')).toBe('1SG');
+    });
+
+    it('keeps a staff billet as written', () => {
+        expect(billetLabel('Regimental Chief of Staff')).toBe('Regimental Chief of Staff');
+        expect(billetLabel('S6 1IC')).toBe('S6 1IC');
+        expect(billetLabel(null)).toBeNull();
     });
 });

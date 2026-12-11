@@ -67,7 +67,9 @@ const startsGroup = (column, index) => {
     return column.month !== null && item.epicId !== null && epicById.value[item.epicId] !== undefined && column.cards[index - 1]?.epicId !== item.epicId;
 };
 
-const gridStyle = computed(() => ({ gridTemplateColumns: `repeat(${props.months.length + 1}, 17.5rem)` }));
+// The columns share the board's width, none narrower than 13rem: on a wide screen every month fits without scrolling
+// sideways; on a narrow one the board scrolls.
+const gridStyle = computed(() => ({ gridTemplateColumns: `repeat(${props.months.length + 1}, minmax(13rem, 1fr))` }));
 
 // ── Drag and drop (Admins) ──
 const dragging = ref(null);
@@ -299,7 +301,7 @@ function removeEpic() {
         </div>
 
         <div class="-mx-1 overflow-x-auto px-1 pb-4" data-testid="roadmap-board">
-            <div class="grid w-max gap-x-4" :style="gridStyle">
+            <div class="grid w-full gap-x-4" :style="gridStyle">
                 <!-- The columns. -->
                 <section
                     v-for="(column, index) in columns"
@@ -321,8 +323,10 @@ function removeEpic() {
                         <h2 class="text-[13px] font-semibold tracking-wide tabular-nums" :class="{ 'text-muted-foreground': column.past }">
                             {{ column.month === null ? 'Topics' : monthLabel(column.month) }}
                         </h2>
-                        <span v-if="column.month === currentMonth" class="text-[11px] font-medium text-primary">This month</span>
-                        <span v-else-if="column.cards.length" class="text-[11px] text-muted-foreground tabular-nums">{{ column.cards.length }}</span>
+                        <span class="flex items-baseline gap-2">
+                            <span v-if="column.month === currentMonth" class="text-[11px] font-medium text-primary">This month</span>
+                            <span v-if="column.cards.length" class="text-[11px] text-muted-foreground tabular-nums" :data-testid="`roadmap-count-${column.key}`">{{ column.cards.length }}</span>
+                        </span>
                     </header>
 
                     <ol class="flex flex-1 flex-col gap-2 px-2.5 pb-2.5">

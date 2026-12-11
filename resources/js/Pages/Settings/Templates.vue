@@ -431,9 +431,9 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
 
 
 <template>
-    <Head title="Settings · Templates · 7Cav Leadership Portal" />
+    <Head title="Templates · 7Cav Leadership Portal" />
 
-    <div class="flex max-w-[1400px] flex-col" data-testid="templates-page">
+    <div class="flex flex-col" data-testid="templates-page">
         <PageHeader title="Templates" class="!mb-5 !border-b-0 !pb-0">
             <template #meta>
                 <span v-if="isIcs" data-testid="ics-intro">
@@ -649,9 +649,9 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         <TabsTrigger value="versions" :count="history.length" data-testid="tab-versions">Versions</TabsTrigger>
                     </TabsList>
 
-                    <!-- Edit: the text beside the preview, the codes folded under them, then the reason and the save. -->
+                    <!-- Edit: the text beside the preview on a wide screen (the editor the wider of the two), above it on a narrower one, the codes folded under them, then the reason and the save. -->
                     <TabsContent value="edit" class="px-6 py-4" data-testid="tab-edit-panel">
-                        <div class="grid items-start gap-4 xl:grid-cols-2">
+                        <div class="grid items-start gap-4 min-[1600px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                             <div class="min-w-0">
                                 <div class="mb-1.5 flex items-center justify-between gap-2">
                                     <span id="template-body-label" class="text-[13px] font-semibold">Template</span>

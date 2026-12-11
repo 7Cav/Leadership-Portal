@@ -350,6 +350,25 @@ class ScopeResolver
     }
 
     /**
+     * Whether the person or unit a view-as preview shows would see Administration > Templates: their preview scope holds
+     * a company or a section, as {@see managesAnyTemplates()} measures it for them. The page opens read-only in a
+     * preview; this only decides the sidebar entry, so it matches what they would see signed in.
+     */
+    public function previewManagesTemplates(User $viewer): bool
+    {
+        $preview = $this->activeViewAs($viewer);
+        if ($preview === null) {
+            return false;
+        }
+        if ($preview->admin) {
+            return true;
+        }
+        $ids = $preview->scope->flip();
+
+        return $this->units->tree()->contains(fn (Unit $unit) => $ids->has($unit->id) && in_array($unit->type, self::TEMPLATE_OWNERS, true));
+    }
+
+    /**
      * The units the user commands, by synced billet or as an acting lead, never by staff grant or Admin flag: the one
      * thing a leader's authority over people below them (act as, #432) is measured from.
      *
@@ -822,7 +841,7 @@ class ScopeResolver
 
         $preview = match ($target->kind) {
             ViewAsKind::Unit => $this->asUnit($real, $target),
-            ViewAsKind::User => $this->isAdmin($viewer) ? $this->asUser($viewer, $target) : null,
+            ViewAsKind::User => $this->isAdmin($viewer) || $this->leadsPerson($viewer, $target->id) ? $this->asUser($viewer, $target) : null,
             ViewAsKind::Trooper => $this->isAdmin($viewer) ? $this->asTrooper($target) : null,
         };
 
@@ -852,6 +871,24 @@ class ScopeResolver
             unitName: $unit->name,
             admin: false,
         );
+    }
+
+    /**
+     * Whether a leader who is not an Admin may preview a person (the way back from acting as them, read only): someone
+     * who is no Admin, whose own scope is not empty and lies wholly inside the leader's. The preview is cut down to the
+     * leader's real scope in any case ({@see evaluate()}), so it never shows more than the leader may see.
+     */
+    public function leadsPerson(User $viewer, int $userId): bool
+    {
+        $user = $this->users->find($userId);
+        if ($user === null || $user->id === $viewer->id || $this->isAdmin($user)) {
+            return false;
+        }
+
+        $theirs = $this->realScope($user);
+        $mine = $this->realScope($viewer);
+
+        return $theirs->isNotEmpty() && $theirs->diff($mine)->isEmpty();
     }
 
     private function asUser(User $viewer, ViewAsTarget $target): ?ActiveViewAs

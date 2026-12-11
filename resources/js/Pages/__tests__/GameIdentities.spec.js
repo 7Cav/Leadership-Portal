@@ -80,7 +80,7 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="coverage-hll"]').text()).toContain('50%');
         expect(wrapper.get('[data-testid="coverage-hll-count"]').text()).toBe('1 of 2 linked');
         expect(wrapper.get('[data-testid="coverage-arma-count"]').text()).toBe('1 of 1 linked');
-        expect(wrapper.get('[data-testid="coverage-read"]').text()).toContain('Matching is by ID, never by name.');
+        expect(wrapper.find('[data-testid="coverage-read"]').exists()).toBe(false);
     });
 
     it('opens on the troopers missing their unit game, the Add for that game in red, the others plain', async () => {
@@ -113,7 +113,7 @@ describe('GameIdentities page', () => {
         const wrapper = factory(troopers, { platforms });
 
         expect(wrapper.findAll('[data-testid^="coverage-"][data-testid$="-count"]').map((tile) => tile.attributes('data-testid'))).toEqual(['coverage-hll-count', 'coverage-arma-count']);
-        expect(wrapper.get('[data-testid="coverage-hll"]').text()).toContain("Hell Let Loose · Alpha Company's game");
+        expect(wrapper.get('[data-testid="coverage-hll"]').text()).toContain("Hell Let Loose");
         expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Missing Hell Let Loose');
         expect(wrapper.find('[data-testid="coverage-wardogs"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="column-wardogs"]').exists()).toBe(false);
@@ -130,6 +130,33 @@ describe('GameIdentities page', () => {
         expect(wrapper.get('[data-testid="coverage-hll-count"]').text()).toBe('2 of 3 linked');
         expect(wrapper.find('[data-testid="view-main"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('active');
+    });
+
+    // Live review 11DEC26: "Missing any game" counted everyone, since nobody plays every game.
+    it('leaves out Missing any game while it holds everyone, and lists troopers with no ID at all', async () => {
+        const wrapper = factory([
+            { ...TROOPERS[0], mainGame: 'hll' },
+            { ...TROOPERS[1], mainGame: 'hll' },
+        ]);
+
+        expect(wrapper.find('[data-testid="view-needs"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="view-none"]').text()).toContain('No ID on any game');
+
+        await wrapper.get('[data-testid="view-none"]').trigger('mousedown');
+        const rows = wrapper.findAll('[data-testid^="row-"]').map((row) => row.attributes('data-testid'));
+        expect(rows).toEqual(['row-2']);
+    });
+
+    it('names the game alone on its tile, never the unit that plays it', () => {
+        const one = factory([{ ...TROOPERS[0], mainGame: 'hll', mainGameUnit: 'Alpha Company A/ACD' }]);
+        expect(one.get('[data-testid="coverage-hll"]').text()).not.toContain("'s game");
+        expect(one.find('[data-testid="coverage-hll-unit"]').exists()).toBe(false);
+    });
+
+    it('shows the section with its callsign', () => {
+        const wrapper = factory([{ ...TROOPERS[1], section: '2/1/A/1-7', sectionName: '2nd Section' }]);
+
+        expect(wrapper.get('[data-testid="row-2"] [data-testid="section-cell"]').text()).toBe('2nd Section 2/1/A/1-7');
     });
 
     it('counts a unit game that names a kind as linked only by that kind (EOS on HLL Vietnam)', async () => {

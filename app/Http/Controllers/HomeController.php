@@ -27,6 +27,7 @@ use App\Models\UnitType;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportStatus;
 use App\Repositories\AttendanceRepository;
+use App\Repositories\DemoHistoryRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\StaffReportRepository;
 use App\Repositories\TrooperRepository;
@@ -63,6 +64,9 @@ class HomeController extends Controller
 
     /** Most items one worklist group lists; the rest are counted, not drawn. */
     private const WORKLIST_LIMIT = 10;
+
+    /** Rows on Home's numbered Needs you list (NeedsYou.vue `TOP`). */
+    private const NEEDS_YOU_ROWS = 4;
 
     public function __construct(
         private readonly ScopeResolver $scope,
@@ -133,6 +137,8 @@ class HomeController extends Controller
                 'start' => $weekStart->toIso8601String(),
                 'reportDue' => WeekOf::reportDue($weekStart)->toIso8601String(),
             ],
+            // Demo history is held (#115): the page says its figures include demo weeks (11DEC26).
+            'demoHistory' => fn () => app(DemoHistoryRepository::class)->any(),
             'kpis' => $roots->isEmpty() ? null : $this->kpiProps($attendance, $roots, $scope, $weekStart),
             'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart, $tree),
             'steps' => $this->stepProps($scope, $weekStart, $reports, $sent),
@@ -355,7 +361,7 @@ class HomeController extends Controller
      * @param  Collection<int, ChainNode>  $chains
      * @param  Collection<int, int>  $scope
      * @param  Collection<int, Unit>  $tree
-     * @return array{items: list<array<string, mixed>>, totals: array{holding: int, atRisk: int, loaReview: int, makeupOwed: int, clockChange: int}}
+     * @return array{groups: list<array<string, mixed>>, items: list<array<string, mixed>>, totals: array{holding: int, atRisk: int, loaReview: int, makeupOwed: int, clockChange: int}}
      */
     private function attentionProps(Collection $attendance, Collection $chains, Collection $scope, CarbonImmutable $weekStart, Collection $tree): array
     {
@@ -410,6 +416,7 @@ class HomeController extends Controller
         ])->unique(fn (array $row) => $row['section']->id.'|'.$row['notice']['at'])->values();
 
         return [
+            'groups' => $this->holdingGroups($holding, $chains, $byId, $named),
             'items' => [
                 ...$clockChanges->take(self::WORKLIST_LIMIT)->map(fn (array $row) => [
                     'kind' => 'clock_change',
@@ -496,6 +503,52 @@ class HomeController extends Controller
             ],
             'totals' => ['holding' => $holding->count(), 'atRisk' => $atRisk->count(), 'loaReview' => $review->count(), 'makeupOwed' => $owed->count(), 'clockChange' => $clockChanges->count()],
         ];
+    }
+
+    /**
+     * The holding reports summed per unit one level down, for a regiment or battalion Home (11DEC26): at that height a
+     * list of single section reports ("2nd Section report is a draft") is long and says little, so Needs you names each
+     * battalion (or company) with how many of its reports are still out. Empty for a lower scope, a scope of several
+     * units, or when the single rows fit on the list anyway.
+     *
+     * @param  Collection<int, array{child: ChildReport, holds: Unit}>  $holding
+     * @param  Collection<int, ChainNode>  $chains
+     * @param  Collection<int, Unit>  $byId
+     * @return list<array{unit: array<string, mixed>, holding: int, drafts: int, href: string}>
+     */
+    private function holdingGroups(Collection $holding, Collection $chains, Collection $byId, callable $named): array
+    {
+        $root = $chains->count() === 1 ? $chains->first()->unit : null;
+
+        if ($root === null || ! in_array($root->type, [UnitType::Regiment, UnitType::Battalion], true) || $holding->count() <= self::NEEDS_YOU_ROWS) {
+            return [];
+        }
+
+        $under = function (Unit $unit) use ($byId, $root): ?Unit {
+            for ($at = $unit; $at !== null; $at = $byId->get($at->parent_id)) {
+                if ($at->parent_id === $root->id) {
+                    return $at;
+                }
+            }
+
+            return null;
+        };
+
+        return $holding
+            ->groupBy(fn (array $blocker) => $under($blocker['child']->unit)?->id ?? $root->id)
+            ->map(function (Collection $blockers, int $id) use ($byId, $named, $root) {
+                $unit = $byId->get($id) ?? $root;
+
+                return [
+                    'unit' => $named($unit),
+                    'holding' => $blockers->count(),
+                    'drafts' => $blockers->filter(fn (array $blocker) => $blocker['child']->status === ChildReportStatus::Draft)->count(),
+                    'href' => route('reports.index', ['unit' => $unit->id]),
+                ];
+            })
+            ->sortBy(fn (array $group) => [-$group['holding'], $group['unit']['designation']])
+            ->values()
+            ->all();
     }
 
     /**

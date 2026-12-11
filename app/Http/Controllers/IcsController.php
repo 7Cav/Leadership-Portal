@@ -10,20 +10,24 @@ use App\Commands\Ics\SetIcsKind;
 use App\Commands\Ics\SetIcsKindHandler;
 use App\Commands\Ics\StartIcs;
 use App\Commands\Ics\StartIcsHandler;
+use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Templates\InvalidTemplateException;
 use App\Commands\Templates\PickSectionTemplate;
 use App\Models\ArtifactType;
 use App\Models\Template;
 use App\Models\Trooper;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\IcsRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitDesignationOrder;
 use App\Repositories\UnitRepository;
+use App\Rollcall\ChainOfCommand;
 use App\Rollcall\IcsArrivals;
 use App\Rollcall\IcsMessage;
 use App\Rollcall\ResolvedTemplate;
+use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -63,6 +67,9 @@ class IcsController extends Controller
         private readonly IcsRepository $ics,
         private readonly TemplateResolver $resolver,
         private readonly IcsArrivals $arrivals,
+        private readonly ChainOfCommand $chainOfCommand,
+        private readonly SectionPatch $patch,
+        private readonly PracticeSchedule $practice,
     ) {}
 
     public function index(Request $request): Response
@@ -70,16 +77,37 @@ class IcsController extends Controller
         $user = $request->user();
         $tree = $this->units->tree();
         $sections = $this->units->sectionsAmong($this->scope->resolve($user));
-        $section = $this->section($request, $user, $sections, $tree);
+        $counts = $this->troopers->countsBySection();
+        $section = $this->section($request, $user, $sections, $tree, $counts);
         $writable = $this->scope->writeScope($user)->flip();
 
+        // The picker leaves out sections nobody is placed in (live feedback 11DEC26: about half the regiment's sections
+        // are empty), except the one shown, and groups the rest by company.
+        $byId = $tree->keyBy('id');
+        $companyOf = function (Unit $unit) use ($byId): ?Unit {
+            for ($at = $byId->get($unit->parent_id); $at !== null; $at = $byId->get($at->parent_id)) {
+                if ($at->type === UnitType::Company) {
+                    return $at;
+                }
+            }
+
+            return null;
+        };
+
         return Inertia::render('Ics', [
-            'sections' => UnitDesignationOrder::sort($sections, $tree)->map(fn (Unit $unit) => [
-                'id' => $unit->id,
-                'designation' => $unit->callsign ?? $unit->name,
-                'name' => $unit->name,
-                'platoon' => $unit->parent?->callsign ?? $unit->parent?->name,
-            ])->values()->all(),
+            'sections' => UnitDesignationOrder::sort($sections, $tree)
+                ->filter(fn (Unit $unit) => $counts->get($unit->id, 0) > 0 || $unit->id === $section?->id)
+                ->map(function (Unit $unit) use ($companyOf) {
+                    $company = $companyOf($unit);
+
+                    return [
+                        'id' => $unit->id,
+                        'designation' => $unit->callsign ?? $unit->name,
+                        'name' => $unit->name,
+                        'platoon' => $unit->parent?->callsign ?? $unit->parent?->name,
+                        'company' => $company === null ? null : trim(($company->name).' '.($company->callsign ?? '')),
+                    ];
+                })->values()->all(),
             'newDays' => self::NEW_DAYS,
             'startedMinutes' => self::STARTED_MINUTES,
             ...($section === null ? ['section' => null] : $this->sectionProps($user, $section, $writable)),
@@ -157,20 +185,22 @@ class IcsController extends Controller
     /**
      * @param  Collection<int, Unit>  $sections  the sections in the viewer's scope
      * @param  Collection<int, Unit>  $tree
+     * @param  Collection<int, int>  $counts  troopers placed per unit
      */
-    private function section(Request $request, User $user, Collection $sections, Collection $tree): ?Unit
+    private function section(Request $request, User $user, Collection $sections, Collection $tree, Collection $counts): ?Unit
     {
         if ($request->filled('section')) {
             return $sections->firstWhere('id', (int) $request->query('section')) ?? abort(404);
         }
 
-        // The section the viewer leads, else the one they are in, else the first in designation order.
+        // The section the viewer leads, else the one they are in, else the first in designation order that has troopers.
         $account = $this->scope->landingAccount($user);
         $led = $account === null ? null : $this->scope->ledBy($account);
         $own = $account?->cav_id === null ? null : $this->troopers->byCavId([(int) $account->cav_id])->first()?->primary_section_id;
 
         return ($led === null ? null : $sections->firstWhere('id', $led->id))
             ?? ($own === null ? null : $sections->firstWhere('id', $own))
+            ?? UnitDesignationOrder::sort($sections, $tree)->first(fn (Unit $unit) => $counts->get($unit->id, 0) > 0)
             ?? UnitDesignationOrder::sort($sections, $tree)->first();
     }
 
@@ -194,8 +224,15 @@ class IcsController extends Controller
         $names = $this->leaderNames($records->pluck('sentBy')->merge($starts->pluck('startedBy'))->filter());
         $sender = $this->sender($user);
         $newFrom = CarbonImmutable::now()->subDays(self::NEW_DAYS);
+        // The codes that are the same for every trooper: the practice slot, the chain of command and the patch.
+        $slot = $this->practice->slotOf($section->id);
+        $sectionValues = IcsMessage::sectionValues(
+            $slot === null ? null : [$slot->weekday, $slot->start_minute],
+            $this->chainOfCommand->lines($section),
+            $this->patch->url($section),
+        );
 
-        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom) {
+        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom, $sectionValues) {
             $arrival = $arrivals[$trooper->id];
             $record = $records->get($trooper->id);
             $start = $record === null ? $starts->get($trooper->id) : null;
@@ -223,7 +260,7 @@ class IcsController extends Controller
                     'byName' => $names->get($start->started_by) ?? $start->startedBy?->username,
                     'byYou' => $start->started_by === $user->id,
                 ],
-                'message' => IcsMessage::render($bodies[$arrival['type']->value], $trooper, $section, $platoon, $sender, $arrival['from']),
+                'message' => IcsMessage::render($bodies[$arrival['type']->value], $trooper, $section, $platoon, $sender, $arrival['from'], $sectionValues),
             ];
         })
             // Who still needs it first: new and not sent, then the rest not sent, then those sent, newest arrival first.
