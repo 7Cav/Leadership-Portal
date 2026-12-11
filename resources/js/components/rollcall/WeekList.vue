@@ -25,20 +25,35 @@ const props = defineProps({
 const SEARCH_FROM = 13;
 const searchable = computed(() => props.sections.length >= SEARCH_FROM);
 const search = ref('');
+// A section nobody is on, with nothing started for the week (`empty`, 11DEC26), is folded away under the list: a
+// regiment has dozens of them and they owe nothing. A search still finds one.
+const showEmpty = ref(false);
+const emptyCount = computed(() => props.sections.filter((s) => s.empty).length);
 const shown = computed(() => {
     const q = search.value.trim().toLowerCase();
 
-    return q ? props.sections.filter((s) => `${s.designation} ${s.name} ${s.label ?? ''} ${s.platoon ?? ''}`.toLowerCase().includes(q)) : props.sections;
+    if (q) return props.sections.filter((s) => `${s.designation} ${s.name} ${s.label ?? ''} ${s.platoon ?? ''} ${s.company ?? ''}`.toLowerCase().includes(q));
+
+    return showEmpty.value ? props.sections : props.sections.filter((s) => !s.empty);
 });
+// Grouped by platoon, each platoon headed by its company the first time that company comes up (11DEC26): platoon names
+// repeat across companies ("1st Platoon 1/A/1-7", "1st Platoon 1/B/1-7").
 const groups = computed(() => {
     const byPlatoon = new Map();
     for (const section of shown.value) {
         const key = section.platoon ?? 'No platoon';
-        if (!byPlatoon.has(key)) byPlatoon.set(key, { name: section.platoonName ?? null, rows: [] });
+        if (!byPlatoon.has(key)) byPlatoon.set(key, { name: section.platoonName ?? null, company: section.company ?? null, companyName: section.companyName ?? null, rows: [] });
         byPlatoon.get(key).rows.push(section);
     }
 
-    return [...byPlatoon].map(([platoon, { name, rows }]) => ({ platoon, name, rows }));
+    let company = null;
+
+    return [...byPlatoon].map(([platoon, group]) => {
+        const opens = group.company !== null && group.company !== company;
+        company = group.company;
+
+        return { platoon, ...group, opensCompany: opens };
+    });
 });
 
 // The links name their week unless it is the running one the bare URL opens.
@@ -138,8 +153,14 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                     <div :class="[COLS, 'border-b border-border bg-muted px-4 py-2.5 text-[12px] font-semibold text-muted-foreground']" aria-hidden="true">
                         <span>Section</span><span>Practice</span><span>Signed</span><span>SP marked</span><span>Stage</span>
                     </div>
-                    <p v-if="!groups.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="search-empty">No section in your scope matches.</p>
+                    <p v-if="!groups.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="search-empty">
+                        {{ search.trim() ? 'No section in your scope matches.' : 'Nobody is on any section in your scope this week.' }}
+                    </p>
                     <section v-for="group in groups" :key="group.platoon" :aria-label="group.name ?? group.platoon">
+                        <h3 v-if="group.opensCompany" class="border-b border-border bg-muted/40 px-4 pt-3 pb-1.5 text-[13px] font-semibold" data-testid="company-heading">
+                            <template v-if="group.companyName && group.companyName !== group.company">{{ group.companyName }} <span class="ml-1 font-mono text-[12px] font-normal text-muted-foreground">{{ group.company }}</span></template>
+                            <template v-else>{{ group.company }}</template>
+                        </h3>
                         <!-- The platoon by name, its callsign beside it in grey (Story 10.12 review findings). -->
                         <h3 class="border-b border-border px-4 pt-3 pb-1.5 text-[12px] font-semibold" data-testid="platoon-heading">
                             <template v-if="group.name && group.name !== group.platoon">{{ group.name }} <span class="ml-1 font-mono font-normal text-muted-foreground">{{ group.platoon }}</span></template>
@@ -170,6 +191,16 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                             </span>
                         </Link>
                     </section>
+                    <button
+                        v-if="emptyCount && !search.trim()"
+                        type="button"
+                        class="w-full border-t border-border px-4 py-2.5 text-left text-[12px] text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                        :aria-expanded="showEmpty"
+                        data-testid="toggle-empty"
+                        @click="showEmpty = !showEmpty"
+                    >
+                        {{ showEmpty ? 'Hide the empty sections' : `Show ${emptyCount} empty ${emptyCount === 1 ? 'section' : 'sections'}` }}
+                    </button>
                 </div>
             </div>
         </div>
