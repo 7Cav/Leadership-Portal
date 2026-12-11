@@ -13,14 +13,17 @@ use App\Commands\Auth\CompleteForumLogin;
 use App\Commands\Auth\EnrichCavProfile;
 use App\Commands\Auth\ForumLoginException;
 use App\Commands\Auth\RecordSignIn;
+use App\Commands\Console\CloseSignedOutConsoleSessions;
 use App\Commands\ViewAs\ExitViewAs;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use DateTimeInterface;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -40,6 +43,32 @@ class ForumAuthController extends Controller
 
     /** How much of the page someone was headed to goes into the audit entry. */
     private const HEADED_TO_LIMIT = 300;
+
+    /**
+     * The session key holding when this portal session last completed the 7cav.us sign-in (#834), ISO 8601. Opening a
+     * developer console session needs one from the last 15 minutes.
+     */
+    public const SSO_CONFIRMED_KEY = 'sso_confirmed_at';
+
+    /** The session key naming the user a console re-confirmation was started for: the same account must come back. */
+    private const RECONFIRM_KEY = 'forum_oauth_reconfirm';
+
+    /**
+     * The key the developer console's tabs are filed under in this portal session (#834), so signing out closes them.
+     * A random value kept in the session rather than the session id, which a 7cav.us re-confirmation regenerates: a tab
+     * opened before one must still close when the person signs out after it. Set only at a 7cav.us sign-in (kept by a
+     * re-confirmation), never while opening a tab: a request running beside that one (the Logs panel's poll) writes
+     * the whole session back when it ends, and would drop a key added meanwhile.
+     */
+    public const CONSOLE_KEY = 'console_web_key';
+
+    /** This portal session's console key; null for one signed in before the console existed, which must sign in again. */
+    public static function consoleKey(Session $session): ?string
+    {
+        $key = $session->get(self::CONSOLE_KEY);
+
+        return is_string($key) && $key !== '' ? $key : null;
+    }
 
     /** The session key holding this login's Cav roster snapshot (Story 1.6). */
     private const CAV_PROFILE_KEY = 'cav_profile';
@@ -84,6 +113,19 @@ class ForumAuthController extends Controller
     }
 
     /**
+     * Send someone already signed in through the 7cav.us sign-in again (#834), to confirm it is them before a developer
+     * console session opens. The callback signs them in as usual, refuses a different forum account coming back, and
+     * returns to the developer console.
+     */
+    public function reconfirm(Request $request, BeginForumLogin $command): RedirectResponse
+    {
+        $request->session()->put(self::RECONFIRM_KEY, $request->user()->getAuthIdentifier());
+        $request->session()->put('url.intended', route('settings.console'));
+
+        return $this->redirect($request, $command);
+    }
+
+    /**
      * Handle the OAuth2 callback (AC #2, #5). Reject a denied/errored consent or a
      * missing/mismatched `state` BEFORE any token work — no partial session is ever
      * created; failures redirect back to login with a clear message (never a 500).
@@ -102,6 +144,8 @@ class ForumAuthController extends Controller
         $headedTo = $request->session()->get('url.intended');
         $headedTo = is_string($headedTo) ? mb_strimwidth($headedTo, 0, self::HEADED_TO_LIMIT, '...') : null;
         $providedState = $request->query('state');
+        // Set when a signed-in user is confirming their sign-in for the developer console (#834).
+        $reconfirmFor = $request->session()->pull(self::RECONFIRM_KEY);
 
         $stateOk = is_string($expectedState)
             && is_string($providedState)
@@ -137,6 +181,19 @@ class ForumAuthController extends Controller
             return $this->backToLogin('Could not complete sign-in with the 7Cav forum. Try again.');
         }
 
+        // A console re-confirmation must bring back the account that started it, still signed in: anything else changes
+        // nobody's session and opens no console.
+        if ($reconfirmFor !== null && ($user->getKey() !== $reconfirmFor || Auth::id() !== $reconfirmFor)) {
+            Log::warning('Console sign-in confirmation refused: a different 7cav.us account came back.', [
+                'started_for' => $reconfirmFor,
+                'came_back_as' => $user->getKey(),
+            ]);
+
+            return Auth::check()
+                ? redirect()->route('settings.console')->with('error', 'That was a different 7cav.us account. Confirm with the account you are signed in with.')
+                : $this->backToLogin('Sign-in was cancelled or could not be verified. Try again.');
+        }
+
         // Enrich before deciding anything: it is what links (or re-confirms, or drops) the milpac id,
         // and what may confirm the trooper's roster live — both inputs to the admission check. The
         // portal identity row exists by now whatever the outcome; only the session is withheld.
@@ -164,6 +221,8 @@ class ForumAuthController extends Controller
         $request->session()->regenerate();
 
         $record->signedIn($user, $via, $headedTo);
+        $request->session()->put(self::SSO_CONFIRMED_KEY, now()->toIso8601String());
+        $request->session()->put(self::CONSOLE_KEY, self::consoleKey($request->session()) ?? Str::random(40));
 
         $this->attachCavProfile($request, $cav);
 
@@ -289,10 +348,17 @@ class ForumAuthController extends Controller
      * new session.
      *
      * A view-as preview still on is recorded as stopped first (AD-16), while the user is still known, and the sign-out
-     * itself last, as the real user's.
+     * itself last, as the real user's. Developer console tabs opened in this session close before anything else.
      */
-    public function logout(Request $request, ExitViewAs $exitViewAs, StopActingAs $stopActingAs, RecordSignIn $record): RedirectResponse
+    public function logout(Request $request, ExitViewAs $exitViewAs, StopActingAs $stopActingAs, RecordSignIn $record, CloseSignedOutConsoleSessions $closeConsole): RedirectResponse
     {
+        // The developer console tabs opened in this session end with it (#834), those opened before a re-confirmation
+        // too; their bridge kills the shells within one check.
+        $consoleKey = self::consoleKey($request->session());
+        if ($consoleKey !== null) {
+            $closeConsole->handle($consoleKey);
+        }
+
         // Acting as someone (#379) ends with the session, recorded as stopped like any other stop.
         $admin = $request->attributes->get(ActAs::ADMIN_ATTRIBUTE);
         if ($admin !== null) {

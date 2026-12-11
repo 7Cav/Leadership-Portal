@@ -44,6 +44,7 @@ Thumbs.db
 /backup*.sql
 /backups/
 /node_modules
+/console-bridge/node_modules
 /public/build
 /public/fonts-manifest.dev.json
 /public/hot

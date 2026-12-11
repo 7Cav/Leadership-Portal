@@ -114,4 +114,10 @@ interface UserRepository
      * is the one write path for it — reached only through an audited Command (AD-16).
      */
     public function setAdmin(User $user, bool $isAdmin): User;
+
+    /**
+     * Set or clear developer console access (#834). Like `is_admin`, not mass-assignable: reached only through the
+     * audited `SetConsoleAccess` Command.
+     */
+    public function setConsoleAccess(User $user, bool $hasAccess): User;
 }

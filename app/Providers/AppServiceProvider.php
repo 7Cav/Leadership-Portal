@@ -17,6 +17,7 @@ use App\Kpi\EchelonReportKpiSource;
 use App\Kpi\ReportKpiSource;
 use App\Models\TelemetryInterface;
 use App\Repositories\GameServerRepository;
+use App\Support\Logs\LogSource;
 use App\Tutorial\TutorialSandbox;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -104,6 +105,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // A queue worker or the scheduler names itself in the shared log, and passes that on to what it starts (#834).
+        LogSource::inherit();
+
         // ORM hygiene (spine: Consistency Conventions; seeds AD-2). A query escaping a
         // Repository via lazy-loading throws loudly in dev/CI — and never ships a silent
         // N+1. Environment-gated: ON everywhere except production.

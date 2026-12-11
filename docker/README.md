@@ -46,7 +46,8 @@ Fill in `.env`:
   (`https://t1-hll.example.org/|other-key`). With `CRCON_SERVERS` empty, `CRCON_BASE_URL` is the only instance.
 
 Point the reverse proxy's host for the domain at `http://portal-app:8080`. It must pass the original `Host`,
-`X-Forwarded-For` and `X-Forwarded-Proto`.
+`X-Forwarded-For` and `X-Forwarded-Proto`, and WebSocket upgrades (`Upgrade` and `Connection` headers) for the
+developer console's `/console/ws`. Cloudflare passes WebSockets as it is.
 
 Then start it and finish the first-run steps from [docs/operations.md](../docs/operations.md#first-install-admin-and-seed):
 

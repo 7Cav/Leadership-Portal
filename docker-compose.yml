@@ -14,7 +14,10 @@ x-app: &app
     DB_PORT: 3306
     # .env also supplies Compose's MYSQL_ROOT_PASSWORD, but app processes never need it.
     DB_ROOT_PASSWORD: ""
-    LOG_CHANNEL: stderr
+    # Every container logs to stderr (docker compose logs) and to one shared daily file in storage/app/logs, kept 14
+    # days, each line tagged with the container it came from. The developer console's Logs panel reads that file.
+    LOG_CHANNEL: stack
+    LOG_STACK: stderr,shared
   volumes:
     # A folder next to this file, not a named volume, so a backup of the stack directory holds the uploads.
     - ./data/storage:/var/www/html/storage/app

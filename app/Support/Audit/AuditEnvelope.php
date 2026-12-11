@@ -27,9 +27,13 @@ class AuditEnvelope
     ) {}
 
     /**
+     * `$notes` are lines shown under the entry's subject after what it changed, as with {@see recordEvent()}.
+     *
+     * @param  list<string>  $notes
+     *
      * @throws ReasonRequiredException when `$reasonRequired` is true and no reason is given.
      */
-    public function record(int $actorId, string $action, ?string $reason, bool $reasonRequired, Closure $mutation): mixed
+    public function record(int $actorId, string $action, ?string $reason, bool $reasonRequired, Closure $mutation, array $notes = []): mixed
     {
         if ($reasonRequired && blank($reason)) {
             throw ReasonRequiredException::forAction($action);
@@ -37,7 +41,7 @@ class AuditEnvelope
 
         [$actorId, $onBehalfOf, $onBehalfOfUnit] = $this->acting->attribute($actorId);
 
-        return $this->auditLog->recordWithMutation($actorId, $action, $reason, $mutation, $onBehalfOf, $onBehalfOfUnit, page: AuditPage::current());
+        return $this->auditLog->recordWithMutation($actorId, $action, $reason, $mutation, $onBehalfOf, $onBehalfOfUnit, $notes, AuditPage::current());
     }
 
     /**
