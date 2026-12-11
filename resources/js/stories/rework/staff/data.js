@@ -74,11 +74,6 @@ export const health = {
     ],
 };
 
-// The report form for CPT R. Hale, Alpha Company HQ. Accountability types a company HQ reports: SP or an FTX.
-export const TYPES = [
-    { value: 'sp', label: 'Section practice', hint: 'Pick the sections' },
-    { value: 'ftx', label: 'FTX', hint: 'Its name and date' },
-];
 export const PRESENCE = [
     { value: 'public_server', label: 'Public server hour', hint: 'An hour on the public server' },
     { value: 'office_hour', label: 'Office hour', hint: 'An hour in Discord voice' },
@@ -138,11 +133,3 @@ export const locked = {
     notes: '',
     request: { by: 'CPT R. Hale', to: 'MAJ P. Lund', toBillet: 'Battalion XO', at: 'Mon 7 Dec 09:10Z', reason: 'Forgot to add the FTX on Thu 3 Dec; I was at FTX Hammer as well.' },
 };
-
-// His own weeks, newest first (the left list in the workspace variant).
-export const ownWeeks = [
-    { week: '05Dec26', range: 'Sat 5 – Fri 11 Dec', status: 'sent', note: 'Editable until Fri 23:59Z' },
-    { week: '28Nov26', range: 'Sat 28 Nov – Fri 4 Dec', status: 'sent', note: 'Locked · unlock asked', locked: true },
-    { week: '21Nov26', range: 'Sat 21 – Fri 27 Nov', status: 'sent', note: 'Locked', locked: true },
-    { week: '14Nov26', range: 'Sat 14 – Fri 20 Nov', status: 'sent', note: 'Locked', locked: true },
-];

@@ -59,9 +59,6 @@ export function coverageOf(rows) {
 }
 export const coverage = coverageOf(platoonTroopers);
 
-// Who still needs each course, by name: the bottleneck list.
-export const holdersOf = (courseId, status, rows = platoonTroopers) => rows.filter((trooper) => trooper.statuses[courseId] === status);
-
 // The focused trooper's milpac: PFC L. Brandt (the at-risk trooper of Epic 4).
 export const milpac = {
     ...focus,

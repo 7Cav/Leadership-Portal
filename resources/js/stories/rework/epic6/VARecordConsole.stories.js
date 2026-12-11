@@ -12,7 +12,7 @@ const screen = (name) => ({
 });
 
 export default {
-    title: 'Rework/Epic 6 Trooper records and training/Variant A Record console',
+    title: 'Rework/Epic 6 Trooper records and training/Picked A Record console',
     parameters: { layout: 'fullscreen', docs: { description: { component: "The trooper's page as a record: a facts strip across the top with its source, attendance and the service record in the main column, courses and awards in a right rail. The matrix is a dense grid with sections as row groups, a coverage bar under every course and a toolbar to narrow it." } } },
 };
 
