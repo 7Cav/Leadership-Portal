@@ -15,6 +15,7 @@ import { isSearchChord } from '@/lib/shortcuts';
 import { useTheme } from '@/composables/useTheme';
 import { useTrooperSearch } from '@/composables/useTrooperSearch';
 import { useViewAs } from '@/composables/useViewAs';
+import { setTutorialIcons } from '@/lib/favicon';
 import { zuluTime } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
 import { postJson } from '@/lib/postJson';
@@ -45,6 +46,7 @@ const { openSearch } = useTrooperSearch();
 const actingAs = computed(() => page.props.actingAs != null);
 // The hands-on tutorial (App\Tutorial): a blue frame round the whole portal, its notice and the coach card.
 const inTutorial = computed(() => page.props.tutorialMode != null);
+watch(inTutorial, (on) => setTutorialIcons(on), { immediate: true });
 
 // The page's place (Story 10.5 moved it from the header into the page body): the nav item, linked while it is not the
 // last step, and whatever the page adds after it, as the Epic 1 shell draws it ("Roster › Alpha Company › 1st Platoon").
