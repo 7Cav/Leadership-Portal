@@ -139,18 +139,40 @@ it('shows a run that died on an exception as an internal error, never its messag
 it('narrows the roster runs to the last 7 days by default, and by period and status when asked (Story 10.8)', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00'));
     $admin = User::factory()->admin()->create();
-    SyncRun::factory()->create(['started_at' => '2026-11-20 13:00:00']);
-    SyncRun::factory()->create(['started_at' => '2026-12-07 13:00:00']);
+    SyncRun::factory()->create(['started_at' => '2026-11-20 13:00:00', 'updated' => 1]);
+    SyncRun::factory()->create(['started_at' => '2026-12-07 13:00:00', 'updated' => 1]);
     $failed = SyncRun::factory()->create(['started_at' => '2026-12-07 14:00:00', 'status' => SyncRunStatus::Failure]);
 
     $this->actingAs($admin)->get('/settings/roster-sync')->assertInertia(fn ($page) => $page
-        ->where('filters', ['period' => '7', 'status' => null])
+        ->where('filters', ['period' => '7', 'status' => null, 'quiet' => null])
         ->where('runs.total', 2));
     $this->actingAs($admin)->get('/settings/roster-sync?period=30')->assertInertia(fn ($page) => $page->where('runs.total', 3));
     $this->actingAs($admin)->get('/settings/roster-sync?period=all&status=failure')->assertInertia(fn ($page) => $page
         ->where('runs.total', 1)
         ->where('runs.data.0.id', $failed->id));
     $this->actingAs($admin)->get('/settings/roster-sync?period=9')->assertSessionHasErrors('period');
+});
+
+it('hides the quiet runs (succeeded, changed nothing) unless asked, and counts them for the page', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00'));
+    $admin = User::factory()->admin()->create();
+    SyncRun::factory()->create(['started_at' => '2026-12-07 10:00:00']);
+    SyncRun::factory()->create(['started_at' => '2026-12-07 11:00:00']);
+    $changed = SyncRun::factory()->create(['started_at' => '2026-12-07 12:00:00', 'inactivated' => 1]);
+    $skipped = SyncRun::factory()->create(['started_at' => '2026-12-07 13:00:00', 'status' => SyncRunStatus::Partial, 'errored' => 1]);
+    $failed = SyncRun::factory()->create(['started_at' => '2026-12-07 14:00:00', 'status' => SyncRunStatus::Failure]);
+
+    $this->actingAs($admin)->get('/settings/roster-sync')->assertInertia(fn ($page) => $page
+        ->where('quietCount', 2)
+        ->where('runs.total', 3)
+        ->where('runs.data.0.id', $failed->id)
+        ->where('runs.data.1.id', $skipped->id)
+        ->where('runs.data.2.id', $changed->id));
+    $this->actingAs($admin)->get('/settings/roster-sync?quiet=shown')->assertInertia(fn ($page) => $page
+        ->where('filters.quiet', 'shown')
+        ->where('quietCount', 2)
+        ->where('runs.total', 5));
+    $this->actingAs($admin)->get('/settings/roster-sync?quiet=all')->assertSessionHasErrors('quiet');
 });
 
 it('gives the roster tab its figures: the next hourly sync, the troopers in the cache and those not placed (Story 10.8)', function () {

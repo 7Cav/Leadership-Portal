@@ -23,8 +23,11 @@ import { usePageTrail } from '@/composables/usePageTrail';
 // for review. The Roster sync crumb leads back. Everything is read from the server.
 const props = defineProps({
     tab: { type: String, required: true },
-    // Roster tab: `{ period: '7' | '30' | 'all', status }`.
-    filters: { type: Object, default: () => ({ period: 'all', status: null }) },
+    // Roster tab: `{ period: '7' | '30' | 'all', status, quiet: null | 'shown' }`. Quiet runs (succeeded, changed nothing)
+    // are hidden unless `quiet` is 'shown'.
+    filters: { type: Object, default: () => ({ period: 'all', status: null, quiet: null }) },
+    // Roster tab: how many quiet runs the period and status hold, hidden or not.
+    quietCount: { type: Number, default: 0 },
     // Roster tab: `{ nextSyncAt, troopers, unplaced }`; null on the LOA tab.
     figures: { type: Object, default: null },
     // `{ data: [run], page, lastPage, total }`; each run as `RosterSyncController::runRow()`.
@@ -105,7 +108,7 @@ const changeText = (change) => (change.kind === 'moved' ? `${change.from} to ${c
 
 // ── Navigation: a visit, since another tab, page or run is other data ─────────────────────────────────────────────
 const href = (query) => {
-    const keep = props.tab === 'roster' && query.tab !== 'loa' ? { period: props.filters.period === '7' ? null : props.filters.period, status: props.filters.status } : {};
+    const keep = props.tab === 'roster' && query.tab !== 'loa' ? { period: props.filters.period === '7' ? null : props.filters.period, status: props.filters.status, quiet: props.filters.quiet ?? null } : {};
     const params = new URLSearchParams(Object.entries({ ...keep, ...query }).filter(([, value]) => value !== null && value !== undefined && value !== 'roster'));
     const search = params.toString();
 
@@ -116,8 +119,10 @@ usePageTrail(computed(() => (props.tab === 'loa' ? [{ label: 'LOA', href: null }
 // The roster tab's filters: a visit, as the server narrows the runs.
 function setFilter(key, value) {
     const next = { ...props.filters, [key]: value || null };
-    router.get(href({ tab: 'roster', period: next.period === '7' ? null : next.period, status: next.status }), {}, { preserveScroll: true });
+    router.get(href({ tab: 'roster', period: next.period === '7' ? null : next.period, status: next.status, quiet: next.quiet ?? null }), {}, { preserveScroll: true });
 }
+const quietShown = computed(() => props.filters.quiet === 'shown');
+const quietLabel = computed(() => (props.quietCount === 1 ? '1 quiet run' : `${props.quietCount.toLocaleString('en-US')} quiet runs`));
 const PERIODS = [
     { value: '7', label: 'Last 7 days' },
     { value: '30', label: 'Last 30 days' },
@@ -303,6 +308,14 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                         </template>
                     </DropdownMenuContent>
                 </DropdownMenu>
+                <!-- Quiet runs succeeded and changed nothing: most hourly runs. Hidden by default, one click shows them. -->
+                <p v-if="quietCount > 0" class="ml-auto text-[13px] text-muted-foreground" data-testid="quiet-runs">
+                    <template v-if="quietShown">Showing {{ quietLabel }} that changed nothing.</template>
+                    <template v-else>{{ quietLabel }} that changed nothing {{ quietCount === 1 ? 'is' : 'are' }} hidden.</template>
+                    <button type="button" class="ml-1 text-foreground underline underline-offset-2" data-testid="quiet-runs-toggle" @click="setFilter('quiet', quietShown ? null : 'shown')">
+                        {{ quietShown ? 'Hide them' : 'Show them' }}
+                    </button>
+                </p>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-[14px]">
@@ -329,7 +342,15 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                         </tr>
                         <tr v-if="!runs.data.length">
                             <td colspan="6" class="px-3 py-10 text-center text-muted-foreground" data-testid="no-runs">
-                                {{ runs.page > 1 && runs.total > 0 ? 'No runs on this page.' : filters.period === 'all' && !filters.status ? 'No roster sync has run yet.' : 'No runs match these filters.' }}
+                                {{
+                                    runs.page > 1 && runs.total > 0
+                                        ? 'No runs on this page.'
+                                        : !quietShown && quietCount > 0
+                                          ? 'Every run here succeeded and changed nothing.'
+                                          : filters.period === 'all' && !filters.status
+                                            ? 'No roster sync has run yet.'
+                                            : 'No runs match these filters.'
+                                }}
                             </td>
                         </tr>
                     </tbody>
