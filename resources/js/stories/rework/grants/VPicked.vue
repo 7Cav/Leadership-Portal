@@ -9,5 +9,5 @@ defineProps({
 </script>
 
 <template>
-    <VCWorkspace :screen="screen" admin-table />
+    <VCWorkspace :screen="screen" />
 </template>

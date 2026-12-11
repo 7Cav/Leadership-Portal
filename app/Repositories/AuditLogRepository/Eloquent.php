@@ -6,8 +6,6 @@ use App\Models\Attendance;
 use App\Models\AuditLogEntry;
 use App\Models\BattalionSetting;
 use App\Models\ChangelogEntry;
-use App\Models\ConsoleCommand;
-use App\Models\ConsoleSession;
 use App\Models\CounselingRecord;
 use App\Models\CrossSectionSighting;
 use App\Models\FireteamAssignment;
@@ -86,9 +84,6 @@ class Eloquent implements AuditLogRepository
         'User' => [User::class, []],
         'Game' => [Game::class, []],
         'GameServer' => [GameServer::class, []],
-        // A console session, and a line entered in one, link to that session on Console history.
-        'ConsoleSession' => [ConsoleSession::class, []],
-        'ConsoleCommand' => [ConsoleCommand::class, []],
         // A dismissal belongs to no unit; it is linked through the latest practice that captured the player (see
         // {@see withLatestCaptures()}).
         'GamePlayerDismissal' => [GamePlayerDismissal::class, []],

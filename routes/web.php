@@ -27,9 +27,7 @@ use App\Http\Controllers\RosterPresenceMinimumController;
 use App\Http\Controllers\ScopeUnitsController;
 use App\Http\Controllers\Settings\ActivityLogController;
 use App\Http\Controllers\Settings\AuditLogController;
-use App\Http\Controllers\Settings\ConsoleHistoryController;
 use App\Http\Controllers\Settings\DemoDataController;
-use App\Http\Controllers\Settings\DeveloperConsoleController;
 use App\Http\Controllers\Settings\GamesController;
 use App\Http\Controllers\Settings\LoaSyncController;
 use App\Http\Controllers\Settings\OrgBilletsController;
@@ -462,19 +460,6 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // Audit-log review (Story 1.14). The whole screen is Admin-only (AC #4) — the gate is
     // enforced in the controller, not route middleware, matching every other Admin gate here.
     Route::get('/settings/audit-log', [AuditLogController::class, 'index'])->name('settings.audit-log');
-
-    // The developer console (#834): a shell in portal-app for the people granted console access from the host shell.
-    // Everyone else, and anyone acting as or previewing someone, gets a 404 from the controller. Opening a tab is
-    // audited, so it shares the audited-writes throttle; the confirm step leaves for the 7cav.us sign-in and back.
-    Route::get('/settings/console', [DeveloperConsoleController::class, 'index'])->name('settings.console');
-    Route::post('/settings/console/sessions', [DeveloperConsoleController::class, 'open'])->middleware('throttle:audited-writes')->name('settings.console.open');
-    Route::post('/settings/console/sessions/{session}/end', [DeveloperConsoleController::class, 'end'])->whereNumber('session')->middleware('throttle:audited-writes')->name('settings.console.end');
-    Route::post('/settings/console/confirm', [DeveloperConsoleController::class, 'confirm'])->middleware('throttle:audited-writes')->name('settings.console.confirm');
-    Route::get('/settings/console/logs', [DeveloperConsoleController::class, 'logs'])->name('settings.console.logs');
-    // Console history (#834): every console session and its lines, for every Admin. Read-only, so no throttle.
-    Route::get('/settings/console-history', [ConsoleHistoryController::class, 'index'])->name('settings.console-history');
-    // Confirm the 7cav.us sign-in again before a console session opens: the forum round trip for someone signed in.
-    Route::get('/auth/reconfirm', [ForumAuthController::class, 'reconfirm'])->middleware('throttle:login')->name('auth.reconfirm');
 
     // The activity log (#382): the pages each person opened, for retracing a bug report. Admin-only, gated in the
     // controller like the audit log. Read-only, so no throttle.

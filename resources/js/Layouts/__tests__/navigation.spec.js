@@ -50,19 +50,7 @@ describe('navigation', () => {
 
     it('hides only the admin-only groups from a non-Admin', () => {
         expect(visibleGroups(false).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
-        expect(visibleGroups(true, { docs: true }, { hasConsoleAccess: true }).map((group) => group.id)).toEqual(NAV_GROUPS.map((group) => group.id));
-    });
-
-    it('shows Developer > Console only to the people with console access, an Admin included, and Console history to every Admin', () => {
-        const ids = (isAdmin, props) => visibleGroups(isAdmin, {}, props).map((group) => group.id);
-        const adminItems = (props) => visibleGroups(true, {}, props).find((group) => group.id === 'administration').items.map((item) => item.label);
-
-        expect(ids(true, {})).not.toContain('developer');
-        expect(ids(true, { hasConsoleAccess: false })).not.toContain('developer');
-        expect(visibleGroups(true, {}, { hasConsoleAccess: true }).find((group) => group.id === 'developer').items.map((item) => item.href)).toEqual(['/settings/console']);
-        expect(adminItems({})).toContain('Console history');
-        expect(ids(false, { hasConsoleAccess: false })).toEqual(['home', 'operations', 'help']);
-        expect(locate('/settings/console').group.crumb).toBe('Developer');
+        expect(visibleGroups(true, { docs: true, demoTools: true }).map((group) => group.id)).toEqual(NAV_GROUPS.map((group) => group.id));
     });
 
     it('shows Help > Docs to every viewer only while the docs are on, and Help > Changelog always', () => {

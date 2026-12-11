@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use App\Authorization\ActAs;
 use App\Authorization\ChangelogAccess;
-use App\Authorization\ConsoleAccess;
 use App\Authorization\RoadmapAccess;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
@@ -39,7 +38,6 @@ class HandleInertiaRequests extends Middleware
     public function __construct(
         private readonly ScopeResolver $scope,
         private readonly ActAs $actAs,
-        private readonly ConsoleAccess $console,
         private readonly Headcount $headcount,
         private readonly AdminBilletRepository $adminBillets,
         private readonly StaffReportAccess $staffReports,
@@ -140,13 +138,6 @@ class HandleInertiaRequests extends Middleware
             // Whether the sidebar shows Settings > Roadmap to someone who is not an Admin: the roadmap editors and S6 HQ.
             // Navigation only: the page checks for itself.
             'canSeeRoadmap' => fn () => $request->user() !== null && $this->roadmap->mayView($request->user()),
-            // Whether the sidebar shows Developer › Console (#834): the console grant, as the real person, not while
-            // acting as or previewing someone or in the tutorial. Navigation only: the page is a 404 for anyone else.
-            'hasConsoleAccess' => fn () => $request->user() !== null && $this->console->mayOpenPage(
-                $request->user(),
-                $request->attributes->get(ActAs::ADMIN_ATTRIBUTE) !== null,
-                $this->tutorial->activeFor((int) $request->user()->getAuthIdentifier()),
-            ),
             'adminBilletsPending' => fn () => $request->user() && $this->scope->actsAsAdmin($request->user()) ? $this->adminBillets->pendingCount() : 0,
             // How many billets wait on Org structure, for the sidebar's count there: placed billets the Cav renamed and
             // new billets nothing places. Only to someone acting as Admin; zero for everyone else.
