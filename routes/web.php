@@ -492,6 +492,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // matching every other admin-gated write here. Throttled per Admin by the `roster-sync`
     // limiter; the job itself is unique, so extra clicks never stack up queued syncs.
     Route::post('/settings/roster-sync', [RosterSyncController::class, 'store'])->middleware('throttle:roster-sync')->name('settings.roster-sync.store');
+    // "Read skill badges now" on the Roster sync page: the daily qualification sync, queued at once (Admin gate in the controller).
+    Route::post('/settings/qualification-sync', [RosterSyncController::class, 'qualifications'])->middleware('throttle:roster-sync')->name('settings.qualification-sync.store');
 
     // An echelon leader's manual sync: the same queued job, writing only that unit's subtree. The leader gate is in
     // the controller (ScopeResolver::commandsUnit). The throttle caps each user; the controller's cooldown caps syncs of a unit and the units above and below it, since each run is a full Cav fetch.
