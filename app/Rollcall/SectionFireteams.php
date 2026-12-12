@@ -97,8 +97,8 @@ final class SectionFireteams
         $leader = $this->commands->commandersOf([$section->id])->get($section->id);
         $slAslLead = $this->policyFor($section)['slAslLead'];
 
-        return $placed->mapWithKeys(function (Trooper $trooper) use ($leader, $assignments, $slAslLead) {
-            $command = $trooper->roleUnder($leader);
+        return $placed->mapWithKeys(function (Trooper $trooper) use ($section, $leader, $assignments, $slAslLead) {
+            $command = $trooper->roleUnder($section, $leader);
             $marked = $assignments->get($trooper->id)?->role === FireteamRole::Leader;
 
             return [$trooper->id => [
