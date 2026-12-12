@@ -86,6 +86,14 @@ describe('navigation', () => {
         expect(visibleGroups(false, { demoTools: true }).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
     });
 
+    it('shows Data transfer under Developer to Admins only, demo tools or not', () => {
+        const developer = (isAdmin) => visibleGroups(isAdmin, {}).find((group) => group.id === 'developer');
+
+        expect(developer(true).items.map((item) => item.label)).toEqual(['Data transfer']);
+        expect(developer(false)).toBeUndefined();
+        expect(locate('/settings/data-transfer').item.label).toBe('Data transfer');
+    });
+
     it('shows Administration > Templates alone to a non-Admin who may manage templates (canManageTemplates)', () => {
         const settings = (isAdmin, props) => visibleGroups(isAdmin, {}, props).find((group) => group.id === 'administration');
 
@@ -159,7 +167,7 @@ describe('resolveLayout', () => {
 
     it('hides Administration whole while viewing as someone, even for an Admin', () => {
         expect(visibleGroups(true, {}, {}, true).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
-        expect(visibleGroups(true).map((group) => group.id)).toEqual(['home', 'operations', 'administration', 'help']);
+        expect(visibleGroups(true).map((group) => group.id)).toEqual(['home', 'operations', 'administration', 'developer', 'help']);
     });
 
     it('gives the settings an Administration step before the page, and the day-to-day screens none', () => {
