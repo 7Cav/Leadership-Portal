@@ -22,6 +22,7 @@ use App\Repositories\WeeklyReportRepository;
 use App\Rollcall\ReplyAnswer;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -58,6 +59,11 @@ use Throwable;
  * The report lock is checked before a week's thread is read and again just before its writes. Like the capture's
  * system pre-mark ({@see MarkAttendanceHandler::preMark()}), the writes are not one transaction with that check, so a
  * report sent in the moment between the two can still see this week's last signatures land.
+ *
+ * One week can also be read on demand ({@see readOne()}): a leader's "Read replies now" on a posted roll call. Both
+ * paths share one cache lock ({@see LOCK}), so an on-demand read never runs beside the hourly one; the hourly run waits
+ * for it, the on-demand read is refused while the hourly one runs. An Admin may stand in for a trooper on one roll call
+ * for testing ({@see RollcallTestSigner}): their own replies on that thread are read as that trooper's.
  */
 class ReadRollcallRepliesHandler
 {
@@ -66,6 +72,15 @@ class ReadRollcallRepliesHandler
 
     /** The most pages of one thread a run reads; a roll call thread is a page or two. */
     private const MAX_PAGES = 20;
+
+    /** The lock every read of the replies holds, so the hourly run and an on-demand read never write at once. */
+    public const LOCK = 'rollcall-replies:read';
+
+    /** How long the lock may be held before it lapses on its own (a killed run). */
+    private const LOCK_SECONDS = 900;
+
+    /** How long the hourly run waits for an on-demand read to finish. */
+    private const LOCK_WAIT_SECONDS = 120;
 
     public function __construct(
         private readonly ForumApi $forum,
@@ -76,6 +91,7 @@ class ReadRollcallRepliesHandler
         private readonly AttendanceRepository $attendance,
         private readonly RollcallReplyRepository $replies,
         private readonly SyncRunRepository $syncRuns,
+        private readonly RollcallTestSigner $testSigners,
     ) {}
 
     /**
@@ -91,6 +107,62 @@ class ReadRollcallRepliesHandler
      * @throws Throwable the failure that stopped the run, after it has been recorded
      */
     public function handle(int|string $triggeredBy = 'system'): RollcallRepliesRead
+    {
+        return Cache::lock(self::LOCK, self::LOCK_SECONDS)->block(self::LOCK_WAIT_SECONDS, fn () => $this->readAll($triggeredBy));
+    }
+
+    /**
+     * Read one posted week's thread now, recorded as its own `sync_runs` row for the practice. The caller has checked
+     * who may ask; this checks the week can be read: posted with a thread link, report not sent.
+     *
+     * @throws RepliesReadBusyException when another read of the replies is running
+     * @throws RollcallWeekLockedException when the section's report for the week has been sent
+     * @throws UnreadableThreadException when the week has no thread link, the link is not a thread, or it is too long
+     * @throws ForumRequestException when the forum refuses the thread, fails or sends an unusable payload
+     */
+    public function readOne(SectionPractice $practice, int|string $triggeredBy): RollcallRepliesRead
+    {
+        if (blank($practice->rollcall_thread_url)) {
+            throw UnreadableThreadException::noThread();
+        }
+
+        if ($this->reports->isSentFor($practice->section_id, $practice->week_start)) {
+            throw RollcallWeekLockedException::for($practice->section_id, $practice->week_start);
+        }
+
+        $lock = Cache::lock(self::LOCK, self::LOCK_SECONDS);
+
+        if (! $lock->get()) {
+            throw new RepliesReadBusyException;
+        }
+
+        try {
+            $run = $this->syncRuns->open(SyncRun::SOURCE_ROLLCALL_REPLIES, $triggeredBy, sectionPracticeId: $practice->id);
+
+            try {
+                $read = $this->readWeek($practice);
+            } catch (ForumRequestException|UnreadableThreadException $e) {
+                $this->syncRuns->complete($run, inserted: 0, updated: 0, inactivated: 0, errored: 1, error: mb_substr("Section practice {$practice->id}: {$e->getMessage()}", 0, 2000));
+
+                throw $e;
+            } catch (Throwable $e) {
+                $this->syncRuns->fail($run, $e->getMessage());
+
+                throw $e;
+            }
+
+            $this->syncRuns->complete($run, inserted: $read->signed, updated: $read->cleared, inactivated: 0, errored: 0, needsReview: $read->unrecognised);
+
+            return $read;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @throws Throwable the failure that stopped the run, after it has been recorded
+     */
+    private function readAll(int|string $triggeredBy): RollcallRepliesRead
     {
         // Runs are serialized by the job's lock, so a run still `in_progress` now was killed before it recorded itself.
         $this->syncRuns->failOrphaned(SyncRun::SOURCE_ROLLCALL_REPLIES);
@@ -155,7 +227,7 @@ class ReadRollcallRepliesHandler
         }
 
         $roster = $this->troopers->onRollcall($section, $practice->week_start)->troopers;
-        $latest = $this->latestReplies($threadId, $roster->all());
+        $latest = $this->latestReplies($threadId, $roster->all(), $this->standIn($practice, $roster->pluck('id')->map(fn ($id) => (int) $id)->all()));
 
         // The report may have been sent while the thread was read.
         if ($this->reports->isSentFor($practice->section_id, $practice->week_start)) {
@@ -210,11 +282,12 @@ class ReadRollcallRepliesHandler
      * longer than {@see MAX_PAGES} is refused rather than read in part.
      *
      * @param  list<Trooper>  $roster
+     * @param  array<int, int>  $standIn  an Admin's forum user id => the roll call trooper their replies count for
      * @return array<int, ForumPost>
      *
      * @throws UnreadableThreadException
      */
-    private function latestReplies(int $threadId, array $roster): array
+    private function latestReplies(int $threadId, array $roster, array $standIn = []): array
     {
         $byForumId = [];
         $byName = [];
@@ -241,7 +314,7 @@ class ReadRollcallRepliesHandler
                 }
 
                 $named = $byName[mb_strtolower(trim($post->username))] ?? [];
-                $trooperId = $byForumId[$post->userId] ?? (count($named) === 1 ? $named[0] : null);
+                $trooperId = $standIn[$post->userId] ?? $byForumId[$post->userId] ?? (count($named) === 1 ? $named[0] : null);
 
                 if ($trooperId === null) {
                     continue;
@@ -264,6 +337,20 @@ class ReadRollcallRepliesHandler
         ksort($latest);
 
         return $latest;
+    }
+
+    /**
+     * The test stand-in set on this roll call ({@see RollcallTestSigner}), as forum user id => trooper id, while the
+     * trooper is still on the roll call.
+     *
+     * @param  list<int>  $rosterIds
+     * @return array<int, int>
+     */
+    private function standIn(SectionPractice $practice, array $rosterIds): array
+    {
+        $signer = $this->testSigners->for($practice->id);
+
+        return $signer !== null && in_array($signer->trooperId, $rosterIds, true) ? [$signer->forumUserId => $signer->trooperId] : [];
     }
 
     /** A post's own link, for a forum that did not send one. */
