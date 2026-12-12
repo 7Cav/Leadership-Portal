@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { PhCaretLeft, PhCaretRight, PhUserCheck } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Guidon from '@/components/Guidon.vue';
@@ -57,6 +57,9 @@ const dueWords = (value) => `${DAYS[new Date(value).getUTCDay()]} ${forumZulu(va
 
 // The names of who owes last week stay folded under the count: an Admin can read 70 and more (live review 11DEC26).
 const owingShown = ref(false);
+// Demo mode (a screenshare, Settings > Demo data): the call-outs that name who has not sent a report stay off screen.
+const page = usePage();
+const demoMode = computed(() => page.props.features?.demoMode === true);
 
 const owedTitle = computed(() =>
     props.owed ? `${props.owed.count} ${props.owed.count === 1 ? 'staff member has' : 'staff have'} not sent the report for ${weekLabel(props.owed.week)}.` : null,
@@ -130,7 +133,7 @@ function openRow(event, row) {
                     <StaffReportConflict v-if="own.status === 'sent'" :name="own.name" :sections="own.conflict" compact class="ml-1.5" />
                     <template v-else>Not sent yet · due {{ dueWords(week.due) }}</template>
                 </p>
-                <p v-if="own.owesPrevious" class="mt-1 text-[12px] text-destructive" data-testid="own-owed-week">
+                <p v-if="own.owesPrevious && !demoMode" class="mt-1 text-[12px] text-destructive" data-testid="own-owed-week">
                     Your report for {{ weekLabel(week.previous) }} is not sent.
                     <Link :href="`/staff-report/${own.trooperId}/${week.previous}`" class="font-medium underline underline-offset-2" data-testid="owed-week-link">Open {{ weekLabel(week.previous) }}</Link>
                 </p>
@@ -143,7 +146,7 @@ function openRow(event, row) {
             </Button>
         </Card>
 
-        <NoticeStack v-if="owed">
+        <NoticeStack v-if="owed && !demoMode">
             <OwedWeekNotice tone="warning" :owed="owed.week" :href="weekUrl(owed.week)" :title="owedTitle" data-testid="staff-owed-week">
                 <template v-if="owing.length > 3">
                     <template v-if="owingShown">{{ owingNames }}, marked below. </template>
@@ -208,7 +211,7 @@ function openRow(event, row) {
                         <td class="justify-self-end sm:px-4 sm:py-2.5">
                             <span class="flex flex-col items-end gap-1 sm:items-start">
                                 <StatusLabel :tone="STATUS[row.status].tone" :dashed="row.status === 'notDue'" data-testid="row-status">{{ STATUS[row.status].label }}</StatusLabel>
-                                <StatusLabel v-if="row.owesPrevious" tone="warn" :hint="`The report for ${weekLabel(week.previous)} is not sent.`" data-testid="row-owes-previous">Last week not sent</StatusLabel>
+                                <StatusLabel v-if="row.owesPrevious && !demoMode" tone="warn" :hint="`The report for ${weekLabel(week.previous)} is not sent.`" data-testid="row-owes-previous">Last week not sent</StatusLabel>
                                 <StaffReportConflict :name="row.name" :sections="row.conflict" compact />
                             </span>
                         </td>

@@ -5,11 +5,13 @@ import StaffReports from '../StaffReports.vue';
 // The staff reports overview draws what the server sent; it decides nothing about who is listed.
 
 const visit = vi.hoisted(() => vi.fn());
+const pageProps = vi.hoisted(() => ({ value: {} }));
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
     Head: { template: '<head></head>' },
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
     router: { visit },
+    usePage: () => ({ props: pageProps.value }),
 }));
 
 const WEEK = { date: '2026-10-03', start: '2026-10-03T00:00:00+00:00', due: '2026-10-10T23:59:00+00:00', previous: '2026-09-26', next: '2026-10-10', ended: true };
@@ -61,6 +63,21 @@ describe('StaffReports', () => {
         expect(page.find('[data-testid="due-line"]').text()).toContain('Sat 10OCT26 23\u200A59Z');
         expect(page.get('[data-testid="own-staff-report"]').text()).toContain('Not sent yet · due Sat 10OCT26 23\u200A59Z');
         expect(page.find('[data-testid="own-staff-report-send"]').attributes('href')).toBe('/staff-report/7/2026-10-10');
+    });
+
+    it('names nobody who owes a report while demo mode is on', () => {
+        const running = { ...WEEK, date: '2026-10-10', start: '2026-10-10T00:00:00+00:00', previous: '2026-10-03', ended: false, next: null };
+        const groups = [{ id: 4, label: '1/A/1-7', rows: [row({ status: 'notDue', owesPrevious: true })] }];
+        pageProps.value = { features: { demoMode: true } };
+        try {
+            const page = mount(StaffReports, { props: { week: running, groups, owed: { week: '2026-10-03', count: 1 } } });
+
+            expect(page.find('[data-testid="staff-owed-week"]').exists()).toBe(false);
+            expect(page.find('[data-testid="row-owes-previous"]').exists()).toBe(false);
+            expect(page.find('[data-testid="staff-reports-row-7"]').exists()).toBe(true);
+        } finally {
+            pageProps.value = {};
+        }
     });
 
     it('marks the staff who still owe the report for last week on the running week, and says how many', () => {
