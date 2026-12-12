@@ -206,3 +206,10 @@ it('lets only an Admin turn demo mode on and off on Demo data, audited', functio
     config(['portal.demo_tools' => false]);
     $this->actingAs($this->admin)->post('/settings/demo-data/mode', ['on' => true])->assertNotFound();
 });
+
+it('tells the shell demo mode is on, so it hides the screenshare-sensitive links', function () {
+    $this->actingAs($this->admin)->get('/settings/demo-data')->assertInertia(fn (Assert $page) => $page->where('features.demoMode', true));
+
+    Cache::forget('portal:demo-mode');
+    $this->actingAs($this->admin)->get('/settings/demo-data')->assertInertia(fn (Assert $page) => $page->where('features.demoMode', false));
+});

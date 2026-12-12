@@ -9,6 +9,7 @@ use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Authorization\ViewAsTarget;
 use App\Bookmarks\SidebarBookmarks;
+use App\Commands\Demo\DemoMode;
 use App\Kpi\Headcount;
 use App\Repositories\AdminBilletRepository;
 use App\Repositories\CavBilletRepository;
@@ -206,6 +207,8 @@ class HandleInertiaRequests extends Middleware
             'features' => [
                 'demoTools' => (bool) config('portal.demo_tools'),
                 'docs' => (bool) config('portal.docs'),
+                // Demo mode (Settings > Demo data): the shell hides the pages and lines not meant for a screenshare.
+                'demoMode' => app(DemoMode::class)->isOn(),
                 // The sidebar's staff report item: `overview` ("Staff reports") for whoever reads some HQ staff's
                 // reports, `own` ("Staff report") for a platoon, company or battalion HQ staff member who reads only
                 // their own.
