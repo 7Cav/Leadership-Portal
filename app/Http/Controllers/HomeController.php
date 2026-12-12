@@ -473,6 +473,8 @@ class HomeController extends Controller
                         'section' => $section ? $named($section) : null,
                         'typeLabel' => $cover->type?->label(),
                         'reviewReason' => $cover->reviewReason,
+                        // The forum the post is in and the one it belongs in, when they differ (11DEC26), else null.
+                        'wrongForum' => $cover->toArray()['wrongForum'],
                         'sourceThread' => $cover->sourceThread,
                         'href' => $section
                             ? route('rollcall.show', ['unit' => $section->id, 'week' => $found['week'], 'focus' => $trooper->id])

@@ -1,3 +1,4 @@
+import { loaWrongForumText } from '@/lib/loaStatus';
 import { KPIS, changeTone, kpiValue } from '@/lib/report';
 import { forumDate, weekLabel } from '@/lib/forumDate';
 
@@ -140,12 +141,23 @@ export function attentionLine(item) {
                 detail: `Holding up ${withCode(item.holds)}`,
                 action: 'Open report',
             };
-        case 'loa_review':
+        case 'loa_review': {
+            const type = item.typeLabel ?? 'LOA';
+            const misfiled = loaWrongForumText(item.wrongForum);
+            // A post in the wrong LOA forum (11DEC26): it counts as leave once it is reposted where it belongs.
+            if (misfiled) {
+                return {
+                    label: `${item.trooper.displayName}: ${type} posted in the wrong forum`,
+                    detail: misfiled,
+                    action: item.section ? 'Open roll call' : 'Open trooper',
+                };
+            }
             return {
-                label: `${item.trooper.displayName}: ${item.typeLabel ?? 'LOA'} post needs review`,
+                label: `${item.trooper.displayName}: ${type} post needs review`,
                 detail: [`The LOA sync could not read it${where}`, item.reviewReason].filter(Boolean).join('. '),
                 action: item.section ? 'Open roll call' : 'Open trooper',
             };
+        }
         case 'makeup_owed':
             return {
                 label: `${item.trooper.displayName} owes a make-up`,

@@ -9,7 +9,8 @@ use Carbon\CarbonInterface;
 
 /**
  * The leave posts that need review for a set of sections: the one list Home's Needs attention shows and the roster's
- * leave sync note counts, so the two never disagree. One entry per trooper, whatever how many of their posts need
+ * leave sync note counts, so the two never disagree. A post in the wrong LOA forum (11DEC26) is stored as needing review
+ * too, so it is listed here until it is reposted. One entry per trooper, whatever how many of their posts need
  * review, and only for a trooper on one of the sections' rollcalls in the week it bears on.
  *
  * The weeks are the reporting week, and the running week when that is a later one (a post made since the closing week

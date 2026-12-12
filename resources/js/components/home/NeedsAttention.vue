@@ -97,6 +97,10 @@ const groups = computed(() =>
                                     <template v-else-if="item.kind === 'makeup_owed'">
                                         Make-up requested for {{ weeksText(item.weeks) }}<template v-if="item.section"> in {{ item.section.designation }}</template>
                                     </template>
+                                    <template v-else-if="item.kind === 'loa_review' && item.wrongForum">
+                                        {{ item.typeLabel ?? 'LOA' }} posted in {{ item.wrongForum.posted }}<template v-if="item.section"> from {{ item.section.designation }}</template>
+                                        <span class="block truncate" data-testid="loa-wrong-forum">Belongs in {{ item.wrongForum.expected }}: ask them to repost it there</span>
+                                    </template>
                                     <template v-else-if="item.kind === 'loa_review'">
                                         {{ item.typeLabel ?? 'LOA' }} post the sync could not read<template v-if="item.section"> in {{ item.section.designation }}</template>
                                         <span v-if="item.reviewReason" class="block truncate" data-testid="loa-review-reason">{{ item.reviewReason }}</span>
@@ -110,7 +114,7 @@ const groups = computed(() =>
                                 <Badge v-if="item.kind === 'holding'" :variant="item.status === 'draft' ? 'warn' : 'neutral'">
                                     {{ item.status === 'draft' ? 'Draft' : 'Not started' }}
                                 </Badge>
-                                <Badge v-else-if="item.kind === 'loa_review'" variant="warn">Needs review</Badge>
+                                <Badge v-else-if="item.kind === 'loa_review'" variant="warn">{{ item.wrongForum ? 'Wrong forum' : 'Needs review' }}</Badge>
                                 <Badge v-else-if="item.kind === 'makeup_owed'" variant="info">Owes a make-up</Badge>
                                 <Badge v-else-if="item.kind === 'clock_change'" variant="warn">Confirm slot</Badge>
                                 <Badge v-else variant="bad" class="tabular-nums">{{ item.missed }} missed</Badge>

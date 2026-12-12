@@ -396,6 +396,19 @@ describe('Needs attention (Story 5.10)', function () {
                 ->where('attention.items.2.href', route('rollcall.show', ['unit' => $this->s21->id, 'week' => '2026-10-03', 'focus' => $trooper->id])));
         });
 
+        it('says which forum a post in the wrong LOA forum is in and where it belongs (11DEC26)', function () {
+            $trooper = $this->s21Troopers[0];
+            Loa::factory()->needsReview()->create([
+                'trooper_id' => $trooper->id, 'posted_at' => '2026-10-04 12:00:00', 'forum' => 'regimental', 'expected_forum' => '1-7',
+                'review_reason' => 'Posted in Regimental LOA, but it belongs in 1-7 LOA.',
+            ]);
+
+            dashboard($this->commander)(fn ($page) => $page
+                ->where('attention.totals.loaReview', 1)
+                ->where('attention.items.2.kind', 'loa_review')
+                ->where('attention.items.2.wrongForum', ['posted' => 'Regimental LOA', 'expected' => '1-7 LOA']));
+        });
+
         it('shows a section leader only their own section\'s posts, and an Admin every one', function () {
             Loa::factory()->needsReview()->create(['trooper_id' => $this->s21Troopers[0]->id, 'posted_at' => '2026-10-04 12:00:00']);
             Loa::factory()->needsReview()->create(['trooper_id' => $this->sbTroopers[0]->id, 'posted_at' => '2026-10-04 12:00:00']);

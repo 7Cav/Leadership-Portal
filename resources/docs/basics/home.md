@@ -19,7 +19,8 @@ Under the heading, a label says where this week's report stands (*Holding*, *Dra
 1. **Needs you** numbers the first four things to act on: practice slots to confirm for a clock change, reports holding up the chain, troopers at risk, LOA posts that need review, and troopers who owe a make-up. Each one links to where you fix it.
 2. For a trooper at risk, use the envelope beside the row to send them a message about a make-up practice.
 3. An LOA post that needs review is one the leave sync could not read. Choose the trooper to mark them on your roll call, or open the post on the forum and ask them to fix it. For the week it was posted and the week after, the portal neither counts them as on leave nor flags them at risk.
-4. Choose **N more** to see the whole list grouped by kind, with a link to see all of each kind.
+4. An LOA post marked *Wrong forum* was posted in another LOA forum than the one the trooper's primary billet belongs in: their battalion's for a line billet, Regimental for any other. Ask them to repost it there. Until they do, it does not count as leave.
+5. Choose **N more** to see the whole list grouped by kind, with a link to see all of each kind.
 
 When nothing is waiting, it says "Nothing needs you this week".
 

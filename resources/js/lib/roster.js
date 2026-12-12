@@ -544,7 +544,7 @@ export const STATUS_ORDER = { risk: 0, review: 1, loa: 2, new: 3, makeup: 4, cle
 export function attendanceStatus(trooper, weeks, currentWeek) {
     if (trooper.departed) return { key: 'departed', label: 'Departed', tone: 'neutral' };
     if (trooper.kpis?.atRisk) return { key: 'risk', label: `At risk · ${trooper.kpis.missed} missed`, tone: 'bad' };
-    if (trooper.loa?.state === 'needs_review') return { key: 'review', label: 'LOA · needs review', tone: 'warn', dashed: true };
+    if (trooper.loa?.state === 'needs_review') return { key: 'review', label: trooper.loa.wrongForum ? 'LOA · wrong forum' : 'LOA · needs review', tone: 'warn', dashed: true };
     if (trooper.loa?.state === 'covered') {
         const { typeLabel, endsAt, ended } = trooper.loa;
         const end = endsAt ? `${ended ? 'ended' : 'ends'} ${forumDate(`${endsAt}T00:00:00Z`)}` : 'ongoing';
