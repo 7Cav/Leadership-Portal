@@ -139,6 +139,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | A new install starts on the new roll call flow
+    |--------------------------------------------------------------------------
+    |
+    | With the recorded cutover (the setting above null), an install where no section has a practice row from before
+    | the recorded Saturday has no week to finish on the three steps, so every week takes the new flow, the week
+    | running at install included. Off only for the test suite, whose empty database would otherwise read that way.
+    |
+    */
+
+    'rollcall_flow_new_install' => (bool) env('PORTAL_ROLLCALL_FLOW_NEW_INSTALL', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Admin billet groups
     |--------------------------------------------------------------------------
     |

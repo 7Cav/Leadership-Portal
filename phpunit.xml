@@ -47,6 +47,7 @@
         <env name="PORTAL_WEEK_FLOOR_WEEKS" value="20"/>
         <env name="PORTAL_STAFF_REPORTS_START" value="2026-10-31"/>
         <env name="PORTAL_PLACEMENT_HISTORY_BOOTSTRAP" value="false"/>
+        <env name="PORTAL_ROLLCALL_FLOW_NEW_INSTALL" value="false"/>
         <env name="JSAM_MIN_VISITS" value="3"/>
         <env name="JSAM_MIN_OWN_SP_PERCENT" value="75"/>
         <env name="JSAM_WINDOW_WEEKS" value="12"/>
