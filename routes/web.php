@@ -18,6 +18,7 @@ use App\Http\Controllers\RollcallController;
 use App\Http\Controllers\RollcallFireteamController;
 use App\Http\Controllers\RollcallGuestController;
 use App\Http\Controllers\RollcallPracticeSlotController;
+use App\Http\Controllers\RollcallRepliesController;
 use App\Http\Controllers\RollcallResultImageController;
 use App\Http\Controllers\RollcallTemplateController;
 use App\Http\Controllers\RollcallTrainingController;
@@ -249,6 +250,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/rollcall/{unit}/confirm', [RollcallController::class, 'confirm'])->middleware('throttle:audited-writes')->name('rollcall.confirm');
     Route::post('/rollcall/{unit}/posted', [RollcallController::class, 'posted'])->middleware('throttle:audited-writes')->name('rollcall.posted');
     Route::post('/rollcall/{unit}/posted/undo', [RollcallController::class, 'unposted'])->middleware('throttle:audited-writes')->name('rollcall.posted.undo');
+    // Read a posted roll call's thread now instead of at the hourly run, and the Admins' test signer for trying it on a
+    // live thread (RollcallReplyReads): throttled like the capture retry, since each read calls the forum.
+    Route::post('/rollcall/{unit}/replies/read', [RollcallRepliesController::class, 'read'])->middleware('throttle:practice-capture')->name('rollcall.replies.read');
+    Route::post('/rollcall/{unit}/replies/test-signer', [RollcallRepliesController::class, 'testSigner'])->middleware('throttle:audited-writes')->name('rollcall.replies.test-signer');
     // Fireteams on the rollcall (the owner's order, 2026-10-16): each write is an audited Command whose handler checks
     // the actor commands the section (or, for the policy, its company); a staff grant reads, it does not write. These,
     // the unmatched dismiss and restore, the topic and the guest add and remove share one per-user throttle, since each

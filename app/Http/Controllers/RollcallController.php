@@ -16,6 +16,7 @@ use App\Commands\Attendance\MarkAttendanceHandler;
 use App\Commands\Attendance\MarkRollcallPosted;
 use App\Commands\Attendance\MarkRollcallPostedForbiddenException;
 use App\Commands\Attendance\MarkRollcallPostedHandler;
+use App\Commands\Attendance\RollcallReplyReads;
 use App\Commands\Attendance\RollcallWeekLockedException;
 use App\Commands\Attendance\UndoRollcallPosted;
 use App\Commands\Attendance\UndoRollcallPostedHandler;
@@ -1079,6 +1080,8 @@ class RollcallController extends Controller
             'practice' => [
                 'lastMarkedAt' => $week->marks->max(fn (Attendance $row) => $row->updated_at)?->toIso8601String(),
                 'posted' => $this->postedProps($practice),
+                // "Read replies now" and the Admins' test signer on a posted roll call.
+                'replies' => app(RollcallReplyReads::class)->props(request()->user(), $section, $practice),
                 'confirmation' => $this->confirmationProps($practice),
                 // When the week's practice hour ends (#634), or null with no hour (no slot, or cancelled): confirming
                 // is refused before then.
