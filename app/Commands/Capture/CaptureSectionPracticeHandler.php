@@ -4,6 +4,7 @@ namespace App\Commands\Capture;
 
 use App\Commands\Attendance\MakeupMarkResult;
 use App\Commands\Attendance\MarkAttendanceHandler;
+use App\Commands\Demo\DemoPresence;
 use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Practices\PresenceMinimum;
 use App\Integration\Crcon\CrconApi;
@@ -30,6 +31,7 @@ use App\Support\Audit\ActingFor;
 use App\Support\Audit\AuditEnvelope;
 use App\Support\Time\PracticeWindow;
 use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -109,6 +111,7 @@ class CaptureSectionPracticeHandler
         private readonly UnitRepository $units,
         private readonly TelemetryConnectionRepository $connections,
         private readonly CrconApi $crcon,
+        private readonly DemoPresence $demoPresence,
     ) {}
 
     /** At most this many unmatched players are looked up by their CRCON profile in one capture, so a busy server stays quick. */
@@ -213,9 +216,12 @@ class CaptureSectionPracticeHandler
         // nothing to attempt, so no run is opened and the practice stays fully manual (7.9). A source that is set
         // but down is the other case, and is recorded below; so is a training server none of whose sources is set
         // while another's is, since reading only the others would under-report (#389).
-        $servers = $this->sources->for($game);
+        // Demo mode's made-up server read (an Admin's, for a live demo): read instead of the game servers, then resolved,
+        // pre-marked and given make-ups exactly as a real read is.
+        $fake = $this->demoPresence->take($practice->id);
+        $servers = $fake === null ? $this->sources->for($game) : [];
 
-        if (! $this->sources->isConfigured($game)) {
+        if ($fake === null && ! $this->sources->isConfigured($game)) {
             return CaptureResult::notConfigured();
         }
 
@@ -235,31 +241,38 @@ class CaptureSectionPracticeHandler
                 return $this->weekLocked($run, $practice);
             }
 
-            // Every server is read, even after one has failed, so each one's last read is current on the Servers page.
-            $answers = [];
-            $reasons = [];
+            if ($fake !== null) {
+                $presence = new CrconPresence($fake, $command->windowStart, $command->windowEnd, new DateTimeImmutable);
+                $serversOf = [];
+                $sourceName = 'demo';
+                $serverRef = 'Demo server (made up)';
+            } else {
+                // Every server is read, even after one has failed, so each one's last read is current on the Servers page.
+                $answers = [];
+                $reasons = [];
 
-            foreach ($servers as $server) {
-                $answer = $this->read($server, $command, $practice->id, $run->id, $reasons, $game->id);
+                foreach ($servers as $server) {
+                    $answer = $this->read($server, $command, $practice->id, $run->id, $reasons, $game->id);
 
-                if ($answer !== null) {
-                    $answers[] = $answer;
+                    if ($answer !== null) {
+                        $answers[] = $answer;
+                    }
                 }
+
+                // One server that could not be read leaves the practice un-captured: the others' list would be smaller
+                // than who was there, and a smaller list reads as absence (#389).
+                if ($reasons !== [] || $answers === []) {
+                    $reasons = $reasons === [] ? ['no source is configured for this game'] : $reasons;
+                    $this->syncRuns->fail($run, "telemetry unavailable (practice {$practice->id}): ".implode('; ', $reasons));
+
+                    return CaptureResult::unavailable($reasons);
+                }
+
+                [$presence, $serversOf] = $this->merge($answers);
+                $sourceName = implode(',', array_values(array_unique(array_map(fn (array $answer) => $answer['source']->name, $answers))));
+                // Every server that answered (#389), cut to the column's width; a practice has a handful at most.
+                $serverRef = Str::limit(implode(', ', array_map(fn (array $answer) => $answer['source']->serverRef, $answers)), 250);
             }
-
-            // One server that could not be read leaves the practice un-captured: the others' list would be smaller
-            // than who was there, and a smaller list reads as absence (#389).
-            if ($reasons !== [] || $answers === []) {
-                $reasons = $reasons === [] ? ['no source is configured for this game'] : $reasons;
-                $this->syncRuns->fail($run, "telemetry unavailable (practice {$practice->id}): ".implode('; ', $reasons));
-
-                return CaptureResult::unavailable($reasons);
-            }
-
-            [$presence, $serversOf] = $this->merge($answers);
-            $sourceName = implode(',', array_values(array_unique(array_map(fn (array $answer) => $answer['source']->name, $answers))));
-            // Every server that answered (#389), cut to the column's width; a practice has a handful at most.
-            $serverRef = Str::limit(implode(', ', array_map(fn (array $answer) => $answer['source']->serverRef, $answers)), 250);
 
             $result = $this->resolve($presence, $sourceName, $game, $practice, $serversOf);
             $this->persistUnresolved($practice->id, $game, $result);
