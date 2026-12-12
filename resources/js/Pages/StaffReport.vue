@@ -455,7 +455,7 @@ async function demoDelete() {
             return;
         }
         demoDeleteOpen.value = false;
-        toast.success('Staff report deleted', { description: result.data.summary });
+        toast.success('Staff report deleted');
         router.reload();
     } finally {
         demoDeleting.value = false;
@@ -499,6 +499,21 @@ async function demoDelete() {
                 <Button v-if="canEdit" variant="secondary" size="sm" data-testid="staff-report-edit" @click="startEdit"><PhPencilSimpleLine aria-hidden="true" />Edit report</Button>
             </template>
         </PageHeader>
+
+        <!-- Demo mode (Admins): delete a staff report sent during the demo. -->
+        <AlertDialog :open="demoDeleteOpen" @update:open="(open) => (demoDeleteOpen = open)">
+            <AlertDialogContent class="sm:max-w-md" data-testid="demo-delete-dialog">
+                <AlertDialogTitle class="text-base leading-snug font-semibold">Delete this staff report?</AlertDialogTitle>
+                <AlertDialogDescription class="text-[13px] text-muted-foreground">
+                    Demo mode: the report goes as if it was never sent, and the week can be sent again. Only a report sent since demo mode went on can be
+                    deleted. This cannot be undone.
+                </AlertDialogDescription>
+                <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
+                    <AlertDialogCancel class="mt-0">Cancel</AlertDialogCancel>
+                    <Button variant="danger" type="button" :disabled="demoDeleting" data-testid="demo-delete-confirm" @click="demoDelete">Delete</Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
 
         <NoticeStack>
             <Notice v-if="deadline" :tone="deadline.tone" :icon="deadline.icon" :title="deadline.text" data-testid="report-deadline" :data-state="deadline.state">
@@ -584,19 +599,6 @@ async function demoDelete() {
         <!-- Not sent, and this viewer may send it: one question at a time, with the answer so far beside it. -->
         <form v-else-if="canSend || editingReport" class="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8" data-testid="staff-report-form" @submit.prevent="send">
             <!-- Send asks first when the Notes step was never opened. -->
-            <AlertDialog :open="demoDeleteOpen" @update:open="(open) => (demoDeleteOpen = open)">
-                <AlertDialogContent class="sm:max-w-md" data-testid="demo-delete-dialog">
-                    <AlertDialogTitle class="text-base leading-snug font-semibold">Delete this staff report?</AlertDialogTitle>
-                    <AlertDialogDescription class="text-[13px] text-muted-foreground">
-                        Demo mode: the report goes as if it was never sent, and the week can be sent again. Only a report sent since demo mode went on can be
-                        deleted. This cannot be undone.
-                    </AlertDialogDescription>
-                    <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
-                        <AlertDialogCancel class="mt-0">Cancel</AlertDialogCancel>
-                        <Button variant="danger" type="button" :disabled="demoDeleting" data-testid="demo-delete-confirm" @click="demoDelete">Delete</Button>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
             <AlertDialog :open="askingNotes" @update:open="(open) => (askingNotes = open)">
                 <AlertDialogContent class="sm:max-w-md" data-testid="notes-dialog">
                     <AlertDialogTitle class="text-base leading-snug font-semibold">Send without notes?</AlertDialogTitle>

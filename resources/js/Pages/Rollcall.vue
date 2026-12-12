@@ -20,10 +20,12 @@ import {
     PhCalendarPlus,
     PhClockCounterClockwise,
     PhCopy,
+    PhDesktopTower,
     PhEye,
     PhPaperPlaneTilt,
     PhPlugsConnected,
     PhPlus,
+    PhTrash,
     PhUsersThree,
     PhUserCircleDashed,
     PhWarning,
@@ -1562,16 +1564,18 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         <Link :href="listHref" :class="item" data-testid="choose-section">All sections</Link>
                         <template v-if="practice?.replies?.canFakeServer">
                             <div class="-mx-1 my-1 h-px bg-border" aria-hidden="true" />
-                            <button type="button" :class="item" data-testid="demo-server-open" @click="fakeOpen = true">Make up a server read</button>
+                            <button type="button" :class="item" data-testid="demo-server-open" @click="fakeOpen = true">
+                                <PhDesktopTower class="size-4 text-muted-foreground" aria-hidden="true" />Make up a server read
+                            </button>
                             <button
                                 v-for="kind in demoDeleteItems"
                                 :key="kind"
                                 type="button"
-                                :class="[item, 'text-destructive']"
+                                :class="item.replace('text-foreground', 'text-destructive')"
                                 :data-testid="`demo-delete-${kind}`"
                                 @click="demoDeleting = kind"
                             >
-                                {{ DEMO_DELETES[kind].label }}
+                                <PhTrash class="size-4" aria-hidden="true" />{{ DEMO_DELETES[kind].label }}
                             </button>
                         </template>
                     </template>
