@@ -520,6 +520,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/settings/demo-data', [DemoDataController::class, 'index'])->name('settings.demo-data');
     Route::post('/settings/demo-data', [DemoDataController::class, 'store'])->middleware('throttle:audited-writes')->name('settings.demo-data.store');
     Route::delete('/settings/demo-data', [DemoDataController::class, 'destroy'])->middleware('throttle:audited-writes')->name('settings.demo-data.destroy');
+    Route::post('/settings/demo-data/mode', [DemoDataController::class, 'mode'])->middleware('throttle:audited-writes')->name('settings.demo-data.mode');
 });
 
 // Browser-test sign-in (Story 5.8). Only the loopback Playwright server using its dedicated
