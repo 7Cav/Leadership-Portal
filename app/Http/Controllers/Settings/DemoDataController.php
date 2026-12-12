@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
+use App\Commands\Demo\DemoMode;
 use App\Commands\Demo\GenerateDemoHistory;
 use App\Commands\Demo\GenerateDemoHistoryHandler;
 use App\Commands\Demo\PurgeDemoHistory;
@@ -78,6 +79,8 @@ class DemoDataController extends Controller
             ),
             // The outcome of the generate or purge just run, flashed for one render.
             'result' => $request->session()->get('demo_result'),
+            // Demo mode (the roll call's test signer and its replies read by themselves), off unless an Admin turns it on.
+            'demoMode' => app(DemoMode::class)->isOn(),
         ]);
     }
 
@@ -114,6 +117,18 @@ class DemoDataController extends Controller
             'empty' => $result->deleted->isEmpty(),
             ...$result->toArray(),
         ]);
+    }
+
+    /** Turn demo mode on or off (Admins only); answers to the page, which shows the switch as it now stands. */
+    public function mode(Request $request, DemoMode $mode): RedirectResponse
+    {
+        $this->ensureEnabled();
+        $this->ensureAdmin($request);
+        $data = $request->validate(['on' => ['required', 'boolean']]);
+
+        $mode->set($request->user(), (bool) $data['on']);
+
+        return to_route('settings.demo-data');
     }
 
     private function ensureEnabled(): void

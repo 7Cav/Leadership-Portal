@@ -2,6 +2,7 @@
 
 namespace App\Commands\Attendance;
 
+use App\Commands\Demo\DemoMode;
 use App\Integration\Forum\Data\ForumPost;
 use App\Integration\Forum\ForumApi;
 use App\Integration\Forum\ForumRequestException;
@@ -92,6 +93,7 @@ class ReadRollcallRepliesHandler
         private readonly RollcallReplyRepository $replies,
         private readonly SyncRunRepository $syncRuns,
         private readonly RollcallTestSigner $testSigners,
+        private readonly DemoMode $demoMode,
     ) {}
 
     /**
@@ -120,7 +122,7 @@ class ReadRollcallRepliesHandler
      * @throws UnreadableThreadException when the week has no thread link, the link is not a thread, or it is too long
      * @throws ForumRequestException when the forum refuses the thread, fails or sends an unusable payload
      */
-    public function readOne(SectionPractice $practice, int|string $triggeredBy): RollcallRepliesRead
+    public function readOne(SectionPractice $practice, int|string $triggeredBy, bool $quiet = false): RollcallRepliesRead
     {
         if (blank($practice->rollcall_thread_url)) {
             throw UnreadableThreadException::noThread();
@@ -137,21 +139,32 @@ class ReadRollcallRepliesHandler
         }
 
         try {
-            $run = $this->syncRuns->open(SyncRun::SOURCE_ROLLCALL_REPLIES, $triggeredBy, sectionPracticeId: $practice->id);
+            // A quiet read (demo mode's repeated one) records its run only once it has changed a signature.
+            $run = $quiet ? null : $this->syncRuns->open(SyncRun::SOURCE_ROLLCALL_REPLIES, $triggeredBy, sectionPracticeId: $practice->id);
 
             try {
                 $read = $this->readWeek($practice);
             } catch (ForumRequestException|UnreadableThreadException $e) {
-                $this->syncRuns->complete($run, inserted: 0, updated: 0, inactivated: 0, errored: 1, error: mb_substr("Section practice {$practice->id}: {$e->getMessage()}", 0, 2000));
+                if ($run !== null) {
+                    $this->syncRuns->complete($run, inserted: 0, updated: 0, inactivated: 0, errored: 1, error: mb_substr("Section practice {$practice->id}: {$e->getMessage()}", 0, 2000));
+                }
 
                 throw $e;
             } catch (Throwable $e) {
-                $this->syncRuns->fail($run, $e->getMessage());
+                if ($run !== null) {
+                    $this->syncRuns->fail($run, $e->getMessage());
+                }
 
                 throw $e;
             }
 
-            $this->syncRuns->complete($run, inserted: $read->signed, updated: $read->cleared, inactivated: 0, errored: 0, needsReview: $read->unrecognised);
+            if ($run === null && $read->changed()) {
+                $run = $this->syncRuns->open(SyncRun::SOURCE_ROLLCALL_REPLIES, $triggeredBy, sectionPracticeId: $practice->id);
+            }
+
+            if ($run !== null) {
+                $this->syncRuns->complete($run, inserted: $read->signed, updated: $read->cleared, inactivated: 0, errored: 0, needsReview: $read->unrecognised);
+            }
 
             return $read;
         } finally {
@@ -348,7 +361,7 @@ class ReadRollcallRepliesHandler
      */
     private function standIn(SectionPractice $practice, array $rosterIds): array
     {
-        $signer = $this->testSigners->for($practice->id);
+        $signer = $this->demoMode->isOn() ? $this->testSigners->for($practice->id) : null;
 
         return $signer !== null && in_array($signer->trooperId, $rosterIds, true) ? [$signer->forumUserId => $signer->trooperId] : [];
     }

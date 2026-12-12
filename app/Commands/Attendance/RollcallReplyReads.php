@@ -3,6 +3,7 @@
 namespace App\Commands\Attendance;
 
 use App\Authorization\ScopeResolver;
+use App\Commands\Demo\DemoMode;
 use App\Integration\Forum\ForumRequestException;
 use App\Models\SectionPractice;
 use App\Models\Unit;
@@ -21,7 +22,8 @@ use InvalidArgumentException;
  * instead of waiting for the hourly run, for anyone who may write the section's roll call (AD-8). And, for Admins only,
  * the test signer ({@see RollcallTestSigner}): the Admin's own replies on that thread read as one trooper's on the roll
  * call, so the reader can be shown on a live thread by someone who is on no roll call. Setting and clearing the test
- * signer, and each read asked for, are audit entries on the week's practice (AD-16).
+ * signer, and each read asked for, are audit entries on the week's practice (AD-16). The test signer needs demo mode
+ * ({@see DemoMode}); with it off, none is offered, set or read.
  */
 class RollcallReplyReads
 {
@@ -33,6 +35,7 @@ class RollcallReplyReads
         private readonly ReadRollcallRepliesHandler $reader,
         private readonly RollcallTestSigner $testSigners,
         private readonly AuditEnvelope $audit,
+        private readonly DemoMode $demoMode,
     ) {}
 
     /**
@@ -41,18 +44,21 @@ class RollcallReplyReads
      *                                   or the forum refuses it or does not answer
      * @throws RepliesReadBusyException|RollcallWeekLockedException
      */
-    public function readNow(User $actor, int $sectionId, CarbonInterface $week): RollcallRepliesRead
+    public function readNow(User $actor, int $sectionId, CarbonInterface $week, bool $auto = false): RollcallRepliesRead
     {
         $practice = $this->postedPractice($actor, $sectionId, $week);
         try {
-            $read = $this->reader->readOne($practice, $actor->id);
+            // Demo mode's repeated read is quiet: it leaves a trace only when it changed a signature.
+            $read = $this->reader->readOne($practice, $actor->id, quiet: $auto && $this->demoMode->isOn());
         } catch (ForumRequestException $e) {
             report($e);
 
             throw UnreadableThreadException::forumFailed();
         }
 
-        $this->audit->recordEvent($actor->id, 'rollcall.replies.read', $practice, [$read->summary()]);
+        if (! $auto || $read->changed()) {
+            $this->audit->recordEvent($actor->id, 'rollcall.replies.read', $practice, [$read->summary()]);
+        }
 
         return $read;
     }
@@ -68,6 +74,10 @@ class RollcallReplyReads
     {
         if (! $this->scope->isAdmin($actor)) {
             throw RollcallRepliesForbiddenException::notAdmin();
+        }
+
+        if ($trooperId !== null && ! $this->demoMode->isOn()) {
+            throw new InvalidArgumentException('Turn demo mode on in Settings > Demo data first.');
         }
 
         $practice = $this->postedPractice($actor, $sectionId, $week);
@@ -102,15 +112,19 @@ class RollcallReplyReads
      * What the roll call page shows: whether the viewer may ask for a read, and, for an Admin (not previewing someone
      * else), the test signer set on the week.
      *
-     * @return array{canRead: bool, canTestSign: bool, testSigner: ?array{trooperId: int, until: string, mine: bool}}
+     * @return array{canRead: bool, autoRead: bool, canTestSign: bool, testSigner: ?array{trooperId: int, until: string, mine: bool}}
      */
     public function props(User $viewer, Unit $section, ?SectionPractice $practice): array
     {
-        $admin = $this->scope->actsAsAdmin($viewer);
+        $demo = $this->demoMode->isOn();
+        $admin = $demo && $this->scope->actsAsAdmin($viewer);
         $signer = $admin && $practice !== null ? $this->testSigners->for($practice->id) : null;
+        $canRead = $this->scope->writeScope($viewer)->contains($section->id);
 
         return [
-            'canRead' => $this->scope->writeScope($viewer)->contains($section->id),
+            'canRead' => $canRead,
+            // Demo mode: the page reads the thread by itself every few seconds.
+            'autoRead' => $demo && $canRead,
             'canTestSign' => $admin && $viewer->forum_user_id !== null,
             'testSigner' => $signer === null ? null : [
                 'trooperId' => $signer->trooperId,

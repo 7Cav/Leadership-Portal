@@ -27,6 +27,12 @@ final readonly class RollcallRepliesRead
         );
     }
 
+    /** Whether the read set or took back any signature. */
+    public function changed(): bool
+    {
+        return $this->signed > 0 || $this->cleared > 0;
+    }
+
     public function withWeeksFailed(int $weeksFailed): self
     {
         return new self($this->weeks, $this->signed, $this->cleared, $this->unrecognised, $weeksFailed);

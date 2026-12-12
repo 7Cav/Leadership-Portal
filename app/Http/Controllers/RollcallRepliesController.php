@@ -26,14 +26,14 @@ class RollcallRepliesController extends Controller
 
     public function read(Request $request, int $unit): JsonResponse
     {
-        $week = $this->week($request);
+        $week = $this->week($request, ['auto' => ['sometimes', 'boolean']]);
 
         if ($week instanceof JsonResponse) {
             return $week;
         }
 
         try {
-            $read = $this->reads->readNow($request->user(), $unit, $week);
+            $read = $this->reads->readNow($request->user(), $unit, $week, $request->boolean('auto'));
         } catch (RollcallRepliesForbiddenException $e) {
             return response()->json(['message' => $e->getMessage()], 403);
         } catch (RollcallWeekLockedException $e) {

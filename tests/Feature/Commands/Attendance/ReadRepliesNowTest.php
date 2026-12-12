@@ -2,6 +2,7 @@
 
 use App\Commands\Attendance\ReadRollcallRepliesHandler;
 use App\Commands\Attendance\RollcallTestSigner;
+use App\Commands\Demo\DemoMode;
 use App\Integration\Forum\ForumApi;
 use App\Models\Attendance;
 use App\Models\AuditLogEntry;
@@ -27,7 +28,8 @@ beforeEach(function () {
     Carbon::setTestNow(CarbonImmutable::parse('2026-10-08 16:20:00', 'UTC'));
     $this->week = CarbonImmutable::parse('2026-10-03 00:00:00', 'UTC');
 
-    config(['services.sevencav.api_key' => 'forum-key']);
+    config(['services.sevencav.api_key' => 'forum-key', 'portal.demo_tools' => true]);
+    Cache::forever('portal:demo-mode', true);
     app()->instance(ForumApi::class, new ForumApi([
         'client_id' => 'id', 'client_secret' => 'secret', 'redirect_uri' => 'https://portal.test/cb',
         'base_url' => 'https://7cav.us', 'authorize_url' => 'https://7cav.us/oauth2/authorize', 'scopes' => ['user:read'],
@@ -147,6 +149,7 @@ it('shows the test signer to Admins only on the roll call page', function () {
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-10-03")
         ->assertInertia(fn (Assert $page) => $page
             ->where('practice.replies.canRead', true)
+            ->where('practice.replies.autoRead', true)
             ->where('practice.replies.canTestSign', false)
             ->where('practice.replies.testSigner', null));
 
@@ -155,4 +158,51 @@ it('shows the test signer to Admins only on the roll call page', function () {
             ->where('practice.replies.canTestSign', true)
             ->where('practice.replies.testSigner.trooperId', $this->alpha->id)
             ->where('practice.replies.testSigner.mine', true));
+});
+
+it('offers, sets and reads no test signer while demo mode is off', function () {
+    rnForum([[101, 4242, 'Signal.S', 'Will attend']]);
+    app(RollcallTestSigner::class)->set($this->practice->id, $this->admin->id, 4242, $this->alpha->id);
+    Cache::forget('portal:demo-mode');
+
+    $this->actingAs($this->admin)->postJson("/rollcall/{$this->section->id}/replies/test-signer", ['week' => '2026-10-03', 'trooper_id' => $this->alpha->id])
+        ->assertUnprocessable();
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/replies/read", ['week' => '2026-10-03'])->assertJson(['signed' => 0]);
+    $this->actingAs($this->admin)->get("/rollcall/{$this->section->id}?week=2026-10-03")
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('practice.replies.canTestSign', false)
+            ->where('practice.replies.autoRead', false)
+            ->where('practice.replies.testSigner', null));
+});
+
+it('leaves no trace of a demo mode repeated read that changed nothing', function () {
+    rnForum([]);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/replies/read", ['week' => '2026-10-03', 'auto' => true])
+        ->assertOk()->assertJson(['signed' => 0]);
+
+    expect(SyncRun::query()->count())->toBe(0)
+        ->and(AuditLogEntry::query()->where('action', 'rollcall.replies.read')->count())->toBe(0);
+
+    rnForum([[101, (int) $this->alpha->forum_user_id, 'Alpha.A', 'Will attend']]);
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/replies/read", ['week' => '2026-10-03', 'auto' => true])
+        ->assertJson(['signed' => 1]);
+
+    expect(SyncRun::query()->sole()->inserted)->toBe(1)
+        ->and(AuditLogEntry::query()->where('action', 'rollcall.replies.read')->count())->toBe(1);
+});
+
+it('lets only an Admin turn demo mode on and off on Demo data, audited', function () {
+    Cache::forget('portal:demo-mode');
+
+    $this->actingAs($this->leader)->post('/settings/demo-data/mode', ['on' => true])->assertForbidden();
+    $this->actingAs($this->admin)->post('/settings/demo-data/mode', ['on' => true])->assertRedirect('/settings/demo-data');
+    $this->actingAs($this->admin)->get('/settings/demo-data')->assertInertia(fn (Assert $page) => $page->where('demoMode', true));
+    $this->actingAs($this->admin)->post('/settings/demo-data/mode', ['on' => false])->assertRedirect('/settings/demo-data');
+
+    expect(app(DemoMode::class)->isOn())->toBeFalse()
+        ->and(AuditLogEntry::query()->whereIn('action', ['demo-mode.on', 'demo-mode.off'])->count())->toBe(2);
+
+    config(['portal.demo_tools' => false]);
+    $this->actingAs($this->admin)->post('/settings/demo-data/mode', ['on' => true])->assertNotFound();
 });
