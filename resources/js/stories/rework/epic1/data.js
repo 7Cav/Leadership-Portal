@@ -12,17 +12,6 @@ export const me = {
 
 export const viewedAs = { rank: 'SGT', name: 'J. Miller', billet: '2nd Squad Leader', scope: '2nd Squad' };
 
-// The leader's command, for the scope switcher and the unit-first navigation.
-export const myUnits = [
-    { id: 'a', label: 'Alpha Company', depth: 0 },
-    { id: 'a1', label: '1st Platoon', depth: 1 },
-    { id: 'a11', label: '1st Squad', depth: 2 },
-    { id: 'a12', label: '2nd Squad', depth: 2 },
-    { id: 'a2', label: '2nd Platoon', depth: 1 },
-    { id: 'a21', label: '1st Squad', depth: 2 },
-    { id: 'a22', label: '2nd Squad', depth: 2 },
-];
-
 // The org tree, as Settings › Org structure shows it.
 export const orgTree = [
     { id: 'r', label: '7th Cavalry Regiment', kind: 'Regiment', depth: 0, leader: 'COL T. Brandt', game: null, troopers: 1184, open: true },

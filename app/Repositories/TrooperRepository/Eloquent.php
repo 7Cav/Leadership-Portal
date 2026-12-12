@@ -538,6 +538,43 @@ class Eloquent implements TrooperRepository
             ->toBase();
     }
 
+    public function servingUsernamesByBillet(array $titles): array
+    {
+        $wanted = [];
+        foreach ($titles as $title) {
+            $key = mb_strtolower(trim((string) $title));
+            if ($key !== '') {
+                $wanted[$key] ??= trim((string) $title);
+            }
+        }
+        if ($wanted === []) {
+            return [];
+        }
+
+        $holders = Trooper::query()
+            ->whereIn(DB::raw('LOWER(TRIM(billet))'), array_keys($wanted))
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->whereNotNull('username')
+            ->where('username', '!=', '')
+            ->orderBy('username')
+            ->orderBy('id')
+            ->get(['billet', 'username']);
+
+        $found = [];
+        foreach ($wanted as $key => $title) {
+            $usernames = $holders
+                ->filter(fn (Trooper $trooper) => mb_strtolower(trim((string) $trooper->billet)) === $key)
+                ->map(fn (Trooper $trooper) => (string) $trooper->username)
+                ->values()
+                ->all();
+            if ($usernames !== []) {
+                $found[$title] = $usernames;
+            }
+        }
+
+        return $found;
+    }
+
     public function servingWithoutAccount(): EloquentCollection
     {
         return Trooper::query()

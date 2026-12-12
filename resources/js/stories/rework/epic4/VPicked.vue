@@ -14,6 +14,6 @@ defineProps({
 
 <template>
     <VARecordConsole v-if="screen === 'trooper'" screen="milpac" />
-    <VCHeatWorkspace v-else-if="screen === 'loa-review'" screen="loa-review" />
+    <VCHeatWorkspace v-else-if="screen === 'loa-review'" />
     <VAAttendanceGrid v-else :screen="screen" />
 </template>

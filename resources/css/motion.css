@@ -31,7 +31,7 @@
 }
 
 /* Every utility is always built, so a page or story may name one in a string (`animate-motion-${name}`). */
-@source inline("{animate-motion-badge,animate-motion-burst,animate-motion-collapse,animate-motion-draw,animate-motion-edge,animate-motion-enter,animate-motion-fade,animate-motion-fill,animate-motion-flash,animate-motion-flip,animate-motion-frame,animate-motion-glint,animate-motion-glow,animate-motion-highlight,animate-motion-leave,animate-motion-nudge,animate-motion-pop,animate-motion-progress,animate-motion-pulse,animate-motion-ripple,animate-motion-rise,animate-motion-shake,animate-motion-slide-down,animate-motion-spark,animate-motion-stamp,animate-motion-streak,animate-motion-swap-in,animate-motion-swap-out,animate-motion-toast,animate-motion-unwipe,animate-motion-wipe}");
+@source inline("{animate-motion-badge,animate-motion-burst,animate-motion-collapse,animate-motion-draw,animate-motion-drop,animate-motion-edge,animate-motion-enter,animate-motion-fade,animate-motion-fill,animate-motion-flash,animate-motion-flip,animate-motion-frame,animate-motion-glint,animate-motion-glow,animate-motion-highlight,animate-motion-leave,animate-motion-nudge,animate-motion-pop,animate-motion-progress,animate-motion-pulse,animate-motion-ripple,animate-motion-rise,animate-motion-shake,animate-motion-slide-down,animate-motion-spark,animate-motion-stamp,animate-motion-streak,animate-motion-swap-in,animate-motion-swap-out,animate-motion-toast,animate-motion-unwipe,animate-motion-wipe}");
 
 /* Keyframes cannot read a variable for their easing, so the curves in them are written out: these tokens are the
    same curves for whole animations and for `ease-*` utilities. */
@@ -71,6 +71,7 @@
     /* place */
     --animate-motion-rise: motion-rise 420ms linear both;
     --animate-motion-enter: motion-enter 460ms linear both;
+    --animate-motion-drop: motion-drop 620ms linear both;
     --animate-motion-leave: motion-leave 260ms var(--ease-in-sharp) both;
     --animate-motion-toast: motion-toast 560ms linear both;
     --animate-motion-flip: motion-flip 380ms linear both;
@@ -225,6 +226,13 @@
 @keyframes motion-enter {
     0% { opacity: 0; transform: translateY(6px) scale(0.96); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
     60% { opacity: 1; transform: translateY(-1px) scale(1.01); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { opacity: 1; transform: none; }
+}
+/* Something new drops into a list from above: falling faster as it goes, past its place with a small squash, back. */
+@keyframes motion-drop {
+    0% { opacity: 0; transform: translateY(-14px) scale(0.97); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+    45% { opacity: 1; transform: translateY(2px) scale(1.01, 0.97); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    70% { transform: translateY(-2px) scale(1); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
     100% { opacity: 1; transform: none; }
 }
 @keyframes motion-leave {
