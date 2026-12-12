@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner';
 import { quietHttpException } from './lib/httpError';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { resolveLayout } from './Layouts/resolveLayout';
+import { withAppProviders } from './lib/appProviders';
 import { printConsoleFlags } from './lib/consoleFlags';
 
 printConsoleFlags();
@@ -18,7 +19,7 @@ createInertiaApp({
     resolve: (name) => resolvePageComponent(`./Pages/${name}.vue`, import.meta.glob('./Pages/**/*.vue')),
     layout: resolveLayout,
     setup({ el, App, props, plugin }) {
-        createApp({ render: () => h(App, props) })
+        createApp({ render: () => withAppProviders(() => h(App, props)) })
             .use(plugin)
             .mount(el);
     },
