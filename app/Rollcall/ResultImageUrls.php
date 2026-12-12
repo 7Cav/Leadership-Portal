@@ -6,23 +6,21 @@ use App\Models\Unit;
 use Carbon\CarbonInterface;
 
 /**
- * The addresses of a section's live roll call result images for one week (#641), which a template prints as
- * `{{rc_image}}` and `{{sp_image}}`. One place, so the roll call page and the template editor's preview of a real section
- * send the same URLs. The unit's secret token in each is what lets the forum load it without a login.
+ * Where a section's live roll call result images for one week live (#641): one image per trooper and kind, at
+ * `{rc|sp}/{trooper id}.png` under each address here. A template prints them as `{{rc_image}}` and `{{sp_image}}` in a
+ * trooper's row; the browser adds the trooper's id (`resources/js/lib/rollcallBbcode.js`). One place, so the roll call
+ * page and the template editor's preview of a real section send the same addresses. The unit's secret token in each is
+ * what lets the forum load it without a login.
  */
 final class ResultImageUrls
 {
     /**
-     * @return array{rc: string, sp: string}
+     * @return array{rc: string, sp: string} each ending in a slash
      */
     public static function for(Unit $section, CarbonInterface $weekStart): array
     {
-        $url = fn (string $kind) => route('rollcall.image', [
-            'token' => $section->rollcall_image_token,
-            'week' => $weekStart->toDateString(),
-            'kind' => $kind,
-        ]);
+        $base = url("/rollcall-images/{$section->rollcall_image_token}/{$weekStart->toDateString()}");
 
-        return ['rc' => $url('rc'), 'sp' => $url('sp')];
+        return ['rc' => "{$base}/rc/", 'sp' => "{$base}/sp/"];
     }
 }

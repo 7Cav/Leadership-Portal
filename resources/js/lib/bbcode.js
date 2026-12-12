@@ -17,7 +17,7 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'rc_image', 'sp_image', 'patch'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'patch'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
 export const TOP_FLAGS = ['fireteams_shown'];
 /**
@@ -26,7 +26,7 @@ export const TOP_FLAGS = ['fireteams_shown'];
  */
 export const LISTS = ['troopers', 'events'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'qualification', 'qualification_name', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'qualification', 'qualification_name', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
@@ -67,9 +67,7 @@ const MEANINGS = {
     count: ['How many troopers are in the section', '8'],
     signed: ['How many signed the roll call as will attend', '6'],
     attended: ['How many attended practice or completed a make-up', '5'],
-    rc_image: ["The address of the live Signed RC image: every trooper's roll call mark, drawn from the marks as they are when the forum fetches it (it may reuse an image for about a minute), so the post stays current without being pasted again", '[img]{{rc_image}}[/img]'],
     patch: ["The section's unit patch as an image 200 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
-    sp_image: ["The address of the live Attended SP image: every trooper's practice mark, drawn from the marks as they are when the forum fetches it", '[img]{{sp_image}}[/img]'],
     troopers: ['Repeats what is inside once for each trooper. {{^troopers}}...{{/troopers}} shows when the section is empty', '{{#troopers}}{{n}}. {{display_name}}{{/troopers}}'],
     n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank", '1'],
     role: ["The trooper's role: Section Leader, Assistant Section Leader, or the fireteam they lead (FTL Alpha) when the section shows fireteam leaders. Empty for everyone else", 'Section Leader (FTL Alpha)'],
@@ -88,6 +86,8 @@ const MEANINGS = {
     milpac_url: ["Only the address of the trooper's milpac page on 7cav.us, to build a link of your own, such as one on the rank and name: [url={{milpac_url}}]{{display_name}}[/url]", 'https://7cav.us/rosters/profile/12345/'],
     rc: ['The roll call answer: Yes (will attend), No (will not attend), MU (make-up requested), EX (excused) or LOA (on leave and not signed), empty when unsigned', 'Yes'],
     sp: ['The practice mark: Yes (attended), No (not attended), EX (excused), MU (make-up complete) or LOA, empty when not marked', 'MU'],
+    rc_image: ["The address of this trooper's live Signed RC image, for an [IMG] tag in their row: their roll call mark (a green ✓, a red ✗, MU-REQ, EX, LOA or -), drawn from the marks as they are when the forum fetches it (it may reuse an image for about a minute), so the post stays current without being pasted again", '[img]{{rc_image}}[/img]'],
+    sp_image: ["The address of this trooper's live Attended SP image, for an [IMG] tag in their row: their practice mark (a green ✓, a red ✗, MU, EX, LOA or -), drawn from the marks as they are when the forum fetches it", '[img]{{sp_image}}[/img]'],
     sp_present: ['Attended section practice', '{{#sp_present}}✓{{/sp_present}}'],
     sp_missed: ['Did not attend section practice', '{{#sp_missed}}✗{{/sp_missed}}'],
     sp_excused: ['Excused from section practice this week, by a leader or automatically in a first week', '{{#sp_excused}}EX{{/sp_excused}}'],
@@ -282,6 +282,9 @@ export function sampleContext() {
         rc_excused: rc === 'excused',
         rc_loa: rc === 'loa',
         rc_unsigned: rc === null,
+        // The live result images are drawn for a real section; the sample only shows where each address would go.
+        rc_image: `https://example.com/rollcall-images/sample/rc/${n}.png`,
+        sp_image: `https://example.com/rollcall-images/sample/sp/${n}.png`,
     });
     const troopers = [
         row(1, example('role'), example('rank'), example('rank_short'), '18.jpg?1741376797', example('name'), 'yes', 'makeup'),
@@ -306,9 +309,6 @@ export function sampleContext() {
         count: String(troopers.length),
         signed: String(troopers.filter((trooper) => trooper.rc_yes).length),
         attended: String(troopers.filter((trooper) => trooper.sp_present || trooper.sp_makeup).length),
-        // The live result images are drawn for a real section; the sample only shows where the address would go.
-        rc_image: 'https://example.com/rollcall-images/sample/rc.png',
-        sp_image: 'https://example.com/rollcall-images/sample/sp.png',
         // A real section's patch is the portal's; the sample shows a stand-in, so the preview shows where it goes.
         patch: 'https://example.com/patches/sample.png',
         fireteams_shown: troopers.some((trooper) => trooper.is_ftl),
@@ -552,5 +552,9 @@ export function render(source, context) {
     const parsed = parseOnce(source);
     if (!parsed.ok) return parsed;
 
-    return { ok: true, text: renderNodes(parsed.tree, [context]) };
+    return { ok: true, text: renderNodes(parsed.tree, [context]).replace(EMPTY_IMAGE, '') };
 }
+
+// An image tag left with no address, its options aside (`[img][/img]`, `[IMG width="11px"] [/IMG]`): a code such as
+// `{{rc_image}}` that was empty. The forum would show a broken image or the bare tags, so the post carries nothing there.
+const EMPTY_IMAGE = /\[img(?:[= ][^\]]*)?\]\s*\[\/img\]/gi;

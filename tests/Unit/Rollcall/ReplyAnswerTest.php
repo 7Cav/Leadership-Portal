@@ -53,3 +53,14 @@ it('matches whole words only', function () {
     expect(ReplyAnswer::read('Presently busy'))->toBeNull()
         ->and(ReplyAnswer::read('Representing the section'))->toBeNull();
 });
+
+it('reads the able-to-attend lines of the standard roll call reply', function () {
+    $yes = '[color=#27ae60]I will be able to attend the section practice on 13Dec26 20:00.[/color]';
+    $no = '[color=#c0392b]I will not be able to attend the section practice on 13Dec26 20:00 and will get in touch with my (assistant) section leader.[/color]';
+
+    expect(ReplyAnswer::read($yes))->toBe(RollcallSignature::WillAttend)
+        ->and(ReplyAnswer::read($no))->toBe(RollcallSignature::CannotAttend)
+        ->and(ReplyAnswer::read("I won't be able to attend"))->toBe(RollcallSignature::CannotAttend)
+        ->and(ReplyAnswer::read('Not able to attend this week'))->toBe(RollcallSignature::CannotAttend)
+        ->and(ReplyAnswer::read('I am able to attend'))->toBe(RollcallSignature::WillAttend);
+});

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Authorization\DemoModeState;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Commands\StaffReports\PushStaffReportToSheet;
@@ -130,6 +131,8 @@ class StaffReportController extends Controller
             'sheetConfigured' => $this->sheet->sheetConfigured(),
             'canSend' => $canSend,
             'canEdit' => $canEdit,
+            // Demo mode's "Delete this staff report" (Admins, a sent report only).
+            'canDemoDelete' => $sentRow !== null && app(DemoModeState::class)->isOn() && $this->scope->actsAsAdmin($user),
             // Locked: asking a leader above to unlock it, and their decision ({@see ReportEditProps}).
             'editRequest' => $sentRow === null || $beforeFloor || ($sentRow->unit_id ?? $hq?->id) === null ? null
                 : $editProps->for($user, $sentRow->unit_id ?? $hq->id, $trooper->id, $weekStart, $unlockedUntil, $mayAsk, $this->scope->activeViewAs($user) !== null),

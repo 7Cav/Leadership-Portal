@@ -49,6 +49,8 @@ const scopeSource = computed(() => {
 
     return isAdmin.value ? 'As an Admin' : 'From the billets you hold on the Cav roster';
 });
+// Demo mode (a screenshare) leaves out the line saying where the sign-in details come from.
+const demoMode = computed(() => page.props.features?.demoMode === true);
 const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : '/changelog'));
 </script>
 
@@ -94,7 +96,7 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
                       to attribute, and visible, not tucked in a tooltip; the title only adds the
                       full rank title and exact time.
                     -->
-                    <span v-if="provenance" class="provenance mt-1 flex items-start gap-1 text-[12px] text-muted-foreground" :title="provenanceDetail ?? undefined">
+                    <span v-if="provenance && !demoMode" class="provenance mt-1 flex items-start gap-1 text-[12px] text-muted-foreground" :title="provenanceDetail ?? undefined">
                         <PhArrowsClockwise class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                         <span>{{ provenance }}</span>
                     </span>

@@ -78,6 +78,15 @@ it('sends each trooper\'s role and fireteam, with the SL and ASL read from the r
         ]) && true);
 });
 
+it('does not read the ASL of another section as this section\'s ASL', function () {
+    // Listed here for a week that ended before the roster sync moved them, as the other section's ASL (12DEC26).
+    $moved = rollcallPlaced($this->section, ['username' => 'Vargas.C', 'billet' => 'Assistant Section Leader 2/3/A/2-7']);
+
+    $this->actingAs($this->slUser)->get("/rollcall/{$this->section->id}")
+        ->assertInertia(fn ($page) => expect(rolesOn($page)[$moved->id])->toBe(['role' => null, 'leads' => false, 'fireteamLeaderId' => null])
+            && expect(rolesOn($page)[$this->asl->id]['role'])->toBe('asl'));
+});
+
 it('reads an FTL who has since become the ASL as the ASL, and a fireteam whose leader left as none', function () {
     $repo = app(FireteamRepository::class);
     $repo->makeLeader($this->section->id, $this->ftl->id);

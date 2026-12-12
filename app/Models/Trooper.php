@@ -113,20 +113,32 @@ class Trooper extends Model
     }
 
     /**
-     * The trooper's role in their section, for the rollcall and its fireteams: `ASL` when their billet title says
-     * assistant section leader (all Cav tells us about the second-in-command), `SL` when they hold the section's
-     * command billet (1.16's mapping, passed in as `$sectionLeader`), otherwise null. The assistant's billet maps to
-     * the section too, so the title is read first: an assistant named while the Section Leader billet is vacant is
-     * still the ASL. The roster and the readiness matrix tag every echelon's command team instead
-     * (`Milpac\BilletTags`, #443), which reads the same SL and ASL for a section.
+     * The trooper's role in `$section`, for the rollcall and its fireteams: `ASL` when their billet title says
+     * assistant section leader of that section (all Cav tells us about the second-in-command), `SL` when they hold the
+     * section's command billet (1.16's mapping, passed in as `$sectionLeader`), otherwise null. The assistant's billet
+     * maps to the section too, so the title is read first: an assistant named while the Section Leader billet is vacant
+     * is still the ASL. A billet that names another unit ("Assistant Section Leader 2/3/A/2-7" on 1/2/B/2-7's roll call,
+     * for a trooper listed there for a week before they moved) is not this section's ASL; one that names no unit, or a
+     * section with no callsign, is read by the title alone. The billet is the trooper's current one: Cav keeps no history.
+     * The roster and the readiness matrix tag every echelon's command team instead (`Milpac\BilletTags`, #443), which
+     * reads the same SL and ASL for a section.
      */
-    public function roleUnder(?self $sectionLeader): ?string
+    public function roleUnder(Unit $section, ?self $sectionLeader): ?string
     {
-        if ($this->billet !== null && preg_match('/\bassistant section leader\b/i', $this->billet)) {
+        if ($this->billet !== null && preg_match('/\bassistant section leader\b/i', $this->billet) && $this->billetNames($section)) {
             return 'ASL';
         }
 
         return $sectionLeader !== null && $sectionLeader->id === $this->id ? 'SL' : null;
+    }
+
+    /** Whether the billet names `$unit` by its callsign, or names no unit at all (nor has the unit a callsign). */
+    private function billetNames(Unit $unit): bool
+    {
+        preg_match_all('~(?<![\w/-])(?:[0-9A-Za-z]+/)+[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*~', (string) $this->billet, $paths);
+
+        return $paths[0] === [] || blank($unit->callsign)
+            || in_array(mb_strtolower($unit->callsign), array_map('mb_strtolower', $paths[0]), true);
     }
 
     public function primarySection(): BelongsTo
