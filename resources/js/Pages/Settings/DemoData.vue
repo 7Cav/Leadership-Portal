@@ -188,7 +188,8 @@ const count = (value) => Number(value).toLocaleString('en-US');
                 </h2>
                 <p class="mt-1 text-[13px] text-muted-foreground">
                     For showing the portal live. Sign and mark reads the roll call thread's replies by itself every few seconds, and Admins can have their own
-                    replies count as a trooper's on a posted roll call. Turn it off after the demo.
+                    replies count as a trooper's on a posted roll call. The sidebar leaves out Roster sync, Games and servers, Audit log and Activity log (their
+                    links still work), and the account menu leaves out where your sign-in details come from. Turn it off after the demo.
                 </p>
             </div>
             <Tooltip :disabled="!readOnlyHint">
