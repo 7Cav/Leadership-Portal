@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
 import {
     PhArrowLeft,
@@ -38,6 +38,7 @@ import WeekHeading from '@/components/week/WeekHeading.vue';
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import { useReportDeadline } from '@/composables/useReportDeadline';
 import { onHttpException } from '@/lib/httpError';
+import { postJson } from '@/lib/postJson';
 import { stamp } from '@/lib/report';
 import ReportEditRequestPanel from '@/components/reports/ReportEditRequestPanel.vue';
 import OwedWeekNotice from '@/components/reports/OwedWeekNotice.vue';
@@ -69,6 +70,8 @@ const props = defineProps({
     canSend: { type: Boolean, default: false },
     // Sent, and the staff member may still send it again with a reason, until it locks at its deadline.
     canEdit: { type: Boolean, default: false },
+    // Demo mode (Admins): "Delete this staff report", for one sent during the demo.
+    canDemoDelete: { type: Boolean, default: false },
     // Sent and past its deadline: asking a leader above to unlock it, and their decision (`ReportEditProps`).
     editRequest: { type: Object, default: null },
     // The week's staff practice entries already there, `[{ sectionId, section, enteredBy, selfReported }]`.
@@ -438,6 +441,26 @@ function entryNote(id) {
     return entry.selfReported ? 'Already entered by you' : `Entered by ${entry.enteredBy ?? 'a user no longer in the portal'}`;
 }
 
+
+// Demo mode (Admins): delete a staff report sent during the demo, then reload the page.
+const demoDeleteOpen = ref(false);
+const demoDeleting = ref(false);
+async function demoDelete() {
+    demoDeleting.value = true;
+    try {
+        const result = await postJson(`/staff-report/${props.trooper.id}/${props.week.date}/demo-delete`, {}).catch(() => ({ ok: false, data: null }));
+        if (!result.ok) {
+            toast.error('Could not delete the staff report', { description: result.data?.message ?? 'Reload the page and try again.' });
+
+            return;
+        }
+        demoDeleteOpen.value = false;
+        toast.success('Staff report deleted', { description: result.data.summary });
+        router.reload();
+    } finally {
+        demoDeleting.value = false;
+    }
+}
 </script>
 
 <template>
@@ -469,8 +492,11 @@ function entryNote(id) {
                     </template>
                 </span>
             </template>
-            <template v-if="report && !editingReport && canEdit" #actions>
-                <Button variant="secondary" size="sm" data-testid="staff-report-edit" @click="startEdit"><PhPencilSimpleLine aria-hidden="true" />Edit report</Button>
+            <template v-if="report && !editingReport && (canEdit || canDemoDelete)" #actions>
+                <Button v-if="canDemoDelete" variant="ghost" size="sm" class="text-destructive" data-testid="staff-report-demo-delete" @click="demoDeleteOpen = true">
+                    Delete this staff report
+                </Button>
+                <Button v-if="canEdit" variant="secondary" size="sm" data-testid="staff-report-edit" @click="startEdit"><PhPencilSimpleLine aria-hidden="true" />Edit report</Button>
             </template>
         </PageHeader>
 
@@ -558,6 +584,19 @@ function entryNote(id) {
         <!-- Not sent, and this viewer may send it: one question at a time, with the answer so far beside it. -->
         <form v-else-if="canSend || editingReport" class="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8" data-testid="staff-report-form" @submit.prevent="send">
             <!-- Send asks first when the Notes step was never opened. -->
+            <AlertDialog :open="demoDeleteOpen" @update:open="(open) => (demoDeleteOpen = open)">
+                <AlertDialogContent class="sm:max-w-md" data-testid="demo-delete-dialog">
+                    <AlertDialogTitle class="text-base leading-snug font-semibold">Delete this staff report?</AlertDialogTitle>
+                    <AlertDialogDescription class="text-[13px] text-muted-foreground">
+                        Demo mode: the report goes as if it was never sent, and the week can be sent again. Only a report sent since demo mode went on can be
+                        deleted. This cannot be undone.
+                    </AlertDialogDescription>
+                    <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
+                        <AlertDialogCancel class="mt-0">Cancel</AlertDialogCancel>
+                        <Button variant="danger" type="button" :disabled="demoDeleting" data-testid="demo-delete-confirm" @click="demoDelete">Delete</Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <AlertDialog :open="askingNotes" @update:open="(open) => (askingNotes = open)">
                 <AlertDialogContent class="sm:max-w-md" data-testid="notes-dialog">
                     <AlertDialogTitle class="text-base leading-snug font-semibold">Send without notes?</AlertDialogTitle>

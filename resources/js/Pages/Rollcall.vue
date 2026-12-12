@@ -1197,23 +1197,71 @@ onMounted(() => {
 // partial reload of what changes as the week is worked, so a mark set meanwhile neither trips the leave guard nor is
 // overwritten (the rows keep a mark not saved yet).
 const LIVE_PROPS = ['troopers', 'practice', 'atRisk', 'makeupOwed', 'weekStatus', 'fireteams', 'unmatched', 'dismissed', 'departed', 'capture', 'telemetry', 'locked', 'report', 'training', 'reportDraft'];
-// Demo mode's wipe (Admins): one section's week back to how it was before demo mode went on, then the page reloads.
-const wipeOpen = ref(false);
-const wiping = ref(false);
-async function wipeDemoWeek() {
-    wiping.value = true;
+// Demo mode's made-up server read (Admins): the capture runs on the list typed, then the page reloads.
+const fakeOpen = ref(false);
+const faking = ref(false);
+const fakeList = ref('');
+async function fakeServerRead() {
+    faking.value = true;
     try {
-        const result = await postJson(`/rollcall/${props.section.id}/demo-wipe`, { week: props.week.date }).catch(unreachable);
+        const result = await postJson(`/rollcall/${props.section.id}/demo-server`, { week: props.week.date, list: fakeList.value }).catch(unreachable);
         if (!result.ok) {
-            toast.error('Could not wipe the demo changes', { description: messageFor(result) });
+            toast.error('Could not read the made-up list', { description: messageFor(result) });
 
             return;
         }
-        wipeOpen.value = false;
-        toast.success('Demo changes wiped', { description: result.data.summary });
+        fakeOpen.value = false;
+        toast.success('Server read made up', { description: result.data.summary });
         router.reload();
     } finally {
-        wiping.value = false;
+        faking.value = false;
+    }
+}
+
+// Demo mode's delete buttons (Admins): one record of this week, made during the demo, as if it never happened.
+const DEMO_DELETES = {
+    rollcall: {
+        label: 'Delete this roll call',
+        title: 'Delete this roll call?',
+        body: 'The roll call goes with everything on it: marks, replies, guests and the make-ups they gave, and the report for the week if there is one.',
+        done: 'Roll call deleted',
+    },
+    report: {
+        label: "Delete this week's report",
+        title: "Delete this week's report?",
+        body: "The section's report for the week goes, and the roll call can change again. The roll call itself stays.",
+        done: 'Report deleted',
+    },
+    'server-read': {
+        label: 'Delete the made-up server read',
+        title: 'Delete the made-up server read?',
+        body: 'The automatic marks, the players it saw and the make-ups it gave go. Marks a leader made by hand stay.',
+        done: 'Server read deleted',
+    },
+};
+const demoDeleteItems = computed(() => {
+    const can = props.practice?.replies?.demoDeletes;
+    if (!can) return [];
+
+    return [can.rollcall && 'rollcall', can.report && 'report', can.serverRead && 'server-read'].filter(Boolean);
+});
+const demoDeleting = ref(null);
+const demoDeleteBusy = ref(false);
+async function demoDelete() {
+    const kind = demoDeleting.value;
+    demoDeleteBusy.value = true;
+    try {
+        const result = await postJson(`/rollcall/${props.section.id}/demo-delete/${kind}`, { week: props.week.date }).catch(unreachable);
+        if (!result.ok) {
+            toast.error('Could not delete that', { description: messageFor(result) });
+
+            return;
+        }
+        demoDeleting.value = null;
+        toast.success(DEMO_DELETES[kind].done, { description: result.data.summary });
+        router.reload();
+    } finally {
+        demoDeleteBusy.value = false;
     }
 }
 
@@ -1512,9 +1560,19 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <PhCaretDown :class="['size-4 text-muted-foreground transition-transform', detailsOpen && 'rotate-180']" aria-hidden="true" />{{ detailsOpen ? 'Hide week details' : 'Week details' }}
                         </button>
                         <Link :href="listHref" :class="item" data-testid="choose-section">All sections</Link>
-                        <template v-if="practice?.replies?.canWipe">
+                        <template v-if="practice?.replies?.canFakeServer">
                             <div class="-mx-1 my-1 h-px bg-border" aria-hidden="true" />
-                            <button type="button" :class="item" data-testid="demo-wipe-open" @click="wipeOpen = true">Wipe demo changes for this week</button>
+                            <button type="button" :class="item" data-testid="demo-server-open" @click="fakeOpen = true">Make up a server read</button>
+                            <button
+                                v-for="kind in demoDeleteItems"
+                                :key="kind"
+                                type="button"
+                                :class="[item, 'text-destructive']"
+                                :data-testid="`demo-delete-${kind}`"
+                                @click="demoDeleting = kind"
+                            >
+                                {{ DEMO_DELETES[kind].label }}
+                            </button>
                         </template>
                     </template>
                 </MoreMenu>
@@ -2511,20 +2569,45 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             </div>
         </div>
 
-        <!-- Demo mode (Admins): put this section's week back as it was before demo mode went on. -->
-        <Dialog v-model:open="wipeOpen">
-            <DialogContent class="gap-3 p-4 sm:max-w-md" data-testid="demo-wipe-dialog">
+        <!-- Demo mode (Admins): run the capture on a made-up list of who was on the server, instead of the game server. -->
+        <Dialog v-model:open="fakeOpen">
+            <DialogContent class="gap-3 p-4 sm:max-w-md" data-testid="demo-server-dialog">
                 <DialogHeader>
-                    <DialogTitle>Wipe demo changes for this week?</DialogTitle>
+                    <DialogTitle>Make up a server read</DialogTitle>
                     <DialogDescription>
-                        Everything made on {{ section.designation }}'s week since demo mode went on goes: the roll call if it was created then, marks,
-                        replies, guests added by hand and their make-ups, the posted stamp, and the section's report for the week (back to a draft, or
-                        removed if it was started then). Anything older stays. This cannot be undone.
+                        Demo mode. Who was "seen" at {{ section.designation }}'s practice this week, and for how many minutes. The capture runs on this list
+                        as if the server had sent it: marks, make-ups for other sections and staff seen there all follow. Each trooper needs an identity on
+                        the section's game.
+                    </DialogDescription>
+                </DialogHeader>
+                <Label for="demo-server-list" class="sr-only">Who was seen</Label>
+                <textarea
+                    id="demo-server-list"
+                    v-model="fakeList"
+                    rows="5"
+                    class="w-full rounded-md border border-input bg-card px-2 py-1.5 font-mono text-[13px]"
+                    placeholder="Alpha.A 60&#10;Bravo.B 45&#10;Staff.S 50"
+                    data-testid="demo-server-list"
+                />
+                <div class="flex justify-end gap-2">
+                    <Button variant="ghost" @click="fakeOpen = false">Cancel</Button>
+                    <Button variant="primary" :disabled="faking || !fakeList.trim()" data-testid="demo-server-run" @click="fakeServerRead">Read this list</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+
+        <!-- Demo mode (Admins): delete one record of this week, made during the demo. -->
+        <Dialog :open="demoDeleting !== null" @update:open="(open) => !open && (demoDeleting = null)">
+            <DialogContent v-if="demoDeleting" class="gap-3 p-4 sm:max-w-md" data-testid="demo-delete-dialog">
+                <DialogHeader>
+                    <DialogTitle>{{ DEMO_DELETES[demoDeleting].title }}</DialogTitle>
+                    <DialogDescription>
+                        {{ DEMO_DELETES[demoDeleting].body }} Only what was made since demo mode went on can be deleted. This cannot be undone.
                     </DialogDescription>
                 </DialogHeader>
                 <div class="flex justify-end gap-2">
-                    <Button variant="ghost" @click="wipeOpen = false">Cancel</Button>
-                    <Button variant="danger" :disabled="wiping" data-testid="demo-wipe-confirm" @click="wipeDemoWeek">Wipe demo changes</Button>
+                    <Button variant="ghost" @click="demoDeleting = null">Cancel</Button>
+                    <Button variant="danger" :disabled="demoDeleteBusy" data-testid="demo-delete-confirm" @click="demoDelete">Delete</Button>
                 </div>
             </DialogContent>
         </Dialog>
