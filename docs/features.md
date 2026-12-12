@@ -584,7 +584,8 @@ different IDs of that account elsewhere, or one whose ID another trooper holds t
 `{{qualification}}` in a roll call template prints the image of each trooper's skill badge, and `{{qualification_name}}`
 its name. The badges come from the awards on the milpacs, read from the full Cav roster once a day
 (`portal:sync-qualifications`, `SyncQualificationsHandler`) into `trooper_qualifications`; only the badges in
-`QualificationBadge` are kept.
+`QualificationBadge` are kept. An Admin can queue a read at once with Read skill badges now on Settings > Roster sync,
+which also shows when the last read finished.
 
 - Which badge: the trooper's MOS picks a ladder (aviation 15A, 153A, 155A, 155F, 15T: Master, Senior and Army Aviator,
   then the Aircrew badges; armor and cavalry 19A, 19C, 19D, 19K: Cavalry Spurs; medics 67A, 68W: Combat Medical, then
