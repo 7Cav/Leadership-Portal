@@ -177,7 +177,7 @@ export function outlineLine(node, byId, { summary = false } = {}) {
         return missing.length === 2 ? `Waiting on both ${noun}.` : `Waiting on all ${missing.length} ${noun}.`;
     }
     if (missing.length) {
-        return `Waiting on ${missing.map((child) => `${child.name} (${STATUS[displayStatus(child)].label.toLowerCase()})`).join(', ')}`;
+        return `Waiting on ${missing.map((child) => `${shortName(child.name)} (${STATUS[displayStatus(child)].label.toLowerCase()})`).join(', ')}`;
     }
 
     if (node.status === 'sent') {
@@ -189,6 +189,14 @@ export function outlineLine(node, byId, { summary = false } = {}) {
     // The briefing's unsent line: who leads it and where it stands ("SGT Miller.J · not sent yet"). Its live figures
     // stay in the report flyout, never standing in for a sent report's.
     return `${node.leader ?? 'Leader vacant'} · ${node.status === 'draft' ? 'not sent yet' : 'not started'}`;
+}
+
+// A company in a waiting list goes by its letter, so the line stays short: "Alpha Company" is "A Co",
+// "Baker Company" is "B Co". Every other unit keeps its name ("1st Platoon").
+export function shortName(name) {
+    const company = /^(\p{L})\p{L}* Company$/u.exec(name ?? '');
+
+    return company ? `${company[1].toUpperCase()} Co` : name;
 }
 
 function outlineFigures(kpis) {

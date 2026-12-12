@@ -269,8 +269,9 @@ function rowClass(row, next) {
                                     </span>
                                     <span
                                         v-else
-                                        class="block text-muted-foreground tabular-nums"
+                                        class="block truncate text-muted-foreground tabular-nums"
                                         :class="row.level === 1 ? 'text-[14px]' : 'text-[12px]'"
+                                        :title="outlineLine(row.node, byId, { summary: row.level === 1 })"
                                         data-testid="outline-line"
                                         >{{ outlineLine(row.node, byId, { summary: row.level === 1 }) }}</span
                                     >
