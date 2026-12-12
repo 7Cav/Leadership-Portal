@@ -28,6 +28,7 @@ use App\Loa\LoaProvenance;
 use App\Milpac\BilletTags;
 use App\Milpac\RosterProvenance;
 use App\Milpac\StaffReportWeeks;
+use App\Models\CommandRole;
 use App\Models\PlacementSource;
 use App\Models\SyncRun;
 use App\Models\Trooper;
@@ -44,6 +45,7 @@ use App\Repositories\TrooperRepository;
 use App\Repositories\UnitActingLeadRepository;
 use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitGuidonRepository;
+use App\Repositories\UnitLead;
 use App\Repositories\UnitLeadRepository;
 use App\Repositories\UnitPatchRepository;
 use App\Repositories\UnitRepository;
@@ -392,7 +394,61 @@ class RosterController extends Controller
             'missingGameAutomatic' => isset($missingGame[$row['id']]) && $this->automatic->reads($missingGame[$row['id']]),
         ], $troopers);
 
+        $units = $this->withLeaderRows($units, $subtree, $unitLeads, $troopers, $week);
+
         return ['units' => $units, 'troopers' => $troopers];
+    }
+
+    /**
+     * Gives each unit whose lead is not placed on it a `leaderRow`: the lead as a trooper row, so the order of battle
+     * pins them first in the unit's own group (a section, or the unit's HQ) even when the roster sync placed them
+     * somewhere else or nowhere (11DEC26). The row is display only: the unit's counts, strength and KPIs stay those of
+     * the troopers placed in it. `placedIn` names where the lead is placed, null when that is nowhere.
+     *
+     * @param  list<array<string, mixed>>  $units
+     * @param  Collection<int, Unit>  $subtree
+     * @param  Collection<int, UnitLead>  $unitLeads
+     * @param  list<array<string, mixed>>  $troopers
+     * @return list<array<string, mixed>>
+     */
+    private function withLeaderRows(array $units, Collection $subtree, Collection $unitLeads, array $troopers, CarbonImmutable $week): array
+    {
+        $rows = collect($troopers)->keyBy('id');
+        $byId = $subtree->keyBy('id');
+        $elsewhere = $unitLeads
+            ->map(fn (UnitLead $lead) => $lead->trooper->primary_section_id)
+            ->filter(fn ($id) => $id !== null && ! $byId->has($id))
+            ->unique()->values()->all();
+        $outside = $elsewhere === [] ? collect() : Unit::query()->whereIn('id', $elsewhere)->get()->keyBy('id');
+
+        return array_map(function (array $row) use ($unitLeads, $rows, $byId, $outside, $week) {
+            $lead = $unitLeads->get($row['id']);
+            $unit = $byId->get($row['id']);
+            $placedOn = $lead?->trooper->primary_section_id;
+            if ($lead === null || $unit === null || (int) $placedOn === $unit->id) {
+                return [...$row, 'leaderRow' => null];
+            }
+
+            $trooper = $lead->trooper;
+            $placed = $placedOn === null ? null : ($byId->get($placedOn) ?? $outside->get($placedOn));
+            $base = $rows->get($trooper->id) ?? [
+                ...$this->trooperRow($trooper, null, collect(), $week, null),
+                'missingGame' => null,
+                'missingGameAutomatic' => false,
+            ];
+            $role = CommandRole::leadOf($unit->type);
+            $tag = $lead->source === UnitLead::ACTING
+                ? ($role !== null ? "Acting {$role->value}" : null)
+                : (CommandRole::fromBillet($trooper->billet, $unit->type) ?? $role)?->value;
+
+            return [...$row, 'leaderRow' => [
+                ...$base,
+                'sectionId' => $unit->id,
+                'role' => $tag,
+                'leads' => true,
+                'placedIn' => $placed instanceof Unit ? ($placed->callsign ?? $placed->name) : null,
+            ]];
+        }, $units);
     }
 
     /**
