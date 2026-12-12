@@ -233,4 +233,21 @@ return [
 
     'unit_add_scope' => 'admin',
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sensitive bug reports
+    |--------------------------------------------------------------------------
+    |
+    | `/security/report` (the link in public/.well-known/security.txt) opens a 7cav.us direct message to these.
+    | `contacts`: forum usernames it always goes to. `contact_billets`: Cav billet titles (compared trimmed, without
+    | case) whose serving holders are added when the link is opened, so it follows the S6 leadership. A name already in
+    | the list is not repeated.
+    |
+    */
+
+    'security' => [
+        'contacts' => ['Grayson.J', 'Laui.M'],
+        'contact_billets' => ['S6 1IC', 'S6 2IC'],
+    ],
+
 ];

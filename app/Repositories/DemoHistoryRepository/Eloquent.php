@@ -202,6 +202,12 @@ class Eloquent implements DemoHistoryRepository
         return new DemoHistoryCounts($practices->count(), $attendance->count(), $reports->count(), $weeks);
     }
 
+    public function any(): bool
+    {
+        return SectionPractice::query()->where('is_demo', true)->exists()
+            || WeeklyReport::query()->where('is_demo', true)->exists();
+    }
+
     /** A subquery for `whereExists()`: the practice of the outer query has a guest, staff entry or server sighting. */
     private static function sightingsOf(): Closure
     {

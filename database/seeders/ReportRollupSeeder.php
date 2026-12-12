@@ -74,7 +74,7 @@ BBCODE;
 
         // Each leader holds their unit's command billet: the roster-derived scope, which writes (a staff
         // grant only reads). Their trooper is placed in no section, so no unit's strength moves.
-        $hale = User::factory()->commanding($company, ['username' => 'Hale.S'])->create(['username' => 'Hale.S']);
+        $hale = User::factory()->commanding($company, ['username' => 'Hale.S', 'billet' => 'Commander A/1-7'])->create(['username' => 'Hale.S']);
         // The CO, though, stands on the company HQ node, where the roster sync puts a billet by its command mapping
         // (2026-10-24): he files a staff report from Alpha Company HQ, so his Staff reports page shows his own card
         // (Story 10.18). An HQ placement moves no section's strength.
@@ -98,7 +98,7 @@ BBCODE;
             [$number, $platoon] = explode('/', $callsign);
             $ordinal = ['1' => '1st', '2' => '2nd', '3' => '3rd', '4' => '4th'][$number];
             $section = $units->create(UnitType::Section, "{$ordinal} Section", $callsign, $platoons[(int) $platoon]->id);
-            $user = User::factory()->commanding($section, ['username' => $leader])->create(['username' => $leader]);
+            $user = User::factory()->commanding($section, ['username' => $leader, 'billet' => "Section Leader {$callsign}"])->create(['username' => $leader]);
             $this->attendance($section, $strength, $week);
             $sections[] = [$section, $user, $state, $notes];
         }

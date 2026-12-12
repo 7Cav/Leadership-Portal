@@ -21,7 +21,7 @@ defineProps({
         <p class="min-w-0 truncate">
             <slot />
         </p>
-        <div class="flex shrink-0 items-center gap-2 [&_button]:h-6 [&_button]:rounded [&_button]:border [&_button]:border-current/40 [&_button]:px-2 [&_button]:font-semibold [&_button]:whitespace-nowrap [&_button]:outline-none [&_button]:hover:bg-current/10 [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-current/70 [&_button]:disabled:opacity-60">
+        <div class="flex shrink-0 items-center gap-1.5 [&_button]:h-5 [&_button]:rounded-sm [&_button]:border [&_button]:border-current/40 [&_button]:px-1.5 [&_button]:text-[12px] [&_button]:leading-none [&_button]:font-medium [&_button]:whitespace-nowrap [&_button]:outline-none [&_button]:hover:bg-current/10 [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-current/70 [&_button]:disabled:opacity-60">
             <slot name="actions" />
         </div>
     </div>

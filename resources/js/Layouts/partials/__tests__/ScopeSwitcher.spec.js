@@ -59,7 +59,9 @@ describe('the unit switcher', () => {
         expect(switcher.attributes('aria-label')).toBe('Scope: 1st Section');
         expect(switcher.text()).toContain('1/1/A/1-7');
         expect(switcher.text()).not.toContain('7th Cavalry Regiment');
-        expect(wrapper.find('[data-testid="scope-switcher-label"]').text()).toBe('1/1/A/1-7');
+        expect(wrapper.find('[data-testid="scope-switcher-label"]').text()).toBe('1st Section1/1/A/1-7');
+        expect(wrapper.find('[data-testid="scope-switcher-callsign"]').text()).toBe('1/1/A/1-7');
+        expect(wrapper.find('[data-testid="scope-switcher-hint"]').text()).toBe('Switch units');
         expect(wrapper.find('[data-testid="breadcrumb-scope"]').exists()).toBe(false);
     });
 
@@ -73,7 +75,8 @@ describe('the unit switcher', () => {
     it('names the regiment for an Admin, whose top it is', () => {
         wrapper = mountLayout({ scopeTop: [{ id: 1, designation: '7CAV', name: '7th Cavalry Regiment' }] });
 
-        expect(wrapper.find('[data-testid="scope-switcher-label"]').text()).toBe('7Cav');
+        expect(wrapper.find('[data-testid="scope-switcher-label"]').text()).toBe('7th Cavalry Regiment');
+        expect(wrapper.find('[data-testid="scope-switcher-callsign"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="scope-switcher"]').attributes('aria-label')).toBe('Scope: 7th Cavalry Regiment');
     });
 

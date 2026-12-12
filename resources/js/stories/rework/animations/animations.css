@@ -1,0 +1,116 @@
+/* Roll call animation variants (story only, Rework/Animations). They use the motion system (resources/css/motion.css):
+   its keyframes, tokens and `animate-motion-*` utilities. What is here is only what a variant adds on top: which rows
+   take part, the sweep band, the stamp's look. The picked ones move into the components. */
+
+/* Everyone attended: A is the wave in app.css ([data-wave]); B to E replace it. */
+.anim-all-b [data-wave],
+.anim-all-c [data-wave],
+.anim-all-d [data-wave],
+.anim-all-e [data-wave] {
+    animation: none;
+}
+.anim-all-a .anim-badge,
+.anim-all-e .anim-badge,
+.anim-done-a .anim-badge,
+.anim-done-c .anim-badge,
+.anim-done-c .anim-ready {
+    display: none;
+}
+
+/* B: a band of green light sweeps down the list, and the list's edge turns green for a moment. */
+.anim-sweep {
+    position: absolute;
+    inset: 3rem 0 0 0;
+    overflow: hidden;
+    border-radius: 0.375rem;
+}
+.anim-sweep::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 45%;
+    top: 110%;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--motion-tone) 22%, transparent), transparent);
+}
+@keyframes anim-sweep {
+    from { top: -45%; }
+    to { top: 110%; }
+}
+@keyframes anim-edge {
+    0%, 100% { border-color: var(--border); }
+    30%, 60% { border-color: var(--motion-tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--motion-tone) 18%, transparent); }
+}
+.anim-all-b.anim-playing .anim-sweep::before {
+    animation: anim-sweep 1100ms var(--ease-in-out-soft);
+}
+.anim-all-b.anim-playing [data-testid='open-list'] {
+    animation: anim-edge 1600ms ease-out;
+}
+
+/* C: each Attended button glints in turn down the list. */
+.anim-all-c.anim-playing [data-wave] [data-kind='practice'] [aria-checked='true'] {
+    animation: var(--animate-motion-glint);
+    animation-delay: calc(var(--wave-delay, 0ms) * 2);
+}
+
+/* E: the wave fixed for the new list: the fold opens and each row flashes green in turn inside its own box. */
+.anim-all-e.anim-playing [data-wave] {
+    animation: var(--animate-motion-flash);
+    animation-delay: calc(var(--wave-delay, 0ms) * 1.6);
+}
+
+/* Closed A: the stamp's look. */
+.anim-stamp {
+    position: absolute;
+    top: 1.25rem;
+    right: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: 2px solid var(--success);
+    border-radius: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    color: var(--success);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transform: rotate(-8deg);
+}
+
+/* Closed C: the card settles into green. */
+.anim-close-c .anim-close-card {
+    border-color: color-mix(in srgb, var(--success) 55%, var(--border));
+}
+@keyframes anim-settle {
+    0% { border-color: var(--border); background-color: var(--card); }
+    40% { border-color: var(--success); background-color: color-mix(in srgb, var(--success) 10%, var(--card)); }
+    100% { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); background-color: var(--card); }
+}
+.anim-close-c.anim-playing .anim-close-card {
+    animation: anim-settle 1400ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .anim-playing *,
+    .anim-playing *::before,
+    .anim-playing [data-testid='open-list'] {
+        animation: none !important;
+    }
+}
+
+/* Bookmarking (BookmarkLand.vue). The landing: squashed flat as it hits, up past its size, settled. */
+@keyframes bm-land {
+    0% { transform: scale(1.25, 0.7); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    40% { transform: scale(0.9, 1.18); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    70% { transform: scale(1.06, 0.96); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { transform: scale(1); }
+}
+/* The first bookmark: the group's label comes in with it. */
+@keyframes bm-group {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-bookmark-ghost] { display: none; }
+}

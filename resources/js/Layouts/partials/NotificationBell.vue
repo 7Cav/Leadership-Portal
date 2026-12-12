@@ -1,11 +1,12 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { PhBell } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { forumDate, zuluTime } from '@/lib/forumDate';
 import { postJson } from '@/lib/postJson';
+import { replay } from '@/composables/useMotion';
 
 // The header's bell: the signed-in user's own notifications. The unread count comes with every page
 // (`notificationsUnread`, null hides the bell during view as and act as); the list is read each time it opens. Opening
@@ -17,6 +18,16 @@ watch(
     () => page.props.notificationsUnread,
     (count) => (unread.value = count ?? 0),
 );
+// A new notification while the page is open pops the count and rocks the bell once (motion system). Never on load.
+const bell = ref(null);
+watch(unread, (now, before) => {
+    if (now <= before) return;
+    nextTick(() => {
+        const el = bell.value?.$el ?? bell.value;
+        replay(el?.querySelector('[data-testid="notification-count"]'), 'animate-motion-pop');
+        replay(el?.querySelector('svg'), 'animate-motion-nudge');
+    });
+});
 
 const open = ref(false);
 const status = ref('idle'); // idle | loading | ready | error
@@ -79,6 +90,7 @@ async function markAll() {
             <Button
                 variant="ghost"
                 size="icon-sm"
+                ref="bell"
                 class="relative text-muted-foreground"
                 data-testid="notification-bell"
                 :aria-label="unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'"

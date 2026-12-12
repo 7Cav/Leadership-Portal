@@ -89,4 +89,28 @@ describe('WeekList (Story 10.12)', () => {
     it('explains an empty scope', () => {
         expect(factory({ sections: [] }).text()).toContain('No sections in your scope');
     });
+
+    it('folds away the empty sections under a count, and heads each platoon by its company the first time it comes up (11DEC26)', async () => {
+        const sections = [
+            row({ id: 1, designation: '1/1/A/1-7', name: '1st Section', company: 'A/1-7', companyName: 'Alpha Company' }),
+            row({ id: 2, designation: '2/1/A/1-7', name: '2nd Section', company: 'A/1-7', companyName: 'Alpha Company', empty: true }),
+            row({ id: 3, designation: '1/1/B/1-7', name: '1st Section', platoon: '1/B/1-7', company: 'B/1-7', companyName: 'Bravo Company' }),
+        ];
+        const wrapper = factory({ sections });
+
+        expect(wrapper.findAll('[data-section]').map((link) => link.attributes('data-section'))).toEqual(['1', '3']);
+        expect(wrapper.findAll('[data-testid="company-heading"]').map((h) => h.text())).toEqual(['Alpha Company A/1-7', 'Bravo Company B/1-7']);
+        expect(wrapper.get('[data-testid="toggle-empty"]').text()).toBe('Show 1 empty section');
+
+        await wrapper.get('[data-testid="toggle-empty"]').trigger('click');
+
+        expect(wrapper.findAll('[data-section]').map((link) => link.attributes('data-section'))).toEqual(['1', '2', '3']);
+        expect(wrapper.get('[data-testid="toggle-empty"]').text()).toBe('Hide the empty sections');
+    });
+
+    it('draws no company heading on one company\'s list, as the story does', () => {
+        const sections = [row({ id: 1, company: 'A/1-7', companyName: 'Alpha Company' }), row({ id: 2, platoon: '2/A/1-7', company: 'A/1-7', companyName: 'Alpha Company' })];
+
+        expect(factory({ sections }).find('[data-testid="company-heading"]').exists()).toBe(false);
+    });
 });

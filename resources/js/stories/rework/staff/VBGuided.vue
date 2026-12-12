@@ -1,26 +1,23 @@
 <script setup>
 import { computed } from 'vue';
-import { PhArrowLeft, PhArrowRight, PhCaretLeft, PhCaretRight, PhCheck, PhCheckCircle, PhLockSimple, PhPencilSimple, PhWarning } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhArrowRight, PhCheck, PhCheckCircle, PhLockSimple, PhPencilSimple } from '@phosphor-icons/vue';
 import AppShell from '../foundation/AppShell.vue';
 import FBadge from '../foundation/FBadge.vue';
 import FButton from '../foundation/FButton.vue';
 import { input, panel } from '../foundation/foundation.js';
 import Sparkline from '../epic5/Sparkline.vue';
-import { counts, groups, health, HELD, locked, picker, PRESENCE, rows, sent, STATUS, STEPS, week } from './data.js';
+import { health, HELD, locked, picker, PRESENCE, rows, sent, STEPS, week } from './data.js';
 
-// Staff report, variant B "Guided": the overview reads as a brief (who has not sent, who missed the rule, where the
-// game server disagrees) before the HQs as calm lists. Writing a report is one question at a time with the steps on the
-// left and what is still missing beside Next, as in the picked roll call flow. A sent report reads as a short document.
+// Staff report, the picked report from variant B "Guided" (the overview is variant A's). Writing a report is one
+// question at a time with the steps on the left and what is still missing beside Next, as in the picked roll call
+// flow. A sent report reads as a short document.
 const props = defineProps({
-    screen: { type: String, required: true, validator: (value) => ['overview', 'overview-empty', 'compose', 'compose-presence', 'sent', 'reader', 'locked'].includes(value) },
+    screen: { type: String, required: true, validator: (value) => ['compose', 'compose-presence', 'sent', 'reader', 'locked'].includes(value) },
 });
 
 const composing = computed(() => props.screen.startsWith('compose'));
 const step = computed(() => (props.screen === 'compose-presence' ? 4 : 3));
 const focus = rows.find((row) => row.focus);
-const notSent = rows.filter((row) => row.status === 'notSent' && !row.own);
-const flagged = rows.filter((row) => row.discrepancy || row.conflict);
-const missed = rows.filter((row) => row.rule === false);
 const stepSub = (n) => ({ 1: 'Yes', 2: 'Section practice', 3: step.value > 3 ? '2/1/A/1-7' : 'Pick the sections', 4: step.value === 4 ? 'Office hour' : 'Server or office hour', 5: 'Optional' })[n];
 const TONE = { good: 'text-success', bad: 'text-destructive', warn: 'text-warning' };
 const doc = computed(() =>
@@ -33,59 +30,8 @@ const doc = computed(() =>
 </script>
 
 <template>
-    <!-- The overview, as a brief -->
-    <AppShell v-if="screen === 'overview' || screen === 'overview-empty'" active="reports" :crumbs="['Reports', 'Staff reports']" title="Staff reports">
-        <template #description>{{ week.label }} · due {{ week.due }}</template>
-        <template #actions>
-            <FButton variant="ghost" aria-label="Previous week"><PhCaretLeft class="size-4" aria-hidden="true" /></FButton>
-            <FButton variant="ghost" disabled aria-label="Next week, not open yet"><PhCaretRight class="size-4" aria-hidden="true" /></FButton>
-        </template>
-
-        <div class="max-w-[820px]">
-            <p v-if="screen === 'overview-empty'" class="text-[18px] leading-7">There are no HQ staff under you to read this week. Staff reports appear here for every platoon, company and battalion HQ staff member below Alpha Company.</p>
-            <template v-else>
-                <p class="text-[18px] leading-7">{{ counts.sent }} of {{ counts.all }} staff have sent their report. It is due {{ week.due }}, in {{ week.dueIn }}.</p>
-
-                <div :class="[panel, 'mt-5 flex items-center gap-4 px-5 py-3']">
-                    <span class="min-w-0 flex-1"><span class="font-semibold">Yours is not sent yet.</span> <span class="text-muted-foreground">Alpha Company HQ</span></span>
-                    <FButton variant="primary">Write your staff report<PhArrowRight class="size-4" aria-hidden="true" /></FButton>
-                </div>
-
-                <h2 class="mt-8 mb-3 text-[16px] font-semibold">Worth a look</h2>
-                <ol :class="[panel, 'divide-y divide-border']">
-                    <li v-for="row in notSent" :key="row.id" class="flex items-center gap-3 px-5 py-3">
-                        <span class="min-w-0 flex-1"><span class="font-medium">{{ row.name }}</span> has not sent this week's report<template v-if="row.owesPrevious">, nor last week's</template>.<span class="block text-[12px] text-muted-foreground">{{ row.billet }}, {{ row.hq }}</span></span>
-                        <FBadge tone="warn">{{ row.owesPrevious ? '2 weeks' : 'Not sent' }}</FBadge>
-                    </li>
-                    <li v-for="row in flagged" :key="`f${row.id}`" class="flex items-center gap-3 px-5 py-3">
-                        <PhWarning class="size-4 shrink-0 text-warning" weight="fill" aria-hidden="true" />
-                        <span class="min-w-0 flex-1">{{ row.discrepancy ? `${row.name}: ${row.discrepancy.charAt(0).toLowerCase()}${row.discrepancy.slice(1)}` : row.conflict }}<span class="block text-[12px] text-muted-foreground">{{ row.hq }}</span></span>
-                        <a href="#" class="text-[13px] underline underline-offset-2">Open</a>
-                    </li>
-                    <li v-for="row in missed" :key="`m${row.id}`" class="flex items-center gap-3 px-5 py-3">
-                        <span class="min-w-0 flex-1"><span class="font-medium">{{ row.name }}</span> attended no section practice this week.<span class="block text-[12px] text-muted-foreground">{{ row.hq }}</span></span>
-                        <FBadge tone="bad">Missed</FBadge>
-                    </li>
-                </ol>
-
-                <template v-for="group in groups" :key="group.id">
-                    <h2 class="mt-8 mb-2 text-[16px] font-semibold">{{ group.label }}</h2>
-                    <ul class="divide-y divide-border border-y border-border">
-                        <li v-for="row in group.rows" :key="row.id">
-                            <a href="#" class="flex items-center gap-4 py-2.5 hover:bg-muted/40">
-                                <span class="w-[220px] shrink-0"><span class="font-medium">{{ row.name }}</span><span class="block text-[12px] text-muted-foreground">{{ row.billet }}</span></span>
-                                <span class="min-w-0 flex-1 truncate text-muted-foreground">{{ row.status === 'sent' ? `${row.attended} · ${row.presence}` : row.own ? 'Yours' : '' }}</span>
-                                <FBadge :tone="STATUS[row.status].tone">{{ STATUS[row.status].label }}</FBadge>
-                            </a>
-                        </li>
-                    </ul>
-                </template>
-            </template>
-        </div>
-    </AppShell>
-
     <!-- Writing the report, one question at a time -->
-    <AppShell v-else-if="composing" active="reports" :crumbs="['Reports', 'Staff reports', week.forum]" title="Your staff report">
+    <AppShell v-if="composing" active="reports" :crumbs="['Reports', 'Staff reports', week.forum]" title="Your staff report">
         <template #description>Alpha Company HQ · {{ week.label }} · due {{ week.due }}</template>
         <div class="grid grid-cols-[200px_minmax(0,1fr)] gap-8">
             <nav aria-label="Report steps">

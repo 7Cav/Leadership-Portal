@@ -6,9 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { forumDate, forumDateTime, weekPhrase, zuluTime } from '@/lib/forumDate';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import { STATUS, statusLabel } from '@/lib/reportRollup';
 import WeekHeading from '@/components/week/WeekHeading.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Notice from '@/components/Notice.vue';
+import DemoHistoryNotice from '@/components/DemoHistoryNotice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import KpiTiles from '@/components/home/KpiTiles.vue';
@@ -55,6 +58,8 @@ const props = defineProps({
     // This week's events on the 7Cav calendar, `[{ state, game, items, readAt, lastReadFailed }]`, one per game the units in
     // scope play (`Rollcall\WeekEvents::forUnits()`); empty when none plays a game.
     events: { type: Array, default: () => [] },
+    // Demo history is held in the portal (#115): a notice says the figures include it (11DEC26).
+    demoHistory: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -108,6 +113,13 @@ const days = computed(() =>
 // Days are whole UTC days from the week start, matching the server's Saturday 0000Z boundary.
 const todayIndex = computed(() => Math.floor((now.value - weekStart.value) / DAY));
 
+// The game boxes all read the one 7Cav calendar, so a failed last read is said once above them, not in every box (11DEC26).
+const calendarStale = computed(() => {
+    const kept = props.events.find((listing) => listing.state === 'listed' && !listing.frozen && listing.lastReadFailed && listing.readAt);
+
+    return kept ? `The 7Cav calendar could not be read at the last try. Events are listed as read ${forumDateTime(kept.readAt)}Z.` : null;
+});
+
 const dueLabel = computed(() => {
     const due = new Date(props.week.reportDue);
     return `${WEEKDAYS[due.getUTCDay()]} ${forumDate(due)} ${zuluTime(due)}`;
@@ -123,15 +135,12 @@ const dueIn = computed(() => {
     return days >= 1 ? `in ${plural(days, 'day')}` : hours >= 1 ? `in ${plural(hours, 'hour')}` : 'in under an hour';
 });
 
-// The week's dates under the title, as the briefing gives them: "Sat 5 Dec – Fri 11 Dec 2026".
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const dayOf = (at) => `${WEEKDAYS[at.getUTCDay()]} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}`;
+// The week's dates under the title, in the house style: "Week Ending 11DEC26 (05DEC26 to 11DEC26)".
 const weekRange = computed(() => {
     const start = new Date(weekStart.value);
     const end = new Date(weekStart.value + 6 * DAY);
-    const startYear = start.getUTCFullYear() === end.getUTCFullYear() ? '' : ` ${start.getUTCFullYear()}`;
 
-    return `${dayOf(start)}${startYear} – ${dayOf(end)} ${end.getUTCFullYear()}`;
+    return `Week Ending ${forumDate(end)} (${forumDate(start)} to ${forumDate(end)})`;
 });
 
 const passed = computed(() => now.value >= new Date(props.week.reportDue).getTime());
@@ -142,24 +151,17 @@ const ownSection = computed(() => props.ownSection ?? (props.units.length === 1 
 // The week step by step: folded for anyone above a section, open for a section leader, whose week it is.
 const weekOpen = ref(ownSection.value);
 
-// Where the week stands, from the week's steps: how many section reports are still open. When it is due follows it.
+// Where the week stands, from the week's steps, as a status label and one short line (live review 11DEC26: the old
+// sentence read badly): the status, then how many section reports are open; when they are due sits on the line below.
 const standing = computed(() => {
     const total = props.steps.length;
     const open = props.steps.filter((step) => step.report !== 'sent');
 
-    const one = ownSection.value || total === 1;
-    const subject = !total ? 'Reports are' : passed.value ? (one ? 'It was' : 'They were') : one ? 'It is' : 'They are';
+    if (!total) return { status: null, text: 'No section reports this week yet' };
+    if (!open.length) return { status: 'sent', text: total === 1 ? 'Section report sent' : `All ${total} section reports sent` };
+    if (ownSection.value) return { status: open[0].report === 'draft' ? 'draft' : 'not_started', text: 'Your section report' };
 
-    if (!total) return { lead: 'No section reports this week yet.', word: null, tail: '', subject: passed.value ? 'Reports were' : subject };
-    if (!open.length) {
-        return { lead: ownSection.value ? 'Your report is ' : total === 1 ? 'The section report is ' : `All ${total} section reports are `, word: 'sent', tail: '.', subject };
-    }
-    if (ownSection.value) return { lead: 'Your report is ', word: open[0].report === 'draft' ? 'a draft' : 'not started', tail: '.', subject };
-
-    // Named in words when the scope is one unit: "Alpha Company's report is holding".
-    const whose = props.unitName ? `${props.unitName}${props.unitName.endsWith('s') ? "'" : "'s"}` : "This week's";
-
-    return { lead: `${whose} report is `, word: 'holding', tail: `: ${open.length} of ${total} section reports are still open.`, subject };
+    return { status: 'holding', text: `${open.length} of ${total} section report${total === 1 ? '' : 's'} open` };
 });
 
 const staffReportText = computed(() =>
@@ -170,7 +172,7 @@ const staffReportText = computed(() =>
 
 // The page's warnings fold into one NoticeStack under the header (Story 10.3); only the most urgent shows.
 const pressingIdentities = computed(() => props.missingIdentities.some((group) => group.automatic !== false));
-const hasNotice = computed(() => pressingIdentities.value || props.sectionsWithoutSlot.length > 0 || Boolean(profileUnavailable.value) || Boolean(props.staffReport));
+const hasNotice = computed(() => pressingIdentities.value || props.sectionsWithoutSlot.length > 0 || Boolean(profileUnavailable.value) || Boolean(props.staffReport) || props.demoHistory);
 </script>
 
 <template>
@@ -198,6 +200,8 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                         Roster enrichment is unavailable right now, so your rank, billet and MOS are missing for this session.
                         They return the next time you sign in while the Cav roster is reachable.
                     </Notice>
+                    <!-- Demo history is held: the figures below count it (11DEC26). -->
+                    <DemoHistoryNotice v-if="demoHistory" />
                     <!-- A platoon or company HQ staff member's own staff report, until they send it. -->
                     <Notice v-if="staffReport" tone="info" data-testid="home-staff-report">
                         {{ staffReportText }}
@@ -212,11 +216,16 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
         </PageHeader>
 
         <div class="max-w-[820px]">
-            <p class="text-[18px] leading-7" data-testid="home-status">
-                {{ standing.lead }}<strong v-if="standing.word" class="font-semibold">{{ standing.word }}</strong>{{ standing.tail }}
-                <template v-if="passed">{{ standing.subject }} due {{ dueLabel }}: <span data-testid="countdown">Deadline passed</span>.</template>
-                <template v-else>{{ standing.subject }} due {{ dueLabel }}, <span data-testid="countdown">{{ dueIn }}</span>.</template>
-            </p>
+            <div data-testid="home-status">
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] leading-7">
+                    <StatusLabel v-if="standing.status" v-bind="statusLabel(standing.status)" data-testid="home-status-label">{{ STATUS[standing.status].label }}</StatusLabel>
+                    <span data-testid="home-status-text">{{ standing.text }}</span>
+                </p>
+                <p class="mt-1 text-[13px] text-muted-foreground" data-testid="home-due">
+                    Due {{ dueLabel }} ·
+                    <span :class="passed ? 'font-medium text-destructive' : ''" data-testid="countdown">{{ passed ? 'Deadline passed' : dueIn }}</span>
+                </p>
+            </div>
 
             <NeedsYou v-if="attention" class="mt-8" :attention="attention" />
             <section v-else class="mt-8" aria-labelledby="needs-you-title">
@@ -303,12 +312,13 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                         </div>
                     </div>
 
-                    <StepLanes :steps="steps" />
+                    <StepLanes :steps="steps" :today-index="todayIndex" />
                     </Card>
 
                     <!-- The week's calendar events for each game the units here play (moved from the roll call, 06DEC26). -->
+                    <p v-if="calendarStale" class="text-xs text-muted-foreground" data-testid="home-week-events-stale">{{ calendarStale }}</p>
                     <div v-if="events.length" class="grid gap-3 md:grid-cols-2" data-testid="home-week-events">
-                        <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" />
+                        <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" hide-stale />
                     </div>
 
                     <StepMatrix :steps="steps" />

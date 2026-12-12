@@ -111,9 +111,6 @@ export const move = {
     clash: null,
 };
 
-// The import from the Cav roster, on a fresh portal.
-export const importResult = { units: 214, mappings: 486, skipped: ['Trooper 4/1/A/1-7', 'S-1 Clerk (Acting)'] };
-
 // Troopers the sync could not place: the count links to Roster sync, where they are assigned (Epic 2).
 export const unplaced = 3;
 

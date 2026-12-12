@@ -3,7 +3,7 @@ title: Send your staff report
 summary: Platoon, company and battalion HQ staff report their accountability and presence each week.
 section: weekly-report
 order: 4
-updated: 2026-11-13
+updated: 2026-12-11
 audience: everyone
 page: /staff-report/{trooper}/{week}
 weekly: true
@@ -14,6 +14,14 @@ minutes: 2
 >
 > - Accountability: platoon and company HQ staff attend a section practice in their own platoon or company, or an FTX. Battalion HQ staff attend a section practice in the battalion, an operation, a class or another official event.
 > - Presence: an hour on the public server, or a one-hour office hour in Discord voice.
+
+
+> [!short]
+>
+> 1. Choose **Staff report** in the sidebar, or **Open staff report** on Home.
+> 2. Answer the accountability question, and pick the practices or event you were at.
+> 3. Answer the presence question: **Public server hour**, **Office hour** or **I did not**.
+> 4. Choose **Send staff report**. It is due by Saturday 2359Z.
 
 ## Who sends one
 

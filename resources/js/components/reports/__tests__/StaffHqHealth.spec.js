@@ -4,9 +4,11 @@ import StaffHqHealth from '../StaffHqHealth.vue';
 
 // The HQ unit health card draws what the server sent. These cover its layout and the weeks line.
 
+const visit = vi.hoisted(() => vi.fn());
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
+    router: { visit },
 }));
 
 const weeks = ['2026-09-19', '2026-09-26', '2026-10-03', '2026-10-10', '2026-10-17', '2026-10-24', '2026-10-31', '2026-11-07'];
@@ -28,7 +30,7 @@ describe('StaffHqHealth', () => {
     it('names the weeks it covers plainly, first day to last', () => {
         const card = mount(StaffHqHealth, { props: { health: health() } });
 
-        expect(card.find('[data-testid="staff-hq-health"]').text()).toContain('Last 8 weeks, 19SEP26 to 13NOV26');
+        expect(card.find('[data-testid="staff-hq-health"]').text()).toContain('Figures for this week; lines over the last 8 weeks, 19SEP26 to 13NOV26');
         expect(card.text()).not.toContain('weeks from the week');
     });
 
@@ -56,5 +58,22 @@ describe('StaffHqHealth', () => {
         expect(card.find('[data-testid="staff-hq-health"]').classes()).toContain('@container');
         expect(card.find('dl').classes()).toEqual(expect.arrayContaining(['grid-cols-2', '@2xl:grid-cols-5']));
         expect(card.find('dl').classes().some((c) => c.startsWith('sm:'))).toBe(false);
+    });
+
+    // Live review 11DEC26: an Admin reads over 40 HQs, three rows of chips. Past eight they are a picker.
+    it('lists a few HQs as links and many as a picker that opens the one chosen', async () => {
+        const hqHref = (id) => `/staff-reports?hq=${id}`;
+        const few = mount(StaffHqHealth, { props: { health: health({ hqs: [{ id: 3, label: '1-7' }, { id: 4, label: 'A/1-7' }] }), hqHref } });
+        expect(few.find('[data-testid="health-hqs"]').exists()).toBe(true);
+        expect(few.find('[data-testid="health-hq-picker"]').exists()).toBe(false);
+
+        const hqs = Array.from({ length: 12 }, (_, i) => ({ id: i + 3, label: `HQ ${i}` }));
+        const many = mount(StaffHqHealth, { props: { health: health({ hqs }), hqHref } });
+        expect(many.find('[data-testid="health-hqs"]').exists()).toBe(false);
+        const picker = many.get('[data-testid="health-hq-picker"]');
+        expect(picker.findAll('option')).toHaveLength(12);
+
+        await picker.setValue('9');
+        expect(visit).toHaveBeenCalledWith('/staff-reports?hq=9', { preserveScroll: true });
     });
 });

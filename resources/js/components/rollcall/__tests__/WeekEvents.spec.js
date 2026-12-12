@@ -15,7 +15,7 @@ const LISTED = {
     lastReadFailed: false,
     frozen: false,
 };
-const factory = (events = {}) => mount(WeekEvents, { props: { events: { ...LISTED, ...events } } });
+const factory = (events = {}, props = {}) => mount(WeekEvents, { props: { events: { ...LISTED, ...events }, ...props } });
 
 describe("WeekEvents, the week's calendar events on the roll call (#751)", () => {
     it('lists each event with its start in Zulu and its name, linked to the forum when it has a page', () => {
@@ -51,6 +51,10 @@ describe("WeekEvents, the week's calendar events on the roll call (#751)", () =>
     it('says when the list is from before a read that failed', () => {
         expect(factory({ lastReadFailed: true }).get('[data-testid="week-events-stale"]').text()).toMatch(/^The calendar could not be read at the last try\. Listed as read 21NOV26 10\s50Z\.$/);
         expect(factory().find('[data-testid="week-events-stale"]').exists()).toBe(false);
+    });
+
+    it('leaves the failed read out when the page says it once for every box', () => {
+        expect(factory({ lastReadFailed: true }, { hideStale: true }).find('[data-testid="week-events-stale"]').exists()).toBe(false);
     });
 
     it('says the events are the ones the sent report kept', () => {

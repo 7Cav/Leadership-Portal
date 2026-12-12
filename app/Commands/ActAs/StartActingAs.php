@@ -60,7 +60,7 @@ class StartActingAs
 
         // Already acting as this target and it still holds: nothing to start, nothing to record.
         $via = $this->actAs->viaFor($admin);
-        if ($via == $target) {
+        if ($this->actAs->target($admin) !== null && $this->actAs->storedFor($admin) == $target) {
             return true;
         }
 

@@ -175,7 +175,7 @@ export const LABELLED = Object.keys(LABELS);
 
 // The ICS message's codes the roll call has not (06DEC26, `lib/icsTemplate.js`), so the editor's chips and picker name
 // them too. The ones both share (`display_name`, `unit` ...) keep the roll call's label.
-const ICS_LABELS = { sender: 'Sender', from_unit: 'Came from' };
+const ICS_LABELS = { sender: 'Sender', from_unit: 'Came from', sptime: 'Practice slot' };
 
 /** The ICS codes with a label of their own. */
 export const ICS_LABELLED = Object.keys(ICS_LABELS);
@@ -219,7 +219,7 @@ export function templateLegend() {
 
 // The sample section's chain of command. Its milpac links only show where a link goes; a real section's are the server's.
 const sampleHolder = (rank, name, id) => [{ rank, name, url: `https://example.com/milpac/${id}` }];
-const SAMPLE_CHAIN = [
+export const SAMPLE_CHAIN = [
     { role: 'Assistant Section Leader', holders: [], acting: false },
     { role: 'Section Leader', holders: sampleHolder('Sergeant', 'Jay.JH', 1), acting: false },
     { role: 'Platoon Sergeant', holders: sampleHolder('Staff Sergeant', 'Randolph.R', 2), acting: false },

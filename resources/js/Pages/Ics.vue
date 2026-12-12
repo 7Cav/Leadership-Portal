@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import {
     PhArrowSquareOut,
@@ -64,6 +64,10 @@ const props = defineProps({
 });
 
 const page = usePage();
+// While viewing as someone the page reads as theirs, but nothing is written: Copy and Open forum PM still work (they
+// leave no note), and the buttons that would change something are greyed out with the reason in their title.
+const previewing = computed(() => page.props.viewAs != null);
+const READ_ONLY = "Read-only while viewing as someone. Exit view to make changes.";
 const error = ref(null);
 const busy = ref(null);
 
@@ -96,7 +100,7 @@ function copyMessage(trooper) {
 // Tells the section's other leaders this one started on the trooper's message. Only a leader who may mark leaves the
 // note, once the trooper is not marked; a failure says nothing, as the message itself was copied all the same.
 function started(trooper) {
-    if (!props.canMark || trooper.sent || trooper.started?.byYou) return;
+    if (!props.canMark || previewing.value || trooper.sent || trooper.started?.byYou) return;
     router.post(
         `/ics/${props.section.id}/troopers/${trooper.id}/started`,
         {},
@@ -174,13 +178,32 @@ const SOURCES = {
     company: "the company default",
     default: "the regiment default",
 };
-const sourceText = (message) =>
-    message.name
-        ? `${message.name}, ${SOURCES[message.source] ?? "in use"}${message.version ? `, version ${message.version}` : ""}`
-        : "The portal's starting text";
+// A template named as its source ("Regiment default", the regiment default) is named once (live feedback 11DEC26).
+const sourceText = (message) => {
+    if (!message.name) return "The portal's starting text";
+    const source = SOURCES[message.source] ?? "in use";
+    const same = source.replace(/^the /, "") === message.name.toLowerCase();
+
+    return `${message.name}${same ? "" : `, ${source}`}${message.version ? `, version ${message.version}` : ""}`;
+};
+
+// The picker's sections grouped by their company, in the server's order (live feedback 11DEC26).
+const sectionGroups = computed(() => {
+    const groups = [];
+    for (const option of props.sections) {
+        const label = option.company ?? "Other sections";
+        const last = groups.at(-1);
+        if (last?.label === label) last.options.push(option);
+        else groups.push({ label, options: [option] });
+    }
+
+    return groups;
+});
 
 // Picking another template of a kind for the section, or going back to the company's (an empty value).
 const picking = ref(null);
+// The one message whose text shows under its row, or none.
+const openMessage = ref(null);
 function pick(message, event) {
     const value = event.target.value;
     picking.value = message.type;
@@ -261,12 +284,12 @@ function setFrom(trooper, event) {
 </script>
 
 <template>
-    <Head title="ICS · 7Cav Leadership Portal" />
+    <Head title="Initial Counseling Statement · 7Cav Leadership Portal" />
 
     <div class="max-w-6xl space-y-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h1 class="text-xl font-semibold tracking-tight">ICS</h1>
+                <h1 class="text-xl font-semibold tracking-tight">Initial Counseling Statement</h1>
                 <p class="text-sm text-muted-foreground">
                     The message your section sends a trooper who has just
                     joined, and who was sent it.
@@ -282,18 +305,24 @@ function setFrom(trooper, event) {
                     data-testid="ics-section"
                     @change="pickSection"
                 >
-                    <NativeSelectOption
-                        v-for="option in sections"
-                        :key="option.id"
-                        :value="String(option.id)"
+                    <optgroup
+                        v-for="group in sectionGroups"
+                        :key="group.label"
+                        :label="group.label"
                     >
-                        {{ option.designation
-                        }}{{
-                            option.name && option.name !== option.designation
-                                ? ` · ${option.name}`
-                                : ""
-                        }}
-                    </NativeSelectOption>
+                        <NativeSelectOption
+                            v-for="option in group.options"
+                            :key="option.id"
+                            :value="String(option.id)"
+                        >
+                            {{ option.designation
+                            }}{{
+                                option.name && option.name !== option.designation
+                                    ? ` · ${option.name}`
+                                    : ""
+                            }}
+                        </NativeSelectOption>
+                    </optgroup>
                 </NativeSelect>
             </div>
         </div>
@@ -315,7 +344,7 @@ function setFrom(trooper, event) {
                         <h2 class="text-sm font-semibold">Messages</h2>
                         <p class="text-xs text-muted-foreground">
                             Each trooper gets the message for how they arrived.
-                            Write them under Settings, Templates, ICS.
+                            Write them under Administration, Templates, ICS.
                         </p>
                     </div>
                     <Button
@@ -336,11 +365,11 @@ function setFrom(trooper, event) {
                     <li
                         v-for="message in messages"
                         :key="message.type"
-                        class="space-y-2 px-3 py-2.5"
+                        class="px-3 py-1.5"
                         :data-testid="`ics-message-${message.type}`"
                     >
                         <div
-                            class="flex flex-wrap items-center gap-x-3 gap-y-1.5"
+                            class="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1"
                         >
                             <p class="text-sm font-medium">
                                 {{ message.label }}
@@ -357,7 +386,7 @@ function setFrom(trooper, event) {
                                 {{ sourceText(message) }}
                             </p>
                             <div
-                                class="ml-auto flex flex-wrap items-center gap-1.5"
+                                class="ml-auto flex shrink-0 items-center gap-1.5"
                             >
                                 <template
                                     v-if="
@@ -370,12 +399,15 @@ function setFrom(trooper, event) {
                                         class="sr-only"
                                         >Template for {{ message.label }}</Label
                                     >
+                                    <div class="w-52 shrink-0">
                                     <NativeSelect
                                         :id="`ics-pick-${message.type}`"
+                                        class="h-7 text-xs"
                                         :model-value="
                                             String(message.picker.picked ?? '')
                                         "
-                                        :disabled="picking !== null"
+                                        :disabled="picking !== null || previewing"
+                                        :title="previewing ? READ_ONLY : undefined"
                                         :data-testid="`ics-pick-${message.type}`"
                                         @change="pick(message, $event)"
                                     >
@@ -397,33 +429,32 @@ function setFrom(trooper, event) {
                                             }}
                                         </NativeSelectOption>
                                     </NativeSelect>
+                                    </div>
                                 </template>
-                                <Button
-                                    v-if="message.edit"
-                                    as-child
-                                    size="sm"
-                                    variant="ghost"
+                                <button
+                                    type="button"
+                                    class="h-7 rounded px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    :aria-expanded="openMessage === message.type"
+                                    :data-testid="`ics-preview-${message.type}`"
+                                    @click="openMessage = openMessage === message.type ? null : message.type"
                                 >
-                                    <Link
-                                        :href="message.edit"
-                                        :data-testid="`ics-edit-${message.type}`"
-                                        >Open in Templates</Link
-                                    >
-                                </Button>
+                                    {{ openMessage === message.type ? "Hide" : "Preview" }}
+                                </button>
+                                <Link
+                                    v-if="message.edit"
+                                    :href="message.edit"
+                                    class="h-7 rounded px-2 text-xs leading-7 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    :data-testid="`ics-edit-${message.type}`"
+                                    >Edit</Link
+                                >
                             </div>
                         </div>
-                        <details class="group">
-                            <summary
-                                class="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
-                            >
-                                Show the message
-                            </summary>
-                            <pre
-                                class="mt-2 max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-sans text-[13px] whitespace-pre-wrap wrap-anywhere"
-                                :data-testid="`ics-message-body-${message.type}`"
-                                >{{ message.body }}</pre
-                            >
-                        </details>
+                        <pre
+                            v-show="openMessage === message.type"
+                            class="mt-1.5 mb-1 max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-sans text-[13px] whitespace-pre-wrap wrap-anywhere"
+                            :data-testid="`ics-message-body-${message.type}`"
+                            >{{ message.body }}</pre
+                        >
                     </li>
                 </ul>
             </Card>
@@ -435,6 +466,24 @@ function setFrom(trooper, event) {
                     <h2 class="text-sm font-semibold">
                         {{ section.designation }} troopers
                     </h2>
+                    <!-- Planned, not built (07DEC26): IMO.Bot sends the PM and adds the leaders to it. Shown greyed
+                         out once for the list, so leaders know it is coming (live feedback 11DEC26: not on every row). -->
+                    <span
+                        v-if="canMark"
+                        tabindex="0"
+                        class="ml-auto"
+                        title="Coming later: IMO.Bot sends the ICS for you and adds the section's leaders to the PM."
+                        data-testid="ics-bot"
+                    >
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled
+                            aria-describedby="ics-bot-later"
+                            ><PhRobot aria-hidden="true" />Send via
+                            IMO.Bot</Button
+                        >
+                    </span>
                     <p
                         class="text-xs text-muted-foreground tabular-nums"
                         data-testid="ics-counts"
@@ -475,21 +524,19 @@ function setFrom(trooper, event) {
                         <div class="min-w-[12rem] flex-1">
                             <p class="text-sm font-medium">
                                 {{ trooper.displayName }}
+                                <span
+                                    class="font-normal text-muted-foreground"
+                                    :title="signalText(trooper)"
+                                    data-testid="ics-joined"
+                                    >({{ joinedText(trooper) }})</span
+                                >
                             </p>
                             <p
+                                v-if="trooper.isNew || (!canMark && kindLabel(trooper))"
                                 class="text-xs text-muted-foreground"
-                                :title="signalText(trooper)"
-                                data-testid="ics-joined"
+                                data-testid="ics-joined-more"
                             >
-                                {{ joinedText(trooper)
-                                }}<template v-if="trooper.isNew">
-                                    · new in the last
-                                    {{ newDays }} days</template
-                                ><template
-                                    v-if="!canMark && kindLabel(trooper)"
-                                >
-                                    · {{ kindLabel(trooper) }} message</template
-                                >
+                                {{ [trooper.isNew ? `New in the last ${newDays} days` : null, !canMark && kindLabel(trooper) ? `${kindLabel(trooper)} message` : null].filter(Boolean).join(" · ") }}
                             </p>
                             <div
                                 v-if="canMark"
@@ -505,7 +552,8 @@ function setFrom(trooper, event) {
                                         :id="`ics-kind-${trooper.id}`"
                                         class="h-7 text-xs"
                                         :model-value="pickedKind(trooper)"
-                                        :disabled="kindBusy === trooper.id"
+                                        :disabled="kindBusy === trooper.id || previewing"
+                                        :title="previewing ? READ_ONLY : undefined"
                                         :data-testid="`ics-kind-${trooper.id}`"
                                         @change="
                                             setKind(
@@ -515,9 +563,8 @@ function setFrom(trooper, event) {
                                         "
                                     >
                                         <NativeSelectOption value=""
-                                            >{{ labelOf(trooper.detected) }} (as
-                                            the portal read
-                                            it)</NativeSelectOption
+                                            >{{ labelOf(trooper.detected) }} (from
+                                            the roster)</NativeSelectOption
                                         >
                                         <NativeSelectOption
                                             v-for="message in messages"
@@ -546,7 +593,7 @@ function setFrom(trooper, event) {
                                         maxlength="60"
                                         placeholder="From, such as 1/1/A/1-7"
                                         :value="trooper.from ?? ''"
-                                        :disabled="kindBusy === trooper.id"
+                                        :disabled="kindBusy === trooper.id || previewing"
                                         class="h-7 w-44 rounded-md border border-input bg-card px-2 text-xs"
                                         :data-testid="`ics-from-${trooper.id}`"
                                         @change="setFrom(trooper, $event)"
@@ -605,28 +652,12 @@ function setFrom(trooper, event) {
                                     forum PM</a
                                 >
                             </Button>
-                            <!-- Planned, not built (07DEC26): IMO.Bot sends the PM and adds the leaders to it. Shown
-                                 greyed out so leaders know it is coming. -->
-                            <span
-                                v-if="canMark && !trooper.sent"
-                                tabindex="0"
-                                title="Coming later: IMO.Bot sends the ICS for you and adds the section's leaders to the PM."
-                                data-testid="ics-bot"
-                            >
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    disabled
-                                    aria-describedby="ics-bot-later"
-                                    ><PhRobot aria-hidden="true" />Send via
-                                    IMO.Bot</Button
-                                >
-                            </span>
                             <template v-if="canMark">
                                 <Button variant="primary"
                                     v-if="!trooper.sent"
                                     size="sm"
-                                    :disabled="busy === trooper.id"
+                                    :disabled="busy === trooper.id || previewing"
+                                    :title="previewing ? READ_ONLY : undefined"
                                     data-testid="ics-mark"
                                     @click="mark(trooper, true)"
                                 >
@@ -637,7 +668,8 @@ function setFrom(trooper, event) {
                                     v-else
                                     size="sm"
                                     variant="ghost"
-                                    :disabled="busy === trooper.id"
+                                    :disabled="busy === trooper.id || previewing"
+                                    :title="previewing ? READ_ONLY : undefined"
                                     data-testid="ics-unmark"
                                     @click="mark(trooper, false)"
                                     >Undo</Button

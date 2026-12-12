@@ -12,7 +12,7 @@ updated: 2026-12-10
 
 ## Read the page
 
-The units are on the left. Find one by name or callsign in **Find a unit**, or open it in the tree. The tree opens on your own part of the chain of command: the units down to yours and everything under it are open, every other branch folded behind its arrow. **Chain of command** holds the regiment, its battalions (ACD and DEVCOM, Development Command, included) and everything under them. **Regimental staff** holds the portfolios, their departments and the holding groups. ACD and DEVCOM also show under Reserve & Development Command, 1-7 under the Chief of Staff, 3-7 and 2-7 under the two Deputy Chiefs of Staff, and DEVCOM Staff under DEVCOM, as reference rows. Choose one to open the unit where it really sits.
+The units are on the left. Find one by name or callsign in **Find a unit**, or open it in the tree. Every unit in the tree starts open, and the page scrolls to your own unit. **Collapse all**, beside **Chain of command**, folds everything under the battalions and the staff portfolios; **Expand all** opens it again. The arrow on a row folds just that branch. **Chain of command** holds the regiment, its battalions (ACD and DEVCOM, Development Command, included) and everything under them. **Regimental staff** holds the portfolios, their departments and the holding groups. ACD and DEVCOM also show under Reserve & Development Command, 1-7 under the Chief of Staff, 3-7 and 2-7 under the two Deputy Chiefs of Staff, and DEVCOM Staff under DEVCOM, as reference rows. Choose one to open the unit where it really sits.
 
 The unit you choose opens on the right: its actions at the top (**Add a ... under it**, **Deactivate**, **Delete**), then one line each for **Under**, **Name**, **Lead**, **Oversight** and **Game**. The pencil on a line opens its form in place.
 
@@ -22,7 +22,7 @@ The unit you choose opens on the right: its actions at the top (**Add a ... unde
 
 ## Import from the Cav roster
 
-1. Open **Settings**, then **Org structure**. On a portal with nothing imported yet, the page shows "Import the regiment".
+1. Open **Administration**, then **Org structure**. On a portal with nothing imported yet, the page shows "Import the regiment".
 2. Choose **Import from Cav roster**. It adds units the roster has and the portal does not, and maps billets to units. When Cav has moved a billet to another unit, the import moves its mapping too, so the next roster sync places the holder in the new unit. A mapping someone corrected by hand is kept, and the import says how many it kept.
 
 The page then says what the import did. **Roster sync** keeps each import run with when it ran and who started it.
@@ -35,7 +35,9 @@ The import also builds the whole regimental staff tree: every portfolio and depa
 
 Every billet places its holder in one unit. Select a unit: **Billets** under its lines shows each billet that lands there, how many troopers hold it now, and why:
 
-- **Rule**, with the rule in words, such as "line billet in A/1-7" or "staff billet of S6": the import placed it from the Cav roster.
+- **Rule**, with the rule in words, such as "line billet in A/1-7" or "staff billet of S6": the import placed it from the Cav roster. When the import kept no words for the rule, the billet's own name and unit stand in, such as "Rule: Section Leader, 1/1/A/1-7".
+
+A billet's name leaves out the unit you are looking at, so in 1/1/A/1-7 "Section Leader 1/1/A/1-7" reads **Section Leader**. Hover it for the full name.
 - **Placed by an Admin**: someone placed it by hand. It stays there even if the Cav would put it elsewhere: the import keeps it and the roster sync places the holder there.
 - **Commands this unit**: a leader's billet with no placement of its own. Its holder lands in the unit they command.
 
@@ -119,7 +121,7 @@ Admins and Regimental HQ staff can change any unit's game. An overseer can chang
 
 ## Set what counts for battalion accountability
 
-1. Select a battalion. Under **What counts for Battalion HQ accountability**, tick the options and choose **Save**. Regimental HQ staff can do this too: they see **Org structure** under **Settings** in the sidebar.
+1. Select a battalion. Under **What counts for Battalion HQ accountability**, tick the options and choose **Save**. Regimental HQ staff can do this too: they see **Org structure** under **Administration** in the sidebar.
 2. Below it, greyed out, is what each unit under the battalion uses now, each linked to its roster's Admin tab. See [Set what counts for accountability](/docs/your-troopers/accountability-options).
 
 ## Set a nickname

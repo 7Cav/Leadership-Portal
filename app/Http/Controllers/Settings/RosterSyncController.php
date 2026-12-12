@@ -74,6 +74,7 @@ class RosterSyncController extends Controller
             'run' => ['nullable', 'integer', 'min:1', 'max:'.PHP_INT_MAX],
             'period' => ['nullable', 'in:7,30,all'],
             'status' => ['nullable', 'in:'.implode(',', array_map(fn (SyncRunStatus $status) => $status->value, SyncRunStatus::cases()))],
+            'quiet' => ['nullable', 'in:shown'],
         ]);
         $tab = $validated['tab'] ?? 'roster';
         $sources = self::SOURCES[$tab];
@@ -82,7 +83,11 @@ class RosterSyncController extends Controller
         $status = $tab === 'roster' ? ($validated['status'] ?? null) : null;
         $since = isset(self::PERIODS[$period]) ? CarbonImmutable::now()->subDays(self::PERIODS[$period]) : null;
 
-        $page = $syncRuns->pageOf($sources, self::PER_PAGE, (int) ($validated['page'] ?? 1), $since, $status);
+        // Most hourly runs succeed and change nothing: the roster tab hides those unless asked, and says how many.
+        $hideQuiet = $tab === 'roster' && ($validated['quiet'] ?? null) !== 'shown';
+        $quietCount = $tab === 'roster' ? $syncRuns->quietCountOf($sources, $since, $status) : 0;
+
+        $page = $syncRuns->pageOf($sources, self::PER_PAGE, (int) ($validated['page'] ?? 1), $since, $status, $hideQuiet);
         $runs = collect($page->items());
         // The run asked for, wherever its page is. The LOA tab shows the newest when none is asked for; the roster
         // tab opens a run in a flyout only when one is picked.
@@ -105,7 +110,8 @@ class RosterSyncController extends Controller
 
         return Inertia::render('Settings/RosterSync', [
             'tab' => $tab,
-            'filters' => ['period' => $period, 'status' => $status],
+            'filters' => ['period' => $period, 'status' => $status, 'quiet' => $hideQuiet ? null : 'shown'],
+            'quietCount' => $quietCount,
             // The roster tab's figures strip. The sync runs hourly on the hour (routes/console.php).
             'figures' => $tab === 'roster' ? [
                 'nextSyncAt' => CarbonImmutable::now()->addHour()->startOfHour()->toIso8601ZuluString(),

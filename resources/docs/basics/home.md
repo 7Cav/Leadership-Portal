@@ -12,7 +12,7 @@ page: /home
 
 ## Read the opening line
 
-The line under the heading says where this week's report stands and how long is left until it is due. As a section leader it speaks of your own report; above a section it counts the section reports still open.
+Under the heading, a label says where this week's report stands (*Holding*, *Draft*, *Not started* or *Sent*), with how many section reports are still open, and the line below says when they are due and how long is left. As a section leader it shows your own report.
 
 ## Act on what needs you
 

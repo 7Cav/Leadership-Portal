@@ -1,3 +1,4 @@
+import { shownCallsign } from './callsign';
 // The sidebar's unit switcher (#426): navigation only. It never changes scope; each page checks the unit again.
 
 const WEEK = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,8 +25,7 @@ export function unitHref(unit, url) {
     return roster(null);
 }
 
-// The regiment is written 7Cav on screen; its callsign stays 7CAV in the data.
-const shown = (designation) => (designation === '7CAV' ? '7Cav' : designation);
+const shown = shownCallsign;
 
 // What the shell calls the viewer's scope: its top unit, or the first with how many more ("1-7 +1"). With no unit in
 // scope, the regiment's short name, as before.

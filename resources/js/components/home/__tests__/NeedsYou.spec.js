@@ -52,8 +52,8 @@ describe('NeedsYou', () => {
         expect(rows[0].text()).toContain('1');
         expect(rows[0].text()).toContain('1st Section, 1st Platoon: confirm the practice slot');
         expect(rows[0].text()).toContain('Open roll call');
-        expect(rows[1].text()).toContain('2nd Section report is a draft');
-        expect(rows[1].text()).toContain('Holding up 1st Platoon');
+        expect(rows[1].text()).toContain('2nd Section 2/1/A/1-7 report is a draft');
+        expect(rows[1].text()).toContain('Holding up 1st Platoon 1/A/1-7');
         expect(rows[1].text()).toContain('Open report');
         expect(rows[2].text()).toContain('Brandt.L is at risk');
         expect(rows[2].text()).toContain('Missed 3 of the last 4 practices');
@@ -65,7 +65,7 @@ describe('NeedsYou', () => {
     it('says a not-started report in words, and keeps the side links off the numbered rows', () => {
         const rows = mountList([holding(2, 'not_started'), ...FIVE]).findAll('ol > li');
 
-        expect(rows[0].text()).toContain('2nd Section report not started');
+        expect(rows[0].text()).toContain('2nd Section 2/1/A/1-7 report not started');
         expect(rows.every((row) => row.findAll('a').length === 1)).toBe(true);
         expect(rows.some((row) => row.find('[data-testid="makeup-pm"]').exists() || row.find('[data-testid="loa-thread"]').exists())).toBe(false);
     });
@@ -82,6 +82,23 @@ describe('NeedsYou', () => {
 
         await wrapper.get('[data-testid="needs-you-fewer"]').trigger('click');
         expect(wrapper.findAll('ol > li')).toHaveLength(4);
+    });
+
+    it('sums the reports still out per battalion on a regiment Home, in place of the single report rows', () => {
+        const items = [clock, holding(1, 'draft'), holding(2, 'not_started'), holding(3, 'not_started'), risk(7, 'Brandt.L')];
+        const groups = [
+            { unit: { id: 20, designation: '1-7', name: '1st Battalion' }, holding: 40, drafts: 2, href: '/reports/20' },
+            { unit: { id: 21, designation: '2-7', name: '2nd Battalion' }, holding: 1, drafts: 0, href: '/reports/21' },
+        ];
+        const wrapper = mount(NeedsYou, { props: { attention: { items, groups, totals: { ...totalsOf(items), holding: 41 } } } });
+        const rows = wrapper.findAll('ol > li');
+
+        expect(rows.map((row) => row.find('a').attributes('href'))).toEqual(['/rollcall/5?week=2026-10-24', '/reports/20', '/reports/21', '/roster/5?trooper=7']);
+        expect(rows[1].text()).toContain('1st Battalion 1-7: 40 reports not sent');
+        expect(rows[1].text()).toContain('2 drafts, 38 not started');
+        expect(rows[1].text()).toContain('Open roll-up');
+        expect(rows[2].text()).toContain('2nd Battalion 2-7: 1 report not sent');
+        expect(wrapper.find('[data-testid="needs-you-more"]').exists()).toBe(false);
     });
 
     it('offers no "more" when four or fewer need you', () => {

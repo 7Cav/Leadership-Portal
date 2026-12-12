@@ -13,6 +13,21 @@ const page = usePage();
 const actingAs = computed(() => page.props.actingAs ?? null);
 const stopping = ref(false);
 
+// An Admin can go back to viewing the same person or billet read only, without first going back to their own view.
+const switching = ref(false);
+function viewInstead() {
+    switching.value = true;
+    router.post(
+        '/act-as/view',
+        {},
+        {
+            onError: (errors) => toast.error(errors.act_as ?? 'Viewing did not start'),
+            onHttpException: onPreviewHttpException('Viewing did not start', (message) => toast.error(message)),
+            onFinish: () => (switching.value = false),
+        },
+    );
+}
+
 function stop() {
     stopping.value = true;
     router.delete('/act-as', {
@@ -28,7 +43,8 @@ function stop() {
         <span v-if="actingAs.kind === 'unit'" class="hidden md:inline">. Changes are real and recorded as {{ actingAs.admin }} acting as this billet.</span>
         <span v-else class="hidden md:inline">. Changes are real and recorded as {{ actingAs.admin }} acting for them.</span>
         <template #actions>
-            <button type="button" data-testid="acting-as-stop" :disabled="stopping" @click="stop">Stop acting</button>
+            <button v-if="actingAs.view" type="button" data-testid="acting-as-view" :disabled="stopping || switching" @click="viewInstead">View only</button>
+            <button type="button" data-testid="acting-as-stop" :disabled="stopping || switching" @click="stop">Stop acting</button>
         </template>
     </ShellBar>
 </template>

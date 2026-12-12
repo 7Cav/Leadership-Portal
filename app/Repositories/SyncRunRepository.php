@@ -103,12 +103,21 @@ interface SyncRunRepository
     /**
      * One page of the runs of `$sources`, newest start first with `id` as the tiebreaker, in-flight runs included: the
      * Roster sync page's runs list (Story 10.8). `$since` keeps the runs started from then on, `$status` those that
-     * ended that way (a `SyncRunStatus` value); null leaves either out.
+     * ended that way (a `SyncRunStatus` value); null leaves either out. `$hideQuiet` leaves out the quiet runs: those
+     * that succeeded and changed nothing, which are most hourly runs.
      *
      * @param  list<string>  $sources
      * @return LengthAwarePaginator<int, SyncRun>
      */
-    public function pageOf(array $sources, int $perPage, int $page, ?CarbonImmutable $since = null, ?string $status = null): LengthAwarePaginator;
+    public function pageOf(array $sources, int $perPage, int $page, ?CarbonImmutable $since = null, ?string $status = null, bool $hideQuiet = false): LengthAwarePaginator;
+
+    /**
+     * How many quiet runs of `$sources` (succeeded, changed nothing, skipped nothing) started from `$since` on, ended
+     * with `$status` when given: what the runs list hides by default.
+     *
+     * @param  list<string>  $sources
+     */
+    public function quietCountOf(array $sources, ?CarbonImmutable $since = null, ?string $status = null): int;
 
     /**
      * The run with this id, if it is one of `$sources`; null otherwise, so a run of another source cannot be opened by

@@ -163,5 +163,4 @@ export const firstRun = {
     ],
 };
 
-export const serverName = (id) => servers.find((server) => server.id === id)?.name;
 export const gameName = (slug) => games.find((game) => game.slug === slug)?.name ?? 'No game';

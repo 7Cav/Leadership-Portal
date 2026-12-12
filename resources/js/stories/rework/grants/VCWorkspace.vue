@@ -10,17 +10,15 @@ import { admins, draft, grantById, people, revoking, waitingAdmins } from './dat
 
 // Staff grants, variant C "Workspace": by person, not by grant. The left list is everyone with access beyond their own
 // billet (Admins, grants, Regimental HQ), each with a dot when something about them needs an Admin. The right side is
-// one person's access in full: what their billet gives, each grant with its end, and the actions on it in place.
+// one person's access in full: what their billet gives, each grant with its end, and the actions on it in place. The
+// Admins entry opens variant A's Admin billets table (AdminBillets), as picked.
 const props = defineProps({
     screen: { type: String, required: true, validator: (value) => ['grants', 'grant-new', 'revoke', 'admins', 'empty'].includes(value) },
-    // The Admins screen as the waiting billet on its holder, or as variant A's Admin billets table, opened from the list
-    // (the picked one).
-    adminTable: { type: Boolean, default: false },
 });
-const billetsView = computed(() => props.adminTable && props.screen === 'admins');
+const billetsView = computed(() => props.screen === 'admins');
 
 const empty = computed(() => props.screen === 'empty');
-const selectedId = computed(() => (billetsView.value ? null : (({ grants: 'morrow', revoke: 'ito', admins: 'arden' })[props.screen] ?? null)));
+const selectedId = computed(() => ({ grants: 'morrow', revoke: 'ito' })[props.screen] ?? null);
 const person = computed(() => people.find((item) => item.id === selectedId.value));
 const flag = (item) => item.waiting || (item.grants ?? []).some((id) => grantById(id).soon);
 const list = computed(() => (empty.value ? people.filter((item) => !item.grants) : people));
@@ -46,14 +44,12 @@ const pending = waitingAdmins.find((billet) => billet.status === 'pending');
                     </li>
                 </ul>
                 <p v-if="empty" class="border-t border-border px-4 py-3 text-[13px] text-muted-foreground">Nobody has a grant yet; these are the Admins.</p>
-                <template v-if="adminTable">
-                    <p class="border-y border-border bg-muted px-4 py-1.5 text-[12px] font-semibold text-muted-foreground">Admins</p>
-                    <a href="#" class="relative flex items-center gap-2.5 px-4 py-2.5 hover:bg-muted/50" :class="billetsView ? 'bg-primary/8 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : ''" :aria-current="billetsView ? 'page' : undefined">
-                        <PhShieldCheck class="size-4 text-muted-foreground" aria-hidden="true" />
-                        <span class="flex-1"><span class="block font-medium">Admin billets</span><span class="block text-[12px] text-muted-foreground">{{ admins.length }} approved</span></span>
-                        <span v-if="pending" class="rounded-full bg-warning/15 px-2 text-[12px] font-semibold text-warning">1 waiting</span>
-                    </a>
-                </template>
+                <p class="border-y border-border bg-muted px-4 py-1.5 text-[12px] font-semibold text-muted-foreground">Admins</p>
+                <a href="#" class="relative flex items-center gap-2.5 px-4 py-2.5 hover:bg-muted/50" :class="billetsView ? 'bg-primary/8 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : ''" :aria-current="billetsView ? 'page' : undefined">
+                    <PhShieldCheck class="size-4 text-muted-foreground" aria-hidden="true" />
+                    <span class="flex-1"><span class="block font-medium">Admin billets</span><span class="block text-[12px] text-muted-foreground">{{ admins.length }} approved</span></span>
+                    <span v-if="pending" class="rounded-full bg-warning/15 px-2 text-[12px] font-semibold text-warning">1 waiting</span>
+                </a>
             </nav>
 
             <!-- The Admin billets (variant A's table) -->
@@ -86,13 +82,6 @@ const pending = waitingAdmins.find((billet) => billet.status === 'pending');
                     <p v-else class="text-muted-foreground">No unit: their billet is a staff one.</p>
                 </div>
 
-                <!-- An Admin billet waiting, on the person who holds it -->
-                <div v-if="screen === 'admins'" class="mx-6 mb-4 rounded-md border border-warning/45 bg-warning/8 px-4 py-3">
-                    <p class="font-semibold">{{ pending.title }} can make them an Admin</p>
-                    <p class="text-[13px] text-foreground/80">{{ pending.note }} in {{ pending.group }}. Approve it and whoever holds it is an Admin while they hold it and serve.</p>
-                    <div class="mt-2 flex gap-2"><FButton size="sm" variant="primary">Approve</FButton><FButton size="sm" variant="ghost">Reject</FButton></div>
-                </div>
-
                 <div class="border-t border-border px-6 py-4">
                     <div class="mb-2 flex items-center justify-between"><h3 class="text-[13px] font-semibold text-muted-foreground">Granted</h3><FButton size="sm" variant="link">Add a grant</FButton></div>
                     <article v-for="id in person.grants ?? []" :key="id" class="rounded-md border border-border px-4 py-3">
@@ -119,7 +108,6 @@ const pending = waitingAdmins.find((billet) => billet.status === 'pending');
                     </article>
                     <p v-if="!person.grants" class="text-muted-foreground">None.</p>
                 </div>
-                <p v-if="!adminTable" class="border-t border-border px-6 py-3 text-[12px] text-muted-foreground">{{ admins.length }} Admin billets in all. <a href="#" class="underline underline-offset-2">See the Admin billets</a></p>
             </section>
         </div>
     </AppShell>

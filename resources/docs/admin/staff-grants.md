@@ -12,13 +12,13 @@ updated: 2026-12-10
 
 ## Find someone's access
 
-The page lists everyone with access beyond their own billet down the left: the staff with a grant, the Admins by billet (marked with a shield) and the Regimental HQ staff. Search by name or unit above the list. A dot marks someone who needs a look: a grant that ends or lapses within 7 days or already has, a holder who no longer serves, a grant on an inactive unit, or an Admin billet they hold waiting for a decision. The Admins and Regimental HQ staff come first, then the grant holders, those needing a look first.
+The page lists everyone with access beyond their own billet down the left: the staff with a grant, the Admins by billet (marked with a shield) and the Regimental HQ staff. Search by name or unit above the list. A dot marks someone who needs a look: a grant that ends or lapses within 7 days or already has, a holder who no longer serves, a grant on an inactive unit, or an Admin billet they hold waiting for a decision. The Admins and Regimental HQ staff come first, in command order (Commanding Officer, Executive Officer, Chief of Staff, the deputies, Command Sergeant Major, then the staff), then the grant holders, those needing a look first. While nobody holds a grant the list is headed **Admins** and the page says there are no staff grants yet; choose **Grant scope** to open the form.
 
 Choose a person to see their access on the right: what their billet gives them (Admin by billet, or the whole regiment from Regimental HQ), then each grant as a card with its unit, when it was granted and how it ends.
 
 ## Grant or revoke scope
 
-1. Open **Settings**, then **Staff grants**.
+1. Open **Administration**, then **Staff grants**.
 2. Choose **Grant scope** at the top, or **Add a grant** on the person.
 3. Choose the **Staff member** and the unit under **Scope over**. The grant covers the unit and everything under it.
 4. Under **Ends**, leave **No end**, or choose **Ends on a date** or **Lapses until renewed** and pick 7, 30 or 90 days or a date.

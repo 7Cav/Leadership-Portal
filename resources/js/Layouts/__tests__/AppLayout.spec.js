@@ -187,7 +187,7 @@ describe('AppLayout', () => {
             const linkHrefs = wrapper.findAllComponents({ name: 'Link' }).map((link) => link.props('href'));
             const navHrefs = wrapper.findAll('nav[aria-label="Primary"] a').map((a) => a.attributes('href'));
 
-            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/games', '/settings/templates', '/roadmap', '/settings/audit-log', '/settings/activity-log', '/settings/console-history', '/changelog']);
+            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/games', '/settings/templates', '/settings/audit-log', '/settings/activity-log', '/roadmap', '/changelog']);
             for (const href of navHrefs) expect(linkHrefs).toContain(href);
         });
 
@@ -426,6 +426,18 @@ describe('AppLayout', () => {
             expect(provenance.getAttribute('title')).toContain('Warrant Officer 1');
         });
 
+        it('leads the menu with who is viewed while viewing as someone, then who is signed in, with their initials on the chip', async () => {
+            wrapper = mountLayout({ profile: ENRICHED, viewAs: AS_PERSON });
+
+            expect(wrapper.find('[data-testid="user-menu"] [data-slot="avatar-fallback"]').text()).toBe('VR');
+            await openMenu(wrapper, 'user-menu');
+
+            expect(inBody('[data-testid="account-viewing"]').textContent).toContain('Viewing as');
+            expect(inBody('[data-testid="account-viewing"]').textContent).toContain('SGT Vasquez.R');
+            expect(inBody('[data-testid="account-signed-in"]').textContent).toBe('Signed in as');
+            expect(inBody('.identity').textContent).toBe('WO1 Hale.S');
+        });
+
         it('degrades to the bare username, with no provenance, when unenriched', async () => {
             wrapper = mountLayout({ profile: null });
             await openMenu(wrapper, 'user-menu');
@@ -559,8 +571,9 @@ describe('AppLayout', () => {
         it('keeps the banner inside the sticky top bar, above the header', () => {
             wrapper = mountLayout({ viewAs: AS_PERSON });
 
-            const bar = wrapper.find('[data-testid="view-as-banner"]').element.parentElement;
-            expect(bar.className).toContain('sticky');
+            // The bar sits in the shell bar's motion wrapper, inside the sticky top.
+            const bar = wrapper.find('[data-testid="view-as-banner"]').element.closest('.sticky');
+            expect(bar).not.toBeNull();
             expect(bar.querySelector('header')).not.toBeNull();
         });
 
@@ -701,7 +714,7 @@ describe('AppLayout', () => {
             expect(shellTop()).toBe('7.5rem');
         });
 
-        it('shows the tutorial as the page notice, first even when a report falls due, with the frame round the portal', () => {
+        it('shows the tutorial as a bar across the top, above the header, and leaves the page notice to the report due', () => {
             wrapper = mountLayout({
                 extra: {
                     tutorialMode: { title: 'Run a roll call', steps: [{ id: 'a', title: 'Open it', done: false }] },
@@ -709,10 +722,10 @@ describe('AppLayout', () => {
                 },
             });
 
-            const stack = wrapper.get('[data-slot="notice-stack"]');
-            expect(stack.find('[data-testid="tutorial-banner"]').exists()).toBe(true);
-            expect(stack.find('[data-testid="report-due-banner"]').exists()).toBe(false);
-            expect(stack.get('[data-testid="notice-stack-more"]').text()).toBe('1 more');
+            const bar = wrapper.get('[data-testid="tutorial-banner"]');
+            expect(bar.attributes('data-slot')).toBe('shell-bar');
+            expect(bar.element.compareDocumentPosition(wrapper.get('[data-testid="global-header"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(wrapper.get('[data-slot="notice-stack"]').find('[data-testid="report-due-banner"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="tutorial-frame"]').exists()).toBe(true);
         });
     });
