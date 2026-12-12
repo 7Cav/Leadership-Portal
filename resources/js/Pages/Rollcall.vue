@@ -60,6 +60,9 @@ import MoreMenu from '@/components/patterns/MoreMenu.vue';
 import { Kbd } from '@/components/ui/kbd';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import SignMarkList from '@/components/rollcall/SignMarkList.vue';
+import MotionCheck from '@/components/motion/MotionCheck.vue';
+import MotionSparks from '@/components/motion/MotionSparks.vue';
+import { useMotion } from '@/composables/useMotion';
 import CaptureStatus from '@/components/rollcall/CaptureStatus.vue';
 import IdentityLinkPopover from '@/components/rollcall/IdentityLinkPopover.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
@@ -728,6 +731,9 @@ const copied = computed(() => copiedText.value !== null && copiedText.value === 
 const copyStale = computed(() => copiedText.value !== null && !copied.value);
 const posting = ref(false);
 
+// A copy that worked draws a check in place of the copy icon for a moment (motion system), beside the toast.
+const { playing: copyPlaying, play: playCopied } = useMotion().moment(1400);
+
 async function copyBbcode() {
     if (post.value?.state !== 'ready') return;
 
@@ -738,7 +744,10 @@ async function copyBbcode() {
         failed: 'Could not copy the BBCode',
         fallback: 'Open the BBCode tab and copy it by hand.',
     });
-    if (ok) copiedText.value = text;
+    if (ok) {
+        copiedText.value = text;
+        playCopied();
+    }
 }
 
 async function markPosted() {
@@ -1341,7 +1350,7 @@ watch(allAttended, (now, before) => {
     if (!now || before !== false) return;
     window.clearTimeout(waveTimer);
     waving.value = true;
-    waveTimer = window.setTimeout(() => (waving.value = false), 1600);
+    waveTimer = window.setTimeout(() => (waving.value = false), 3200);
 });
 onBeforeUnmount(() => window.clearTimeout(waveTimer));
 const waveOrder = computed(() => {
@@ -1351,9 +1360,22 @@ const waveOrder = computed(() => {
 });
 // The Sign and mark step (Story 10.12): how many still need a choice, said in the heading and beside Next.
 const openChoices = computed(() => rows.value.filter(needsChoice).length);
-const signHeading = computed(() =>
-    openChoices.value ? `${openChoices.value} ${openChoices.value === 1 ? 'trooper still needs' : 'troopers still need'} a choice` : 'Everyone has a signing and an SP mark',
-);
+// Sign and mark's two moments (motion system, as picked 11DEC26 in Storybook, Rework/Animations/Roll call): the last
+// trooper not on leave marked Attended brings a check badge that gathers and springs out with sparks, the heading
+// rises and each Attended glints down the list (Everyone attended C); the last choice made pulses Next and brings
+// "Ready to close" up beside it (Every choice made A). Each plays on the press that does it, never on opening the step.
+const { moment, onTurnsTrue } = useMotion();
+const { playing: allPlaying, play: playAll } = moment(2400);
+const { playing: donePlaying, play: playDone } = moment(2400);
+const allChosen = computed(() => rows.value.length > 0 && openChoices.value === 0);
+onTurnsTrue(allAttended, playAll);
+onTurnsTrue(allChosen, playDone);
+const signHeading = computed(() => {
+    if (openChoices.value) return `${openChoices.value} ${openChoices.value === 1 ? 'trooper still needs' : 'troopers still need'} a choice`;
+    if (allAttended.value) return `All ${rows.value.filter((t) => !isLocked(t)).length} attended at SP`;
+
+    return 'Everyone has a signing and an SP mark';
+});
 // Where the pre-filled values came from: the thread's replies, and the game server or last week for SP.
 const signIntro = computed(() => {
     // The server could not be read or is not set up (Story 10.13): say SP is chosen by hand this week.
@@ -1693,6 +1715,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
             :posted="posted"
             :edited-since-post="editedSincePost"
             :copied="copied"
+            :copy-flash="copyPlaying"
             :post-ready="post.state === 'ready'"
             :counts="counts"
             :confirmed="Boolean(confirmation)"
@@ -1753,7 +1776,18 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                          the recent weeks behind its More menu, the counts, guests and keys in folds under the list. -->
                     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
                         <div class="min-w-0 flex-[1_1_24rem]">
-                            <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-[18px] font-semibold outline-none" data-testid="sign-heading">{{ signHeading }}</h2>
+                            <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="flex items-center gap-2 text-[18px] font-semibold outline-none" data-testid="sign-heading">
+                                <span
+                                    v-if="allAttended"
+                                    class="relative grid size-6 shrink-0 place-items-center rounded-full bg-success text-white"
+                                    :class="allPlaying && 'animate-motion-burst'"
+                                    data-testid="all-attended-badge"
+                                >
+                                    <MotionCheck class="size-4" :play="allPlaying" />
+                                    <MotionSparks :play="allPlaying" :reach="56" :delay="216" />
+                                </span>
+                                <span :key="signHeading" :class="allPlaying && 'animate-motion-rise'">{{ signHeading }}</span>
+                            </h2>
                             <p class="mt-1 max-w-[70ch] text-muted-foreground" data-testid="sign-intro">{{ signIntro }}</p>
                         </div>
                         <div class="flex shrink-0 items-center gap-1" data-testid="sign-mark-toolbar">
@@ -1897,7 +1931,10 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         <Button variant="ghost" @click="go(2)"><PhCaretLeft />Post</Button>
                         <div class="flex flex-wrap items-center gap-3">
                             <span v-if="openChoices" class="text-[12px] text-muted-foreground" data-testid="sign-missing">Choose a signing and an SP mark for {{ openChoices }} more first</span>
-                            <Button variant="primary" data-testid="continue-to-close" @click="go(4)">Next: close for review<PhCaretRight /></Button>
+                            <span v-else-if="rows.length" class="text-[12px] font-semibold text-success" :class="donePlaying && 'animate-motion-rise'" data-testid="sign-ready">Ready to close</span>
+                            <span class="inline-flex rounded-md [--motion-tone:var(--primary)]" :class="donePlaying && 'animate-motion-pulse'">
+                                <Button variant="primary" data-testid="continue-to-close" @click="go(4)">Next: close for review<PhCaretRight /></Button>
+                            </span>
                         </div>
                     </div>
                 </template>
@@ -2210,7 +2247,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         <div class="mt-5 flex flex-wrap items-center gap-2 py-3">
                             <Button variant="secondary" class="hidden h-11 sm:inline-flex sm:h-9" @click="go(2)"><PhCaretLeft />Back</Button>
                             <Button variant="secondary" class="h-11 flex-1 sm:ml-auto sm:h-9 sm:flex-none" data-testid="copy-bbcode" :disabled="post.state !== 'ready'" @click="copyBbcode">
-                                <PhCopy />{{ copied ? 'Copy again' : 'Copy BBCode' }}
+                                <MotionCheck v-if="copyPlaying" play class="size-4" data-testid="copied-check" /><PhCopy v-else />{{ copied ? 'Copy again' : 'Copy BBCode' }}
                             </Button>
                             <Button variant="primary"
                                 class="h-11 flex-1 sm:h-9 sm:flex-none"
@@ -2278,7 +2315,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <ForumPost :post="post" :nickname-href="nicknameHref" />
                         </div>
                         <Button v-if="post.state === 'ready'" variant="primary" size="lg" class="mt-4" data-testid="copy-bbcode" @click="copyBbcode">
-                            <PhCopy />{{ copied ? 'Copy again' : 'Copy the post' }}
+                            <MotionCheck v-if="copyPlaying" play class="size-4" data-testid="copied-check" /><PhCopy v-else />{{ copied ? 'Copy again' : 'Copy the post' }}
                         </Button>
 
                         <div class="mt-8 border-t border-border pt-5" data-testid="post-aside">

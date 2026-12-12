@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
 import { onHttpException } from '@/lib/httpError';
@@ -6,6 +6,10 @@ import { onHttpException } from '@/lib/httpError';
 // The sidebar's bookmarks, shared with every page as `bookmarks` (App\Bookmarks\SidebarBookmarks): the person's own
 // list, the slot limit, and the page on screen when it can be bookmarked. Null during view as, act as and the tutorial,
 // which hides the section and the button. Each write reloads the page's props, so the list follows the server.
+// Set while a bookmark the person just added is on its way from the server: the sidebar plays its landing on the row
+// that turns up, and only then (never for a list that changed for another reason, or on load).
+const landing = ref(false);
+
 export function useBookmarks() {
     const page = usePage();
     const bookmarks = computed(() => page.props.bookmarks ?? null);
@@ -22,7 +26,8 @@ export function useBookmarks() {
     });
 
     function add(target) {
-        router.post('/bookmarks', { route: target.route, params: target.params ?? {} }, options('The page was not bookmarked'));
+        landing.value = true;
+        router.post('/bookmarks', { route: target.route, params: target.params ?? {} }, { ...options('The page was not bookmarked'), onFinish: () => window.setTimeout(() => (landing.value = false), 0) });
     }
 
     function remove(id) {
@@ -33,5 +38,5 @@ export function useBookmarks() {
         router.patch(`/bookmarks/${id}`, { direction }, options('The bookmark was not moved'));
     }
 
-    return { bookmarks, items, limit, current, full, add, remove, move };
+    return { bookmarks, items, limit, current, full, landing, add, remove, move };
 }

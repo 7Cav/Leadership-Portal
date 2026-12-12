@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { PhList, PhMagnifyingGlass, PhQuestion } from '@phosphor-icons/vue';
 import { pageTrail } from '@/composables/usePageTrail';
@@ -12,6 +12,7 @@ import { toast } from 'vue-sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { handleSlash, slashClaimed } from '@/composables/useSlashShortcut';
 import { isSearchChord } from '@/lib/shortcuts';
+import { replay, useMotion } from '@/composables/useMotion';
 import { useTheme } from '@/composables/useTheme';
 import { useTrooperSearch } from '@/composables/useTrooperSearch';
 import { useViewAs } from '@/composables/useViewAs';
@@ -26,6 +27,7 @@ import KeyboardShortcuts from './partials/KeyboardShortcuts.vue';
 import TrooperSearch from './partials/TrooperSearch.vue';
 import ActAsPicker from './partials/ActAsPicker.vue';
 import ActingAsBanner from './partials/ActingAsBanner.vue';
+import ShellBarMotion from './partials/ShellBarMotion.vue';
 import ViewAsBanner from './partials/ViewAsBanner.vue';
 import ViewAsPicker from './partials/ViewAsPicker.vue';
 import TutorialBanner from './partials/TutorialBanner.vue';
@@ -47,6 +49,11 @@ const actingAs = computed(() => page.props.actingAs != null);
 // The hands-on tutorial (App\Tutorial): a blue frame round the whole portal, its notice and the coach card.
 const inTutorial = computed(() => page.props.tutorialMode != null);
 watch(inTutorial, (on) => setTutorialIcons(on), { immediate: true });
+// Starting the tutorial draws its frame in, thicker with a glow, and settles to its width; it stays all tutorial (motion
+// system, Tutorial D as picked 11DEC26). Only on the switch, never when a page loads already in the tutorial.
+const tutorialFrame = ref(null);
+const { onTurnsTrue } = useMotion();
+onTurnsTrue(inTutorial, () => nextTick(() => replay(tutorialFrame.value, 'animate-motion-frame')));
 
 // The page's place (Story 10.5 moved it from the header into the page body): the nav item, linked while it is not the
 // last step, and whatever the page adds after it, as the Epic 1 shell draws it ("Roster › Alpha Company › 1st Platoon").
@@ -179,9 +186,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
         :style="{ '--sidebar-width': '15rem', '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0) + (inTutorial ? 2.25 : 0)}rem` }"
     >
         <div class="sticky top-0 z-30 w-full">
-            <TutorialBanner v-if="inTutorial" />
-            <ActingAsBanner />
-            <ViewAsBanner />
+            <!-- Tutorial D: the tutorial bar slides down while the frame draws in (no edge glow: the frame stays). -->
+            <ShellBarMotion :mode="inTutorial ? 'tutorial' : null">
+                <TutorialBanner v-if="inTutorial" />
+            </ShellBarMotion>
+            <ShellBarMotion :mode="actingAs ? 'act' : viewingAs ? 'view' : null">
+                <ActingAsBanner />
+                <ViewAsBanner />
+            </ShellBarMotion>
             <header class="flex h-12 items-center gap-3 border-b border-border bg-card px-3 sm:gap-4 sm:px-4" data-testid="global-header">
                 <!-- On a phone and tablet the nav is a sheet this opens; on a wide screen it is always there. -->
                 <SidebarTrigger class="lg:hidden" aria-label="Open navigation"><PhList /></SidebarTrigger>
@@ -282,9 +294,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     <!-- The tutorial's frame: on top of everything and click-through, so the page works as it always does. -->
     <div
         v-if="inTutorial"
+        ref="tutorialFrame"
         aria-hidden="true"
         data-testid="tutorial-frame"
-        class="pointer-events-none fixed inset-0 z-[60] border-4 border-changelog"
+        class="pointer-events-none fixed inset-0 z-[60] border-4 border-changelog [--motion-tone:var(--changelog)]"
     />
     <TutorialCoach />
 

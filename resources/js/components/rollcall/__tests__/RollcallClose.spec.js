@@ -125,4 +125,16 @@ describe('RollcallClose (#703)', () => {
         expect(wrapper.get('[data-testid="close-sent"]').text()).toContain('Closed and sent to 1st Platoon staff');
         expect(wrapper.get('[data-testid="close-sent"] a').attributes('href')).toBe('/reports/7/2026-11-14');
     });
+
+    it('draws the ringed check when the report is sent on this visit, not when the week opens closed', async () => {
+        const opened = factory({ report: { ...REPORT, sent: true } });
+        expect(opened.find('[data-testid="close-sent-check"]').exists()).toBe(false);
+
+        const wrapper = factory({ confirmed: true });
+        await wrapper.setProps({ report: { ...REPORT, sent: true } });
+        await new Promise((resolve) => window.requestAnimationFrame(resolve));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="close-sent-check"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="close-sent"]').classes()).toContain('animate-motion-rise');
+    });
 });

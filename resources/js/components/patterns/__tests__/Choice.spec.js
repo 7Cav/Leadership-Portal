@@ -52,4 +52,19 @@ describe('Choice (Story 10.12)', () => {
         expect(wrapper.get('[data-slot="choice-locked"]').text()).toBe('LOA ends 20OCT26 · signing and SP set from the leave');
         expect(wrapper.get('[data-slot="choice-locked"]').attributes('title')).toBe('Set from the LOA thread, not by hand');
     });
+
+    it('pops the chosen button when a confirm value is picked on this visit, never for the value it opened with', async () => {
+        const confirm = { present: 'animate-motion-pop' };
+        const wrapper = factory({ value: 'present', confirm });
+        await wrapper.vm.$nextTick();
+        expect(wrapper.get('[data-value="present"]').element.style.animation).toBe('');
+
+        await wrapper.setProps({ value: 'missed' });
+        await wrapper.vm.$nextTick();
+        expect(wrapper.get('[data-value="missed"]').element.style.animation).toBe('');
+
+        await wrapper.setProps({ value: 'present' });
+        await wrapper.vm.$nextTick();
+        expect(wrapper.get('[data-value="present"]').element.style.animation).toBe('var(--animate-motion-pop)');
+    });
 });

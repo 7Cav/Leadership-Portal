@@ -1,5 +1,7 @@
 <script setup>
+import { nextTick, ref, watch } from 'vue';
 import { PhLockSimple } from '@phosphor-icons/vue';
+import { replay } from '@/composables/useMotion';
 
 // A required single choice drawn as a segmented control (Story 10.12, the picked rework/epic3/Choice.vue): the roll
 // call signing and the SP attendance on the Sign and mark step. Nothing is chosen until someone picks or a pre-fill set
@@ -20,6 +22,9 @@ const props = defineProps({
     disabledReason: { type: String, default: null },
     kind: { type: String, default: null },
     face: { type: Boolean, default: false },
+    // `{ value: 'animate-motion-…' }`: the animation the chosen button plays when that value is picked on this visit
+    // (a click, a number key or a swipe), never for a value it opened with. Empty: no motion.
+    confirm: { type: Object, default: () => ({}) },
 });
 
 const emit = defineEmits(['set']);
@@ -31,6 +36,16 @@ const ON = {
     warn: 'border-warning/50 bg-warning/12 text-warning',
     neutral: 'border-input bg-muted text-foreground',
 };
+
+const group = ref(null);
+watch(
+    () => props.value,
+    (now, before) => {
+        const animation = props.confirm[now];
+        if (!animation || now === before) return;
+        nextTick(() => replay(group.value?.querySelector(`[data-value="${now}"]`), animation));
+    },
+);
 
 function pick(option) {
     if (props.disabled || option.value === props.value) return;
@@ -50,6 +65,7 @@ function pick(option) {
     </span>
     <span
         v-else
+        ref="group"
         role="radiogroup"
         :aria-label="label"
         :aria-required="required"

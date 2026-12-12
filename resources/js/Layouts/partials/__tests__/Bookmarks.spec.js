@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import AppLayout from '../../AppLayout.vue';
+import { useBookmarks } from '@/composables/useBookmarks';
 
 // The sidebar's Bookmarks section and the top bar's bookmark button, both read from the shared `bookmarks` prop
 // (null during view as, act as and the tutorial, which hides both).
@@ -53,6 +54,8 @@ describe('bookmarks', () => {
         wrapper?.unmount();
         document.body.innerHTML = '';
         Object.values(mockRouter).forEach((fn) => fn.mockClear());
+        // A mocked post never finishes, so the landing it starts is cleared here.
+        useBookmarks().landing.value = false;
     });
 
     describe('the sidebar section', () => {
@@ -112,6 +115,27 @@ describe('bookmarks', () => {
 
             await button.trigger('click');
             expect(mockRouter.post).toHaveBeenCalledWith('/bookmarks', { route: 'roster.index', params: { unit: 41 } }, expect.any(Object));
+        });
+
+        it('drops the new row into the sidebar with a burst when the bookmark comes back, and only then', async () => {
+            wrapper = mountLayout({ url: '/roster/41', bookmarks: shared({ items: [REPORT], current: rosterPage() }) });
+
+            // A list that changes for another reason plays nothing.
+            mockPage.props.bookmarks = shared({ items: [REPORT, { id: 13, label: 'Other', href: '/x' }], current: rosterPage() });
+            await flushPromises();
+            expect(document.querySelector('[data-testid="bookmark-sparks"]')).toBeNull();
+
+            await wrapper.get('[data-testid="bookmark-toggle"]').trigger('click');
+            const { onFinish } = mockRouter.post.mock.calls[0][2];
+            mockPage.props.bookmarks = shared({ items: [REPORT, { id: 13, label: 'Other', href: '/x' }, ROSTER], current: rosterPage(11) });
+            await flushPromises();
+            onFinish();
+
+            const row = document.querySelector('[data-bookmark="11"]');
+            expect(row.style.animation).toBe('var(--animate-motion-slide-down)');
+            expect(row.querySelector('[data-testid="bookmark-link"]').style.animation).toBe('var(--animate-motion-drop)');
+            expect(row.querySelector('[data-testid="bookmark-sparks"]')).not.toBeNull();
+            expect(document.querySelector('[data-bookmark="12"]').style.animation).toBe('');
         });
 
         it('stays quiet beside the trail until the pointer is on that line or it has focus (Story 10.7 story match)', () => {
