@@ -3,11 +3,13 @@
 namespace App\Commands\Attendance;
 
 use App\Authorization\ScopeResolver;
+use App\Commands\Demo\DeleteDemoRecordHandler;
 use App\Commands\Demo\DemoMode;
 use App\Integration\Forum\ForumRequestException;
 use App\Models\SectionPractice;
 use App\Models\Unit;
 use App\Models\User;
+use App\Repositories\DemoRecordDeletes;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
@@ -36,6 +38,7 @@ class RollcallReplyReads
         private readonly RollcallTestSigner $testSigners,
         private readonly AuditEnvelope $audit,
         private readonly DemoMode $demoMode,
+        private readonly DemoRecordDeletes $demoRecords,
     ) {}
 
     /**
@@ -112,9 +115,12 @@ class RollcallReplyReads
      * What the roll call page shows: whether the viewer may ask for a read, and, for an Admin (not previewing someone
      * else), the test signer set on the week.
      *
-     * @return array{canRead: bool, autoRead: bool, canTestSign: bool, canWipe: bool, testSigner: ?array{trooperId: int, until: string, mine: bool}}
+     * In demo mode an Admin also gets `canFakeServer` and `demoDeletes`: which of the week's records have a delete button
+     * ({@see DeleteDemoRecordHandler}), shown only where there is one to delete.
+     *
+     * @return array{canRead: bool, autoRead: bool, canTestSign: bool, canFakeServer: bool, demoDeletes: ?array{rollcall: bool, report: bool, serverRead: bool}, testSigner: ?array{trooperId: int, until: string, mine: bool}}
      */
-    public function props(User $viewer, Unit $section, ?SectionPractice $practice): array
+    public function props(User $viewer, Unit $section, ?SectionPractice $practice, ?CarbonInterface $week = null): array
     {
         $demo = $this->demoMode->isOn();
         $admin = $demo && $this->scope->actsAsAdmin($viewer);
@@ -126,8 +132,13 @@ class RollcallReplyReads
             // Demo mode: the page reads the thread by itself every few seconds.
             'autoRead' => $demo && $canRead,
             'canTestSign' => $admin && $viewer->forum_user_id !== null,
-            // Demo mode's "Wipe demo changes for this week".
-            'canWipe' => $admin,
+            // Demo mode: "Make up a server read" and the delete buttons.
+            'canFakeServer' => $admin,
+            'demoDeletes' => ! $admin ? null : [
+                'rollcall' => $practice !== null,
+                'report' => $week !== null && $this->demoRecords->report($section->id, WeekOf::start($week)) !== null,
+                'serverRead' => $practice?->capture_source === 'demo',
+            ],
             'testSigner' => $signer === null ? null : [
                 'trooperId' => $signer->trooperId,
                 'until' => $signer->until->toIso8601String(),
