@@ -57,6 +57,7 @@ use App\Http\Controllers\UnitRosterSyncController;
 use App\Http\Controllers\ViewAsController;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
+use App\Http\Middleware\EnsureRoadmapAccess;
 use App\Http\Middleware\EnsureServingMember;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreventCachingAuthenticatedResponses;
@@ -302,16 +303,19 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/game-identities/{trooper}/{platform}/account', [GameIdentityController::class, 'linkAccount'])->middleware('throttle:audited-writes')->name('game-identities.account.store');
     Route::delete('/game-identities/{trooper}/{platform}/account', [GameIdentityController::class, 'destroyAccount'])->middleware('throttle:audited-writes')->name('game-identities.account.destroy');
 
-    // The roadmap board: Admins, the roadmap editors and S6 HQ open it; S6 HQ adds topics and epics, and only the editors
-    // plan, change and remove them (RoadmapAccess). Every write audited and on the audited-writes throttle.
-    Route::get('/roadmap', [RoadmapController::class, 'index'])->name('roadmap.index');
-    Route::post('/roadmap/topics', [RoadmapController::class, 'store'])->middleware('throttle:audited-writes')->name('roadmap.topics.store');
-    Route::patch('/roadmap/topics/{item}', [RoadmapController::class, 'update'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.update');
-    Route::post('/roadmap/topics/{item}/move', [RoadmapController::class, 'move'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.move');
-    Route::delete('/roadmap/topics/{item}', [RoadmapController::class, 'destroy'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.destroy');
-    Route::post('/roadmap/epics', [RoadmapController::class, 'storeEpic'])->middleware('throttle:audited-writes')->name('roadmap.epics.store');
-    Route::patch('/roadmap/epics/{epic}', [RoadmapController::class, 'updateEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.update');
-    Route::delete('/roadmap/epics/{epic}', [RoadmapController::class, 'destroyEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.destroy');
+    // The roadmap board: only Admins, the roadmap editors and S6 HQ open it, signed in as themselves (RoadmapAccess):
+    // EnsureRoadmapAccess refuses everyone else on every route before the controller runs. S6 HQ adds topics and
+    // epics, and only the editors plan, change and remove them. Every write audited and on the audited-writes throttle.
+    Route::middleware(EnsureRoadmapAccess::class)->group(function () {
+        Route::get('/roadmap', [RoadmapController::class, 'index'])->name('roadmap.index');
+        Route::post('/roadmap/topics', [RoadmapController::class, 'store'])->middleware('throttle:audited-writes')->name('roadmap.topics.store');
+        Route::patch('/roadmap/topics/{item}', [RoadmapController::class, 'update'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.update');
+        Route::post('/roadmap/topics/{item}/move', [RoadmapController::class, 'move'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.move');
+        Route::delete('/roadmap/topics/{item}', [RoadmapController::class, 'destroy'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.destroy');
+        Route::post('/roadmap/epics', [RoadmapController::class, 'storeEpic'])->middleware('throttle:audited-writes')->name('roadmap.epics.store');
+        Route::patch('/roadmap/epics/{epic}', [RoadmapController::class, 'updateEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.update');
+        Route::delete('/roadmap/epics/{epic}', [RoadmapController::class, 'destroyEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.destroy');
+    });
 
     // The changelog: open to everyone signed in; only the changelog editors write it (an Admin changes its one setting), each write audited and on the
     // shared audited-writes throttle. The import preview writes nothing but shares the throttle, as every POST does.
