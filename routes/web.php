@@ -85,10 +85,11 @@ foreach (['unit', 'grant', 'trooper', 'version', 'game', 'server', 'counseling',
 // home, everyone else on the login screen, in one hop either way.
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'));
 
-// The roll call result images the forum post embeds (#641). Public: the unit's secret token in the URL is the key.
-// Outside the session and cookie middleware so the response carries no cookie and a cache may keep it.
-Route::get('/rollcall-images/{token}/{week}/{kind}.png', [RollcallResultImageController::class, 'show'])
-    ->where(['token' => '[A-Za-z0-9]{40}', 'week' => '[0-9]{4}-[0-9]{2}-[0-9]{2}', 'kind' => '[a-z]{2}'])
+// The roll call result images the forum post embeds in each trooper's row (#641): one trooper's mark. Public: the unit's
+// secret token in the URL is the key. Outside the session and cookie middleware so the response carries no cookie and a
+// cache may keep it.
+Route::get('/rollcall-images/{token}/{week}/{kind}/{trooper}.png', [RollcallResultImageController::class, 'show'])
+    ->where(['token' => '[A-Za-z0-9]{40}', 'week' => '[0-9]{4}-[0-9]{2}-[0-9]{2}', 'kind' => '[a-z]{2}', 'trooper' => '[0-9]{1,18}'])
     ->middleware('throttle:rollcall-images')
     ->withoutMiddleware([
         EncryptCookies::class,

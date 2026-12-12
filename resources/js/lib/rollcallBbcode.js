@@ -37,6 +37,12 @@ function postDateTime(value) {
 // fall back to: a company with no template shows what is missing instead of a post nobody wrote. The portal never
 // posts it (AD-20); the leader copies it into the week's rollcall thread.
 
+// One trooper's live result image: the address the server sent for the kind (`ResultImageUrls`, ending in a slash) with
+// their id. Empty without an address or an id, which leaves the post no [img] tag (`render()`).
+function resultImage(base, id) {
+    return typeof base === 'string' && base.endsWith('/') && Number.isInteger(id) ? `${base}${id}.png` : '';
+}
+
 const RC_WORDS = { will_attend: 'Yes', cannot_attend: 'No', makeup_requested: 'MU', excused: 'EX', loa: 'LOA' };
 const SP_WORDS = { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', loa: 'LOA' };
 
@@ -46,7 +52,7 @@ const SP_WORDS = { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', lo
  * ({@link orderTroopers}), so `{{n}}` numbers them in that order. Shown fireteams are named by letter
  * ({@link fireteamNames}), and `fireteams_shown` is set only when the section shows FTLs and has at least one.
  *
- * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean}[], events?: {name: string, start: string}[]}} input
+ * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean}[], events?: {name: string, start: string}[]}} input
  *   the props the rollcall page received, with the working marks
  */
 export function rollcallContext({ section, week, troopers, fireteams = {}, resultImages = {}, training = {}, chainOfCommand = [], events = [] }) {
@@ -98,6 +104,10 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
             rc_excused: rc === 'excused',
             rc_loa: rc === 'loa',
             rc_unsigned: !RC_WORDS[rc],
+            // This trooper's live Signed RC and Attended SP images (#641), drawn by the server from their marks as they
+            // are when the forum fetches them.
+            rc_image: resultImage(resultImages.rc, trooper.id),
+            sp_image: resultImage(resultImages.sp, trooper.id),
         };
     });
 
@@ -120,9 +130,6 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         count: String(rows.length),
         signed: String(rows.filter((row) => row.rc_yes).length),
         attended: String(rows.filter((row) => row.sp_present || row.sp_makeup).length),
-        // The live Signed RC and Attended SP images (#641), drawn by the server from the marks as they are when the forum fetches them.
-        rc_image: resultImages.rc ?? '',
-        sp_image: resultImages.sp ?? '',
         // The section's patch (#757), its own or the nearest above it, which `{{patch}}` prints as an image.
         patch: resultImages.patch ?? '',
         fireteams_shown: names.size > 0,

@@ -531,7 +531,8 @@ defineExpose({ insert });
                 </PopoverTrigger>
                 <PopoverContent align="start" class="w-72 space-y-3 p-3" data-testid="tool-image-menu">
                     <div v-if="!isIcs" class="grid gap-1.5">
-                        <p class="text-xs font-medium">Live result image</p>
+                        <p class="text-xs font-medium">Trooper's live mark</p>
+                        <p class="text-xs text-muted-foreground" v-text="'Goes in a trooper row, inside {{#troopers}}.'" />
                         <div class="flex flex-wrap gap-1.5">
                             <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="tool-image-rc" @click="image('{{rc_image}}')">Signed RC</Button>
                             <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="tool-image-sp" @click="image('{{sp_image}}')">Attended SP</Button>
