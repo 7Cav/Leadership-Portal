@@ -1081,7 +1081,7 @@ class RollcallController extends Controller
                 'lastMarkedAt' => $week->marks->max(fn (Attendance $row) => $row->updated_at)?->toIso8601String(),
                 'posted' => $this->postedProps($practice),
                 // "Read replies now" and the Admins' test signer on a posted roll call.
-                'replies' => app(RollcallReplyReads::class)->props(request()->user(), $section, $practice),
+                'replies' => app(RollcallReplyReads::class)->props(request()->user(), $section, $practice, $weekStart),
                 'confirmation' => $this->confirmationProps($practice),
                 // When the week's practice hour ends (#634), or null with no hour (no slot, or cancelled): confirming
                 // is refused before then.

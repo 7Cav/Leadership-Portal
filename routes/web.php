@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\ForumAuthController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\CounselingController;
+use App\Http\Controllers\DemoRecordsController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\GameIdentityController;
 use App\Http\Controllers\HomeController;
@@ -253,7 +254,9 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // Read a posted roll call's thread now instead of at the hourly run, and the Admins' test signer for trying it on a
     // live thread (RollcallReplyReads): throttled like the capture retry, since each read calls the forum.
     Route::post('/rollcall/{unit}/replies/read', [RollcallRepliesController::class, 'read'])->middleware('throttle:practice-capture')->name('rollcall.replies.read');
-    Route::post('/rollcall/{unit}/demo-wipe', [RollcallRepliesController::class, 'wipe'])->middleware('throttle:audited-writes')->name('rollcall.demo-wipe');
+    Route::post('/rollcall/{unit}/demo-server', [RollcallRepliesController::class, 'fakeServer'])->middleware('throttle:audited-writes')->name('rollcall.demo-server');
+    Route::post('/rollcall/{unit}/demo-delete/{kind}', [DemoRecordsController::class, 'section'])->whereIn('kind', ['rollcall', 'report', 'server-read'])->middleware('throttle:audited-writes')->name('rollcall.demo-delete');
+    Route::post('/staff-report/{trooper}/{week}/demo-delete', [DemoRecordsController::class, 'staffReport'])->where('week', '\d{4}-\d{2}-\d{2}')->middleware('throttle:audited-writes')->name('staff-report.demo-delete');
     Route::post('/rollcall/{unit}/replies/test-signer', [RollcallRepliesController::class, 'testSigner'])->middleware('throttle:audited-writes')->name('rollcall.replies.test-signer');
     // Fireteams on the rollcall (the owner's order, 2026-10-16): each write is an audited Command whose handler checks
     // the actor commands the section (or, for the policy, its company); a staff grant reads, it does not write. These,

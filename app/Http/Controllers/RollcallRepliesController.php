@@ -7,7 +7,7 @@ use App\Commands\Attendance\RollcallRepliesForbiddenException;
 use App\Commands\Attendance\RollcallReplyReads;
 use App\Commands\Attendance\RollcallWeekLockedException;
 use App\Commands\Attendance\UnreadableThreadException;
-use App\Commands\Demo\WipeDemoWeekHandler;
+use App\Commands\Demo\FakeServerPresenceHandler;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -86,17 +86,17 @@ class RollcallRepliesController extends Controller
         ]]);
     }
 
-    /** Demo mode's wipe of this section's week (Admins only): answers a one-line summary for the toast. */
-    public function wipe(Request $request, int $unit, WipeDemoWeekHandler $handler): JsonResponse
+    /** Demo mode's made-up server read (Admins only): the capture runs on the list given; answers a summary for the toast. */
+    public function fakeServer(Request $request, int $unit, FakeServerPresenceHandler $handler): JsonResponse
     {
-        $week = $this->week($request);
+        $week = $this->week($request, ['list' => ['required', 'string', 'max:2000']]);
 
         if ($week instanceof JsonResponse) {
             return $week;
         }
 
         try {
-            $done = $handler->handle($request->user(), $unit, $week);
+            $result = $handler->handle($request->user(), $unit, $week, (string) $request->input('list'));
         } catch (AuthorizationException $e) {
             return response()->json(['message' => $e->getMessage()], 403);
         } catch (InvalidArgumentException $e) {
@@ -104,19 +104,16 @@ class RollcallRepliesController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return response()->json(['message' => 'The portal hit an error wiping the demo changes. Reload to see what is left.'], 500);
+            return response()->json(['message' => 'The portal hit an error reading the made-up server list. Try again in a moment.'], 500);
         }
 
-        $parts = array_filter([
-            $done['practiceRemoved'] ? 'roll call removed' : null,
-            $done['marks'] ? $done['marks'].($done['marks'] === 1 ? ' mark' : ' marks').' removed' : null,
-            $done['guests'] ? $done['guests'].($done['guests'] === 1 ? ' guest' : ' guests').' removed' : null,
-            match ($done['report']) {
-                'deleted' => 'report removed', 'unsent' => 'report back to a draft', default => null
-            },
-        ]);
+        $other = count($result->otherSection);
 
-        return response()->json(['summary' => $parts === [] ? 'Nothing from the demo was left on this week.' : ucfirst(implode(', ', $parts)).'.']);
+        return response()->json(['summary' => sprintf(
+            '%d of this section seen%s.',
+            $result->matchedCount(),
+            $other ? sprintf(', %d from elsewhere (make-ups and staff)', $other) : '',
+        )]);
     }
 
     /** @param  array<string, mixed>  $rules */
