@@ -94,6 +94,15 @@ describe('the legend of template codes', () => {
         expect(render('{{patch}}', context({ patch: 'javascript:alert(1)' }))).toEqual({ ok: true, text: '' });
     });
 
+    it('prints nothing for an image tag whose address is empty, rather than an empty [img][/img]', () => {
+        const row = (over) => context({ troopers: [{ ...context().troopers[0], ...over }] });
+
+        expect(render('{{#troopers}}A[img]{{rc_image}}[/img]B{{/troopers}}', row({ rc_image: '' }))).toEqual({ ok: true, text: 'AB' });
+        expect(render('{{#troopers}}[IMG width="{{rank_icon_width}}" height="auto"]{{sp_image}}[/IMG]{{/troopers}}', row({ sp_image: '' }))).toEqual({ ok: true, text: '' });
+        expect(render('[img] [/img]', context())).toEqual({ ok: true, text: '' });
+        expect(render('{{#troopers}}[img]{{rc_image}}[/img]{{/troopers}}', row({ rc_image: 'https://portal.example/rc/1.png' }))).toEqual({ ok: true, text: '[img]https://portal.example/rc/1.png[/img]' });
+    });
+
     it('writes each code as a template would, and every example that is a template parses', () => {
         const codes = Object.fromEntries(templateLegend().flatMap((group) => group.entries.map((entry) => [entry.name, entry])));
 

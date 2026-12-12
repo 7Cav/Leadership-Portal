@@ -15,12 +15,14 @@ use App\Rollcall\ResultImage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 
-// The live roll call result images (#641): the forum fetches them with no portal login, by a token in the URL.
-// The running week is 03OCT26 (Thursday 08OCT26 now).
+// The live roll call result images (#641): one trooper's mark each, which the forum fetches with no portal login, by a
+// token in the URL. The running week is 03OCT26 (Thursday 08OCT26 now).
 
-function imageUrl(Unit $section, string $kind = 'rc', string $week = '2026-10-03', ?string $token = null): string
+function imageUrl(Unit $section, string $kind = 'rc', string $week = '2026-10-03', ?string $token = null, ?int $trooper = null): string
 {
-    return '/rollcall-images/'.($token ?? $section->fresh()->rollcall_image_token)."/{$week}/{$kind}.png";
+    $trooper ??= test()->trooper->id;
+
+    return '/rollcall-images/'.($token ?? $section->fresh()->rollcall_image_token)."/{$week}/{$kind}/{$trooper}.png";
 }
 
 beforeEach(function () {
@@ -76,42 +78,39 @@ it('changes the image when a mark changes, and answers 304 while it has not', fu
     expect($after->headers->get('ETag'))->not->toBe($etag)->and($after->getContent())->not->toBe($before->getContent());
 });
 
-/** The image the route should serve for a section on the running week holding exactly `$rows`. */
-function expectedImage(Unit $section, string $kind, array $rows): string
-{
-    return ResultImage::render($kind, "{$section->callsign} | 03Oct26 to 09Oct26", $rows);
-}
+it('draws each kind with the mark the roll call holds for the trooper', function () {
+    markTrooper($this->section, $this->trooper, AttendanceStatus::Missed, RollcallSignature::MakeupRequested);
 
-it('draws each column with the mark the roll call holds for it', function () {
-    $this->trooper->forceFill(['rank_short' => 'SGT', 'username' => 'Vasquez.R'])->save();
-    markTrooper($this->section, $this->trooper, AttendanceStatus::Missed, RollcallSignature::WillAttend);
+    expect($this->get(imageUrl($this->section, 'rc'))->getContent())->toBe(ResultImage::render('rc', 'MU-REQ'))
+        ->and($this->get(imageUrl($this->section, 'sp'))->getContent())->toBe(ResultImage::render('sp', 'No'));
+});
 
-    expect($this->get(imageUrl($this->section, 'rc'))->getContent())
-        ->toBe(expectedImage($this->section, 'rc', [['name' => 'SGT Vasquez.R', 'rc' => 'Yes', 'sp' => 'No']]))
-        ->and($this->get(imageUrl($this->section, 'sp'))->getContent())
-        ->toBe(expectedImage($this->section, 'sp', [['name' => 'SGT Vasquez.R', 'rc' => 'Yes', 'sp' => 'No']]));
+it('draws only the asked trooper\'s mark, not their section mates\'', function () {
+    $mate = Trooper::factory()->create(['tis' => '2015-03-01']);
+    $mate->forceFill(['primary_section_id' => $this->section->id])->save();
+    markTrooper($this->section, $this->trooper, AttendanceStatus::Present, RollcallSignature::WillAttend);
+    markTrooper($this->section, $mate, AttendanceStatus::Missed, RollcallSignature::CannotAttend);
+
+    expect($this->get(imageUrl($this->section, 'rc'))->getContent())->toBe(ResultImage::render('rc', 'Yes'))
+        ->and($this->get(imageUrl($this->section, 'rc', trooper: $mate->id))->getContent())->toBe(ResultImage::render('rc', 'No'));
 });
 
 it('draws a trooper whose approved leave covers the week as LOA for practice', function () {
-    $this->trooper->forceFill(['rank_short' => 'SGT', 'username' => 'Vasquez.R'])->save();
     Loa::factory()->create(['trooper_id' => $this->trooper->id, 'starts_at' => '2026-10-01', 'ends_at' => '2026-10-20']);
 
-    expect($this->get(imageUrl($this->section, 'sp'))->getContent())
-        ->toBe(expectedImage($this->section, 'sp', [['name' => 'SGT Vasquez.R', 'rc' => '-', 'sp' => 'LOA']]));
+    expect($this->get(imageUrl($this->section, 'sp'))->getContent())->toBe(ResultImage::render('sp', 'LOA'));
 });
 
 it('draws a trooper who joined this Cav week as excused on both, until a leader records a mark', function () {
-    $this->trooper->forceFill(['rank_short' => 'PVT', 'username' => 'Novak.T', 'tis' => '2026-10-05'])->save();
+    $this->trooper->forceFill(['tis' => '2026-10-05'])->save();
 
     foreach (['rc', 'sp'] as $kind) {
-        expect($this->get(imageUrl($this->section, $kind))->getContent())
-            ->toBe(expectedImage($this->section, $kind, [['name' => 'PVT Novak.T', 'rc' => 'EX', 'sp' => 'EX']]));
+        expect($this->get(imageUrl($this->section, $kind))->getContent())->toBe(ResultImage::render($kind, 'EX'));
     }
 
     markTrooper($this->section, $this->trooper, AttendanceStatus::Present, RollcallSignature::WillAttend);
 
-    expect($this->get(imageUrl($this->section, 'rc'))->getContent())
-        ->toBe(expectedImage($this->section, 'rc', [['name' => 'PVT Novak.T', 'rc' => 'Yes', 'sp' => 'Yes']]));
+    expect($this->get(imageUrl($this->section, 'rc'))->getContent())->toBe(ResultImage::render('rc', 'Yes'));
 });
 
 it('serves the same image for any date inside the Cav week, and 404s a date that does not exist', function () {
@@ -128,18 +127,25 @@ it('answers 404 for a wrong token, an unknown column, a bad week or a future wee
     $this->get(imageUrl($this->section, week: '2026-10-10'))->assertNotFound();
 });
 
+it('answers 404 for a trooper who is not on the section\'s roll call that week', function () {
+    $elsewhere = Trooper::factory()->create(['tis' => '2015-03-01']);
+
+    $this->get(imageUrl($this->section, trooper: $elsewhere->id))->assertNotFound();
+    $this->get(imageUrl($this->section, trooper: 999999))->assertNotFound();
+});
+
 it('answers 404 for a token that belongs to a unit that is not a section', function () {
     $this->get(imageUrl($this->platoon))->assertNotFound();
 });
 
-it('sends the roll call page the addresses of its two images for the week', function () {
+it('sends the roll call page where each trooper\'s two images for the week live', function () {
     $leader = User::factory()->commanding($this->section)->create();
     $token = $this->section->fresh()->rollcall_image_token;
 
     $this->actingAs($leader)->get("/rollcall/{$this->section->id}?week=2026-10-03")
         ->assertInertia(fn ($page) => $page
-            ->where('resultImages.rc', url("/rollcall-images/{$token}/2026-10-03/rc.png"))
-            ->where('resultImages.sp', url("/rollcall-images/{$token}/2026-10-03/sp.png")));
+            ->where('resultImages.rc', url("/rollcall-images/{$token}/2026-10-03/rc").'/')
+            ->where('resultImages.sp', url("/rollcall-images/{$token}/2026-10-03/sp").'/'));
 });
 
 it('is rate limited', function () {
