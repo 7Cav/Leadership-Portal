@@ -1,6 +1,8 @@
+import { h } from 'vue';
 import '@fontsource-variable/geist-mono';
 import './preview.css';
 import { useTheme } from '@/composables/useTheme';
+import { withAppProviders } from '@/lib/appProviders';
 import { setPage } from './mocks/inertia.js';
 
 // Light/dark the way the portal does it: the `.dark` class on <html>, which every token in app.css keys off.
@@ -19,6 +21,13 @@ const withInertiaPage = (story, context) => {
     return story();
 };
 
+// The same reka-ui config as the portal (lib/appProviders.js), so opening a menu in a story does not shift it either.
+const withAppConfig = (story) => {
+    const Story = story();
+
+    return { render: () => withAppProviders(() => h(Story)) };
+};
+
 export default {
     globalTypes: {
         theme: {
@@ -35,7 +44,7 @@ export default {
         },
     },
     initialGlobals: { theme: 'light' },
-    decorators: [withTheme, withInertiaPage],
+    decorators: [withTheme, withInertiaPage, withAppConfig],
     parameters: {
         layout: 'padded',
         controls: { expanded: true },

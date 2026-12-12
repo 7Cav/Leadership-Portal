@@ -171,7 +171,8 @@ describe('BilletNotices', () => {
         wrapper = mount(BilletNotices, { props: { newBillets: NEW, unitOptions: UNITS }, attachTo: document.body });
         const rows = wrapper.findAll('[data-testid="billet-new"]');
         expect(rows[0].text()).toContain('2 holders');
-        expect(rows[1].text()).toContain('vacant');
+        expect(rows[1].text()).toContain('Nobody holds it yet.');
+        expect(rows[1].text()).not.toContain('vacant');
 
         await rows[0].find('[data-testid="billet-new-assign"]').trigger('click');
         await chooseSearch(wrapper, 'billet-new-form-pick', 10);

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { PhArrowBendUpLeft, PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhBookOpen, PhCaretDown, PhCaretRight, PhClock, PhRepeat, PhUsers } from '@phosphor-icons/vue';
+import { PhArrowBendUpLeft, PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhBookOpen, PhCaretDown, PhClock, PhRepeat, PhUsers } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import DocsLayout from '@/components/docs/DocsLayout.vue';
 import GuideFeedback from '@/components/docs/GuideFeedback.vue';
@@ -55,15 +55,15 @@ const open = computed(() => {
                 </Link>
             </div>
 
-            <nav aria-label="Breadcrumb" class="mb-2 text-[13px] text-muted-foreground" data-testid="guide-breadcrumb">
-                <ol class="flex flex-wrap items-center gap-1">
+            <nav aria-label="Breadcrumb" class="mb-2 text-[12px] text-muted-foreground" data-testid="guide-breadcrumb">
+                <ol class="flex flex-wrap items-center gap-1.5">
                     <li><Link href="/docs" class="hover:text-foreground hover:underline">Docs</Link></li>
-                    <li aria-hidden="true"><PhCaretRight class="size-3" /></li>
-                    <li class="font-medium text-gold-ink">{{ guide.section.title }}</li>
+                    <li aria-hidden="true">/</li>
+                    <li>{{ guide.section.title }}</li>
                 </ol>
             </nav>
-            <h1 class="mb-2.5 text-[32px] leading-[1.15] font-semibold tracking-tight text-balance">{{ guide.title }}</h1>
-            <p class="mb-4 max-w-[60ch] text-[17px] leading-relaxed text-muted-foreground">{{ guide.summary }}</p>
+            <h1 class="text-[24px] leading-8 font-semibold">{{ guide.title }}</h1>
+            <p class="mt-1 mb-4 max-w-[60ch] text-muted-foreground">{{ guide.summary }}</p>
 
             <div class="mb-6 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
                 <span class="inline-flex h-5 items-center gap-1.5 rounded-sm bg-muted px-1.5" data-testid="guide-audience">
@@ -88,7 +88,7 @@ const open = computed(() => {
             </div>
 
             <!-- On a narrow screen "On this page" sits here, folded, since the right rail is below the guide. -->
-            <details v-if="guide.headings.length > 1" class="group mb-6 rounded-lg border border-border bg-card xl:hidden" data-testid="on-this-page-mobile">
+            <details v-if="guide.headings.length > 1" class="group mb-6 rounded-md border border-border bg-card xl:hidden" data-testid="on-this-page-mobile">
                 <summary
                     class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3.5 py-2.5 text-[13px] font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
                 >
@@ -112,7 +112,7 @@ const open = computed(() => {
             <GuideFeedback :url="feedbackUrl" />
 
             <nav v-if="previous || next" class="mt-10 grid grid-cols-1 gap-3 border-t border-border pt-5 sm:grid-cols-2" aria-label="More guides">
-                <Link v-if="previous" :href="previous.url" rel="prev" class="rounded-lg border border-border bg-card px-3.5 py-3 hover:border-input">
+                <Link v-if="previous" :href="previous.url" rel="prev" class="rounded-md border border-border bg-card px-3.5 py-3 hover:border-input">
                     <small class="flex items-center gap-1 text-xs text-muted-foreground"><PhArrowLeft aria-hidden="true" />Previous</small>
                     <span class="font-medium">{{ previous.title }}</span>
                 </Link>
@@ -120,7 +120,7 @@ const open = computed(() => {
                     v-if="next"
                     :href="next.url"
                     rel="next"
-                    class="rounded-lg border border-border bg-card px-3.5 py-3 hover:border-input sm:col-start-2 sm:text-right"
+                    class="rounded-md border border-border bg-card px-3.5 py-3 hover:border-input sm:col-start-2 sm:text-right"
                     data-testid="next-guide"
                 >
                     <small class="flex items-center gap-1 text-xs text-muted-foreground sm:justify-end">Next<PhArrowRight aria-hidden="true" /></small>

@@ -4,6 +4,7 @@ use App\Models\ArtifactType;
 use App\Models\AuditLogEntry;
 use App\Models\IcsRecord;
 use App\Models\PlacementSource;
+use App\Models\SectionPracticeSlot;
 use App\Models\Template;
 use App\Models\Trooper;
 use App\Models\TrooperPlacement;
@@ -120,6 +121,25 @@ describe('the page', function () {
 
     it('answers 404 for a section outside the viewer\'s scope', function () {
         icsPage($this, $this->otherSl, $this->section->id)->assertNotFound();
+    });
+
+    it('leaves empty sections out of the picker, groups the rest by company and opens on one with troopers', function () {
+        app(UnitRepository::class)->create(UnitType::Section, '3rd Section', '3/1/B/2-7', $this->platoon->id);
+
+        icsPage($this, $this->co)->assertInertia(fn (Assert $page) => $page
+            ->where('sections', fn ($sections) => ! collect($sections)->contains('designation', '3/1/B/2-7')
+                && collect($sections)->firstWhere('designation', '1/1/B/2-7')['company'] === 'Bravo Company B/2-7')
+            ->where('section.designation', '1/1/B/2-7'));
+    });
+
+    it('fills the practice slot, the chain of command and the patch codes for the section', function () {
+        SectionPracticeSlot::query()->create(['section_id' => $this->section->id, 'weekday' => 4, 'start_minute' => 120]);
+        app(TemplateVersionRepository::class)->createTemplate($this->company->id, ArtifactType::IcsNewTrooper, 'Bravo ICS', "{{patch}}Practice {{sptime}}\n{{coc}}", $this->co->id);
+
+        icsPage($this, $this->sl)->assertInertia(fn (Assert $page) => $page
+            ->where('troopers.0.message', fn (string $text) => str_starts_with($text, "Practice Thursdays 0200Z\nAssistant Section Leader: ")
+                && str_contains($text, 'Section Leader: ')
+                && ! str_contains($text, '{{')));
     });
 
     it('keeps a name from opening a BBCode tag in the message', function () {
@@ -367,7 +387,7 @@ describe('the ICS templates', function () {
     it("refuses a code the ICS has not, in the words the editor uses, and a section leader writing the company's", function () {
         $this->actingAs($this->co)->post('/settings/templates/new', [
             'company_id' => $this->company->id, 'type' => 'ics_new_trooper', 'name' => 'Bad', 'body' => 'Hi {{week}}', 'reason' => 'x',
-        ])->assertSessionHasErrors(['body' => 'There is no code {{week}}. Use one of: {{display_name}}, {{name}}, {{rank}}, {{rank_short}}, {{unit}}, {{unit_name}}, {{nickname}}, {{sender}}, {{from_unit}}.']);
+        ])->assertSessionHasErrors(['body' => 'There is no code {{week}}. Use one of: {{display_name}}, {{name}}, {{rank}}, {{rank_short}}, {{unit}}, {{unit_name}}, {{nickname}}, {{sender}}, {{from_unit}}, {{sptime}}, {{coc}}, {{patch}}.']);
 
         $this->actingAs($this->sl)->post('/settings/templates/new', [
             'company_id' => $this->company->id, 'type' => 'ics_new_trooper', 'name' => 'Mine', 'body' => 'Hi', 'reason' => 'x',

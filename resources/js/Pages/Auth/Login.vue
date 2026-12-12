@@ -43,6 +43,7 @@ defineProps({
             <a href="https://7cav.us/help/" class="underline underline-offset-2 hover:text-foreground">Trouble signing in?</a>
             <p>New to the regiment? Visit <a href="https://7cav.us/recruitment/" class="underline underline-offset-2 hover:text-foreground">recruitment</a> first.</p>
             <p>Still stuck? Ask S6 in <a href="https://7cav.us/" class="underline underline-offset-2 hover:text-foreground">#tech-support</a> on Discord.</p>
+            <p>Found a bug or a security issue? See <a href="/.well-known/security.txt" class="underline underline-offset-2 hover:text-foreground">how to report it</a>.</p>
         </nav>
     </main>
 </template>

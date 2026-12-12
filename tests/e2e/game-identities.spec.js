@@ -43,8 +43,8 @@ test('a section leader links their troopers, hits a collision, then edits and re
     await expect(page.getByTestId('identity-form')).toHaveCount(0);
     await expect(rows).toHaveCount(7);
 
-    // The other games are optional, and wait under Missing any game.
-    await page.getByTestId('view-needs').click();
+    // The other games are optional, and wait under Everyone (Missing any game is left out while it holds everyone).
+    await page.getByTestId('view-everyone').click();
     await expect(rows).toHaveCount(8);
     const first = rows.filter({ hasText: firstName });
     // Only the unit's game is a column (Story 10.14): the optional ones are added from the trooper's flyout.
@@ -60,12 +60,16 @@ test('a section leader links their troopers, hits a collision, then edits and re
     await expect(page.getByTestId('identity-game')).toHaveValue('hll-vietnam');
     await page.getByTestId('identity-id').fill(steam);
     await page.getByTestId('identity-save').click();
-    await expect(rows).toHaveCount(7);
+    // Everyone keeps them, now linked on every game, with the flyout still on them until it is closed.
+    await expect(page.getByTestId('identity-hll-vietnam')).toContainText(steam);
+    await page.getByTestId('identity-cancel').click();
+    await expect(page.getByTestId('identity-form')).toHaveCount(0);
+    await expect(rows).toHaveCount(8);
     // Optional games do not move the count.
     await expect(page.getByTestId('coverage-hll-count')).toHaveText('1 of 8 linked');
 
     // The same Steam ID on another trooper is a readable error on the field, not a 500, and Link stays off until it changes.
-    await rows.first().locator('[data-testid^="open-"]').click();
+    await rows.filter({ hasNotText: firstName }).first().locator('[data-testid^="open-"]').click();
     await page.getByTestId('identity-id').fill(steam);
     await page.getByTestId('identity-save').click();
     await expect(page.getByTestId('error-platform_id')).toContainText(`Already linked to ${firstName} on Hell Let Loose (WW2). One ID belongs to one trooper`);
@@ -104,8 +108,8 @@ for (const [label, width, height] of [['phone', 375, 800], ['tablet', 820, 1000]
         const longId = randomBytes(16).toString('hex'); // 32 characters, unbroken, and no other test's
         await page.setViewportSize({ width, height });
         await page.goto(`/__e2e/login/${leader}?to=/game-identities`);
-        // Missing any game: the flyout stays on the trooper after the save, on their next game, with the identity listed.
-        await page.getByTestId('view-needs').click();
+        // Everyone: the flyout stays on the trooper after the save, on their next game, with the identity listed.
+        await page.getByTestId('view-everyone').click();
 
         await page.locator('[data-testid^="open-"]').last().click();
         await page.getByTestId('identity-game').selectOption('hll');

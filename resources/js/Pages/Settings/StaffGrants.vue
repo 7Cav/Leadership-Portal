@@ -98,10 +98,21 @@ const people = computed(() => {
 
     // As on the picked mockup: the Admins and Regimental HQ first, then the grant holders, those needing a look (grants due
     // within a week) first.
+    // The Admins and Regimental HQ read in command order (11DEC26): the CO, XO, Chief of Staff and deputies, the CSM, then
+    // the staff by billet.
     const holders = all.filter((person) => person.grants.length);
+    const others = all.filter((person) => !person.grants.length).sort((a, b) => commandRank(a.billet) - commandRank(b.billet) || String(a.billet ?? '').localeCompare(String(b.billet ?? '')) || a.name.localeCompare(b.name));
 
-    return [...all.filter((person) => !person.grants.length), ...holders.filter((person) => person.flag), ...holders.filter((person) => !person.flag)];
+    return [...others, ...holders.filter((person) => person.flag), ...holders.filter((person) => !person.flag)];
 });
+
+// Where a billet stands in the regiment's command order, by its name: lower comes first.
+const COMMAND_ORDER = [/\bcommanding officer\b/i, /\bexecutive officer\b/i, /^(?!.*deputy).*\bchief of staff\b/i, /\bdeputy chief of staff\b/i, /\bcommand sergeant major\b/i];
+function commandRank(billet) {
+    const at = COMMAND_ORDER.findIndex((pattern) => pattern.test(billet ?? ''));
+
+    return at === -1 ? COMMAND_ORDER.length : at;
+}
 
 const search = ref('');
 const shownPeople = computed(() => {
@@ -110,6 +121,10 @@ const shownPeople = computed(() => {
 
     return people.value.filter((person) => [person.name, person.billet, ...person.grants.map((grant) => grant.unit_label)].some((text) => text?.toLowerCase().includes(term)));
 });
+
+// With nobody holding a grant the list is only the Admins (and Regimental HQ, who read the regiment by placement), so
+// its heading says so up top rather than in a note under the list.
+const listHeading = computed(() => (people.value.every((item) => item.admin) ? 'Admins' : 'Admins and Regimental HQ'));
 
 const pendingCount = computed(() => props.adminBillets.filter((billet) => billet.status === 'pending').length);
 
@@ -121,7 +136,8 @@ const view = computed(() => {
     if (picked.value === 'new' && props.isAdmin) return 'new';
     if (picked.value && people.value.some((person) => person.key === picked.value)) return picked.value;
 
-    return people.value.find((person) => person.grants.length)?.key ?? (props.isAdmin ? 'new' : null);
+    // With no grant yet the page lands on what that means, not on an open form: Grant scope opens it (11DEC26).
+    return people.value.find((person) => person.grants.length)?.key ?? null;
 });
 const person = computed(() => people.value.find((item) => item.key === view.value) ?? null);
 
@@ -270,7 +286,7 @@ const entryClass = (active) => [
 </script>
 
 <template>
-    <Head title="Settings · Staff grants · 7Cav Leadership Portal" />
+    <Head title="Staff grants · 7Cav Leadership Portal" />
 
     <div class="max-w-[1200px]" data-testid="staff-grants-page">
         <PageHeader title="Staff grants">
@@ -291,8 +307,9 @@ const entryClass = (active) => [
                             <Input id="people-search" v-model="search" type="search" placeholder="Search by name or unit" class="pl-8" data-testid="people-search" />
                         </div>
                     </div>
-                    <p class="border-b border-border bg-muted px-4 py-1.5 text-[12px] font-semibold text-muted-foreground">
-                        {{ shownPeople.length }} {{ shownPeople.length === 1 ? 'person' : 'people' }}
+                    <p class="border-b border-border bg-muted px-4 py-1.5 text-[12px] font-semibold text-muted-foreground" data-testid="people-heading">
+                        <template v-if="!grants.length && people.length">{{ listHeading }} · {{ shownPeople.length }}</template>
+                        <template v-else>{{ shownPeople.length }} {{ shownPeople.length === 1 ? 'person' : 'people' }}</template>
                     </p>
                     <ul>
                         <li v-for="item in shownPeople" :key="item.key">
@@ -319,9 +336,6 @@ const entryClass = (active) => [
                         </li>
                     </ul>
                     <p v-if="search && !shownPeople.length" class="px-4 py-3 text-[13px] text-muted-foreground">Nobody matches that search.</p>
-                    <p v-if="!grants.length && people.length" class="border-t border-border px-4 py-3 text-[13px] text-muted-foreground" data-testid="no-grants-note">
-                        Nobody has a grant yet; these are the Admins.
-                    </p>
 
                     <template v-if="isAdmin">
                         <p class="border-y border-border bg-muted px-4 py-1.5 text-[12px] font-semibold text-muted-foreground">Admins</p>
@@ -595,7 +609,10 @@ const entryClass = (active) => [
                 </div>
             </Card>
 
-            <EmptyState v-else :icon="PhKey" title="No staff grants yet" data-testid="grants-empty">An Admin can grant staff scope over a unit here.</EmptyState>
+            <EmptyState v-else :icon="PhKey" title="No staff grants yet" data-testid="grants-empty">
+                <template v-if="isAdmin">Nobody has scope beyond their own billet yet. Grant scope gives a staff officer or a dual-hatted leader a unit their billet does not reach.</template>
+                <template v-else>An Admin can grant staff scope over a unit here.</template>
+            </EmptyState>
         </div>
 
         <ReasonDialog

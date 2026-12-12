@@ -31,7 +31,8 @@ use League\CommonMark\Renderer\HtmlRenderer;
  *     > [!why] The weekly report is built from your confirmed rollcall.
  *     > [!good-to-know] Troopers on leave are already marked.
  *
- * A third, `> [!warning]`, is for a step that cannot be undone or is easy to get wrong.
+ * A third, `> [!warning]`, is for a step that cannot be undone or is easy to get wrong. `> [!short]` leads a long task
+ * guide with its common path in a few steps, before the full sections.
  *
  * They render as `<blockquote class="callout callout-why">` (or `callout-good-to-know`, `callout-warning`) led by "Why
  * this matters.", "Good to know." or "Watch out.", in text, not CSS, so a screen reader reads the label too.
@@ -48,7 +49,7 @@ final class GuideParser
 
     private const REQUIRED = ['title', 'summary', 'section', 'order', 'audience'];
 
-    private const CALLOUTS = ['why' => 'Why this matters.', 'good-to-know' => 'Good to know.', 'warning' => 'Watch out.'];
+    private const CALLOUTS = ['why' => 'Why this matters.', 'short' => 'The short version.', 'good-to-know' => 'Good to know.', 'warning' => 'Watch out.'];
 
     /** Lowercase words joined by hyphens: what a section folder and a guide file may be called. */
     public const SLUG = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
@@ -245,7 +246,7 @@ final class GuideParser
                     break;
                 }
             }
-            if (preg_match('/^\[!(why|good-to-know|warning)\]/i', $lead, $marker) !== 1) {
+            if (preg_match('/^\[!(why|short|good-to-know|warning)\]/i', $lead, $marker) !== 1) {
                 continue;
             }
 
@@ -266,7 +267,10 @@ final class GuideParser
 
             $label = new Strong;
             $label->appendChild(new Text(self::CALLOUTS[$kind]));
-            $paragraph->prependChild(new Text(' '));
+            // A marker alone in its paragraph (a list follows, as in `[!short]`) leaves the label alone: no space after it.
+            if ($paragraph->firstChild() !== null) {
+                $paragraph->prependChild(new Text(' '));
+            }
             $paragraph->prependChild($label);
 
             $quote->data->set('attributes/class', "callout callout-{$kind}");

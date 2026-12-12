@@ -1,4 +1,5 @@
 <script setup>
+import { shownCallsign } from '@/lib/callsign';
 import { computed, ref } from 'vue';
 import { PhArrowsClockwise, PhCaretRight, PhCopy, PhLightning, PhLockSimple, PhStack, PhWarningCircle } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
@@ -150,7 +151,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                     <p class="text-[12px] text-muted-foreground">Weekly report · {{ weekPhrase(week.start) }}</p>
                     <h3 class="text-[18px] font-semibold">
                         {{ unit.name || unitLabel(unit) }}
-                        <span v-if="unit.callsign && unit.callsign !== unit.name" class="font-mono text-[13px] font-normal text-muted-foreground">{{ unit.callsign }}</span>
+                        <span v-if="unit.callsign && unit.callsign !== unit.name" class="font-mono text-[13px] font-normal text-muted-foreground">{{ shownCallsign(unit.callsign) }}</span>
                     </h3>
                 </div>
                 <p v-if="unit.leader || (sent && sentBy)" class="text-right text-[12px] text-muted-foreground" data-testid="preview-leader">{{ unit.leader ?? sentBy }}</p>

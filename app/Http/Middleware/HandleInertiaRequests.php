@@ -4,10 +4,10 @@ namespace App\Http\Middleware;
 
 use App\Authorization\ActAs;
 use App\Authorization\ChangelogAccess;
-use App\Authorization\ConsoleAccess;
 use App\Authorization\RoadmapAccess;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
+use App\Authorization\ViewAsTarget;
 use App\Bookmarks\SidebarBookmarks;
 use App\Kpi\Headcount;
 use App\Repositories\AdminBilletRepository;
@@ -38,7 +38,6 @@ class HandleInertiaRequests extends Middleware
     public function __construct(
         private readonly ScopeResolver $scope,
         private readonly ActAs $actAs,
-        private readonly ConsoleAccess $console,
         private readonly Headcount $headcount,
         private readonly AdminBilletRepository $adminBillets,
         private readonly StaffReportAccess $staffReports,
@@ -115,6 +114,9 @@ class HandleInertiaRequests extends Middleware
                 'kind' => $request->attributes->get(ActAs::ACTING_ATTRIBUTE)->billet === null ? 'user' : 'unit',
                 'label' => $request->attributes->get(ActAs::ACTING_ATTRIBUTE)->label,
                 'admin' => $request->attributes->get(ActAs::ADMIN_ATTRIBUTE)->username,
+                // Whether the bar offers to go back to viewing them read only: whether the real user could view as them.
+                'view' => ($stored = $this->actAs->storedFor($request->attributes->get(ActAs::ADMIN_ATTRIBUTE))) !== null
+                    && $this->scope->evaluate($request->attributes->get(ActAs::ADMIN_ATTRIBUTE), $stored) !== null,
             ] : null,
             // Whether the shell offers the act-as picker (#432): a leader with people below them, or an Admin acting as
             // one. Navigation only: every start is checked again by ActAs.
@@ -124,9 +126,10 @@ class HandleInertiaRequests extends Middleware
             // Whether the sidebar shows Settings > Templates to someone who is not an Admin: anyone who may manage some
             // unit's roll call templates, by the rule the template writes use. Not during a view-as preview, which never
             // writes. Navigation only: the page and each write check for themselves.
-            'canManageTemplates' => fn () => $request->user() !== null
-                && $this->scope->activeViewAs($request->user()) === null
-                && $this->scope->managesAnyTemplates($request->user()),
+            'canManageTemplates' => fn () => $request->user() !== null && ($this->scope->activeViewAs($request->user()) === null
+                ? $this->scope->managesAnyTemplates($request->user())
+                // While viewing as someone: whether they would see it, so the sidebar matches theirs (the page is read-only).
+                : $this->scope->previewManagesTemplates($request->user())),
             // Whether the sidebar shows Settings > Org structure to someone who is not an Admin: Regimental HQ staff, who
             // set each battalion's accountability options there. Navigation only: the page checks for itself.
             'canSetBattalionAccountability' => fn () => $request->user() !== null
@@ -135,13 +138,6 @@ class HandleInertiaRequests extends Middleware
             // Whether the sidebar shows Settings > Roadmap to someone who is not an Admin: the roadmap editors and S6 HQ.
             // Navigation only: the page checks for itself.
             'canSeeRoadmap' => fn () => $request->user() !== null && $this->roadmap->mayView($request->user()),
-            // Whether the sidebar shows Developer › Console (#834): the console grant, as the real person, not while
-            // acting as or previewing someone or in the tutorial. Navigation only: the page is a 404 for anyone else.
-            'hasConsoleAccess' => fn () => $request->user() !== null && $this->console->mayOpenPage(
-                $request->user(),
-                $request->attributes->get(ActAs::ADMIN_ATTRIBUTE) !== null,
-                $this->tutorial->activeFor((int) $request->user()->getAuthIdentifier()),
-            ),
             'adminBilletsPending' => fn () => $request->user() && $this->scope->actsAsAdmin($request->user()) ? $this->adminBillets->pendingCount() : 0,
             // How many billets wait on Org structure, for the sidebar's count there: placed billets the Cav renamed and
             // new billets nothing places. Only to someone acting as Admin; zero for everyone else.
@@ -149,7 +145,7 @@ class HandleInertiaRequests extends Middleware
             // `actAs`: whether the banner offers to act as the preview's target, which only a real Admin may (the
             // server checks again on the start).
             'viewAs' => fn () => $request->user() && ($preview = $this->scope->activeViewAs($request->user())) !== null
-                ? [...$preview->toArray(), 'actAs' => $this->scope->isAdmin($request->user())]
+                ? [...$preview->toArray(), 'actAs' => $this->offersActAs($request, $preview->target)]
                 : null,
             // The top unit(s) of the viewer's scope as this request sees it (view as and act as included), which the
             // sidebar's unit switcher and the breadcrumb start from (#426). The switcher's full list is read only when
@@ -259,6 +255,19 @@ class HandleInertiaRequests extends Middleware
         }
 
         return $reports->isEmpty() ? null : ['due' => $due->toIso8601String(), 'reports' => $reports->all()];
+    }
+
+    /**
+     * Whether the view-as bar offers to act as the preview's target: always to a real Admin; to a leader, for a person
+     * they may act as, while they act as nobody. The server checks again on the start.
+     */
+    private function offersActAs(Request $request, ViewAsTarget $target): bool
+    {
+        if ($this->scope->isAdmin($request->user())) {
+            return true;
+        }
+
+        return ! $this->acting($request) && $this->actAs->allowsPerson($request->user(), $target);
     }
 
     private function acting(Request $request): bool

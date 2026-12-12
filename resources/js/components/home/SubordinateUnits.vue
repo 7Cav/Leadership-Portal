@@ -27,11 +27,11 @@ function statusOf(unit) {
     return { key: 'sent', label: 'Sent', tone: 'good', icon: PhCheck };
 }
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-// The KPIs as one line of words: "21 troopers · RC 80% · SP 79% · 3 at risk", and on LOA when anyone is.
+// The KPIs as one line of words: "21 in sections · RC 80% · SP 79% · 3 at risk", and on LOA when anyone is. The count is
+// the measured strength, the troopers on a section's roll call, so it says so: the roster's figure counts HQ staff too
+// and is larger (11DEC26).
 function kpiWords(kpis, rc, sp) {
-    return [plural(kpis.strength, 'trooper'), rc === null ? 'no RC yet' : `RC ${rc}%`, sp === null ? 'no SP yet' : `SP ${sp}%`, `${kpis.atRisk} at risk`, kpis.onLoa ? `${kpis.onLoa} on LOA` : null]
+    return [`${kpis.strength} in sections`, rc === null ? 'no RC yet' : `RC ${rc}%`, sp === null ? 'no SP yet' : `SP ${sp}%`, `${kpis.atRisk} at risk`, kpis.onLoa ? `${kpis.onLoa} on LOA` : null]
         .filter(Boolean)
         .join(' · ');
 }

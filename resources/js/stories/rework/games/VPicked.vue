@@ -11,6 +11,6 @@ defineProps({
 </script>
 
 <template>
-    <VBGuided v-if="screen === 'first-run'" screen="first-run" />
-    <VAConsole v-else :screen="screen" servers-view="sorted" />
+    <VBGuided v-if="screen === 'first-run'" />
+    <VAConsole v-else :screen="screen" />
 </template>

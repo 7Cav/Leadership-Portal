@@ -15,7 +15,7 @@ import GamesTable from '@/components/settings/games/GamesTable.vue';
 import ServerSort from '@/components/settings/games/ServerSort.vue';
 import { forumDateTime } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
-import { fallbackInterface, readingOf } from '@/lib/gameReading';
+import { failureText, fallbackInterface, readingOf } from '@/lib/gameReading';
 
 // Administration › Games and servers (Story 10.19, the picked "A with B servers"): one page for telling the portal
 // which game server to read attendance from and seeing whether that reading works. The Games tab is the table of games
@@ -59,6 +59,8 @@ const standIn = (game) => fallbackInterface(readingRows.value[game.id]);
 // said where it matters instead: "Credentials not set" under the Reading of each game that reads it, and on a fetch.
 const keyStatus = computed(() => (props.telemetry?.interfaces ?? []).filter((option) => option.credentialsSet));
 const down = computed(() => (props.telemetry ? live.value.filter((game) => readings.value[game.id]?.state === 'failing') : []));
+// A key that is set but whose reads fail now is not shown as fine: its chip says the reads fail.
+const keyFailing = (option) => down.value.some((game) => game.interface === option.value);
 
 // The reader's label: the servers data lists only the interfaces that read, the game form lists them all.
 const interfaceLabel = (value) => props.interfaces.find((option) => option.value === value)?.label ?? value;
@@ -155,7 +157,7 @@ function testConnection(game) {
 </script>
 
 <template>
-    <Head title="Settings · Games and servers · 7Cav Leadership Portal" />
+    <Head title="Games and servers · 7Cav Leadership Portal" />
 
     <PageHeader title="Games and servers">
         <template #meta>
@@ -174,9 +176,11 @@ function testConnection(game) {
                 <!-- The keys live in env, so the page can only say whether each is set. -->
                 <p class="flex flex-wrap items-center gap-3 pb-2 text-[12px] text-muted-foreground" data-testid="credentials">
                     <span v-for="option in keyStatus" :key="option.value" class="flex items-center gap-1" :data-testid="`credentials-${option.value}`">
-                        <PhCheckCircle v-if="option.credentialsSet" class="size-3.5 text-success" weight="fill" aria-hidden="true" />
+                        <PhWarningCircle v-if="keyFailing(option)" class="size-3.5 text-destructive" weight="fill" aria-hidden="true" />
+                        <PhCheckCircle v-else-if="option.credentialsSet" class="size-3.5 text-success" weight="fill" aria-hidden="true" />
                         <PhWarningCircle v-else class="size-3.5 text-warning" weight="fill" aria-hidden="true" />
-                        {{ option.label }} {{ option.credentialsSet ? 'key set' : 'key not set' }}
+                        <template v-if="keyFailing(option)">{{ option.label }} key set, reads failing</template>
+                        <template v-else>{{ option.label }} {{ option.credentialsSet ? 'key set' : 'key not set' }}</template>
                     </span>
                 </p>
             </div>
@@ -185,9 +189,10 @@ function testConnection(game) {
 
     <NoticeStack v-if="view === 'games' && down.length" class="mb-4">
         <Notice v-for="game in down" :key="game.id" tone="critical" :title="`${interfaceLabel(game.interface)} cannot be read since ${zulu(readings[game.id].failingSince)}`" :data-testid="`feed-down-${game.slug}`">
-            {{ readings[game.id].reason }}
+            {{ failureText(readings[game.id].reason).words }}
             {{ standIn(game) ? `Roll calls for ${game.sections} ${game.abbreviation ?? game.name} ${game.sections === 1 ? 'section is' : 'sections are'} read from ${interfaceLabel(standIn(game))} until it is fixed.` : `Nothing is read for ${game.name} until it answers again.` }}
             <button type="button" class="ml-1 underline underline-offset-2" :data-testid="`feed-down-open-${game.slug}`" @click="openConnections(game)">Open its connections</button>
+            <span v-if="failureText(readings[game.id].reason).raw" class="mt-1 block font-mono text-[11px] opacity-70" :data-testid="`feed-down-raw-${game.slug}`">{{ failureText(readings[game.id].reason).raw }}</span>
         </Notice>
     </NoticeStack>
     <Notice v-if="rowError && view === 'games'" tone="warning" class="mb-4" data-testid="row-error">{{ rowError }}</Notice>

@@ -8,11 +8,11 @@ test('a company commander reads the briefing and drills into a report', async ({
     await page.goto('/__e2e/login/Hale.S?to=/home');
 
     await expect(page.getByRole('heading', { name: 'This week', level: 1 })).toBeVisible();
-    await expect(page.getByTestId('home-week')).toHaveText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2}( \d{4})? – Fri \d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    await expect(page.getByTestId('home-week')).toHaveText(/^Week Ending \d{2}[A-Z]{3}\d{2} \(\d{2}[A-Z]{3}\d{2} to \d{2}[A-Z]{3}\d{2}\)$/);
 
-    // One sentence on where the week stands, naming the company: three of the eight section reports still open, and how
-    // far off the deadline is.
-    await expect(page.getByTestId('home-status')).toContainText("Alpha Company's report is holding: 3 of 8 section reports are still open.");
+    // Where the week stands: a Holding label, three of the eight section reports open, and how far off the deadline is.
+    await expect(page.getByTestId('home-status-label')).toHaveText('Holding');
+    await expect(page.getByTestId('home-status-text')).toHaveText('3 of 8 section reports open');
     await expect(page.getByTestId('countdown')).toHaveText(/^in (\d+ days?|\d+ hours?|under an hour)$|^Deadline passed$/);
 
     // The figures band: the six canonical KPIs, with history from last week's sent snapshots.
@@ -32,7 +32,7 @@ test('a company commander reads the briefing and drills into a report', async ({
     // Needs you: the three sections still holding up the chain, numbered.
     const needs = page.getByTestId('needs-you');
     await expect(needs.locator('[data-item="holding"]')).toHaveCount(3);
-    await expect(needs.locator('[data-item="holding"]').first()).toContainText('2nd Section report is a draft');
+    await expect(needs.locator('[data-item="holding"]').first()).toContainText('2nd Section 2/1/A/1-7 report is a draft');
     await expect(needs.locator('[data-item="holding"]').first()).toContainText('Holding up 1st Platoon');
 
     // The units: both platoons, each holding on its sections.
@@ -56,7 +56,7 @@ test('a section leader sees only their own section, with the week open', async (
     await page.goto('/__e2e/login/Vasquez.R?to=/home');
 
     await expect(page.getByTestId('kpi-tiles').locator('[data-kpi="strength"] [data-slot="figure-value"]')).toHaveText('8');
-    await expect(page.getByTestId('home-status')).toContainText('Your report is a draft.');
+    await expect(page.getByTestId('home-status-label')).toHaveText('Draft');
     await expect(page.getByTestId('subordinate-units').getByRole('heading', { name: 'Your section' })).toBeVisible();
     await expect(page.getByTestId('subordinate-units').locator('[data-unit]')).toHaveCount(1);
     await expect(page.getByTestId('week-steps-toggle')).toHaveAttribute('aria-expanded', 'true');

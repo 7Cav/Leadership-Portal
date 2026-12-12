@@ -61,7 +61,7 @@ it('runs every request as the billet: the red bar names it, and no Admin screens
         ->where('auth.user.id', $this->admin->id)
         ->where('auth.user.is_admin', false)
         ->where('auth.profile', null)
-        ->where('actingAs', ['kind' => 'unit', 'label' => 'Section Leader 2/1/A/1-7', 'admin' => 'Hale.S']));
+        ->where('actingAs', ['kind' => 'unit', 'label' => 'Section Leader 2/1/A/1-7', 'admin' => 'Hale.S', 'view' => true]));
 
     $this->actingAs($this->admin)->get('/settings/audit-log')->assertForbidden();
 });
@@ -129,6 +129,17 @@ it('stops, recorded as the Admin\'s own, and the Admin is an Admin again', funct
     ]);
     $this->actingAs($this->admin)->get('/home')->assertInertia(fn (Assert $page) => $page->where('auth.user.is_admin', true)->where('actingAs', null)->where('viewAs', null));
     $this->actingAs($this->admin)->get('/settings/audit-log')->assertOk();
+});
+
+it('goes from acting as a billet back to viewing that unit read only', function () {
+    abActAsBillet($this, $this->section);
+
+    $this->actingAs($this->admin)->post('/act-as/view')->assertRedirect('/home')->assertSessionHasNoErrors();
+
+    $this->actingAs($this->admin)->get('/home')->assertInertia(fn (Assert $page) => $page
+        ->where('actingAs', null)
+        ->where('viewAs.kind', 'unit')
+        ->where('viewAs.id', $this->section->id));
 });
 
 it('stops applying once the unit is deleted or the Admin loses the flag', function (string $change) {

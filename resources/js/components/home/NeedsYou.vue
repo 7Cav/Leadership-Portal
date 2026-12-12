@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { PhCaretRight, PhCheckCircle } from '@phosphor-icons/vue';
-import { attentionLine } from '@/lib/home';
+import { attentionLine, holdingGroupLine } from '@/lib/home';
 import NeedsAttention from '@/components/home/NeedsAttention.vue';
 
 // "Needs you" on Home (Story 10.15, the picked Epic 5 briefing): the first few things that need the leader as a numbered
@@ -10,6 +10,8 @@ import NeedsAttention from '@/components/home/NeedsAttention.vue';
 // to the screen that resolves it, and nothing else on the row, as the story draws it. "N more" opens the whole list
 // grouped by kind (NeedsAttention), with "see all" per kind and the side links the numbered rows leave out (the makeup
 // PM, the LOA post on the forum; both also on the trooper's page). The server decides what belongs; this only draws it.
+// On a regiment or battalion Home the server also sends `groups` (11DEC26): the reports still out summed per battalion or
+// company. Those rows stand in for the single report rows on the numbered list, so it never lists four of ninety sections.
 const props = defineProps({
     // `{ items, totals }` from HomeController.
     attention: { type: Object, required: true },
@@ -19,9 +21,27 @@ const TOP = 4;
 
 const all = ref(false);
 
-const top = computed(() => props.attention.items.slice(0, TOP).map((item) => ({ item, line: attentionLine(item) })));
+const groups = computed(() => props.attention.groups ?? []);
+
+// The rows in the server's order, the groups standing where the first single report row would.
+const top = computed(() => {
+    const grouped = groups.value.map((group) => ({ key: `group-${group.unit.id}`, kind: 'holding', href: group.href, line: holdingGroupLine(group), covers: group.holding }));
+    const rows = [];
+
+    const replaced = grouped.length > 0;
+
+    for (const item of props.attention.items) {
+        if (replaced && item.kind === 'holding') {
+            rows.push(...grouped.splice(0));
+            continue;
+        }
+        rows.push({ key: item.id, kind: item.kind, href: item.href, line: attentionLine(item), covers: 1 });
+    }
+
+    return [...rows, ...grouped].slice(0, TOP);
+});
 const total = computed(() => Object.values(props.attention.totals ?? {}).reduce((sum, count) => sum + (count ?? 0), 0));
-const more = computed(() => Math.max(total.value, props.attention.items.length) - top.value.length);
+const more = computed(() => Math.max(total.value, props.attention.items.length) - top.value.reduce((sum, row) => sum + row.covers, 0));
 </script>
 
 <template>
@@ -35,18 +55,18 @@ const more = computed(() => Math.max(total.value, props.attention.items.length) 
 
         <template v-else-if="!all">
             <ol class="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
-                <li v-for="({ item, line }, index) in top" :key="item.id">
+                <li v-for="(row, index) in top" :key="row.key">
                     <Link
-                        :href="item.href"
+                        :href="row.href"
                         class="flex items-center gap-4 px-5 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-                        :data-item="item.kind"
+                        :data-item="row.kind"
                     >
                         <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold tabular-nums" aria-hidden="true">{{ index + 1 }}</span>
                         <span class="min-w-0 flex-1">
-                            <span class="block font-medium">{{ line.label }}</span>
-                            <span class="block text-[12px] text-muted-foreground">{{ line.detail }}</span>
+                            <span class="block font-medium">{{ row.line.label }}</span>
+                            <span class="block text-[12px] text-muted-foreground">{{ row.line.detail }}</span>
                         </span>
-                        <span class="hidden text-[13px] whitespace-nowrap text-muted-foreground sm:inline">{{ line.action }}</span>
+                        <span class="hidden text-[13px] whitespace-nowrap text-muted-foreground sm:inline">{{ row.line.action }}</span>
                         <PhCaretRight class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     </Link>
                 </li>

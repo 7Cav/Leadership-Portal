@@ -12,7 +12,7 @@ const screen = (name) => ({
 });
 
 export default {
-    title: 'Rework/Epic 1 Access and shell/Variant 4 Enterprise console',
+    title: 'Rework/Epic 1 Access and shell/Picked 4 Enterprise console',
     parameters: { layout: 'fullscreen', docs: { description: { component: 'What a top-10 company expects from Microsoft 365 admin, Salesforce, ServiceNow, Stripe and Workday: global header with search, help, notifications and account; grouped collapsible nav; breadcrumbs; saved views over a data grid with filters, columns, sorting, bulk actions and pagination; a record flyout; an identity-provider sign-in; the standard impersonation bar.' } } },
 };
 

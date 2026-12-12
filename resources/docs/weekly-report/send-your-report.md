@@ -3,7 +3,7 @@ title: Write and send your report
 summary: Check your numbers, fill in the subject and notes, then freeze and send the report up the chain.
 section: weekly-report
 order: 1
-updated: 2026-11-15
+updated: 2026-12-11
 audience: leader
 page: /reports
 weekly: true
@@ -11,6 +11,14 @@ minutes: 10
 ---
 
 > [!why] Your report is what your chain of command reads about your unit's week. Sending it freezes the numbers, so what they read never changes after you send.
+
+
+> [!short]
+>
+> 1. Choose **Reports** in the sidebar. A section leader lands on their own section's report.
+> 2. Work down **Before you send** on the left until nothing is open: a reason for each unaccounted trooper, the **Training subject** and your **Notes for command**.
+> 3. Read the preview on the right and tick **I have read the preview and my notes as command will see them**.
+> 4. Choose **Review and send**, then **Send report**. It is due by Saturday 2359Z.
 
 ## Open your report
 

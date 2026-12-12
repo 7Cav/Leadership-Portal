@@ -144,15 +144,29 @@ describe('Settings/StaffGrants', () => {
         expect(wrapper.find('[data-testid="grant-form"]').exists()).toBe(false);
     });
 
-    it('opens on the grant form and the Admins for an Admin when there are no grants', async () => {
-        const wrapper = mount(StaffGrants, {
-            props: { grants: [], units: UNITS, users: USERS, adminViaBillet: [{ id: 31, title: 'Regimental Chief of Staff', group: 'Regimental HQ', adminGroup: true, holders: ['COL Mercer.T'], own: false }], isAdmin: true },
-        });
+    it('lands an Admin on the Admins, form closed, when there are no grants (11DEC26)', async () => {
+        const adminViaBillet = [
+            { id: 31, title: 'Regimental Chief of Staff', group: 'Regimental HQ', adminGroup: true, holders: ['COL Mercer.T'], own: false },
+            { id: 32, title: 'S6 1IC', group: 'S6', adminGroup: true, holders: ['CPT Lowe.B'], own: false },
+            { id: 33, title: 'Regimental Commanding Officer', group: 'Regimental HQ', adminGroup: true, holders: ['GEN Hart.D'], own: false },
+            { id: 34, title: 'Regimental Command Sergeant Major', group: 'Regimental HQ', adminGroup: true, holders: ['CSM Pell.R'], own: false },
+            { id: 35, title: 'Regimental Deputy Chief of Staff', group: 'Regimental HQ', adminGroup: true, holders: ['MG Ruiz.O'], own: false },
+            { id: 36, title: 'Regimental Executive Officer', group: 'Regimental HQ', adminGroup: true, holders: ['GEN Moss.K'], own: false },
+        ];
+        const wrapper = mount(StaffGrants, { props: { grants: [], units: UNITS, users: USERS, adminViaBillet, isAdmin: true } });
 
-        expect(wrapper.find('[data-testid="grant-form"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="person-n:COL Mercer.T"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="grant-form"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="grants-empty"]').text()).toContain('No staff grants yet');
+        expect(wrapper.get('[data-testid="people-heading"]').text()).toBe('Admins · 6');
+        expect(wrapper.find('[data-testid="no-grants-note"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="person-admin-n:COL Mercer.T"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="no-grants-note"]').text()).toBe('Nobody has a grant yet; these are the Admins.');
+
+        // Command order: CO, XO, Chief of Staff, deputy, CSM, then the staff.
+        const order = wrapper.findAll('[data-testid^="person-n:"]').map((row) => row.attributes('data-testid'));
+        expect(order).toEqual(['person-n:GEN Hart.D', 'person-n:GEN Moss.K', 'person-n:COL Mercer.T', 'person-n:MG Ruiz.O', 'person-n:CSM Pell.R', 'person-n:CPT Lowe.B']);
+
+        await wrapper.get('[data-testid="new-grant"]').trigger('click');
+        expect(wrapper.find('[data-testid="grant-form"]').exists()).toBe(true);
     });
 
     it('lists a grant holder who is also an Admin by billet once, with both their billet and their grants', async () => {

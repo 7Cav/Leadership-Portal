@@ -303,8 +303,8 @@ it('gives anyone else a picker of the sections in their scope, grouped by platoo
             ->component('Rollcall')
             ->where('section', null)
             ->where('sections', [
-                ['id' => $this->section->id, 'designation' => '2/1/A/1-7', 'name' => '2nd Section', 'platoon' => '1/A/1-7', 'platoonName' => '1st Platoon', 'label' => null, 'progress' => EMPTY_PROGRESS, ...EMPTY_LIST_ROW],
-                ['id' => $this->sibling->id, 'designation' => '3/1/A/1-7', 'name' => '3rd Section', 'platoon' => '1/A/1-7', 'platoonName' => '1st Platoon', 'label' => null, 'progress' => EMPTY_PROGRESS, ...EMPTY_LIST_ROW],
+                ['id' => $this->section->id, 'designation' => '2/1/A/1-7', 'name' => '2nd Section', 'platoon' => '1/A/1-7', 'platoonName' => '1st Platoon', 'company' => null, 'companyName' => null, 'label' => null, 'progress' => EMPTY_PROGRESS, ...EMPTY_LIST_ROW],
+                ['id' => $this->sibling->id, 'designation' => '3/1/A/1-7', 'name' => '3rd Section', 'platoon' => '1/A/1-7', 'platoonName' => '1st Platoon', 'company' => null, 'companyName' => null, 'label' => null, 'progress' => EMPTY_PROGRESS, ...EMPTY_LIST_ROW],
             ]));
 });
 
@@ -323,8 +323,8 @@ it('names who leads each section on the week list, by the trooper its billet map
 const EMPTY_PROGRESS = ['strength' => 0, 'onLoa' => 0, 'unsigned' => 0, 'unmarked' => 0, 'started' => false, 'posted' => false];
 
 // A section with nobody to sign or mark and no slot, on the week list (Story 10.12): on the three-step flow there is
-// no create or post step, so with nothing left to do it reads ready.
-const EMPTY_LIST_ROW = ['leader' => null, 'practiceAt' => null, 'signed' => null, 'marked' => null, 'stage' => 'ready'];
+// no create or post step, so with nothing left to do it reads ready. Nobody on it and nothing started: empty (11DEC26).
+const EMPTY_LIST_ROW = ['leader' => null, 'practiceAt' => null, 'signed' => null, 'marked' => null, 'stage' => 'ready', 'empty' => true];
 
 it('gives the week list each section\'s tallies and stage, and a rail of weeks with what still needs doing (Story 10.12)', function () {
     $platoonLeader = User::factory()->serving()->create();
@@ -361,6 +361,19 @@ it('leaves a week off a section created after it, and counts a week a demo repor
 
     $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
         ->assertInertia(fn ($page) => $page->where('weekRail.1.needs', 0));
+});
+
+it('leaves a section nobody is on out of the rail, this week and earlier ones, and marks it empty on the list (11DEC26)', function () {
+    $platoonLeader = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $platoonLeader->id, 'unit_id' => $this->platoon->id]);
+    Unit::query()->whereKey([$this->section->id, $this->sibling->id])->update(['created_at' => '2026-08-01 00:00:00']);
+    rollcallTrooper($this->section);
+
+    $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
+        ->assertInertia(fn ($page) => $page
+            ->where('sections.0.empty', false)
+            ->where('sections.1.empty', true)
+            ->where('weekRail.0.needs', 1));
 });
 
 it('does not call last week late on reporting Saturday, before its report is due at 2359Z (Story 10.12 review findings)', function () {

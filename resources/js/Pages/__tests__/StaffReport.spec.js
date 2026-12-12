@@ -538,7 +538,7 @@ describe('StaffReport page', () => {
             health: HEALTH,
         });
 
-        expect(wrapper.find('[data-testid="staff-hq-health"]').text()).toContain('1/A/1-7 this week');
+        expect(wrapper.find('[data-testid="staff-hq-health"]').text()).toContain('Figures for this week');
         expect(wrapper.find('[data-testid="health-sp"]').text()).toContain('75%');
     });
 

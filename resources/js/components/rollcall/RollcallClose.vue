@@ -2,7 +2,9 @@
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { PhCaretLeft, PhCaretRight, PhCheck, PhCheckCircle, PhCircle, PhCopy } from '@phosphor-icons/vue';
+import MotionCheck from '@/components/motion/MotionCheck.vue';
 import { Button } from '@/components/ui/button';
+import { useMotion } from '@/composables/useMotion';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -23,6 +25,8 @@ const props = defineProps({
     editedSincePost: { type: Boolean, default: false },
     // The BBCode on screen is the one last copied.
     copied: { type: Boolean, default: false },
+    // A copy just worked: the copy icon shows a check drawing itself for a moment.
+    copyFlash: { type: Boolean, default: false },
     // The post can be copied (the template renders).
     postReady: { type: Boolean, default: false },
     // `countsOf()` of the section's troopers.
@@ -49,6 +53,12 @@ const props = defineProps({
     // The report's draft as the close step writes it: `{ notes, unaccounted: [{ trooper_id, reason }], reasons: [{ value, label }] }`.
     draft: { type: Object, default: () => ({ notes: null, unaccounted: [], reasons: [] }) },
 });
+
+// Closing (motion system, Closed B "ring and count", 11DEC26; not picked yet, the recommendation): the sent line comes
+// up with a check that draws its ring and then its tick. Only on the send itself, never on opening a closed week.
+const { moment, onTurnsTrue } = useMotion();
+const { playing: justSent, play: playSent } = moment(1600);
+onTurnsTrue(() => props.report.sent, playSent);
 
 const emit = defineEmits(['copy', 'mark-posted', 'unmark-edited', 'send', 'update:draft', 'back', 'confirm']);
 const moreOpen = ref(false);
@@ -117,7 +127,7 @@ function onEdited(value) {
                     </p>
                     <div class="mt-2 flex flex-wrap items-center gap-4">
                         <Button variant="secondary" :disabled="!postReady" data-testid="close-copy" @click="emit('copy')">
-                            <PhCopy />{{ copied ? 'Copy again' : 'Copy the post' }}
+                            <MotionCheck v-if="copyFlash" play class="size-4" data-testid="copied-check" /><PhCopy v-else />{{ copied ? 'Copy again' : 'Copy the post' }}
                         </Button>
                         <label class="inline-flex items-center gap-2 text-[13px]">
                             <Checkbox
@@ -217,8 +227,9 @@ function onEdited(value) {
             >
                 Close and send report
             </Button>
-            <p v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" data-testid="close-sent">
-                <span class="inline-flex items-center gap-1.5 text-success"><PhCheckCircle class="size-4" aria-hidden="true" />Closed and sent to {{ destination }}</span>
+            <p v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" :class="justSent && 'animate-motion-rise'" data-testid="close-sent">
+                <span class="inline-flex items-center gap-1.5 text-success"
+                    ><MotionCheck v-if="justSent" ring play class="size-5" data-testid="close-sent-check" /><PhCheckCircle v-else class="size-4" aria-hidden="true" />Closed and sent to {{ destination }}</span>
                 <Link :href="report.href" class="underline underline-offset-2 hover:text-foreground">Open the weekly report</Link>
             </p>
         </div>

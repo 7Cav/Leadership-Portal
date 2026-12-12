@@ -13,7 +13,7 @@ page: /game-identities
 ## Open Game identities
 
 1. Choose **Game identities** in the sidebar.
-2. Every serving trooper in your units is listed, with a column for each game. A linked game shows the end of the ID and its kind; a missing one shows **Add**, in red for the game their unit plays. **Missing** followed by the game, such as **Missing HLL**, shows the troopers with no link for the game their unit plays, and is where the page opens. **Missing any game** also shows troopers missing only other games; **Everyone** shows them all. Admins also see **Kept identities**.
+2. Every serving trooper in your units is listed, with a column for each game. A linked game shows the end of the ID and its kind; a missing one shows **Add**, in red for the game their unit plays. **Missing** followed by the game, such as **Missing HLL**, shows the troopers with no link for the game their unit plays, and is where the page opens. **Missing any game** also shows troopers missing only other games, and is left out when that is everyone. **No ID on any game** shows the troopers with no identity at all; **Everyone** shows them all. Admins also see **Kept identities**.
 
 Only the game a trooper's unit plays is needed. Links on other games are optional: they help when a trooper turns up on another game's server, but nothing warns about them. The figures at the top show, for each game, how many of the troopers whose unit plays it are linked. A game no unit of yours plays counts everyone and says it is optional.
 

@@ -35,14 +35,35 @@ describe('Order of battle (roster-s2)', () => {
         const wrapper = factory();
         const header = wrapper.get('[data-testid="toggle-2"]');
 
-        expect(header.text()).toMatch(/^1st Section\s*2\s*1\/1\/A\/1-7/);
+        expect(header.text()).toMatch(/^1st Section\s*\(2\)\s*1\/1\/A\/1-7/);
         expect(header.get('[data-testid="section-count"]').element.nextElementSibling.dataset.testid).toBe('section-callsign');
         expect(header.find('[data-testid="section-leader"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="trooper-10"]').classes()).toContain('is-pin');
 
+    });
+
+    it("pins a unit's lead placed elsewhere, or nowhere, as the first row of its group, out of the group's count (11DEC26)", () => {
         const { units, troopers } = roster();
-        const unplacedLead = factory({ units, troopers: troopers.filter((t) => t.id !== 10) });
-        expect(unplacedLead.get('[data-testid="toggle-2"] [data-testid="section-leader"]').text()).toBe('Led by SGT Abernathy.L');
+        const lead = trooper(10, 2, { name: 'Abernathy.L', rank: 'SGT', role: 'SL', billet: 'Rifleman', leads: true, placedIn: '2/1/A/1-7' });
+        const withLead = units.map((unit) => (unit.id === 2 ? { ...unit, leaderRow: lead } : unit));
+        const wrapper = factory({ units: withLead, troopers: troopers.filter((t) => t.id !== 10) });
+
+        const section = wrapper.get('[data-testid="section-2"]').element;
+        const first = section.nextElementSibling;
+        expect(first.dataset.testid).toBe('lead-2');
+        expect(first.classList).toContain('is-pin');
+        expect(first.querySelector('[data-testid="billet"]').textContent).toBe('SL,');
+        expect(first.querySelector('[data-testid="lead-placed-in"]').textContent).toBe('placed in 2/1/A/1-7');
+        expect(wrapper.get('[data-testid="toggle-2"] [data-testid="section-count"]').text()).toBe('(1)');
+        expect(wrapper.find('[data-testid="section-leader"]').exists()).toBe(false);
+
+        // A platoon's lead with no staff placed on it gets its HQ group, the lead its one row.
+        const pl = trooper(50, 1, { name: 'Brennan.J', rank: '1LT', role: 'PL', billet: null, leads: true, placedIn: null });
+        const withPl = units.map((unit) => (unit.id === 1 ? { ...unit, leaderRow: pl } : unit));
+        const platoon = factory({ units: [{ id: 9, type: 'company', name: 'Alpha Company', callsign: 'A/1-7', parentId: null, leader: null, kpis: units[0].kpis }, ...withPl], troopers });
+        const hq = platoon.get('[data-testid="section-hq-1"]').element;
+        expect(hq.nextElementSibling.dataset.testid).toBe('lead-1');
+        expect(hq.nextElementSibling.querySelector('[data-testid="lead-placed-in"]')).toBeNull();
     });
 
     it("shows a section's nickname on its row in a platoon roster, and none across a battalion", () => {
@@ -67,11 +88,12 @@ describe('Order of battle (roster-s2)', () => {
         const rows = wrapper.findAll('tbody tr').map((tr) => tr.attributes('data-testid'));
 
         expect(rows).toEqual(['section-2', 'trooper-10', 'trooper-11', 'section-3', 'trooper-13', 'trooper-12']);
-        expect(wrapper.find('[data-testid="trooper-10"]').text()).toContain('Section Leader');
+        expect(wrapper.find('[data-testid="trooper-10"] [data-testid="billet"]').text()).toBe('SL');
     });
 
-    // The picked grid writes the billet in words, with no short-name tag before it (Story 10.7 story match).
-    it("prints each trooper's billet in words, with no tag before it", () => {
+    // The billet with no short-name tag before it (Story 10.7 story match), a command billet by its short name and no
+    // unit path, since the row already sits under its unit (live review 11DEC26). The full title stays on the hover.
+    it("prints each trooper's billet short, with no tag before it and no unit path", () => {
         const wrapper = factory({ troopers: [
             trooper(10, 2, { name: 'Abernathy.L', rank: 'SGT', role: 'Acting SL', billet: 'Rifleman' }),
             trooper(11, 2, { name: 'Ferreira.D', rank: 'CPL', role: 'ASL', billet: 'Assistant Section Leader' }),
@@ -81,8 +103,10 @@ describe('Order of battle (roster-s2)', () => {
         const billet = (id) => wrapper.find(`[data-testid="trooper-${id}"] td:nth-child(2)`);
 
         expect(billet(10).text()).toBe('Rifleman');
-        expect(billet(11).text()).toBe('Assistant Section Leader');
-        expect(billet(15).text()).toBe('Platoon Sergeant 1/A/1-7');
+        expect(billet(11).text()).toBe('ASL');
+        expect(billet(15).text()).toBe('PSG');
+        expect(billet(15).find('[data-testid="billet"]').attributes('title')).toBe('Platoon Sergeant 1/A/1-7');
+        expect(billet(10).find('[data-testid="billet"]').attributes('title')).toBeUndefined();
         expect(wrapper.findAll('tbody td:nth-child(2) .bg-foreground')).toHaveLength(0);
     });
 
@@ -104,7 +128,7 @@ describe('Order of battle (roster-s2)', () => {
         const wrapper = factory({ troopers: [...troopers, trooper(16, 1, { name: 'Brennan.J', rank: '2LT', role: 'PL', billet: 'Platoon Leader' }), trooper(17, 1, { name: 'Haas.L', billet: 'Platoon Medic' })], units });
         const header = wrapper.get('[data-testid="toggle-hq-1"]');
 
-        expect(header.text()).toMatch(/^Platoon HQ\s*2\s*1\/A\/1-7 HQ/);
+        expect(header.text()).toMatch(/^Platoon HQ\s*\(2\)\s*1\/A\/1-7 HQ/);
         expect(wrapper.get('[data-testid="trooper-16"]').classes()).toContain('is-pin');
 
         await header.trigger('click');
@@ -250,6 +274,25 @@ describe('Order of battle (roster-s2)', () => {
         await wrapper.vm.$nextTick();
 
         expect(wrapper.findAll('[data-member]').map((tr) => tr.attributes('data-testid'))).toEqual(['trooper-12']);
+    });
+
+    it('draws the rank insignia before each trooper on the roster rows', () => {
+        const row = factory().get('[data-testid="trooper-link"]').element.parentElement;
+
+        expect(row.querySelector('[data-testid="rank-insignia"]')).not.toBeNull();
+    });
+
+    it('names every section with its platoon once two sections share a name, so the Section filter reads one way', () => {
+        const { units, troopers } = roster();
+        units.unshift({ id: 9, type: 'company', name: 'Alpha Company', callsign: 'A/1-7', parentId: null, leader: null, kpis: units[0].kpis });
+        units.push({ id: 6, type: 'platoon', name: '2nd Platoon', callsign: '2/A/1-7', parentId: 9, leader: null, kpis: units[0].kpis });
+        units.push({ id: 7, type: 'section', name: '1st Section', callsign: '1/2/A/1-7', parentId: 6, leader: null, kpis: units[0].kpis });
+        const wrapper = factory({ units, troopers });
+        const labels = wrapper.findComponent(GridToolbar).props('filters').find((filter) => filter.key === 'section').options.map((option) => option.label);
+
+        expect(labels).toContain('2nd Section, 1st Platoon');
+        expect(labels).toContain('1st Section, 2nd Platoon');
+        expect(labels.filter((label) => /Section$/.test(label))).toEqual([]);
     });
 
     it('offers to clear a filter that matches nobody', async () => {
@@ -446,7 +489,7 @@ describe('sortable columns', () => {
         await wrapper.find('[data-testid="sort-name"]').trigger('click');
 
         expect(wrapper.find('[data-testid="trooper-10"]').classes()).not.toContain('is-pin');
-        expect(wrapper.find('[data-testid="trooper-10"]').text()).toContain('Section Leader');
+        expect(wrapper.find('[data-testid="trooper-10"] [data-testid="billet"]').text()).toBe('SL');
     });
 
     it('remembers the choice in this browser, and the reset clears it', async () => {
@@ -479,5 +522,46 @@ describe('sortable columns', () => {
 
         expect(ariaSort(wrapper, 'trooper')).toBe('ascending');
         expect(memberOrder(wrapper)).toEqual(['section-2', 'trooper-10', 'trooper-11', 'section-3', 'trooper-12', 'trooper-13']);
+    });
+});
+
+// Live review 11DEC26: the missing-ID warning on every row became a count on the header, and a 0% on a unit that never
+// posted a roll call reads quiet, not red.
+describe('header counts and quiet figures', () => {
+    it('counts troopers without their game ID on the section row, with a quiet mark on each row', () => {
+        const { units, troopers } = roster();
+        troopers.filter((t) => t.sectionId === 2).forEach((t) => Object.assign(t, { missingGame: 'Arma Reforger', missingGameAutomatic: false }));
+        const wrapper = factory({ units, troopers });
+
+        expect(wrapper.find('[data-testid="section-no-id"]').text()).toBe('2 without an Arma Reforger ID');
+        const mark = wrapper.find('[data-testid="trooper-10"] [data-testid="missing-identity"]');
+        expect(mark.classes()).toContain('text-muted-foreground');
+        expect(mark.classes()).not.toContain('text-warning');
+    });
+
+    it('keeps the section counts on the same line as its name', () => {
+        const wrapper = factory();
+        const counts = wrapper.find('[data-testid="section-3"] [data-testid="section-counts"]');
+
+        expect(counts.exists()).toBe(true);
+        expect(counts.element.parentElement.classList).toContain('flex-nowrap');
+    });
+
+    it('shows a 0% quiet where no roll call was posted, and red where one was', () => {
+        const { units, troopers } = roster();
+        units.find((u) => u.id === 3).kpis.rc = [0, 8];
+        troopers.filter((t) => t.sectionId === 3).forEach((t) => (t.weeks = t.weeks.map(() => null)));
+        const quiet = factory({ units, troopers });
+        const cell = quiet.find('[data-testid="section-3"] td.text-right');
+        expect(cell.classes()).not.toContain('text-destructive');
+        expect(cell.attributes('title')).toBe('No roll call posted for this unit in these weeks');
+
+        const posted = roster();
+        posted.units.find((u) => u.id === 3).kpis.rc = [0, 8];
+        expect(factory(posted).find('[data-testid="section-3"] td.text-right').classes()).toContain('text-destructive');
+    });
+
+    it('sets fixed column widths, so headers stay put when a section opens', () => {
+        expect(factory().findAll('colgroup col').length).toBe(factory().findAll('thead th').length);
     });
 });

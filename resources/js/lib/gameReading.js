@@ -4,6 +4,7 @@
 
 export const READING = {
     ok: { label: 'Reading', tone: 'good' },
+    stale: { label: 'Stale', tone: 'warn' },
     failing: { label: 'Failing', tone: 'bad' },
     no_server: { label: 'No server selected', tone: 'warn' },
     not_set_up: { label: 'Not set up', tone: 'neutral', dashed: true },
@@ -16,11 +17,15 @@ export const ENV_KEYS = { crcon: 'CRCON_API_KEY', battlemetrics: 'BATTLEMETRICS_
 // A source's failure counts when it is newer than its last good read, so one that failed and then answered is working.
 export const failingNow = (source) => source.lastFailedAt !== null && source.lastFailedAt !== undefined && (!source.lastSucceededAt || source.lastFailedAt > source.lastSucceededAt);
 
+// A game read at practice reads at least weekly, so a last good read older than this is called stale, not Reading
+// (a feed that stopped answering without recording a failure would otherwise stay green for weeks).
+export const STALE_AFTER_DAYS = 8;
+
 const latest = (values) => values.filter(Boolean).sort().at(-1) ?? null;
 
 // `game` is the reading row from the servers data: `{ interface, captureConfigured, readsEnvServer, connections }`.
-// Returns `{ state, lastRead, failingSince, reason, fallingBack, missingCredentials? }`.
-export function readingOf(game) {
+// Returns `{ state, lastRead, failingSince, reason, fallingBack, missingCredentials? }`. `now` is for tests.
+export function readingOf(game, now = new Date()) {
     const sources = (game?.connections ?? []).flatMap((connection) => connection.sources);
     const lastRead = latest(sources.map((source) => source.lastSucceededAt));
     const base = { lastRead, failingSince: null, reason: null, fallingBack: false };
@@ -40,7 +45,30 @@ export function readingOf(game) {
     if (!sources.length || sources.some((source) => source.noServer)) return { ...base, state: 'no_server' };
     if (!game.captureConfigured || sources.some((source) => !source.configured)) return { ...base, state: 'not_set_up', missingCredentials: true };
 
+    if (lastRead && now.getTime() - new Date(lastRead).getTime() > STALE_AFTER_DAYS * 86400000) return { ...base, state: 'stale' };
+
     return { ...base, state: 'ok' };
+}
+
+// What a recorded failure reason means, in words, with the raw reason kept as a detail. A reason reads like
+// `nightwatch: http_error (HTTP 401)`, sometimes followed by a sentence of its own, which is then the words.
+const STATUS_WORDS = { 401: 'The key was rejected.', 403: 'The key was rejected.', 404: 'The server was not found.', 429: 'Too many requests: the service is rate limiting the portal.' };
+const CODE_WORDS = {
+    misconfigured: 'Not configured: a key, address or server id is missing.',
+    unreachable: 'Could not connect to the service.',
+    malformed: 'The service answered with something the portal could not use.',
+    truncated: 'The match list was cut short, so it may be incomplete.',
+};
+export function failureText(reason) {
+    if (!reason) return { words: null, raw: null };
+    const match = /^([a-z_]+):\s*([a-z_]+)(?:\s*\(HTTP (\d+)\))?\.?\s*(.*)$/s.exec(reason.trim());
+    if (!match) return { words: reason, raw: null };
+    const [, , code, status, rest] = match;
+    const raw = reason.trim().slice(0, reason.trim().length - rest.length).replace(/[.\s]+$/, '');
+    if (rest) return { words: rest, raw };
+    const words = (status && (STATUS_WORDS[status] ?? (Number(status) >= 500 ? 'The service had an error on its side.' : null))) ?? CODE_WORDS[code] ?? (code === 'http_error' ? 'The service answered with an error.' : reason);
+
+    return { words, raw };
 }
 
 // The interface attendance is read from while a game's own source fails: the first source that answered since, in a

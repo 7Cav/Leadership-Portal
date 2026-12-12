@@ -16,7 +16,7 @@ import SavedViews from '@/components/patterns/SavedViews.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { dayWords, dayZuluWords, weekLabel, weekPhrase, weekWords } from '@/lib/forumDate';
+import { forumZulu, weekLabel, weekPhrase, weekTitle } from '@/lib/forumDate';
 import { countdownWords } from '@/lib/reportDeadline';
 import { useDueCountdown } from '@/composables/useDueCountdown';
 import { attendedText, presenceAnswer, sheetText } from '@/lib/staffReport';
@@ -51,12 +51,20 @@ const props = defineProps({
 const countdown = useDueCountdown(() => props.week.due, { sent: () => props.own?.status === 'sent', showOverdue: () => !!props.own });
 const dueNote = computed(() => countdownWords(countdown.value));
 
+// The due time in the house style, with its weekday: `Sat 12DEC26 23 59Z`.
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const dueWords = (value) => `${DAYS[new Date(value).getUTCDay()]} ${forumZulu(value)}`;
+
+// The names of who owes last week stay folded under the count: an Admin can read 70 and more (live review 11DEC26).
+const owingShown = ref(false);
+
 const owedTitle = computed(() =>
     props.owed ? `${props.owed.count} ${props.owed.count === 1 ? 'staff member has' : 'staff have'} not sent the report for ${weekLabel(props.owed.week)}.` : null,
 );
 
 // Who on the list still owes the week before's report, named in the notice as the picked overview does.
-const owingNames = computed(() => props.groups.flatMap((group) => group.rows.filter((row) => row.owesPrevious).map((row) => row.name)).join(', '));
+const owing = computed(() => props.groups.flatMap((group) => group.rows.filter((row) => row.owesPrevious).map((row) => row.name)));
+const owingNames = computed(() => owing.value.join(', '));
 
 const STATUS = {
     sent: { label: 'Sent', tone: 'good' },
@@ -94,11 +102,11 @@ function openRow(event, row) {
 <template>
     <Head :title="`Staff reports, ${weekPhrase(week.start)} · 7Cav Leadership Portal`" />
 
-    <div class="flex max-w-[1100px] flex-col gap-4" data-testid="staff-reports-page">
+    <div class="flex flex-col gap-4" data-testid="staff-reports-page">
         <PageHeader title="Staff reports" class="!mb-2">
             <template #meta>
-                <span data-testid="week-heading">Week of {{ dayWords(week.start) }} · {{ weekWords(week.start) }}</span> ·
-                <span data-testid="due-line">due {{ dayZuluWords(week.due) }}<template v-if="dueNote">, {{ dueNote }}</template></span>
+                <span data-testid="week-heading">{{ weekTitle(week.start) }}</span> ·
+                <span data-testid="due-line">due {{ dueWords(week.due) }}<template v-if="dueNote">, {{ dueNote }}</template></span>
             </template>
             <template #actions>
                 <nav class="flex items-center gap-1" aria-label="Choose week">
@@ -120,7 +128,7 @@ function openRow(event, row) {
                 <p class="text-[12px] text-muted-foreground">
                     <template v-if="own.status === 'sent'">Sent · attended: {{ attendedText(own) }}</template>
                     <StaffReportConflict v-if="own.status === 'sent'" :name="own.name" :sections="own.conflict" compact class="ml-1.5" />
-                    <template v-else>Not sent yet · due {{ dayZuluWords(week.due) }}</template>
+                    <template v-else>Not sent yet · due {{ dueWords(week.due) }}</template>
                 </p>
                 <p v-if="own.owesPrevious" class="mt-1 text-[12px] text-destructive" data-testid="own-owed-week">
                     Your report for {{ weekLabel(week.previous) }} is not sent.
@@ -136,7 +144,16 @@ function openRow(event, row) {
         </Card>
 
         <NoticeStack v-if="owed">
-            <OwedWeekNotice tone="warning" :owed="owed.week" :href="weekUrl(owed.week)" :title="owedTitle" data-testid="staff-owed-week">{{ owingNames ? `${owingNames}, marked below.` : 'They are marked below.' }}</OwedWeekNotice>
+            <OwedWeekNotice tone="warning" :owed="owed.week" :href="weekUrl(owed.week)" :title="owedTitle" data-testid="staff-owed-week">
+                <template v-if="owing.length > 3">
+                    <template v-if="owingShown">{{ owingNames }}, marked below. </template>
+                    <template v-else>They are marked below. </template>
+                    <button type="button" class="font-medium underline underline-offset-2" :aria-expanded="owingShown" data-testid="staff-owed-names-toggle" @click="owingShown = !owingShown">
+                        {{ owingShown ? 'Hide the names' : `Show all ${owing.length} names` }}
+                    </button>
+                </template>
+                <template v-else>{{ owingNames ? `${owingNames}, marked below.` : 'They are marked below.' }}</template>
+            </OwedWeekNotice>
         </NoticeStack>
 
         <StaffHqHealth v-if="health" :health="health" :hq-href="hqUrl" />

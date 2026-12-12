@@ -17,8 +17,6 @@ use Saloon\Http\Request;
  */
 class FetchServerSessionsRequest extends Request
 {
-    public const PAGE_SIZE = 100;
-
     protected Method $method = Method::GET;
 
     public function __construct(
@@ -41,8 +39,8 @@ class FetchServerSessionsRequest extends Request
     {
         // The `links.next` query (the cursor) goes first and the window filters are written over it,
         // so a link carrying its own `start`, `stop` or `include` can never widen the read beyond the window.
+        // No `page[size]`: BattleMetrics answers 400 to any `page` parameter on this endpoint (seen 11DEC26).
         return [
-            'page[size]' => self::PAGE_SIZE,
             ...($this->nextQuery ?? []),
             'start' => $this->start->format('Y-m-d\TH:i:s\Z'),
             'stop' => $this->end->format('Y-m-d\TH:i:s\Z'),
