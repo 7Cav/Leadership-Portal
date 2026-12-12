@@ -99,3 +99,23 @@ describe('RepliesReadNow', () => {
         expect(wrapper.get('[data-testid="test-signer-until"]').text()).toMatch(/until 09OCT26 16.?20Z/);
     });
 });
+
+describe('RepliesReadNow in demo mode', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the thread by itself, and only speaks up when a signature changed', async () => {
+        vi.useFakeTimers();
+        postJson.mockResolvedValueOnce({ ok: true, status: 200, data: { signed: 0, cleared: 0, unrecognised: 0 } });
+        postJson.mockResolvedValueOnce({ ok: true, status: 200, data: { signed: 1, cleared: 0, unrecognised: 0 } });
+        const wrapper = factory({ autoRead: true });
+
+        expect(wrapper.get('[data-testid="auto-read"]').text()).toContain('every 10 seconds');
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(postJson).toHaveBeenLastCalledWith('/rollcall/7/replies/read', { week: '2026-10-03', auto: true });
+        expect(toast.success).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(toast.success).toHaveBeenCalledWith('Read the thread: 1 signature set');
+        expect(wrapper.emitted('read')).toHaveLength(1);
+    });
+});

@@ -45,3 +45,7 @@ export const AdminOn = {
         },
     }),
 };
+export const DemoMode = {
+    name: 'Leader · demo mode on',
+    ...inHeader({ canRead: true, autoRead: true, canTestSign: true, testSigner: { trooperId: 2, until: '2026-12-13T09:30:00+00:00', mine: true } }),
+};

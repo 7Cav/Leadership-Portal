@@ -28,6 +28,8 @@ const props = defineProps({
     weeks: { type: Object, required: true },
     recentWeeks: { type: Array, required: true },
     result: { type: Object, default: null },
+    // Demo mode: the roll call's test signer for Admins, and replies read by themselves on Sign and mark.
+    demoMode: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -76,6 +78,14 @@ function pickUnit(id) {
 }
 
 const form = useForm({ unit_id: null, weeks: props.weeks.default });
+const modeForm = useForm({ on: false });
+function toggleDemoMode() {
+    modeForm.on = !props.demoMode;
+    modeForm.post('/settings/demo-data/mode', {
+        preserveScroll: true,
+        onSuccess: () => toast.success(modeForm.on ? 'Demo mode is on' : 'Demo mode is off'),
+    });
+}
 
 const weeksValid = computed(() => Number.isInteger(Number(form.weeks)) && form.weeks >= 1 && form.weeks <= props.weeks.max);
 const span = computed(() => {
@@ -167,6 +177,31 @@ const count = (value) => Number(value).toLocaleString('en-US');
                     </span>
                 </Notice>
         </NoticeStack>
+
+        <section class="flex flex-wrap items-start justify-between gap-4 rounded-md border border-border bg-card px-6 py-5" aria-labelledby="demo-mode-title" data-testid="demo-mode">
+            <div class="min-w-0 flex-[1_1_24rem]">
+                <h2 id="demo-mode-title" class="flex items-center gap-2 font-semibold">
+                    Demo mode
+                    <span :class="['rounded-full px-2 py-0.5 text-[11px] font-medium', demoMode ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground']" data-testid="demo-mode-state">{{
+                        demoMode ? 'On' : 'Off'
+                    }}</span>
+                </h2>
+                <p class="mt-1 text-[13px] text-muted-foreground">
+                    For showing the portal live. Sign and mark reads the roll call thread's replies by itself every few seconds, and Admins can have their own
+                    replies count as a trooper's on a posted roll call. Turn it off after the demo.
+                </p>
+            </div>
+            <Tooltip :disabled="!readOnlyHint">
+                <TooltipTrigger as-child>
+                    <span>
+                        <Button :variant="demoMode ? 'secondary' : 'primary'" :disabled="Boolean(readOnlyHint) || modeForm.processing" data-testid="demo-mode-toggle" @click="toggleDemoMode">
+                            {{ demoMode ? 'Turn demo mode off' : 'Turn demo mode on' }}
+                        </Button>
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent>{{ readOnlyHint }}</TooltipContent>
+            </Tooltip>
+        </section>
 
         <section class="rounded-md border border-border bg-card px-6 py-5" aria-labelledby="demo-form-title">
             <h2 id="demo-form-title" class="font-semibold">Generate or purge</h2>

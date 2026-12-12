@@ -3,7 +3,7 @@
 // the page reloads its rows. For Admins, the test signer: their own replies on the thread are read as one trooper's on
 // the roll call, so the reader can be tried on a live thread by someone on no roll call. Admins only, off until set,
 // and it lapses on its own after a day.
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { PhArrowsClockwise } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import { forumDateTime } from '@/lib/forumDate';
 const props = defineProps({
     sectionId: { type: Number, required: true },
     week: { type: String, required: true },
-    // `{ canRead, canTestSign, testSigner: { trooperId, until, mine } | null }` from the page.
+    // `{ canRead, autoRead, canTestSign, testSigner: { trooperId, until, mine } | null }` from the page.
     replies: { type: Object, required: true },
     troopers: { type: Array, default: () => [] },
     disabledReason: { type: String, default: null },
@@ -56,6 +56,34 @@ async function readNow() {
     }
 }
 
+// Demo mode: read the thread by itself every few seconds while this is on screen, quietly; only a read that set or took
+// back a signature says so and reloads the rows.
+const AUTO_READ_MS = 10000;
+let timer = null;
+let busy = false;
+async function autoRead() {
+    if (busy || reading.value || document.hidden || props.disabledReason) return;
+    busy = true;
+    try {
+        const result = await postJson(`/rollcall/${props.sectionId}/replies/read`, { week: props.week, auto: true }).catch(() => null);
+        if (!result?.ok) return;
+        const { signed, cleared } = result.data;
+        if (!signed && !cleared) return;
+        toast.success(
+            signed
+                ? `Read the thread: ${plural(signed, 'signature', 'signatures')} set`
+                : `Read the thread: ${plural(cleared, 'signature', 'signatures')} taken back`,
+        );
+        emit('read', result.data);
+    } finally {
+        busy = false;
+    }
+}
+onMounted(() => {
+    if (props.replies.autoRead) timer = setInterval(autoRead, AUTO_READ_MS);
+});
+onBeforeUnmount(() => clearInterval(timer));
+
 async function setSigner(value) {
     savingSigner.value = true;
     try {
@@ -89,6 +117,7 @@ async function setSigner(value) {
         >
             <PhArrowsClockwise :class="reading && 'animate-spin'" />{{ reading ? 'Reading the thread' : 'Read replies now' }}
         </Button>
+        <span v-if="replies.autoRead" class="text-muted-foreground" data-testid="auto-read">Demo mode: replies are read every 10 seconds</span>
         <div v-if="replies.canTestSign" class="flex flex-wrap items-center gap-2 text-muted-foreground" data-testid="test-signer">
             <label for="test-signer" class="whitespace-nowrap">Test signer (Admin): my replies count as</label>
             <div class="w-48">
