@@ -64,7 +64,7 @@ class SetFireteamRoleHandler
         $slAslLead = $this->slAslMayLead($section);
 
         if ($command->role === FireteamRole::Member || ! $slAslLead) {
-            $this->refuseSectionLeader($trooper, $sectionLeader);
+            $this->refuseSectionLeader($section, $trooper, $sectionLeader);
         }
 
         if ($command->role === FireteamRole::Leader) {
@@ -161,9 +161,9 @@ class SetFireteamRoleHandler
         return $free[0] ?? throw InvalidFireteamException::tooManyFireteams();
     }
 
-    private function refuseSectionLeader(Trooper $trooper, ?Trooper $sectionLeader): void
+    private function refuseSectionLeader(Unit $section, Trooper $trooper, ?Trooper $sectionLeader): void
     {
-        $role = $trooper->roleUnder($sectionLeader);
+        $role = $trooper->roleUnder($section, $sectionLeader);
 
         if ($role !== null) {
             throw InvalidFireteamException::leadsSection($trooper->display_name, $role);
@@ -189,7 +189,7 @@ class SetFireteamRoleHandler
         $leader = $placed->get($command->leaderTrooperId);
 
         if ($leader === null
-            || (! $slAslLead && $leader->roleUnder($sectionLeader) !== null)
+            || (! $slAslLead && $leader->roleUnder($section, $sectionLeader) !== null)
             || $this->fireteams->assignmentsIn($section->id)->get($leader->id)?->role !== FireteamRole::Leader) {
             throw InvalidFireteamException::notALeader($command->leaderTrooperId);
         }
