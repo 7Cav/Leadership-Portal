@@ -31,9 +31,9 @@ On the **Games** tab, **Reading** says how each game stands:
 - **Failing**: the last read failed and nothing answered since. A red notice at the top of the page says since when and why. **On the fallback meanwhile** means its BattleMetrics fallback still answers.
 - **No server selected**: pick a training server for it on the **Servers** tab.
 - **Not set up**: it is read by **None**, or the key for its interface is not set in env.
-- **Marked by hand**: it is set to **None (impossible)**.
+- **Not applicable**: it is set to **None (impossible)**, for a game with no server the portal can read. Leaders mark it by hand.
 
-Choose the status to open the game's connections: every server a capture reads for it, its last good read and its last failure and why. **Test again** reads each one once, as a capture would, and lists what each answered. The keys live in env, so the page only says whether each is set. Replace a key there, then test again.
+Choose the status to open the game's connections (a game read by **None** or **None (impossible)** has none to open): every server a capture reads for it, its last good read and its last failure and why. **Test again** reads each one once, as a capture would, and lists what each answered. The keys live in env, so the page only says whether each is set. Replace a key there, then test again.
 
 ## Edit or retire a game
 

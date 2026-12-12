@@ -27,7 +27,7 @@ const known = servers.filter((server) => server.selected && server.type === 'pub
                     <div v-if="server.isNew" class="mt-3 flex flex-wrap items-end gap-3">
                         <label class="block w-[200px]"><span class="mb-1 block text-[12px] font-semibold">Game</span><select :class="select"><option>{{ gameName(server.game) }}</option></select></label>
                         <label class="block w-[140px]"><span class="mb-1 block text-[12px] font-semibold">Type</span><select :class="select"><option>Training</option></select></label>
-                        <FButton variant="primary">Read it for Squad</FButton>
+                        <FButton variant="primary">Save as Squad training server</FButton>
                         <FButton variant="ghost">Ignore</FButton>
                     </div>
                     <p v-else class="mt-2 flex items-center gap-3 text-[13px]"><span class="text-muted-foreground">BattleMetrics stopped listing it. It was not selected, so nothing was read from it.</span><a href="#" class="underline underline-offset-2">Forget it</a></p>

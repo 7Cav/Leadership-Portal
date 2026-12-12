@@ -87,9 +87,9 @@ function adopt(server) {
 }
 function adoptLabel(server) {
     const draft = drafts[server.id];
-    if (draft.type !== 'training') return 'Keep it as known';
+    if (draft.type !== 'training') return 'Save as public server';
 
-    return draft.game_id ? `Read it for ${gameName(draft.game_id)}` : 'Read it';
+    return draft.game_id ? `Save as ${gameName(draft.game_id)} training server` : 'Save as training server';
 }
 // The line for a server its interface no longer lists.
 const missingLine = (server) => `${interfaceLabel(server.interface)} stopped listing it. ${server.selected ? 'Nothing is read from it until it is listed again.' : 'It was not selected, so nothing was read from it.'}`;

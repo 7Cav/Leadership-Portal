@@ -8,7 +8,7 @@ export const READING = {
     failing: { label: 'Failing', tone: 'bad' },
     no_server: { label: 'No server selected', tone: 'warn' },
     not_set_up: { label: 'Not set up', tone: 'neutral', dashed: true },
-    impossible: { label: 'Marked by hand', tone: 'neutral' },
+    impossible: { label: 'Not applicable', tone: 'neutral', dashed: true },
 };
 
 // The env keys each interface reads its credentials from: named so an Admin knows what to replace, never shown.
