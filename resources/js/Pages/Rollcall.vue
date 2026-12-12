@@ -1197,6 +1197,26 @@ onMounted(() => {
 // partial reload of what changes as the week is worked, so a mark set meanwhile neither trips the leave guard nor is
 // overwritten (the rows keep a mark not saved yet).
 const LIVE_PROPS = ['troopers', 'practice', 'atRisk', 'makeupOwed', 'weekStatus', 'fireteams', 'unmatched', 'dismissed', 'departed', 'capture', 'telemetry', 'locked', 'report', 'training', 'reportDraft'];
+// Demo mode's wipe (Admins): one section's week back to how it was before demo mode went on, then the page reloads.
+const wipeOpen = ref(false);
+const wiping = ref(false);
+async function wipeDemoWeek() {
+    wiping.value = true;
+    try {
+        const result = await postJson(`/rollcall/${props.section.id}/demo-wipe`, { week: props.week.date }).catch(unreachable);
+        if (!result.ok) {
+            toast.error('Could not wipe the demo changes', { description: messageFor(result) });
+
+            return;
+        }
+        wipeOpen.value = false;
+        toast.success('Demo changes wiped', { description: result.data.summary });
+        router.reload();
+    } finally {
+        wiping.value = false;
+    }
+}
+
 // "Read replies now" read the thread: show the signatures it set (a mark not saved yet stays, as on any reload).
 function onRepliesRead(result) {
     if (result?.locked) return router.reload();
@@ -1492,6 +1512,10 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <PhCaretDown :class="['size-4 text-muted-foreground transition-transform', detailsOpen && 'rotate-180']" aria-hidden="true" />{{ detailsOpen ? 'Hide week details' : 'Week details' }}
                         </button>
                         <Link :href="listHref" :class="item" data-testid="choose-section">All sections</Link>
+                        <template v-if="practice?.replies?.canWipe">
+                            <div class="-mx-1 my-1 h-px bg-border" aria-hidden="true" />
+                            <button type="button" :class="item" data-testid="demo-wipe-open" @click="wipeOpen = true">Wipe demo changes for this week</button>
+                        </template>
                     </template>
                 </MoreMenu>
             </template>
@@ -2486,6 +2510,24 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
 
             </div>
         </div>
+
+        <!-- Demo mode (Admins): put this section's week back as it was before demo mode went on. -->
+        <Dialog v-model:open="wipeOpen">
+            <DialogContent class="gap-3 p-4 sm:max-w-md" data-testid="demo-wipe-dialog">
+                <DialogHeader>
+                    <DialogTitle>Wipe demo changes for this week?</DialogTitle>
+                    <DialogDescription>
+                        Everything made on {{ section.designation }}'s week since demo mode went on goes: the roll call if it was created then, marks,
+                        replies, guests added by hand and their make-ups, the posted stamp, and the section's report for the week (back to a draft, or
+                        removed if it was started then). Anything older stays. This cannot be undone.
+                    </DialogDescription>
+                </DialogHeader>
+                <div class="flex justify-end gap-2">
+                    <Button variant="ghost" @click="wipeOpen = false">Cancel</Button>
+                    <Button variant="danger" :disabled="wiping" data-testid="demo-wipe-confirm" @click="wipeDemoWeek">Wipe demo changes</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="pickerOpen">
             <DialogContent class="gap-3 p-4 sm:max-w-md">
