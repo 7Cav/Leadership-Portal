@@ -30,6 +30,8 @@ const props = defineProps({
     quietCount: { type: Number, default: 0 },
     // Roster tab: `{ nextSyncAt, troopers, unplaced }`; null on the LOA tab.
     figures: { type: Object, default: null },
+    // Roster tab: the skill badge read's last run `{ startedAt, finishedAt, status }`, or null before the first.
+    qualificationRun: { type: Object, default: null },
     // `{ data: [run], page, lastPage, total }`; each run as `RosterSyncController::runRow()`.
     runs: { type: Object, required: true },
     // The picked run, plus `changes` (roster tab) or `loa` (`LoaSyncProblems::of()`, LOA tab); null with no runs yet.
@@ -177,6 +179,42 @@ function syncNow() {
     );
 }
 
+// "Read skill badges now": the daily qualification sync ({{qualification}} on the roll call), queued at once.
+const readingBadges = ref(false);
+function readBadges() {
+    readingBadges.value = true;
+    router.post(
+        '/settings/qualification-sync',
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Skill badge read started', { description: 'It takes a few minutes. Reload to see when it finished.' }),
+            onHttpException: (response) => {
+                toast.error('Could not start the skill badge read', {
+                    description:
+                        response.status === 409
+                            ? 'A skill badge read is already queued or running.'
+                            : response.status === 429
+                              ? 'Too many requests; wait a few minutes and try again.'
+                              : response.status === 403
+                                ? 'Only an Admin can read the skill badges.'
+                                : `(error ${response.status}). Try again.`,
+                });
+
+                return false;
+            },
+            onFinish: () => (readingBadges.value = false),
+        },
+    );
+}
+const badgeRunLine = computed(() => {
+    const run = props.qualificationRun;
+    if (!run) return 'Skill badges: never read yet';
+    if (!run.finishedAt) return `Skill badges: reading since ${at(run.startedAt)}`;
+
+    return `Skill badges: last read ${at(run.finishedAt)}${run.status === 'success' ? '' : ` (${run.status})`}`;
+});
+
 // The LOA screen's Sync now: the manual leave sync (Story 4.2). The server says what it did in a flashed notice.
 const syncingLoa = ref(false);
 function syncLoa() {
@@ -237,11 +275,14 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                 Forum LOA threads, every hour ·
                 <span :class="(sync.loa.stale || sync.loa.neverSynced) && 'font-semibold text-warning'" data-testid="loa-last-good">last good {{ sync.loa.lastSyncedAt ? at(sync.loa.lastSyncedAt) : 'never' }}</span>
             </template>
-            <template v-else>The portal copies the Cav roster every hour. The forum stays the record; nothing is written back.</template>
+            <template v-else>The portal copies the Cav roster every hour. The forum stays the record; nothing is written back. <span data-testid="qualification-run">{{ badgeRunLine }}.</span></template>
         </template>
         <template #actions>
             <template v-if="tab === 'roster'">
                 <Button as-child data-testid="tab-loa"><Link :href="href({ tab: 'loa' })">LOA sync</Link></Button>
+                <Button :disabled="readingBadges" data-testid="qualification-sync-now" @click="readBadges">
+                    {{ readingBadges ? 'Starting read' : 'Read skill badges now' }}
+                </Button>
                 <Button :disabled="importing" data-testid="import-from-cav" @click="runImport">{{ importing ? 'Importing' : 'Import org structure' }}</Button>
                 <Button variant="primary" :disabled="syncing" data-testid="roster-sync-now" @click="syncNow">
                     <PhArrowsClockwise :class="syncing && 'motion-safe:animate-spin'" />{{ syncing ? 'Starting sync' : 'Sync now' }}
