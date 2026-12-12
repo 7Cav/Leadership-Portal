@@ -54,6 +54,7 @@ import PracticeSlot from '@/components/rollcall/PracticeSlot.vue';
 import TrainingCard from '@/components/rollcall/TrainingCard.vue';
 import RollcallClose from '@/components/rollcall/RollcallClose.vue';
 import RollcallCreate from '@/components/rollcall/RollcallCreate.vue';
+import RepliesReadNow from '@/components/rollcall/RepliesReadNow.vue';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
 import MoreMenu from '@/components/patterns/MoreMenu.vue';
@@ -1196,6 +1197,11 @@ onMounted(() => {
 // partial reload of what changes as the week is worked, so a mark set meanwhile neither trips the leave guard nor is
 // overwritten (the rows keep a mark not saved yet).
 const LIVE_PROPS = ['troopers', 'practice', 'atRisk', 'makeupOwed', 'weekStatus', 'fireteams', 'unmatched', 'dismissed', 'departed', 'capture', 'telemetry', 'locked', 'report', 'training', 'reportDraft'];
+// "Read replies now" read the thread: show the signatures it set (a mark not saved yet stays, as on any reload).
+function onRepliesRead(result) {
+    if (result?.locked) return router.reload();
+    router.reload({ only: LIVE_PROPS, preserveScroll: true });
+}
 // A save that never answers must not keep the marks stale for good: past a few seconds, read them anyway.
 const LEFT_WAIT_MS = 3000;
 onMounted(() => {
@@ -1789,6 +1795,16 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                 <span :key="signHeading" :class="allPlaying && 'animate-motion-rise'">{{ signHeading }}</span>
                             </h2>
                             <p class="mt-1 max-w-[70ch] text-muted-foreground" data-testid="sign-intro">{{ signIntro }}</p>
+                            <RepliesReadNow
+                                v-if="posted?.threadUrl && practice?.replies"
+                                class="mt-2"
+                                :section-id="section.id"
+                                :week="week.date"
+                                :replies="practice.replies"
+                                :troopers="orderedRows"
+                                :disabled-reason="readOnlyReason"
+                                @read="onRepliesRead"
+                            />
                         </div>
                         <div class="flex shrink-0 items-center gap-1" data-testid="sign-mark-toolbar">
                             <Button v-if="editable && unmarked.length" variant="secondary" data-testid="mark-all-present" @click="markAllPresent"><PhCheck />Mark the rest attended at SP</Button>
