@@ -10,7 +10,7 @@ settings, the queue and the schedule, the first install, the env keys and the op
 
 With Docker Compose (see [docker/README.md](../docker/README.md)):
 
-Publish a GitHub release with a bare semver tag. The workflow builds the image, pushes it to Docker Hub and deploys
+Publish a GitHub release with a bare semver tag ([versioning.md](versioning.md) says which number). The workflow builds the image, pushes it to Docker Hub and deploys
 it. The `portal-app` container runs the migrations and re-caches the config on start, and `queue` and `scheduler` restart on
 the new image. After changing only `.env`, run `docker compose up -d`.
 
