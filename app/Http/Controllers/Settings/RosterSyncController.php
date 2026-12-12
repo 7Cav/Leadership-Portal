@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
 use App\Http\Controllers\Controller;
+use App\Jobs\SyncQualificationsJob;
 use App\Jobs\SyncRosterJob;
 use App\Loa\LoaProvenance;
 use App\Loa\LoaSyncProblems;
@@ -21,9 +22,11 @@ use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
 use Carbon\CarbonImmutable;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -113,6 +116,8 @@ class RosterSyncController extends Controller
             'filters' => ['period' => $period, 'status' => $status, 'quiet' => $hideQuiet ? null : 'shown'],
             'quietCount' => $quietCount,
             // The roster tab's figures strip. The sync runs hourly on the hour (routes/console.php).
+            // The skill badge read's last run, beside its "Read skill badges now" button.
+            'qualificationRun' => $tab === 'roster' ? $this->qualificationRun() : null,
             'figures' => $tab === 'roster' ? [
                 'nextSyncAt' => CarbonImmutable::now()->addHour()->startOfHour()->toIso8601ZuluString(),
                 'troopers' => $troopers->servingCount(),
@@ -165,6 +170,28 @@ class RosterSyncController extends Controller
         // so rather than let the page report a sync that never queued.
         if ($job->isAlreadyQueued()) {
             abort(409, 'A roster sync is already queued or running. Reload in a minute to see the refreshed roster.');
+        }
+
+        dispatch($job);
+
+        return back();
+    }
+
+    /**
+     * "Read skill badges now": the daily qualification sync (`{{qualification}}` on the roll call), queued at once by an
+     * Admin, for a first read after a deploy without waiting for 03:50. The run is recorded in the sync runs under the
+     * Admin's id. 409 while one is already queued or running.
+     */
+    public function qualifications(Request $request, ScopeResolver $scope): RedirectResponse
+    {
+        if (! $scope->isAdmin($request->user())) {
+            abort(403, 'Only an Admin may read the skill badges by hand.');
+        }
+
+        $job = new SyncQualificationsJob($request->user()->id);
+
+        if (Cache::lock(UniqueLock::getKey($job))->isLocked()) {
+            abort(409, 'A skill badge read is already queued or running.');
         }
 
         dispatch($job);
@@ -260,6 +287,18 @@ class RosterSyncController extends Controller
             'why' => $loa->review_reason,
             'threadId' => $loa->forum_thread_id,
             'postedAt' => $loa->posted_at?->toIso8601ZuluString(),
+        ];
+    }
+
+    /** @return ?array{startedAt: string, finishedAt: ?string, status: string} */
+    private function qualificationRun(): ?array
+    {
+        $run = SyncRun::query()->where('source', SyncRun::SOURCE_QUALIFICATIONS)->latest('started_at')->latest('id')->first();
+
+        return $run === null ? null : [
+            'startedAt' => CarbonImmutable::instance($run->started_at)->toIso8601ZuluString(),
+            'finishedAt' => $run->finished_at ? CarbonImmutable::instance($run->finished_at)->toIso8601ZuluString() : null,
+            'status' => $run->status->value,
         ];
     }
 }

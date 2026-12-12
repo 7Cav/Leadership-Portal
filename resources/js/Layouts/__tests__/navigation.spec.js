@@ -133,6 +133,17 @@ describe('navigation', () => {
     });
 });
 
+describe('demo mode', () => {
+    it('leaves the pages with sign-in, feed and server details out of the sidebar', () => {
+        const labels = (features) => visibleGroups(true, features).flatMap((group) => group.items.map((item) => item.label));
+        const hidden = ['Roster sync', 'Games and servers', 'Audit log', 'Activity log'];
+
+        expect(labels({ demoTools: true })).toEqual(expect.arrayContaining(hidden));
+        expect(labels({ demoTools: true, demoMode: true }).filter((label) => hidden.includes(label))).toEqual([]);
+        expect(labels({ demoTools: true, demoMode: true })).toEqual(expect.arrayContaining(['Org structure', 'Staff grants', 'Demo data']));
+    });
+});
+
 describe('resolveLayout', () => {
     it.each(['Home', 'Settings/OrgStructure', 'Settings/StaffGrants', 'Settings/Templates', 'Settings/GamesAndServers', 'Settings/AuditLog', 'Settings/DemoData'])('wraps %s in the app shell', (name) => {
         expect(resolveLayout(name)).toBe(AppLayout);

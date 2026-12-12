@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\ForumAuthController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\CounselingController;
+use App\Http\Controllers\DemoRecordsController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\GameIdentityController;
 use App\Http\Controllers\HomeController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\RollcallController;
 use App\Http\Controllers\RollcallFireteamController;
 use App\Http\Controllers\RollcallGuestController;
 use App\Http\Controllers\RollcallPracticeSlotController;
+use App\Http\Controllers\RollcallRepliesController;
 use App\Http\Controllers\RollcallResultImageController;
 use App\Http\Controllers\RollcallTemplateController;
 use App\Http\Controllers\RollcallTrainingController;
@@ -249,6 +251,13 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/rollcall/{unit}/confirm', [RollcallController::class, 'confirm'])->middleware('throttle:audited-writes')->name('rollcall.confirm');
     Route::post('/rollcall/{unit}/posted', [RollcallController::class, 'posted'])->middleware('throttle:audited-writes')->name('rollcall.posted');
     Route::post('/rollcall/{unit}/posted/undo', [RollcallController::class, 'unposted'])->middleware('throttle:audited-writes')->name('rollcall.posted.undo');
+    // Read a posted roll call's thread now instead of at the hourly run, and the Admins' test signer for trying it on a
+    // live thread (RollcallReplyReads): throttled like the capture retry, since each read calls the forum.
+    Route::post('/rollcall/{unit}/replies/read', [RollcallRepliesController::class, 'read'])->middleware('throttle:practice-capture')->name('rollcall.replies.read');
+    Route::post('/rollcall/{unit}/demo-server', [RollcallRepliesController::class, 'fakeServer'])->middleware('throttle:audited-writes')->name('rollcall.demo-server');
+    Route::post('/rollcall/{unit}/demo-delete/{kind}', [DemoRecordsController::class, 'section'])->whereIn('kind', ['rollcall', 'report', 'server-read'])->middleware('throttle:audited-writes')->name('rollcall.demo-delete');
+    Route::post('/staff-report/{trooper}/{week}/demo-delete', [DemoRecordsController::class, 'staffReport'])->where('week', '\d{4}-\d{2}-\d{2}')->middleware('throttle:audited-writes')->name('staff-report.demo-delete');
+    Route::post('/rollcall/{unit}/replies/test-signer', [RollcallRepliesController::class, 'testSigner'])->middleware('throttle:audited-writes')->name('rollcall.replies.test-signer');
     // Fireteams on the rollcall (the owner's order, 2026-10-16): each write is an audited Command whose handler checks
     // the actor commands the section (or, for the policy, its company); a staff grant reads, it does not write. These,
     // the unmatched dismiss and restore, the topic and the guest add and remove share one per-user throttle, since each
@@ -483,6 +492,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // matching every other admin-gated write here. Throttled per Admin by the `roster-sync`
     // limiter; the job itself is unique, so extra clicks never stack up queued syncs.
     Route::post('/settings/roster-sync', [RosterSyncController::class, 'store'])->middleware('throttle:roster-sync')->name('settings.roster-sync.store');
+    // "Read skill badges now" on the Roster sync page: the daily qualification sync, queued at once (Admin gate in the controller).
+    Route::post('/settings/qualification-sync', [RosterSyncController::class, 'qualifications'])->middleware('throttle:roster-sync')->name('settings.qualification-sync.store');
 
     // An echelon leader's manual sync: the same queued job, writing only that unit's subtree. The leader gate is in
     // the controller (ScopeResolver::commandsUnit). The throttle caps each user; the controller's cooldown caps syncs of a unit and the units above and below it, since each run is a full Cav fetch.
@@ -515,6 +526,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/settings/demo-data', [DemoDataController::class, 'index'])->name('settings.demo-data');
     Route::post('/settings/demo-data', [DemoDataController::class, 'store'])->middleware('throttle:audited-writes')->name('settings.demo-data.store');
     Route::delete('/settings/demo-data', [DemoDataController::class, 'destroy'])->middleware('throttle:audited-writes')->name('settings.demo-data.destroy');
+    Route::post('/settings/demo-data/mode', [DemoDataController::class, 'mode'])->middleware('throttle:audited-writes')->name('settings.demo-data.mode');
 });
 
 // Browser-test sign-in (Story 5.8). Only the loopback Playwright server using its dedicated

@@ -68,7 +68,7 @@ On the new roll call, nothing else opens until the week's roll call is created.
 
 ## Record the signatures
 
-Once the roll call is marked posted with its thread link, the portal reads the replies in that thread every hour and signs each trooper from their reply. It reads until the week's report is sent.
+Once the roll call is marked posted with its thread link, the portal reads the replies in that thread every hour and signs each trooper from their reply. It reads until the week's report is sent. To read them straight away, choose **Read replies now** on the Sign and mark step.
 
 1. A reply that says "will attend", "attending" or "present" signs **Will attend**. "Cannot attend", "can't attend" or "unable" signs **Will not attend**. "Makeup" or "make-up" signs **Make-up requested**. Capitals do not matter, and quoted text is not read.
 2. A trooper's latest reply counts. Replies from anyone not on your section's roll call are ignored.

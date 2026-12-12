@@ -206,7 +206,7 @@ export function unlinkedLabel(count) {
 }
 
 // What a game's server feeds are called on screen, by `capture_source` value (7.8, 7.9).
-export const CAPTURE_SOURCES = { crcon: 'CRCON', battlemetrics: 'BattleMetrics', nightwatch: 'Nightwatch' };
+export const CAPTURE_SOURCES = { crcon: 'CRCON', battlemetrics: 'BattleMetrics', nightwatch: 'Nightwatch', demo: 'a demo server read' };
 
 // Where a capture's marks came from (7.8): every feed that answered, since a game read from several training servers
 // stores them comma-joined (#389). With none recorded it is "the game server", never "null".
