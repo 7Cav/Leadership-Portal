@@ -8,8 +8,9 @@ use App\Models\RollcallSignature;
  * The answer a trooper's reply on the roll call thread gives, read from its keywords, case-insensitive, anywhere in the
  * text:
  * - "makeup" or "make-up": Make-up requested;
- * - "cannot attend", "can't attend" (a straight or a curly apostrophe) or "unable": Will not attend;
- * - "will attend", "attending" or "present": Will attend.
+ * - "cannot attend", "can't attend" (a straight or a curly apostrophe), "unable", or "not (be) able to attend" ("I will
+ *   not be able to attend", "won't be able to attend"): Will not attend;
+ * - "will attend", "attending", "present" or "able to attend" ("I will be able to attend"): Will attend.
  * They are checked in that order, so "cannot attend" never reads as will attend, and "can't attend, I'll do a make-up"
  * is a make-up request. A keyword with "not", "no", "never" or a word ending in "n't" just before it (one word between
  * at most) does not count ("not attending", "won't be present", "no make-up needed"), so it is never read as the
@@ -22,8 +23,8 @@ final class ReplyAnswer
     /** The phrases of each answer (regular expressions over the plain text), in the order they are checked. */
     private const PHRASES = [
         'makeup_requested' => ['make-?ups?'],
-        'cannot_attend' => ['cannot attend', 'can\'t attend', 'unable'],
-        'will_attend' => ['will attend', 'attending', 'present'],
+        'cannot_attend' => ['cannot attend', 'can\'t attend', 'unable', '(?:not|never|\w+n\'t) (?:be )?able to attend'],
+        'will_attend' => ['will attend', 'attending', 'present', 'able to attend'],
     ];
 
     /**
