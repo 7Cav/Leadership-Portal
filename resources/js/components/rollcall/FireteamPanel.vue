@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue';
 import RankInsignia from '@/components/RankInsignia.vue';
-import { PhBuildings, PhCaretDown, PhCircleNotch, PhUsersFour } from '@phosphor-icons/vue';
+import { PhBuildings, PhCaretDown, PhCircleNotch, PhPlus, PhUsersFour } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import { messageFor, unreachable } from '@/composables/useRollcallAutosave';
-import { ROLE_LABELS, fireteamNames, leadsFireteam } from '@/lib/fireteams';
+import { ALPHABETS, ROLE_LABELS, fireteamLetters, fireteamNames, leadsFireteam, letterName, nextFireteamLetter } from '@/lib/fireteams';
 import { postJson } from '@/lib/postJson';
 import { fullName } from '@/lib/rollcall';
 
@@ -13,8 +14,9 @@ import { fullName } from '@/lib/rollcall';
 // The post lists the SL, then the ASL, then everyone by rank; the section's leaders may show unofficial fireteam leaders
 // (FTLs) as well, all above the rest or each above their own fireteam, named by letter in the order they appear. A
 // company's command may enforce either choice for every section, and the enforced value shows here, locked, as "Set by
-// company"; only the company lets the SL and ASL lead a fireteam. Every change is saved at once and the server answers
-// the section's fireteams as they now stand, which the page takes as they are (`updated`).
+// company"; only the company lets the SL and ASL lead a fireteam. A leader starts a new fireteam (the next free letter,
+// or one they pick) and puts anyone in any fireteam; each fireteam keeps its letter. Every change is saved at once and
+// the server answers the section's fireteams as they now stand, which the page takes as they are (`updated`).
 const props = defineProps({
     sectionId: { type: Number, required: true },
     // The rollcall rows in the order the post lists them: `[{ id, name, rankShort, role, leadsFireteam, fireteamLeaderId, ... }]`.
@@ -47,9 +49,14 @@ const company = computed(() => props.fireteams.company);
 const showEnforced = computed(() => company.value?.show !== null && company.value?.show !== undefined);
 const orderEnforced = computed(() => company.value?.order !== null && company.value?.order !== undefined);
 
-// Every fireteam leader, the SL or ASL included where the company allows it, and the letter each fireteam goes by.
-const ftls = computed(() => props.troopers.filter(leadsFireteam));
+// Every fireteam leader, the SL or ASL included where the company allows it, in letter order, and the name each
+// fireteam goes by.
+const letters = computed(() => fireteamLetters(props.troopers));
+const ftls = computed(() => props.troopers.filter(leadsFireteam).sort((a, b) => letters.value.get(a.id) - letters.value.get(b.id)));
 const names = computed(() => fireteamNames(props.troopers, props.fireteams));
+const alphabet = computed(() => props.fireteams.alphabet ?? 'nato');
+const nextName = computed(() => letterName(nextFireteamLetter(props.troopers), alphabet.value));
+const membersOf = (ftl) => props.troopers.filter((trooper) => trooper.fireteamLeaderId === ftl.id).length;
 const commands = (trooper) => trooper.role === 'sl' || trooper.role === 'asl';
 // The SL and ASL get a select only where the company lets them lead a fireteam; they are never a member of one.
 const selectable = (trooper) => !commands(trooper) || props.fireteams.slAslLead;
@@ -65,10 +72,35 @@ const summary = computed(() => {
 // A trooper's choice in their select: '' (no fireteam), 'ftl', or 'member:<leader id>'.
 const valueOf = (trooper) => (leadsFireteam(trooper) ? 'ftl' : trooper.fireteamLeaderId ? `member:${trooper.fireteamLeaderId}` : '');
 
-// Fireteams matter to the order only "by fireteam", so that is when a trooper is offered one; a trooper already in one
-// keeps it listed so the select shows the truth.
-const teamsFor = (trooper) =>
-    commands(trooper) ? [] : ftls.value.filter((ftl) => ftl.id !== trooper.id && (props.fireteams.order === 'by_fireteam' || trooper.fireteamLeaderId === ftl.id));
+// Anyone but the SL and ASL can join any fireteam but their own, whichever way the post lists them.
+const teamsFor = (trooper) => (commands(trooper) ? [] : ftls.value.filter((ftl) => ftl.id !== trooper.id));
+const leaderOption = (trooper) => (leadsFireteam(trooper) ? `Leads ${names.value.get(trooper.id)}` : `Leads a new fireteam, ${nextName.value}`);
+
+// Starting a fireteam: its letter (the first free one unless the leader picks another) and who leads it, anyone who
+// leads none yet.
+const creating = ref(false);
+const newLetter = ref('');
+const newLeader = ref('');
+const freeLetters = computed(() => {
+    const taken = new Set(letters.value.values());
+    const all = ALPHABETS[alphabet.value] ?? ALPHABETS.nato;
+
+    return all.map((name, index) => ({ index, name })).filter(({ index }) => !taken.has(index));
+});
+const candidates = computed(() => props.troopers.filter((trooper) => selectable(trooper) && !leadsFireteam(trooper)));
+
+function startFireteam() {
+    newLetter.value = String(nextFireteamLetter(props.troopers));
+    newLeader.value = '';
+    creating.value = true;
+    open.value = true;
+}
+
+async function createFireteam() {
+    if (!canEdit.value || newLeader.value === '') return;
+    await send('', { trooper_id: Number(newLeader.value), role: 'ftl', leader_id: null, team: Number(newLetter.value) });
+    if (!error.value) creating.value = false;
+}
 
 async function send(path, body) {
     if (busy.value) return;
@@ -176,9 +208,56 @@ const segment =
                 @click="open = !open"
             >
                 <PhCaretDown :class="['size-3.5 transition-transform', open ? '' : '-rotate-90']" aria-hidden="true" />
-                {{ canEdit ? 'Choose fireteam leaders' : 'Fireteam leaders' }}
+                {{ canEdit ? 'Choose fireteams' : 'Fireteams' }}
                 <span class="text-muted-foreground tabular-nums">{{ ftls.length }}</span>
             </button>
+            <div v-show="open" class="mx-4 mt-2 flex flex-wrap items-center gap-1.5" data-testid="fireteams-teams">
+                <span
+                    v-for="ftl in ftls"
+                    :key="ftl.id"
+                    class="inline-flex items-center gap-1.5 rounded-md border border-border py-0.5 pr-2 pl-0.5 text-xs"
+                    :data-testid="`fireteam-team-${ftl.id}`"
+                >
+                    <Badge variant="neutral" class="font-normal">{{ names.get(ftl.id) }}</Badge>
+                    <span class="truncate">{{ fullName(ftl) }}</span>
+                    <span class="text-muted-foreground tabular-nums" :title="`${membersOf(ftl) + 1} in the fireteam`">{{ membersOf(ftl) + 1 }}</span>
+                </span>
+                <span v-if="!ftls.length" class="text-xs text-muted-foreground">No fireteams yet.</span>
+                <Button
+                    v-if="canEdit && !creating && freeLetters.length"
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    :disabled="busy"
+                    data-testid="fireteams-new"
+                    @click="startFireteam"
+                >
+                    <PhPlus aria-hidden="true" />New fireteam
+                </Button>
+            </div>
+            <div
+                v-if="open && creating"
+                class="mx-4 mt-2 flex flex-wrap items-end gap-2 rounded-md bg-muted/50 px-3 py-2.5"
+                data-testid="fireteams-create"
+            >
+                <label class="grid gap-1 text-xs text-muted-foreground">
+                    Fireteam
+                    <NativeSelect v-model="newLetter" class="w-32" data-testid="fireteams-create-letter">
+                        <option v-for="letter in freeLetters" :key="letter.index" :value="String(letter.index)">{{ letter.name }}</option>
+                    </NativeSelect>
+                </label>
+                <label class="grid gap-1 text-xs text-muted-foreground">
+                    Led by
+                    <NativeSelect v-model="newLeader" class="w-56" data-testid="fireteams-create-leader">
+                        <option value="" disabled>Choose a trooper</option>
+                        <option v-for="trooper in candidates" :key="trooper.id" :value="String(trooper.id)">{{ fullName(trooper) }}</option>
+                    </NativeSelect>
+                </label>
+                <Button type="button" variant="primary" size="md" :disabled="newLeader === ''" :loading="busy" data-testid="fireteams-create-save" @click="createFireteam">
+                    Create fireteam
+                </Button>
+                <Button type="button" variant="ghost" size="md" :disabled="busy" @click="creating = false">Cancel</Button>
+            </div>
             <ul v-show="open" id="fireteams-list" :key="revision" class="mx-2 mt-1.5 divide-y divide-border" data-testid="fireteams-list">
                 <li
                     v-for="trooper in troopers"
@@ -202,8 +281,8 @@ const segment =
                             data-testid="fireteam-role"
                             @update:model-value="(value) => setRole(trooper, value)"
                         >
-                            <option value="">No fireteam role</option>
-                            <option value="ftl">Fireteam leader</option>
+                            <option value="">No fireteam</option>
+                            <option value="ftl">{{ leaderOption(trooper) }}</option>
                             <option v-for="ftl in teamsFor(trooper)" :key="ftl.id" :value="`member:${ftl.id}`">In {{ teamLabel(ftl) }}</option>
                         </NativeSelect>
                     </div>

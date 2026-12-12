@@ -1,6 +1,6 @@
 ---
 title: Set up fireteams
-summary: Mark fireteam leaders, fill their fireteams, and choose how the roll call post shows them.
+summary: Start fireteams, fill them, and choose how the roll call post shows them.
 section: weekly-rollcall
 order: 3
 audience: leader
@@ -8,20 +8,21 @@ audience: leader
 
 > [!why] The roll call post lists your section the way your fireteams run, so the troopers know who they report to on the day.
 
-## Mark the fireteam leaders
+## Start a fireteam
 
-1. Open your section's roll call and find **Fireteam leaders**.
-2. Choose the troopers who lead a fireteam.
+1. Open your section's roll call, set **Fireteam leaders** to **Shown** and open **Choose fireteams**.
+2. Select **New fireteam**, pick its letter (the next free one is already picked) and who leads it, then **Create fireteam**.
+3. A section can have as many fireteams as it needs, Alpha to Zulu. Each keeps its letter when another is added, removed or someone is promoted.
 
 ## Fill the fireteams
 
-1. For each trooper, pick the fireteam they belong to, or **No fireteam role**.
+1. For each trooper, pick the fireteam they belong to, or **No fireteam**.
 2. Changes save as you go and show in the post on step 3.
 
 ## Choose how the post shows them
 
 1. Choose whether fireteam leaders are **Shown** or **Hidden** in the post.
-2. Choose where they go: above their own fireteam, or **All fireteam leaders above the rest**.
+2. Choose where they go: above their own fireteam, or **All fireteam leaders above the rest**. Either way the fireteam leaders are listed Alpha, Bravo, Charlie and so on.
 
 ## Who may change what
 

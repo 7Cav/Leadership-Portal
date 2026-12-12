@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALPHABETS, bySeniority, fireteamNames, orderTroopers, roleLabel, shownRole } from '../fireteams';
+import { ALPHABETS, bySeniority, fireteamLetters, fireteamNames, nextFireteamLetter, orderTroopers, roleLabel, shownRole } from '../fireteams';
 
 // The order a section is listed in (the owner's order, 2026-10-16): SL, ASL, FTLs (when shown), then everyone, each by
 // rank seniority then last name; shown fireteams named by letter in the order they appear.
@@ -151,5 +151,38 @@ describe('fireteam names and role labels', () => {
 
         const many = Array.from({ length: 27 }, (_, i) => t(i + 1, `Ftl${String(i).padStart(2, '0')}.A`, 'SPC', 'ftl'));
         expect(fireteamNames(orderTroopers(many, { show: true }), { show: true }).get(27)).toBe('Fireteam 27');
+    });
+});
+
+describe('kept fireteam letters', () => {
+    const lettered = (row, fireteam) => ({ ...row, fireteam });
+    // Charlie's leader outranks Alpha's: the letters stay, and shown FTLs go by letter, not rank.
+    const rows = [
+        t(1, 'Sl.A', 'SGT', 'sl'),
+        lettered(t(2, 'Junior.B', 'PVT', 'ftl'), 0),
+        lettered(t(3, 'Senior.C', 'SGT', 'ftl'), 2),
+        t(4, 'Member.D', 'PFC', null, 3),
+        t(5, 'Old.E', 'CPL', 'ftl'),
+    ];
+
+    it('keeps each leader\'s letter, and gives a leader with none the free letters in post order', () => {
+        expect([...fireteamLetters(orderTroopers(rows, { show: true }))]).toEqual([[2, 0], [3, 2], [5, 1]]);
+        expect([...fireteamNames(orderTroopers(rows, { show: true }), { show: true })]).toEqual([[2, 'Alpha'], [3, 'Charlie'], [5, 'Bravo']]);
+    });
+
+    it('lists shown FTLs by letter, Alpha first, whatever their rank', () => {
+        expect(names(orderTroopers(rows, { show: true, order: 'leaders_first' }))).toEqual(['Sl.A', 'Junior.B', 'Old.E', 'Senior.C', 'Member.D']);
+        expect(names(orderTroopers(rows, { show: true, order: 'by_fireteam' }))).toEqual(['Sl.A', 'Junior.B', 'Old.E', 'Senior.C', 'Member.D']);
+    });
+
+    it('gives a letter two leaders claim to the first, and the next to the other', () => {
+        const clash = [lettered(t(1, 'One.A', 'CPL', 'ftl'), 1), lettered(t(2, 'Two.B', 'SGT', 'ftl'), 1)];
+        expect([...fireteamLetters(clash)]).toEqual([[1, 1], [2, 0]]);
+    });
+
+    it('starts the next fireteam on the first letter nobody has', () => {
+        expect(nextFireteamLetter(rows)).toBe(3);
+        expect(nextFireteamLetter([lettered(t(1, 'One.A', 'CPL', 'ftl'), 1)])).toBe(0);
+        expect(nextFireteamLetter([])).toBe(0);
     });
 });

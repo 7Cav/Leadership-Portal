@@ -23,9 +23,19 @@ interface FireteamRepository
     public function assignmentsIn(int $sectionId): Collection;
 
     /**
-     * Make the trooper a fireteam leader of the section. A trooper who was a member of another fireteam leaves it.
+     * Make the trooper the leader of the section's fireteam lettered `$team` (0 = Alpha; null leaves it unlettered). A
+     * trooper who was a member of another fireteam leaves it; one who already led a fireteam keeps their members under
+     * the new letter.
      */
-    public function makeLeader(int $sectionId, int $trooperId): FireteamAssignment;
+    public function makeLeader(int $sectionId, int $trooperId, ?int $team = null): FireteamAssignment;
+
+    /**
+     * Write down the letters of leaders whose rows have none yet (`trooper_id => team`), so the letters they were
+     * shown under stay theirs. Rows that are not leader rows, or already have a letter, are left alone.
+     *
+     * @param  array<int, int>  $teams
+     */
+    public function keepLetters(int $sectionId, array $teams): void;
 
     /**
      * Put the trooper in the fireteam the FTL `$leaderTrooperId` leads, moving them out of any other.

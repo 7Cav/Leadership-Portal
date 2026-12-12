@@ -66,6 +66,17 @@ it('lists fireteam leaders above the rest only while fireteams are shown', funct
         ->and(array_column(ResultRows::for($troopers, false), 'name'))->toBe(['SGT Adams.A', 'PFC Brown.B']);
 });
 
+it('lists shown fireteam leaders by their fireteam\'s letter, whatever their rank', function () {
+    $troopers = [
+        trooper(['id' => 1, 'rankShort' => 'SGT', 'name' => 'Senior.A', 'role' => 'ftl', 'fireteam' => 2]),
+        trooper(['id' => 2, 'rankShort' => 'PVT', 'name' => 'Junior.B', 'role' => 'ftl', 'fireteam' => 0]),
+        trooper(['id' => 3, 'rankShort' => 'PFC', 'name' => 'Middle.C', 'role' => 'ftl', 'fireteam' => 1]),
+    ];
+
+    expect(array_column(ResultRows::for($troopers, true), 'name'))->toBe(['PVT Junior.B', 'PFC Middle.C', 'SGT Senior.A'])
+        ->and(array_column(ResultRows::for($troopers, false), 'name'))->toBe(['SGT Senior.A', 'PFC Middle.C', 'PVT Junior.B']);
+});
+
 it('breaks ties by initial, then by id, and lists the ASL between the SL and the fireteam leaders', function () {
     $rows = ResultRows::for([
         trooper(['id' => 6, 'rankShort' => 'SGT', 'name' => 'Lee.B']),

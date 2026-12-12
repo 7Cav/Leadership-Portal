@@ -67,7 +67,8 @@ describe('FireteamPanel', () => {
         expect(find(wrapper, 'fireteam-3').find('[data-testid="fireteam-name"]').text()).toBe('Alpha');
         expect(find(wrapper, 'fireteam-3').find('select').element.value).toBe('ftl');
         expect(find(wrapper, 'fireteam-4').find('select').element.value).toBe('member:3');
-        expect(optionTexts(find(wrapper, 'fireteam-5'))).toEqual(['No fireteam role', 'Fireteam leader', 'In Alpha (CPL Ftl.C)']);
+        expect(optionTexts(find(wrapper, 'fireteam-5'))).toEqual(['No fireteam', 'Leads a new fireteam, Bravo', 'In Alpha (CPL Ftl.C)']);
+        expect(optionTexts(find(wrapper, 'fireteam-3'))).toEqual(['No fireteam', 'Leads Alpha']);
         // An FTL is not offered their own fireteam.
         expect(find(wrapper, 'fireteam-3').findAll('option')).toHaveLength(2);
     });
@@ -86,20 +87,74 @@ describe('FireteamPanel', () => {
 
         expect(find(wrapper, 'fireteam-1').find('select').element.value).toBe('ftl');
         expect(find(wrapper, 'fireteam-1').find('[data-testid="fireteam-name"]').text()).toBe('Alpha');
-        expect(optionTexts(find(wrapper, 'fireteam-2'))).toEqual(['No fireteam role', 'Fireteam leader']);
-        expect(optionTexts(find(wrapper, 'fireteam-5'))).toEqual(['No fireteam role', 'Fireteam leader', 'In Alpha (SGT Sl.A)', 'In Bravo (CPL Ftl.C)']);
+        expect(optionTexts(find(wrapper, 'fireteam-2'))).toEqual(['No fireteam', 'Leads a new fireteam, Charlie']);
+        expect(optionTexts(find(wrapper, 'fireteam-5'))).toEqual(['No fireteam', 'Leads a new fireteam, Charlie', 'In Alpha (SGT Sl.A)', 'In Bravo (CPL Ftl.C)']);
 
         await find(wrapper, 'fireteam-2').find('select').setValue('ftl');
         await flushPromises();
         expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams', { trooper_id: 2, role: 'ftl', leader_id: null });
     });
 
-    it('offers fireteams only with the by-fireteam order, keeping a trooper\'s current one', async () => {
+    it('offers every fireteam whichever way the post lists them', async () => {
         const wrapper = factory({ fireteams: options({ order: 'leaders_first' }) });
         await find(wrapper, 'fireteams-toggle').trigger('click');
 
-        expect(find(wrapper, 'fireteam-5').findAll('option')).toHaveLength(2);
+        expect(optionTexts(find(wrapper, 'fireteam-5'))).toEqual(['No fireteam', 'Leads a new fireteam, Bravo', 'In Alpha (CPL Ftl.C)']);
         expect(find(wrapper, 'fireteam-4').find('select').element.value).toBe('member:3');
+    });
+
+    it('lists the fireteams in letter order, keeping each one\'s letter', async () => {
+        const troopers = [
+            ...TROOPERS.slice(0, 4),
+            { ...t(5, 'Senior.E', 'SGT', 'ftl'), fireteam: 2 },
+            { ...t(6, 'Junior.F', 'PVT', 'ftl'), fireteam: 1 },
+            t(7, 'Member.G', 'PVT', null, 5),
+        ];
+        const wrapper = factory({ troopers: troopers.map((row) => (row.id === 3 ? { ...row, fireteam: 0 } : row)) });
+        await find(wrapper, 'fireteams-toggle').trigger('click');
+
+        const teams = find(wrapper, 'fireteams-teams').findAll('[data-testid^="fireteam-team-"]').map((chip) => chip.text().replace(/\s+/g, ' '));
+        expect(teams).toEqual(['AlphaCPL Ftl.C2', 'BravoPVT Junior.F1', 'CharlieSGT Senior.E2']);
+        expect(find(wrapper, 'fireteam-5').find('[data-testid="fireteam-name"]').text()).toBe('Charlie');
+    });
+
+    it('starts a new fireteam on the next free letter, or the one picked, led by a trooper who leads none', async () => {
+        const wrapper = factory();
+        await find(wrapper, 'fireteams-toggle').trigger('click');
+        await find(wrapper, 'fireteams-new').trigger('click');
+
+        const form = find(wrapper, 'fireteams-create');
+        expect(form.find('[data-testid="fireteams-create-letter"]').element.value).toBe('1');
+        expect(optionTexts(form.find('[data-testid="fireteams-create-leader"]'))).toEqual(['Choose a trooper', 'PFC Member.D', 'PVT Loner.E']);
+        expect(form.find('[data-testid="fireteams-create-save"]').attributes('disabled')).toBeDefined();
+
+        await form.find('[data-testid="fireteams-create-letter"]').setValue('3');
+        await form.find('[data-testid="fireteams-create-leader"]').setValue('5');
+        await form.find('[data-testid="fireteams-create-save"]').trigger('click');
+        await flushPromises();
+
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams', { trooper_id: 5, role: 'ftl', leader_id: null, team: 3 });
+        expect(find(wrapper, 'fireteams-create').exists()).toBe(false);
+    });
+
+    it('keeps the new fireteam form open with the refusal when the letter was taken meanwhile', async () => {
+        post.mockResolvedValue({ ok: false, status: 422, data: { message: 'Another fireteam in this section already goes by that letter.' } });
+        const wrapper = factory();
+        await find(wrapper, 'fireteams-toggle').trigger('click');
+        await find(wrapper, 'fireteams-new').trigger('click');
+        await find(wrapper, 'fireteams-create-leader').setValue('5');
+        await find(wrapper, 'fireteams-create-save').trigger('click');
+        await flushPromises();
+
+        expect(find(wrapper, 'fireteams-error').text()).toContain('already goes by that letter');
+        expect(find(wrapper, 'fireteams-create').exists()).toBe(true);
+    });
+
+    it('offers no new fireteam to a viewer who cannot change them', async () => {
+        const wrapper = factory({ fireteams: options({ can: { edit: false, editPolicy: false } }) });
+        await find(wrapper, 'fireteams-toggle').trigger('click');
+
+        expect(find(wrapper, 'fireteams-new').exists()).toBe(false);
     });
 
     it('marks an FTL, puts a trooper in a fireteam and takes one out', async () => {

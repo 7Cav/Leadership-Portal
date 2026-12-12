@@ -10,21 +10,25 @@ import { rankIndex } from './roster';
 // choices; the server sends the values that apply.
 //
 // A trooper's `role` is `sl`, `asl`, `ftl` or null, `leadsFireteam` whether they lead a fireteam (an FTL, or an SL or
-// ASL the company lets lead one), and `fireteamLeaderId` the leader of the fireteam they are in, all from the server
-// (`App\Rollcall\SectionFireteams`). With FTLs not shown, an FTL is listed with everyone else and no fireteam is named.
+// ASL the company lets lead one), `fireteam` the letter of the fireteam they lead (0 = Alpha), and `fireteamLeaderId`
+// the leader of the fireteam they are in, all from the server (`App\Rollcall\SectionFireteams`). With FTLs not shown,
+// an FTL is listed with everyone else and no fireteam is named.
 
 export const ROLE_LABELS = { sl: 'SL', asl: 'ASL', ftl: 'FTL' };
 
 const COMMAND_TITLES = { sl: 'Section Leader', asl: 'Assistant Section Leader' };
 
-// Fireteams are named by letter in the order their leaders appear in the post. B/ACD (Baker Company, a WW2 unit) uses
-// the WW2 alphabet; the server says which (`fireteams.alphabet`).
+// Each fireteam keeps the letter it was given (`fireteam`, from the server), so a new fireteam or a promotion renames
+// nobody; a leader with no letter takes the free ones in post order. B/ACD (Baker Company, a WW2 unit) uses the WW2
+// alphabet; the server says which (`fireteams.alphabet`).
 export const ALPHABETS = {
     nato: ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliett', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Tango', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee', 'Zulu'],
     ww2: ['Able', 'Baker', 'Charlie', 'Dog', 'Easy', 'Fox', 'George', 'How', 'Item', 'Jig', 'King', 'Love', 'Mike', 'Nan', 'Oboe', 'Peter', 'Queen', 'Roger', 'Sugar', 'Tare', 'Uncle', 'Victor', 'William', 'X-ray', 'Yoke', 'Zebra'],
 };
 
 const GROUP = { sl: 0, asl: 1, ftl: 2 };
+
+const kept = (trooper) => (Number.isInteger(trooper.fireteam) ? trooper.fireteam : null);
 
 /** Whether the trooper leads a fireteam, shown or not. */
 export function leadsFireteam(trooper) {
@@ -73,9 +77,15 @@ export function bySeniority(a, b) {
  */
 export function orderTroopers(troopers, { show = false, order = 'leaders_first' } = {}) {
     const group = (trooper) => GROUP[shownRole(trooper, show)] ?? 3;
-    const sorted = [...troopers].sort((a, b) => group(a) - group(b) || bySeniority(a, b));
+    const byRank = [...troopers].sort((a, b) => group(a) - group(b) || bySeniority(a, b));
+    if (!show) return byRank;
 
-    if (!show || order !== 'by_fireteam') return sorted;
+    // Shown FTLs go by their fireteam's letter, Alpha first ({@link fireteamLetters}, from the order by rank).
+    const letters = fireteamLetters(byRank);
+    const letter = (trooper) => (group(trooper) === 2 ? (letters.get(trooper.id) ?? 99) : 0);
+    const sorted = byRank.sort((a, b) => group(a) - group(b) || letter(a) - letter(b) || bySeniority(a, b));
+
+    if (order !== 'by_fireteam') return sorted;
 
     // Each leader in turn (SL, ASL, then the FTLs), the members of the fireteam they lead right under them.
     const rest = sorted.filter((trooper) => group(trooper) === 3);
@@ -89,8 +99,50 @@ export function orderTroopers(troopers, { show = false, order = 'leaders_first' 
 }
 
 /**
- * Each shown fireteam's name, keyed by its leader's id: letters of the company's alphabet in the order the leaders
- * appear in `ordered` (so a fireteam the SL leads is the first). Empty while FTLs are hidden.
+ * The letter of each fireteam, keyed by its leader's id (0 = Alpha): the one the leader keeps, else the free letters
+ * in the order the leaders appear in `ordered`. A letter two leaders claim goes to the first.
+ *
+ * @param {object[]} ordered the troopers as {@link orderTroopers} lists them
+ * @returns {Map<number, number>}
+ */
+export function fireteamLetters(ordered) {
+    const leaders = ordered.filter(leadsFireteam);
+    const letters = new Map();
+    const taken = new Set();
+    for (const leader of leaders) {
+        const letter = kept(leader);
+        if (letter !== null && !taken.has(letter)) {
+            letters.set(leader.id, letter);
+            taken.add(letter);
+        }
+    }
+    let next = 0;
+    for (const leader of leaders.filter((trooper) => !letters.has(trooper.id))) {
+        while (taken.has(next)) next++;
+        letters.set(leader.id, next);
+        taken.add(next);
+    }
+
+    return letters;
+}
+
+/** The letter a new fireteam would take: the first one no fireteam has (0 = Alpha). */
+export function nextFireteamLetter(troopers) {
+    const taken = new Set(fireteamLetters(troopers).values());
+    let next = 0;
+    while (taken.has(next)) next++;
+
+    return next;
+}
+
+/** The name of letter `index` in the company's alphabet ("Charlie" for 2), or "Fireteam 27" past the last letter. */
+export function letterName(index, alphabet = 'nato') {
+    return (ALPHABETS[alphabet] ?? ALPHABETS.nato)[index] ?? `Fireteam ${index + 1}`;
+}
+
+/**
+ * Each shown fireteam's name, keyed by its leader's id ({@link fireteamLetters} in the company's alphabet). Empty while
+ * FTLs are hidden.
  *
  * @param {object[]} ordered the troopers as {@link orderTroopers} lists them
  * @param {{show?: boolean, alphabet?: 'nato'|'ww2'}} fireteams
@@ -98,9 +150,8 @@ export function orderTroopers(troopers, { show = false, order = 'leaders_first' 
  */
 export function fireteamNames(ordered, { show = false, alphabet = 'nato' } = {}) {
     if (!show) return new Map();
-    const letters = ALPHABETS[alphabet] ?? ALPHABETS.nato;
 
-    return new Map(ordered.filter(leadsFireteam).map((leader, index) => [leader.id, letters[index] ?? `Fireteam ${index + 1}`]));
+    return new Map([...fireteamLetters(ordered)].map(([id, index]) => [id, letterName(index, alphabet)]));
 }
 
 /**
