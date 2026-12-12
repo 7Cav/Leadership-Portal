@@ -64,15 +64,15 @@ export const NAV_GROUPS = [
             // The count: billets the Cav renamed, and new billets nothing places, waiting for an Admin there.
             { label: 'Org structure', href: '/settings/org-structure', icon: PhTreeStructure, allow: 'canSetBattalionAccountability', count: 'orgBilletsPending' },
             // The recorded roster and LOA sync runs (Story 10.8).
-            { label: 'Roster sync', href: '/settings/roster-sync', icon: PhArrowsClockwise },
+            { label: 'Roster sync', href: '/settings/roster-sync', icon: PhArrowsClockwise, sensitive: true },
             // `count` names a shared prop whose number the sidebar shows beside the item while it is above zero: here the
             // Regimental HQ billets waiting for an Admin to confirm them.
             { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },
             // Games and servers (Story 10.19): the servers are its second tab; /settings/servers redirects there.
-            { label: 'Games and servers', href: '/settings/games', icon: PhJoystick },
+            { label: 'Games and servers', href: '/settings/games', icon: PhJoystick, sensitive: true },
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
-            { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass },
-            { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints },
+            { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass, sensitive: true },
+            { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints, sensitive: true },
         ],
     },
     {
@@ -123,7 +123,9 @@ export function visibleGroups(isAdmin, features = {}, props = {}, viewing = fals
         items: group.items
             .filter((item) => isAdmin || !(group.adminOnly || item.admin || item.allow) || (item.allow && props[item.allow] === true))
             .filter((item) => !(viewing && item.admin))
-            .filter((item) => !item.feature || features[item.feature] === (item.featureValue ?? true)),
+            .filter((item) => !item.feature || features[item.feature] === (item.featureValue ?? true))
+            // Demo mode (a screenshare): the pages with sign-in, feed and server details leave the sidebar; their URLs still work.
+            .filter((item) => !(features.demoMode && item.sensitive)),
     })).filter((group) => group.items.length);
 }
 
