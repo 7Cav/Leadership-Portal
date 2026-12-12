@@ -7,8 +7,10 @@ use App\Commands\Attendance\RollcallRepliesForbiddenException;
 use App\Commands\Attendance\RollcallReplyReads;
 use App\Commands\Attendance\RollcallWeekLockedException;
 use App\Commands\Attendance\UnreadableThreadException;
+use App\Commands\Demo\WipeDemoWeekHandler;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -82,6 +84,39 @@ class RollcallRepliesController extends Controller
             'until' => $signer->until->toIso8601String(),
             'mine' => true,
         ]]);
+    }
+
+    /** Demo mode's wipe of this section's week (Admins only): answers a one-line summary for the toast. */
+    public function wipe(Request $request, int $unit, WipeDemoWeekHandler $handler): JsonResponse
+    {
+        $week = $this->week($request);
+
+        if ($week instanceof JsonResponse) {
+            return $week;
+        }
+
+        try {
+            $done = $handler->handle($request->user(), $unit, $week);
+        } catch (AuthorizationException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'The portal hit an error wiping the demo changes. Reload to see what is left.'], 500);
+        }
+
+        $parts = array_filter([
+            $done['practiceRemoved'] ? 'roll call removed' : null,
+            $done['marks'] ? $done['marks'].($done['marks'] === 1 ? ' mark' : ' marks').' removed' : null,
+            $done['guests'] ? $done['guests'].($done['guests'] === 1 ? ' guest' : ' guests').' removed' : null,
+            match ($done['report']) {
+                'deleted' => 'report removed', 'unsent' => 'report back to a draft', default => null
+            },
+        ]);
+
+        return response()->json(['summary' => $parts === [] ? 'Nothing from the demo was left on this week.' : ucfirst(implode(', ', $parts)).'.']);
     }
 
     /** @param  array<string, mixed>  $rules */

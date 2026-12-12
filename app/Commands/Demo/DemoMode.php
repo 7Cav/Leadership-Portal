@@ -2,10 +2,12 @@
 
 namespace App\Commands\Demo;
 
+use App\Authorization\DemoModeState;
 use App\Authorization\ScopeResolver;
 use App\Commands\Attendance\RollcallTestSigner;
 use App\Models\User;
 use App\Support\Audit\AuditEnvelope;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
 
@@ -17,16 +19,21 @@ use Illuminate\Support\Facades\Cache;
  */
 class DemoMode
 {
-    private const KEY = 'portal:demo-mode';
-
     public function __construct(
         private readonly ScopeResolver $scope,
         private readonly AuditEnvelope $audit,
+        private readonly DemoModeState $state,
     ) {}
 
     public function isOn(): bool
     {
-        return (bool) config('portal.demo_tools') && Cache::get(self::KEY) === true;
+        return $this->state->isOn();
+    }
+
+    /** When demo mode was last turned on; null while off. */
+    public function since(): ?CarbonImmutable
+    {
+        return $this->state->since();
     }
 
     /** @throws AuthorizationException when the actor is not an Admin */
@@ -36,7 +43,12 @@ class DemoMode
             throw new AuthorizationException('Only an Admin can turn demo mode on or off.');
         }
 
-        $on ? Cache::forever(self::KEY, true) : Cache::forget(self::KEY);
+        if (! $on) {
+            Cache::forget(DemoModeState::KEY);
+        } elseif (! $this->isOn()) {
+            Cache::forever(DemoModeState::KEY, CarbonImmutable::now()->toIso8601String());
+        }
+
         $this->audit->recordEvent($actor->id, $on ? 'demo-mode.on' : 'demo-mode.off', $actor);
 
         return $this->isOn();

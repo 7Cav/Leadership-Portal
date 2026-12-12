@@ -29,7 +29,7 @@ beforeEach(function () {
     $this->week = CarbonImmutable::parse('2026-10-03 00:00:00', 'UTC');
 
     config(['services.sevencav.api_key' => 'forum-key', 'portal.demo_tools' => true]);
-    Cache::forever('portal:demo-mode', true);
+    Cache::forever('portal:demo-mode', now()->subHour()->toIso8601String());
     app()->instance(ForumApi::class, new ForumApi([
         'client_id' => 'id', 'client_secret' => 'secret', 'redirect_uri' => 'https://portal.test/cb',
         'base_url' => 'https://7cav.us', 'authorize_url' => 'https://7cav.us/oauth2/authorize', 'scopes' => ['user:read'],

@@ -112,7 +112,7 @@ class RollcallReplyReads
      * What the roll call page shows: whether the viewer may ask for a read, and, for an Admin (not previewing someone
      * else), the test signer set on the week.
      *
-     * @return array{canRead: bool, autoRead: bool, canTestSign: bool, testSigner: ?array{trooperId: int, until: string, mine: bool}}
+     * @return array{canRead: bool, autoRead: bool, canTestSign: bool, canWipe: bool, testSigner: ?array{trooperId: int, until: string, mine: bool}}
      */
     public function props(User $viewer, Unit $section, ?SectionPractice $practice): array
     {
@@ -126,6 +126,8 @@ class RollcallReplyReads
             // Demo mode: the page reads the thread by itself every few seconds.
             'autoRead' => $demo && $canRead,
             'canTestSign' => $admin && $viewer->forum_user_id !== null,
+            // Demo mode's "Wipe demo changes for this week".
+            'canWipe' => $admin,
             'testSigner' => $signer === null ? null : [
                 'trooperId' => $signer->trooperId,
                 'until' => $signer->until->toIso8601String(),
