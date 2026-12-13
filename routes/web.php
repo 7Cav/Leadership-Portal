@@ -477,6 +477,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::patch('/settings/servers/{server}', [ServersController::class, 'update'])->middleware('throttle:audited-writes')->name('settings.servers.update');
     // A connection test (#183) reads every source of the game over HTTP on the request, like fetching the servers, so
     // it shares that per-Admin cap.
+    // Read an operation, FTX or class again whose servers could not be read (#891): queued, capped like a fetch.
+    Route::post('/settings/servers/event-captures/{capture}/retry', [ServersController::class, 'retryEvent'])->where('capture', '\d+')->middleware('throttle:server-fetch')->name('settings.servers.event-retry');
     Route::post('/settings/servers/games/{game}/test', [ServersController::class, 'test'])->where('game', '\d+')->middleware('throttle:server-fetch')->name('settings.servers.test');
 
     // Audit-log review (Story 1.14). The whole screen is Admin-only (AC #4) — the gate is
