@@ -5,6 +5,7 @@ import {
     cycleLandingStep,
     cycleStepsOf,
     displayName,
+    excusedNote,
     feedLabel,
     fullName,
     initials,
@@ -33,6 +34,31 @@ import {
 } from '../rollcall';
 
 const t = (id, rollcall, status, extra = {}) => ({ id, cavId: 1000 + id, rank: 'PFC', name: `Trooper${id}.A`, rollcall, status, source: null, priorStatus: null, ...extra });
+
+describe('the reason line of an automatic Excused (13DEC26)', () => {
+    const detail = (extra = {}) => ({ reason: 'recruit', on: '2026-10-05', counted: false, countedBy: null, ...extra });
+
+    it('says why and since when, on the half nobody recorded', () => {
+        const trooper = t(1, 'unsigned', 'present', { source: 'manual', excused: 'recruit', autoExcused: detail() });
+
+        expect(excusedNote(trooper)).toEqual({ label: 'Excused: joined this week', title: 'Joined the Cav 05OCT26. The first week is excused automatically.', counted: false });
+        expect(excusedNote(trooper, 'signature')?.label).toBe('Excused: joined this week');
+        expect(excusedNote(trooper, 'practice')).toBeNull();
+    });
+
+    it('reads a counted week as counted, and the facts as recorded', () => {
+        const trooper = t(1, 'unsigned', null, { excused: null, autoExcused: detail({ reason: 'transfer', counted: true, countedBy: null }) });
+
+        expect(excusedNote(trooper)).toEqual({ label: 'Counted: transferred in this week', title: 'Placed in this section 05OCT26. Counts like any other week.', counted: true });
+        expect([signatureOf(trooper), practiceOf(trooper)]).toEqual(['unsigned', null]);
+        expect(countsOf([trooper])).toMatchObject({ unsigned: 1, unmarked: 1, excused: 0 });
+    });
+
+    it('falls back to the reason alone for a row without the detail, and says nothing without either', () => {
+        expect(excusedNote(t(1, 'unsigned', null, { excused: 'transfer' }))?.title).toBe('Placed in this section. The first week is excused automatically.');
+        expect(excusedNote(t(1, 'unsigned', null))).toBeNull();
+    });
+});
 
 describe('rollcall vocabulary', () => {
     it('names a trooper whose username has not synced by milpac id, never an invented name', () => {

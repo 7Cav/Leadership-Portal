@@ -561,7 +561,8 @@ describe('Rollcall page', () => {
             const wrapper = factory({ troopers: [trooper(3, 'unsigned', null, { excused: 'transfer' })] });
 
             expect(wrapper.find('[data-trooper="3"] button[data-value="excused"]').attributes('aria-pressed')).toBe('true');
-            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').attributes('title')).toContain('after a transfer');
+            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').text()).toBe('Excused: transferred in this week');
+            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').attributes('title')).toContain('Placed in this section');
             // "Mark all present" leaves an automatically excused first week alone.
             expect(wrapper.find('[data-testid="mark-all-present"]').exists()).toBe(false);
 
@@ -570,6 +571,28 @@ describe('Rollcall page', () => {
 
             expect(post).toHaveBeenCalledWith('/rollcall/12', { week: '2026-10-03', marks: [{ trooper_id: 3, status: 'present' }] });
             expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').exists()).toBe(false);
+        });
+
+        it('counts an automatically excused week with one click and excuses it again, from what the server answers (13DEC26)', async () => {
+            page.url = '/rollcall/12?step=2';
+            const detail = { reason: 'transfer', on: '2026-10-05', counted: false, countedBy: null };
+            const wrapper = factory({ troopers: [trooper(3, 'unsigned', null, { excused: 'transfer', autoExcused: detail })] });
+
+            post.mockResolvedValueOnce({ ok: true, status: 200, data: { excused: null, autoExcused: { ...detail, counted: true, countedBy: 'Vasquez.R' } } });
+            await wrapper.find('[data-trooper="3"] [data-testid="auto-excused-toggle"]').trigger('click');
+            await flushPromises();
+
+            expect(post).toHaveBeenCalledWith('/rollcall/12/excused', { week: '2026-10-03', trooper_id: 3, count: true });
+            expect(wrapper.find('[data-trooper="3"] button[data-value="excused"]').attributes('aria-pressed')).toBe('false');
+            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').text()).toBe('Counted: transferred in this week');
+
+            post.mockResolvedValueOnce({ ok: false, status: 409, data: { message: 'The report for this week has been sent, so its roll call is locked.', locked: true } });
+            await wrapper.find('[data-trooper="3"] [data-testid="auto-excused-toggle"]').trigger('click');
+            await flushPromises();
+
+            expect(post).toHaveBeenLastCalledWith('/rollcall/12/excused', { week: '2026-10-03', trooper_id: 3, count: false });
+            expect(toastError).toHaveBeenCalledWith('Could not excuse this week again', { description: 'The report for this week has been sent, so its roll call is locked.' });
+            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').text()).toBe('Counted: transferred in this week');
         });
 
         it('marks every unmarked, non-LOA trooper present in one action, and Undo takes it back unsent', async () => {
