@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { laneTotals, stepCells, tileChange, tileSeries, hasTrend, TILES } from '../home';
+import { attentionLine, laneTotals, stepCells, tileChange, tileSeries, hasTrend, TILES } from '../home';
 
 const step = (over = {}) => ({
     id: 1, designation: '1/1/A/1-7', platoon: '1/A/1-7', strength: 8, postedAt: null, signed: 0, held: false, marked: 0, report: 'not_started', sentAt: null, links: {}, ...over,
@@ -116,5 +116,22 @@ describe('tile series', () => {
     it('has no change without a baseline or a current value', () => {
         expect(tileChange(kpi, tileSeries(kpi, { rc: { numerator: 9, denominator: 10 } }, [point('a', null)]))).toBeNull();
         expect(tileChange(kpi, tileSeries(kpi, { rc: { numerator: 0, denominator: 0 } }, [point('a', 5, 10)]))).toBeNull();
+    });
+});
+
+describe('attentionLine for a setup gap (milestone 0.9.0)', () => {
+    const section = (id, name) => ({ id, designation: `${id}/1/A/1-7`, name, parent: '1st Platoon' });
+    const gap = (sections) => ({ kind: 'setup_gap', id: 'setup-gap-RC-101', code: 'RC-101', short: 'No game set', sections, href: '/rollcall/1' });
+
+    it('names the one section it hits, with the code to give S6', () => {
+        expect(attentionLine(gap([section(1, '1st Section')]))).toEqual({
+            label: '1st Section, 1st Platoon: no game set',
+            detail: 'Contact S6 with code RC-101',
+            action: 'Open roll call',
+        });
+    });
+
+    it('counts the sections when it hits several', () => {
+        expect(attentionLine(gap([section(1, '1st Section'), section(2, '2nd Section')])).label).toBe('No game set in 2 sections');
     });
 });
