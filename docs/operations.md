@@ -178,6 +178,33 @@ The scheduled commands in the Scheduler table can all be run by hand as well. Th
 | `php artisan portal:tutorial-template` | Build the empty, migrated database every tutorial practice copy starts from. Run after a deploy with new migrations, or the first person to start the tutorial waits for it |
 | `php artisan portal:demo-history <unit> [--weeks=N] [--purge] [--as=<admin>]` | Demo history, only with `DEMO_TOOLS=true` (see Demo data) |
 
+## Database backups
+
+The `backup` service in `docker-compose.yml` writes a gzipped dump of the portal database into `./data/backups` next to
+the compose file, every day at `BACKUP_AT` (UTC, default `03:00`). It keeps the newest `BACKUP_KEEP` dumps (default 14)
+and deletes older ones. A failed dump leaves no file behind and logs `backup: FAILED` (`docker compose logs backup`).
+
+These dumps sit on the same server as the database. Copying `./data/backups` off the host is the host's job, not the
+portal's.
+
+Take one now, before a risky deploy or an import:
+
+```bash
+docker compose run --rm -e BACKUP_ONCE=1 backup
+```
+
+Restore one (this replaces the tables in the portal database, so take a fresh dump first):
+
+```bash
+docker compose stop app queue scheduler
+gunzip -c data/backups/portal-YYYYMMDD-HHMMSS.sql.gz \
+  | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
+docker compose up -d
+```
+
+Once a month, restore the newest dump into a scratch database and open a few pages against it. A backup that was never
+restored is not a backup.
+
 ## Env keys that matter
 
 Names only. Every key is documented in `.env.example` and `.env.production.example`. Run `php artisan config:cache`
@@ -188,6 +215,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | App | `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `TRUSTED_PROXIES`, `IMAGE_TAG` (Docker only) |
 | Security headers | `CSP_REPORT_ONLY` (false: the content security policy is enforced; see below) |
 | Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` (Docker only) |
+| Backups (Docker only) | `BACKUP_AT` (UTC, default `03:00`), `BACKUP_KEEP` (default 14) |
 | Queue and sessions | `QUEUE_CONNECTION`, `DB_QUEUE_RETRY_AFTER` (must be above 900), `SESSION_LIFETIME`, `SESSION_SECURE_COOKIE` (leave unset) |
 | Sign-in (7cav.us OAuth) | `SEVENCAV_OAUTH_CLIENT_ID`, `SEVENCAV_OAUTH_CLIENT_SECRET`, `SEVENCAV_OAUTH_REDIRECT_URI`, `SEVENCAV_FORUM_BASE_URL`, `SEVENCAV_OAUTH_AUTHORIZE_URL`, `SEVENCAV_OAUTH_SCOPES` |
 | Cav roster API | `CAV_API_KEY` (also reads LOA: it needs the `read:loas` scope), `CAV_API_BASE_URL`, `CAV_API_SWEEP_BUDGET_SECONDS` |
