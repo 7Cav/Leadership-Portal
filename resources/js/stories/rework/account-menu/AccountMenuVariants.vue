@@ -123,7 +123,7 @@ const sep = 'h-px bg-border';
                     <span class="min-w-0 leading-tight">
                         <span class="block truncate text-body font-semibold">{{ me.name }}</span>
                         <span class="block truncate text-caption text-muted-foreground">{{ me.billet }}</span>
-                        <span class="block truncate text-caption text-muted-foreground">Sees {{ scope }} and below · {{ viewing ? `as ${viewed.name}` : 'Admin' }}</span>
+                        <span class="block truncate text-caption text-muted-foreground">Sees {{ scope }} and below · {{ viewing ? 'preview' : 'Admin' }}</span>
                     </span>
                 </div>
                 <div :class="sep" />
@@ -143,7 +143,8 @@ const sep = 'h-px bg-border';
                 </div>
                 <div :class="sep" />
                 <div class="p-1"><button :class="item"><PhSignOut :class="icon" />Sign out</button></div>
-                <div class="flex items-center gap-1.5 border-t px-3 py-2 text-caption text-muted-foreground" :title="'Fetched at sign-in'">
+                <!-- Admins only, and a preview follows the viewed leader, so no sync line while viewing as a non-Admin. -->
+                <div v-if="!viewing" class="flex items-center gap-1.5 border-t px-3 py-2 text-caption text-muted-foreground">
                     <PhArrowsClockwise class="size-3.5 shrink-0" /><span class="truncate">{{ sync }}</span>
                 </div>
             </div>
