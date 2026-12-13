@@ -4,12 +4,14 @@ namespace App\Http\Middleware;
 
 use App\Authorization\ActAs;
 use App\Authorization\ChangelogAccess;
+use App\Authorization\DataTransferAccess;
 use App\Authorization\DemoModeState;
 use App\Authorization\RoadmapAccess;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Authorization\ViewAsTarget;
 use App\Bookmarks\SidebarBookmarks;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Repositories\AdminBilletRepository;
 use App\Repositories\CavBilletRepository;
@@ -53,6 +55,7 @@ class HandleInertiaRequests extends Middleware
         private readonly NotificationRepository $notifications,
         private readonly SidebarBookmarks $bookmarks,
         private readonly CavBilletRepository $cavBillets,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -136,8 +139,8 @@ class HandleInertiaRequests extends Middleware
             'canSetBattalionAccountability' => fn () => $request->user() !== null
                 && $this->scope->activeViewAs($request->user()) === null
                 && $this->scope->isRegimentalHqStaff($request->user()),
-            // Whether the sidebar shows Settings > Roadmap to someone who is not an Admin: the roadmap editors and S6 HQ.
-            // Navigation only: the page checks for itself.
+            // Whether the sidebar shows Help > Roadmap: Admins, the roadmap editors and S6 HQ, signed in as themselves.
+            // Navigation only: every roadmap route checks for itself.
             'canSeeRoadmap' => fn () => $request->user() !== null && $this->roadmap->mayView($request->user()),
             'adminBilletsPending' => fn () => $request->user() && $this->scope->actsAsAdmin($request->user()) ? $this->adminBillets->pendingCount() : 0,
             // How many billets wait on Org structure, for the sidebar's count there: placed billets the Cav renamed and
@@ -206,6 +209,8 @@ class HandleInertiaRequests extends Middleware
             // screen enforces its own gate.
             'features' => [
                 'demoTools' => (bool) config('portal.demo_tools'),
+                // Settings > Data transfer (temporary): Admins and S6 HQ, who may turn it on.
+                'dataTransfer' => $request->user() !== null && app(DataTransferAccess::class)->mayFlip($request->user()),
                 'docs' => (bool) config('portal.docs'),
                 // Demo mode (Settings > Demo data): the shell hides the pages and lines not meant for a screenshare.
                 'demoMode' => app(DemoModeState::class)->isOn(),
@@ -230,7 +235,7 @@ class HandleInertiaRequests extends Middleware
         $weekStart = WeekOf::lastEnded($now);
         $due = WeekOf::reportDue($weekStart);
 
-        if ($user === null || $now->greaterThan($due) || $this->acting($request) || $this->scope->activeViewAs($user) !== null) {
+        if ($user === null || $now->greaterThan($due) || $this->firstWeek->isBefore($weekStart) || $this->acting($request) || $this->scope->activeViewAs($user) !== null) {
             return null;
         }
 

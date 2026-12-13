@@ -113,7 +113,7 @@ const page = usePage();
 // but nothing is saved until it is sent again: its sent version stays the record until then.
 const editing = computed(() => !!props.report.editing);
 const sent = computed(() => props.report.status === 'sent' && !editing.value);
-const deadline = useReportDeadline(() => props.week.due, { sent, overdueUntil: () => props.week.overdueUntil ?? null });
+const deadline = useReportDeadline(() => (props.week.notDue ? null : props.week.due), { sent, overdueUntil: () => props.week.overdueUntil ?? null });
 // View-as (1.13) and a staff grant are read-only: every write is refused server-side, so say so
 // here rather than let a save fail.
 const viewAs = computed(() => page.props.viewAs ?? null);
@@ -459,6 +459,7 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(clock));
 
 const countdown = computed(() => {
+    if (props.week.notDue) return null;
     let seconds = Math.floor((new Date(props.week.due).getTime() - now.value) / 1000);
     // Past the deadline the report-deadline notice below says it ("Report overdue by 20 h"): the header says nothing more while
     // it shows, and "Deadline passed" once the week has left the overdue window.
@@ -559,6 +560,7 @@ function useSuggestion() {
                         </span>
                         <span class="relative ml-3 before:absolute before:-left-2 before:content-['·']" :class="!sent && 'whitespace-nowrap'">
                             <span v-if="sent" data-testid="sent-line">Sent <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template></span>
+                            <span v-else-if="week.notDue" data-testid="not-due-line">not due, before the portal was in use</span>
                             <template v-else>due {{ stamp(week.due) }}</template>
                         </span>
                         <span v-if="!sent && countdown" class="sr-only" data-testid="countdown">{{ countdown }}</span>
