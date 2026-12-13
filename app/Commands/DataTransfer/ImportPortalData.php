@@ -34,6 +34,21 @@ class ImportPortalData
 
     private const DEMO_TABLES = ['section_practices', 'attendance', 'weekly_reports'];
 
+    /**
+     * Left behind on a portal that ran code which was later reverted (the developer console, #867, reverted by #899):
+     * the rows in its migrations table, its tables and its columns. No release has them, so they never count as a
+     * newer release and never come over.
+     */
+    private const RETIRED_MIGRATIONS = [
+        '2026_12_11_100000_add_console_access_to_users_table',
+        '2026_12_11_100100_create_console_sessions_tables',
+    ];
+
+    private const RETIRED_TABLES = ['console_sessions', 'console_commands'];
+
+    /** @var array<string, list<string>> */
+    private const RETIRED_COLUMNS = ['users' => ['has_console_access']];
+
     public function __construct(
         private readonly PortalDataTables $tables,
         private readonly DataTransferStorage $storage,
@@ -149,15 +164,17 @@ class ImportPortalData
         }
 
         $step('Replacing the data');
-        $here = array_keys($this->tables->tables());
+        $hereColumns = $this->tables->tables();
+        $here = array_keys($hereColumns);
         $full = $this->storage->path($path);
-        $this->tables->replace($here, function (Closure $insert) use ($full, $passphrase) {
+        $this->tables->replace($here, function (Closure $insert) use ($full, $passphrase, $hereColumns) {
             $columns = [];
             foreach (TransferFile::read($full, $passphrase) as $record) {
                 if ($record['t'] === 'table') {
                     $columns[$record['name']] = $record['columns'];
                 } elseif ($record['t'] === 'rows') {
-                    $insert($record['name'], $columns[$record['name']], $record['rows']);
+                    [$names, $rows] = self::withoutRetiredColumns($columns[$record['name']], $record['rows'], $record['name'], $hereColumns[$record['name']] ?? []);
+                    $insert($record['name'], $names, $rows);
                 }
             }
         });
@@ -197,6 +214,7 @@ class ImportPortalData
     private function assertSameRelease(array $theirs): void
     {
         $ours = $this->tables->migrations();
+        $theirs = array_values(array_diff($theirs, array_diff(self::RETIRED_MIGRATIONS, $ours)));
         $missingHere = array_values(array_diff($theirs, $ours));
         $missingThere = array_values(array_diff($ours, $theirs));
 
@@ -216,11 +234,20 @@ class ImportPortalData
     private function checkTable(array $record, array $here, array &$columns, array &$counts): void
     {
         $name = (string) ($record['name'] ?? '');
-        if (! isset($here[$name]) || isset($columns[$name])) {
+        $retired = ! isset($here[$name]) && in_array($name, self::RETIRED_TABLES, true);
+        if ((! isset($here[$name]) && ! $retired) || isset($columns[$name])) {
             throw DataTransferException::malformed("table {$name}");
         }
         $theirs = $record['columns'] ?? [];
-        if (array_diff($theirs, $here[$name]) !== [] || array_diff($here[$name], $theirs) !== []) {
+        if ($retired) {
+            // Counted so the end record adds up; the import leaves it out (no such table here).
+            $columns[$name] = $theirs;
+            $counts[$name] = 0;
+
+            return;
+        }
+        $kept = array_values(array_diff($theirs, array_diff(self::RETIRED_COLUMNS[$name] ?? [], $here[$name])));
+        if (array_diff($kept, $here[$name]) !== [] || array_diff($here[$name], $kept) !== []) {
             throw DataTransferException::malformed("the columns of {$name}");
         }
         $columns[$name] = $theirs;
@@ -248,6 +275,28 @@ class ImportPortalData
             }
         }
         $counts[$name] += count($record['rows']);
+    }
+
+    /**
+     * Drops the retired columns this portal does not have from a table's column names and rows.
+     *
+     * @param  list<string>  $columns
+     * @param  list<list<mixed>>  $rows
+     * @param  list<string>  $here  the table's columns on this portal
+     * @return array{0: list<string>, 1: list<list<mixed>>}
+     */
+    private static function withoutRetiredColumns(array $columns, array $rows, string $table, array $here): array
+    {
+        $drop = array_diff(array_intersect($columns, self::RETIRED_COLUMNS[$table] ?? []), $here);
+        if ($drop === []) {
+            return [$columns, $rows];
+        }
+        $keep = array_keys(array_diff($columns, $drop));
+
+        return [
+            array_values(array_intersect_key($columns, array_flip($keep))),
+            array_map(fn (array $row) => array_values(array_intersect_key($row, array_flip($keep))), $rows),
+        ];
     }
 
     /** @param array<string, true> $files */
