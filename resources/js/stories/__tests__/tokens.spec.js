@@ -134,20 +134,28 @@ describe('Field manual tokens', () => {
         expect(body).toMatch(/font-feature-settings: normal;/);
     });
 
-    it('declares the four-step type scale', () => {
-        expect(theme).toMatchObject({
-            'text-page-title': '24px',
-            'text-page-title--line-height': '32px',
-            'text-page-title--font-weight': '600',
-            'text-section': '16px',
-            'text-section--line-height': '24px',
-            'text-section--font-weight': '600',
-            'text-body': '14px',
-            // 1.5 is 21px at 14px, and still scales for text that sets its own size without a line height.
-            'text-body--line-height': '1.5',
-            'text-caption': '12px',
-            'text-caption--line-height': '18px',
-        });
+    it('declares the seven-step type scale, sizes only', () => {
+        expect(theme).toEqual(
+            expect.objectContaining({
+                'text-page-title': '24px',
+                'text-page-title--line-height': '32px',
+                'text-heading': '18px',
+                'text-heading--line-height': '27px',
+                'text-section': '16px',
+                'text-section--line-height': '24px',
+                'text-body': '14px',
+                // 1.5 is 21px at 14px, and still scales for text that sets its own size without a line height.
+                'text-body--line-height': '1.5',
+                'text-compact': '13px',
+                'text-compact--line-height': '1.5',
+                'text-caption': '12px',
+                'text-caption--line-height': '18px',
+                'text-micro': '11px',
+                'text-micro--line-height': '1.5',
+            }),
+        );
+        // The weight is the element's own: a step never makes text bold.
+        expect(Object.keys(theme).filter((key) => key.endsWith('--font-weight'))).toEqual([]);
     });
 
     it('gives figures tabular digits through `num`', () => {
