@@ -559,8 +559,13 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                         <!-- A company or platoon: its name, guidon and figures across the grid. -->
                         <tr v-if="row.kind === 'group'" class="group-row" :data-testid="`group-${row.unit.id}`">
                             <th :colspan="span" scope="colgroup">
-                                <div class="sticky left-2.5 inline-flex flex-nowrap items-center gap-7" :style="{ paddingLeft: `${Math.max(row.depth - 1, 0) * 1.25}rem` }">
-                                    <div class="flex min-w-[17rem] items-center gap-2.5">
+                                <!-- On a phone the figures wrap under the name, inside the visible width: on one line they ran past the edge
+                                     of the screen, cut off mid-word, behind the sideways scroll (13DEC26). -->
+                                <div
+                                    class="sticky left-2.5 inline-flex flex-nowrap items-center gap-7 max-sm:w-[calc(100vw-4rem)] max-sm:flex-wrap max-sm:gap-x-5 max-sm:gap-y-1.5"
+                                    :style="{ paddingLeft: `${Math.max(row.depth - 1, 0) * 1.25}rem` }"
+                                >
+                                    <div class="flex min-w-[17rem] items-center gap-2.5 max-sm:min-w-0 max-sm:basis-full">
                                         <!-- The company's or platoon's guidon, or the nearest one above; the name beside it says whose. -->
                                         <Guidon v-if="['company', 'platoon'].includes(row.unit.type)" :design="row.unit.headerGuidon" :height="12" />
                                         <span class="text-[14px] leading-tight font-semibold">
