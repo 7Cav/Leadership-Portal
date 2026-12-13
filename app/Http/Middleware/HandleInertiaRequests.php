@@ -10,6 +10,7 @@ use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Authorization\ViewAsTarget;
 use App\Bookmarks\SidebarBookmarks;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Repositories\AdminBilletRepository;
 use App\Repositories\CavBilletRepository;
@@ -53,6 +54,7 @@ class HandleInertiaRequests extends Middleware
         private readonly NotificationRepository $notifications,
         private readonly SidebarBookmarks $bookmarks,
         private readonly CavBilletRepository $cavBillets,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -230,7 +232,7 @@ class HandleInertiaRequests extends Middleware
         $weekStart = WeekOf::lastEnded($now);
         $due = WeekOf::reportDue($weekStart);
 
-        if ($user === null || $now->greaterThan($due) || $this->acting($request) || $this->scope->activeViewAs($user) !== null) {
+        if ($user === null || $now->greaterThan($due) || $this->firstWeek->isBefore($weekStart) || $this->acting($request) || $this->scope->activeViewAs($user) !== null) {
             return null;
         }
 
