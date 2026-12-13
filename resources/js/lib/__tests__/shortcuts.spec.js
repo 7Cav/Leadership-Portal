@@ -33,7 +33,7 @@ describe('the shortcut registry', () => {
     it('lists ? for this list, / for the trooper search everywhere, and / for the roster search on the roster', () => {
         expect(SHORTCUTS.help.keys).toEqual(['?']);
         expect(SHORTCUT_GROUPS[0].shortcuts).toContain(SHORTCUTS.search);
-        expect(SHORTCUTS.search).toMatchObject({ keys: ['/'], label: 'Find a trooper' });
+        expect(SHORTCUTS.search).toMatchObject({ keys: ['/'], label: 'Find a trooper, unit or page' });
         expect(SHORTCUTS['roster.search'].keys).toEqual(['/']);
         expect(SHORTCUTS['roster.search'].label).toContain('in place of Find a trooper');
     });
