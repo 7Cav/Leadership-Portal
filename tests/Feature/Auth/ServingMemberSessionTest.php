@@ -169,6 +169,16 @@ it('keeps the session of everyone with a role', function (Closure $make) {
 
         return $user;
     }],
+    ...collect([
+        'DEVCOM 1IC', 'DEVCOM 2IC', 'DEVCOM Lead', 'devcom lead Charlie', 'Lead Support Coordinator', 'RDC Commander',
+        'Auxiliary Commander', 'Auxiliary Executive Officer', 'Auxiliary Sergeant Major', '2-7 Sergeant Major',
+        'Assistant Section Leader 1/1/A/1-7', 'Platoon Sergeant 1/A/1-7',
+    ])->mapWithKeys(fn (string $billet) => ["the billet {$billet}" => [function () use ($billet) {
+        $user = User::factory()->serving()->create();
+        Trooper::query()->where('cav_id', $user->cav_id)->update(['billet' => $billet]);
+
+        return $user;
+    }]])->all(),
     'company HQ staff, who send a staff report' => [function ($section, $company) {
         $user = User::factory()->serving()->create();
         Trooper::query()->where('cav_id', $user->cav_id)->update(['primary_section_id' => $company->id]);
@@ -191,6 +201,14 @@ it('signs a leader out on the next request once their billet no longer commands 
     $this->get(route('home'))->assertRedirect(route('login'))->assertSessionHas('error', PortalRole::MESSAGE);
     $this->assertGuest();
 });
+
+it('keeps out a trooper whose billet is not a leadership one', function (string $billet) {
+    config()->set('portal.sign_in_requires_role', true);
+    $user = User::factory()->serving()->create();
+    Trooper::query()->where('cav_id', $user->cav_id)->update(['billet' => $billet]);
+
+    $this->actingAs($user)->get(route('home'))->assertRedirect(route('login'));
+})->with(['Rifleman', 'Combat Medic', 'DEVCOM Leadership Trainee', 'Support Coordinator']);
 
 it('lets every serving trooper in while the rule is off', function () {
     config()->set('portal.sign_in_requires_role', false);
