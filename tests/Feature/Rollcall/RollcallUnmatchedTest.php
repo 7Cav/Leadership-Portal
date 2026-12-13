@@ -314,6 +314,18 @@ it('undoes a guest link: the ID it gave and the guest entry it added go, with th
         ->assertInertia(fn (Assert $page) => $page->where('unmatched.0.platformId', '76561190000000001')->where('guests', []));
 });
 
+it('leaves an ID a trooper from outside the leader\'s scope holds from elsewhere, whatever the unmatched list still shows', function () {
+    $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']));
+    TrooperGameIdentity::factory()->create(['trooper_id' => $outsider->id, 'game_id' => game('hll')->id, 'platform_id' => '76561190000000001', 'source' => 'typed']);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/unlink", unlinkBody($this, ['trooper_id' => $outsider->id, 'clear_mark' => false, 'remove_guest' => true]))
+        ->assertStatus(422)
+        ->assertJsonPath('message', UnmatchedPlayerResolutionException::linkChanged()->getMessage());
+
+    expect(TrooperGameIdentity::query()->sole()->trooper_id)->toBe($outsider->id)
+        ->and(AuditLogEntry::query()->where('action', 'game_identity.removed')->count())->toBe(0);
+});
+
 it('keeps a guest entry a leader added before the link when the link is undone', function () {
     $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']));
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/guests", ['week' => '2026-10-03', 'trooper_id' => $outsider->id])->assertOk();

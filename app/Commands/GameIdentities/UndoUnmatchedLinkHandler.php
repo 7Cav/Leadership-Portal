@@ -77,6 +77,12 @@ class UndoUnmatchedLinkHandler
         if ($outside) {
             $guestLink = ! $this->inWriteScope($actor, $trooper, $this->scope);
 
+            // Only an ID a roll call link gave can be taken back from a trooper the actor does not lead: one they typed
+            // themselves, or that came from their account or an import, is not this practice's to undo.
+            if ($guestLink && $held->source !== IdentitySource::FromRollcall) {
+                throw UnmatchedPlayerResolutionException::linkChanged();
+            }
+
             if (! $guestLink && $command->replaced !== null && $command->replaced !== '' && $command->replaced !== $player->platform_id) {
                 $this->setIdentity->handle($actor, new SetTrooperGameIdentity(
                     $trooper->id, $command->game, $command->replaced, $player->platform_id, source: IdentitySource::FromRollcall,
