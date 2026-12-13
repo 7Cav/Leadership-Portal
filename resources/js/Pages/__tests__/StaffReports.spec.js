@@ -65,6 +65,14 @@ describe('StaffReports', () => {
         expect(page.find('[data-testid="own-staff-report-send"]').attributes('href')).toBe('/staff-report/7/2026-10-10');
     });
 
+    it('reads an unsent week before the portal was in use as not due, never not sent', () => {
+        const groups = [{ id: 4, label: '1/A/1-7', rows: [row({ status: 'before', attended: null, practices: [], metRule: null })] }];
+        const page = mount(StaffReports, { props: { week: WEEK, own: null, groups } });
+
+        expect(page.get('[data-testid="staff-reports-row-7"]').text()).toContain('Not due');
+        expect(page.get('[data-testid="staff-reports-row-7"]').text()).not.toContain('Not sent');
+    });
+
     it('names nobody who owes a report while demo mode is on', () => {
         const running = { ...WEEK, date: '2026-10-10', start: '2026-10-10T00:00:00+00:00', previous: '2026-10-03', ended: false, next: null };
         const groups = [{ id: 4, label: '1/A/1-7', rows: [row({ status: 'notDue', owesPrevious: true })] }];

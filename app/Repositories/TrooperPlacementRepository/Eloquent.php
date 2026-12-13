@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 
 class Eloquent implements TrooperPlacementRepository
 {
-    public function record(array $changes, PlacementSource $source, CarbonInterface $at, ?int $by = null): void
+    public function record(array $changes, PlacementSource $source, CarbonInterface $at, ?int $by = null, bool $beforeHistory = false): void
     {
         $changes = array_filter($changes, fn (array $change) => $change[0] !== $change[1]);
 
@@ -45,7 +45,9 @@ class Eloquent implements TrooperPlacementRepository
                 }
 
                 if ($to !== null) {
-                    $rows[] = ['trooper_id' => $trooperId, 'unit_id' => $to, 'placed_from' => $at, 'placed_until' => null, 'source' => $source->value, 'placed_by' => $by, 'closed_by' => null];
+                    // The first sync on a new install: placed before the history began, like the migration's backfill.
+                    $placedFrom = $beforeHistory && $from === null && ! $open->has($trooperId) ? null : $at;
+                    $rows[] = ['trooper_id' => $trooperId, 'unit_id' => $to, 'placed_from' => $placedFrom, 'placed_until' => null, 'source' => $source->value, 'placed_by' => $by, 'closed_by' => null];
                 }
             }
         }
@@ -53,6 +55,11 @@ class Eloquent implements TrooperPlacementRepository
         foreach (array_chunk($rows, 500) as $chunk) {
             TrooperPlacement::query()->insert(array_map(fn (array $row) => $row + ['created_at' => $now, 'updated_at' => $now], $chunk));
         }
+    }
+
+    public function isEmpty(): bool
+    {
+        return ! TrooperPlacement::query()->exists();
     }
 
     public function historyOf(int $trooperId): Collection

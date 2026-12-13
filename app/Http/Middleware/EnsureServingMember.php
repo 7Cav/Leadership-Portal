@@ -3,8 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Authorization\ActAs;
+use App\Authorization\PortalRole;
 use App\Authorization\ServingSession;
 use App\Commands\Auth\AdmitServingMember;
+use App\Tutorial\TutorialSandbox;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +24,11 @@ class EnsureServingMember
 {
     private const MESSAGE = 'Your forum account is not linked to a serving 7Cav milpac.';
 
-    public function __construct(private readonly ServingSession $serving) {}
+    public function __construct(
+        private readonly ServingSession $serving,
+        private readonly PortalRole $role,
+        private readonly TutorialSandbox $sandbox,
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -30,7 +36,19 @@ class EnsureServingMember
         // request runs as (a person already checked to qualify, or a billet stand-in with no milpac of its own).
         $user = $request->attributes->get(ActAs::ADMIN_ATTRIBUTE) ?? $request->user();
 
-        if ($user === null || ! $this->serving->mustEnd($user)) {
+        if ($user === null) {
+            return $next($request);
+        }
+
+        // Not serving any more, or (13DEC26) serving with no role left in the portal. The tutorial's practice copy is
+        // not asked: only someone with a role got in to start it, and its roster is not the real one.
+        $message = match (true) {
+            $this->serving->mustEnd($user) => self::MESSAGE,
+            ! $this->sandbox->entered() && $this->role->refuses($user) => PortalRole::MESSAGE,
+            default => null,
+        };
+
+        if ($message === null) {
             return $next($request);
         }
 
@@ -39,11 +57,11 @@ class EnsureServingMember
         $request->session()->regenerateToken();
 
         if ($request->expectsJson() && ! $request->header('X-Inertia')) {
-            return response()->json(['message' => self::MESSAGE], 401);
+            return response()->json(['message' => $message], 401);
         }
 
         Inertia::clearHistory();
 
-        return redirect()->route('login')->with('error', self::MESSAGE);
+        return redirect()->route('login')->with('error', $message);
     }
 }
