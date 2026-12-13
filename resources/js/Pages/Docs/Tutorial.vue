@@ -71,7 +71,7 @@ function advance() {
                 </ol>
             </nav>
             <header class="flex flex-wrap items-start gap-x-4 gap-y-1">
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1 basis-[14rem]">
                     <h1 class="text-[24px] leading-8 font-semibold">{{ guide.title }}</h1>
                     <p class="mt-1 text-muted-foreground">{{ guide.summary }}</p>
                 </div>
