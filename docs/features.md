@@ -984,8 +984,10 @@ the step list per echelon.
 
 ## Roadmap
 
-- `/roadmap`, under Settings in the sidebar: what is planned for the portal, laid out by month like a Trello board
-  (decided 06DEC26). Admins, the roadmap editors and S6 HQ open it; everyone else gets a 403 and no sidebar link.
+- `/roadmap`, under Help in the sidebar: what is planned for the portal, laid out by month like a Trello board
+  (decided 06DEC26). Admins (read only, while `roadmap_open_to_admins` is on), the roadmap editors and S6 HQ open it,
+  signed in as themselves; everyone else, and anyone acted as or in View as, gets a 403 on the page and on every write
+  route, and no sidebar link.
 - A Topics (not planned) column first, then one column per month (`YYYY-MM`) from the earliest month anything is planned
   or an epic starts in (or this month) to the latest (at least five months on), at most 36 columns. The current month is
   marked. A card shows only its title and status: Idea, Planned, In pre-development, In development, Development

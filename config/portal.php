@@ -225,7 +225,10 @@ return [
     | They add, plan, edit and remove topics and write the epics, only while signed in as themselves.
     |
     | `roadmap_contributor_billets`: S6 HQ, by exact Cav billet title (compared without case). A serving trooper on one
-    | of them may add a topic, which lands in Topics for an editor to plan. Admins and both of these see the board.
+    | of them may add a topic, which lands in Topics for an editor to plan.
+    |
+    | `roadmap_open_to_admins`: whether Admins may also read the board (never write it). Off: only the editors and S6 HQ
+    | see it. Nobody else ever does.
     |
     */
 
@@ -235,6 +238,8 @@ return [
     ],
 
     'roadmap_contributor_billets' => ['S6 1IC', 'S6 2IC'],
+
+    'roadmap_open_to_admins' => true,
 
     'changelog_deploy_marker' => public_path('build/manifest.json'),
 
