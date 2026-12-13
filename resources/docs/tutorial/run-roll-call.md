@@ -20,7 +20,7 @@ The first step shows the practice day and time from your slot. Change them only 
 
 ## Post it on the forum
 
-The page builds the forum post for you and shows it as the forum will. Choose **Copy the post**, then start a thread in your section's roll call forum and paste it there. The portal never posts for you.
+The page builds the forum post for you and shows it as the forum will. Choose **Copy the post**, then start this week's thread in your section's roll call forum and paste it there. Each week gets its own thread. The portal never posts for you.
 
 Back on the page, paste the link to that thread under **Posted it?** and choose **Mark as posted**. The button stays grey until the link is in.
 

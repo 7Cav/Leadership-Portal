@@ -743,7 +743,7 @@ async function copyBbcode() {
     // The text as it was clicked: a mark that lands while the clipboard is busy makes this copy stale, not current.
     const text = bbcode.value;
     const ok = await copyText(text, 'BBCode copied', {
-        description: `Paste it as a reply in the ${props.section.designation} roll call thread.`,
+        description: `Start this week's thread in the ${props.section.designation} roll call forum and paste it there.`,
         failed: 'Could not copy the BBCode',
         fallback: 'Open the BBCode tab and copy it by hand.',
     });
@@ -2259,7 +2259,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             Review and post
                         </h2>
                         <p class="mt-0.5 max-w-[62ch] text-[13px] text-muted-foreground">
-                            Check the totals, copy the roll call post into the roll call thread on 7cav.us, then mark it posted.
+                            Check the totals, start this week's thread in the section's roll call forum with the post, then mark it posted.
                         </p>
                     </div>
                     <!-- The rollcall can still be posted, but not without seeing who the server saw and nobody accounted for (#176). -->
@@ -2523,7 +2523,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <Card v-if="panel === 'post'" class="gap-2 p-4 text-[13px]" data-testid="post-aside">
                         <p class="font-semibold">Posted it?</p>
                         <p class="text-xs text-muted-foreground">
-                            The portal never posts for you. Once the post is in the roll call thread, mark it posted; signatures are read from that thread.
+                            The portal never posts for you. Once this week's thread is up, mark it posted; signatures are read from that thread.
                         </p>
                     </Card>
                     <Card v-if="panel === 'review'" class="gap-0 p-4 text-[13px]">
@@ -2532,7 +2532,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <li
                                 v-for="(item, index) in [
                                     { label: copyStale ? 'Copy the updated BBCode' : 'Copy the BBCode', done: copied },
-                                    { label: 'Paste it as a reply in the roll call thread', done: copied && !!posted && !repostNeeded },
+                                    { label: 'Start this week\'s thread and paste it in', done: copied && !!posted && !repostNeeded },
                                     { label: 'Mark the roll call posted', done: !!posted && !repostNeeded },
                                 ]"
                                 :key="item.label"
