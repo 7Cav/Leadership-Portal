@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { PhGameController, PhLockSimple, PhPlus, PhUploadSimple } from '@phosphor-icons/vue';
+import { PhGameController, PhLockSimple, PhMagnifyingGlass, PhPlus, PhUploadSimple } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,6 +43,9 @@ const props = defineProps({
     canImport: { type: Boolean, default: false },
     // Kept identities for Cav names with no trooper in the portal: a list for Admins, null for everyone else.
     kept: { type: Array, default: null },
+    // The latest Find missing IDs run the viewer started in the last day (#1002): `{ status: 'queued' | 'done' | 'failed', at,
+    // summary, linked: [{ trooper, game, platformId, sessions }], doubtful: [{ trooper, game, reason }], failures }`, or null.
+    autoLink: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -185,7 +188,7 @@ const gamertagLabel = (identity) => (identity.gamertagFromServer ? 'Gamertag (fr
 
 // How each identity was made (#174).
 const TH = 'h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground';
-const SOURCES = { typed: 'Typed', from_account: 'From account', from_rollcall: 'From rollcall', imported: 'Imported' };
+const SOURCES = { typed: 'Typed', from_account: 'From account', from_rollcall: 'From rollcall', imported: 'Imported', auto: 'Auto' };
 const sourceLabel = (source) => SOURCES[source] ?? SOURCES.typed;
 
 // The shared account (`steam` or `epic`) the chosen kind is, or null for a kind entered per game.
@@ -215,6 +218,7 @@ function fill(trooper, value) {
     platform.value = value;
     removing.value = null;
     removingAccount.value = null;
+    undoing.value = null;
     everyGame.value = false;
     form.clearErrors();
     form.platform_id = trooper.identities[value]?.platformId ?? '';
@@ -424,6 +428,43 @@ function removeAccount(value) {
     });
 }
 
+
+// Find missing IDs (#1002): queue the link of the troopers in scope to the IDs their training server sessions name beyond
+// doubt. It runs for minutes, so the page only says it is queued; the result waits here on the next visit.
+const autoLinkProcessing = ref(false);
+function findMissing() {
+    if (autoLinkProcessing.value) return;
+    autoLinkProcessing.value = true;
+    router.post('/game-identities/auto-link', {}, {
+        preserveScroll: true,
+        onSuccess: () => (notice.value = null),
+        onHttpException: onHttpException('Could not start the search', (message) => (notice.value = message)),
+        onFinish: () => (autoLinkProcessing.value = false),
+    });
+}
+
+// Undo an automatic link (#1002): the link goes, and the nightly search never makes it again. A leader can still link
+// the same ID by hand.
+const undoing = ref(null);
+function undoAuto(value) {
+    const trooper = selected.value;
+    if (!trooper || !editable.value || removeProcessing.value) return;
+    removeProcessing.value = true;
+    const index = rowIndex(trooper.id);
+
+    router.delete(`/game-identities/${trooper.id}/${value}/auto`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            notice.value = null;
+            undoing.value = null;
+            const fresh = props.troopers.find((t) => t.id === trooper.id);
+            if (fresh) fill(fresh, value);
+            else gone(index);
+        },
+        onError: () => (notice.value = 'Could not undo the automatic link. Reload the page and try again.'),
+        onFinish: () => (removeProcessing.value = false),
+    });
+}
 </script>
 
 <template>
@@ -433,11 +474,39 @@ function removeAccount(value) {
     <PageHeader title="Game identities">
         <template #meta>Link each trooper's in-game ID once, so attendance at practice can be read from the server.</template>
         <template #actions>
+            <Button v-if="canImport && !viewAs" variant="secondary" data-testid="find-missing" :disabled="autoLinkProcessing || autoLink?.status === 'queued'" @click="findMissing">
+                <PhMagnifyingGlass aria-hidden="true" />Find missing IDs
+            </Button>
             <Button v-if="canImport && !viewAs" variant="secondary" data-testid="identity-import-open" @click="importOpen = true">
                 <PhUploadSimple aria-hidden="true" />Import identities
             </Button>
         </template>
     </PageHeader>
+
+    <!-- The latest Find missing IDs run the viewer started (#1002). -->
+    <section v-if="autoLink" class="mb-4 rounded-md border border-border bg-card px-3 py-2.5 text-[13px]" data-testid="auto-link-result" aria-live="polite">
+        <p v-if="autoLink.status === 'queued'" class="text-muted-foreground">
+            Looking for missing IDs on the training servers. This takes a few minutes: reload the page to see what was found.
+        </p>
+        <p v-else-if="autoLink.status === 'failed'" class="text-destructive">The search for missing IDs failed. Try again later.</p>
+        <template v-else>
+            <p class="font-medium" data-testid="auto-link-summary">{{ autoLink.summary }}</p>
+            <details v-if="autoLink.linked?.length" class="mt-1.5" data-testid="auto-link-linked">
+                <summary class="cursor-pointer text-muted-foreground">Linked</summary>
+                <ul class="mt-1 grid gap-0.5">
+                    <li v-for="row in autoLink.linked" :key="`${row.trooperId}-${row.game}`">
+                        {{ row.trooper }} on {{ row.game }}: <span class="font-mono break-all">{{ row.platformId }}</span>
+                    </li>
+                </ul>
+            </details>
+            <details v-if="autoLink.doubtful?.length" class="mt-1.5" data-testid="auto-link-doubtful">
+                <summary class="cursor-pointer text-muted-foreground">Left for you to check</summary>
+                <ul class="mt-1 grid gap-0.5">
+                    <li v-for="row in autoLink.doubtful" :key="`${row.trooperId}-${row.game}`">{{ row.trooper }} on {{ row.game }}: {{ row.reason }}</li>
+                </ul>
+            </details>
+        </template>
+    </section>
 
     <IdentityImportDialog v-if="canImport && !viewAs" v-model:open="importOpen" :platforms="platforms" />
 
@@ -643,7 +712,7 @@ function removeAccount(value) {
                                     {{ gamertagLabel(selected.identities[p.value]) }}: <bdi class="text-foreground">{{ selected.identities[p.value].gamertag }}</bdi>
                                 </p>
                             </div>
-                            <div v-if="removing !== p.value && removingAccount !== p.value" class="flex shrink-0 flex-wrap gap-1">
+                            <div v-if="removing !== p.value && removingAccount !== p.value && undoing !== p.value" class="flex shrink-0 flex-wrap gap-1">
                                 <Button v-if="!p.retired" variant="secondary" size="xs" :data-testid="`edit-${p.value}`" @click="edit(selected, p.value)">Edit</Button>
                                 <Button
                                     v-if="canFill(p, selected.identities[p.value])"
@@ -666,6 +735,17 @@ function removeAccount(value) {
                                     Remove
                                 </Button>
                                 <Button
+                                    v-if="selected.identities[p.value].source === 'auto'"
+                                    variant="secondary"
+                                    size="xs"
+                                    class="text-destructive hover:text-destructive"
+                                    :data-testid="`undo-auto-${p.value}`"
+                                    :disabled="!editable"
+                                    @click="undoing = p.value"
+                                >
+                                    Undo automatic link
+                                </Button>
+                                <Button
                                     v-if="accountGames(selected, p.value).length > 1"
                                     variant="secondary"
                                     size="xs"
@@ -682,6 +762,11 @@ function removeAccount(value) {
                             <span class="text-muted-foreground">Remove this link? Past attendance is unchanged.</span>
                             <Button variant="danger" size="xs" :data-testid="`confirm-remove-${p.value}`" :disabled="removeProcessing" @click="remove(p.value)">Remove</Button>
                             <Button variant="secondary" size="xs" @click="removing = null">Keep</Button>
+                        </div>
+                        <div v-if="undoing === p.value" class="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid="undo-auto-confirm">
+                            <span class="text-muted-foreground">Undo this automatic link? It will not be made automatically again; you can still link it by hand.</span>
+                            <Button variant="danger" size="xs" :data-testid="`confirm-undo-auto-${p.value}`" :disabled="removeProcessing" @click="undoAuto(p.value)">Undo</Button>
+                            <Button variant="secondary" size="xs" @click="undoing = null">Keep</Button>
                         </div>
                         <div v-if="removingAccount === p.value" class="mt-2 grid gap-2 text-xs" data-testid="remove-account-confirm">
                             <span class="text-muted-foreground">

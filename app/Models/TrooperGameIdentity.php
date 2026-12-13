@@ -21,7 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * follow.
  *
  * `source` is how the row was made (#174, {@see IdentitySource}): typed for one game, from a shared Steam or Epic account,
- * or from a capture's unmatched player.
+ * from a capture's unmatched player, or `auto`: linked by the nightly match on the training servers (#1002), which a
+ * leader can undo.
  *
  * `gamertag` is the player's current in-game name, for Xbox, PlayStation and Epic players whose ID means nothing to a
  * leader: typed by a leader, or filled in from a game server (`gamertag_from_server`). It is shown only and never

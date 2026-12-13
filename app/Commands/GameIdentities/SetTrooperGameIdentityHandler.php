@@ -15,7 +15,8 @@ use App\Support\Audit\AuditEnvelope;
 
 /**
  * The one writer of record for `trooper_game_identities` (AD-22): a leader links a trooper to an
- * in-game identity by hand (AD-19), and every link or correction is one audited action (AD-16).
+ * in-game identity by hand, or the nightly link makes a sure match through {@see handleAsSystem()} (AD-19 as amended
+ * by #1002), and every link or correction is one audited action (AD-16).
  *
  * Refuses a trooper outside the actor's scope (AD-8) before anything else. A trooper holds one
  * identity per game, so setting it again replaces theirs: the row is updated, never added to. Saving what is already stored is a no-op that records

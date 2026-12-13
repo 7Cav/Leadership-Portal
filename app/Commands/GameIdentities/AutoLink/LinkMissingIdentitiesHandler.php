@@ -123,6 +123,38 @@ class LinkMissingIdentitiesHandler
         return $result;
     }
 
+    /**
+     * The queued job's entry: `'system'` for the nightly run, else the id of the person
+     * who started it from Game identities, whose result is kept for them ({@see AutoLinkStatus}). A person who no longer
+     * exists starts nothing.
+     *
+     * @throws Throwable the failure that stopped the run, after it has been recorded
+     */
+    public function handleStartedBy(int|string $triggeredBy): ?AutoLinkResult
+    {
+        if (! is_int($triggeredBy)) {
+            return $this->handle();
+        }
+
+        $user = $this->users->find($triggeredBy);
+
+        if ($user === null) {
+            return null;
+        }
+
+        try {
+            $result = $this->handle($user);
+        } catch (Throwable $e) {
+            AutoLinkStatus::failed($user->id);
+
+            throw $e;
+        }
+
+        AutoLinkStatus::finished($user->id, $result);
+
+        return $result;
+    }
+
     private function link(?User $startedBy, bool $dryRun): AutoLinkResult
     {
         $allUnits = $this->units->tree()->modelKeys();
