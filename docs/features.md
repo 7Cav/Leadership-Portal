@@ -192,7 +192,10 @@ practice confirmation, capture, guests and the report stay closed until the week
    section's SL and ASL with a portal account get a bell notification linked to the trooper's card; a section with
    neither tells its PL and PSG. A re-read never tells twice, and demo practices tell no one. With CavBot set up
    (`CAVBOT_BASE_URL`, `CAVBOT_API_KEY`), each of those leaders also gets one Discord direct message per read listing
-   every such reply; a CavBot that is down is logged and never fails the read.
+   every such reply; a CavBot that is down is logged and never fails the read. A signature a reply gave after the Cav
+   week ended (posted from 0000Z on the next Saturday) shows a "Late" badge with when it was signed, on the roll call and in the trooper table of the section's report draft. Leadership only: never in the forum post,
+   the result images or a template, and it still counts as signed for RC. A signature set by hand is not judged, since
+   the portal keeps no time for it. The rule is one class, `App\Rollcall\LateSignature`.
 2. Section practice: Attended, Not attended, Excused or Make-up complete. Make-up complete also covers a practice
    attended at another section (the old "Attached", merged into it). "Mark all attended", "Mark the rest not attended"
    and "use last week's marks" fill many rows at once, with Undo, and leave an excused first week alone. Number keys
