@@ -10,6 +10,7 @@ import {
     initials,
     isLocked,
     landingStep,
+    lateNote,
     makeupOwedList,
     optionsFor,
     owesMakeup,
@@ -394,5 +395,24 @@ describe('the Sign and mark step (Story 10.12)', () => {
         expect(choiceNote(row())).toEqual({ kind: 'none', text: 'No reply in the thread yet', url: null });
         expect(choiceNote(row({ rollcall: 'will_attend' }))).toBeNull();
         expect(choiceNote(row({ loa: { state: 'covered' } }))).toBeNull();
+    });
+});
+
+describe('late signatures (0.9.0)', () => {
+    const signed = { rollcall: 'will_attend', rollcallSource: 'reply', status: null, loa: null, lateSignedAt: '2026-12-19T03:12:00+00:00' };
+
+    it('notes a signature a reply gave after the week ended, with when it was given', () => {
+        const when = 'Signed 19DEC26 03\u200A12Z, after the week ended';
+
+        expect(lateNote(signed)).toEqual({ label: 'Late', hint: when, details: [when] });
+        expect(lateNote({ ...signed, rollcall: 'makeup_requested', rollcallSource: undefined })?.label).toBe('Late');
+    });
+
+    it('says nothing for a signature in time, set by hand on the page, taken away, or under a leave', () => {
+        expect(lateNote({ ...signed, lateSignedAt: null })).toBeNull();
+        expect(lateNote({ ...signed, rollcallSource: 'manual' })).toBeNull();
+        expect(lateNote({ ...signed, rollcall: 'unsigned' })).toBeNull();
+        expect(lateNote({ ...signed, rollcall: 'excused' })).toBeNull();
+        expect(lateNote({ ...signed, loa: { state: 'covered' } })).toBeNull();
     });
 });

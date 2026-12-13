@@ -415,3 +415,14 @@ describe("the week's calendar events in the post (#751)", () => {
         expect(rollcallPost(resolved('{{#events}}[*]{{event_name}} at {{event_start}}{{/events}}{{^events}}None{{/events}}'), { ...input(), events: [] }).text).toBe('None');
     });
 });
+
+describe('late signatures stay out of the post (0.9.0)', () => {
+    it('writes the same post and context whether or not a signature was late', () => {
+        const late = TROOPERS.map((trooper) => ({ ...trooper, rollcallSource: 'reply', lateSignedAt: '2026-10-11T03:12:00+00:00' }));
+        const body = '{{#troopers}}{{name}} {{rc}} {{sp}}\n{{/troopers}}{{signed}} of {{count}}';
+
+        expect(rollcallContext(input(late))).toEqual(rollcallContext(input()));
+        expect(rollcallPost(resolved(body), input(late))).toEqual(rollcallPost(resolved(body), input()));
+        expect(JSON.stringify(rollcallPost(resolved(body), input(late)))).not.toMatch(/late/i);
+    });
+});
