@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -56,7 +57,9 @@ it('leaves Inertia visits, JSON fetches and writes as they were', function () {
     Route::middleware('web')->get('/__test/forbidden', fn () => abort(403));
     Route::middleware('web')->post('/__test/forbidden', fn () => abort(403));
 
-    expect($this->actingAs($user)->get('/__test/forbidden', ['X-Inertia' => 'true'])->assertForbidden()->getContent())->not->toContain('"component":"Error"');
+    // The asset version the app reports, so the visit is not answered 409 when the front end has been built.
+    $inertia = ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())];
+    expect($this->actingAs($user)->get('/__test/forbidden', $inertia)->assertForbidden()->getContent())->not->toContain('"component":"Error"');
     $this->actingAs($user)->getJson('/__test/forbidden')->assertForbidden()->assertJsonStructure(['message']);
     expect($this->actingAs($user)->post('/__test/forbidden')->assertForbidden()->getContent())->not->toContain('"component":"Error"');
 });
