@@ -13,6 +13,7 @@ use App\Integration\Nightwatch\NightwatchUnavailable;
 use App\Integration\Nightwatch\NightwatchWindowExpired;
 use App\Models\Game;
 use App\Models\GameServer;
+use App\Models\IdKindFormat;
 use App\Models\TelemetryInterface;
 use App\Repositories\GameServerRepository;
 use Closure;
@@ -71,7 +72,7 @@ final class CaptureSources
      */
     public static function default(CrconApi $crcon, BattleMetricsApi $battleMetrics, ?array $crconConfig, ?array $battleMetricsConfig, NightwatchApi $nightwatch, ?array $nightwatchConfig, GameServerRepository $servers, TelemetryCredentials $credentials): self
     {
-        $source = function (TelemetryInterface $interface, ?string $serverId, ?int $gameServerId, bool $configured, bool $noServer = false) use ($crcon, $battleMetrics, $nightwatch, $crconConfig, $battleMetricsConfig, $nightwatchConfig): CaptureSource {
+        $source = function (TelemetryInterface $interface, ?string $serverId, ?int $gameServerId, bool $configured, bool $noServer = false, ?array $idTypes = null, bool $lookUp = true) use ($crcon, $battleMetrics, $nightwatch, $crconConfig, $battleMetricsConfig, $nightwatchConfig): CaptureSource {
             return match ($interface) {
                 TelemetryInterface::Crcon => new CaptureSource(
                     'crcon',
@@ -90,9 +91,9 @@ final class CaptureSources
                 TelemetryInterface::BattleMetrics => new CaptureSource(
                     'battlemetrics',
                     'battlemetrics:'.($serverId ?? (string) ($battleMetricsConfig['server_id'] ?? '')),
-                    function (DateTimeImmutable $start, DateTimeImmutable $end) use ($battleMetrics, $serverId) {
+                    function (DateTimeImmutable $start, DateTimeImmutable $end) use ($battleMetrics, $serverId, $idTypes, $lookUp) {
                         try {
-                            return $battleMetrics->fetchPresence($start, $end, $serverId);
+                            return $battleMetrics->fetchPresence($start, $end, $serverId, $idTypes, $lookUp);
                         } catch (BattleMetricsUnavailable $e) {
                             throw new CaptureSourceUnavailable(self::reason('battlemetrics', $e->reason->value, $e->status), previous: $e);
                         }
@@ -128,8 +129,12 @@ final class CaptureSources
 
         $crconSource = $source(TelemetryInterface::Crcon, null, null, self::filled($crconConfig, 'base_url', 'api_key'));
         // The env BattleMetrics and Nightwatch servers also need their server id(s): with the key set and no id, no server
-        // is selected, which is not the same as missing credentials (#631).
-        $battleMetricsSource = $source(TelemetryInterface::BattleMetrics, null, null, self::filled($battleMetricsConfig, 'base_url', 'api_key', 'server_id'), self::filled($battleMetricsConfig, 'base_url', 'api_key') && ! self::filled($battleMetricsConfig, 'server_id'));
+        // is selected, which is not the same as missing credentials (#631). The env BattleMetrics server is Arma
+        // Reforger's (any game ID), and as HLL's CRCON twin it reads a player by the Steam ID CRCON reports (#1004).
+        $battleMetricsConfigured = self::filled($battleMetricsConfig, 'base_url', 'api_key', 'server_id');
+        $battleMetricsNoServer = self::filled($battleMetricsConfig, 'base_url', 'api_key') && ! self::filled($battleMetricsConfig, 'server_id');
+        $battleMetricsSource = $source(TelemetryInterface::BattleMetrics, null, null, $battleMetricsConfigured, $battleMetricsNoServer);
+        $battleMetricsTwin = $source(TelemetryInterface::BattleMetrics, null, null, $battleMetricsConfigured, $battleMetricsNoServer, ['steamID']);
         $nightwatchSource = $source(TelemetryInterface::Nightwatch, null, null, self::filled($nightwatchConfig, 'base_url', 'api_key', 'server_ids'), self::filled($nightwatchConfig, 'base_url', 'api_key') && ! self::filled($nightwatchConfig, 'server_ids'));
 
         // An exhaustive `match`, so a new interface case without its sources fails here (and in CaptureSourcesTest)
@@ -137,18 +142,23 @@ final class CaptureSources
         $byInterface = [];
         foreach (TelemetryInterface::cases() as $interface) {
             $byInterface[$interface->value] = match ($interface) {
-                TelemetryInterface::Crcon => [$crconSource, $battleMetricsSource],
+                TelemetryInterface::Crcon => [$crconSource, $battleMetricsTwin],
                 TelemetryInterface::BattleMetrics => [$battleMetricsSource],
                 TelemetryInterface::Nightwatch => [$nightwatchSource],
                 TelemetryInterface::None, TelemetryInterface::Impossible => [],
             };
         }
 
-        $serverSource = fn (GameServer $server) => $source($server->interface, $server->external_id, $server->id, $credentials->areSet($server->interface));
-        $captureServer = fn (GameServer $server) => new CaptureServer(
+        // A BattleMetrics read takes only the game IDs the game can hold (#1004, {@see self::battleMetricsIdTypes()}). A
+        // public server's hour has no use for an ID BattleMetrics' own record holds, so it never asks for one.
+        $serverSource = fn (GameServer $server, Game $game, bool $twin, bool $public) => $source(
+            $server->interface, $server->external_id, $server->id, $credentials->areSet($server->interface), false,
+            self::battleMetricsIdTypes($game, $twin), ! $public,
+        );
+        $captureServer = fn (GameServer $server, Game $game, bool $public = false) => new CaptureServer(
             $server->id,
             $server->name,
-            [$serverSource($server), ...($server->fallback === null ? [] : [$serverSource($server->fallback)])],
+            [$serverSource($server, $game, false, $public), ...($server->fallback === null ? [] : [$serverSource($server->fallback, $game, true, $public)])],
         );
 
         return new self($byInterface, function (Game $game) use ($servers, $captureServer): ?array {
@@ -156,8 +166,48 @@ final class CaptureSources
                 return null;
             }
 
-            return $servers->trainingServersFor($game)->map($captureServer)->values()->all();
-        }, self::LEGACY_GAMES, fn (Game $game): array => $servers->publicServersFor($game)->map($captureServer)->values()->all());
+            return $servers->trainingServersFor($game)->map(fn (GameServer $server) => $captureServer($server, $game))->values()->all();
+        }, self::LEGACY_GAMES, fn (Game $game): array => $servers->publicServersFor($game)->map(fn (GameServer $server) => $captureServer($server, $game, true))->values()->all());
+    }
+
+    /**
+     * The BattleMetrics identifier types a read for `$game` takes, in order (#1004): only IDs the game can hold, so none
+     * is ever stored as a kind it is not.
+     *
+     * - A game read by its EOS ID ({@see Game::requiredIdKind()}: Squad, Hell Let Loose: Vietnam): the EOS ID alone.
+     * - A CRCON server's BattleMetrics twin: the Steam ID alone, the ID CRCON itself reports for a Steam player.
+     * - A game whose every kind is free-form ({@see IdKindFormat} knows no shape for it) and none a console's, such as
+     *   Arma Reforger's "Player ID": the Steam, Reforger, BattlEye and PlayFab IDs.
+     * - Otherwise the Steam ID when the game takes one, else none.
+     *
+     * @return list<string>
+     */
+    public static function battleMetricsIdTypes(Game $game, bool $twin): array
+    {
+        if ($game->requiredIdKind() === Game::LOGGED_ID_KIND) {
+            return ['eosID'];
+        }
+
+        if ($twin) {
+            return ['steamID'];
+        }
+
+        $kinds = $game->id_kinds ?? [];
+        $name = fn (string $kind) => strtolower(preg_replace('/\s+/', '', $kind) ?? '');
+
+        // Only a game whose every kind is free-form, and none a console's, holds any of them (Arma Reforger's "Player
+        // ID"): next to a shaped kind, a BattlEye GUID would pass for an Epic ID, a PlayFab ID be stored as the default.
+        $freeForm = $kinds !== [] && array_filter($kinds, fn (string $kind) => IdKindFormat::for($kind) !== null
+            || in_array($name($kind), ['xboxid', 'playstationid'], true)) === [];
+
+        if ($freeForm) {
+            return BattleMetricsApi::DEFAULT_ID_TYPES;
+        }
+
+        // A Steam ID kind, named as IdKindFormat names it: case and spaces ignored, "Steam ID" or "SteamID64".
+        $steam = array_filter($kinds, fn (string $kind) => in_array($name($kind), ['steamid', 'steamid64'], true)) !== [];
+
+        return $steam ? ['steamID'] : [];
     }
 
     /**

@@ -86,6 +86,16 @@ describe('navigation', () => {
         expect(visibleGroups(false, { demoTools: true }).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
     });
 
+    it('shows Data transfer under Developer to whoever the server allows (Admins and S6 HQ), by the dataTransfer feature', () => {
+        const developer = (isAdmin, features) => visibleGroups(isAdmin, features).find((group) => group.id === 'developer');
+
+        expect(developer(true, { dataTransfer: true }).items.map((item) => item.label)).toEqual(['Data transfer']);
+        expect(developer(true, {})).toBeUndefined();
+        expect(developer(false, { dataTransfer: true }).items.map((item) => item.label)).toEqual(['Data transfer']);
+        expect(developer(false, { dataTransfer: false })).toBeUndefined();
+        expect(locate('/settings/data-transfer').item.label).toBe('Data transfer');
+    });
+
     it('shows Administration > Templates alone to a non-Admin who may manage templates (canManageTemplates)', () => {
         const settings = (isAdmin, props) => visibleGroups(isAdmin, {}, props).find((group) => group.id === 'administration');
 
@@ -119,10 +129,12 @@ describe('navigation', () => {
         expect(isActive('/staff-report/12/2026-10-03', '/staff-report')).toBe(true);
     });
 
-    it('lists Roadmap under Help, for Admins and whoever canSeeRoadmap', () => {
+    it('lists Roadmap under Help only while canSeeRoadmap, which the server decides for Admins too', () => {
         const help = (isAdmin, props) => visibleGroups(isAdmin, { docs: true }, props).find((group) => group.id === 'help').items.map((item) => item.label);
 
-        expect(help(true, {})).toContain('Roadmap');
+        expect(help(true, {})).not.toContain('Roadmap');
+        expect(help(true, { canSeeRoadmap: false })).not.toContain('Roadmap');
+        expect(help(true, { canSeeRoadmap: true })).toContain('Roadmap');
         expect(help(false, { canSeeRoadmap: true })).toContain('Roadmap');
         expect(help(false, {})).not.toContain('Roadmap');
         expect(visibleGroups(true).find((group) => group.id === 'administration').items.map((item) => item.label)).not.toContain('Roadmap');

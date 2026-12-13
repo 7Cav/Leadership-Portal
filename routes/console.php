@@ -9,11 +9,13 @@ use App\Commands\Demo\GenerateDemoHistory;
 use App\Commands\Demo\GenerateDemoHistoryHandler;
 use App\Commands\Demo\PurgeDemoHistory;
 use App\Commands\Demo\PurgeDemoHistoryHandler;
+use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
 use App\Jobs\CaptureSectionPracticeJob;
+use App\Jobs\LinkMissingIdentitiesJob;
 use App\Jobs\ReadRollcallRepliesJob;
 use App\Jobs\SyncCalendarJob;
 use App\Jobs\SyncLoasJob;
@@ -197,6 +199,36 @@ Artisan::command('portal:sync-qualifications {--now : Run the sync in the foregr
 })->purpose('Read the skill badges on the milpacs from the Cav API (queued unless --now)');
 
 Schedule::command('portal:sync-qualifications')->dailyAt('03:50');
+
+// Link each trooper with no game identity to the ID their recent sessions on the training servers name beyond doubt
+// (#1002): the captured practices first, then the servers read live. Nightly at 04:45, after the other daily jobs.
+// `--now` runs it in the foreground; `--dry-run` reads the same, lists what it would link and why the others were left,
+// and writes nothing.
+Artisan::command('portal:link-game-identities {--now : Run it in the foreground instead of queueing it}
+    {--dry-run : List what would be linked and why the others were left, and write nothing}', function (LinkMissingIdentitiesHandler $handler) {
+    if (! $this->option('now') && ! $this->option('dry-run')) {
+        LinkMissingIdentitiesJob::dispatch();
+        $this->info('Game identity link queued.');
+
+        return 0;
+    }
+
+    $result = $handler->handle(dryRun: (bool) $this->option('dry-run'));
+
+    foreach ($result->linked as $row) {
+        $this->line(($result->dryRun ? 'Would link ' : 'Linked ')."{$row['trooper']} on {$row['game']}: {$row['platformId']} ({$row['sessions']} sessions)");
+    }
+
+    foreach ($result->doubtful as $row) {
+        $this->line("Left {$row['trooper']} on {$row['game']}: {$row['reason']}");
+    }
+
+    $this->info($result->summary());
+
+    return 0;
+})->purpose('Link troopers to the game IDs their training server sessions name beyond doubt (queued unless --now or --dry-run)');
+
+Schedule::command('portal:link-game-identities')->dailyAt('04:45');
 
 // The activity log keeps 30 days (#382). Deleted in chunks so the prune never holds a long lock on a table every page
 // view writes to. Daily, at a quiet hour away from the 03:30 leave sync.

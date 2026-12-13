@@ -13,6 +13,7 @@ use App\Commands\StaffReports\StaffReportForbiddenException;
 use App\Commands\StaffReports\StaffReportRefusedException;
 use App\Commands\Units\AccountabilityRules;
 use App\Jobs\PushStaffReportToSheetJob;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\StaffHqHealth;
@@ -65,6 +66,7 @@ class StaffReportController extends Controller
         private readonly StaffHqHealth $health,
         private readonly AccountabilityRules $accountability,
         private readonly SectionPracticeRepository $practices,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -118,6 +120,8 @@ class StaffReportController extends Controller
                 'previous' => $weekStart->subWeek()->toDateString(),
                 'next' => $weekStart->addWeek()->lessThanOrEqualTo($current) ? $weekStart->addWeek()->toDateString() : null,
                 'beforeFloor' => $beforeFloor,
+                // Before the portal was in use ({@see FirstWeek}): never due, so no deadline, countdown or overdue notice.
+                'notDue' => $this->firstWeek->isBefore($weekStart),
                 // The week before, while the staff member still owes its report (not on leave that week): the page
                 // warns and links to it. Their own page only.
                 'owed' => $self ? $owed->previousWeek($trooper, $weekStart) : null,
