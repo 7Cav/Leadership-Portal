@@ -62,7 +62,8 @@ interface PracticeCapturePlayerRepository
 
     /**
      * The practices whose latest capture saw `$trooperId` without crediting them (#448): what a staff member's milpac
-     * lists as seen by the game server. One row per practice (a trooper linked through two identities is seen once),
+     * lists as seen by the game server, and their staff report's hint. Matched at capture, or through an ID linked since
+     * (a player linked from the roll call's unmatched list after the read). One row per practice (a trooper linked through two identities is seen once),
      * with the practice's section loaded, newest week first.
      *
      * @return Collection<int, PracticeCapturePlayer>
