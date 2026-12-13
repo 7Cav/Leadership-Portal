@@ -31,7 +31,6 @@
         <env name="DB_QUEUE_RETRY_AFTER" value="960"/>
         <env name="DEMO_TOOLS" value="false"/>
         <env name="SIGN_IN_REQUIRES_ROLE" value="false"/>
-        <env name="DATA_TRANSFER" value="false"/>
         <env name="DOCS_ENABLED" value="false"/>
         <env name="COUNSELING_ENABLED" value="true"/>
         <env name="DOCS_FEEDBACK_URL" value=""/>

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Authorization\ActAs;
 use App\Authorization\ChangelogAccess;
+use App\Authorization\DataTransferAccess;
 use App\Authorization\DemoModeState;
 use App\Authorization\RoadmapAccess;
 use App\Authorization\ScopeResolver;
@@ -208,7 +209,8 @@ class HandleInertiaRequests extends Middleware
             // screen enforces its own gate.
             'features' => [
                 'demoTools' => (bool) config('portal.demo_tools'),
-                'dataTransfer' => (bool) config('portal.data_transfer'),
+                // Settings > Data transfer (temporary): Admins and S6 HQ, who may turn it on.
+                'dataTransfer' => $request->user() !== null && app(DataTransferAccess::class)->mayFlip($request->user()),
                 'docs' => (bool) config('portal.docs'),
                 // Demo mode (Settings > Demo data): the shell hides the pages and lines not meant for a screenshare.
                 'demoMode' => app(DemoModeState::class)->isOn(),

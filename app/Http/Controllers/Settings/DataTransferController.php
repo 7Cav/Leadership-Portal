@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Authorization\DataTransferAccess;
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
 use App\Commands\DataTransfer\DataTransferException;
@@ -35,33 +36,38 @@ class DataTransferController extends Controller
         private readonly ScopeResolver $scope,
         private readonly PageAccess $pages,
         private readonly DataTransferSwitch $switch,
+        private readonly DataTransferAccess $access,
         private readonly DataTransferStorage $storage,
     ) {}
 
     public function index(Request $request): Response
     {
-        $this->ensureOffered();
-        $this->pages->adminSetting($request->user(), 'Only an Admin may move portal data.')->orAbort();
+        // Admins and S6 HQ see the page and its switch; only an Admin sees export and import.
+        abort_unless($this->access->mayFlip($request->user()), 403, 'Only an Admin or S6 HQ may open this page.');
         $on = $this->switch->isOn();
+        $admin = $this->pages->adminSetting($request->user())->allowed();
 
         return Inertia::render('Settings/DataTransfer', [
             'enabled' => $on,
+            'until' => $this->switch->until()?->toIso8601String(),
+            'hours' => DataTransferSwitch::HOURS,
+            'canMove' => $admin,
             'host' => $request->getHost(),
             'chunkBytes' => self::CHUNK,
             'minPassphrase' => TransferFile::MIN_PASSPHRASE,
-            'upload' => $on ? $this->storage->upload() : null,
-            'backups' => $on ? $this->storage->backups() : [],
+            'upload' => $on && $admin ? $this->storage->upload() : null,
+            'backups' => $on && $admin ? $this->storage->backups() : [],
             'status' => $this->storage->status(),
             'check' => $request->session()->get('data_transfer_check'),
             'error' => $request->session()->get('data_transfer_error'),
             // The export is a plain form post (the browser saves the streamed file), which carries the token itself.
-            'csrfToken' => $on ? csrf_token() : '',
+            'csrfToken' => $on && $admin ? csrf_token() : '',
         ]);
     }
 
     public function toggle(Request $request): RedirectResponse
     {
-        $this->ensureAdmin($request);
+        abort_unless($this->access->mayFlip($request->user()), 403, 'Only an Admin or S6 HQ may turn data transfer on or off.');
         $data = $request->validate(['on' => ['required', 'boolean']]);
         $this->switch->set($request->user(), (bool) $data['on']);
 
@@ -168,15 +174,8 @@ class DataTransferController extends Controller
         return to_route('settings.data-transfer');
     }
 
-    /** The whole page is there only while the host's DATA_TRANSFER setting is on. */
-    private function ensureOffered(): void
-    {
-        abort_unless($this->switch->offered(), 404);
-    }
-
     private function ensureAdmin(Request $request): void
     {
-        $this->ensureOffered();
         abort_unless($this->scope->isAdmin($request->user()), 403, 'Only an Admin may move portal data.');
     }
 

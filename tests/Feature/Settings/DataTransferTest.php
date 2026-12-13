@@ -12,7 +12,6 @@ use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\UnitRepository;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +39,6 @@ beforeEach(function () {
     File::put($this->storageRoot.'/app/unit-patches/patch-a.png', 'PNG-BYTES');
 
     $this->admin = User::factory()->admin()->create();
-    config()->set('portal.data_transfer', true);
 });
 
 afterEach(fn () => File::deleteDirectory($this->storageRoot));
@@ -65,7 +63,7 @@ it('shows an Admin the switch, off, and nothing else', function () {
             ->where('backups', []));
 });
 
-it('keeps the page from non-Admins', function () {
+it('keeps the page from everyone but Admins and S6 HQ', function () {
     $this->actingAs(User::factory()->serving()->create())->get('/settings/data-transfer')->assertForbidden();
     $this->actingAs(User::factory()->serving()->create())->post('/settings/data-transfer/switch', ['on' => true])->assertForbidden();
 });
@@ -193,17 +191,35 @@ it('replaces the data and uploads, keeps a backup, leaves out demo weeks and sig
         ->and(File::get($this->storageRoot.'/app/unit-patches/patch-a.png'))->toBe('CHANGED');
 });
 
-it('is not there at all while the host has not set data transfer up', function () {
-    config()->set('portal.data_transfer', false);
-    Cache::forever(DataTransferSwitch::KEY, now()->toIso8601String());
+it('lets S6 HQ turn it on and off, but not export or import', function () {
+    $trooper = Trooper::factory()->create(['billet' => 'S6 1IC', 'primary_section_id' => $this->section->id]);
+    $s6 = User::factory()->serving()->create(['cav_id' => $trooper->cav_id]);
 
-    $this->actingAs($this->admin)->get('/settings/data-transfer')->assertNotFound();
-    $this->actingAs($this->admin)->post('/settings/data-transfer/switch', ['on' => true])->assertNotFound();
-    $this->actingAs($this->admin)->post('/settings/data-transfer/export', ['passphrase' => PASS])->assertNotFound();
-    $this->actingAs($this->admin)->get('/settings/data-transfer/status')->assertNotFound();
+    $this->actingAs($s6)->get('/settings/data-transfer')->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('canMove', false)->where('upload', null));
+    $this->actingAs($s6)->post('/settings/data-transfer/switch', ['on' => true])->assertRedirect('/settings/data-transfer');
 
-    expect(app(DataTransferSwitch::class)->isOn())->toBeFalse()
-        ->and(fn () => app(DataTransferSwitch::class)->set($this->admin, true))->toThrow(AuthorizationException::class);
+    expect(app(DataTransferSwitch::class)->isOn())->toBeTrue()
+        ->and(AuditLogEntry::query()->where('action', 'data-transfer.on')->where('actor_id', $s6->id)->exists())->toBeTrue();
+
+    $this->actingAs($s6)->post('/settings/data-transfer/export', ['passphrase' => PASS])->assertForbidden();
+    $this->actingAs($s6)->get('/settings/data-transfer/status')->assertForbidden();
+    $this->actingAs($s6)->post('/settings/data-transfer/switch', ['on' => false]);
+
+    expect(app(DataTransferSwitch::class)->isOn())->toBeFalse();
+});
+
+it('turns itself off two hours after it is turned on', function () {
+    $this->actingAs($this->admin)->post('/settings/data-transfer/switch', ['on' => true]);
+    $this->get('/settings/data-transfer')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('enabled', true)->where('canMove', true)->where('until', fn ($until) => $until !== null));
+
+    $this->travel(DataTransferSwitch::HOURS * 60 - 1)->minutes();
+    expect(app(DataTransferSwitch::class)->isOn())->toBeTrue();
+
+    $this->travel(2)->minutes();
+    expect(app(DataTransferSwitch::class)->isOn())->toBeFalse();
+    $this->post('/settings/data-transfer/export', ['passphrase' => PASS])->assertNotFound();
 });
 
 it('takes only plain upload paths, and leaves the tutorial folder where it is', function () {
