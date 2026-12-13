@@ -146,6 +146,20 @@ function fetchServers() {
 }
 
 const testing = ref(null);
+// Operations, FTXs and classes whose servers could not be read (#891): Retry queues the read again.
+const EVENT_KINDS = { operation: 'Operation', ftx: 'FTX', class: 'S7 class' };
+const retrying = ref(null);
+
+function retryEvent(read) {
+    retrying.value = read.id;
+    router.post(`/settings/servers/event-captures/${read.id}/retry`, {}, {
+        preserveScroll: true,
+        onSuccess: () => toast.success(`${read.event ?? 'The event'} will be read again shortly.`),
+        onFinish: () => (retrying.value = null),
+        onHttpException: onHttpException(`${read.event ?? 'The event'} was not queued`, (message) => toast.error(message)),
+    });
+}
+
 function testConnection(game) {
     testing.value = game.id;
     router.post(`/settings/servers/games/${game.id}/test`, {}, {
@@ -195,6 +209,18 @@ function testConnection(game) {
             <span v-if="failureText(readings[game.id].reason).raw" class="mt-1 block font-mono text-[11px] opacity-70" :data-testid="`feed-down-raw-${game.slug}`">{{ failureText(readings[game.id].reason).raw }}</span>
         </Notice>
     </NoticeStack>
+    <Notice v-if="view === 'games' && telemetry?.eventReads?.length" tone="warning" class="mb-4" title="Events not read from the game servers" data-testid="event-reads">
+        <p>The portal could not read these from the game servers, so nobody got a make-up from them yet. It tries again every hour for eight days.</p>
+        <ul class="mt-2 space-y-1">
+            <li v-for="read in telemetry.eventReads" :key="read.id" class="flex flex-wrap items-baseline gap-x-2" :data-testid="`event-read-${read.id}`">
+                <span>{{ EVENT_KINDS[read.kind] ?? 'Event' }}: {{ read.event ?? 'no longer on the calendar' }} ({{ read.game }}, {{ zulu(read.start) }})</span>
+                <span class="font-mono text-[11px] opacity-70">{{ read.error }}</span>
+                <button type="button" class="underline underline-offset-2 disabled:opacity-60" :disabled="retrying === read.id" :data-testid="`event-read-retry-${read.id}`" @click="retryEvent(read)">
+                    {{ retrying === read.id ? 'Queueing' : 'Retry' }}
+                </button>
+            </li>
+        </ul>
+    </Notice>
     <Notice v-if="rowError && view === 'games'" tone="warning" class="mb-4" data-testid="row-error">{{ rowError }}</Notice>
     <FirstRunSteps v-if="firstRun" :credentials="telemetry?.interfaces ?? []" :fetching="fetching" @add="openAdd" @fetch="fetchServers" />
 

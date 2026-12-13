@@ -402,6 +402,13 @@ function askMakeup(trooper, options = {}, preset = null) {
     makeupAsk.value = { open: true, trooper, options, preset };
 }
 
+// "Accept make-up" on an S7 class the servers saw them at (#891): the dialog opens on that class, and still asks how
+// the leader confirmed it with S7.
+function acceptClass(trooper, eventId) {
+    if (!editable.value || isLocked(trooper)) return;
+    askMakeup(trooper, {}, { kind: 'class', event_id: eventId });
+}
+
 function confirmMakeup(basis) {
     const { trooper, options } = makeupAsk.value;
     if (trooper) set(trooper, 'practice', 'makeup', { ...options, makeup: basis });
@@ -2109,6 +2116,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         :excusing="excusing"
                         @set="(trooper, kind, value) => set(trooper, kind, value)"
                         @count="countWeek"
+                        @accept-class="acceptClass"
                     >
                         <template #capture>
                             <CaptureStatus
@@ -2443,6 +2451,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                     :excusing="excusing.has(trooper.id)"
                                     @set="(value) => set(trooper, 'practice', value)"
                                     @count="(count) => countWeek(trooper, count)"
+                                    @accept-class="(eventId) => acceptClass(trooper, eventId)"
                                 />
                             </div>
                         </div>
