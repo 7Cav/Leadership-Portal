@@ -16,6 +16,7 @@ import {
     excusedReason,
     fullName,
     isLocked,
+    lateNote,
     PRACTICE,
     practiceLabel,
     practiceOf,
@@ -71,6 +72,8 @@ const signing = computed(() => {
 const practice = computed(() => practiceOf(props.trooper));
 const subline = computed(() => choiceSubline(props.trooper));
 const note = computed(() => (props.compact ? null : choiceNote(props.trooper)));
+// A signature a reply gave after the week ended: when it was given, in its popover.
+const late = computed(() => (props.compact ? null : lateNote(props.trooper)));
 const leaveFrom = computed(() => (props.trooper.leaveFrom ? forumDate(`${props.trooper.leaveFrom}T00:00:00Z`) : null));
 // The first week after joining or a transfer, excused automatically on either half (2026-10-30), with why.
 const autoExcused = computed(() =>
@@ -149,6 +152,7 @@ function onPointerUp() {
             </p>
             <div v-if="!compact || (history && trooper.history?.length)" class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
                 <span v-if="subline" data-testid="choice-subline">{{ subline }}</span>
+                <StatusLabel v-if="late" tone="warn" :hint="late.hint" :details="late.details" data-testid="late-badge" testid="late">{{ late.label }}</StatusLabel>
                 <AttendanceStrip v-if="history && trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />
                 <StatusLabel
                     v-if="loa && !locked"

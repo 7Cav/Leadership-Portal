@@ -6,7 +6,7 @@ import {
     PhMinus,
     PhX,
 } from '@phosphor-icons/vue';
-import { forumDate, zuluTime } from './forumDate';
+import { forumDate, forumZulu, zuluTime } from './forumDate';
 import { initialsOf } from './initials';
 
 // The vocabulary of the rollcall screen (Stories 3.7–3.10, mockups/v2/rollcall-r3.html; statuses of 2026-10-30).
@@ -342,6 +342,19 @@ export function replyNote(trooper) {
     if (reply.answer !== trooper.rollcall) return { kind: 'differs', label: `Reply says ${inSentence(signatureLabel(reply.answer))}`, url: reply.url ?? null };
 
     return null;
+}
+
+// A signature a reply gave after the roll call's Cav week ended (`lateSignedAt`, judged by the server's one rule,
+// `LateSignature`): a note for leadership on the roll call page and the report draft, never in the post. It
+// still counts as signed. `{ label, hint, details }` (the hover and the tap say the same), or null while the trooper is on leave, or once a leader set the signature
+// by hand or took it away on the page.
+export function lateNote(trooper) {
+    if (!trooper.lateSignedAt || isLocked(trooper) || trooper.rollcallSource === 'manual') return null;
+    if (!['will_attend', 'cannot_attend', 'makeup_requested'].includes(trooper.rollcall)) return null;
+
+    const when = `Signed ${forumZulu(trooper.lateSignedAt)}, after the week ended`;
+
+    return { label: 'Late', hint: when, details: [when] };
 }
 
 // The troopers whose latest reply gave no answer the reader recognised, in the order given, for the list on step 1.

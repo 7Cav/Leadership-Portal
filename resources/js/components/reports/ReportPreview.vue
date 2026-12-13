@@ -6,12 +6,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import EmptyState from '@/components/EmptyState.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { copyText } from '@/lib/clipboard';
 import LoaSyncNote from '@/components/LoaSyncNote.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { forumDateTime, weekPhrase } from '@/lib/forumDate';
 import { baselineText, formatKpi, kpiChange, KPIS, onLeave, stamp, timeOf, unitLabel } from '@/lib/report';
-import { excusedReason, practiceOf, signatureOf } from '@/lib/rollcall';
+import { excusedReason, lateNote, practiceOf, signatureOf } from '@/lib/rollcall';
 import { reportSummary } from '@/lib/reportSummary';
 import HighlightList from './HighlightList.vue';
 import Delta from '@/components/patterns/Delta.vue';
@@ -60,6 +61,9 @@ const attended = computed(() => {
 
     return `${rows.filter((t) => ['present', 'makeup'].includes(practiceOf(t))).length} of ${rows.length} who had to attend`;
 });
+
+// The signatures a reply gave after the week ended, by trooper id: a Late marker beside the signature, for leadership.
+const late = computed(() => new Map((props.troopers ?? []).map((t) => [t.id, lateNote(t)])));
 
 const audience = computed(() => (props.unit.parent ? `${unitLabel(props.unit.parent)} and command` : 'command'));
 const reasonFor = computed(() => new Map((props.content.unaccounted ?? []).map((r) => [r.trooper_id, r.reason])));
@@ -258,7 +262,12 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                                     <TableCell class="font-medium">{{ t.name }}</TableCell>
                                     <TableCell>
                                         <Badge v-if="onLeave(t)" variant="warn">LOA</Badge>
-                                        <Badge v-else :variant="RC[signatureOf(t)][1]">{{ RC[signatureOf(t)][0] }}</Badge>
+                                        <span v-else class="inline-flex flex-wrap items-center gap-1">
+                                            <Badge :variant="RC[signatureOf(t)][1]">{{ RC[signatureOf(t)][0] }}</Badge>
+                                            <StatusLabel v-if="late.get(t.id)" tone="warn" :hint="late.get(t.id).hint" :details="late.get(t.id).details" data-testid="late-badge" testid="late">
+                                                {{ late.get(t.id).label }}
+                                            </StatusLabel>
+                                        </span>
                                     </TableCell>
                                     <TableCell>
                                         <Badge v-if="onLeave(t)" variant="warn">LOA</Badge>
