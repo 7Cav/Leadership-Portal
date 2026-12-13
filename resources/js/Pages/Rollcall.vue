@@ -188,6 +188,9 @@ const props = defineProps({
     resultImages: { type: Object, default: null },
     // The week's training topic (#703): `{ subject, enforced, platoon, canEdit }`, the weekly report's training subject.
     training: { type: Object, default: null },
+    // The topic of the section's last week that had one, `{ subject, week }`, which the Create step offers to reuse
+    // (0.9.0). Null once this week's roll call is created, or with no topic in the last four weeks.
+    lastTopic: { type: Object, default: null },
     // The section's chain of command up to its battalion, which a template prints as `{{coc}}`. Empty for the picker.
     chainOfCommand: { type: Array, default: () => [] },
     // The week's events on the 7Cav calendar for the section's game (#751, `Rollcall\WeekEvents`), which a template prints
@@ -1833,6 +1836,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                 :week="week.date"
                 :slot="currentSlot"
                 :training="training"
+                :last-topic="lastTopic"
                 :editable="editable"
                 :disabled-reason="readOnlyReason"
                 @created="onCreated"
