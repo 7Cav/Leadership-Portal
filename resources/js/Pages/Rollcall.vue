@@ -383,6 +383,32 @@ function set(trooper, kind, value, options = {}) {
     autosave.queue(trooper.id, field, value, options);
 }
 
+// Count this week / Excuse again on an automatically excused week (13DEC26): one audited write per click, not part of
+// the marks' autosave. The server answers the trooper's `excused` and `autoExcused` as the page reads them, so the
+// cards, the counts and the forum post follow; a post already made then needs editing.
+const excusing = ref(new Set());
+
+async function countWeek(trooper, count) {
+    if (!editable.value || excusing.value.has(trooper.id)) return;
+    excusing.value = new Set([...excusing.value, trooper.id]);
+    try {
+        const result = await postJson(`/rollcall/${props.section.id}/excused`, { week: props.week.date, trooper_id: trooper.id, count }).catch(unreachable);
+        if (!result.ok) {
+            toast.error(count ? 'Could not count this week' : 'Could not excuse this week again', { description: messageFor(result) });
+            // The report was sent since the page loaded: show the week as the server now has it.
+            if (result.status === 409 && result.data?.locked) router.reload();
+            return;
+        }
+        trooper.excused = result.data.excused;
+        trooper.autoExcused = result.data.autoExcused;
+        if (posted.value) editedSincePost.value = true;
+    } finally {
+        const next = new Set(excusing.value);
+        next.delete(trooper.id);
+        excusing.value = next;
+    }
+}
+
 // "Mark all present", "Mark the rest missed" and "use last week's marks" set many rows at once. Their saves are held for
 // the undo window, because a saved practice mark cannot be cleared again (3.3).
 const UNDO_MS = 6000;
@@ -1988,7 +2014,9 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         :spotlight="spotlight"
                         :wave-order="waveOrder"
                         :history="showHistory"
+                        :excusing="excusing"
                         @set="(trooper, kind, value) => set(trooper, kind, value)"
+                        @count="countWeek"
                     >
                         <template #capture>
                             <CaptureStatus
@@ -2177,7 +2205,9 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                 :editable="editable"
                                 :disabled-reason="readOnlyReason"
                                 :spotlight="spotlight === trooper.id"
+                                :excusing="excusing.has(trooper.id)"
                                 @set="(value) => set(trooper, 'signature', value)"
+                                @count="(count) => countWeek(trooper, count)"
                             />
                         </div>
                     </div>
@@ -2318,7 +2348,9 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                     :disabled-reason="readOnlyReason"
                                     :spotlight="spotlight === trooper.id"
                                     :wave="waveOrder.get(trooper.id) ?? null"
+                                    :excusing="excusing.has(trooper.id)"
                                     @set="(value) => set(trooper, 'practice', value)"
+                                    @count="(count) => countWeek(trooper, count)"
                                 />
                             </div>
                         </div>
