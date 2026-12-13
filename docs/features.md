@@ -329,7 +329,11 @@ On the same page:
   it gave. Operators can run `php artisan portal:backfill-practice-captures` to capture past practices in unlocked weeks
   again over their slot's hour; `--dry-run` lists who would be marked and writes nothing.
 - Unmatched players: players the capture saw that no trooper is linked to. Link one to a trooper (this also saves their
-  game identity and marks them attended), dismiss them, or restore a dismissed one. An ID the server reports in two letter cases is one
+  game identity and marks them attended), dismiss them, or restore a dismissed one. A player may also be linked to any
+  serving trooper outside the section (0.9.0): they are listed as a guest at the practice (a staff guest under their own
+  HQ) with the make-up their own roll call takes, and a staff member's staff report and milpac see the server read through
+  the linked ID. A trooper outside the leader's scope only gets a first ID on that game, never a replace; a player under
+  the presence minimum is linked but not listed; Undo takes back the ID and the guest entry the link added. An ID the server reports in two letter cases is one
   player (an Epic ID is taken in lower case). A player linked to a trooper who has left is listed
   under "Departed", with the trooper named; they are not marked and there is nothing to link. A player of a retired game
   has no Link, since a retired game takes no new links; they can still be dismissed. A player seen through
