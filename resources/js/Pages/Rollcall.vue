@@ -403,10 +403,11 @@ function askMakeup(trooper, options = {}, preset = null) {
 }
 
 // "Accept make-up" on an S7 class the servers saw them at (#891): the dialog opens on that class, and still asks how
-// the leader confirmed it with S7.
+// the leader confirmed it with S7. On a platoon FTX (13DEC26, `ftx:{id}`) it opens on that FTX.
 function acceptClass(trooper, eventId) {
     if (!editable.value || isLocked(trooper)) return;
-    askMakeup(trooper, {}, { kind: 'class', event_id: eventId });
+    const kind = String(eventId).startsWith('ftx:') ? 'ftx' : 'class';
+    askMakeup(trooper, {}, { kind, event_id: eventId });
 }
 
 function confirmMakeup(basis) {

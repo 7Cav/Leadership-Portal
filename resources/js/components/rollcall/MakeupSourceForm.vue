@@ -72,7 +72,7 @@ const eventWhen = (event) => forumDateTime(event.start);
         </div>
 
         <fieldset v-if="['operation', 'ftx', 'class', 'event'].includes(basis.kind)" class="grid gap-1.5" data-testid="makeup-events">
-            <legend class="mb-1 font-medium">{{ choices.game ? `${choices.game} calendar this week` : 'Calendar this week' }}</legend>
+            <legend class="mb-1 font-medium">{{ basis.kind === 'ftx' ? 'FTXs this week' : choices.game ? `${choices.game} calendar this week` : 'Calendar this week' }}</legend>
             <label
                 v-for="event in events"
                 :key="event.id"
@@ -84,7 +84,13 @@ const eventWhen = (event) => forumDateTime(event.start);
                 <span class="text-[12px] text-muted-foreground tabular-nums">{{ eventWhen(event) }}</span>
             </label>
             <p v-if="!events.length" class="text-muted-foreground" data-testid="makeup-no-events">
-                {{ basis.kind === 'operation' || basis.kind === 'ftx' ? `No ${basis.kind === 'ftx' ? 'FTX' : 'operation'} is on the calendar this week.` : 'Nothing of this kind is on the calendar this week.' }}
+                {{
+                    basis.kind === 'ftx'
+                        ? 'No FTX is on the calendar or scheduled by a platoon this week.'
+                        : basis.kind === 'operation'
+                          ? 'No operation is on the calendar this week.'
+                          : 'Nothing of this kind is on the calendar this week.'
+                }}
             </p>
         </fieldset>
 
