@@ -35,6 +35,7 @@ class Eloquent implements AttendanceRepository
         'makeup_kind' => null,
         'makeup_section_id' => null,
         'makeup_event_id' => null,
+        'makeup_ftx_id' => null,
         'makeup_note' => null,
         'makeup_confirmed' => null,
         'makeup_link' => null,
@@ -610,7 +611,7 @@ class Eloquent implements AttendanceRepository
     }
 
     /** The practice and slot columns {@see timingState()} reads, joined in by the query that needs them (#634). */
-    private const TIMING_PRACTICE = ['week_start', 'confirmed_at', 'not_held', 'captured_at', 'window_end', 'slot_moved_to', 'slot_cancelled'];
+    private const TIMING_PRACTICE = ['week_start', 'confirmed_at', 'not_held', 'captured_at', 'window_end', 'slot_moved_to', 'slot_moved_until', 'slot_cancelled', 'replaced_by_ftx_id'];
 
     private const TIMING_SLOT = ['weekday', 'start_minute', 'effective_from', 'previous_weekday', 'previous_start_minute'];
 
