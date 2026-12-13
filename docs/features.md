@@ -250,6 +250,13 @@ On the same page:
   the same message went out for the section-week, naming who sent it and when. When CavBot cannot be reached the
   leader reads "CavBot could not be reached. Nothing was sent." and nothing is audited. Without CavBot the route
   answers 404.
+- Find a make-up (0.9.0): each trooper in the review step's "Owes a make-up" list has **Find a make-up**, a popover
+  of the other sections' practices this Cav week that play the section's game (its own or the nearest unit's above),
+  in any battalion: designation, day and Zulu time ("Thu 17DEC26 0200Z") and the game's selected training servers.
+  A practice moved this week shows at its moved time, a cancelled one and a section with no slot or nobody serving are
+  left out. Practices still to come are listed first and the ones whose hour ended after them, dimmed; once every
+  practice this week has ended it lists next week's. A section with no game says so instead. Picking a practice puts
+  it in the makeup PM's title. The list is read once per page load (`Commands/Practices/MakeupPractices`).
 - Practice slot: the header shows the section's weekly practice slot ("Practice Thu 02 00Z") with the viewer's own
   time beside it as a hint. A section practice is always one hour, so the slot is a weekday and a start time in Zulu,
   placed in the Cav week of its start (a Wednesday 2359Z practice ends on Thursday, a Friday 2330Z one still belongs
