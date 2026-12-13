@@ -1,5 +1,6 @@
 import {
     PhArrowsClockwise,
+    PhArrowsLeftRight,
     PhBookOpenText,
     PhClockCounterClockwise,
     PhClipboardText,
@@ -82,7 +83,11 @@ export const NAV_GROUPS = [
         label: 'Developer',
         adminOnly: false,
         crumb: 'Developer',
-        items: [{ label: 'Demo data', href: '/settings/demo-data', icon: PhFlask, feature: 'demoTools', admin: true }],
+        items: [
+            { label: 'Demo data', href: '/settings/demo-data', icon: PhFlask, feature: 'demoTools', admin: true },
+            // Temporary: moving a test portal's data into the live one. Admins only, and only while DATA_TRANSFER is on.
+            { label: 'Data transfer', href: '/settings/data-transfer', icon: PhArrowsLeftRight, feature: 'dataTransfer', admin: true },
+        ],
     },
     {
         // The guides (#411), for every signed-in viewer while DOCS_ENABLED is on, and the changelog.

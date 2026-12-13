@@ -86,6 +86,15 @@ describe('navigation', () => {
         expect(visibleGroups(false, { demoTools: true }).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
     });
 
+    it('shows Data transfer under Developer to Admins only, while the dataTransfer feature is on', () => {
+        const developer = (isAdmin, features) => visibleGroups(isAdmin, features).find((group) => group.id === 'developer');
+
+        expect(developer(true, { dataTransfer: true }).items.map((item) => item.label)).toEqual(['Data transfer']);
+        expect(developer(true, {})).toBeUndefined();
+        expect(developer(false, { dataTransfer: true })).toBeUndefined();
+        expect(locate('/settings/data-transfer').item.label).toBe('Data transfer');
+    });
+
     it('shows Administration > Templates alone to a non-Admin who may manage templates (canManageTemplates)', () => {
         const settings = (isAdmin, props) => visibleGroups(isAdmin, {}, props).find((group) => group.id === 'administration');
 

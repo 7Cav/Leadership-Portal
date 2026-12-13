@@ -206,6 +206,7 @@ class HandleInertiaRequests extends Middleware
             // screen enforces its own gate.
             'features' => [
                 'demoTools' => (bool) config('portal.demo_tools'),
+                'dataTransfer' => (bool) config('portal.data_transfer'),
                 'docs' => (bool) config('portal.docs'),
                 // Demo mode (Settings > Demo data): the shell hides the pages and lines not meant for a screenshare.
                 'demoMode' => app(DemoModeState::class)->isOn(),
