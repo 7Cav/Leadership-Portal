@@ -17,12 +17,12 @@ const ALL = 'Press Attended at SP for PV2 S. Haines, the last trooper not on lea
 const DONE = 'Press Attended at SP for PV2 S. Haines: every trooper then has both choices and Next opens.';
 const CLOSE = 'Press Close and send report (on the page its send dialog opens first). The close step and stepper are the real ones.';
 
-// Closed (0.11.0): on the real close step, RollcallClose, whose `closedMotion` plays the variant.
-const closed = (key) => ({
+// Closed (0.11.0): on the real close step, RollcallClose, which plays the picked D. A to C and E were dropped at the pick.
+const closed = () => ({
     render: () => ({
         components: { RollcallClosed },
-        setup: () => ({ v: key, hint: CLOSE }),
-        template: '<RollcallClosed :variant="v"><template #hint>{{ hint }}</template></RollcallClosed>',
+        setup: () => ({ hint: CLOSE }),
+        template: '<RollcallClosed><template #hint>{{ hint }}</template></RollcallClosed>',
     }),
 });
 
@@ -54,8 +54,4 @@ export const DoneA = { name: 'Every choice made · A Next pulses, Ready to close
 export const DoneB = { name: 'Every choice made · B Check and Ready', ...variant('done', 'b', DONE) };
 export const DoneC = { name: 'Every choice made · C None (live today)', ...variant('done', 'c', DONE) };
 
-export const CloseA = { name: 'Closed · A Stamp lands', ...closed('a') };
-export const CloseB = { name: 'Closed · B Ring check (live today)', ...closed('b') };
-export const CloseC = { name: 'Closed · C The step seals', ...closed('c') };
-export const CloseD = { name: 'Closed · D Ring and sparks', ...closed('d') };
-export const CloseE = { name: 'Closed · E None', ...closed('e') };
+export const CloseD = { name: 'Closed · D Ring and sparks (picked)', ...closed() };

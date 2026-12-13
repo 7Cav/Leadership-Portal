@@ -3,16 +3,11 @@ import { onBeforeUnmount, ref } from 'vue';
 import { PhArrowClockwise, PhCheck } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import RollcallClose from '@/components/rollcall/RollcallClose.vue';
-import { useMotion } from '@/composables/useMotion';
 import './animations.css';
 
 // The roll call's Closed moment (0.11.0), on the real close step (RollcallClose) beside the page's stepper, so what
 // plays here is what the page would play. Close and send report opens the weekly report's send dialog on the page;
-// here the send goes through at once. `variant` is RollcallClose's `closedMotion`; C's seal plays on the stepper, as
-// the page would.
-const props = defineProps({
-    variant: { type: String, required: true },
-});
+// here the send goes through at once. It plays the picked Closed D (ring and sparks, 13DEC26).
 
 const TROOPERS = [
     { id: 1, name: 'SGT J. Miller', rollcall: 'will_attend', status: 'present' },
@@ -29,8 +24,6 @@ const draft = ref({ notes: null, unaccounted: [{ trooper_id: 7, reason: 'no_show
 
 const sent = ref(false);
 const sending = ref(false);
-const { reduced } = useMotion();
-const sealing = ref(false);
 let timers = [];
 onBeforeUnmount(() => timers.forEach((t) => window.clearTimeout(t)));
 
@@ -40,10 +33,6 @@ function send() {
         window.setTimeout(() => {
             sending.value = false;
             sent.value = true;
-            if (props.variant === 'c' && !reduced.value) {
-                sealing.value = true;
-                timers.push(window.setTimeout(() => (sealing.value = false), 1400));
-            }
         }, 350),
     );
 }
@@ -54,7 +43,6 @@ function replay() {
     timers = [];
     sent.value = false;
     sending.value = false;
-    sealing.value = false;
     key.value += 1;
     timers.push(window.setTimeout(send, 500));
 }
@@ -68,7 +56,7 @@ const STEPS = [
 </script>
 
 <template>
-    <div class="mx-auto max-w-[1080px] px-6 py-8 text-body" :class="[`anim-closed-${variant}`, sealing && 'anim-playing']">
+    <div class="mx-auto max-w-[1080px] px-6 py-8 text-body">
         <div class="mb-6 flex items-center justify-between gap-4 rounded-md border border-dashed border-border px-4 py-2.5 text-caption text-muted-foreground">
             <span><slot name="hint" /></span>
             <Button size="sm" variant="secondary" data-testid="replay" @click="replay"><PhArrowClockwise class="size-4" aria-hidden="true" />Replay</Button>
@@ -84,15 +72,15 @@ const STEPS = [
                             :data-step="s.n"
                         >
                             <span
-                                class="anim-step-dot relative grid size-6 shrink-0 place-items-center rounded-full border text-caption font-semibold tabular-nums lg:mt-0.5"
+                                class="grid size-6 shrink-0 place-items-center rounded-full border text-caption font-semibold tabular-nums lg:mt-0.5"
                                 :class="
-                                    s.n < 4 || (sent && variant === 'c')
+                                    s.n < 4
                                         ? 'border-transparent bg-success/15 text-success'
                                         : 'border-transparent bg-primary text-primary-foreground'
                                 "
                                 aria-hidden="true"
                             >
-                                <PhCheck v-if="s.n < 4 || (sent && variant === 'c')" weight="bold" class="size-3.5" :class="s.n === 4 && sealing && 'animate-motion-pop'" />
+                                <PhCheck v-if="s.n < 4" weight="bold" class="size-3.5" />
                                 <template v-else>{{ s.n }}</template>
                             </span>
                             <span class="min-w-0">
@@ -118,7 +106,6 @@ const STEPS = [
                 :sending="sending"
                 :troopers="TROOPERS"
                 :draft="draft"
-                :closed-motion="variant"
                 @send="send"
                 @update:draft="(value) => (draft = value)"
             />

@@ -60,11 +60,6 @@
     animation-delay: calc(var(--wave-delay, 0ms) * 1.6);
 }
 
-/* Closed C: the stepper's last step seals: its dot fills, squashes and rings as the check pops in. */
-.anim-closed-c.anim-playing [data-step='4'] .anim-step-dot {
-    animation: var(--animate-motion-badge);
-}
-
 @media (prefers-reduced-motion: reduce) {
     .anim-playing *,
     .anim-playing *::before,
