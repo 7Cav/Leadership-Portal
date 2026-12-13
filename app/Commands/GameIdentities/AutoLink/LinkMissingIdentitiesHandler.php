@@ -78,7 +78,7 @@ class LinkMissingIdentitiesHandler
 {
     public const CAPTURED_WEEKS = 26;
 
-    public const LIVE_DAYS = 14;
+    public const LIVE_DAYS = 45;
 
     public function __construct(
         private readonly ScopeResolver $scope,

@@ -171,13 +171,28 @@ it('reads the training servers live for a trooper the captures never named, one 
     expect(Attendance::query()->count())->toBe(0);
 });
 
+it('reads six weeks back, so a trooper who missed the last weeks of practice is still linked', function () {
+    // Seen 20 and 40 days ago only: a weekly practice missed for a fortnight and more (#1004).
+    $now = CarbonImmutable::now();
+    autoLinkServers(fn (DateTimeImmutable $start, DateTimeImmutable $end) => new CrconPresence(
+        in_array((int) round(($now->getTimestamp() - $end->getTimestamp()) / 86400), [20, 40], true) ? [new CrconPlayer('Ortega.M', ORTEGA_ID)] : [],
+        $start, $end, $end,
+    ));
+
+    $result = autoLinkRun();
+
+    expect(LinkMissingIdentitiesHandler::LIVE_DAYS)->toBe(45)
+        ->and(TrooperGameIdentity::query()->where('trooper_id', $this->ortega->id)->sole()->platform_id)->toBe(ORTEGA_ID)
+        ->and($result->linked[0]['sessions'])->toBe(2);
+});
+
 it('names a server it could not read and links nobody on it, and still records the run', function () {
     autoLinkServers(fn () => throw new CaptureSourceUnavailable('crcon: unreachable'));
 
     $result = autoLinkRun();
 
     expect(TrooperGameIdentity::query()->count())->toBe(0)
-        ->and($result->failures)->toBe(['Hell Let Loose (WW2) server HLL Training: 14 of 14 days unread (crcon: unreachable)']);
+        ->and($result->failures)->toBe(['Hell Let Loose (WW2) server HLL Training: 45 of 45 days unread (crcon: unreachable)']);
     $run = SyncRun::query()->where('source', SyncRun::SOURCE_GAME_IDENTITIES)->sole();
     expect($run->errored)->toBe(1)->and($run->error)->toContain('HLL Training');
 });
