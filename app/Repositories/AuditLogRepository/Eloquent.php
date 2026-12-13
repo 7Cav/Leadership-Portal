@@ -100,7 +100,7 @@ class Eloquent implements AuditLogRepository
         'UnitOversight' => [UnitOversight::class, []],
     ];
 
-    public function recordWithMutation(int $actorId, string $action, ?string $reason, Closure $mutation, ?int $onBehalfOf = null, ?int $onBehalfOfUnit = null, array $notes = [], ?string $page = null): mixed
+    public function recordWithMutation(?int $actorId, string $action, ?string $reason, Closure $mutation, ?int $onBehalfOf = null, ?int $onBehalfOfUnit = null, array $notes = [], ?string $page = null): mixed
     {
         return DB::transaction(function () use ($actorId, $action, $reason, $mutation, $onBehalfOf, $onBehalfOfUnit, $notes, $page) {
             $result = $mutation();
