@@ -226,8 +226,11 @@ On the same page:
 - Excused: like LOA, the week counts for nothing (out of RC or SP, accounted on the report), in the same yellow. A
   section's leader can set it on the signature, the practice mark or both. A trooper's first Cav week after being
   placed into a section (from the placement history) and a new recruit's first week (from the join date) are excused
-  automatically: the card shows Excused pressed with an "Excused, automatic" badge on each half nobody has recorded,
-  and any button a leader picks overrides it. The post prints `EX`.
+  automatically: the card shows Excused pressed on each half nobody has recorded, with why ("Excused: joined this
+  week", "Excused: transferred in this week", the date in its hover), and any button a leader picks overrides it. The
+  post prints `EX`. "Count this week" makes the whole week count like any other (the KPIs, the post, the roster and
+  the report all follow), and "Excuse again" undoes it. Both are audited, for the section's leaders and anyone above,
+  and refused once the week's report is sent. The roster's week hover names the reason, or that the week was counted.
 - Owes a make-up: a trooper signed Make-up requested shows "Owes a make-up" on their card, in the review step's
   "Owes a make-up" list (with the window weeks still owed) and on Home's Needs attention, until a Make-up complete is
   recorded for that week, from a guest entry or by hand. Attended, Excused or LOA for the week settle it too.
