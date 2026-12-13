@@ -24,6 +24,12 @@ class ForumRequestException extends RuntimeException
      */
     public bool $permanent = false;
 
+    /**
+     * For a calendar export the forum answered with something that is not a calendar: `page` for a web page (its error
+     * or sign-in page), `other` for anything else. Null otherwise.
+     */
+    public ?string $notACalendar = null;
+
     /** Whether the forum answered, and the thread or section is not one of the configured leave sections. */
     public bool $outsideLeaveSections = false;
 
@@ -115,9 +121,15 @@ class ForumRequestException extends RuntimeException
         return $exception;
     }
 
-    public static function malformedCalendar(): self
+    /** `$page`: the forum answered with a web page, its error or sign-in page, rather than with nothing usable at all. */
+    public static function malformedCalendar(bool $page = false): self
     {
-        return new self('The forum calendar export did not answer with a calendar.');
+        $exception = new self($page
+            ? 'The forum calendar export did not answer with a calendar: it showed a web page.'
+            : 'The forum calendar export did not answer with a calendar.');
+        $exception->notACalendar = $page ? 'page' : 'other';
+
+        return $exception;
     }
 
     public static function unreachable(Throwable $previous): self

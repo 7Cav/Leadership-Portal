@@ -15,6 +15,7 @@ use App\Integration\GoogleSheets\SheetsClient;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Steam\SteamApi;
 use App\Kpi\EchelonReportKpiSource;
+use App\Kpi\FirstWeek;
 use App\Kpi\ReportKpiSource;
 use App\Models\TelemetryInterface;
 use App\Repositories\GameServerRepository;
@@ -39,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
         // terminating callback below see the same state.
         $this->app->singleton(TutorialSandbox::class);
         $this->app->terminating(fn () => $this->app->make(TutorialSandbox::class)->leave());
+        // The first week the portal was in use, read once per request (or job) however many pages and props ask.
+        $this->app->scoped(FirstWeek::class);
         $this->separateSessionAndCacheConnection();
 
         // The Forum OAuth2 seam (AD-3). Config carries the client secret from env only
@@ -163,6 +166,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('audited-writes', fn (Request $request) => Limit::perMinute(60)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
+        // Data transfer upload chunks (temporary): an export of a few hundred MB is a few dozen 8 MB chunks sent one after
+        // another, so this only stops a loop. Admin only, and only while the transfer switch is on.
+        RateLimiter::for('data-transfer-uploads', fn (Request $request) => Limit::perMinute(300)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         // The rollcall's mark autosave (3.8), sized so marking a whole section quickly never reaches it. The screen
         // debounces 700 ms and sends one batch at a time, so even a mark every 0.7 s is under 90 requests a minute, and a
         // section of 15 troopers with a practice mark and a signature each is at most 30. 240 leaves room for the
@@ -199,6 +207,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('platform-lookup', fn (Request $request) => Limit::perMinute(20)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
+        // "Find missing IDs" on Game identities (#1002) queues a run that reads every training server over weeks, so
+        // it is capped per user: a few an hour is plenty, since the run takes minutes and the result waits on the page.
+        RateLimiter::for('game-identity-auto-link', fn (Request $request) => Limit::perHour(4)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         // Manual leave sync (Story 4.2), on the same terms. SyncLoasJob is unique too, but a full
         // run reads a year of forum threads, so asking for one is capped the same way, per Admin.
         RateLimiter::for('loa-sync', fn (Request $request) => Limit::perMinute(5)
@@ -223,6 +236,15 @@ class AppServiceProvider extends ServiceProvider
         // Patch uploads (#757): each one is decoded and redrawn, and a unit changes its patch rarely, so one a minute per
         // person (07DEC26).
         RateLimiter::for('patch-uploads', fn (Request $request) => Limit::perMinute(1)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        // The pages anyone may open without signing in (`/`, the login screen, the security report link), keyed by
+        // address like the sign-in handshake next to them. A person opens each a few times a visit.
+        RateLimiter::for('public-pages', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+
+        // Starting the tutorial, or starting it over, builds a fresh practice copy each time, so the two share a small
+        // bucket of their own per person rather than the general one.
+        RateLimiter::for('tutorial-starts', fn (Request $request) => Limit::perMinute(6)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('practice-capture', fn (Request $request) => Limit::perMinute(10)

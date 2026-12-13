@@ -27,6 +27,7 @@ use App\Commands\WeeklyReports\WeeklyReportLockedException;
 use App\Kpi\AutoExcused;
 use App\Kpi\ChildReport;
 use App\Kpi\ChildReportStatus;
+use App\Kpi\FirstWeek;
 use App\Kpi\KpiDelta;
 use App\Kpi\KpiService;
 use App\Kpi\ReportKpisUnavailableException;
@@ -122,6 +123,7 @@ class ReportController extends Controller
         private readonly ConfirmClockChange $clockChange,
         private readonly UnitCommandMappingRepository $commands,
         private readonly RollcallReplyRepository $replies,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     public function show(Request $request, UnaccountedSuggestions $suggestions, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, int $unit, string $week): Response
@@ -196,6 +198,8 @@ class ReportController extends Controller
                 'next' => $weekStart->addWeek()->lessThanOrEqualTo($this->currentWeek()) ? $weekStart->addWeek()->toDateString() : null,
                 // Older than the week floor: shown read-only, a draft or send for it is a 404.
                 'beforeFloor' => WeekOf::isBeforeFloor($weekStart),
+                // Before the portal was in use ({@see FirstWeek}): never due, so no deadline, countdown or overdue notice.
+                'notDue' => $this->firstWeek->isBefore($weekStart),
                 // The week before, while its report is still owed and this one is not sent: a late report sent from here
                 // would land in this week, so the page points at that one first.
                 'owed' => $this->owedPreviousWeek($unit, $weekStart, $report?->status === WeeklyReportStatus::Sent, $canWrite),
@@ -524,13 +528,14 @@ class ReportController extends Controller
 
     /**
      * `YYYY-MM-DD` of the week before `$weekStart` when its report is not sent and the viewer could send it, while this
-     * week's is not sent either; otherwise null. Nothing before the week floor is owed.
+     * week's is not sent either; otherwise null. Nothing before the week floor, or the first week the portal was in use,
+     * is owed.
      */
     private function owedPreviousWeek(Unit $unit, CarbonImmutable $weekStart, bool $sent, bool $canWrite): ?string
     {
         $previous = $weekStart->subWeek();
 
-        if ($sent || ! $canWrite || WeekOf::isBeforeFloor($previous)) {
+        if ($sent || ! $canWrite || WeekOf::isBeforeFloor($previous) || $this->firstWeek->isBefore($previous)) {
             return null;
         }
 
