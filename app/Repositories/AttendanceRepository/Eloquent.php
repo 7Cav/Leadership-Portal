@@ -29,6 +29,23 @@ use Illuminate\Support\Facades\DB;
 
 class Eloquent implements AttendanceRepository
 {
+    /** The columns that say what a make-up stands for (#661), cleared: any mark but a make-up. */
+    private const NO_MAKEUP = [
+        'makeup_kind' => null,
+        'makeup_section_id' => null,
+        'makeup_event_id' => null,
+        'makeup_note' => null,
+        'makeup_confirmed' => null,
+        'makeup_link' => null,
+        'makeup_marked_by' => null,
+    ];
+
+    /** Only the make-up columns of `$makeup`, each defaulting to null. */
+    private static function makeupColumns(array $makeup): array
+    {
+        return array_intersect_key($makeup, self::NO_MAKEUP) + self::NO_MAKEUP;
+    }
+
     public function __construct(
         private readonly TrooperPlacementRepository $placements,
     ) {}
@@ -51,14 +68,18 @@ class Eloquent implements AttendanceRepository
         int $trooperId,
         AttendanceStatus $status,
         AttendanceSource $source,
+        ?array $makeup = null,
     ): Attendance {
-        return $this->upsert($practice, $trooperId, ['status' => $status, 'source' => $source]);
+        // What a make-up stands for goes with it (#661); any other mark clears it.
+        $basis = $status === AttendanceStatus::Makeup && $makeup !== null ? self::makeupColumns($makeup) : self::NO_MAKEUP;
+
+        return $this->upsert($practice, $trooperId, ['status' => $status, 'source' => $source] + $basis);
     }
 
     public function markPracticeAuto(SectionPractice $practice, int $trooperId): ?Attendance
     {
         $key = ['trooper_id' => $trooperId, 'section_practice_id' => $practice->id];
-        $values = ['status' => AttendanceStatus::Present, 'source' => AttendanceSource::Auto];
+        $values = ['status' => AttendanceStatus::Present, 'source' => AttendanceSource::Auto] + self::NO_MAKEUP;
 
         return DB::transaction(function () use ($key, $values) {
             $row = Attendance::query()->where($key)->lockForUpdate()->first();
@@ -82,17 +103,19 @@ class Eloquent implements AttendanceRepository
         });
     }
 
-    public function markMakeupAuto(SectionPractice $practice, int $trooperId): ?Attendance
+    public function markMakeupAuto(SectionPractice $practice, int $trooperId, ?array $makeup = null): ?Attendance
     {
         $key = ['trooper_id' => $trooperId, 'section_practice_id' => $practice->id];
         $values = ['status' => AttendanceStatus::Makeup, 'source' => AttendanceSource::Auto];
+        // Another section's practice is read from the guest sightings, as before; an operation names its event (#891).
+        $basis = $makeup === null ? self::NO_MAKEUP : self::makeupColumns($makeup);
 
-        return DB::transaction(function () use ($key, $values) {
+        return DB::transaction(function () use ($key, $values, $basis) {
             $row = Attendance::query()->where($key)->lockForUpdate()->first();
 
             if ($row === null) {
                 try {
-                    return $this->realise(Attendance::query()->create($key + $values));
+                    return $this->realise(Attendance::query()->create($key + $values + $basis));
                 } catch (UniqueConstraintViolationException $e) {
                     // A racing writer inserted the row first; a locking read sees it (cf. upsert()).
                     $row = Attendance::query()->where($key)->lockForUpdate()->first() ?? throw $e;
@@ -108,7 +131,8 @@ class Eloquent implements AttendanceRepository
                 return null;
             }
 
-            $row->fill($values)->save();
+            // An automatic make-up already there keeps what it stands for: the first one to be given stands.
+            $row->fill($row->status === AttendanceStatus::Makeup && $row->source === AttendanceSource::Auto ? $values : $values + $basis)->save();
 
             return $this->realise($row);
         });
@@ -134,7 +158,7 @@ class Eloquent implements AttendanceRepository
                 return $row;
             }
 
-            $row->fill(['status' => null, 'source' => null])->save();
+            $row->fill(['status' => null, 'source' => null] + self::NO_MAKEUP)->save();
 
             return $this->realise($row);
         });
@@ -154,7 +178,7 @@ class Eloquent implements AttendanceRepository
             }
 
             if ($restoreMissed) {
-                $row->fill(['status' => AttendanceStatus::Missed, 'source' => AttendanceSource::Auto])->save();
+                $row->fill(['status' => AttendanceStatus::Missed, 'source' => AttendanceSource::Auto] + self::NO_MAKEUP)->save();
 
                 return $this->realise($row);
             }
@@ -165,7 +189,7 @@ class Eloquent implements AttendanceRepository
                 return $row;
             }
 
-            $row->fill(['status' => null, 'source' => null])->save();
+            $row->fill(['status' => null, 'source' => null] + self::NO_MAKEUP)->save();
 
             return $this->realise($row);
         });
