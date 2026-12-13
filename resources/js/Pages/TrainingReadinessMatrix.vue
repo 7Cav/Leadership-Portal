@@ -152,7 +152,7 @@ function clearFilters() {
             </ul>
         </div>
 
-        <section class="overflow-hidden rounded-md border border-border bg-card" data-testid="matrix">
+        <section class="overflow-hidden rounded-md border border-border bg-card" data-testid="matrix" data-print-wide>
             <EmptyState v-if="!courses.length" :icon="PhUsersThree" title="No courses in the catalog yet" class="py-14" data-testid="matrix-no-courses">
                 Courses appear as columns once developed by S6.
             </EmptyState>
