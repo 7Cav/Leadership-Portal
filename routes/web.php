@@ -30,6 +30,7 @@ use App\Http\Controllers\ScopeUnitsController;
 use App\Http\Controllers\SecurityReportController;
 use App\Http\Controllers\Settings\ActivityLogController;
 use App\Http\Controllers\Settings\AuditLogController;
+use App\Http\Controllers\Settings\DataTransferController;
 use App\Http\Controllers\Settings\DemoDataController;
 use App\Http\Controllers\Settings\GamesController;
 use App\Http\Controllers\Settings\LoaSyncController;
@@ -549,6 +550,18 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/settings/demo-data', [DemoDataController::class, 'store'])->middleware('throttle:audited-writes')->name('settings.demo-data.store');
     Route::delete('/settings/demo-data', [DemoDataController::class, 'destroy'])->middleware('throttle:audited-writes')->name('settings.demo-data.destroy');
     Route::post('/settings/demo-data/mode', [DemoDataController::class, 'mode'])->middleware('throttle:audited-writes')->name('settings.demo-data.mode');
+
+    // Data transfer (temporary): moving a test portal's data into the live one. Admin-only; everything but the page and
+    // its switch 404s until an Admin turns "Data transfer options enabled" on. Upload chunks have a roomy bucket of their
+    // own (a large export is many requests); the rest is audited or queued.
+    Route::get('/settings/data-transfer', [DataTransferController::class, 'index'])->name('settings.data-transfer');
+    Route::post('/settings/data-transfer/switch', [DataTransferController::class, 'toggle'])->middleware('throttle:audited-writes')->name('settings.data-transfer.switch');
+    Route::post('/settings/data-transfer/export', [DataTransferController::class, 'export'])->middleware('throttle:audited-writes')->name('settings.data-transfer.export');
+    Route::post('/settings/data-transfer/upload', [DataTransferController::class, 'upload'])->middleware('throttle:data-transfer-uploads')->name('settings.data-transfer.upload');
+    Route::post('/settings/data-transfer/check', [DataTransferController::class, 'check'])->middleware('throttle:audited-writes')->name('settings.data-transfer.check');
+    Route::post('/settings/data-transfer/import', [DataTransferController::class, 'import'])->middleware('throttle:audited-writes')->name('settings.data-transfer.import');
+    Route::post('/settings/data-transfer/restore', [DataTransferController::class, 'restore'])->middleware('throttle:audited-writes')->name('settings.data-transfer.restore');
+    Route::get('/settings/data-transfer/status', [DataTransferController::class, 'status'])->name('settings.data-transfer.status');
 });
 
 // Browser-test sign-in (Story 5.8). Only the loopback Playwright server using its dedicated

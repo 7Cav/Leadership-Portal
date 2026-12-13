@@ -10,6 +10,7 @@ use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Authorization\ViewAsTarget;
 use App\Bookmarks\SidebarBookmarks;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Repositories\AdminBilletRepository;
 use App\Repositories\CavBilletRepository;
@@ -53,6 +54,7 @@ class HandleInertiaRequests extends Middleware
         private readonly NotificationRepository $notifications,
         private readonly SidebarBookmarks $bookmarks,
         private readonly CavBilletRepository $cavBillets,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -206,6 +208,7 @@ class HandleInertiaRequests extends Middleware
             // screen enforces its own gate.
             'features' => [
                 'demoTools' => (bool) config('portal.demo_tools'),
+                'dataTransfer' => (bool) config('portal.data_transfer'),
                 'docs' => (bool) config('portal.docs'),
                 // Demo mode (Settings > Demo data): the shell hides the pages and lines not meant for a screenshare.
                 'demoMode' => app(DemoModeState::class)->isOn(),
@@ -230,7 +233,7 @@ class HandleInertiaRequests extends Middleware
         $weekStart = WeekOf::lastEnded($now);
         $due = WeekOf::reportDue($weekStart);
 
-        if ($user === null || $now->greaterThan($due) || $this->acting($request) || $this->scope->activeViewAs($user) !== null) {
+        if ($user === null || $now->greaterThan($due) || $this->firstWeek->isBefore($weekStart) || $this->acting($request) || $this->scope->activeViewAs($user) !== null) {
             return null;
         }
 

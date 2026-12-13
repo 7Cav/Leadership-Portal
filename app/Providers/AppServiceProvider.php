@@ -14,6 +14,7 @@ use App\Integration\GoogleSheets\SheetsClient;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Steam\SteamApi;
 use App\Kpi\EchelonReportKpiSource;
+use App\Kpi\FirstWeek;
 use App\Kpi\ReportKpiSource;
 use App\Models\TelemetryInterface;
 use App\Repositories\GameServerRepository;
@@ -38,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
         // terminating callback below see the same state.
         $this->app->singleton(TutorialSandbox::class);
         $this->app->terminating(fn () => $this->app->make(TutorialSandbox::class)->leave());
+        // The first week the portal was in use, read once per request (or job) however many pages and props ask.
+        $this->app->scoped(FirstWeek::class);
         $this->separateSessionAndCacheConnection();
 
         // The Forum OAuth2 seam (AD-3). Config carries the client secret from env only
@@ -159,6 +162,11 @@ class AppServiceProvider extends ServiceProvider
         // or an Admin through the settings stays far below this. AuditedWriteThrottleTest fails on a write route
         // without a throttle.
         RateLimiter::for('audited-writes', fn (Request $request) => Limit::perMinute(60)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        // Data transfer upload chunks (temporary): an export of a few hundred MB is a few dozen 8 MB chunks sent one after
+        // another, so this only stops a loop. Admin only, and only while the transfer switch is on.
+        RateLimiter::for('data-transfer-uploads', fn (Request $request) => Limit::perMinute(300)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // The rollcall's mark autosave (3.8), sized so marking a whole section quickly never reaches it. The screen

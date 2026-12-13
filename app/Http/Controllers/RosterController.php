@@ -13,6 +13,7 @@ use App\Commands\Practices\SectionsWithoutSlot;
 use App\Commands\Units\AccountabilityRules;
 use App\Commands\Units\SaveUnitGuidonHandler;
 use App\Kpi\AutoExcused;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\PracticeGuest;
@@ -104,6 +105,7 @@ class RosterController extends Controller
         private readonly StaffReportWeeks $staffReportWeeks,
         private readonly StaffReportAccess $staffReports,
         private readonly PageAccess $pages,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -709,7 +711,8 @@ class RosterController extends Controller
             $labels,
             fn (int $trooperId, int $hqId) => $trooperId === $own || $readable->has($hqId),
             KpiService::WINDOW_WEEKS,
-            WeekOf::start(CarbonImmutable::parse((string) config('portal.staff_reports_start'), 'UTC'))->toDateString(),
+            // The later of the first week staff reports could be filed and the first week the portal was in use.
+            $this->firstWeek->clamp(WeekOf::start(CarbonImmutable::parse((string) config('portal.staff_reports_start'), 'UTC')))->toDateString(),
         );
     }
 

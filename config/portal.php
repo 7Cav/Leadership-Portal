@@ -34,6 +34,19 @@ return [
     // billet and the S6 HQ titles below. Compared without case; a title also matches when the billet starts with it.
     'sign_in_billet_titles' => ['DEVCOM Lead', 'Lead Support Coordinator', 'RDC Commander'],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Data transfer
+    |--------------------------------------------------------------------------
+    |
+    | The temporary Settings > Data transfer page for moving one portal's data into another. Off by default: while
+    | false its routes answer 404 and the sidebar does not list it, whatever an Admin's switch on the page says. Set it
+    | on both portals for the move and take it out again afterwards.
+    |
+    */
+
+    'data_transfer' => (bool) env('DATA_TRANSFER', false),
+
     // Random per Playwright run. Even if an e2e route table reaches a public server, the
     // browser-test sign-in cannot be used without the local test browser's scoped cookie.
     'e2e_login_token' => env('E2E_LOGIN_TOKEN', ''),
@@ -97,6 +110,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | First week the portal was in use
+    |--------------------------------------------------------------------------
+    |
+    | A date (Y-m-d) in the first Cav week the portal was used. Nothing before that week is due:
+    | no weekly report, staff report or roll call is overdue, owed or counted as missed for it.
+    | Left empty, it is the week of the first roster sync that succeeded.
+    |
+    */
+
+    'first_week' => env('PORTAL_FIRST_WEEK'),
+
+    /*
+    |--------------------------------------------------------------------------
     | First week of staff reports
     |--------------------------------------------------------------------------
     |
@@ -107,6 +133,21 @@ return [
     */
 
     'staff_reports_start' => env('PORTAL_STAFF_REPORTS_START', '2026-10-31'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The first roster sync starts the placement history
+    |--------------------------------------------------------------------------
+    |
+    | On a new install the placement history is empty when the first roster sync places everyone.
+    | On, those first placements start before the history began (`placed_from` null), as the
+    | placements migration backfilled them on an install that already had troopers, so nobody is
+    | excused as a transfer, listed as new for the ICS or missing from earlier weeks. Off only for
+    | the test suite, whose empty database would otherwise read every first placement that way.
+    |
+    */
+
+    'placement_history_bootstrap' => (bool) env('PORTAL_PLACEMENT_HISTORY_BOOTSTRAP', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -139,6 +180,19 @@ return [
     */
 
     'rollcall_flow_v2_from' => env('APP_ENV') === 'e2e' ? false : null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | A new install starts on the new roll call flow
+    |--------------------------------------------------------------------------
+    |
+    | With the recorded cutover (the setting above null), an install where no section has a practice row from before
+    | the recorded Saturday has no week to finish on the three steps, so every week takes the new flow, the week
+    | running at install included. Off only for the test suite, whose empty database would otherwise read that way.
+    |
+    */
+
+    'rollcall_flow_new_install' => (bool) env('PORTAL_ROLLCALL_FLOW_NEW_INSTALL', true),
 
     /*
     |--------------------------------------------------------------------------
