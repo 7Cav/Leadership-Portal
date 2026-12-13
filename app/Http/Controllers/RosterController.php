@@ -50,12 +50,15 @@ use App\Repositories\UnitLeadRepository;
 use App\Repositories\UnitPatchRepository;
 use App\Repositories\UnitRepository;
 use App\Rollcall\MissingGameIdentities;
+use App\Support\Time\WeekLabel;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The roster (Stories 2.8, 4.6, 4.7, 4.9): one page showing the selected unit's whole subtree as
@@ -397,6 +400,59 @@ class RosterController extends Controller
         $units = $this->withLeaderRows($units, $subtree, $unitLeads, $troopers, $week);
 
         return ['units' => $units, 'troopers' => $troopers];
+    }
+
+    /**
+     * The roster as a CSV (`/roster/{unit}/export`): one row per trooper the page lists for the unit, under the same gate,
+     * with the unit they are placed in, billet, rank, status, the 30-day RC and SP and each history week's mark. Weeks
+     * and dates are in the portal's format.
+     */
+    public function export(Request $request, int $unit): StreamedResponse
+    {
+        $this->guidonsByUnit = null;
+        $user = $request->user();
+        $this->pages->roster($user, $unit, $this->scope->resolve($user))->orAbort();
+        $tree = $this->units->tree();
+        $selected = $tree->firstWhere('id', $unit);
+        $week = WeekOf::start(CarbonImmutable::now());
+        $roster = $this->roster($user, $selected, $week, $this->headcount->withoutEmptyLineUnits($tree));
+        $weeks = $this->weeks($week);
+        $label = fn (?Unit $u) => $u === null ? null : ($u->callsign ?? $u->name);
+        $units = $tree->keyBy('id');
+        $percent = fn (array $ratio) => $ratio[1] > 0 ? (int) round(100 * $ratio[0] / $ratio[1]) : null;
+
+        $rows = array_map(fn (array $t) => [
+            $label($units->get($t['sectionId'])) ?? 'Not placed',
+            $t['rank'],
+            $t['name'] ?? $t['displayName'],
+            $t['billet'],
+            $t['role'],
+            $t['departed'] ? 'Departed' : Str::headline($t['status']),
+            $t['joined'] === null ? null : WeekLabel::date(CarbonImmutable::parse($t['joined'], 'UTC')),
+            $t['kpis'] === null ? null : $percent($t['kpis']['rc']),
+            $t['kpis'] === null ? null : $percent($t['kpis']['sp']),
+            $t['kpis']['missed'] ?? null,
+            ...array_map(fn (string $date, ?array $mark) => in_array($date, $t['loaWeeks'], true) ? 'On LOA' : self::markText($mark), $weeks, $t['weeks']),
+        ], $roster['troopers']);
+
+        return CsvDownload::make(
+            CsvDownload::filename('roster', (string) $label($selected), WeekLabel::date(CarbonImmutable::now())),
+            ['Unit', 'Rank', 'Name', 'Billet', 'Role', 'Status', 'Joined', 'RC 30d %', 'SP 30d %', 'Missed', ...array_map(fn (string $date) => 'Week '.WeekLabel::date(CarbonImmutable::parse($date, 'UTC')), $weeks)],
+            $rows,
+        );
+    }
+
+    /** A history week's mark in words: `Will attend, Present`; empty with no practice that week. */
+    private static function markText(?array $mark): string
+    {
+        if ($mark === null) {
+            return '';
+        }
+
+        return collect([$mark['rollcall'] ?? null, $mark['status'] ?? null])
+            ->filter()
+            ->map(fn (string $value) => Str::ucfirst(str_replace('_', ' ', $value)))
+            ->implode(', ');
     }
 
     /**
