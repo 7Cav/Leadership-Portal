@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyBasis, eventsFor, evidenceOf, missing, payload, sourceLine } from '../makeups';
+import { emptyBasis, eventsFor, evidenceOf, ftxIdOf, missing, payload, sourceLine } from '../makeups';
 
 // #661: what a make-up marked by hand stands for, as the roll call and the report send post it.
 const EVENTS = [
@@ -43,5 +43,15 @@ describe('make-up sources', () => {
         expect(sourceLine({ kind: null, label: 'No source recorded' })).toBe('Make-up: no source recorded');
         expect(evidenceOf({ evidence: 'not_seen' })).toEqual({ label: 'Not seen on the game server', tone: 'warn' });
         expect(evidenceOf({ evidence: 'unknown' })).toBeNull();
+    });
+});
+
+// 13DEC26: a platoon FTX is picked as `ftx:{id}` and sent as `ftx_id`.
+describe('makeups with a platoon FTX', () => {
+    it('sends a picked platoon FTX as ftx_id', () => {
+        expect(ftxIdOf('ftx:12')).toBe(12);
+        expect(ftxIdOf(12)).toBeNull();
+        expect(payload({ kind: 'ftx', event_id: 'ftx:12', note: '' })).toEqual({ kind: 'ftx', ftx_id: 12 });
+        expect(payload({ kind: 'ftx', event_id: 4, note: '' })).toEqual({ kind: 'ftx', event_id: 4 });
     });
 });
