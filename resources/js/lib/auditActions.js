@@ -96,6 +96,8 @@ export const AUDIT_ACTIONS = {
     'roadmap.topic_moved': 'Moved a roadmap topic',
     'roadmap.topic_updated': 'Changed a roadmap topic',
     'rollcall.created': 'Created a roll call',
+    'rollcall.discord.makeup': 'Messaged the troopers owing a make-up on Discord',
+    'rollcall.discord.unsigned': 'Messaged the unsigned on Discord',
     'rollcall.post_undone': 'Undid a roll call post',
     'rollcall.posted': 'Posted a roll call',
     'staff_practice.recorded': 'Recorded a staff practice',
