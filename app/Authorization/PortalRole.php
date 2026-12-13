@@ -2,6 +2,8 @@
 
 namespace App\Authorization;
 
+use App\Models\CommandRole;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\TrooperRepository;
 
@@ -17,6 +19,8 @@ use App\Repositories\TrooperRepository;
  *  - a **leader**: whoever commands a unit by their synced billet or as an acting lead;
  *  - **Regimental HQ** staff, and battalion HQ staff, who read their echelon ({@see ScopeResolver::realScope()});
  *  - **S6 HQ**: a serving trooper on one of `portal.admin_billet_titles`, approved as an Admin billet or not yet;
+ *  - a **leadership billet by title**: any command team billet (SGM, ACD's and DEVCOM's 1IC and 2IC among them), and
+ *    the titles in `portal.sign_in_billet_titles` (DEVCOM Lead, Lead Support Coordinator, RDC Commander);
  *  - a **staff grant** or an oversight an Admin gave them, while they serve;
  *  - platoon, company or battalion **HQ staff**, who send their own weekly staff report
  *    ({@see StaffReportAccess::isHqStaffNow()}).
@@ -50,12 +54,18 @@ class PortalRole
     {
         return $this->scope->isAdmin($user)
             || $this->scope->realScope($user)->isNotEmpty()
-            || $this->isS6Hq($user)
+            || $this->holdsLeadershipBillet($user)
             || $this->staffReports->isHqStaffNow($user);
     }
 
-    /** A serving trooper whose synced billet title is one of the S6 HQ titles, compared without case. */
-    private function isS6Hq(User $user): bool
+    /**
+     * A serving trooper whose synced billet is a leadership billet by its title alone, whatever the org import mapped it
+     * to: a command team billet of any echelon ({@see CommandRole}: SL and ASL, PL and PSG, CO, XO and 1SG, a
+     * battalion's CO, XO and SGM, ACD's and DEVCOM's command teams, the regiment's), an S6 HQ title
+     * (`portal.admin_billet_titles`), or one of `portal.sign_in_billet_titles` (DEVCOM Lead, Lead Support Coordinator,
+     * RDC Commander). The listed titles match without case, as the whole title or its first words.
+     */
+    private function holdsLeadershipBillet(User $user): bool
     {
         $trooper = $user->cav_id === null ? null : $this->troopers->byCavId([(int) $user->cav_id])->get((int) $user->cav_id);
 
@@ -63,8 +73,22 @@ class PortalRole
             return false;
         }
 
-        $titles = array_map(fn ($title) => mb_strtolower(trim((string) $title)), (array) config('portal.admin_billet_titles', []));
+        $billet = mb_strtolower(trim((string) $trooper->billet));
 
-        return in_array(mb_strtolower(trim((string) $trooper->billet)), $titles, true);
+        foreach ([...(array) config('portal.admin_billet_titles', []), ...(array) config('portal.sign_in_billet_titles', [])] as $title) {
+            $title = mb_strtolower(trim((string) $title));
+
+            if ($title !== '' && ($billet === $title || str_starts_with($billet, $title.' '))) {
+                return true;
+            }
+        }
+
+        foreach ([UnitType::Section, UnitType::Platoon, UnitType::Company, UnitType::Battalion, UnitType::Regiment] as $echelon) {
+            if (CommandRole::fromBillet($trooper->billet, $echelon) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -30,6 +30,10 @@ return [
 
     'sign_in_requires_role' => (bool) env('SIGN_IN_REQUIRES_ROLE', true),
 
+    // Billets that count as leadership for sign-in by their Cav title alone (13DEC26), on top of every command team
+    // billet and the S6 HQ titles below. Compared without case; a title also matches when the billet starts with it.
+    'sign_in_billet_titles' => ['DEVCOM Lead', 'Lead Support Coordinator', 'RDC Commander'],
+
     // Random per Playwright run. Even if an e2e route table reaches a public server, the
     // browser-test sign-in cannot be used without the local test browser's scoped cookie.
     'e2e_login_token' => env('E2E_LOGIN_TOKEN', ''),
