@@ -47,6 +47,7 @@ final class MakeupDiscrepancies
     {
         $week = CarbonImmutable::instance($check->week_start)->utc();
         $event = $check->event_id === null ? null : $this->evidence->event($check->event_id);
+        $ftx = $check->ftx_id === null ? null : $this->evidence->ftx($check->ftx_id);
 
         return [
             'id' => $check->id,
@@ -54,11 +55,11 @@ final class MakeupDiscrepancies
             'trooperId' => $check->trooper_id,
             'trooper' => $check->trooper?->display_name ?? "#{$check->trooper_id}",
             'section' => $this->evidence->sectionName($check->section_id),
-            'what' => $this->evidence->label($check->kind, $check->host_section_id, $event, $check->label),
+            'what' => $this->evidence->label($check->kind, $check->host_section_id, $event, $check->label, $ftx, $check->ftx_id !== null),
             'markedById' => $check->marked_by_trooper_id,
             'markedBy' => $check->markedByTrooper?->display_name ?? 'Someone without a milpac',
             'at' => $check->created_at?->toIso8601String(),
-            'evidence' => $this->evidence->evidence($check->trooper_id, $week, $check->kind, $check->host_section_id, $check->event_id),
+            'evidence' => $this->evidence->evidence($check->trooper_id, $week, $check->kind, $check->host_section_id, $check->event_id, $check->ftx_id),
         ];
     }
 

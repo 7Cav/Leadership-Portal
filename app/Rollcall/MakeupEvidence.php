@@ -8,9 +8,11 @@ use App\Models\AttendanceStatus;
 use App\Models\CalendarEvent;
 use App\Models\CrossSectionSighting;
 use App\Models\MakeupKind;
+use App\Models\PlatoonFtx;
 use App\Repositories\CalendarEventRepository;
 use App\Repositories\CrossSectionSightingRepository;
 use App\Repositories\EventCaptureRepository;
+use App\Repositories\PlatoonFtxRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\UnitRepository;
 use Carbon\CarbonImmutable;
@@ -46,6 +48,7 @@ final class MakeupEvidence
         private readonly CalendarEventRepository $events,
         private readonly UnitRepository $units,
         private readonly EventCaptureRepository $eventCaptures,
+        private readonly PlatoonFtxRepository $ftxes,
     ) {}
 
     /**
@@ -69,15 +72,16 @@ final class MakeupEvidence
         }
 
         $event = $mark->makeup_event_id === null ? null : $this->event($mark->makeup_event_id);
+        $ftx = $mark->makeup_ftx_id === null ? null : $this->ftx($mark->makeup_ftx_id);
 
         return [
             'kind' => $mark->makeup_kind->value,
-            'label' => $this->label($mark->makeup_kind, $mark->makeup_section_id, $event, $mark->makeup_note),
-            'url' => $event?->url,
-            'note' => $event !== null ? $mark->makeup_note : null,
+            'label' => $this->label($mark->makeup_kind, $mark->makeup_section_id, $event, $mark->makeup_note, $ftx, $mark->makeup_ftx_id !== null),
+            'url' => $event?->url ?? $ftx?->thread_url,
+            'note' => $event !== null || $ftx !== null ? $mark->makeup_note : null,
             'confirmed' => $mark->makeup_confirmed,
             'link' => $mark->makeup_link,
-            'evidence' => $this->evidence($mark->trooper_id, $weekStart, $mark->makeup_kind, $mark->makeup_section_id, $mark->makeup_event_id),
+            'evidence' => $this->evidence($mark->trooper_id, $weekStart, $mark->makeup_kind, $mark->makeup_section_id, $mark->makeup_event_id, $mark->makeup_ftx_id),
             'auto' => $auto,
         ];
     }
@@ -85,8 +89,19 @@ final class MakeupEvidence
     /**
      * Whether the game servers back a make-up of `$kind` for `$trooperId` in the Cav week of `$weekStart`.
      */
-    public function evidence(int $trooperId, CarbonImmutable $weekStart, MakeupKind $kind, ?int $hostSectionId, ?int $eventId): string
+    public function evidence(int $trooperId, CarbonImmutable $weekStart, MakeupKind $kind, ?int $hostSectionId, ?int $eventId, ?int $ftxId = null): string
     {
+        // A platoon FTX (13DEC26), once its own read has run.
+        if ($ftxId !== null) {
+            $reads = $this->eventCaptures->sightingOfFtx($ftxId, $trooperId);
+
+            return match (true) {
+                $reads === [] => self::UNKNOWN,
+                in_array(true, array_column($reads, 'seen'), true) => self::SEEN,
+                default => self::NOT_SEEN,
+            };
+        }
+
         if ($kind === MakeupKind::Practice) {
             return $hostSectionId === null ? self::UNKNOWN : $this->practiceEvidence($trooperId, $weekStart, $hostSectionId);
         }
@@ -112,7 +127,7 @@ final class MakeupEvidence
      * a class is never a make-up on the servers' word alone).
      *
      * @param  list<int>  $trooperIds
-     * @return array<int, list<array{eventId: int, name: string, url: ?string, minutes: ?int}>>
+     * @return array<int, list<array{eventId: int, kind: string, name: string, url: ?string, minutes: ?int}>>
      */
     public function classesSeen(array $trooperIds, CarbonImmutable $weekStart): array
     {
@@ -127,6 +142,7 @@ final class MakeupEvidence
             $event = $this->event($row['eventId']);
             $seen[$row['trooperId']][$row['eventId']] = [
                 'eventId' => $row['eventId'],
+                'kind' => 'class',
                 'name' => $event?->title ?? 'S7 class',
                 'url' => $event?->url,
                 'minutes' => $row['minutes'],
@@ -136,14 +152,66 @@ final class MakeupEvidence
         return array_map(array_values(...), $seen);
     }
 
-    /** "Make-up at 2-1's practice", "Operation: Op Thunder", "S7 class: Basic Rifleman", "Server hour: …". */
-    public function label(MakeupKind $kind, ?int $hostSectionId, ?CalendarEvent $event, ?string $note): string
+    /**
+     * "Make-up at 2-1's practice", "Operation: Op Thunder", "S7 class: Basic Rifleman", "Server hour: …", and for a platoon
+     * FTX "FTX: 1st Platoon, Night raid". `$isFtx` says the make-up named a platoon FTX that may since have been deleted.
+     */
+    public function label(MakeupKind $kind, ?int $hostSectionId, ?CalendarEvent $event, ?string $note, ?PlatoonFtx $ftx = null, bool $isFtx = false): string
     {
+        if ($ftx !== null || $isFtx) {
+            return 'FTX: '.($ftx === null ? 'a platoon FTX no longer scheduled' : $this->ftxName($ftx));
+        }
+
         return match ($kind) {
             MakeupKind::Practice => 'Practice at '.$this->sectionName($hostSectionId),
             MakeupKind::ServerHour => 'Server hour: '.($note ?? ''),
             default => $kind->label().': '.($event?->title ?? $note ?? 'event no longer on the calendar'),
         };
+    }
+
+    public function ftx(int $id): ?PlatoonFtx
+    {
+        $key = "ftx:{$id}";
+
+        return array_key_exists($key, $this->memo) ? $this->memo[$key] : ($this->memo[$key] = $this->ftxes->find($id));
+    }
+
+    /** "1st Platoon, Night raid": the platoon's callsign, then the FTX's name. */
+    public function ftxName(PlatoonFtx $ftx): string
+    {
+        return $this->sectionName($ftx->platoon_id).', '.$ftx->title;
+    }
+
+    /**
+     * The platoon FTXs the game servers saw each of `$trooperIds` at in the Cav week of `$weekStart` (13DEC26), earliest
+     * first, leaving out any FTX that stands in for the trooper's own practice that week (`$ownReplacedBy`, trooper id =>
+     * FTX id) and the troopers that already hold a make-up for it: the roll call's hint to accept it as a make-up. A
+     * platoon FTX gives an automatic make-up only to its own platoon's troopers; anyone else's leader decides.
+     *
+     * @param  list<int>  $trooperIds
+     * @param  array<int, int>  $ownReplacedBy
+     * @return array<int, list<array{ftxId: int, name: string, url: ?string, minutes: ?int}>>
+     */
+    public function ftxesSeen(array $trooperIds, CarbonImmutable $weekStart, array $ownReplacedBy = []): array
+    {
+        $start = $weekStart->utc()->startOfDay();
+        $seen = [];
+
+        foreach ($this->eventCaptures->ftxSeenBetween($trooperIds, $start, $start->addDays(7)) as $row) {
+            if (isset($seen[$row['trooperId']][$row['ftxId']]) || ($ownReplacedBy[$row['trooperId']] ?? null) === $row['ftxId']) {
+                continue;
+            }
+
+            $ftx = $this->ftx($row['ftxId']);
+            $seen[$row['trooperId']][$row['ftxId']] = [
+                'ftxId' => $row['ftxId'],
+                'name' => $ftx === null ? 'Platoon FTX' : $this->ftxName($ftx),
+                'url' => $ftx?->thread_url,
+                'minutes' => $row['minutes'],
+            ];
+        }
+
+        return array_map(array_values(...), $seen);
     }
 
     public function event(int $id): ?CalendarEvent
