@@ -297,8 +297,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // {trooper}/{platform} routes so "kept" is never read as a trooper.
     Route::delete('/game-identities/kept/{kept}', [GameIdentityController::class, 'destroyKept'])->whereNumber('kept')->middleware('throttle:audited-writes')->name('game-identities.kept.destroy');
     Route::put('/game-identities/{trooper}/{platform}', [GameIdentityController::class, 'update'])->middleware('throttle:audited-writes')->name('game-identities.update');
+    Route::delete('/game-identities/{trooper}/{platform}/auto', [GameIdentityController::class, 'undoAutoLink'])->middleware('throttle:audited-writes')->name('game-identities.auto.destroy');
     Route::delete('/game-identities/{trooper}/{platform}', [GameIdentityController::class, 'destroy'])->middleware('throttle:audited-writes')->name('game-identities.destroy');
     Route::post('/game-identities/import/preview', [GameIdentityController::class, 'importPreview'])->middleware(['throttle:platform-lookup', 'throttle:audited-writes'])->name('game-identities.import.preview');
+    Route::post('/game-identities/auto-link', [GameIdentityController::class, 'autoLink'])->middleware(['throttle:game-identity-auto-link', 'throttle:audited-writes'])->name('game-identities.auto-link');
     Route::post('/game-identities/import', [GameIdentityController::class, 'import'])->middleware('throttle:audited-writes')->name('game-identities.import');
     Route::post('/game-identities/{trooper}/{platform}/lookup', [GameIdentityController::class, 'lookup'])->middleware('throttle:platform-lookup')->name('game-identities.lookup');
     Route::post('/game-identities/{trooper}/{platform}/fill', [GameIdentityController::class, 'fill'])->middleware(['throttle:platform-lookup', 'throttle:audited-writes'])->name('game-identities.fill');
