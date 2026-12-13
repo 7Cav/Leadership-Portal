@@ -221,6 +221,9 @@ Artisan::command('portal:prune-notifications', function (NotificationRepository 
 
 Schedule::command('portal:prune-notifications')->dailyAt('04:30');
 
+// Failed queue jobs are kept a week to look into, then pruned, so the table does not grow for ever.
+Schedule::command('queue:prune-failed', ['--hours' => 168])->dailyAt('04:35');
+
 // Changelog entries a delete all removed can be restored for 72 hours. After that the page already treats them as gone;
 // this removes the rows. Hourly, so none stay much past the window.
 Artisan::command('portal:purge-changelog', function (ChangelogRepository $changelog) {
