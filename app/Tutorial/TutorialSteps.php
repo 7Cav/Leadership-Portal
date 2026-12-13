@@ -269,7 +269,7 @@ final class TutorialSteps
         return [
             'makeup' => [
                 'title' => 'Add a make-up',
-                'body' => 'CPL Sample.R missed this week\'s practice and made it up at another unit\'s practice. On the Sign and mark step, mark them Make-up complete.',
+                'body' => 'CPL Sample.R missed this week\'s practice and made it up at another unit\'s practice. On the Sign and mark step, mark them Make-up complete, then pick Another section\'s practice and 2/1/A/9-7, 2nd Section.',
                 'href' => $rollcall,
                 'note' => 'A mark you set by hand always wins over the game server.',
                 'guide' => null,

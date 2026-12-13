@@ -34,6 +34,7 @@ use App\Http\Controllers\Settings\AuditLogController;
 use App\Http\Controllers\Settings\DemoDataController;
 use App\Http\Controllers\Settings\GamesController;
 use App\Http\Controllers\Settings\LoaSyncController;
+use App\Http\Controllers\Settings\MakeupChecksController;
 use App\Http\Controllers\Settings\OrgBilletsController;
 use App\Http\Controllers\Settings\OrgStructureController;
 use App\Http\Controllers\Settings\PlacementChangesController;
@@ -485,6 +486,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // The activity log (#382): the pages each person opened, for retracing a bug report. Admin-only, gated in the
     // controller like the audit log. Read-only, so no throttle.
     Route::get('/settings/activity-log', [ActivityLogController::class, 'index'])->name('settings.activity-log');
+
+    // Make-up checks (#661): hand-marked make-ups against what the game servers saw, per trooper and per leader.
+    // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.
+    Route::get('/settings/makeup-checks', [MakeupChecksController::class, 'index'])->name('settings.makeup-checks');
 
     // Placement changes: the moves the roster sync and Admins wrote, to catch a wrong milpac edit the day it happens.
     // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.
