@@ -5,6 +5,7 @@ namespace App\Repositories\AttendanceRepository;
 use App\Models\Attendance;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
+use App\Models\MakeupKind;
 use App\Models\RollcallSignature;
 use App\Models\RollcallSource;
 use App\Models\SectionPractice;
@@ -151,6 +152,11 @@ class Eloquent implements AttendanceRepository
                 return null;
             }
 
+            // An operation's make-up (#891) stands on the event, not on a guest sighting: a guest's Undo leaves it.
+            if (! in_array($row->makeup_kind?->value, [null, MakeupKind::Practice->value], true)) {
+                return null;
+            }
+
             // A row the makeup itself created, with no signature on it, goes again: Undo leaves no row behind (#628).
             if ($row->rollcall === RollcallSignature::Unsigned) {
                 $row->delete();
@@ -203,7 +209,8 @@ class Eloquent implements AttendanceRepository
                 ->whereColumn('attendance.section_practice_id', 'section_practices.id')
                 ->where('attendance.trooper_id', $trooperId)
                 ->where('attendance.status', AttendanceStatus::Makeup->value)
-                ->where('attendance.source', AttendanceSource::Auto->value))
+                ->where('attendance.source', AttendanceSource::Auto->value)
+                ->where(fn ($kind) => $kind->whereNull('attendance.makeup_kind')->orWhere('attendance.makeup_kind', MakeupKind::Practice->value)))
             ->orderBy('id')
             ->get()
             ->toBase();
