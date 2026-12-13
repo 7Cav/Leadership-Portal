@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { PhClockCounterClockwise, PhWarning } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
+import MakeupFinder from '@/components/rollcall/MakeupFinder.vue';
 import { countsOf, displayName, fullName, isLocked, practiceOf, signatureOf } from '@/lib/rollcall';
 import { weekLabel } from '@/lib/roster';
 import { cn } from '@/lib/utils';
@@ -15,6 +16,10 @@ const props = defineProps({
     atRisk: { type: Array, default: () => [] },
     // `[{ trooper, weeks }]` (`makeupOwedList`): who asked for a make-up and has none recorded yet, weeks oldest first.
     makeupOwed: { type: Array, default: () => [] },
+    // The make-up finder's practices (`makeupPractices`), offered by each trooper who owes a make-up; null shows none.
+    makeupPractices: { type: Object, default: null },
+    // The running Cav week (`Y-m-d`), for the finder to say when it lists next week.
+    currentWeek: { type: String, default: null },
     // The step the marks are set on: 2 on the three-step flow, 3 (sign and mark) on the new one (#703).
     fixStep: { type: Number, default: 2 },
 });
@@ -137,6 +142,7 @@ const weeksText = (weeks) => `${weeks.length === 1 ? 'the week' : 'the weeks'} $
                         <p class="text-[13px] font-medium">{{ fullName(row.trooper) }}</p>
                         <p class="mt-0.5 text-xs text-muted-foreground">Make-up requested for {{ weeksText(row.weeks) }}. Mark Make-up complete once it is done.</p>
                     </div>
+                    <MakeupFinder v-if="makeupPractices && currentWeek" :trooper="row.trooper" :weeks="row.weeks" :practices="makeupPractices" :current-week="currentWeek" />
                 </li>
             </ul>
             <p v-else class="px-4 pt-1 pb-4 text-xs text-muted-foreground">No one owes a make-up.</p>
