@@ -99,6 +99,7 @@ change its schedule there. All times are UTC.
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
+| `portal:send-reminders` | hourly, at :05 | puts a reminder in the bell: reports still owed, from 12 hours before the 2359Z Saturday deadline, and a roll call not marked posted, from 24 hours before the section's practice. Once a week per person and thing | always |
 | `portal:purge-changelog` | hourly, at :40 | removes changelog entries deleted more than 72 hours ago | always |
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
