@@ -85,8 +85,8 @@ export const NAV_GROUPS = [
         crumb: 'Developer',
         items: [
             { label: 'Demo data', href: '/settings/demo-data', icon: PhFlask, feature: 'demoTools', admin: true },
-            // Temporary: moving a test portal's data into the live one. Admins only, and only while DATA_TRANSFER is on.
-            { label: 'Data transfer', href: '/settings/data-transfer', icon: PhArrowsLeftRight, feature: 'dataTransfer', admin: true },
+            // Temporary: moving a test portal's data into the live one. Admins and S6 HQ (the shared `dataTransfer` flag).
+            { label: 'Data transfer', href: '/settings/data-transfer', icon: PhArrowsLeftRight, feature: 'dataTransfer' },
         ],
     },
     {
