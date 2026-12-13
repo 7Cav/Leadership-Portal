@@ -92,6 +92,44 @@ services:
       retries: 20
       start_period: 30s
 
+  # Nightly database backup (13DEC26): a gzipped mysqldump into ./data/backups next to this file at BACKUP_AT (UTC),
+  # the newest BACKUP_KEEP kept. `docker compose run --rm -e BACKUP_ONCE=1 backup` takes one now. Restore: docs/operations.md.
+  backup:
+    image: mysql:8.4
+    container_name: portal-backup
+    restart: unless-stopped
+    environment:
+      MYSQL_PWD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      DB_DATABASE: ${DB_DATABASE:?set DB_DATABASE in .env}
+      BACKUP_AT: ${BACKUP_AT:-03:00}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - ./data/backups:/backups
+    networks: [internal]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -uo pipefail
+        dump() {
+          f=/backups/portal-$$(date -u +%Y%m%d-%H%M%S).sql.gz
+          if mysqldump -h portal-db -u root --single-transaction --routines --triggers --events --no-tablespaces "$$DB_DATABASE" | gzip > "$$f.part"; then
+            mv "$$f.part" "$$f" && echo "backup: wrote $$f"
+          else
+            rm -f "$$f.part"; echo "backup: FAILED at $$(date -u +%FT%TZ)" >&2; return 1
+          fi
+          ls -1t /backups/portal-*.sql.gz | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm -f --
+        }
+        if [ "$${BACKUP_ONCE:-}" = 1 ]; then dump; exit $$?; fi
+        while :; do
+          now=$$(date -u +%s); next=$$(date -u -d "today $$BACKUP_AT" +%s)
+          [ "$$next" -le "$$now" ] && next=$$(date -u -d "tomorrow $$BACKUP_AT" +%s)
+          sleep $$((next - now))
+          dump || true
+        done
+
 networks:
   internal:
   # The reverse proxy's network, made by its own stack.
