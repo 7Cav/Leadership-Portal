@@ -369,6 +369,20 @@ it('takes the Steam ID first, then the Reforger, EOS and BattlEye IDs', function
         ->and(array_map(fn ($p) => $p->idSource, $players))->toBe([null, null, null, null]);
 });
 
+it('takes the EOS ID first for a game read by its EOS ID', function () {
+    MockClient::global([BM_URL => bmBody(
+        [bmSession('1', 'Squad', '2026-10-10T19:10:00Z', null), bmSession('2', 'SteamOnly', '2026-10-10T19:10:00Z', null)],
+        [
+            bmIdentifier('1', 'steamID', '7656119000000001'), bmIdentifier('1', 'eosID', 'eos-1'),
+            bmIdentifier('2', 'steamID', '7656119000000002'),
+        ],
+    )]);
+
+    [$start, $end] = bmWindow();
+
+    expect(array_map(fn ($p) => $p->platformId, bm()->fetchPresence($start, $end, eosIdFirst: true)->players))->toBe(['eos-1', '7656119000000002']);
+});
+
 it('asks the player\'s own record for a game ID their sessions came without', function () {
     $mock = MockClient::global([
         BM_URL => bmBody([bmSession('1183187518', '=7Cav=CPL.Xinos.T', '2026-10-10T19:10:00Z', null)], [bmIdentifier('1183187518', 'name', 'Xinos.T')]),

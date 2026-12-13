@@ -38,11 +38,14 @@ class BattleMetricsApi
 
     /**
      * Identifier types, in order of preference, that make a stable platform id (#1004: the Steam ID first, then the
-     * Reforger ID, Squad's EOS ID and the BattlEye ID). Anything else falls back to the BattleMetrics player id, which
-     * is stable but BattleMetrics-specific: that player is marked {@see CrconPlayer::BATTLEMETRICS_PLAYER}, since the
+     * Reforger ID, the EOS ID and the BattlEye ID). Anything else falls back to the BattleMetrics player id, which is
+     * stable but BattleMetrics-specific: that player is marked {@see CrconPlayer::BATTLEMETRICS_PLAYER}, since the
      * number is not a game ID.
      */
     private const PLATFORM_ID_TYPES = ['steamID', 'reforgerUUID', 'eosID', 'BEGUID', 'playFabID'];
+
+    /** The order for a game read by its EOS ID (Squad, Hell Let Loose: Vietnam): the EOS ID before anything else. */
+    private const EOS_FIRST_ID_TYPES = ['eosID', 'steamID', 'reforgerUUID', 'BEGUID', 'playFabID'];
 
     /** The most players whose looked-up ID is kept; past it the cache starts again, so a worker never grows without end. */
     private const MAX_CACHED_PLAYERS = 5000;
@@ -70,11 +73,12 @@ class BattleMetricsApi
 
     /**
      * Who was on the server at any point in `[$start, $end]`, one entry per platform id. `$serverId` names the server
-     * (one an Admin selected, #389); omitted, it is the env's `BATTLEMETRICS_SERVER_ID`.
+     * (one an Admin selected, #389); omitted, it is the env's `BATTLEMETRICS_SERVER_ID`. `$eosIdFirst` is for a game
+     * read by its EOS ID: a player's EOS ID is then taken before their Steam ID (#1004).
      *
      * @throws BattleMetricsUnavailable when BattleMetrics cannot be read for any reason
      */
-    public function fetchPresence(DateTimeInterface $start, DateTimeInterface $end, ?string $serverId = null): CrconPresence
+    public function fetchPresence(DateTimeInterface $start, DateTimeInterface $end, ?string $serverId = null, bool $eosIdFirst = false): CrconPresence
     {
         $windowStart = DateTimeImmutable::createFromInterface($start)->setTimezone(new DateTimeZone('UTC'));
         $windowEnd = DateTimeImmutable::createFromInterface($end)->setTimezone(new DateTimeZone('UTC'));
@@ -152,11 +156,12 @@ class BattleMetricsApi
         // BattleMetrics does not always include a player's game ID with their sessions (#1004), while the player's own
         // record has it: ask that record, once per player, before falling back to the BattleMetrics number.
         $lookups = true;
+        $order = $eosIdFirst ? self::EOS_FIRST_ID_TYPES : self::PLATFORM_ID_TYPES;
 
         foreach ($names as $playerId => $name) {
             $playerId = (string) $playerId;
 
-            if ($lookups && $this->gameId($identifiers[$playerId] ?? []) === null) {
+            if ($lookups && $this->gameId($identifiers[$playerId] ?? [], $order) === null) {
                 $found = $this->lookUpGameId($baseUrl, $apiKey, $playerId);
 
                 if ($found === false) {
@@ -168,7 +173,7 @@ class BattleMetricsApi
                 }
             }
 
-            $platformId = $this->platformId($identifiers[$playerId] ?? [], $playerId);
+            $platformId = $this->gameId($identifiers[$playerId] ?? [], $order) ?? $playerId;
             $idSource = $platformId === (string) $playerId ? CrconPlayer::BATTLEMETRICS_PLAYER : null;
             $byPlatformId[$platformId] ??= new CrconPlayer($name !== '' ? $name : $platformId, $platformId, $idSource);
         }
@@ -344,21 +349,14 @@ class BattleMetricsApi
     }
 
     /**
-     * @param  array<string, string>  $identifiers  type => identifier for one player
-     */
-    private function platformId(array $identifiers, string $playerId): string
-    {
-        return $this->gameId($identifiers) ?? $playerId;
-    }
-
-    /**
-     * The first game ID among one player's identifiers, in {@see self::PLATFORM_ID_TYPES} order, or null for none.
+     * The first game ID among one player's identifiers, in `$order`, or null for none.
      *
      * @param  array<string, string>  $identifiers  type => identifier for one player
+     * @param  list<string>  $order  {@see self::PLATFORM_ID_TYPES} or {@see self::EOS_FIRST_ID_TYPES}
      */
-    private function gameId(array $identifiers): ?string
+    private function gameId(array $identifiers, array $order): ?string
     {
-        foreach (self::PLATFORM_ID_TYPES as $type) {
+        foreach ($order as $type) {
             if (isset($identifiers[$type])) {
                 return $identifiers[$type];
             }

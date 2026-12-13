@@ -195,6 +195,27 @@ describe('with servers selected for the game', function () {
         expect($asked)->toBe(['/servers/777/relationships/sessions', '/servers/31337/relationships/sessions', 'srv-9']);
     });
 
+    it('takes a BattleMetrics player\'s EOS ID first on a game read by its EOS ID, and the Steam ID first elsewhere (#1004)', function () {
+        game('arma')->forceFill(['id_kinds' => ['EOS ID']])->save();
+        game('hll')->forceFill(['interface' => TelemetryInterface::BattleMetrics])->save();
+        GameServer::factory()->trainingFor(game('arma')->id)->create(['external_id' => '1']);
+        GameServer::factory()->trainingFor(game('hll')->id)->create(['external_id' => '2']);
+        $identifiers = [
+            ['type' => 'identifier', 'id' => 'a', 'attributes' => ['type' => 'steamID', 'identifier' => '76561190000000001'], 'relationships' => ['player' => ['data' => ['type' => 'player', 'id' => '9']]]],
+            ['type' => 'identifier', 'id' => 'b', 'attributes' => ['type' => 'eosID', 'identifier' => '0002aaaaaaaaaaaaaaaaaaaaaaaaaaaa'], 'relationships' => ['player' => ['data' => ['type' => 'player', 'id' => '9']]]],
+        ];
+        MockClient::global(['bm.test/*' => MockResponse::make([
+            'data' => [['type' => 'session', 'id' => 's', 'attributes' => ['name' => 'P', 'start' => '2026-10-10T19:10:00Z', 'stop' => null], 'relationships' => ['player' => ['data' => ['type' => 'player', 'id' => '9']]]]],
+            'included' => $identifiers,
+            'links' => [],
+        ])]);
+        $sources = defaultSources(bm: ['base_url' => 'https://bm.test', 'api_key' => 'k']);
+        $window = [new DateTimeImmutable('2026-10-10 19:00:00'), new DateTimeImmutable('2026-10-10 21:00:00')];
+
+        expect(($sources->for(game('arma'))[0]->sources[0]->fetch)(...$window)->players[0]->platformId)->toBe('0002aaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+            ->and(($sources->for(game('hll'))[0]->sources[0]->fetch)(...$window)->players[0]->platformId)->toBe('76561190000000001');
+    });
+
     it('needs no BATTLEMETRICS_SERVER_ID: a selected server reads its own id', function () {
         GameServer::factory()->trainingFor(game('arma')->id)->create(['external_id' => '31337']);
 
