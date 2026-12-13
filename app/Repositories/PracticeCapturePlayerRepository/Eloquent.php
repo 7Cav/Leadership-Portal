@@ -156,4 +156,18 @@ class Eloquent implements PracticeCapturePlayerRepository
 
         return $out;
     }
+
+    public function unmatchedSince(Game $game, CarbonInterface $since): Collection
+    {
+        return PracticeCapturePlayer::query()->with('practice')
+            ->select('practice_capture_players.*')
+            ->join('section_practices', 'section_practices.id', '=', 'practice_capture_players.section_practice_id')
+            ->where('practice_capture_players.game_id', $game->id)
+            ->whereNull('practice_capture_players.trooper_id')
+            ->where('section_practices.week_start', '>=', $since)
+            ->orderByDesc('section_practices.week_start')
+            ->orderByDesc('practice_capture_players.section_practice_id')
+            ->orderBy('practice_capture_players.id')
+            ->get();
+    }
 }

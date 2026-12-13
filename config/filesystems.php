@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Not served by the framework: nothing in the portal hands out links to this disk.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

@@ -53,6 +53,7 @@ const WRITTEN = [
         'game_identity.account_backfilled',
         'game_identity.account_linked',
         'game_identity.account_removed',
+        'game_identity.auto_rejected',
         'game_identity.imported',
         'game_identity.linked',
         'game_identity.removed',

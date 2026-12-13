@@ -14,10 +14,11 @@ use App\Repositories\TrooperRepository;
  *   month, drag them, set their status, edit or remove any topic, and write the epics.
  * - S6 HQ (a serving trooper whose synced billet is one of `portal.roadmap_contributor_billets`) may add a topic. It
  *   lands in Topics as an idea, for an editor to plan.
- * - Admins see the board, and so does anyone who may add to it. Everyone else gets a 403.
+ * - Admins read along while `portal.roadmap_open_to_admins` is on (the default), and never write. Everyone else gets a
+ *   403 on the page and on every write, and no sidebar link.
  *
- * Every write needs the person signed in as themselves: never while someone acts as them ({@see RealActor}), and never
- * during a view-as preview (AD-9).
+ * Seeing it and writing it both need the person signed in as themselves: never while someone acts as them
+ * ({@see RealActor}), and never during a view-as preview (AD-9), so a preview shows what its target would see.
  */
 class RoadmapAccess
 {
@@ -51,7 +52,13 @@ class RoadmapAccess
 
     public function mayView(User $user): bool
     {
-        return $this->scope->isAdmin($user) || $this->isEditor($user) || $this->isContributor($user);
+        return $this->signedInAsSelf($user)
+            && ($this->isEditor($user) || $this->isContributor($user) || ($this->adminsReadAlong() && $this->scope->isAdmin($user)));
+    }
+
+    private function adminsReadAlong(): bool
+    {
+        return (bool) config('portal.roadmap_open_to_admins', true);
     }
 
     public function mayAdd(User $user): bool
