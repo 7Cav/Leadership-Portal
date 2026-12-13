@@ -246,6 +246,11 @@ describe('section status for the picker', () => {
         expect(sectionStatus(progress({ posted: true, started: true, unsigned: 1 }))).toEqual({ state: 'done', text: 'Posted' });
     });
 
+    it('keeps a posted roll call to do while the reply reader flags its post in the thread', () => {
+        expect(sectionStatus(progress({ posted: true, postFlagged: true }))).toEqual({ state: 'todo', text: 'Posted · check the thread' });
+        expect(sectionStatus(progress({ posted: true, postFlagged: false }))).toEqual({ state: 'done', text: 'Posted' });
+    });
+
     it('says not started when nobody has signed or been marked', () => {
         expect(sectionStatus(progress())).toEqual({ state: 'todo', text: 'Not started' });
     });

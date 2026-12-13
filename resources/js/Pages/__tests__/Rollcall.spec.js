@@ -2777,6 +2777,20 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         expect(wrapper.get('[data-testid="close-thread"]').attributes('href')).toBe('https://7cav.us/threads/rc.1/');
     });
 
+    it('shows the reply reader\'s check of the post under the posted stamp on the post step', async () => {
+        page.url = '/rollcall/12?step=2';
+        const thread = 'https://7cav.us/threads/rc.1/';
+        const wrapper = cycle({ flow: CREATED, practice: { ...POSTED, posted: { ...POSTED.posted, threadUrl: thread, check: { status: null, detail: null, at: null } } } });
+        expect(wrapper.get('[data-testid="post-check"]').text()).toBe('Not checked yet');
+
+        await wrapper.setProps({
+            practice: { ...POSTED, posted: { ...POSTED.posted, threadUrl: thread, check: { status: 'shared', detail: "this section's roll call for the week ending 02OCT26", at: '2026-10-04T12:45:00+00:00' } } },
+        });
+        const flagged = wrapper.get('[data-testid="post-check"]');
+        expect(flagged.attributes('data-state')).toBe('flagged');
+        expect(flagged.text()).toContain("This thread is also linked as this section's roll call for the week ending 02OCT26.");
+    });
+
     it('writes the report\'s notes and reasons on the close step, and saves them before sending', async () => {
         vi.useFakeTimers();
         page.url = '/rollcall/12?step=4';
