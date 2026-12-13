@@ -72,6 +72,12 @@ class RosterController extends Controller
     /** Cav weeks the attendance matrix spans, ending with the current one (4.7). */
     public const HISTORY_WEEKS = 20;
 
+    /** @var array<string, list<string>> {@see weeks()}, by the week asked for. */
+    private array $weeksOf = [];
+
+    /** @var array<int, string> {@see dayOf()}, by timestamp. */
+    private array $days = [];
+
     public function __construct(
         private readonly PracticeSchedule $schedule,
         private readonly SectionsWithoutSlot $sectionsWithoutSlot,
@@ -354,13 +360,25 @@ class RosterController extends Controller
         // Each section's weekly practice slot (#392), under its name on the section row.
         $slots = $this->schedule->slotsOf($subtree->filter(fn (Unit $u) => $u->type === UnitType::Section)->pluck('id')->all());
 
-        $units = $subtree->map(function (Unit $u) use ($attendance, $sectionOf, $paths, $unitLeads, $headcounts, $headerGuidons, $slots) {
-            // The unit's troopers are those whose section sits anywhere under it.
-            $within = $attendance->filter(function (TrooperAttendance $row) use ($sectionOf, $paths, $u) {
-                $section = $sectionOf->get($row->trooperId);
+        // Each section's attendance rows once, so each unit gathers its sections' rows rather than filtering every
+        // trooper's row again (13DEC26: a regiment is hundreds of units times a thousand troopers).
+        $rowsBySection = [];
+        foreach ($attendance as $row) {
+            $section = $sectionOf->get($row->trooperId);
+            if ($section !== null) {
+                $rowsBySection[$section][] = $row;
+            }
+        }
 
-                return $section !== null && str_starts_with($paths->get($section, ''), $u->path);
-            });
+        $units = $subtree->map(function (Unit $u) use ($rowsBySection, $paths, $unitLeads, $headcounts, $headerGuidons, $slots) {
+            // The unit's troopers are those whose section sits anywhere under it.
+            $within = [];
+            foreach ($rowsBySection as $section => $rows) {
+                if (str_starts_with($paths->get($section, ''), $u->path)) {
+                    array_push($within, ...$rows);
+                }
+            }
+            $within = collect($within);
 
             return [
                 ...$this->unitSummary($u),
@@ -498,7 +516,10 @@ class RosterController extends Controller
      */
     private function trooperRow(Trooper $t, ?TrooperAttendance $kpis, Collection $marks, CarbonImmutable $week, ?string $role, array $excused = [], ?array $inSection = null, array $loaWeeks = [], ?array $staff = null, ?LoaCover $loaNow = null): array
     {
-        $byWeek = $marks->keyBy(fn (CountingMark $m) => $m->weekStart->toDateString());
+        $byWeek = [];
+        foreach ($marks as $m) {
+            $byWeek[$this->dayOf($m->weekStart)] = $m;
+        }
 
         return [
             'id' => $t->id,
@@ -537,7 +558,7 @@ class RosterController extends Controller
             // One entry per history week, oldest first; null where the section had no practice
             // row that week (no rollcall posted, no SP held).
             'weeks' => array_map(function (string $date) use ($byWeek) {
-                $mark = $byWeek->get($date);
+                $mark = $byWeek[$date] ?? null;
 
                 return $mark === null ? null : [
                     'rollcall' => $mark->rollcall->value,
@@ -771,9 +792,16 @@ class RosterController extends Controller
     /**
      * @return list<string> the history window's week starts, oldest first
      */
+    /** A week start's `Y-m-d`, worked out once per instant: the counting marks of one week share it. */
+    private function dayOf(CarbonImmutable $weekStart): string
+    {
+        return $this->days[$weekStart->getTimestamp()] ??= $weekStart->toDateString();
+    }
+
     private function weeks(CarbonImmutable $week): array
     {
-        return array_map(
+        // Asked once per trooper row: worked out once per week (13DEC26, a regiment is a thousand rows).
+        return $this->weeksOf[$week->toDateString()] ??= array_map(
             fn (int $back) => $week->subWeeks($back)->toDateString(),
             range(self::HISTORY_WEEKS - 1, 0),
         );
