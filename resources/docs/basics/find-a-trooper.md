@@ -11,10 +11,18 @@ page: /troopers/{trooper}
 
 ## Search by name
 
-1. Choose **Find trooper** in the top bar, or press the `/` key on any page.
+1. Choose **Find a trooper, unit or page** in the top bar, or press the `/` key or Ctrl K on any page.
 2. Type at least two letters of their username. A rank in front and a space for the dot both work: "SGT Vasquez R".
 3. To find someone by milpac ID, type the number, such as `#1234`.
 4. Use the arrow keys or the mouse to pick them. Their milpac page opens.
+
+## Find a unit, a page or a game name
+
+The same search also finds:
+
+- **Units** in your scope by callsign or name, such as `1/A/1-7` or "Alpha Company". Pick one to open its roster, or choose **Roll call** or **Reports** on its row.
+- **Pages** in the menu by name, such as "Roster" or "ICS".
+- **Troopers by game name**: the in-game name or ID of a linked game identity, listed under **By game name**.
 
 > [!good-to-know] You only find troopers in the units you lead or have been given access to, and yourself. Someone outside them does not show up, and the search says so.
 
