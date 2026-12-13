@@ -16,6 +16,7 @@ use App\Http\Controllers\ReportEditRequestController;
 use App\Http\Controllers\ReportRollupController;
 use App\Http\Controllers\RoadmapController;
 use App\Http\Controllers\RollcallController;
+use App\Http\Controllers\RollcallDiscordController;
 use App\Http\Controllers\RollcallFireteamController;
 use App\Http\Controllers\RollcallGuestController;
 use App\Http\Controllers\RollcallPracticeSlotController;
@@ -259,6 +260,9 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/rollcall/{unit}/demo-delete/{kind}', [DemoRecordsController::class, 'section'])->whereIn('kind', ['rollcall', 'report', 'server-read'])->middleware('throttle:audited-writes')->name('rollcall.demo-delete');
     Route::post('/staff-report/{trooper}/{week}/demo-delete', [DemoRecordsController::class, 'staffReport'])->where('week', '\d{4}-\d{2}-\d{2}')->middleware('throttle:audited-writes')->name('staff-report.demo-delete');
     Route::post('/rollcall/{unit}/replies/test-signer', [RollcallRepliesController::class, 'testSigner'])->middleware('throttle:audited-writes')->name('rollcall.replies.test-signer');
+    // "Message on Discord" on the signatures step (0.9.0): one DM per unsigned trooper, or per trooper owing a make-up,
+    // through cavbot2 (MessageOnDiscordHandler, audited, once an hour per kind). 404 while cavbot2 is not configured.
+    Route::post('/rollcall/{unit}/discord/{kind}', RollcallDiscordController::class)->whereIn('kind', ['unsigned', 'makeup'])->middleware('throttle:audited-writes')->name('rollcall.discord');
     // Fireteams on the rollcall (the owner's order, 2026-10-16): each write is an audited Command whose handler checks
     // the actor commands the section (or, for the policy, its company); a staff grant reads, it does not write. These,
     // the unmatched dismiss and restore, the topic and the guest add and remove share one per-user throttle, since each

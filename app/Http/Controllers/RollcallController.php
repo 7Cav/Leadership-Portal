@@ -16,6 +16,7 @@ use App\Commands\Attendance\MarkAttendanceHandler;
 use App\Commands\Attendance\MarkRollcallPosted;
 use App\Commands\Attendance\MarkRollcallPostedForbiddenException;
 use App\Commands\Attendance\MarkRollcallPostedHandler;
+use App\Commands\Attendance\MessageOnDiscordHandler;
 use App\Commands\Attendance\RollcallReplyReads;
 use App\Commands\Attendance\RollcallWeekLockedException;
 use App\Commands\Attendance\UndoRollcallPosted;
@@ -254,6 +255,9 @@ class RollcallController extends Controller
             'fireteams' => $this->fireteamProps($user, $section),
             // A clock change where the platoon leader lives, this week or next (16NOV26): the slot to keep or move, and
             // whether this viewer may answer. Null when there is none.
+            // Whether cavbot2 is configured (0.9.0): only then does the signatures step offer "Message on Discord" beside the
+            // forum PM links. A leader without write scope never sees it either; the route refuses them the same.
+            'discord' => app(MessageOnDiscordHandler::class)->available(),
             'clockChange' => ($notice = $this->clockChange->notice($section, $weekStart)) === null ? null : [...$notice, 'canConfirm' => $this->clockChange->mayConfirm($user, $section)],
             // The setup this section's roll call needs and does not have ({@see RollcallSetupGaps}), each with the code the
             // leader gives S6. Where it is fixed (`fix`) is for Admins only; everyone else gets null there.
