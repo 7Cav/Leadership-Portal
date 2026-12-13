@@ -27,9 +27,12 @@
  | accent, for the one primary action on a screen, the active nav marker, the focus ring, chart-1 and the "today"
  | marker. Status (success / warning / destructive / info, plus muted-foreground as neutral) is for attendance and
  | report state, never decoration; a status always carries a word and the colour only repeats it.
- | Type. The system font (nothing to load), Geist Mono for codes and figures. Four steps: page title 24/32 semibold
- | (`text-page-title`), section 16/24 semibold (`text-section`), body 14/21 (`text-body`, the default) and secondary
- | 12/18 in muted-foreground (`text-caption`). Figures take `num` (tabular-nums).
+ | Type. The system font (nothing to load), Geist Mono for codes and figures. One scale of seven steps (0.11.0), shown
+ | in Storybook under Foundations: page title 24/32 (`text-page-title`), heading 18 (`text-heading`: step and panel
+ | titles, big figures), section 16 (`text-section`: card and dialog titles), body 14 (`text-body`, the default),
+ | compact 13 (`text-compact`: rows, lists and dense panels), caption 12 (`text-caption`: secondary lines, usually
+ | muted-foreground) and micro 11 (`text-micro`: tags, counts, chart axes). No other size: no `text-[13px]`, no
+ | `text-xs`. Long-form guides (`.docs-prose`) keep their reading sizes. Figures take `num` (tabular-nums).
  | Shape. Radius 6px for controls and panels (4px only for small marks such as kbd), status labels fully round.
  | Borders, not shadows: panels are a hairline box. The one shadow, `shadow-floating`, is for what floats over the
  | page: popovers, menus, dialogs and sheets.
@@ -147,18 +150,24 @@
     --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* The four type steps (see the header). `caption` is the secondary step: `text-secondary` would clash with the
-       secondary colour utility. */
+    /* The type scale (see the header): seven steps, every text size in the portal is one of them. Sizes and line
+       heights only: the weight is the element's own (`font-semibold` on titles). `caption` is the 12px step:
+       `text-secondary` would clash with the secondary colour utility. Each line height is 1.5 times the size, as the
+       page's own, except the page title's. */
     --text-page-title: 24px;
     --text-page-title--line-height: 32px;
-    --text-page-title--font-weight: 600;
+    --text-heading: 18px;
+    --text-heading--line-height: 27px;
     --text-section: 16px;
     --text-section--line-height: 24px;
-    --text-section--font-weight: 600;
     --text-body: 14px;
     --text-body--line-height: 1.5;
+    --text-compact: 13px;
+    --text-compact--line-height: 1.5;
     --text-caption: 12px;
     --text-caption--line-height: 18px;
+    --text-micro: 11px;
+    --text-micro--line-height: 1.5;
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
