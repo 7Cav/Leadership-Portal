@@ -443,6 +443,7 @@ it("gives the deadline banner the shown week's report: when it is due, whether i
             'due' => '2026-10-10T23:59:00+00:00',
             'overdueUntil' => '2026-10-31T00:00:00+00:00',
             'sent' => false,
+            'notDue' => false,
             'href' => route('reports.show', ['unit' => $this->section->id, 'week' => '2026-10-03']),
         ]));
 

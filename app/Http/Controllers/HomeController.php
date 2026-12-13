@@ -12,6 +12,7 @@ use App\Kpi\AutoExcused;
 use App\Kpi\ChainNode;
 use App\Kpi\ChildReport;
 use App\Kpi\ChildReportStatus;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\ReportChain;
@@ -92,13 +93,15 @@ class HomeController extends Controller
         private readonly PracticeSchedule $schedule,
         private readonly SectionsWithoutSlot $sectionsWithoutSlot,
         private readonly ConfirmClockChange $clockChange,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     public function show(Request $request): Response
     {
         // The week whose report cycle is running: the closing week stays current until its report
-        // deadline passes, so the deadline counted down is never one that already went by.
-        $weekStart = WeekOf::reporting(CarbonImmutable::now());
+        // deadline passes, so the deadline counted down is never one that already went by. A week before the portal was
+        // in use is never due, so on its first days Home opens on the running week instead.
+        $weekStart = $this->firstWeek->clamp(WeekOf::reporting(CarbonImmutable::now()));
         $scope = $this->scope->resolve($request->user());
         $tree = $this->units->tree();
         // The week's reports across the scope, read once: which units sent decides which take part in the week.
@@ -184,7 +187,7 @@ class HomeController extends Controller
         $now = CarbonImmutable::now();
         $weekStart = WeekOf::lastEnded($now);
 
-        if ($now->greaterThan(WeekOf::reportDue($weekStart))) {
+        if ($now->greaterThan(WeekOf::reportDue($weekStart)) || $this->firstWeek->isBefore($weekStart)) {
             return null;
         }
 
