@@ -79,6 +79,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | First week the portal was in use
+    |--------------------------------------------------------------------------
+    |
+    | A date (Y-m-d) in the first Cav week the portal was used. Nothing before that week is due:
+    | no weekly report, staff report or roll call is overdue, owed or counted as missed for it.
+    | Left empty, it is the week of the first roster sync that succeeded.
+    |
+    */
+
+    'first_week' => env('PORTAL_FIRST_WEEK'),
+
+    /*
+    |--------------------------------------------------------------------------
     | First week of staff reports
     |--------------------------------------------------------------------------
     |

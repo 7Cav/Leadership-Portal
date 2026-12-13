@@ -14,6 +14,7 @@ use App\Integration\GoogleSheets\SheetsClient;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Steam\SteamApi;
 use App\Kpi\EchelonReportKpiSource;
+use App\Kpi\FirstWeek;
 use App\Kpi\ReportKpiSource;
 use App\Models\TelemetryInterface;
 use App\Repositories\GameServerRepository;
@@ -38,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
         // terminating callback below see the same state.
         $this->app->singleton(TutorialSandbox::class);
         $this->app->terminating(fn () => $this->app->make(TutorialSandbox::class)->leave());
+        // The first week the portal was in use, read once per request (or job) however many pages and props ask.
+        $this->app->scoped(FirstWeek::class);
         $this->separateSessionAndCacheConnection();
 
         // The Forum OAuth2 seam (AD-3). Config carries the client secret from env only
