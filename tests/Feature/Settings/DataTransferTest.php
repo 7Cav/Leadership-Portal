@@ -12,6 +12,7 @@ use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\UnitRepository;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ beforeEach(function () {
     File::put($this->storageRoot.'/app/unit-patches/patch-a.png', 'PNG-BYTES');
 
     $this->admin = User::factory()->admin()->create();
+    config()->set('portal.data_transfer', true);
 });
 
 afterEach(fn () => File::deleteDirectory($this->storageRoot));
@@ -189,4 +191,36 @@ it('replaces the data and uploads, keeps a backup, leaves out demo weeks and sig
     expect($storage->status()['state'])->toBe('done')
         ->and(Unit::query()->where('name', 'Only here')->exists())->toBeTrue()
         ->and(File::get($this->storageRoot.'/app/unit-patches/patch-a.png'))->toBe('CHANGED');
+});
+
+it('is not there at all while the host has not set data transfer up', function () {
+    config()->set('portal.data_transfer', false);
+    Cache::forever(DataTransferSwitch::KEY, now()->toIso8601String());
+
+    $this->actingAs($this->admin)->get('/settings/data-transfer')->assertNotFound();
+    $this->actingAs($this->admin)->post('/settings/data-transfer/switch', ['on' => true])->assertNotFound();
+    $this->actingAs($this->admin)->post('/settings/data-transfer/export', ['passphrase' => PASS])->assertNotFound();
+    $this->actingAs($this->admin)->get('/settings/data-transfer/status')->assertNotFound();
+
+    expect(app(DataTransferSwitch::class)->isOn())->toBeFalse()
+        ->and(fn () => app(DataTransferSwitch::class)->set($this->admin, true))->toThrow(AuthorizationException::class);
+});
+
+it('takes only plain upload paths, and leaves the tutorial folder where it is', function () {
+    $storage = app(DataTransferStorage::class);
+    File::ensureDirectoryExists($this->storageRoot.'/app/tutorial');
+    File::put($this->storageRoot.'/app/tutorial/7.sqlite', 'PRACTICE');
+
+    expect($storage->uploads())->toBe(['unit-patches/patch-a.png']);
+
+    foreach (['../x', 'a/../../x', '/etc/x', 'a//b', './a', 'a/./b', 'private//data-transfer/upload.lpdt', './private/data-transfer/status.json', 'private/data-transfer/x', 'tutorial/7.sqlite', 'a\\..\\b', ''] as $path) {
+        expect(fn () => $storage->uploadPath($path))->toThrow(DataTransferException::class);
+    }
+
+    expect($storage->uploadPath('unit-patches/patch-a.png'))->toBe($this->storageRoot.'/app/unit-patches/patch-a.png');
+
+    $storage->clearUploads();
+
+    expect(File::exists($this->storageRoot.'/app/tutorial/7.sqlite'))->toBeTrue()
+        ->and(File::exists($this->storageRoot.'/app/unit-patches/patch-a.png'))->toBeFalse();
 });
