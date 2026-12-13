@@ -2,7 +2,7 @@
 import { shownCallsign } from '@/lib/callsign';
 import { computed, nextTick, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
-import { PhCaretDown, PhCaretRight, PhChecks, PhTreeStructure } from '@phosphor-icons/vue';
+import { PhCaretDown, PhCaretRight, PhChecks, PhDownloadSimple, PhTreeStructure } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import EmptyState from '@/components/EmptyState.vue';
@@ -208,6 +208,9 @@ function rowClass(row, next) {
                         {{ index === 0 ? `This week, ${weekLabel(option)}` : weekLabel(option) }}
                     </NativeSelectOption>
                 </NativeSelect>
+                <Button v-if="roots.length === 1" variant="ghost" size="sm" as-child>
+                    <a :href="`/reports/${roots[0].id}/export?week=${weekKey}`" download data-testid="rollup-export"><PhDownloadSimple aria-hidden="true" />Download CSV</a>
+                </Button>
             </template>
             <template v-if="roots.length" #details>
                 <!-- The briefing draws no summary bar: the outline is the state. Screen readers still get it in one line. -->
