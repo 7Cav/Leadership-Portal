@@ -191,6 +191,8 @@ export function countsOf(troopers) {
 // troopers on LOA neither unsigned nor unmarked, as on this screen.
 export function sectionStatus(progress) {
     if (!progress) return null;
+    // The reply reader found the post in the linked thread wanting (`postFlagged`): posted, but not done.
+    if (progress.posted && progress.postFlagged) return { state: 'todo', text: 'Posted · check the thread' };
     if (progress.posted) return { state: 'done', text: 'Posted' };
     if (progress.strength === 0) return { state: 'none', text: 'No troopers' };
     if (!progress.started && progress.strength > progress.onLoa) return { state: 'todo', text: 'Not started' };
