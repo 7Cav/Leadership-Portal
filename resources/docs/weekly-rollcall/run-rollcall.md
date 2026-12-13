@@ -132,6 +132,8 @@ Under the intro of **Sign and mark** (on a week from before the new roll call, *
 5. A guest added before the practice is over gets their make-up once the practice hour ends.
 6. If a guest's make-up did not reach their own roll call, choose **Retry make-up**.
 7. Once the practice is confirmed, its guests can no longer change.
+8. After an operation or FTX on your game's calendar ends, the portal reads the game servers (training and public) over the event's length on the calendar. A trooper on a server for at least an hour gets **Make-up complete**, for example "Make-up: Operation: Paper Trail", seen on the game server, when your section counts operations (or FTXs). A mark you set yourself stays as it is.
+9. An S7 class is never marked by the portal. When the servers saw a trooper during one, their row says "Seen during S7 class: ..." until you mark them. Confirm with S7 or check the graduation post, then choose **Accept make-up** and say how you confirmed it.
 
 ## Close for review
 

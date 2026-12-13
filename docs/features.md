@@ -1136,6 +1136,15 @@ cannot add one of its own troopers of that week as a guest.
   there. The leader's word stands either way. A makeup marked before 0.10.0 reads "No source recorded".
 - Every hand-marked makeup is also kept in `makeup_checks`, as entered, for Administration > Make-up checks (Admins
   only): per trooper and per leader who marked it, how many the servers did not back over the last 4, 12 or 26 weeks.
+- Operations, FTXs and S7 classes (#891): once a calendar event filed in a game's operation, FTX or class calendar has
+  ended, `portal:capture-events` (hourly) reads every training and public server of that game over the event's own
+  length on the calendar (an event with no end time, or one only a title tag ties to the game, is not read) and keeps
+  who was seen, with their minutes, in `event_captures` / `event_sightings`. A trooper seen at an operation or FTX for
+  at least an hour gets an automatic makeup on their own roll call that names the event, under the same guards as a
+  guest's makeup and only where their section counts that kind. A class gives none: the trooper's open row says
+  "Seen during S7 class ...", and the leader confirms with S7 or the graduation post, then accepts it. A read that
+  fails is kept with the reason, shown to Admins on Games and servers with Retry, and tried again hourly for 8 days.
+  A guest's Undo never takes back an operation's makeup.
 - A makeup counts for the trooper's SP. An automatic makeup alone does not make their own section's practice "held".
 
 ## KPIs

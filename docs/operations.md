@@ -99,6 +99,7 @@ change its schedule there. All times are UTC.
 | `portal:sync-qualifications` | daily, at 03:50 | queues `SyncQualificationsJob` (the skill badges on the milpacs, for `{{qualification}}`) | always |
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
+| `portal:capture-events` | hourly, at :20 | queues a read of each operation, FTX and S7 class that ended in the last 8 days and was not read cleanly yet (`--dry-run` lists what would be read and why the others are skipped, `--now` reads in the foreground) | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
 | `portal:purge-changelog` | hourly, at :40 | removes changelog entries deleted more than 72 hours ago | always |
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
