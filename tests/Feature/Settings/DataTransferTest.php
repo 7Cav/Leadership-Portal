@@ -12,10 +12,12 @@ use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\UnitRepository;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 
@@ -150,6 +152,48 @@ it('refuses an export from a portal on another release', function () {
 
     expect(fn () => app(ImportPortalData::class)->check(DataTransferStorage::UPLOAD, PASS))
         ->toThrow(DataTransferException::class, 'older release');
+});
+
+it('takes an export from a portal that still holds the reverted developer console', function () {
+    // laui.dev ran the console (#867) before #899 reverted it: its migration rows, tables and column stayed there.
+    DB::table('migrations')->insert([
+        ['migration' => '2026_12_11_100000_add_console_access_to_users_table', 'batch' => 90],
+        ['migration' => '2026_12_11_100100_create_console_sessions_tables', 'batch' => 90],
+    ]);
+    Schema::table('users', fn (Blueprint $table) => $table->boolean('has_console_access')->default(false));
+    Schema::create('console_sessions', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('user_id')->constrained('users');
+    });
+    DB::table('users')->update(['has_console_access' => true]);
+    DB::table('console_sessions')->insert(['user_id' => $this->admin->id]);
+    exportToUpload();
+    DB::table('migrations')->where('migration', 'like', '2026_12_11_100%_console%')->delete();
+    Schema::drop('console_sessions');
+    Schema::table('users', fn (Blueprint $table) => $table->dropColumn('has_console_access'));
+    Unit::query()->whereKey($this->section->id)->update(['name' => 'Renamed here']);
+
+    $import = app(ImportPortalData::class);
+    expect($import->check(DataTransferStorage::UPLOAD, PASS)['tables'])->toBeGreaterThan(0);
+
+    $import->apply(DataTransferStorage::UPLOAD, PASS, $this->admin->forum_user_id);
+
+    expect(Unit::query()->whereKey($this->section->id)->value('name'))->toBe('1st Squad')
+        ->and(User::query()->where('forum_user_id', $this->admin->forum_user_id)->exists())->toBeTrue()
+        ->and(Schema::hasTable('console_sessions'))->toBeFalse()
+        ->and(Schema::hasColumn('users', 'has_console_access'))->toBeFalse();
+});
+
+it('still refuses a newer release when the console leftovers are not all it has', function () {
+    DB::table('migrations')->insert([
+        ['migration' => '2026_12_11_100000_add_console_access_to_users_table', 'batch' => 90],
+        ['migration' => '2099_01_01_000000_from_the_future', 'batch' => 90],
+    ]);
+    exportToUpload();
+    DB::table('migrations')->where('batch', 90)->delete();
+
+    expect(fn () => app(ImportPortalData::class)->check(DataTransferStorage::UPLOAD, PASS))
+        ->toThrow(DataTransferException::class, 'newer release than this one (1 database changes');
 });
 
 it('replaces the data and uploads, keeps a backup, leaves out demo weeks and signs everyone out', function () {
