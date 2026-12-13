@@ -48,8 +48,9 @@ use Throwable;
  * **Sessions**, per game that reads attendance from a server and is not retired:
  * 1. The practices captured since {@see self::CAPTURED_WEEKS} weeks ago, every section's (a trooper may be cadre at
  *    another), each one session: the players a capture saw and credited to nobody.
- * 2. For the troopers those captures never named, the game's training servers ({@see CaptureSources::for()}, never a public
- *    one) read live over the last {@see self::LIVE_DAYS} days, each day of each server one session. Nightwatch keeps its
+ * 2. For the troopers those captures never named, or named with only a service number (a capture taken before
+ *    BattleMetrics' player lookup) or in too few practices, the game's training servers ({@see CaptureSources::for()},
+ *    never a public one) read live over the last {@see self::LIVE_DAYS} days, each day of each server one session. Nightwatch keeps its
  *    matches for 48 hours, so it is read over its last two 23-hour spans. A span none of a server's sources answers is
  *    named in the result, with why and how many of the server's spans were lost, and the run goes on with what the
  *    other spans and servers answered (the issue's "still links what the other sources prove"): the matcher's rules
@@ -216,8 +217,11 @@ class LinkMissingIdentitiesHandler
             $rows = $this->captured->unmatchedSince($game, CarbonImmutable::now()->subWeeks(self::CAPTURED_WEEKS));
             $captured = $this->decide($game, $unlinked, $usernames, $this->capturedSightings($rows), $rejected, []);
 
-            // Only the troopers the captures said nothing about: a doubt they raised (two IDs under one name) stands.
-            $remaining = array_diff_key($unlinked, $captured->links, $captured->doubtful);
+            // The troopers the captures did not settle: those they never named, and those they only proved too little
+            // about (a service number, or too few practices), which the servers' own days may prove. A doubt the
+            // captures did raise (two IDs under one name, a name that fits another trooper) stands.
+            $settled = array_diff_key($captured->doubtful, array_flip($captured->unproven));
+            $remaining = array_diff_key($unlinked, $captured->links, $settled);
             $live = $remaining === [] ? new MatchOutcome([], []) : $this->decide(
                 $game, $remaining, $usernames, $this->liveSightings($game, $failures), $rejected,
                 array_column($captured->links, 'platformId'),

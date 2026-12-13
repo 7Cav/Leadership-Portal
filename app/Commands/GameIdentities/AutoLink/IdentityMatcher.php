@@ -47,6 +47,7 @@ final class IdentityMatcher
 
         $links = [];
         $doubtful = [];
+        $unproven = [];
 
         foreach ($candidates as $trooperId => $username) {
             $pattern = self::pattern($username);
@@ -96,6 +97,10 @@ final class IdentityMatcher
             if ($why !== null) {
                 $doubtful[$trooperId] = $why;
 
+                if (! $first->isGameId || $sessions < self::MIN_SESSIONS) {
+                    $unproven[] = $trooperId;
+                }
+
                 continue;
             }
 
@@ -118,8 +123,9 @@ final class IdentityMatcher
 
         ksort($links);
         ksort($doubtful);
+        sort($unproven);
 
-        return new MatchOutcome($links, $doubtful);
+        return new MatchOutcome($links, $doubtful, $unproven);
     }
 
     /**

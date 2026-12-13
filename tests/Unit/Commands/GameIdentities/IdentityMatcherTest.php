@@ -129,3 +129,27 @@ it('says nothing about a trooper who was never seen', function () {
 
     expect($links)->toBe([])->and($doubtful)->toBe([]);
 });
+
+it('marks as unproven only the troopers whose sessions proved too little, which other sessions may settle', function () {
+    $outcome = (new IdentityMatcher)->match(
+        [7 => 'Gryspeert.J', 8 => 'Ortega.M', 9 => 'Smith.J', 10 => 'Jones.A'],
+        [7 => 'Gryspeert.J', 8 => 'Ortega.M', 9 => 'Smith.J', 10 => 'Jones.A'],
+        [
+            // A service number in both sessions.
+            autoLinkSighting('p1', 1, 'Gryspeert.J', '1234567', false),
+            autoLinkSighting('p2', 2, 'Gryspeert.J', '1234567', false),
+            // One session.
+            autoLinkSighting('p1', 1, 'Ortega.M', 'abc'),
+            // Two IDs under one name.
+            autoLinkSighting('p1', 1, 'Smith.J', 'def'),
+            autoLinkSighting('p2', 2, 'Smith.J', 'ghi'),
+            // An ID a leader dismissed.
+            autoLinkSighting('p1', 1, 'Jones.A', 'jkl'),
+            autoLinkSighting('p2', 2, 'Jones.A', 'jkl'),
+        ],
+        dismissed: ['jkl'],
+    );
+
+    expect(array_keys($outcome->doubtful))->toBe([7, 8, 9, 10])
+        ->and($outcome->unproven)->toBe([7, 8]);
+});

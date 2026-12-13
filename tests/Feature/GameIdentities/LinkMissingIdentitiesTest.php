@@ -113,6 +113,8 @@ it('links a trooper seen under their name with one ID in two captured practices,
 
 it('links nobody on one session, and says why', function () {
     autoLinkSeen($this->thisWeek, 'Ortega.M', ORTEGA_ID);
+    // The servers do not see them either.
+    autoLinkServers(fn (DateTimeImmutable $start, DateTimeImmutable $end) => new CrconPresence([], $start, $end, $end));
 
     $result = autoLinkRun();
 
@@ -237,10 +239,40 @@ it('stops the live reads when its time is up, and still links what was read', fu
 it('never links a BattleMetrics player number', function () {
     autoLinkSeen($this->thisWeek, 'Ortega.M', '1234567', 'battlemetrics');
     autoLinkSeen($this->lastWeek, 'Ortega.M', '1234567', 'battlemetrics');
+    // The servers still give only the number.
+    autoLinkServers(fn (DateTimeImmutable $start, DateTimeImmutable $end) => new CrconPresence(
+        [new CrconPlayer('Ortega.M', '1234567', CrconPlayer::BATTLEMETRICS_PLAYER)], $start, $end, $end,
+    ));
 
     $result = autoLinkRun();
 
     expect(TrooperGameIdentity::query()->count())->toBe(0)->and($result->doubtful[0]['reason'])->toContain('not a game ID');
+});
+
+it('reads the servers for a trooper the captures saw only under a BattleMetrics player number, and links the game ID they give', function () {
+    // Captured before BattleMetrics' player lookup: the practices kept the service number.
+    autoLinkSeen($this->thisWeek, 'Ortega.M', '1234567', 'battlemetrics');
+    autoLinkSeen($this->lastWeek, 'Ortega.M', '1234567', 'battlemetrics');
+    autoLinkServers(fn (DateTimeImmutable $start, DateTimeImmutable $end) => new CrconPresence([new CrconPlayer('Ortega.M', ORTEGA_ID)], $start, $end, $end));
+
+    $result = autoLinkRun();
+
+    expect(TrooperGameIdentity::query()->where('trooper_id', $this->ortega->id)->sole()->platform_id)->toBe(ORTEGA_ID)
+        ->and($result->doubtful)->toBe([]);
+});
+
+it('reads the servers for a trooper seen in one captured practice, and links when the servers saw the ID on two days', function () {
+    autoLinkSeen($this->thisWeek, 'Ortega.M', ORTEGA_ID);
+    $now = CarbonImmutable::now();
+    autoLinkServers(fn (DateTimeImmutable $start, DateTimeImmutable $end) => new CrconPresence(
+        in_array((int) round(($now->getTimestamp() - $end->getTimestamp()) / 86400), [1, 6], true) ? [new CrconPlayer('Ortega.M', ORTEGA_ID)] : [],
+        $start, $end, $end,
+    ));
+
+    $result = autoLinkRun();
+
+    expect(TrooperGameIdentity::query()->where('trooper_id', $this->ortega->id)->sole()->platform_id)->toBe(ORTEGA_ID)
+        ->and($result->linked[0]['sessions'])->toBe(2);
 });
 
 it('lets a leader run it for their own scope only, recorded as theirs', function () {
