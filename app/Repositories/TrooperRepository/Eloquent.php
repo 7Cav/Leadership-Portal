@@ -616,6 +616,45 @@ class Eloquent implements TrooperRepository
             ->get();
     }
 
+    public function searchByGameIdentity(string $term, iterable $sectionIds, bool $withUnplaced, int $limit, ?int $ownCavId = null): EloquentCollection
+    {
+        $lower = mb_strtolower(trim($term));
+
+        if ($lower === '') {
+            return new EloquentCollection;
+        }
+
+        $escaped = strtr($lower, ['!' => '!!', '%' => '!%', '_' => '!_']);
+
+        $rows = Trooper::query()
+            ->select('troopers.*', 'identities.gamertag as matched_gamertag', 'identities.platform_id as matched_platform_id')
+            ->join('trooper_game_identities as identities', 'identities.trooper_id', '=', 'troopers.id')
+            ->where(fn (Builder $scope) => $scope
+                ->whereIn('troopers.primary_section_id', collect($sectionIds)->all())
+                ->when($withUnplaced, fn (Builder $q) => $q->orWhereNull('troopers.primary_section_id'))
+                ->when($ownCavId !== null, fn (Builder $q) => $q->orWhere('troopers.cav_id', $ownCavId)))
+            ->where(fn (Builder $match) => $match
+                ->whereRaw("LOWER(identities.gamertag) LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                ->orWhereRaw('LOWER(identities.platform_id) = ?', [$lower]))
+            ->orderByRaw('CASE WHEN troopers.status IN ('.implode(', ', array_fill(0, count(TrooperStatus::serving()), '?')).') THEN 0 ELSE 1 END', TrooperStatus::servingValues())
+            ->orderBy('troopers.username')
+            ->orderBy('troopers.id')
+            // A trooper can match through several games: enough rows to still fill the limit after keeping one each.
+            ->limit($limit * 4)
+            ->get();
+
+        return new EloquentCollection($rows
+            ->unique('id')
+            ->take($limit)
+            ->each(function (Trooper $trooper) use ($lower) {
+                $platformId = (string) $trooper->getAttribute('matched_platform_id');
+                $gamertag = $trooper->getAttribute('matched_gamertag');
+                $trooper->setAttribute('matched_identity', mb_strtolower($platformId) === $lower || ! is_string($gamertag) ? $platformId : $gamertag);
+            })
+            ->values()
+            ->all());
+    }
+
     public function searchGuests(string $term, int $hostSectionId, int $limit): EloquentCollection
     {
         $escaped = strtr(mb_strtolower($term), ['!' => '!!', '%' => '!%', '_' => '!_']);
