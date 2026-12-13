@@ -44,4 +44,15 @@ describe('token discipline', () => {
     it('imports no Geist sans; Geist Mono is the one font loaded', () => {
         expect(offences(/@fontsource(?:-variable)?\/geist(?!-mono)|'Geist Variable'|"Geist Variable"/)).toEqual([]);
     });
+    it('sizes text only with the type scale', () => {
+        // One scale of seven steps (app.css @theme, Storybook Foundations, 0.11.0): no arbitrary size and none of
+        // Tailwind's own. The System directions stories show the other systems as they were, so they are left out.
+        const sized = offences(/(?:^|[\s"'`:!(\[,{])text-(?:\[\d[^\]]*(?:px|rem|em)\]|xs|sm|base|lg|xl|[2-9]xl)(?=[\s"'`),\]}]|$)/).filter(
+            (line) => !/stories\/rework\/(?:systems\.js|SystemDirections|SystemSpecimen)/.test(line),
+        );
+        // A size in a component's own <style> is a step's variable, never a number.
+        const styled = offences(/^\s*font-size:\s*\d/).filter((line) => line.includes('.vue:'));
+
+        expect([...sized, ...styled]).toEqual([]);
+    });
 });
