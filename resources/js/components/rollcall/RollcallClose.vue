@@ -56,17 +56,13 @@ const props = defineProps({
     troopers: { type: Array, default: () => [] },
     // The report's draft as the close step writes it: `{ notes, unaccounted: [{ trooper_id, reason }], reasons: [{ value, label }] }`.
     draft: { type: Object, default: () => ({ notes: null, unaccounted: [], reasons: [] }) },
-    // Which Closed animation plays (Storybook Rework/Animations/Roll call closed, 0.11.0), until one is picked: `a` stamp,
-    // `b` ring and count (the default since 0.8.0), `c` the step seals (the page's stepper plays it), `d` ring and
-    // sparks, `e` none.
-    closedMotion: { type: String, default: 'b' },
 });
 
-// Closing (motion system): the sent line comes up with the Closed animation (`closedMotion`). Only on the send itself,
-// never on opening a closed week.
+// Closing (motion system, Closed D "ring and sparks", picked 13DEC26 in Storybook Rework/Animations/Roll call): the sent
+// line rises, its check draws its ring and then its tick, and sparks burst from it as the tick lands, as the Everyone
+// attended badge does. Only on the send itself, never on opening a closed week.
 const { moment, onTurnsTrue } = useMotion();
 const { playing: justSent, play: playSent } = moment(1800);
-const ringCheck = computed(() => justSent.value && ['b', 'd'].includes(props.closedMotion));
 onTurnsTrue(() => props.report.sent, playSent);
 
 const emit = defineEmits(['copy', 'mark-posted', 'unmark-edited', 'send', 'update:draft', 'back', 'confirm']);
@@ -249,14 +245,13 @@ function onEdited(value) {
             <p
                 v-else
                 class="relative flex flex-wrap items-center gap-x-3 gap-y-1 text-compact"
-                :class="justSent && closedMotion !== 'e' && 'animate-motion-rise'"
-                :data-closed-motion="closedMotion"
+                :class="justSent && 'animate-motion-rise'"
                 data-testid="close-sent"
             >
                 <span class="relative inline-flex items-center gap-1.5 text-success"
                     ><span class="relative inline-grid place-items-center"
-                        ><MotionCheck v-if="ringCheck" ring play class="size-5" data-testid="close-sent-check" /><PhCheckCircle v-else class="size-4" aria-hidden="true" /><MotionSparks
-                            v-if="justSent && closedMotion === 'd'"
+                        ><MotionCheck v-if="justSent" ring play class="size-5" data-testid="close-sent-check" /><PhCheckCircle v-else class="size-4" aria-hidden="true" /><MotionSparks
+                            v-if="justSent"
                             :play="justSent"
                             :reach="40"
                             :count="10"
@@ -264,13 +259,6 @@ function onEdited(value) {
                     /></span>Closed and sent to {{ destination }}</span
                 >
                 <Link :href="report.href" class="underline underline-offset-2 hover:text-foreground">Open the weekly report</Link>
-                <span
-                    v-if="closedMotion === 'a'"
-                    class="close-stamp ml-auto inline-flex -rotate-8 items-center gap-1 rounded-sm border-2 border-success px-1.5 text-micro font-bold tracking-widest text-success uppercase"
-                    :class="justSent && 'animate-motion-stamp'"
-                    aria-hidden="true"
-                    ><PhCheck class="size-3" weight="bold" />Closed</span
-                >
             </p>
         </div>
         <!-- The send waits for the practice's confirmation (#634), which the story leaves off: asked for here, beside the note. -->

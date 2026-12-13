@@ -168,19 +168,13 @@ describe('RollcallClose (#703)', () => {
         expect(wrapper.find('[data-testid="close-sent-check"]').exists()).toBe(true);
         expect(wrapper.get('[data-testid="close-sent"]').classes()).toContain('animate-motion-rise');
     });
-    it.each([
-        ['a', false, true],
-        ['c', false, false],
-        ['d', true, false],
-        ['e', false, false],
-    ])('plays Closed variant %s on the send (ring %s, stamp %s)', async (variant, ring, stamp) => {
-        const wrapper = factory({ confirmed: true, closedMotion: variant });
+    it('bursts sparks from the check as the report is sent (Closed D), never when the week opens closed', async () => {
+        expect(factory({ report: { ...REPORT, sent: true } }).findComponent({ name: 'MotionSparks' }).exists()).toBe(false);
+
+        const wrapper = factory({ confirmed: true });
         await wrapper.setProps({ report: { ...REPORT, sent: true } });
         await new Promise((resolve) => window.requestAnimationFrame(resolve));
         await wrapper.vm.$nextTick();
-
-        expect(wrapper.find('[data-testid="close-sent-check"]').exists()).toBe(ring);
-        expect(wrapper.find('.close-stamp').exists()).toBe(stamp);
-        expect(wrapper.get('[data-testid="close-sent"]').classes().includes('animate-motion-rise')).toBe(variant !== 'e');
+        expect(wrapper.findComponent({ name: 'MotionSparks' }).exists()).toBe(true);
     });
 });
