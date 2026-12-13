@@ -47,7 +47,7 @@ The sections below cover both. Where a step differs, it says which roll call it 
 On the new roll call, nothing else opens until the week's roll call is created.
 
 1. In step 1, **Create**, check the **Practice day** and **Time (Zulu)**. They come from your section's practice slot. Pick another day of the week or change the time to move this week's practice only; the slot stays as it is for later weeks.
-2. Check the **Topic**. It comes from your platoon's topic for the week. When your platoon enforces it, it says **Set by** and the platoon, and you cannot change it. Otherwise you can change it for your section, or type your own when the platoon has set none.
+2. Check the **Topic**. It comes from your platoon's topic for the week. When your platoon enforces it, it says **Set by** and the platoon, and you cannot change it. Otherwise you can change it for your section, or type your own when the platoon has set none. If your section had a topic in the last four weeks, it shows under the field as **Last week** (or the week it was from); choose **Use it again** to put it in the field. Nothing fills in on its own, and the date still comes from your practice slot.
 3. Choose **Create roll call**. If there is no practice this week, choose **Practice will not take place this week** instead: it cancels this week's practice and creates the roll call.
 
 > [!good-to-know] With no practice slot, the roll call is created without a date; choose **Set the practice slot** to add one. The training date and topic go into the forum post, and the topic is the same one the weekly report shows: change it in either place and both show the change.
