@@ -341,6 +341,32 @@ describe('Reports/Show', () => {
         expect(post.mock.calls[0][1].makeup_checks).toEqual([{ trooper_id: 2, done: false }]);
     });
 
+    it('asks what the make-up was on a yes, and waits for it before sending (#661)', async () => {
+        const owing = props().troopers.map((t) => ({ ...t, owesMakeup: t.id === 2 }));
+        const makeupChoices = { game: 'Squad', kinds: [{ kind: 'server_hour', label: 'Server hour with a leader present', allowed: true, reason: null }], practices: [], events: [] };
+        const wrapper = mountShow({ troopers: owing, makeupChoices });
+
+        await wrapper.get('[data-testid="send-anyway"]').trigger('click');
+        await flushPromises();
+        document.querySelector('[data-makeup-trooper="2"] [data-done="true"]').click();
+        await flushPromises();
+
+        expect(document.querySelector('[data-makeup-trooper="2"] [data-testid="makeup-source-form"]')).not.toBeNull();
+        expect(document.querySelector('[data-testid="send-confirm"]').disabled).toBe(true);
+        expect(document.querySelector('[data-testid="makeup-unsourced"]').textContent).toContain('one more trooper');
+
+        document.querySelector('[data-makeup-trooper="2"] [data-kind="server_hour"] input').click();
+        await flushPromises();
+        const note = document.querySelector('[data-makeup-trooper="2"] [data-testid="makeup-note"]');
+        note.value = 'Training server, SSG Smith present';
+        note.dispatchEvent(new Event('input'));
+        await flushPromises();
+
+        expect(document.querySelector('[data-testid="send-confirm"]').disabled).toBe(false);
+        document.querySelector('[data-testid="send-confirm"]').click();
+        expect(post.mock.calls[0][1].makeup_checks).toEqual([{ trooper_id: 2, done: true, makeup: { kind: 'server_hour', note: 'Training server, SSG Smith present' } }]);
+    });
+
     it('asks nothing about make-ups when nobody owes one', async () => {
         const wrapper = mountShow();
 
