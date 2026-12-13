@@ -194,6 +194,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Leave (LOA) sync, ELOA half | `SEVENCAV_FORUM_API_KEY`, `SEVENCAV_FORUM_LOA_NODES` (`341:eloa`), `SEVENCAV_FORUM_PAF_NODE`, `LOA_SYNC_REQUEST_DELAY_MS`. Optional: without them ELOA is skipped, LOA is not affected |
 | Practice capture | `CRCON_SERVERS`, `CRCON_BASE_URL`, `CRCON_API_KEY`, `BATTLEMETRICS_BASE_URL`, `BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`, `NIGHTWATCH_BASE_URL`, `NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS` |
 | Steam ID check on save | `STEAM_WEB_API_KEY` (optional; empty saves Steam IDs unchecked) |
+| CavBot (Discord messages) | `CAVBOT_BASE_URL`, `CAVBOT_API_KEY` (optional; with either unset every Discord option is hidden; see below) |
 | Counseling documents to Google Drive | `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY`, `GOOGLE_DRIVE_FOLDER_ID` (see below) |
 | Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the Drive service account's email and key |
 | Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
@@ -272,6 +273,55 @@ The row is appended on the queue (`PushStaffReportToSheetJob`), up to 5 tries, s
 or fails the send. With no spreadsheet id nothing is pushed and nothing errors. A report that still shows "Not sent to
 the sheet yet" after the last try is named in the queue worker's log with why, never the key. The portal only appends
 rows: it cannot read, change or delete anything in the sheet.
+
+## CavBot and Discord messages
+
+CavBot (cavbot2, the regiment's Discord bot) can send troopers Discord direct messages for the portal: on the roll
+call's signatures step a leader can message everyone still unsigned, or everyone who owes a make-up. It is optional.
+Set `CAVBOT_BASE_URL` (the bot's address, no trailing path) and `CAVBOT_API_KEY` (a key the bot's maintainers issue),
+then `docker compose up -d` (or `php artisan config:cache`). With either unset, the portal shows no Discord option and
+the route answers 404. The portal never holds a Discord token or a Discord user id: the bot finds each trooper's
+Discord account from their forum account.
+
+If the bot is down or answers an error, the leader reads "CavBot could not be reached. Nothing was sent." and nothing
+else waits on it (5 s to connect, 10 s for the answer). Each send the bot took is audited on the week's practice as
+`rollcall.discord.unsigned` or `rollcall.discord.makeup`, with the outcome. The same message for the same section and
+week is refused for an hour after it went out.
+
+### Endpoint contract, for the cavbot2 maintainers
+
+The portal makes one call per send:
+
+```
+POST {CAVBOT_BASE_URL}/portal/direct-messages
+Authorization: Bearer {CAVBOT_API_KEY}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "recipients": [{ "forum_user_id": 1234, "username": "Doe.J" }, { "forum_user_id": null, "username": "New.T" }],
+  "message": "Please sign your section's roll call for the week ending 18DEC26.",
+  "url": "https://7cav.us/threads/...",
+  "reason": "rollcall-unsigned"
+}
+```
+
+- `recipients`: each trooper by forum account. `forum_user_id` is null for a trooper whose forum id the portal has not
+  synced yet; match on `username` then. Never empty: the portal does not call with nobody to message.
+- `message`: plain text, one or two sentences. `url`: the link to put with it, the roll call thread on the forum, or
+  the portal's roll call page when the week has no thread yet.
+- `reason`: a short word for the bot's own log: `rollcall-unsigned` or `rollcall-makeup` (more may follow).
+
+Answer `200` with:
+
+```
+{ "sent": [1234], "unknown": ["New.T"] }
+```
+
+each recipient named by `forum_user_id` when the portal sent one, else by `username`. `sent` lists those messaged,
+`unknown` those with no Discord account linked to their forum account. The leader reads how many were in `sent` and
+the name of each in `unknown`; a recipient in neither list is not mentioned. Any non-2xx status (a wrong key included),
+a redirect or a body without a `sent` list reads as "could not be reached". The portal does not retry.
 
 ## Content security policy
 

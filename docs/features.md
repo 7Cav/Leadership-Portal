@@ -228,6 +228,20 @@ On the same page:
   will not send until the leader answers "Made it up" or "Did not" for each. "Made it up" records Make-up complete
   (an audited mark, in the sender's name) before the numbers freeze; "Did not" leaves the mark. The answers are frozen
   with the report and shown on it as "Make-ups checked at send".
+- PM the unsigned (0.9.0): on the signatures step (Sign and mark, or Signatures on the three-step roll call) a line
+  names how many are still unsigned this week (no signature, not on LOA, not excused automatically) with "PM on the
+  forum", a link to the forum's own new conversation form (`conversations/add`, like the make-up PM) with all of them
+  as recipients and the title "Roll call: please sign, Week Ending 18DEC26". A second line does the same for everyone
+  who owes a make-up, titled for the weeks owed. A list longer than 5, XenForo's default cap on members one
+  conversation invites, splits into "PM 1 to 5", "PM 6 to 10" and so on. A trooper with no forum account is left out
+  and named. The unsigned line shows only for the running week. Only while CavBot is configured (`CAVBOT_BASE_URL` and
+  `CAVBOT_API_KEY`), "Message on Discord" beside each line sends each of them a Discord direct message from cavbot2
+  with a link to the roll call thread (or the portal roll call while it has none); the recipients are worked out again
+  on the server. Section write scope; audited on the week's practice as `rollcall.discord.unsigned` or
+  `rollcall.discord.makeup` with the outcome ("Sent to 8. 2 have no Discord linked: A, B."); refused for an hour after
+  the same message went out for the section-week, naming who sent it and when. When CavBot cannot be reached the
+  leader reads "CavBot could not be reached. Nothing was sent." and nothing is audited. Without CavBot the route
+  answers 404.
 - Practice slot: the header shows the section's weekly practice slot ("Practice Thu 02 00Z") with the viewer's own
   time beside it as a hint. A section practice is always one hour, so the slot is a weekday and a start time in Zulu,
   placed in the Cav week of its start (a Wednesday 2359Z practice ends on Thursday, a Friday 2330Z one still belongs
