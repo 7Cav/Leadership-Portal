@@ -1041,6 +1041,9 @@ class RollcallController extends Controller
      */
     private function practiceStart(?SectionPractice $practice, ?array $slot, CarbonImmutable $weekStart): ?CarbonImmutable
     {
+        if ($practice?->replaced_by_ftx_id !== null && $practice->slot_moved_to !== null) {
+            return CarbonImmutable::instance($practice->slot_moved_to)->utc();
+        }
         if ($practice?->slot_cancelled === true) {
             return null;
         }

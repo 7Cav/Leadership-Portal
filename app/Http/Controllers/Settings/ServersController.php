@@ -131,7 +131,7 @@ class ServersController extends Controller
                 ->map(fn (EventCapture $capture) => [
                     'id' => $capture->id,
                     'game' => $capture->game?->name,
-                    'event' => $capture->event?->title,
+                    'event' => $capture->event?->title ?? ($capture->ftx === null ? null : ($capture->ftx->platoon?->callsign ?? 'Platoon').': '.$capture->ftx->title),
                     'kind' => $capture->kind,
                     'start' => $capture->window_start->toIso8601ZuluString(),
                     'error' => $capture->error,
@@ -183,12 +183,14 @@ class ServersController extends Controller
     {
         $this->authorizeAdmin($request);
         $row = $this->eventCaptures->findById($capture) ?? abort(404);
-        $command = new CaptureEvent($row->calendar_event_id, $row->game_id, $request->user()->id);
+        $command = $row->platoon_ftx_id !== null
+            ? CaptureEvent::forFtx($row->platoon_ftx_id, $row->game_id, $request->user()->id)
+            : new CaptureEvent($row->calendar_event_id, $row->game_id, $request->user()->id);
 
         CaptureEventJob::dispatch($command);
         app(CaptureEventsDue::class)->markQueued($command);
 
-        return redirect()->route('settings.games', ['tab' => 'servers'])->with('event_retry', ['id' => $row->id, 'event' => $row->event?->title]);
+        return redirect()->route('settings.games', ['tab' => 'servers'])->with('event_retry', ['id' => $row->id, 'event' => $row->event?->title ?? $row->ftx?->title]);
     }
 
     /** Reads each source of the game once, read-only, and records the outcome like a capture run would (#183). */
