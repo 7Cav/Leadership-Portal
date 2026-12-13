@@ -20,6 +20,9 @@ enum IdentitySource: string
     /** Added or replaced by a leader's bulk import from a text file on Game identities. */
     case Imported = 'imported';
 
+    /** Linked by the nightly match of a trooper's name and ID on the training servers (#1002), never chosen by a leader. */
+    case Auto = 'auto';
+
     public function label(): string
     {
         return match ($this) {
@@ -27,6 +30,7 @@ enum IdentitySource: string
             self::FromAccount => 'From account',
             self::FromRollcall => 'From rollcall',
             self::Imported => 'Imported',
+            self::Auto => 'Auto',
         };
     }
 }

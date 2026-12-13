@@ -8,7 +8,6 @@ use App\Commands\Attendance\MarkAttendanceHandler;
 use App\Models\Game;
 use App\Models\GameIdentityText;
 use App\Models\IdentitySource;
-use App\Models\IdKindFormat;
 use App\Models\User;
 use App\Repositories\GameIdentityLinkException;
 use App\Repositories\PracticeCapturePlayerRepository;
@@ -117,9 +116,9 @@ class LinkUnmatchedPlayerHandler
         // leader is asked: an Epic ID swapped for a Steam ID, or for an ID of no known shape, would leave the capture
         // matching on an ID it may never see again. An ID of no known shape (an Xbox ID, or a number linked earlier)
         // may still be replaced by any.
-        $heldKind = $held === null ? null : self::kindOf($command->game, $held->platform_id);
+        $heldKind = $held === null ? null : $command->game->idKindOf($held->platform_id);
 
-        if ($heldKind !== null && $held->platform_id !== $player->platform_id && self::kindOf($command->game, $player->platform_id) !== $heldKind) {
+        if ($heldKind !== null && $held->platform_id !== $player->platform_id && $command->game->idKindOf($player->platform_id) !== $heldKind) {
             throw UnmatchedPlayerResolutionException::otherIdKind($heldKind, $command->game->name);
         }
 
@@ -135,24 +134,9 @@ class LinkUnmatchedPlayerHandler
         // lock inside its audited transaction, so a change landing between the two is refused too.
         $this->setIdentity->handle($actor, new SetTrooperGameIdentity(
             $trooper->id, $command->game, $player->platform_id, $replaceable,
-            idKind: self::kindOf($command->game, $player->platform_id), reportedByServer: true, source: IdentitySource::FromRollcall,
+            idKind: $command->game->idKindOf($player->platform_id), reportedByServer: true, source: IdentitySource::FromRollcall,
         ));
 
         return $this->attendance->preMark($practice, [$trooper->id], $actor->id);
-    }
-
-    /**
-     * The first of the game's ID kinds whose shape ({@see IdKindFormat}) `$platformId` has as reported, not altered to
-     * fit, or null when none does: the writer then keeps the trooper's kind for that ID, or the game's default.
-     */
-    private static function kindOf(Game $game, string $platformId): ?string
-    {
-        foreach ($game->id_kinds as $kind) {
-            if (IdKindFormat::for($kind)?->accepts($platformId) === true) {
-                return $kind;
-            }
-        }
-
-        return null;
     }
 }
