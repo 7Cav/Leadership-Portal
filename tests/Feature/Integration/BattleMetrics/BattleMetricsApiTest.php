@@ -5,6 +5,8 @@ use App\Integration\BattleMetrics\BattleMetricsFailureReason;
 use App\Integration\BattleMetrics\BattleMetricsUnavailable;
 use App\Integration\Crcon\Data\CrconPlayer;
 use App\Integration\Crcon\Data\CrconPresence;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 use Saloon\Http\PendingRequest;
@@ -335,4 +337,181 @@ it('keeps the window when a next-page link carries its own start, stop and inclu
         return ($query['cursor'] ?? null) === 'abc'
             && $query['start'] === '2026-10-10T19:00:00Z' && $query['stop'] === '2026-10-10T21:00:00Z' && $query['include'] === 'identifier';
     });
+});
+
+// #1004: which game ID a player is read by, and the player's own record when their sessions carry none.
+
+const BM_PLAYER_URL = 'bm.test/players/*';
+
+function bmPlayer(string $playerId, array $identifiers): MockResponse
+{
+    return MockResponse::make(['data' => ['type' => 'player', 'id' => $playerId, 'attributes' => ['name' => 'x']], 'included' => $identifiers]);
+}
+
+/** The players' IDs and markings of one read. */
+function bmIds(CrconPresence $presence): array
+{
+    return array_map(fn ($p) => [$p->platformId, $p->idSource], $presence->players);
+}
+
+it('takes the Steam ID first, then the Reforger, BattlEye and PlayFab IDs, and no EOS ID unless asked', function () {
+    $mock = MockClient::global([
+        BM_URL => bmBody(
+            [
+                bmSession('1', 'All', '2026-10-10T19:10:00Z', null),
+                bmSession('2', 'NoSteam', '2026-10-10T19:10:00Z', null),
+                bmSession('3', 'BattlEye', '2026-10-10T19:10:00Z', null),
+                bmSession('4', 'PlayFab', '2026-10-10T19:10:00Z', null),
+                bmSession('5', 'EosOnly', '2026-10-10T19:10:00Z', null),
+            ],
+            [
+                bmIdentifier('1', 'reforgerUUID', 'uuid-1'), bmIdentifier('1', 'eosID', 'eos-1'), bmIdentifier('1', 'steamID', '7656119000000001'),
+                bmIdentifier('2', 'BEGUID', 'be-2'), bmIdentifier('2', 'eosID', 'eos-2'), bmIdentifier('2', 'reforgerUUID', 'uuid-2'),
+                bmIdentifier('3', 'playFabID', 'pf-3'), bmIdentifier('3', 'BEGUID', 'be-3'), bmIdentifier('3', 'eosID', 'eos-3'),
+                bmIdentifier('4', 'playFabID', 'pf-4'),
+                bmIdentifier('5', 'eosID', 'eos-5'),
+            ],
+        ),
+        BM_PLAYER_URL => bmPlayer('5', [bmIdentifier('5', 'eosID', 'eos-5')]),
+    ]);
+
+    [$start, $end] = bmWindow();
+
+    expect(bmIds(bm()->fetchPresence($start, $end)))->toBe([
+        ['7656119000000001', null], ['uuid-2', null], ['be-3', null], ['pf-4', null], ['5', CrconPlayer::BATTLEMETRICS_PLAYER],
+    ]);
+});
+
+it('takes only the ID types it is asked for, in the order asked', function () {
+    MockClient::global([
+        BM_URL => bmBody(
+            [bmSession('1', 'Squad', '2026-10-10T19:10:00Z', null), bmSession('2', 'SteamOnly', '2026-10-10T19:10:00Z', null)],
+            [bmIdentifier('1', 'steamID', '7656119000000001'), bmIdentifier('1', 'eosID', 'eos-1'), bmIdentifier('2', 'steamID', '7656119000000002')],
+        ),
+        BM_PLAYER_URL => fn (PendingRequest $r) => bmPlayer('2', [bmIdentifier('2', 'steamID', '7656119000000002')]),
+    ]);
+
+    [$start, $end] = bmWindow();
+
+    expect(bmIds(bm()->fetchPresence($start, $end, idTypes: ['eosID'])))->toBe([['eos-1', null], ['2', CrconPlayer::BATTLEMETRICS_PLAYER]])
+        ->and(bmIds(bm()->fetchPresence($start, $end, idTypes: ['eosID', 'steamID'])))->toBe([['eos-1', null], ['7656119000000002', null]]);
+});
+
+it('asks the player\'s own record for a game ID their sessions came without', function () {
+    $mock = MockClient::global([
+        BM_URL => bmBody([bmSession('1183187518', '=7Cav=CPL.Xinos.T', '2026-10-10T19:10:00Z', null)], [bmIdentifier('1183187518', 'name', 'Xinos.T')]),
+        BM_PLAYER_URL => bmPlayer('1183187518', [bmIdentifier('1183187518', 'name', 'Zukos'), bmIdentifier('1183187518', 'reforgerUUID', '83f34858-4f17-438d-a56c-2d351744b5d0')]),
+    ]);
+
+    [$start, $end] = bmWindow();
+
+    expect(bmIds(bm()->fetchPresence($start, $end)))->toBe([['83f34858-4f17-438d-a56c-2d351744b5d0', null]]);
+    $mock->assertSent(fn (Request $r, Response $res) => $res->getPendingRequest()->getUri()->getPath() === '/players/1183187518'
+        && $res->getPendingRequest()->query()->get('include') === 'identifier'
+        && $r->getMethod()->value === 'GET');
+});
+
+it('asks nobody\'s record when the sessions carry a game ID of a type asked for, or when told not to', function () {
+    $mock = MockClient::global([
+        BM_URL => bmBody(
+            [bmSession('1', 'Steam', '2026-10-10T19:10:00Z', null), bmSession('2', 'Bare', '2026-10-10T19:10:00Z', null)],
+            [bmIdentifier('1', 'steamID', '7656119000000001')],
+        ),
+        BM_PLAYER_URL => bmPlayer('2', []),
+    ]);
+
+    [$start, $end] = bmWindow();
+    bm()->fetchPresence($start, $end, lookUp: false);
+
+    $mock->assertSentCount(1);
+});
+
+it('keeps the BattleMetrics number, marked, when the player\'s own record has no game ID either, and does not ask again for six hours', function () {
+    CarbonImmutable::setTestNow('2026-10-10 22:00:00');
+    $mock = MockClient::global([
+        BM_URL => bmBody([bmSession('7', 'Bare', '2026-10-10T19:10:00Z', null)]),
+        BM_PLAYER_URL => bmPlayer('7', [bmIdentifier('7', 'name', 'Bare')]),
+    ]);
+
+    $api = bm();
+    [$start, $end] = bmWindow();
+
+    expect(bmIds($api->fetchPresence($start, $end)))->toBe([['7', CrconPlayer::BATTLEMETRICS_PLAYER]]);
+    $api->fetchPresence($start, $end);
+    $mock->assertSentCount(3); // two session reads, one lookup
+
+    CarbonImmutable::setTestNow('2026-10-11 04:00:01');
+    $api->fetchPresence($start, $end);
+    $mock->assertSentCount(5); // its record may have gained an ID: asked again
+    CarbonImmutable::setTestNow();
+});
+
+it('asks about a player once across the reads of one run, whichever ID types each read takes', function () {
+    $mock = MockClient::global([
+        BM_URL => bmBody([bmSession('5', 'Repeat', '2026-10-10T19:10:00Z', null)]),
+        BM_PLAYER_URL => bmPlayer('5', [bmIdentifier('5', 'steamID', '7656119000000005'), bmIdentifier('5', 'eosID', 'eos-5')]),
+    ]);
+
+    $api = bm();
+    [$start, $end] = bmWindow();
+
+    expect(bmIds($api->fetchPresence($start, $end)))->toBe([['7656119000000005', null]])
+        ->and(bmIds($api->fetchPresence($start, $end, idTypes: ['eosID'])))->toBe([['eos-5', null]]);
+    // Two session reads and one player lookup.
+    $mock->assertSentCount(3);
+});
+
+it('keeps the read and the number when BattleMetrics limits the lookups, logs it, and pauses lookups for ten minutes', function () {
+    CarbonImmutable::setTestNow('2026-10-10 22:00:00');
+    Log::spy();
+    $limited = true;
+    $mock = MockClient::global([
+        BM_URL => bmBody([bmSession('1', 'First', '2026-10-10T19:10:00Z', null), bmSession('2', 'Second', '2026-10-10T19:10:00Z', null)]),
+        BM_PLAYER_URL => function (PendingRequest $request) use (&$limited) {
+            $id = basename($request->getUri()->getPath());
+
+            return $limited ? MockResponse::make(['errors' => [['title' => 'Too many requests']]], 429) : bmPlayer($id, [bmIdentifier($id, 'steamID', "765611900000000{$id}")]);
+        },
+    ]);
+
+    $api = bm();
+    [$start, $end] = bmWindow();
+
+    expect(bmIds($api->fetchPresence($start, $end)))->toBe([['1', CrconPlayer::BATTLEMETRICS_PLAYER], ['2', CrconPlayer::BATTLEMETRICS_PLAYER]]);
+    $mock->assertSentCount(2); // the session read and one lookup: the second player is not asked about
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context) => $context['status'] === 429 && $context['lookups_paused'] === true);
+
+    $limited = false;
+    $api->fetchPresence($start, $end);
+    $mock->assertSentCount(3); // still paused: only the session read
+
+    CarbonImmutable::setTestNow('2026-10-10 22:10:01');
+    expect(bmIds($api->fetchPresence($start, $end)))->toBe([['7656119000000001', null], ['7656119000000002', null]]);
+    CarbonImmutable::setTestNow();
+});
+
+it('takes a record that is gone, or answered for another player, as no ID for that player alone', function () {
+    Log::spy();
+    $mock = MockClient::global([
+        BM_URL => bmBody([
+            bmSession('1', 'Gone', '2026-10-10T19:10:00Z', null),
+            bmSession('2', 'Other', '2026-10-10T19:10:00Z', null),
+            bmSession('3', 'Stranger', '2026-10-10T19:10:00Z', null),
+            bmSession('4', 'Fine', '2026-10-10T19:10:00Z', null),
+        ]),
+        BM_PLAYER_URL => fn (PendingRequest $request) => match (basename($request->getUri()->getPath())) {
+            '1' => MockResponse::make(['errors' => [['title' => 'Not found']]], 404),
+            '2' => bmPlayer('9', [bmIdentifier('9', 'steamID', '7656119000000009')]),
+            '3' => bmPlayer('3', [bmIdentifier('99', 'steamID', '7656119000000099')]),
+            default => bmPlayer('4', [bmIdentifier('4', 'steamID', '7656119000000004')]),
+        },
+    ]);
+
+    [$start, $end] = bmWindow();
+
+    expect(bmIds(bm()->fetchPresence($start, $end)))->toBe([
+        ['1', CrconPlayer::BATTLEMETRICS_PLAYER], ['2', CrconPlayer::BATTLEMETRICS_PLAYER], ['3', CrconPlayer::BATTLEMETRICS_PLAYER], ['7656119000000004', null],
+    ]);
+    $mock->assertSentCount(5);
+    Log::shouldHaveReceived('warning')->twice();
 });

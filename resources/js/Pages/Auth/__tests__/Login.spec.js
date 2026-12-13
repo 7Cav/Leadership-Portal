@@ -45,9 +45,9 @@ describe('Login page', () => {
         expect(wrapper.get('[data-testid="sso-button"]').text()).toBe('Continue with 7Cav SSO');
     });
 
-    it('keeps the trouble, recruitment, S6 and bug report links under the card', () => {
+    it('keeps the trouble, recruitment, S6 ticket and bug report links under the card', () => {
         const links = factory().findAll('nav a').map((a) => a.attributes('href'));
 
-        expect(links).toEqual(['https://7cav.us/help/', 'https://7cav.us/recruitment/', 'https://7cav.us/', '/.well-known/security.txt']);
+        expect(links).toEqual(['https://7cav.us/help/', 'https://7cav.us/enlist', 'https://7cav.us/tickets/categories/31/create', '/.well-known/security.txt']);
     });
 });

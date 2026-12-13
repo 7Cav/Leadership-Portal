@@ -41,6 +41,16 @@ class AuditEnvelope
     }
 
     /**
+     * {@see record()} for a change the portal makes itself, with nobody behind it (the nightly game identity link,
+     * #1002): recorded with no actor, which the audit log shows as System, and never as on behalf of anyone. Only a
+     * job that no person started may call this; a run someone started is recorded as theirs through {@see record()}.
+     */
+    public function recordAsSystem(string $action, Closure $mutation): mixed
+    {
+        return $this->auditLog->recordWithMutation(null, $action, null, $mutation, page: AuditPage::current());
+    }
+
+    /**
      * Something that happened to `$target` without changing it (a sign-in, a sign-out), recorded like any other entry.
      * `$notes` are shown under its subject ({@see AuditLogRepository::recordWithMutation()}). `$target` is the Eloquent
      * row it is about: typed loosely, since this layer may not name the database (Deptrac), and refused by the

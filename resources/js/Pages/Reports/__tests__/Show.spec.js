@@ -915,6 +915,15 @@ describe('Reports/Show deadline banner', () => {
         expect(wrapper.find('[data-testid="countdown"]').exists()).toBe(false);
     });
 
+    it('says nothing is due for a week before the portal was in use, even on its deadline day', () => {
+        vi.useFakeTimers({ now: new Date('2026-10-10T23:00:00Z') });
+        const wrapper = mountShow({ week: { ...props().week, notDue: true } });
+
+        expect(wrapper.find('[data-testid="report-deadline"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="countdown"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="not-due-line"]').text()).toBe('not due, before the portal was in use');
+    });
+
     it('says "Deadline passed" once the week has left the overdue window and the banner is gone', () => {
         vi.useFakeTimers({ now: new Date('2026-11-02T00:00:00Z') });
         const wrapper = mountShow();
