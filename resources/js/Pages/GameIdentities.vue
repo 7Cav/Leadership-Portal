@@ -185,6 +185,10 @@ const gamertagLabel = (identity) => (identity.gamertagFromServer ? 'Gamertag (fr
 
 // How each identity was made (#174).
 const TH = 'h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground';
+// On a phone the trooper stays pinned on the left while the game columns scroll past, with their section under the name
+// instead of in a column of its own: the games were off the right edge, with nothing on screen saying whose row it was
+// once scrolled (13DEC26).
+const PIN = 'max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:max-w-[11rem] max-sm:bg-card max-sm:shadow-[1px_0_0_var(--border)]';
 const SOURCES = { typed: 'Typed', from_account: 'From account', from_rollcall: 'From rollcall', imported: 'Imported' };
 const sourceLabel = (source) => SOURCES[source] ?? SOURCES.typed;
 
@@ -474,8 +478,8 @@ function removeAccount(value) {
                 <table class="w-full border-collapse text-left text-[14px]">
                     <thead>
                         <tr class="bg-muted">
-                            <th scope="col" :class="TH">Trooper</th>
-                            <th scope="col" :class="TH">Section</th>
+                            <th scope="col" :class="[TH, PIN, 'max-sm:bg-muted']">Trooper</th>
+                            <th scope="col" :class="[TH, 'max-sm:hidden']">Section</th>
                             <th v-for="p in shown" :key="p.value" scope="col" :class="TH" :data-testid="`column-${p.value}`">{{ p.label }}</th>
                         </tr>
                     </thead>
@@ -486,7 +490,7 @@ function removeAccount(value) {
                             :data-testid="`row-${trooper.id}`"
                             :class="cn('h-11 border-b border-border last:border-b-0 hover:bg-muted/50', selectedId === trooper.id && 'bg-primary/8 hover:bg-primary/8')"
                         >
-                            <td class="px-4 align-middle">
+                            <td :class="['px-4 align-middle max-sm:py-2', PIN]">
                                 <button
                                     type="button"
                                     class="rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -496,9 +500,10 @@ function removeAccount(value) {
                                 >
                                     {{ trooper.displayName }}
                                 </button>
-                                <span v-if="trooper.billet" class="ml-1.5 text-[12px] text-muted-foreground">{{ trooper.billet }}</span>
+                                <span v-if="trooper.billet" class="ml-1.5 text-[12px] text-muted-foreground max-sm:ml-0 max-sm:block max-sm:truncate">{{ trooper.billet }}</span>
+                                <span class="block truncate font-mono text-[12px] text-muted-foreground sm:hidden" aria-hidden="true">{{ trooper.section ?? trooper.sectionName }}</span>
                             </td>
-                            <td class="px-4 align-middle text-muted-foreground" data-testid="section-cell">
+                            <td class="px-4 align-middle text-muted-foreground max-sm:hidden" data-testid="section-cell">
                                 <template v-if="trooper.sectionName && trooper.section && trooper.section !== trooper.sectionName">{{ trooper.sectionName }} <span class="font-mono text-[12px]">{{ trooper.section }}</span></template>
                                 <template v-else>{{ trooper.sectionName ?? trooper.section }}</template>
                             </td>
