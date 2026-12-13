@@ -1100,7 +1100,7 @@ describe('Rollcall page', () => {
             expect(writeText.mock.calls[0][0]).toContain('[tr][td]PFC[/td][td]Trooper2.A[/td][td]Cannot attend[/td][td]Not marked[/td][/tr]');
             expect(post).not.toHaveBeenCalled();
             await vi.waitFor(() => expect(wrapper.find('[data-testid="copy-bbcode"]').text()).toBe('Copy again'));
-            expect(toastSuccess).toHaveBeenCalledWith('BBCode copied', { description: 'Paste it as a reply in the 2/1/A/1-7 roll call thread.' });
+            expect(toastSuccess).toHaveBeenCalledWith('BBCode copied', { description: "Start this week's thread in the 2/1/A/1-7 roll call forum and paste it there." });
         });
 
         describe('a copy made before the marks changed', () => {

@@ -3,7 +3,7 @@ title: Run this week's roll call
 summary: Create the week's roll call, post it, record who signed, mark section practice, then close it for review.
 section: weekly-rollcall
 order: 1
-updated: 2026-12-11
+updated: 2026-12-13
 audience: leader
 page: /rollcall
 weekly: true
@@ -16,7 +16,7 @@ minutes: 10
 >
 > 1. Choose **Roll call** in the sidebar. It opens on your section and this week.
 > 2. **Create**: check the practice day, time and topic, then choose **Create roll call**.
-> 3. **Post**: choose **Copy the post** and paste it in the forum's roll call thread. Paste the thread's link under **Posted it?** and choose **Mark as posted**.
+> 3. **Post**: choose **Copy the post**, start this week's thread in the section's roll call forum and paste it there. Paste the thread's link under **Posted it?** and choose **Mark as posted**.
 > 4. **Sign and mark**: replies in the thread sign troopers every hour, and the game server fills in practice marks. Fill any empty choice, then confirm the practice.
 > 5. **Close for review**: update the forum post, give a reason for each trooper who missed, then choose **Close and send report**.
 >
@@ -56,7 +56,7 @@ On the new roll call, nothing else opens until the week's roll call is created.
 
 1. In step 3, **Review and post**, check the changes you made on this visit. On the new roll call this is step 2, **Post**, right after you create the roll call: the marks fill in as the week goes on.
 2. Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Administration**, then **Templates**, in the sidebar; [Roll call templates](/docs/admin/rollcall-templates) says who can edit which and how. The regiment default is only a starting point: while your post uses it, the page says so and, if you can edit templates, links to where you make your own.
-3. Choose **Copy BBCode** (on the new roll call, **Copy the post**) and paste it in the forum's roll call thread yourself. The portal never posts to the forum. **Show BBCode** swaps the preview for the text that is copied.
+3. Choose **Copy BBCode** (on the new roll call, **Copy the post**) start this week's thread in the section's roll call forum and paste it there yourself. The portal never posts to the forum. **Show BBCode** swaps the preview for the text that is copied.
 4. With no roll call template for your section, the post step says **There is no post to copy yet**. You can still mark the section meanwhile.
 
 ## Mark it posted

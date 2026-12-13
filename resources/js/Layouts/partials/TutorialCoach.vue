@@ -57,11 +57,13 @@ watch(
     { immediate: true },
 );
 
-// The card keeps clear of what the step points at and of an open side panel (a trooper's panel on the roster): it
+// The card keeps clear of what the step points at, of the page's main buttons and of an open side panel (a trooper's panel on the roster): it
 // moves to the bottom left while either is under it, and above the panel's backdrop while one is open.
 const side = ref('right');
 const overPanel = ref(false);
 const PANELS = '[data-slot="sheet-content"]';
+// The page's own main buttons (such as roll call's "Next: sign and mark") are never hidden under the card.
+const PAGE_ACTIONS = 'main [data-slot="button"][data-variant="primary"]';
 
 function place() {
     if (!card.value) return;
@@ -76,7 +78,7 @@ function place() {
     side.value = coachSide(
         { width: rect.width, top: rect.top, bottom: rect.bottom },
         window.innerWidth,
-        [...pointed, ...panels].map((el) => el.getBoundingClientRect()),
+        [...pointed, ...panels, ...document.querySelectorAll(PAGE_ACTIONS)].map((el) => el.getBoundingClientRect()),
     );
     overPanel.value = panels.length > 0;
 }
