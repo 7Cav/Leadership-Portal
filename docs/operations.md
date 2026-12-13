@@ -99,9 +99,11 @@ change its schedule there. All times are UTC.
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
+| `portal:collect-server-stats` | hourly, at :05 | reads who was on each selected game server (public and training) in the past hours, for Server stats | `SERVER_STATS_ENABLED` is not false |
 | `portal:purge-changelog` | hourly, at :40 | removes changelog entries deleted more than 72 hours ago | always |
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
+| `portal:prune-server-stats` | daily, at 04:20 | deletes server stats older than `SERVER_STATS_RETENTION_DAYS` (365) | always |
 | `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
 
 The sync commands queue their job, so a queue worker picks it up; add `--now` to run one in the foreground instead,
@@ -193,6 +195,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Cav roster API | `CAV_API_KEY` (also reads LOA: it needs the `read:loas` scope), `CAV_API_BASE_URL`, `CAV_API_SWEEP_BUDGET_SECONDS` |
 | Leave (LOA) sync, ELOA half | `SEVENCAV_FORUM_API_KEY`, `SEVENCAV_FORUM_LOA_NODES` (`341:eloa`), `SEVENCAV_FORUM_PAF_NODE`, `LOA_SYNC_REQUEST_DELAY_MS`. Optional: without them ELOA is skipped, LOA is not affected |
 | Practice capture | `CRCON_SERVERS`, `CRCON_BASE_URL`, `CRCON_API_KEY`, `BATTLEMETRICS_BASE_URL`, `BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`, `NIGHTWATCH_BASE_URL`, `NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS` |
+| Server stats | `SERVER_STATS_ENABLED` (default true), `SERVER_STATS_CATCH_UP_HOURS` (6, at most 47), `SERVER_STATS_RETENTION_DAYS` (365). Reads the servers selected on Games and servers with the practice capture keys above |
 | Steam ID check on save | `STEAM_WEB_API_KEY` (optional; empty saves Steam IDs unchecked) |
 | Counseling documents to Google Drive | `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY`, `GOOGLE_DRIVE_FOLDER_ID` (see below) |
 | Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the Drive service account's email and key |
