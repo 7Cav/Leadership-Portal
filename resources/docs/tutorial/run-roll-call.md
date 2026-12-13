@@ -1,47 +1,45 @@
 ---
 title: Run roll call
-summary: Create the week's roll call, post it, sign and mark, then close it for review.
+summary: Create the week's roll call, post it on the forum, then check every trooper's signing and attendance.
 section: tutorial
-order: 3
+order: 4
 audience: leader
 page: /rollcall
 try: Open roll call
 minutes: 10
-updated: 2026-12-10
+updated: 2026-12-13
 ---
 
-Roll call is the weekly task the rest of the portal is built on. Your section's report comes from it, so finish it every week. The steps are along the top: **Create**, **Post**, **Sign and mark**, **Close for review**.
+Roll call is the weekly job everything else is built on: your report comes from it. Open **Roll call** in the sidebar. It opens on your section and this week. The page walks you through four steps, listed on the left. This guide covers the first three; the next one covers closing the week.
 
 ## Create the roll call
 
-1. Choose **Roll call** in the sidebar. It opens on your section and this week, on step 1, **Create**. If you wander off to another week, **This week** brings you back.
-2. Check the **Practice day** and **Time (Zulu)**. They come from your section's practice slot; changing them moves this week's practice only.
-3. Check the training topic. It comes from your platoon's topic, and is locked when your platoon enforces it.
-4. Choose **Create roll call**.
+The first step shows the practice day and time from your slot. Change them only if practice is on another day this week. Type the week's training topic, then choose **Create roll call**. Nothing goes to the forum yet.
 
-> [!good-to-know] Practice early in the week? Use the right arrow to open next week, then create and post its roll call days before. Signing and marking open when the week starts.
+![Step 1, Create: the practice day, the time in Zulu, the topic and Create roll call](/guide-img/tutorial/rollcall-create.png)
 
-> [!good-to-know] **Home** lists the 7Cav calendar events for your section's game that week. The template code `{{events}}` puts them in your post, each linked to its calendar page.
+## Post it on the forum
 
-## Post it
+The page builds the forum post for you and shows it as the forum will. Choose **Copy the post**, then start a thread in your section's roll call forum and paste it there. The portal never posts for you.
 
-1. In step 2, **Post**, pick your **Template** and choose **Copy the post**.
-2. Paste it as a reply in the forum's roll call thread. The portal never posts to the forum for you.
-3. Under **Posted it?**, paste the thread's link, then choose **Mark as posted**. The button stays greyed out until the link is in.
+Back on the page, paste the link to that thread under **Posted it?** and choose **Mark as posted**. The button stays grey until the link is in.
+
+![Step 2, Post: the forum preview, Copy the post, and the box for the thread link with Mark as posted](/guide-img/tutorial/rollcall-post.png)
 
 ## Sign and mark
 
-1. In step 3, **Sign and mark**, each trooper needs two choices: the **Roll call signing** and the **Attendance (SP)**. The portal reads the replies in the thread you linked every hour and signs each trooper from their reply, and with a practice slot set it reads the game server after practice, so most fill in by themselves. Change any that are wrong.
-2. A trooper whose reply could not be read says so under their name, with **Read the reply**. Open it and choose their signing yourself: **Will attend**, **Will not attend**, **Make-up requested** or **Excused**. Choose for anyone who didn't reply the same way. Every change saves as you click, and a reply never changes a signing you set.
-3. An empty choice is outlined until you pick one. Troopers with both chosen fold into **Both chosen**.
-4. Once the practice is over, choose **Confirm practice took place** in the **More** (⋯) menu at the top (or on **Close for review**), or **Practice did not take place** in the same menu if it did not take place.
+Every trooper needs two choices. **Roll call signing** is their answer in the thread: **Will attend**, **Will not attend**, **Make-up** or **Excused**. **Attendance (SP)** is whether they were at section practice.
 
-Troopers on leave are already locked: their row says both are set from the leave. You do not mark them.
+You rarely fill these in yourself. The portal reads the replies in your thread every hour, and with a practice slot it reads the game server after practice. Only the troopers it could not work out are shown at the top, outlined, until you choose for them. Everyone else is folded into **Both chosen**, where you can still change anything that is wrong. Every click saves straight away.
 
-## Close for review
+![Step 3, Sign and mark: one trooper still needs a choice, with the signing and attendance buttons outlined](/guide-img/tutorial/rollcall-sign.png)
 
-1. In step 4, **Close for review**, choose **Copy the post**, edit your forum post with it, then tick **I edited it in the thread**. Ticked it by mistake? Untick it.
-2. Write your notes, and give a reason for anyone who missed practice.
-3. Choose **Close and send report**. It opens once your section has a practice slot and the practice is confirmed. The weekly report opens to send; the next tutorial step walks it.
+Troopers on leave are already set from their leave. You do not mark them.
 
-> [!warning] If you change a mark or the topic after posting, the page says the copied BBCode is out of date. Copy it again and edit your forum post.
+## Confirm the practice
+
+Once practice is over, tell the portal it happened. Choose the **⋯** button at the top right of the page, then **Confirm practice took place**. If it did not happen, choose **Practice did not take place** in the same menu.
+
+![The ⋯ menu open, with Confirm practice took place under the cursor](/guide-img/tutorial/rollcall-confirm.png)
+
+> [!warning] If you change a mark or the topic after posting, the page tells you the forum post is out of date. Copy it again and edit your post in the thread.
