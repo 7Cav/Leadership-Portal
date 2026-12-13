@@ -18,6 +18,12 @@ class DataTransferStorage
 
     public const UPLOAD = self::DIR.'/upload.lpdt';
 
+    /**
+     * Top folders under the uploads root that never travel and are never cleared: the tutorial's practice copies belong
+     * to this portal's own sessions.
+     */
+    public const NOT_TRAVELLING = ['tutorial'];
+
     public const STATUS = self::DIR.'/status.json';
 
     public function disk(): Filesystem
@@ -128,7 +134,11 @@ class DataTransferStorage
             if (str_starts_with($path, $ours.DIRECTORY_SEPARATOR) || str_starts_with($file->getFilename(), '.')) {
                 continue;
             }
-            $files[] = str_replace(DIRECTORY_SEPARATOR, '/', substr($path, strlen($root) + 1));
+            $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($path, strlen($root) + 1));
+            if (in_array(explode('/', $relative)[0], self::NOT_TRAVELLING, true)) {
+                continue;
+            }
+            $files[] = $relative;
         }
         sort($files);
 
@@ -147,7 +157,14 @@ class DataTransferStorage
     public function uploadPath(string $relative): string
     {
         $relative = str_replace('\\', '/', $relative);
-        if ($relative === '' || str_starts_with($relative, '/') || str_contains('/'.$relative.'/', '/../') || str_starts_with($relative, 'private/'.self::DIR.'/')) {
+        $segments = explode('/', $relative);
+        // Every segment a plain name: no empty one (a leading, trailing or doubled slash), no `.` or `..`, no NUL.
+        foreach ($segments as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..' || str_contains($segment, "\0")) {
+                throw DataTransferException::malformed('an upload path is not allowed');
+            }
+        }
+        if (in_array($segments[0], self::NOT_TRAVELLING, true) || str_starts_with($relative, 'private/'.self::DIR.'/') || $relative === 'private/'.self::DIR) {
             throw DataTransferException::malformed('an upload path is not allowed');
         }
 
