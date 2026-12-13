@@ -16,6 +16,19 @@ return [
 
     'demo_tools' => (bool) env('DEMO_TOOLS', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Data transfer
+    |--------------------------------------------------------------------------
+    |
+    | The temporary Settings > Data transfer page for moving one portal's data into another. Off by default: while
+    | false its routes answer 404 and the sidebar does not list it, whatever an Admin's switch on the page says. Set it
+    | on both portals for the move and take it out again afterwards.
+    |
+    */
+
+    'data_transfer' => (bool) env('DATA_TRANSFER', false),
+
     // Random per Playwright run. Even if an e2e route table reaches a public server, the
     // browser-test sign-in cannot be used without the local test browser's scoped cookie.
     'e2e_login_token' => env('E2E_LOGIN_TOKEN', ''),
