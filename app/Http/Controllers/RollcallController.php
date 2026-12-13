@@ -260,6 +260,9 @@ class RollcallController extends Controller
             'reportDraft' => $this->cycle->draft($section, $weekStart),
             // The week's training topic (#703): the weekly report's training subject, which the post prints.
             'training' => $this->cycle->training($section, $weekStart, $this->scope->writeScope($user)->contains($section->id)),
+            // The topic of the section's last week that had one, which the Create step offers to reuse (0.9.0). Null once
+            // this week's roll call is created.
+            'lastTopic' => $this->cycle->lastTopic($section, $weekStart),
             ...$this->rosterProps($section, $weekStart, $currentWeek),
             'fireteams' => $this->fireteamProps($user, $section),
             // A clock change where the platoon leader lives, this week or next (16NOV26): the slot to keep or move, and
