@@ -118,6 +118,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The first roster sync starts the placement history
+    |--------------------------------------------------------------------------
+    |
+    | On a new install the placement history is empty when the first roster sync places everyone.
+    | On, those first placements start before the history began (`placed_from` null), as the
+    | placements migration backfilled them on an install that already had troopers, so nobody is
+    | excused as a transfer, listed as new for the ICS or missing from earlier weeks. Off only for
+    | the test suite, whose empty database would otherwise read every first placement that way.
+    |
+    */
+
+    'placement_history_bootstrap' => (bool) env('PORTAL_PLACEMENT_HISTORY_BOOTSTRAP', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Roll call opens on the week whose report is still due
     |--------------------------------------------------------------------------
     |
