@@ -65,6 +65,7 @@ import NoticeStack from '@/components/NoticeStack.vue';
 import MoreMenu from '@/components/patterns/MoreMenu.vue';
 import { Kbd } from '@/components/ui/kbd';
 import PageHeader from '@/components/patterns/PageHeader.vue';
+import MakeupSourceDialog from '@/components/rollcall/MakeupSourceDialog.vue';
 import SignMarkList from '@/components/rollcall/SignMarkList.vue';
 import MotionCheck from '@/components/motion/MotionCheck.vue';
 import MotionSparks from '@/components/motion/MotionSparks.vue';
@@ -199,6 +200,10 @@ const props = defineProps({
     // The make-up finder (0.9.0, `Commands\Practices\MakeupPractices`): the other sections' practices this Cav week that
     // play the section's game, `{ state, game, week, servers, items }`, for whoever owes a make-up. Null for the picker.
     makeupPractices: { type: Object, default: null },
+    // What a make-up marked by hand may stand for this week (#661, `Commands\Attendance\MakeupSources::choices()`):
+    // `{ kinds: [{ kind, label, allowed, reason }], practices: [{ sectionId, designation }], events, game }`. Marking
+    // Make-up complete asks for one before it saves. Null for the picker.
+    makeupChoices: { type: Object, default: null },
     // Which roll call flow the week follows (#703): `{ version, created: { at, by } | null }`. Null for the picker.
     flow: { type: Object, default: null },
     // The section's report draft for the close step (#703): `{ notes, unaccounted, reasons }`. Null for the picker.
@@ -228,13 +233,13 @@ watch(
         rows.value = troopers.map((trooper) => {
             const row = { ...trooper };
             const mine = shown.get(trooper.id);
-            if (mine && autosave?.isPending(trooper.id, 'status')) Object.assign(row, { status: mine.status, source: mine.source });
+            if (mine && autosave?.isPending(trooper.id, 'status')) Object.assign(row, { status: mine.status, source: mine.source, makeupSource: mine.makeupSource ?? null });
             if (mine && autosave?.isPending(trooper.id, 'rollcall')) row.rollcall = mine.rollcall;
 
             return row;
         });
         baseline.value = new Map(
-            troopers.map((trooper) => [trooper.id, keptBaseline?.get(trooper.id) ?? { rollcall: trooper.rollcall, status: trooper.status, source: trooper.source }]),
+            troopers.map((trooper) => [trooper.id, keptBaseline?.get(trooper.id) ?? { rollcall: trooper.rollcall, status: trooper.status, source: trooper.source, makeupSource: trooper.makeupSource ?? null }]),
         );
     },
     { immediate: true },
@@ -348,6 +353,15 @@ const autosave = props.section
                   if (row && was) Object.assign(row, was);
               }
           },
+          // A make-up the server would not take (#661): the row takes back what it held, and the leader reads why.
+          onMakeupRefused: ({ ids, message }) => {
+              for (const id of ids) {
+                  const row = rows.value.find((t) => t.id === id);
+                  const was = baseline.value.get(id);
+                  if (row && was) Object.assign(row, { status: was.status, source: was.source, makeupSource: was.makeupSource ?? null });
+              }
+              toast.error('Make-up not saved', { description: message });
+          },
           // The report was sent while this screen was open: reload the frozen marks, and `locked`.
           onLocked: () => router.reload(),
           nameOf: (id) => displayName(rows.value.find((t) => t.id === id) ?? { cavId: id }),
@@ -369,10 +383,38 @@ const deadline = useReportDeadline(() => (props.report && !props.week.upcoming ?
 });
 const readOnlyReason = computed(() => previewReason.value ?? lockedReason.value);
 
+// The row's `makeupSource` for a make-up just picked, until the page next reads it from the server.
+function pendingSource(basis) {
+    const choices = props.makeupChoices ?? {};
+    const event = (choices.events ?? []).find((item) => item.id === basis.event_id);
+    const section = (choices.practices ?? []).find((item) => item.sectionId === basis.section_id);
+    const kindLabel = (choices.kinds ?? []).find((item) => item.kind === basis.kind)?.label ?? 'Make-up';
+    const label = basis.kind === 'sp' ? `Practice at ${section?.designation ?? 'another section'}` : basis.kind === 'server_hour' ? `Server hour: ${basis.note}` : `${kindLabel}: ${event?.name ?? basis.note ?? ''}`;
+
+    return { kind: basis.kind, label, url: event?.url ?? null, note: null, confirmed: basis.confirmed ?? null, link: basis.link ?? null };
+}
+
+// Marking Make-up complete by hand asks what it was first (#661): the mark waits for the dialog, and cancelling leaves
+// the trooper as they were.
+const makeupAsk = ref({ open: false, trooper: null, options: {}, preset: null });
+
+function askMakeup(trooper, options = {}, preset = null) {
+    makeupAsk.value = { open: true, trooper, options, preset };
+}
+
+function confirmMakeup(basis) {
+    const { trooper, options } = makeupAsk.value;
+    if (trooper) set(trooper, 'practice', 'makeup', { ...options, makeup: basis });
+}
+
 function set(trooper, kind, value, options = {}) {
     if (!editable.value || isLocked(trooper)) return;
     const field = kind === 'signature' ? 'rollcall' : 'status';
-    if (trooper[field] === value) return;
+    if (field === 'status' && value === 'makeup' && !options.makeup) {
+        askMakeup(trooper, options);
+        return;
+    }
+    if (trooper[field] === value && !options.makeup) return;
 
     trooper[field] = value;
     edits++;
@@ -380,6 +422,8 @@ function set(trooper, kind, value, options = {}) {
     if (field === 'rollcall') trooper.rollcallSource = 'manual';
     if (field === 'status') {
         trooper.source = 'manual';
+        // What the make-up stands for, shown on the row until the save answers (#661).
+        trooper.makeupSource = value === 'makeup' && options.makeup ? { ...pendingSource(options.makeup), evidence: null, auto: false } : null;
         practiceEdits.set(trooper.id, (practiceEdits.get(trooper.id) ?? 0) + 1);
     }
     if (posted.value) editedSincePost.value = true;
@@ -431,6 +475,8 @@ function commitHeld() {
 }
 
 function applyMany(entries, title) {
+    // A make-up is never set in bulk: each one says what it was (#661).
+    entries = entries.filter(({ value }) => value !== 'makeup');
     if (!entries.length) return;
     const before = entries.map(({ trooper, value }) => ({ trooper, value, status: trooper.status, source: trooper.source }));
     for (const { trooper, value } of entries) set(trooper, 'practice', value, { holdMs: UNDO_MS });
@@ -2804,5 +2850,13 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                 <Link :href="listHref" class="text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="picker-all-sections">All sections this week</Link>
             </DialogContent>
         </Dialog>
+        <MakeupSourceDialog
+            v-model:open="makeupAsk.open"
+            :trooper="makeupAsk.trooper"
+            :name="makeupAsk.trooper ? displayName(makeupAsk.trooper) : ''"
+            :choices="makeupChoices"
+            :preset="makeupAsk.preset"
+            @confirm="confirmMakeup"
+        />
     </div>
 </template>

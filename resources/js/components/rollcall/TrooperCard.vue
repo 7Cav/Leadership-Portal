@@ -6,6 +6,7 @@ import MissingIdentityIcon from '@/components/MissingIdentityIcon.vue';
 import RankAvatar from '@/components/RankAvatar.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import AttendanceStrip from '@/components/rollcall/AttendanceStrip.vue';
+import MakeupSourceLine from '@/components/rollcall/MakeupSourceLine.vue';
 import { Badge } from '@/components/ui/badge';
 import { forumDate } from '@/lib/forumDate';
 import { loaStatus } from '@/lib/loaStatus';
@@ -221,6 +222,7 @@ const TONE = {
                                 {{ excusedLine.counted ? 'Excuse again' : 'Count this week' }}
                             </button>
                             <Badge v-if="makeupFrom" variant="neutral" data-testid="makeup-from">{{ makeupFrom }}</Badge>
+                            <MakeupSourceLine v-if="kind === 'practice' && value === 'makeup' && trooper.makeupSource" :source="trooper.makeupSource" />
                             <Badge v-if="owes" variant="neutral" title="Make-up requested on the roll call, none recorded yet" data-testid="owes-makeup">Owes a make-up</Badge>
                             <Badge v-if="leaveFrom" variant="neutral" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</Badge>
                             <template v-if="locked">

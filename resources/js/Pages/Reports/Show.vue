@@ -73,6 +73,8 @@ const props = defineProps({
     baseline: { type: Object, required: true },
     trend: { type: Array, required: true },
     troopers: { type: Array, default: null },
+    // What a "Made it up" in the send may stand for (#661), as on the roll call. Null once sent or for a reader.
+    makeupChoices: { type: Object, default: null },
     names: { type: Object, default: () => ({}) },
     children: { type: Array, default: null },
     missingChildren: { type: Array, default: () => [] },
@@ -785,6 +787,7 @@ function useSuggestion() {
             :open-checks="openItems"
             :missing-units="missingUnits"
             :makeup-owed="makeupOwed"
+            :makeup-choices="makeupChoices"
             :default-reason="defaultSendReason(openItems, missingUnits)"
             :due="editUntil"
             :again="editing"
