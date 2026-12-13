@@ -7,16 +7,21 @@ use App\Commands\Units\AccountabilityRules;
 use App\Loa\LoaCoverage;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
+use App\Models\MakeupKind;
 use App\Models\SectionPractice;
+use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\AuditedBatch;
 use App\Repositories\CrossSectionSightingRepository;
+use App\Repositories\MakeupCheckRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
+use App\Repositories\UserRepository;
 use App\Repositories\WeeklyReportRepository;
+use App\Support\Audit\ActingFor;
 use App\Support\Audit\AuditEnvelope;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
@@ -71,6 +76,10 @@ class MarkAttendanceHandler
         private readonly LoaCoverage $loaCoverage,
         private readonly CrossSectionSightingRepository $sightings,
         private readonly AccountabilityRules $accountability,
+        private readonly MakeupSources $makeupSources,
+        private readonly MakeupCheckRepository $makeupChecks,
+        private readonly UserRepository $users,
+        private readonly ActingFor $acting,
     ) {}
 
     /**
@@ -101,12 +110,15 @@ class MarkAttendanceHandler
         $marks = $command->marks;
         usort($marks, fn (AttendanceMark $a, AttendanceMark $b) => $a->trooperId <=> $b->trooperId);
 
+        // Who really marked a make-up, for the make-up checks (#661): the Admin acting for a leader is themselves.
+        $markedBy = $this->acting->attribute($actor->id)[0];
+
         $batch = $this->audit->recordBatch(
             actorId: $actor->id,
             action: 'attendance.marked',
             reason: null,
             reasonRequired: false,
-            mutation: function () use ($command, $section, $weekStart, $marks) {
+            mutation: function () use ($command, $section, $weekStart, $marks, $markedBy) {
                 // First, before any write: a sent report freezes the week (AD-12). The shared lock
                 // it takes holds until this transaction ends, so a concurrent send cannot freeze
                 // the week between this check and the marks below.
@@ -124,6 +136,7 @@ class MarkAttendanceHandler
                 }
 
                 $this->refuseLeaveCovered($marks, $weekStart);
+                $this->refuseMakeups($section, $weekStart, $marks);
 
                 $practice = $this->practices->findOrCreate($command->sectionId, $weekStart);
                 $rows = [];
@@ -136,7 +149,11 @@ class MarkAttendanceHandler
 
                 foreach ($marks as $mark) {
                     if ($mark->status !== null) {
-                        $row = $this->attendance->markPractice($practice, $mark->trooperId, $mark->status, AttendanceSource::Manual);
+                        $row = $this->attendance->markPractice($practice, $mark->trooperId, $mark->status, AttendanceSource::Manual, $mark->makeup?->columns($markedBy));
+
+                        if ($mark->status === AttendanceStatus::Makeup && $mark->makeup !== null) {
+                            $this->keepMakeupCheck($section, $weekStart, $mark, $markedBy);
+                        }
                     }
 
                     if ($mark->rollcall !== null) {
@@ -151,6 +168,51 @@ class MarkAttendanceHandler
         );
 
         return $batch->target;
+    }
+
+    /**
+     * Refuse the whole batch when it marks a make-up by hand that says nothing of what it stands for, or one the
+     * section's accountability options do not count, or that names a practice or event that cannot be it (#661), with
+     * the reason the leader sees. Runs before any row is written.
+     *
+     * @param  list<AttendanceMark>  $marks
+     *
+     * @throws InvalidAttendanceMarkException
+     */
+    private function refuseMakeups(Unit $section, CarbonImmutable $weekStart, array $marks): void
+    {
+        $makeups = array_values(array_filter($marks, fn (AttendanceMark $mark) => $mark->status === AttendanceStatus::Makeup));
+        $bare = array_values(array_map(fn (AttendanceMark $mark) => $mark->trooperId, array_filter($makeups, fn (AttendanceMark $mark) => $mark->makeup === null)));
+
+        if ($bare !== []) {
+            throw InvalidAttendanceMarkException::makeupWithoutSource($bare);
+        }
+
+        foreach ($makeups as $mark) {
+            if (($why = $this->makeupSources->refusal($section, $weekStart, $mark->makeup)) !== null) {
+                throw InvalidAttendanceMarkException::makeupRefused([$mark->trooperId], $why);
+            }
+        }
+    }
+
+    /** Keep the hand-marked make-up as entered, for the Admins' make-up checks (#661). */
+    private function keepMakeupCheck(Unit $section, CarbonImmutable $weekStart, AttendanceMark $mark, int $markedBy): void
+    {
+        $user = $this->users->find($markedBy);
+        $trooper = $user?->cav_id === null ? null : $this->troopers->byCavId([(int) $user->cav_id])->first();
+        $basis = $mark->makeup;
+
+        $this->makeupChecks->record([
+            'trooper_id' => $mark->trooperId,
+            'section_id' => $section->id,
+            'week_start' => $weekStart,
+            'kind' => $basis->kind->value,
+            'host_section_id' => $basis->kind === MakeupKind::Practice ? $basis->sectionId : null,
+            'event_id' => $basis->kind === MakeupKind::Practice ? null : $basis->eventId,
+            'label' => $basis->note === null ? null : mb_substr($basis->note, 0, 255),
+            'marked_by' => $markedBy,
+            'marked_by_trooper_id' => $trooper?->id,
+        ]);
     }
 
     /**
