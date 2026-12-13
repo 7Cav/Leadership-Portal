@@ -26,6 +26,7 @@ use App\Models\User;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Support\Time\WeekOf;
+use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -60,6 +61,7 @@ class TrooperDetailController extends Controller
         private readonly Headcount $headcount,
         private readonly CounselingFormParties $formParties,
         private readonly UnitGuidonRepository $guidons,
+        private readonly TutorialSandbox $sandbox,
         private readonly PageAccess $pages,
         private readonly UpcomingLeave $upcomingLeave,
         private readonly RosterController $roster,
@@ -134,7 +136,9 @@ class TrooperDetailController extends Controller
     {
         $permissions = $this->access->for($user, $trooper);
         $writable = $this->scope->activeViewAs($user) === null;
-        $files = array_values(array_filter(CounselingType::cases(), fn (CounselingType $type) => $writable && $permissions->files($type)));
+        // Nothing is filed in the tutorial, whose practice copy does not hold files (CounselingController::store).
+        $mayFile = $writable && ! $this->sandbox->entered();
+        $files = array_values(array_filter(CounselingType::cases(), fn (CounselingType $type) => $mayFile && $permissions->files($type)));
 
         return [
             ...$this->counselingHistory->for(
@@ -158,8 +162,8 @@ class TrooperDetailController extends Controller
                 CounselingType::Lor->value => $permissions->seesLor,
             ],
             'canFile' => [
-                CounselingType::Dcs->value => $writable && $permissions->filesDcs,
-                CounselingType::Lor->value => $writable && $permissions->filesLor,
+                CounselingType::Dcs->value => $mayFile && $permissions->filesDcs,
+                CounselingType::Lor->value => $mayFile && $permissions->filesLor,
             ],
             // Section 1 of the portal's form, shown read-only to a viewer who may file: the PDF is rendered from the
             // same roster rows, never from what the browser sends back.

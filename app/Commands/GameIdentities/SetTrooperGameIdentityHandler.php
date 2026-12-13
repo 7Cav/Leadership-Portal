@@ -15,9 +15,10 @@ use App\Support\Audit\AuditEnvelope;
 
 /**
  * The one writer of record for `trooper_game_identities` (AD-22): a leader links a trooper to an
- * in-game identity by hand (AD-19), and every link or correction is one audited action (AD-16).
+ * in-game identity by hand, or the automatic link makes a sure match (AD-19 as amended by #1002): as the person who
+ * started it, or through {@see handleAsSystem()} for the nightly run. Every link or correction is one audited action (AD-16).
  *
- * Refuses a trooper outside the actor's scope (AD-8) before anything else. A trooper holds one
+ * {@see handle()} refuses a trooper outside the actor's scope (AD-8) before anything else. A trooper holds one
  * identity per game, so setting it again replaces theirs: the row is updated, never added to. Saving what is already stored is a no-op that records
  * nothing, so a double-click leaves one audit entry. An identifier already linked to another
  * trooper is refused by the repository and rolls the whole action back, log entry included.
@@ -66,6 +67,32 @@ class SetTrooperGameIdentityHandler
     {
         $this->authorizedTrooper($actor, $command->trooperId, $this->scope, $this->troopers);
 
+        return $this->write($actor->id, $command);
+    }
+
+    /**
+     * The nightly game identity link's write (#1002): the same rules and the same audited write as {@see handle()}, with
+     * no actor and so no scope, since no person started it. Recorded as System. The trooper must still be serving and
+     * placed, as {@see handle()}'s scope gate requires.
+     *
+     * @throws GameIdentityForbiddenException when the trooper is not serving or not placed.
+     * @throws GameRetiredException|UnknownIdKindException|InvalidGameIdentityException|GameIdentityLinkException|UnmatchedPlayerResolutionException as {@see handle()}.
+     */
+    public function handleAsSystem(SetTrooperGameIdentity $command): TrooperGameIdentity
+    {
+        $trooper = $this->troopers->find($command->trooperId);
+
+        if ($trooper === null || ! $trooper->status->isServing() || $trooper->primary_section_id === null) {
+            throw GameIdentityForbiddenException::forTrooper($command->trooperId);
+        }
+
+        return $this->write(null, $command);
+    }
+
+    /** The checks and the audited write {@see handle()} and {@see handleAsSystem()} share; `$actorId` null is System. */
+    private function write(?int $actorId, SetTrooperGameIdentity $command): TrooperGameIdentity
+    {
+
         if ($command->game->isRetired()) {
             throw GameRetiredException::for($command->game);
         }
@@ -113,39 +140,39 @@ class SetTrooperGameIdentityHandler
         // A change of kind keeps how the row was made; a new ID is a new link, made the way this command makes one (#174).
         $source = $existing?->platform_id === $platformId ? $existing->source : $command->source;
 
-        return $this->audit->record(
-            actorId: $actor->id,
-            action: $existing === null ? 'game_identity.linked' : 'game_identity.updated',
-            reason: null,
-            reasonRequired: false,
-            mutation: function () use ($command, $idKind, $platformId, $source) {
-                // The kind is checked again against the game as stored, with its row locked shared, so a kind an
-                // Admin removed since the check above (UpdateGame takes the lock exclusive) is refused, not stored.
-                $game = $this->games->lock($command->game->id, exclusive: false);
+        $mutation = function () use ($command, $idKind, $platformId, $source) {
+            // The kind is checked again against the game as stored, with its row locked shared, so a kind an
+            // Admin removed since the check above (UpdateGame takes the lock exclusive) is refused, not stored.
+            $game = $this->games->lock($command->game->id, exclusive: false);
 
-                if (! $game->hasIdKind($idKind)) {
-                    throw UnknownIdKindException::for($game, $idKind);
+            if (! $game->hasIdKind($idKind)) {
+                throw UnknownIdKindException::for($game, $idKind);
+            }
+
+            // A conditional write (#176): the leader agreed to replace the identity they were
+            // shown, not whatever the trooper holds by the time the request lands. Read under
+            // lock first, so another leader's change (or the Game identities screen) either
+            // committed before this check and is refused, or waits for this transaction. The
+            // refusal carries what the trooper holds now, so the screen can ask again.
+            if ($command->replacing !== null) {
+                $held = $this->identities->lockForTrooper($command->trooperId, $command->game);
+
+                if ($held !== null && $held->platform_id !== $platformId && $held->platform_id !== $command->replacing) {
+                    throw UnmatchedPlayerResolutionException::alreadyHasIdentity($held->platform_id, $command->game->name);
                 }
+            }
 
-                // A conditional write (#176): the leader agreed to replace the identity they were
-                // shown, not whatever the trooper holds by the time the request lands. Read under
-                // lock first, so another leader's change (or the Game identities screen) either
-                // committed before this check and is refused, or waits for this transaction. The
-                // refusal carries what the trooper holds now, so the screen can ask again.
-                if ($command->replacing !== null) {
-                    $held = $this->identities->lockForTrooper($command->trooperId, $command->game);
+            $identity = $this->identities->link($command->trooperId, $command->game, $platformId, $idKind, $source, $command->gamertag);
+            // Linking a player a leader once dismissed re-admits them (7.7), in the same transaction.
+            $this->dismissals->forget($command->game, $platformId);
 
-                    if ($held !== null && $held->platform_id !== $platformId && $held->platform_id !== $command->replacing) {
-                        throw UnmatchedPlayerResolutionException::alreadyHasIdentity($held->platform_id, $command->game->name);
-                    }
-                }
+            return $identity;
+        };
 
-                $identity = $this->identities->link($command->trooperId, $command->game, $platformId, $idKind, $source, $command->gamertag);
-                // Linking a player a leader once dismissed re-admits them (7.7), in the same transaction.
-                $this->dismissals->forget($command->game, $platformId);
+        $action = $existing === null ? 'game_identity.linked' : 'game_identity.updated';
 
-                return $identity;
-            },
-        );
+        return $actorId === null
+            ? $this->audit->recordAsSystem($action, $mutation)
+            : $this->audit->record(actorId: $actorId, action: $action, reason: null, reasonRequired: false, mutation: $mutation);
     }
 }

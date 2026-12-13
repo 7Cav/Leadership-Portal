@@ -49,6 +49,12 @@ use TypeError;
  */
 class ForumApi
 {
+    /** What {@see exportCalendar()} hands back for a calendar with no event to export: a calendar with nothing in it. */
+    public const EMPTY_CALENDAR = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n";
+
+    /** The message on the page the forum shows in place of the export of a calendar with no event in it. */
+    private const NO_EVENTS_TO_EXPORT = 'There are no events to export.';
+
     /**
      * `api_key` and `loa_nodes` are only needed for reading leave threads: `loa_nodes` maps each forum
      * section id that holds them to the kind of leave posted there (`loa` or `eloa`).
@@ -201,6 +207,10 @@ class ForumApi
      * calendar sync reads it. The whole calendar, or with `$calendarId` only the events filed in that one forum calendar.
      * Read-only and public, so no key is sent with it.
      *
+     * A calendar with no event still to come is not exported: the forum answers with its error page, "There are no
+     * events to export.", as HTML with a 200. That is a calendar with nothing in it, so it is handed back as an empty
+     * calendar ({@see EMPTY_CALENDAR}), not thrown.
+     *
      * @throws ForumRequestException when the forum cannot be reached, answers with an error, or answers with
      *                               something that is not a calendar
      */
@@ -219,10 +229,22 @@ class ForumApi
         $body = $response->body();
 
         if (! str_contains($body, 'BEGIN:VCALENDAR')) {
-            throw ForumRequestException::malformedCalendar();
+            if (stripos($body, self::NO_EVENTS_TO_EXPORT) !== false) {
+                return self::EMPTY_CALENDAR;
+            }
+
+            throw ForumRequestException::malformedCalendar(self::looksLikeAPage($body));
         }
 
         return $body;
+    }
+
+    /** Whether an answer that is not a calendar is a web page (the forum's error or sign-in page), going by its start. */
+    private static function looksLikeAPage(string $body): bool
+    {
+        $start = mb_strtolower(ltrim(mb_substr($body, 0, 500)));
+
+        return str_starts_with($start, '<!doctype html') || str_starts_with($start, '<html');
     }
 
     /**

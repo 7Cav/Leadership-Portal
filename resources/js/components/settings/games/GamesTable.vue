@@ -1,5 +1,5 @@
 <script setup>
-import { PhGameController } from '@phosphor-icons/vue';
+import { PhGameController, PhWarningCircle } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -39,6 +39,14 @@ function calendarsLine(game) {
     const parts = CALENDAR_KINDS.filter((kind) => game.eventCalendars?.[kind.value]?.length).map((kind) => `${kind.label} ${game.eventCalendars[kind.value].join(', ')}`);
     return parts.length ? parts.join(' · ') : null;
 }
+// "Forum calendar 19 not read at the last sync", for an Admin, when a calendar the game names could not be read.
+function unreadLine(game) {
+    const ids = (game.unreadCalendars ?? []).map((calendar) => calendar.id);
+    if (!ids.length) return null;
+
+    return `${ids.length === 1 ? 'Forum calendar' : 'Forum calendars'} ${ids.join(', ')} not read at the last sync`;
+}
+const unreadReasons = (game) => (game.unreadCalendars ?? []).map((calendar) => `${calendar.id}: ${calendar.reason}`).join('\n');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const zulu = (at) => `${forumDateTime(at)}Z`;
 // The calendar tags and forum calendars, kept out of the row's two lines: a tooltip on the usage line.
@@ -107,6 +115,11 @@ function serverNote(game) {
                                 <span :data-testid="`event-tags-${game.slug}`">{{ game.eventTags?.length ? `Calendar tags: ${game.eventTags.join(', ')}` : 'No calendar tags' }}</span>
                                 · <span :data-testid="`event-calendars-${game.slug}`">{{ calendarsLine(game) ? `Forum calendars: ${calendarsLine(game)}` : 'No forum calendars' }}</span>
                             </span>
+                        </p>
+                        <p v-if="unreadLine(game)" class="flex items-center gap-1 text-[12px] text-warning" :title="unreadReasons(game)" :data-testid="`unread-calendars-${game.slug}`">
+                            <PhWarningCircle class="size-3.5 shrink-0" aria-hidden="true" />
+                            {{ unreadLine(game) }}
+                            <span class="sr-only">: {{ unreadReasons(game) }}</span>
                         </p>
                     </TableCell>
                     <TableCell class="py-2.5 whitespace-normal" :title="[game.idKinds.join(', '), game.checkedKinds?.length ? `Shape checked: ${game.checkedKinds.join(', ')}` : null].filter(Boolean).join('. ')">

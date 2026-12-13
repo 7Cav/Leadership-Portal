@@ -3,7 +3,7 @@ title: Link a trooper's in-game identity
 summary: Record each trooper's player ID, one per game, so the game server's data finds them.
 section: your-troopers
 order: 1
-updated: 2026-12-06
+updated: 2026-12-13
 audience: leader
 page: /game-identities
 ---
@@ -49,9 +49,27 @@ A Steam ID is checked with Steam when you save it, on one game or on every game.
 
 Nothing is linked at all if the ID already belongs to another trooper on one of those games, or if this trooper already has a different ID of that kind on one. The message names each trooper and game, so you know what to fix first. A game where the trooper already has the same ID is left as it is.
 
-> [!good-to-know] Each identity says how it was made: **Typed** for one entered on a single game, **From account** for one linked to every game, and **From rollcall** for one linked from an unmatched player.
+> [!good-to-know] Each identity says how it was made: **Typed** for one entered on a single game, **From account** for one linked to every game, **From rollcall** for one linked from an unmatched player, and **Auto** for one the portal linked on its own (see below).
 
 > [!good-to-know] **Add identity** in the panel opens on the game the trooper's unit plays, set on Org structure or inherited from the unit above, while they have no identity for it. A unit with no game set opens on the game most of its troopers have linked. Once that game is filled in, it opens on another game they are still missing.
+
+## Links the portal makes on its own
+
+Every night the portal looks for the troopers with no identity on a game, and links them itself when the game's **training** servers leave no doubt who they are. Public servers are never read. It looks at the practices captured on that game, any section's, and then at the training servers over the last six weeks (45 days). A trooper is linked only when all of these are true:
+
+- their in-game name holds their whole forum username, such as `[7Cav] PFC Ortega.M` for **Ortega.M**;
+- of the last five sessions their name was seen in, the same ID was there in at least two, and no other ID was seen under their name;
+- the name fits no other trooper, and the ID belongs to nobody and was not dismissed.
+
+Anything less is left for you, as before. A new link also marks the trooper present at their own section's captured practices that saw them, in weeks not sent or confirmed yet. A manual or leave mark is never changed. The section's leader gets a message in the bell listing the troopers it linked; a leader who ran **Find missing IDs** themselves sees the result on the page instead.
+
+### Find missing IDs now
+
+Choose **Find missing IDs** at the top of the page to run the same search for the troopers you lead, without waiting for the night. It takes a few minutes. Reload the page to see what it linked, and what it left for you and why.
+
+### Undo a wrong link
+
+Choose the trooper's name, then **Undo automatic link** next to the game, and confirm. The link goes, and the portal never links that trooper to that ID on its own again. You can still link them by hand. Attendance it already marked stays: change it on the roll call if it was wrong.
 
 ## Troopers missing an identity
 
