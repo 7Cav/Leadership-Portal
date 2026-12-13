@@ -16,6 +16,20 @@ return [
 
     'demo_tools' => (bool) env('DEMO_TOOLS', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sign-in needs a role
+    |--------------------------------------------------------------------------
+    |
+    | The portal is for leadership (13DEC26): a serving trooper gets a session only with a role in it (an Admin, a
+    | leader by billet or acting lead, Regimental or battalion HQ staff, S6 HQ, a staff grant or oversight, or HQ staff
+    | who send a staff report; `Authorization\PortalRole`). On by default. False lets every serving trooper sign in,
+    | as before.
+    |
+    */
+
+    'sign_in_requires_role' => (bool) env('SIGN_IN_REQUIRES_ROLE', true),
+
     // Random per Playwright run. Even if an e2e route table reaches a public server, the
     // browser-test sign-in cannot be used without the local test browser's scoped cookie.
     'e2e_login_token' => env('E2E_LOGIN_TOKEN', ''),
