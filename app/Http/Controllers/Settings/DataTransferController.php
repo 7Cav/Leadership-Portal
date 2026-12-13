@@ -40,6 +40,7 @@ class DataTransferController extends Controller
 
     public function index(Request $request): Response
     {
+        $this->ensureOffered();
         $this->pages->adminSetting($request->user(), 'Only an Admin may move portal data.')->orAbort();
         $on = $this->switch->isOn();
 
@@ -167,8 +168,15 @@ class DataTransferController extends Controller
         return to_route('settings.data-transfer');
     }
 
+    /** The whole page is there only while the host's DATA_TRANSFER setting is on. */
+    private function ensureOffered(): void
+    {
+        abort_unless($this->switch->offered(), 404);
+    }
+
     private function ensureAdmin(Request $request): void
     {
+        $this->ensureOffered();
         abort_unless($this->scope->isAdmin($request->user()), 403, 'Only an Admin may move portal data.');
     }
 
