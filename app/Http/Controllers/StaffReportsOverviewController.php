@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Authorization\PageAccess;
 use App\Authorization\StaffReportAccess;
 use App\Commands\StaffReports\PushStaffReportToSheetHandler;
+use App\Kpi\FirstWeek;
 use App\Kpi\StaffHqHealth;
 use App\Milpac\SelfReportedGame;
 use App\Milpac\StaffReportWeek;
@@ -40,6 +41,7 @@ class StaffReportsOverviewController extends Controller
         private readonly StaffHqHealth $health,
         private readonly UnitGuidonRepository $guidons,
         private readonly PageAccess $pages,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     public function index(Request $request, SelfReportedGame $selfReported, StaffReportOwed $owed): Response
@@ -51,6 +53,8 @@ class StaffReportsOverviewController extends Controller
         $sheetConfigured = $this->sheet->sheetConfigured();
         $weekStart = $this->weekStart($request->query('week'), $now);
         $ended = WeekOf::hasEnded($weekStart, $now);
+        // A week before the portal was in use never fell due: its unsent rows read `before`, never not sent.
+        $before = $this->firstWeek->isBefore($weekStart);
         $current = WeekOf::start($now);
         $own = $this->access->ownTrooper($user);
         $staff = $this->week->staffOfHqs($hqs->pluck('id')->map(fn ($id) => (int) $id)->all(), $weekStart);
@@ -87,7 +91,7 @@ class StaffReportsOverviewController extends Controller
                 // The viewer's own line stays in its HQ as well as on top, so the HQ never looks short of them.
                 'rows' => collect($staff[$hq->id])
                     ->map(fn (array $row) => [
-                        ...$this->row($row['trooper'], $row['report'], $hq, $weekStart, $ended),
+                        ...$this->row($row['trooper'], $row['report'], $hq, $weekStart, $ended, $before),
                         'discrepancy' => $discrepancies[$row['trooper']->id] ?? null,
                         'conflict' => $conflicts[$row['trooper']->id] ?? null,
                         'owesPrevious' => isset($owing[$row['trooper']->id]),
@@ -111,7 +115,7 @@ class StaffReportsOverviewController extends Controller
             // How many listed staff still owe the week before's report (the running week only), or null when none do.
             'owed' => ($count = collect($groups)->flatMap(fn (array $group) => $group['rows'])->where('owesPrevious', true)->unique('trooperId')->count()) === 0
                 ? null : ['week' => $weekStart->subWeek()->toDateString(), 'count' => $count],
-            'own' => ($ownRow = $this->ownRow($own, $weekStart, $ended)) === null ? null
+            'own' => ($ownRow = $this->ownRow($own, $weekStart, $ended, $before)) === null ? null
                 : [...$ownRow, 'owesPrevious' => $ownOwes, 'conflict' => $conflicts[$own->id] ?? null],
             'sheetConfigured' => $sheetConfigured,
             'groups' => $groups,
@@ -158,24 +162,25 @@ class StaffReportsOverviewController extends Controller
      *
      * @return array<string, mixed>|null
      */
-    private function ownRow(?Trooper $own, CarbonImmutable $weekStart, bool $ended): ?array
+    private function ownRow(?Trooper $own, CarbonImmutable $weekStart, bool $ended, bool $before = false): ?array
     {
         $hq = $own === null ? null : $this->access->owes($own, $weekStart);
         if ($hq === null) {
             return null;
         }
 
-        return $this->row($own, $this->week->find($own, $weekStart), $hq, $weekStart, $ended);
+        return $this->row($own, $this->week->find($own, $weekStart), $hq, $weekStart, $ended, $before);
     }
 
     /**
-     * One staff member's line: `status` is `sent`, `notSent` or `notDue` (the running week, sent once it ends).
+     * One staff member's line: `status` is `sent`, `notSent`, `notDue` (the running week, sent once it ends) or `before`
+     * (an unsent week before the portal was in use, {@see FirstWeek}, which was never due).
      * `metRule` says whether they kept to at least one section practice (or an FTX) that week, null while not sent.
      * `practiceType`, `ftx`, `officeHour`, `presenceType`, `publicServer`, `otherEvents`, `notes` and `sheetPushedAt` are as sent ({@see StaffReportWeek::reportProps()}).
      *
      * @return array<string, mixed>
      */
-    private function row(Trooper $trooper, ?StaffReport $report, Unit $hq, CarbonImmutable $weekStart, bool $ended): array
+    private function row(Trooper $trooper, ?StaffReport $report, Unit $hq, CarbonImmutable $weekStart, bool $ended, bool $before = false): array
     {
         $props = $report === null ? null : StaffReportWeek::reportProps($report);
         $practices = $props === null ? [] : array_map(
@@ -190,6 +195,7 @@ class StaffReportsOverviewController extends Controller
             'hq' => $hq->callsign ?? $hq->name,
             'status' => match (true) {
                 $report !== null => 'sent',
+                $before => 'before',
                 $ended => 'notSent',
                 default => 'notDue',
             },

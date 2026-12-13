@@ -197,7 +197,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | CavBot (Discord messages) | `CAVBOT_BASE_URL`, `CAVBOT_API_KEY` (optional; with either unset every Discord option is hidden; see below) |
 | Counseling documents to Google Drive | `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY`, `GOOGLE_DRIVE_FOLDER_ID` (see below) |
 | Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the Drive service account's email and key |
-| Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
+| Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `PORTAL_FIRST_WEEK` (empty: the week of the first roster sync), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
 | In-portal guides | `DOCS_ENABLED` (off: every /docs route answers 404), `DOCS_FEEDBACK_URL` |
 | Demo | `DEMO_TOOLS` (keep false in production) |
 

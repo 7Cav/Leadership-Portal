@@ -12,8 +12,8 @@ use App\Repositories\UnitRepository;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// The roadmap board: the roadmap editors keep it, S6 HQ adds topics, Admins read along, and nobody else opens it. Every
-// write is audited.
+// The roadmap board: the roadmap editors keep it, S6 HQ adds topics, Admins read along (while `roadmap_open_to_admins`
+// is on), and nobody else opens it. Every write is audited.
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-06 12:00:00');
@@ -73,6 +73,7 @@ it('opens the board to Admins, the editors and S6 HQ only, each with what they m
 
     $this->actingAs($this->admin)->get('/roadmap')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Roadmap')->where('canAdd', false)->where('canManage', false));
+
     $this->actingAs($this->s6)->get('/roadmap')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('canAdd', true)->where('canManage', false));
     $this->actingAs($this->editor)->get('/roadmap')->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -116,8 +117,71 @@ it('writes one audit entry for each change to the board, naming the topic or epi
         ->and($entries->firstWhere('action', 'roadmap.topic_deleted')->reason)->toBe('Done elsewhere');
 });
 
-it('shows Settings > Roadmap in the sidebar to the editors and S6 HQ, and not to a section leader', function () {
-    foreach (['editor' => true, 's6' => true, 'leader' => false] as $who => $sees) {
+it('closes the board to Admins who are not editors or S6 HQ while roadmap_open_to_admins is off', function () {
+    config(['portal.roadmap_open_to_admins' => false]);
+
+    $this->actingAs($this->admin)->get('/roadmap')->assertForbidden();
+    $this->actingAs($this->admin)->get('/home')->assertInertia(fn (Assert $page) => $page->where('canSeeRoadmap', false));
+    $this->actingAs($this->s6)->get('/roadmap')->assertOk();
+});
+
+it('refuses the page and every write to anyone who may not see the board, before anything is read or written', function () {
+    $item = addRoadmapTopic($this->editor, ['title' => 'Kept']);
+    $this->actingAs($this->editor)->post('/roadmap/epics', ['title' => 'Kept epic'])->assertRedirect('/roadmap');
+    $epic = RoadmapEpic::query()->sole();
+    $as = $this->actingAs($this->leader);
+
+    $as->get('/roadmap')->assertForbidden();
+    $as->post('/roadmap/topics', ['title' => 'Mine'])->assertForbidden();
+    $as->patch("/roadmap/topics/{$item->id}", ['title' => 'Mine'])->assertForbidden();
+    $as->post("/roadmap/topics/{$item->id}/move", ['month' => '2027-01', 'index' => 0])->assertForbidden();
+    $as->delete("/roadmap/topics/{$item->id}")->assertForbidden();
+    $as->post('/roadmap/epics', ['title' => 'Mine'])->assertForbidden();
+    $as->patch("/roadmap/epics/{$epic->id}", ['title' => 'Mine'])->assertForbidden();
+    $as->delete("/roadmap/epics/{$epic->id}")->assertForbidden();
+    // A topic or epic that does not exist is refused the same way, so the answer gives nothing away.
+    $as->patch('/roadmap/topics/999999', ['title' => 'Mine'])->assertForbidden();
+
+    expect(RoadmapItem::query()->pluck('title')->all())->toBe(['Kept'])
+        ->and(RoadmapEpic::query()->pluck('title')->all())->toBe(['Kept epic'])
+        ->and(AuditLogEntry::query()->where('actor_id', $this->leader->id)->where('action', 'like', 'roadmap.%')->count())->toBe(0);
+});
+
+it('refuses every write to an Admin who only reads along', function () {
+    $item = addRoadmapTopic($this->editor, ['title' => 'Kept']);
+    $this->actingAs($this->editor)->post('/roadmap/epics', ['title' => 'Kept epic'])->assertRedirect('/roadmap');
+    $epic = RoadmapEpic::query()->sole();
+    $as = $this->actingAs($this->admin);
+
+    $as->post('/roadmap/topics', ['title' => 'Mine'])->assertForbidden();
+    $as->patch("/roadmap/topics/{$item->id}", ['title' => 'Mine'])->assertForbidden();
+    $as->post("/roadmap/topics/{$item->id}/move", ['month' => '2027-01', 'index' => 0])->assertForbidden();
+    $as->delete("/roadmap/topics/{$item->id}")->assertForbidden();
+    $as->post('/roadmap/epics', ['title' => 'Mine'])->assertForbidden();
+    $as->patch("/roadmap/epics/{$epic->id}", ['title' => 'Mine'])->assertForbidden();
+    $as->delete("/roadmap/epics/{$epic->id}")->assertForbidden();
+
+    expect(RoadmapItem::query()->pluck('title')->all())->toBe(['Kept'])
+        ->and(RoadmapEpic::query()->pluck('title')->all())->toBe(['Kept epic']);
+});
+
+it('hides the board while an Admin acts as someone, and during a view-as preview', function () {
+    // An Admin who is also an editor: acting as someone, or previewing, the board is not theirs to see.
+    config(['portal.roadmap_editors' => [8873, 6366, (int) $this->admin->forum_user_id]]);
+    $this->actingAs($this->admin)->get('/roadmap')->assertOk();
+
+    $this->actingAs($this->admin)->post('/act-as', ['kind' => 'user', 'id' => $this->editor->id])->assertRedirect('/home');
+    $this->actingAs($this->admin)->get('/roadmap')->assertForbidden();
+    $this->actingAs($this->admin)->get('/home')->assertInertia(fn (Assert $page) => $page->where('canSeeRoadmap', false));
+    $this->actingAs($this->admin)->delete('/act-as')->assertRedirect();
+
+    $this->actingAs($this->admin)->post('/view-as', ['kind' => 'unit', 'id' => $this->section->id])->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->get('/roadmap')->assertForbidden();
+    $this->actingAs($this->admin)->get('/home')->assertInertia(fn (Assert $page) => $page->where('canSeeRoadmap', false));
+});
+
+it('shows Help > Roadmap in the sidebar to Admins, the editors and S6 HQ, and not to a section leader', function () {
+    foreach (['editor' => true, 's6' => true, 'admin' => true, 'leader' => false] as $who => $sees) {
         $this->actingAs($this->{$who})->get('/home')->assertInertia(fn (Assert $page) => $page->where('canSeeRoadmap', $sees));
     }
 });
