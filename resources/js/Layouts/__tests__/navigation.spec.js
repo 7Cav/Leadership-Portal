@@ -86,12 +86,13 @@ describe('navigation', () => {
         expect(visibleGroups(false, { demoTools: true }).map((group) => group.id)).toEqual(['home', 'operations', 'help']);
     });
 
-    it('shows Data transfer under Developer to Admins only, while the dataTransfer feature is on', () => {
+    it('shows Data transfer under Developer to whoever the server allows (Admins and S6 HQ), by the dataTransfer feature', () => {
         const developer = (isAdmin, features) => visibleGroups(isAdmin, features).find((group) => group.id === 'developer');
 
         expect(developer(true, { dataTransfer: true }).items.map((item) => item.label)).toEqual(['Data transfer']);
         expect(developer(true, {})).toBeUndefined();
-        expect(developer(false, { dataTransfer: true })).toBeUndefined();
+        expect(developer(false, { dataTransfer: true }).items.map((item) => item.label)).toEqual(['Data transfer']);
+        expect(developer(false, { dataTransfer: false })).toBeUndefined();
         expect(locate('/settings/data-transfer').item.label).toBe('Data transfer');
     });
 

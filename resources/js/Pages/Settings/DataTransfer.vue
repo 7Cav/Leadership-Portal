@@ -9,11 +9,17 @@ import { Label } from '@/components/ui/label';
 import Notice from '@/components/Notice.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import { sessionEnded } from '@/lib/postJson';
+import { zuluTime } from '@/lib/forumDate';
 
 // Settings → Data transfer (temporary). Moves one portal's data into another: export on the old portal, import on the
 // new one. Everything below the switch shows only while "Data transfer options enabled" is on.
 const props = defineProps({
     enabled: { type: Boolean, required: true },
+    // When the switch turns itself off, and after how many hours.
+    until: { type: String, default: null },
+    hours: { type: Number, default: 2 },
+    // Admins export and import; S6 HQ who are not Admins only see the switch.
+    canMove: { type: Boolean, default: true },
     host: { type: String, required: true },
     chunkBytes: { type: Number, required: true },
     minPassphrase: { type: Number, required: true },
@@ -142,7 +148,10 @@ onBeforeUnmount(() => clearTimeout(timer));
                     Data transfer options enabled
                     <span :class="['rounded-full px-2 py-0.5 text-[11px] font-medium', enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground']" data-testid="data-transfer-state">{{ enabled ? 'On' : 'Off' }}</span>
                 </h2>
-                <p class="mt-1 text-[13px] text-muted-foreground">Shows Export and Import for Admins. An import turns it off again.</p>
+                <p class="mt-1 text-[13px] text-muted-foreground" data-testid="data-transfer-hint">
+                    <template v-if="enabled && until">Turns itself off at {{ zuluTime(until) }}. </template>
+                    <template v-else>Turns itself off {{ hours }} hours after it is turned on. </template>Shows Export and Import for Admins. An import turns it off again.
+                </p>
             </div>
             <Button :variant="enabled ? 'secondary' : 'primary'" :disabled="Boolean(viewAs) || switchForm.processing" data-testid="data-transfer-toggle" @click="toggle">
                 {{ enabled ? 'Turn off' : 'Turn on' }}
@@ -158,7 +167,7 @@ onBeforeUnmount(() => clearTimeout(timer));
         </Notice>
         <Notice v-if="error" tone="critical" data-testid="error">{{ error }}</Notice>
 
-        <template v-if="enabled">
+        <template v-if="enabled && canMove">
             <section class="rounded-md border border-border bg-card px-6 py-5" aria-labelledby="dt-export-title" data-testid="export">
                 <h2 id="dt-export-title" class="font-semibold">Export this portal</h2>
                 <p class="mb-4 text-[13px] text-muted-foreground">
