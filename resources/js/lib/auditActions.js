@@ -58,6 +58,7 @@ export const AUDIT_ACTIONS = {
     'game_identity.imported': 'Imported game identities',
     'game_identity.linked': 'Linked a game identity',
     'game_identity.removed': 'Removed a game identity',
+    'game_identity.auto_rejected': 'Undid an automatic game identity link',
     'game_identity.updated': 'Changed a game identity',
     'game_player.dismissed': 'Dismissed an unmatched player',
     'game_player.restored': 'Restored a dismissed player',

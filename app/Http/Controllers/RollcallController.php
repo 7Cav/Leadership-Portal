@@ -52,6 +52,7 @@ use App\Commands\Practices\SectionsWithoutSlot;
 use App\Commands\Practices\SetPracticeSlot;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Kpi\AutoExcused;
+use App\Kpi\FirstWeek;
 use App\Kpi\KpiService;
 use App\Kpi\TrooperAttendance;
 use App\Loa\LoaCover;
@@ -176,6 +177,7 @@ class RollcallController extends Controller
         private readonly WeekEvents $weekEvents,
         private readonly RollcallSetupGaps $setupGaps,
         private readonly MakeupPractices $makeupPractices,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -220,7 +222,7 @@ class RollcallController extends Controller
         // Scope first, so a unit outside it is a 403 whether or not it exists (AD-8).
         $section = $this->pages->rollcall($user, $unit, $scope)->orAbort();
 
-        $reportingWeek = WeekOf::reporting(CarbonImmutable::now());
+        $reportingWeek = $this->firstWeek->clamp(WeekOf::reporting(CarbonImmutable::now()));
 
         if ($request->query('week') === null && config('portal.rollcall_opens_reporting_week') && $reportingWeek->lessThan($currentWeek) && ! $this->reports->isSentFor($section->id, $reportingWeek)) {
             return redirect()->route('rollcall.show', [...$request->query(), 'unit' => $section->id, 'week' => $reportingWeek->toDateString()]);
@@ -871,7 +873,7 @@ class RollcallController extends Controller
      * being called overdue: once the week leaves the KPI window ({@see KpiService::WINDOW_WEEKS}
      * Cav weeks, the current one included).
      *
-     * @return array{due: string, overdueUntil: string, sent: bool, href: string}
+     * @return array{due: string, overdueUntil: string, sent: bool, notDue: bool, href: string}
      */
     private function reportProps(Unit $section, CarbonImmutable $weekStart): array
     {
@@ -879,6 +881,8 @@ class RollcallController extends Controller
             'due' => WeekOf::reportDue($weekStart)->toIso8601String(),
             'overdueUntil' => WeekOf::next($weekStart, KpiService::WINDOW_WEEKS)->toIso8601String(),
             'sent' => $this->reports->find($section->id, $weekStart)?->status === WeeklyReportStatus::Sent,
+            // Before the portal was in use ({@see FirstWeek}): never due, so no deadline notice.
+            'notDue' => $this->firstWeek->isBefore($weekStart),
             'href' => route('reports.show', ['unit' => $section->id, 'week' => $weekStart->toDateString()]),
         ];
     }
@@ -1041,6 +1045,13 @@ class RollcallController extends Controller
                 break;
             }
 
+            if ($back > 0 && $this->firstWeek->isBefore($week)) {
+                // Before the portal was in use: nothing was due, so nothing is owed or late.
+                $rail[] = ['date' => $week->toDateString(), 'needs' => 0, 'current' => false, 'overdue' => false];
+
+                continue;
+            }
+
             if ($back === 0) {
                 $options = $week->equalTo($selectedWeek) ? $selected : $this->pickerOptions($sections, $week);
                 $needs = count(array_filter($options, fn (array $option) => ! $option['empty'] && ! in_array($option['stage'], ['ready', 'closed'], true)));
@@ -1072,7 +1083,7 @@ class RollcallController extends Controller
             ...$this->roster->week($weekStart, $currentWeek),
             // The week whose report is still due: the page names a week explicitly in its links while this is not
             // the running week, since the bare URL may open this one instead.
-            'reporting' => WeekOf::reporting(CarbonImmutable::now())->toDateString(),
+            'reporting' => $this->firstWeek->clamp(WeekOf::reporting(CarbonImmutable::now()))->toDateString(),
             // Older than the week floor: shown read-only, every write for it is refused.
             'beforeFloor' => WeekOf::isBeforeFloor($weekStart),
         ];

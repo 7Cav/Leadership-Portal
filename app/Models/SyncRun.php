@@ -40,6 +40,9 @@ class SyncRun extends Model
     /** The `source` the daily sync of the skill badges on the milpacs records its runs under (`{{qualification}}`). */
     public const SOURCE_QUALIFICATIONS = 'qualifications';
 
+    /** The `source` the link of troopers to their game IDs from the training servers records its runs under (#1002). */
+    public const SOURCE_GAME_IDENTITIES = 'game-identities';
+
     public $timestamps = false;
 
     protected function casts(): array

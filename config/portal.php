@@ -16,6 +16,24 @@ return [
 
     'demo_tools' => (bool) env('DEMO_TOOLS', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sign-in needs a role
+    |--------------------------------------------------------------------------
+    |
+    | The portal is for leadership (13DEC26): a serving trooper gets a session only with a role in it (an Admin, a
+    | leader by billet or acting lead, Regimental or battalion HQ staff, S6 HQ, a staff grant or oversight, or HQ staff
+    | who send a staff report; `Authorization\PortalRole`). On by default. False lets every serving trooper sign in,
+    | as before.
+    |
+    */
+
+    'sign_in_requires_role' => (bool) env('SIGN_IN_REQUIRES_ROLE', true),
+
+    // Billets that count as leadership for sign-in by their Cav title alone (13DEC26), on top of every command team
+    // billet and the S6 HQ titles below. Compared without case; a title also matches when the billet starts with it.
+    'sign_in_billet_titles' => ['DEVCOM Lead', 'Lead Support Coordinator', 'RDC Commander'],
+
     // Random per Playwright run. Even if an e2e route table reaches a public server, the
     // browser-test sign-in cannot be used without the local test browser's scoped cookie.
     'e2e_login_token' => env('E2E_LOGIN_TOKEN', ''),
@@ -79,6 +97,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | First week the portal was in use
+    |--------------------------------------------------------------------------
+    |
+    | A date (Y-m-d) in the first Cav week the portal was used. Nothing before that week is due:
+    | no weekly report, staff report or roll call is overdue, owed or counted as missed for it.
+    | Left empty, it is the week of the first roster sync that succeeded.
+    |
+    */
+
+    'first_week' => env('PORTAL_FIRST_WEEK'),
+
+    /*
+    |--------------------------------------------------------------------------
     | First week of staff reports
     |--------------------------------------------------------------------------
     |
@@ -89,6 +120,21 @@ return [
     */
 
     'staff_reports_start' => env('PORTAL_STAFF_REPORTS_START', '2026-10-31'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The first roster sync starts the placement history
+    |--------------------------------------------------------------------------
+    |
+    | On a new install the placement history is empty when the first roster sync places everyone.
+    | On, those first placements start before the history began (`placed_from` null), as the
+    | placements migration backfilled them on an install that already had troopers, so nobody is
+    | excused as a transfer, listed as new for the ICS or missing from earlier weeks. Off only for
+    | the test suite, whose empty database would otherwise read every first placement that way.
+    |
+    */
+
+    'placement_history_bootstrap' => (bool) env('PORTAL_PLACEMENT_HISTORY_BOOTSTRAP', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -121,6 +167,19 @@ return [
     */
 
     'rollcall_flow_v2_from' => env('APP_ENV') === 'e2e' ? false : null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | A new install starts on the new roll call flow
+    |--------------------------------------------------------------------------
+    |
+    | With the recorded cutover (the setting above null), an install where no section has a practice row from before
+    | the recorded Saturday has no week to finish on the three steps, so every week takes the new flow, the week
+    | running at install included. Off only for the test suite, whose empty database would otherwise read that way.
+    |
+    */
+
+    'rollcall_flow_new_install' => (bool) env('PORTAL_ROLLCALL_FLOW_NEW_INSTALL', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -207,7 +266,10 @@ return [
     | They add, plan, edit and remove topics and write the epics, only while signed in as themselves.
     |
     | `roadmap_contributor_billets`: S6 HQ, by exact Cav billet title (compared without case). A serving trooper on one
-    | of them may add a topic, which lands in Topics for an editor to plan. Admins and both of these see the board.
+    | of them may add a topic, which lands in Topics for an editor to plan.
+    |
+    | `roadmap_open_to_admins`: whether Admins may also read the board (never write it). Off: only the editors and S6 HQ
+    | see it. Nobody else ever does.
     |
     */
 
@@ -217,6 +279,8 @@ return [
     ],
 
     'roadmap_contributor_billets' => ['S6 1IC', 'S6 2IC'],
+
+    'roadmap_open_to_admins' => true,
 
     'changelog_deploy_marker' => public_path('build/manifest.json'),
 

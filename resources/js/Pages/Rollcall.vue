@@ -360,7 +360,7 @@ const editable = computed(() => !previewReason.value && !weekLocked.value);
 
 // The report-deadline notice: not for next week, whose report is a week off. Its Open report link is left out when the
 // page is not editable (a preview or a locked week).
-const deadline = useReportDeadline(() => (props.report && !props.week.upcoming ? props.report.due : null), {
+const deadline = useReportDeadline(() => (props.report && !props.report.notDue && !props.week.upcoming ? props.report.due : null), {
     sent: () => !!props.report?.sent,
     overdueUntil: () => props.report?.overdueUntil ?? null,
 });

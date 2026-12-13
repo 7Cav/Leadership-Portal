@@ -26,11 +26,15 @@ interface TrooperPlacementRepository
      * starts there. A trooper with no history yet gets their old placement recorded first, open-ended into the past,
      * so their earlier weeks still read against it. A change to the same unit records nothing. `$by` is the Admin who
      * made a manual change, kept on the rows it opens (`placed_by`) and closes (`closed_by`) so Placement changes can
-     * name them; null for the roster sync.
+     * name them; null for the roster sync. With `$beforeHistory`, a first placement (no old unit, no open row) starts
+     * before the history began (`placed_from` null) instead of at `$at`: the first roster sync on a new install.
      *
      * @param  array<int, array{0: ?int, 1: ?int}>  $changes  trooper id => [old unit id, new unit id]
      */
-    public function record(array $changes, PlacementSource $source, CarbonInterface $at, ?int $by = null): void;
+    public function record(array $changes, PlacementSource $source, CarbonInterface $at, ?int $by = null, bool $beforeHistory = false): void;
+
+    /** Whether no placement has been recorded yet: a new install before its first roster sync places anyone. */
+    public function isEmpty(): bool;
 
     /**
      * Every placement of one trooper, oldest first, each with its unit loaded (null for a unit since deleted).
