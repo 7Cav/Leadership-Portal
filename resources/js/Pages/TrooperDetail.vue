@@ -319,7 +319,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                                         <th scope="col" class="px-4 py-1.5 font-medium">Week</th>
                                         <th scope="col" class="px-2 py-1.5 font-medium">{{ hasStaffWeeks ? 'Roll call or staff report' : 'Roll call' }}</th>
                                         <th scope="col" class="px-2 py-1.5 font-medium">{{ hasStaffWeeks ? 'Section practice or accountability' : 'Section practice' }}</th>
-                                        <th scope="col" class="px-2 py-1.5 pr-4 font-medium">Source</th>
+                                        <th scope="col" class="px-2 py-1.5 pr-4 font-medium max-sm:hidden">Source</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -340,9 +340,13 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                                         </template>
                                         <template v-else>
                                             <td class="px-2 py-2" :class="RC_BAD.includes(row.rc) && 'text-destructive'">{{ rcText(row.rc) }}</td>
-                                            <td class="px-2 py-2" :class="row.sp === 'bad' ? 'font-semibold text-destructive' : row.sp === 'open' || row.sp === 'pending' ? 'text-muted-foreground' : ''">{{ SP_STATES[row.sp] }}</td>
+                                            <td class="px-2 py-2 max-sm:pr-4" :class="row.sp === 'bad' ? 'font-semibold text-destructive' : row.sp === 'open' || row.sp === 'pending' ? 'text-muted-foreground' : ''">
+                                                {{ SP_STATES[row.sp] }}
+                                                <!-- On a phone the source goes under the practice mark, in place of its own column. -->
+                                                <span v-if="sourceLabel(row)" class="block text-xs font-normal text-muted-foreground sm:hidden">{{ sourceLabel(row) }}</span>
+                                            </td>
                                         </template>
-                                        <td class="px-2 py-2 pr-4 text-xs text-muted-foreground">{{ sourceLabel(row) ?? '' }}</td>
+                                        <td class="px-2 py-2 pr-4 text-xs text-muted-foreground max-sm:hidden">{{ sourceLabel(row) ?? '' }}</td>
                                     </tr>
                                 </tbody>
                             </table>
