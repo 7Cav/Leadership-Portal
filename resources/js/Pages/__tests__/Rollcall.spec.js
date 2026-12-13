@@ -516,6 +516,22 @@ describe('Rollcall page', () => {
             expect(post).toHaveBeenCalledWith('/rollcall/12', { week: '2026-10-03', marks: [{ trooper_id: 3, status: 'makeup', makeup: SERVER_HOUR }] });
         });
 
+        // #891: an S7 class the servers saw them at is a hint; accepting it opens the make-up dialog on that class.
+        it('opens the make-up dialog on a class the servers saw them at', async () => {
+            page.url = '/rollcall/12?step=2';
+            const classesSeen = [{ eventId: 2, name: 'Basic Rifleman', url: null, minutes: 90 }];
+            const wrapper = factory({ troopers: [trooper(1, 'will_attend', 'present'), trooper(3, 'unsigned', null, { classesSeen })] });
+
+            expect(wrapper.get('[data-trooper="3"] [data-testid="class-seen"]').text()).toContain('Seen during S7 class: Basic Rifleman (90 min). Confirm with S7 or check the graduation post.');
+            await wrapper.get('[data-trooper="3"] [data-testid="class-seen-accept"]').trigger('click');
+            const dialog = wrapper.findComponent(MakeupSourceDialog);
+
+            expect(dialog.props('open')).toBe(true);
+            expect(dialog.props('preset')).toEqual({ kind: 'class', event_id: 2 });
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(post).not.toHaveBeenCalled();
+        });
+
         it('offers will attend, will not attend, make-up requested, excused and unsigned on the signature step', async () => {
             const wrapper = factory();
 
