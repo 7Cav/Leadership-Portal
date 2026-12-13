@@ -24,7 +24,7 @@ const labelOf = (key) => props.choices.find((choice) => choice.key === key)?.lab
 </script>
 
 <template>
-    <div v-if="groups.length" class="mt-3 grid gap-2 text-xs text-muted-foreground" data-testid="accountability-under">
+    <div v-if="groups.length" class="mt-3 grid gap-2 text-caption text-muted-foreground" data-testid="accountability-under">
         <details v-for="group in groups" :key="group.type" :open="group.units.length <= 6" :data-testid="`accountability-under-${group.type}`">
             <summary class="cursor-pointer font-medium">{{ group.title }} ({{ group.units.length }})</summary>
             <ul class="mt-1 grid gap-1 pl-3">

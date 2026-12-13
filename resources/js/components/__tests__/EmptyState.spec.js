@@ -10,7 +10,7 @@ describe('EmptyState', () => {
 
         expect(wrapper.classes()).toEqual(expect.arrayContaining(['border', 'border-dashed', 'border-border']));
         expect(wrapper.get('p').text()).toBe('No units yet');
-        expect(wrapper.get('p').classes()).toEqual(expect.arrayContaining(['text-[14px]', 'font-semibold']));
+        expect(wrapper.get('p').classes()).toEqual(expect.arrayContaining(['text-body', 'font-semibold']));
     });
 
     it('shows the muted line only when there is one', () => {

@@ -173,30 +173,30 @@ function runImport() {
             <Textarea
                 v-model="text"
                 rows="8"
-                class="font-mono text-xs"
+                class="font-mono text-caption"
                 aria-label="Identities to import"
                 placeholder="Novak.E, HLL, Steam ID, 76561198012345678"
                 data-testid="identity-import-text"
                 @input="changed"
             />
 
-            <Label class="flex items-center gap-2 text-[13px] font-normal">
+            <Label class="flex items-center gap-2 text-compact font-normal">
                 <Checkbox :model-value="replace" data-testid="identity-import-replace" @update:model-value="setReplace" />
                 Replace existing identities
             </Label>
 
-            <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive" data-testid="identity-import-error">{{ error }}</p>
+            <p v-if="error" role="alert" class="rounded-md bg-destructive/10 px-3 py-2 text-compact text-destructive" data-testid="identity-import-error">{{ error }}</p>
 
             <div v-if="preview" class="space-y-2" data-testid="identity-import-preview">
-                <p class="text-[13px] text-muted-foreground" data-testid="identity-import-counts">
+                <p class="text-compact text-muted-foreground" data-testid="identity-import-counts">
                     {{ counts.add ?? 0 }} to add, {{ counts.change ?? 0 }} to change,
                     <template v-if="counts.keep">{{ counts.keep }} to keep on file, </template>{{ counts.unchanged ?? 0 }} unchanged, {{ counts.skip ?? 0 }} skipped,
                     {{ counts.refused ?? 0 }} refused.
                     <span v-if="notChecked" data-testid="identity-import-not-checked">{{ notChecked }} Steam {{ notChecked === 1 ? 'ID was' : 'IDs were' }} not checked with Steam.</span>
                 </p>
                 <div class="overflow-x-auto rounded-md border border-border">
-                    <table class="w-full text-left text-[13px]">
-                        <thead class="bg-muted/50 text-xs text-muted-foreground">
+                    <table class="w-full text-left text-compact">
+                        <thead class="bg-muted/50 text-caption text-muted-foreground">
                             <tr>
                                 <th class="px-2 py-1.5 font-medium">Line</th>
                                 <th class="px-2 py-1.5 font-medium">Trooper</th>
@@ -211,22 +211,22 @@ function runImport() {
                                 <td class="px-2 py-1.5">{{ line.trooper }}</td>
                                 <td class="px-2 py-1.5">{{ line.game }}</td>
                                 <td class="px-2 py-1.5">
-                                    <span class="font-mono text-xs break-all">{{ line.platformId }}</span>
-                                    <span v-if="line.idKind" class="block text-xs text-muted-foreground" :data-testid="`identity-import-kind-${line.line}`">
+                                    <span class="font-mono text-caption break-all">{{ line.platformId }}</span>
+                                    <span v-if="line.idKind" class="block text-caption text-muted-foreground" :data-testid="`identity-import-kind-${line.line}`">
                                         {{ line.idKind }}<template v-if="line.lookup === 'found'"> (from game server)</template>
                                     </span>
-                                    <span v-if="line.gamertag" class="block text-xs text-muted-foreground" :data-testid="`identity-import-gamertag-${line.line}`">
+                                    <span v-if="line.gamertag" class="block text-caption text-muted-foreground" :data-testid="`identity-import-gamertag-${line.line}`">
                                         gamertag {{ line.gamertag }}
                                     </span>
-                                    <span v-if="line.status === 'change'" class="block text-xs text-muted-foreground">was {{ line.current }}</span>
+                                    <span v-if="line.status === 'change'" class="block text-caption text-muted-foreground">was {{ line.current }}</span>
                                 </td>
                                 <td class="px-2 py-1.5">
                                     <Badge :variant="STATUS[line.status]?.variant ?? 'neutral'">{{ STATUS[line.status]?.label ?? line.status }}</Badge>
-                                    <span v-if="line.notServing && line.status !== 'refused'" class="mt-1 block text-xs text-muted-foreground" :data-testid="`identity-import-not-serving-${line.line}`">
+                                    <span v-if="line.notServing && line.status !== 'refused'" class="mt-1 block text-caption text-muted-foreground" :data-testid="`identity-import-not-serving-${line.line}`">
                                         Not serving, kept for if they rejoin.
                                     </span>
-                                    <span v-if="line.reason" class="mt-1 block text-xs text-muted-foreground">{{ line.reason }}</span>
-                                    <span v-if="line.steam === 'not_checked'" class="mt-1 block text-xs text-muted-foreground">Not checked with Steam.</span>
+                                    <span v-if="line.reason" class="mt-1 block text-caption text-muted-foreground">{{ line.reason }}</span>
+                                    <span v-if="line.steam === 'not_checked'" class="mt-1 block text-caption text-muted-foreground">Not checked with Steam.</span>
                                 </td>
                             </tr>
                         </tbody>

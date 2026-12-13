@@ -13,7 +13,7 @@ const { active, title, steps, index, restart, exit } = useTutorial();
     <div
         v-if="active"
         role="status"
-        class="flex h-9 items-center gap-3 bg-changelog px-4 text-[13px] text-white"
+        class="flex h-9 items-center gap-3 bg-changelog px-4 text-compact text-white"
         data-slot="shell-bar"
         data-tone="tutorial"
         data-testid="tutorial-banner"

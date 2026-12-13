@@ -12,7 +12,7 @@ export const Fallback = {
         template: `
             <div class="flex items-center gap-3">
                 <Avatar><AvatarFallback>AT</AvatarFallback></Avatar>
-                <Avatar class="size-6 text-[10px]"><AvatarFallback>BS</AvatarFallback></Avatar>
+                <Avatar class="size-6 text-micro"><AvatarFallback>BS</AvatarFallback></Avatar>
                 <Avatar class="size-12"><AvatarFallback>CD</AvatarFallback></Avatar>
             </div>`,
     }),

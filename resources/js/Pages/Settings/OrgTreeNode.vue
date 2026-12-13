@@ -48,21 +48,21 @@ const callsign = computed(() => (props.node.callsign && props.node.callsign !== 
             tabindex="0"
             :aria-selected="false"
             :title="`${node.name}, ${node.refNote}`"
-            class="flex h-8 cursor-pointer items-center gap-1.5 pr-3 text-[13px] text-muted-foreground hover:bg-muted/60"
+            class="flex h-8 cursor-pointer items-center gap-1.5 pr-3 text-compact text-muted-foreground hover:bg-muted/60"
             :style="indent"
             @click="emit('reference', node.id)"
             @keydown.enter.space.prevent="emit('reference', node.id)"
         >
             <PhArrowBendDownRight class="size-3.5 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 truncate">{{ node.name }} <span class="text-[11px]">{{ node.refNote }}</span></span>
+            <span class="min-w-0 truncate">{{ node.name }} <span class="text-micro">{{ node.refNote }}</span></span>
             <span
                 v-if="gameChip"
                 :data-testid="`ref-game-${node.refParentId}-${node.id}`"
-                class="shrink-0 rounded-sm border border-border px-1 font-mono text-[10px] font-semibold tracking-wide"
+                class="shrink-0 rounded-sm border border-border px-1 font-mono text-micro font-semibold tracking-wide"
                 :title="gameChip.title"
                 >{{ gameChip.text }}</span
             >
-            <span class="ml-auto shrink-0 font-mono text-[11px]">{{ callsign ?? '' }}</span>
+            <span class="ml-auto shrink-0 font-mono text-micro">{{ callsign ?? '' }}</span>
         </div>
     </li>
     <li v-else role="none">
@@ -74,7 +74,7 @@ const callsign = computed(() => (props.node.callsign && props.node.callsign !== 
             :aria-current="node.id === selectedId ? 'true' : undefined"
             :aria-expanded="node.children.length ? !collapsed.has(node.id) : undefined"
             :data-highlighted="node.id === highlightId || undefined"
-            class="relative flex h-8 cursor-pointer items-center gap-1.5 pr-3 text-[13px] transition-shadow duration-700 hover:bg-muted/60"
+            class="relative flex h-8 cursor-pointer items-center gap-1.5 pr-3 text-compact transition-shadow duration-700 hover:bg-muted/60"
             :class="{
                 'text-muted-foreground': node.empty,
                 'opacity-60': node.inactive,
@@ -113,7 +113,7 @@ const callsign = computed(() => (props.node.callsign && props.node.callsign !== 
             <span
                 v-if="gameChip"
                 :data-testid="`unit-game-${node.id}`"
-                class="shrink-0 rounded-sm border border-border bg-muted/50 px-1 font-mono text-[10px] font-semibold tracking-wide text-foreground/80"
+                class="shrink-0 rounded-sm border border-border bg-muted/50 px-1 font-mono text-micro font-semibold tracking-wide text-foreground/80"
                 :title="gameChip.title"
                 :aria-label="`Game: ${gameChip.title}`"
                 >{{ gameChip.text }}</span
@@ -122,10 +122,10 @@ const callsign = computed(() => (props.node.callsign && props.node.callsign !== 
             <span
                 v-if="node.deactivated_at"
                 :data-testid="`unit-inactive-${node.id}`"
-                class="shrink-0 rounded-sm border border-border px-1 text-[10px] font-medium text-muted-foreground"
+                class="shrink-0 rounded-sm border border-border px-1 text-micro font-medium text-muted-foreground"
                 >Inactive</span
             >
-            <span class="ml-auto shrink-0 pl-2 font-mono text-[11px] font-normal text-muted-foreground">{{ callsign ?? '' }}</span>
+            <span class="ml-auto shrink-0 pl-2 font-mono text-micro font-normal text-muted-foreground">{{ callsign ?? '' }}</span>
         </div>
 
         <ul v-if="node.children.length && !collapsed.has(node.id)" role="group">

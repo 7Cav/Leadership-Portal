@@ -61,7 +61,7 @@ function pathOf(url) {
 
 <template>
     <SidebarGroup v-if="items.length" data-testid="nav-group-bookmarks" class="py-0">
-        <SidebarGroupLabel class="h-7 text-xs font-semibold text-muted-foreground">Bookmarks</SidebarGroupLabel>
+        <SidebarGroupLabel class="h-7 text-caption font-semibold text-muted-foreground">Bookmarks</SidebarGroupLabel>
         <SidebarMenu ref="list" class="gap-0.5">
             <SidebarMenuItem v-for="(item, index) in items" :key="item.id" :data-bookmark="item.id">
                 <SidebarMenuButton as-child :is-active="pathOf(page.url) === item.href" :tooltip="item.label">

@@ -161,7 +161,7 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
 <template>
     <div
         ref="root"
-        class="template-visual h-[300px] max-w-full overflow-auto rounded-md border border-input bg-background px-3.5 py-3 text-[13px] leading-relaxed whitespace-pre-wrap outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-invalid:border-destructive/60"
+        class="template-visual h-[300px] max-w-full overflow-auto rounded-md border border-input bg-background px-3.5 py-3 text-compact leading-relaxed whitespace-pre-wrap outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-invalid:border-destructive/60"
         role="textbox"
         aria-multiline="true"
         :contenteditable="disabled ? 'false' : 'true'"
@@ -194,7 +194,7 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
     border-radius: 4px;
     background: color-mix(in oklab, var(--primary) 16%, transparent);
     color: var(--gold-ink);
-    font-size: 12px;
+    font-size: var(--text-caption);
     font-weight: 600;
     line-height: 1.55;
     white-space: nowrap;
@@ -213,7 +213,7 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
 .template-visual .tpl-edge[data-edge='close'] {
     padding: 0 4px;
     border-color: color-mix(in oklab, var(--primary) 35%, transparent);
-    font-size: 10px;
+    font-size: var(--text-micro);
     opacity: 0.8;
 }
 
@@ -242,7 +242,7 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
     background: var(--muted);
     color: var(--muted-foreground);
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: var(--text-caption);
     white-space: pre;
     cursor: default;
     user-select: all;
@@ -291,7 +291,7 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
     display: block;
     margin-bottom: 2px;
     color: var(--gold-ink);
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     font-weight: 500;
     white-space: nowrap;
 }
@@ -306,7 +306,7 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
     border-color: color-mix(in oklab, var(--primary) 45%, transparent);
     background: color-mix(in oklab, var(--primary) 14%, transparent);
     color: var(--gold-ink);
-    font-size: 11px;
+    font-size: var(--text-micro);
     font-weight: 600;
     user-select: none;
 }

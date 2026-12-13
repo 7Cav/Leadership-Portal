@@ -199,7 +199,7 @@ function rowClass(row, next) {
                 <label for="week-select" class="sr-only">Week</label>
                 <NativeSelect
                     id="week-select"
-                    class="h-8 w-auto border-transparent bg-transparent text-[13px] font-medium shadow-none hover:bg-muted"
+                    class="h-8 w-auto border-transparent bg-transparent text-compact font-medium shadow-none hover:bg-muted"
                     :model-value="weekKey"
                     data-testid="week-select"
                     @update:model-value="goToWeek"
@@ -261,16 +261,16 @@ function rowClass(row, next) {
                                     <component :is="row.expanded ? PhCaretDown : PhCaretRight" class="size-4" aria-hidden="true" />
                                 </button>
                                 <span class="min-w-0 flex-1">
-                                    <span :class="row.level === 1 ? 'text-[16px] font-semibold' : row.hasChildren ? 'font-semibold' : 'font-medium group-hover:underline'">{{ row.node.name }}</span>
-                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="outline-callsign">{{ shownCallsign(row.node.callsign) }}</span>
+                                    <span :class="row.level === 1 ? 'text-section font-semibold' : row.hasChildren ? 'font-semibold' : 'font-medium group-hover:underline'">{{ row.node.name }}</span>
+                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-caption font-normal text-muted-foreground" data-testid="outline-callsign">{{ shownCallsign(row.node.callsign) }}</span>
                                     <!-- A sent snapshot this row depends on cannot be read: no numbers, never a plausible zero. -->
-                                    <span v-if="!row.node.kpis && !row.node.coverage?.missing?.length" class="block text-[12px] text-warning" data-testid="kpis-unavailable">
+                                    <span v-if="!row.node.kpis && !row.node.coverage?.missing?.length" class="block text-caption text-warning" data-testid="kpis-unavailable">
                                         Figures unavailable: a sent report below cannot be read
                                     </span>
                                     <span
                                         v-else
                                         class="block truncate text-muted-foreground tabular-nums"
-                                        :class="row.level === 1 ? 'text-[14px]' : 'text-[12px]'"
+                                        :class="row.level === 1 ? 'text-body' : 'text-caption'"
                                         :title="outlineLine(row.node, byId, { summary: row.level === 1 })"
                                         data-testid="outline-line"
                                         >{{ outlineLine(row.node, byId, { summary: row.level === 1 }) }}</span
@@ -284,7 +284,7 @@ function rowClass(row, next) {
                     </div>
                 </section>
 
-                <p class="mt-3 text-[12px] text-muted-foreground">
+                <p class="mt-3 text-caption text-muted-foreground">
                     A unit's figures come from the sent reports below it only. Live drafts never stand in for them.
                 </p>
             </template>

@@ -47,7 +47,7 @@ const open = computed(() => {
 
     <DocsLayout :contents="contents" :current="guide.url" :search="search" :tutorial="tutorial">
         <article class="max-w-[680px]" data-testid="guide">
-            <div v-if="from" class="mb-5 flex items-center gap-2.5 rounded-md bg-primary/12 px-3 py-2 text-[13px]" data-testid="came-from">
+            <div v-if="from" class="mb-5 flex items-center gap-2.5 rounded-md bg-primary/12 px-3 py-2 text-compact" data-testid="came-from">
                 <PhArrowBendUpLeft aria-hidden="true" />
                 <span>You opened this from {{ from.label }}.</span>
                 <Link :href="from.href" class="ml-auto font-semibold whitespace-nowrap text-gold-ink hover:underline">
@@ -55,17 +55,17 @@ const open = computed(() => {
                 </Link>
             </div>
 
-            <nav aria-label="Breadcrumb" class="mb-2 text-[12px] text-muted-foreground" data-testid="guide-breadcrumb">
+            <nav aria-label="Breadcrumb" class="mb-2 text-caption text-muted-foreground" data-testid="guide-breadcrumb">
                 <ol class="flex flex-wrap items-center gap-1.5">
                     <li><Link href="/docs" class="hover:text-foreground hover:underline">Docs</Link></li>
                     <li aria-hidden="true">/</li>
                     <li>{{ guide.section.title }}</li>
                 </ol>
             </nav>
-            <h1 class="text-[24px] leading-8 font-semibold">{{ guide.title }}</h1>
+            <h1 class="text-page-title leading-8 font-semibold">{{ guide.title }}</h1>
             <p class="mt-1 mb-4 max-w-[60ch] text-muted-foreground">{{ guide.summary }}</p>
 
-            <div class="mb-6 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+            <div class="mb-6 flex flex-wrap items-center gap-2 text-caption font-medium text-muted-foreground">
                 <span class="inline-flex h-5 items-center gap-1.5 rounded-sm bg-muted px-1.5" data-testid="guide-audience">
                     <PhUsers aria-hidden="true" />{{ audienceLabel(guide.audience) }}
                 </span>
@@ -90,13 +90,13 @@ const open = computed(() => {
             <!-- On a narrow screen "On this page" sits here, folded, since the right rail is below the guide. -->
             <details v-if="guide.headings.length > 1" class="group mb-6 rounded-md border border-border bg-card xl:hidden" data-testid="on-this-page-mobile">
                 <summary
-                    class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3.5 py-2.5 text-[13px] font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                    class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3.5 py-2.5 text-compact font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
                 >
                     On this page
                     <span class="font-normal text-muted-foreground">{{ guide.headings.length }} steps</span>
                     <PhCaretDown class="ml-auto transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <ol class="border-t border-border px-3.5 py-2 text-[13.5px]">
+                <ol class="border-t border-border px-3.5 py-2 text-body">
                     <li v-for="(heading, index) in guide.headings" :key="heading.id">
                         <a :href="`#${heading.id}`" class="flex gap-2.5 rounded-md py-1.5 hover:text-foreground hover:underline">
                             <span class="w-4 flex-none text-right text-muted-foreground tabular-nums">{{ index + 1 }}</span>{{ heading.text }}
@@ -113,7 +113,7 @@ const open = computed(() => {
 
             <nav v-if="previous || next" class="mt-10 grid grid-cols-1 gap-3 border-t border-border pt-5 sm:grid-cols-2" aria-label="More guides">
                 <Link v-if="previous" :href="previous.url" rel="prev" class="rounded-md border border-border bg-card px-3.5 py-3 hover:border-input">
-                    <small class="flex items-center gap-1 text-xs text-muted-foreground"><PhArrowLeft aria-hidden="true" />Previous</small>
+                    <small class="flex items-center gap-1 text-caption text-muted-foreground"><PhArrowLeft aria-hidden="true" />Previous</small>
                     <span class="font-medium">{{ previous.title }}</span>
                 </Link>
                 <Link
@@ -123,7 +123,7 @@ const open = computed(() => {
                     class="rounded-md border border-border bg-card px-3.5 py-3 hover:border-input sm:col-start-2 sm:text-right"
                     data-testid="next-guide"
                 >
-                    <small class="flex items-center gap-1 text-xs text-muted-foreground sm:justify-end">Next<PhArrowRight aria-hidden="true" /></small>
+                    <small class="flex items-center gap-1 text-caption text-muted-foreground sm:justify-end">Next<PhArrowRight aria-hidden="true" /></small>
                     <span class="font-medium">{{ next.title }}</span>
                 </Link>
             </nav>

@@ -23,10 +23,10 @@ const confirmed = computed(() => confirmedText(props.presence));
 
 <template>
     <Badge v-if="presence?.check === 'conflict'" variant="bad" class="font-normal" :data-testid="testid">{{ text }}</Badge>
-    <span v-else-if="text" class="inline-flex items-center gap-1 text-xs text-destructive" :data-testid="testid">
+    <span v-else-if="text" class="inline-flex items-center gap-1 text-caption text-destructive" :data-testid="testid">
         <PhWarningCircle class="size-3.5 shrink-0" weight="fill" aria-hidden="true" />{{ text }}
     </span>
-    <span v-else-if="confirmed" class="inline-flex items-center gap-1 text-xs text-success" :data-testid="testid">
+    <span v-else-if="confirmed" class="inline-flex items-center gap-1 text-caption text-success" :data-testid="testid">
         <PhCheckCircle class="size-3.5 shrink-0" weight="fill" aria-hidden="true" />{{ confirmed }}
     </span>
 </template>

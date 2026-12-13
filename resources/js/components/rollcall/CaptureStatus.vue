@@ -56,7 +56,7 @@ const telemetryTooltip = computed(() => (failed.value ? `${reason.value} Nothing
 <template>
     <p
         v-if="capture"
-        class="mt-4 flex items-center gap-2 text-[13px]"
+        class="mt-4 flex items-center gap-2 text-compact"
         :title="tooltip"
         data-testid="capture-banner"
     >
@@ -67,7 +67,7 @@ const telemetryTooltip = computed(() => (failed.value ? `${reason.value} Nothing
     </p>
     <p
         v-else-if="telemetry"
-        class="mt-4 flex items-center gap-2 text-[13px]"
+        class="mt-4 flex items-center gap-2 text-compact"
         :title="telemetryTooltip"
         data-testid="telemetry-banner"
         :data-state="telemetry.state"

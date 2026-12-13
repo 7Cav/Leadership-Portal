@@ -69,7 +69,7 @@ const weeksText = (weeks) => `${weeks.length === 1 ? 'the week' : 'the weeks'} $
 <template>
     <div
         v-if="blockers.length && !upcoming"
-        class="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/7 px-3.5 py-3 text-[13px]"
+        class="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/7 px-3.5 py-3 text-compact"
         data-testid="review-blockers"
     >
         <PhWarning class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
@@ -81,28 +81,28 @@ const weeksText = (weeks) => `${weeks.length === 1 ? 'the week' : 'the weeks'} $
 
     <div class="mt-4 grid gap-4 xl:grid-cols-2">
         <section aria-labelledby="review-signatures">
-            <h3 id="review-signatures" class="mb-2 text-[13px] font-semibold">Signatures</h3>
+            <h3 id="review-signatures" class="mb-2 text-compact font-semibold">Signatures</h3>
             <dl class="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-5">
                 <div
                     v-for="(stat, index) in signatureStats"
                     :key="stat.label"
                     :class="cn('flex flex-col bg-card px-3 py-2.5', index === signatureStats.length - 1 && 'col-span-2 sm:col-span-1')"
                 >
-                    <dt class="text-xs text-muted-foreground">{{ stat.label }}</dt>
-                    <dd :class="cn('mt-auto pt-0.5 text-lg font-semibold tabular-nums', stat.tone)">{{ stat.value }}</dd>
+                    <dt class="text-caption text-muted-foreground">{{ stat.label }}</dt>
+                    <dd :class="cn('mt-auto pt-0.5 text-heading font-semibold tabular-nums', stat.tone)">{{ stat.value }}</dd>
                 </div>
             </dl>
         </section>
         <section aria-labelledby="review-practice">
-            <h3 id="review-practice" class="mb-2 text-[13px] font-semibold">Section practice</h3>
+            <h3 id="review-practice" class="mb-2 text-compact font-semibold">Section practice</h3>
             <dl class="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-5">
                 <div
                     v-for="(stat, index) in practiceStats"
                     :key="stat.label"
                     :class="cn('flex flex-col bg-card px-3 py-2.5', index === practiceStats.length - 1 && 'col-span-2 sm:col-span-1')"
                 >
-                    <dt class="text-xs text-muted-foreground">{{ stat.label }}</dt>
-                    <dd :class="cn('mt-auto pt-0.5 text-lg font-semibold tabular-nums', stat.tone)">{{ stat.value }}</dd>
+                    <dt class="text-caption text-muted-foreground">{{ stat.label }}</dt>
+                    <dd :class="cn('mt-auto pt-0.5 text-heading font-semibold tabular-nums', stat.tone)">{{ stat.value }}</dd>
                 </div>
             </dl>
         </section>
@@ -111,35 +111,35 @@ const weeksText = (weeks) => `${weeks.length === 1 ? 'the week' : 'the weeks'} $
     <div class="mt-5 grid items-start gap-5 xl:grid-cols-2">
         <section aria-labelledby="review-risk" class="rounded-lg border border-border bg-card" data-testid="at-risk">
             <div class="flex items-baseline justify-between px-4 pt-3.5 pb-1">
-                <h3 id="review-risk" class="text-[13px] font-semibold">At-risk warnings</h3>
-                <span class="text-xs text-muted-foreground tabular-nums">{{ risks.length }}</span>
+                <h3 id="review-risk" class="text-compact font-semibold">At-risk warnings</h3>
+                <span class="text-caption text-muted-foreground tabular-nums">{{ risks.length }}</span>
             </div>
             <ul v-if="risks.length" class="p-1.5">
                 <li v-for="risk in risks" :key="risk.trooperId" class="flex items-start gap-3 rounded-md p-2.5">
                     <PhWarning class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
                     <div class="min-w-0 flex-1">
-                        <p class="text-[13px] font-medium">{{ fullName(risk.trooper) }} has missed {{ risk.missed }} of the last {{ risk.windowWeeks }} weeks</p>
-                        <p class="mt-0.5 text-xs text-muted-foreground">At risk on attendance. Talk to them before the report goes up.</p>
+                        <p class="text-compact font-medium">{{ fullName(risk.trooper) }} has missed {{ risk.missed }} of the last {{ risk.windowWeeks }} weeks</p>
+                        <p class="mt-0.5 text-caption text-muted-foreground">At risk on attendance. Talk to them before the report goes up.</p>
                     </div>
                 </li>
             </ul>
-            <p v-else class="px-4 pt-1 pb-4 text-xs text-muted-foreground">No one is at risk on attendance this week.</p>
+            <p v-else class="px-4 pt-1 pb-4 text-caption text-muted-foreground">No one is at risk on attendance this week.</p>
         </section>
         <section aria-labelledby="review-makeups" class="rounded-lg border border-border bg-card" data-testid="makeup-owed">
             <div class="flex items-baseline justify-between px-4 pt-3.5 pb-1">
-                <h3 id="review-makeups" class="text-[13px] font-semibold">Owes a make-up</h3>
-                <span class="text-xs text-muted-foreground tabular-nums">{{ makeupOwed.length }}</span>
+                <h3 id="review-makeups" class="text-compact font-semibold">Owes a make-up</h3>
+                <span class="text-caption text-muted-foreground tabular-nums">{{ makeupOwed.length }}</span>
             </div>
             <ul v-if="makeupOwed.length" class="p-1.5">
                 <li v-for="row in makeupOwed" :key="row.trooper.id" class="flex items-start gap-3 rounded-md p-2.5">
                     <PhClockCounterClockwise class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
                     <div class="min-w-0 flex-1">
-                        <p class="text-[13px] font-medium">{{ fullName(row.trooper) }}</p>
-                        <p class="mt-0.5 text-xs text-muted-foreground">Make-up requested for {{ weeksText(row.weeks) }}. Mark Make-up complete once it is done.</p>
+                        <p class="text-compact font-medium">{{ fullName(row.trooper) }}</p>
+                        <p class="mt-0.5 text-caption text-muted-foreground">Make-up requested for {{ weeksText(row.weeks) }}. Mark Make-up complete once it is done.</p>
                     </div>
                 </li>
             </ul>
-            <p v-else class="px-4 pt-1 pb-4 text-xs text-muted-foreground">No one owes a make-up.</p>
+            <p v-else class="px-4 pt-1 pb-4 text-caption text-muted-foreground">No one owes a make-up.</p>
         </section>
         <slot name="changes" />
     </div>

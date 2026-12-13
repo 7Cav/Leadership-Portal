@@ -93,7 +93,7 @@ const edge = computed(() => !leaving.value && props.variant !== 'b' && playing.v
             </div>
         </AppShell>
         <div v-if="edge" class="pointer-events-none fixed inset-0 z-50 animate-motion-edge" aria-hidden="true" />
-        <div v-if="toast" role="status" class="fixed right-6 bottom-6 z-50 rounded-md border border-border bg-card px-4 py-3 text-[13px] shadow-floating animate-motion-toast">
+        <div v-if="toast" role="status" class="fixed right-6 bottom-6 z-50 rounded-md border border-border bg-card px-4 py-3 text-compact shadow-floating animate-motion-toast">
             Back in your own view, CPT R. Hale.
         </div>
     </div>

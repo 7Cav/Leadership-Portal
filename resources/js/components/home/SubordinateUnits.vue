@@ -60,7 +60,7 @@ const title = computed(() => {
 
 <template>
     <section aria-labelledby="units-title" data-testid="subordinate-units">
-        <h2 id="units-title" class="mb-3 text-[16px] font-semibold">{{ title }}</h2>
+        <h2 id="units-title" class="mb-3 text-section font-semibold">{{ title }}</h2>
 
         <EmptyState v-if="!units.length" :icon="PhUsersThree" title="No units in your scope yet" class="rounded-md border border-border bg-card py-10" data-testid="no-units">
             The units under your command, with their KPIs and report status, are compared here once one is assigned to you.
@@ -78,8 +78,8 @@ const title = computed(() => {
                         >
                             {{ row.unit.name }}
                         </Link>
-                        <span class="ml-1.5 font-mono text-[12px] text-muted-foreground">{{ row.unit.designation }}</span>
-                        <span v-if="row.unit.practiceSlot" class="block text-xs text-muted-foreground" :data-testid="`practice-slot-${row.unit.id}`">
+                        <span class="ml-1.5 font-mono text-caption text-muted-foreground">{{ row.unit.designation }}</span>
+                        <span v-if="row.unit.practiceSlot" class="block text-caption text-muted-foreground" :data-testid="`practice-slot-${row.unit.id}`">
                             Practice {{ slotLabel(row.unit.practiceSlot) }}
                         </span>
                     </span>

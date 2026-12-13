@@ -16,5 +16,5 @@ const range = computed(() => `(${weekLabel(props.week)})`);
 </script>
 
 <template>
-    <span>{{ lead }} <span class="inline-block text-sm font-normal text-muted-foreground sm:text-base">{{ range }}</span></span>
+    <span>{{ lead }} <span class="inline-block text-body font-normal text-muted-foreground sm:text-section">{{ range }}</span></span>
 </template>

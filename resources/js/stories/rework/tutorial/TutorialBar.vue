@@ -14,7 +14,7 @@ defineProps({
 </script>
 
 <template>
-    <div role="status" class="flex h-9 items-center gap-3 bg-changelog px-4 text-[13px] text-white" data-slot="shell-bar" data-tone="tutorial">
+    <div role="status" class="flex h-9 items-center gap-3 bg-changelog px-4 text-compact text-white" data-slot="shell-bar" data-tone="tutorial">
         <PhGraduationCap class="size-4 shrink-0" weight="bold" aria-hidden="true" />
         <p class="min-w-0 truncate">
             <strong class="font-semibold">{{ title }}</strong>

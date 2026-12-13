@@ -81,7 +81,7 @@ const noteId = useId();
                                     {{ tile.kpi.label }}
                                 </button>
                             </TooltipTrigger>
-                            <TooltipContent class="max-w-xs space-y-1 text-xs" :data-testid="`kpi-hint-${tile.kpi.key}`">
+                            <TooltipContent class="max-w-xs space-y-1 text-caption" :data-testid="`kpi-hint-${tile.kpi.key}`">
                                 <p>{{ ABOUT[tile.kpi.key] }}</p>
                                 <p v-if="tile.kpi.key === 'strength' && kpis.current.headcount != null">Headcount {{ kpis.current.headcount }}, with staff.</p>
                                 <p v-if="tile.note === 'roster'">{{ rosterText[0] }}<template v-if="rosterAt">{{ rosterAt }}Z{{ rosterText[1] }}</template></p>
@@ -96,7 +96,7 @@ const noteId = useId();
                 <template #trend>
                     <span class="mt-1 block h-6">
                         <Sparkline v-if="tile.trend" :series="tile.series" :label="tile.kpi.label" :format="tile.format" :width="96" :height="22" color="var(--muted-foreground)" />
-                        <span v-else class="text-[12px] text-muted-foreground" data-testid="building-history">Building history</span>
+                        <span v-else class="text-caption text-muted-foreground" data-testid="building-history">Building history</span>
                     </span>
                 </template>
             </Figure>
@@ -107,7 +107,7 @@ const noteId = useId();
         <div :class="rosterProblem || loaProblem ? 'mt-2 space-y-1' : 'sr-only'" data-testid="kpi-sources">
             <p
                 :id="`${noteId}-roster`"
-                class="flex items-center gap-1.5 text-xs"
+                class="flex items-center gap-1.5 text-caption"
                 :class="rosterProblem ? 'text-warning' : 'text-muted-foreground'"
                 :role="rosterProblem ? 'status' : undefined"
                 :hidden="!rosterProblem && loaProblem ? true : undefined"

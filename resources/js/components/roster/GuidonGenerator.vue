@@ -120,7 +120,7 @@ async function downloadPng() {
         </div>
 
         <fieldset class="space-y-2">
-            <legend class="text-[13px] font-medium">Format</legend>
+            <legend class="text-compact font-medium">Format</legend>
             <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Format">
                 <button
                     v-for="f in formatPreviews"
@@ -129,18 +129,18 @@ async function downloadPng() {
                     role="radio"
                     :aria-checked="form.format === f.value"
                     :data-testid="`guidon-format-${f.value}`"
-                    class="flex flex-col items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs outline-offset-2 hover:bg-muted/60 aria-checked:border-primary aria-checked:bg-muted aria-checked:font-medium"
+                    class="flex flex-col items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-caption outline-offset-2 hover:bg-muted/60 aria-checked:border-primary aria-checked:bg-muted aria-checked:font-medium"
                     @click="form.format = f.value"
                 >
                     <Guidon :design="f.design" :height="24" />
                     {{ f.label }}
                 </button>
             </div>
-            <p v-if="form.errors.format" class="text-xs text-destructive">{{ form.errors.format }}</p>
+            <p v-if="form.errors.format" class="text-caption text-destructive">{{ form.errors.format }}</p>
         </fieldset>
 
         <fieldset v-for="half in halves" :key="half.key" class="space-y-2">
-            <legend class="text-[13px] font-medium">{{ half.label }}</legend>
+            <legend class="text-compact font-medium">{{ half.label }}</legend>
             <div v-if="half.color !== false" class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="`${half.label} color`">
                 <button
                     v-for="color in PALETTE"
@@ -154,7 +154,7 @@ async function downloadPng() {
                     :style="{ backgroundColor: color.hex }"
                     @click="pickColor(half.key, color.hex)"
                 ></button>
-                <label class="ml-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <label class="ml-1 flex items-center gap-1.5 text-caption text-muted-foreground">
                     Custom
                     <input
                         type="color"
@@ -164,9 +164,9 @@ async function downloadPng() {
                         @input="pickColor(half.key, $event.target.value)"
                     />
                 </label>
-                <span class="font-mono text-xs text-muted-foreground">{{ form[half.key] }}</span>
+                <span class="font-mono text-caption text-muted-foreground">{{ form[half.key] }}</span>
             </div>
-            <p v-if="half.color !== false && form.errors[half.key]" class="text-xs text-destructive">{{ form.errors[half.key] }}</p>
+            <p v-if="half.color !== false && form.errors[half.key]" class="text-caption text-destructive">{{ form.errors[half.key] }}</p>
             <div class="space-y-1">
                 <Label :for="`guidon-${half.text}`">{{ half.label }} text</Label>
                 <!-- A plain input, not the Input component: its own copy of the value would put a dropped character back. -->
@@ -178,10 +178,10 @@ async function downloadPng() {
                     autocomplete="off"
                     :data-testid="`guidon-${half.text}`"
                     :aria-invalid="!!form.errors[half.text]"
-                    class="h-8 w-32 rounded-md border border-input bg-card px-2.5 py-1 font-mono text-[13px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
+                    class="h-8 w-32 rounded-md border border-input bg-card px-2.5 py-1 font-mono text-compact outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
                     @input="setText(half.text, $event)"
                 />
-                <p v-if="form.errors[half.text]" class="text-xs text-destructive">{{ form.errors[half.text] }}</p>
+                <p v-if="form.errors[half.text]" class="text-caption text-destructive">{{ form.errors[half.text] }}</p>
             </div>
             <div v-if="placed" class="flex items-center gap-1" role="radiogroup" :aria-label="`${half.label} text placement`">
                 <button
@@ -191,7 +191,7 @@ async function downloadPng() {
                     role="radio"
                     :aria-checked="form[half.align] === a.value"
                     :data-testid="`guidon-${half.align}-${a.value}`"
-                    class="h-7 rounded-md border border-border px-2.5 text-xs aria-checked:border-primary aria-checked:bg-muted aria-checked:font-medium"
+                    class="h-7 rounded-md border border-border px-2.5 text-caption aria-checked:border-primary aria-checked:bg-muted aria-checked:font-medium"
                     @click="form[half.align] = a.value"
                 >
                     {{ a.label }}
@@ -210,27 +210,27 @@ async function downloadPng() {
                 data-testid="guidon-large"
                 :aria-invalid="!!form.errors.large"
                 aria-describedby="guidon-large-hint"
-                class="h-8 w-16 rounded-md border border-input bg-card px-2.5 py-1 font-mono text-[13px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
+                class="h-8 w-16 rounded-md border border-input bg-card px-2.5 py-1 font-mono text-compact outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
                 @input="setLarge"
             />
-            <p id="guidon-large-hint" class="text-xs text-muted-foreground">
+            <p id="guidon-large-hint" class="text-caption text-muted-foreground">
                 Optional. One or two capital letters or digits most of the height of the flag at the left, in the opposite color of each half. The texts move just right of it, left aligned, and take the opposite color too.
             </p>
-            <p v-if="form.errors.large" class="text-xs text-destructive">{{ form.errors.large }}</p>
+            <p v-if="form.errors.large" class="text-caption text-destructive">{{ form.errors.large }}</p>
         </div>
 
-        <p class="text-xs text-muted-foreground">Up to {{ MAX_TEXT }} capital letters, digits, ., /, - or spaces on each half. The text takes the other color of the flag when it reads on its half, otherwise black or white.</p>
+        <p class="text-caption text-muted-foreground">Up to {{ MAX_TEXT }} capital letters, digits, ., /, - or spaces on each half. The text takes the other color of the flag when it reads on its half, otherwise black or white.</p>
 
-        <p v-if="close" role="status" class="flex items-center gap-1.5 text-xs text-warning" data-testid="guidon-too-close">
+        <p v-if="close" role="status" class="flex items-center gap-1.5 text-caption text-warning" data-testid="guidon-too-close">
             <PhWarning aria-hidden="true" />The two colors are too close to tell apart. Pick colors with more contrast.
         </p>
-        <p v-if="form.errors.guidon" role="alert" class="text-xs text-destructive">{{ form.errors.guidon }}</p>
+        <p v-if="form.errors.guidon" role="alert" class="text-caption text-destructive">{{ form.errors.guidon }}</p>
 
         <div class="flex flex-wrap items-center gap-2">
             <Button variant="primary" type="submit" :disabled="form.processing || unchanged" data-testid="guidon-save">Save guidon</Button>
             <Button type="button" variant="secondary" data-testid="guidon-download-svg" @click="downloadSvg"><PhDownloadSimple />Download SVG</Button>
             <Button type="button" variant="secondary" data-testid="guidon-download-png" @click="downloadPng"><PhDownloadSimple />Download PNG</Button>
-            <span class="text-xs text-muted-foreground">Nothing is saved until you save.</span>
+            <span class="text-caption text-muted-foreground">Nothing is saved until you save.</span>
         </div>
     </form>
 </template>

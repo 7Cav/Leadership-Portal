@@ -112,8 +112,8 @@ onBeforeUnmount(() => {
         ]"
     >
         <div class="flex items-center gap-2 border-b border-border px-4 py-2.5">
-            <p class="text-[12px] font-semibold text-changelog dark:text-foreground">Step {{ index + 1 }} of {{ steps.length }}</p>
-            <p class="text-[12px] text-muted-foreground tabular-nums" data-testid="tutorial-coach-count">· {{ doneCount }} of {{ step.checklist?.length ?? 0 }} done</p>
+            <p class="text-caption font-semibold text-changelog dark:text-foreground">Step {{ index + 1 }} of {{ steps.length }}</p>
+            <p class="text-caption text-muted-foreground tabular-nums" data-testid="tutorial-coach-count">· {{ doneCount }} of {{ step.checklist?.length ?? 0 }} done</p>
             <button
                 type="button"
                 class="ml-auto grid size-6 place-items-center rounded text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -128,10 +128,10 @@ onBeforeUnmount(() => {
             </button>
         </div>
         <div class="px-4 pt-3 pb-4">
-            <h2 id="tutorial-coach-title" class="text-[15px] leading-[22px] font-semibold">{{ step.title }}</h2>
+            <h2 id="tutorial-coach-title" class="text-section leading-[22px] font-semibold">{{ step.title }}</h2>
             <div v-show="open" id="tutorial-coach-body">
-                <p class="mt-1 text-[13px] leading-[19px] text-muted-foreground">{{ step.body }}</p>
-                <ol class="mt-3 space-y-1.5 text-[13px]" data-testid="tutorial-checklist">
+                <p class="mt-1 text-compact leading-[19px] text-muted-foreground">{{ step.body }}</p>
+                <ol class="mt-3 space-y-1.5 text-compact" data-testid="tutorial-checklist">
                     <li v-for="item in step.checklist" :key="item.label" class="flex items-start gap-2" :data-done="item.done">
                         <PhCheckCircle v-if="item.done" weight="fill" class="mt-px size-4 shrink-0 text-changelog dark:text-foreground" aria-hidden="true" />
                         <PhCircle v-else class="mt-px size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -139,17 +139,17 @@ onBeforeUnmount(() => {
                         <span class="sr-only">{{ item.done ? '(done)' : '(to do)' }}</span>
                     </li>
                 </ol>
-                <p v-if="step.note" class="mt-3 border-l-2 border-border pl-2.5 text-[12px] leading-[18px] text-muted-foreground">{{ step.note }}</p>
+                <p v-if="step.note" class="mt-3 border-l-2 border-border pl-2.5 text-caption leading-[18px] text-muted-foreground">{{ step.note }}</p>
             </div>
         </div>
         <div v-show="open" class="flex items-center gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
             <Button variant="ghost" size="sm" :disabled="index === 0" data-testid="tutorial-back" @click="back">Back</Button>
-            <Link :href="step.href" class="text-[12px] text-muted-foreground underline underline-offset-2 hover:text-foreground">Go to the page</Link>
+            <Link :href="step.href" class="text-caption text-muted-foreground underline underline-offset-2 hover:text-foreground">Go to the page</Link>
             <template v-if="index < steps.length - 1">
                 <Button v-if="!stepDone" variant="ghost" size="sm" class="ml-auto" data-testid="tutorial-skip" @click="skip">Skip</Button>
                 <button
                     type="button"
-                    class="inline-flex h-7 items-center rounded-md border border-changelog bg-changelog px-2.5 text-[12px] font-medium text-white hover:bg-changelog/90 disabled:cursor-not-allowed disabled:opacity-45"
+                    class="inline-flex h-7 items-center rounded-md border border-changelog bg-changelog px-2.5 text-caption font-medium text-white hover:bg-changelog/90 disabled:cursor-not-allowed disabled:opacity-45"
                     :class="stepDone ? 'ml-auto' : ''"
                     :disabled="!stepDone"
                     :title="stepDone ? undefined : 'Finish every item above first, or Skip'"
@@ -159,10 +159,10 @@ onBeforeUnmount(() => {
                     Next step
                 </button>
             </template>
-            <span v-else-if="steps.every((s) => s.done)" class="ml-auto inline-flex items-center gap-1.5 text-[12px] font-semibold" data-testid="tutorial-last">
+            <span v-else-if="steps.every((s) => s.done)" class="ml-auto inline-flex items-center gap-1.5 text-caption font-semibold" data-testid="tutorial-last">
                 <PhCheckCircle weight="fill" class="size-4 text-changelog dark:text-foreground" aria-hidden="true" />Finished
             </span>
-            <span v-else class="ml-auto text-[12px] font-medium text-muted-foreground" data-testid="tutorial-last">Last step</span>
+            <span v-else class="ml-auto text-caption font-medium text-muted-foreground" data-testid="tutorial-last">Last step</span>
         </div>
     </aside>
 </template>

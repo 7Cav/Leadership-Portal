@@ -21,7 +21,7 @@ const { openSearch } = useDocsSearch();
         data-testid="docs-search-trigger"
         :class="
             cn(
-                'flex h-9 w-full items-center gap-2.5 rounded-md border border-input bg-card px-3 text-left text-[13px] text-muted-foreground hover:border-ring/60',
+                'flex h-9 w-full items-center gap-2.5 rounded-md border border-input bg-card px-3 text-left text-compact text-muted-foreground hover:border-ring/60',
                 props.class,
             )
         "
@@ -29,6 +29,6 @@ const { openSearch } = useDocsSearch();
     >
         <PhMagnifyingGlass class="size-4 shrink-0" aria-hidden="true" />
         <span class="min-w-0 flex-1 truncate">{{ placeholder }}</span>
-        <kbd class="hidden min-w-5 rounded-sm border border-border bg-muted px-1 text-center font-mono text-[11px] leading-4 sm:inline" aria-hidden="true">/</kbd>
+        <kbd class="hidden min-w-5 rounded-sm border border-border bg-muted px-1 text-center font-mono text-micro leading-4 sm:inline" aria-hidden="true">/</kbd>
     </button>
 </template>

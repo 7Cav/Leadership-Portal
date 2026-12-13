@@ -465,7 +465,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
         <CellLegend v-if="shows('weeks')" class="border-b border-border" />
 
         <div ref="table" v-sticky-head class="overflow-x-auto">
-            <table class="orbat w-full border-separate border-spacing-0 text-[14px]" :class="span > 6 && 'min-w-[1000px]'" aria-describedby="orbat-showing" :aria-busy="loading || undefined">
+            <table class="orbat w-full border-separate border-spacing-0 text-body" :class="span > 6 && 'min-w-[1000px]'" aria-describedby="orbat-showing" :aria-busy="loading || undefined">
                 <!-- Fixed widths, so the columns stand where they are whether a section is folded or open. -->
                 <colgroup>
                     <col />
@@ -515,7 +515,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                         <th v-if="shows('weeks')" scope="col">
                             <span class="block">Last 8 weeks</span>
                             <!-- Week ending, as the matrix and the reports label weeks; the full ranges are in the titles. -->
-                            <span class="mt-0.5 flex w-[104px] justify-between gap-2 text-[10px] font-normal tabular-nums" data-testid="strip-ends">
+                            <span class="mt-0.5 flex w-[104px] justify-between gap-2 text-micro font-normal tabular-nums" data-testid="strip-ends">
                                 <span :title="weekTitle(stripWeeks[0])">{{ weekEndTick(stripWeeks[0]) }}</span
                                 ><span :title="weekTitle(stripWeeks[STRIP - 1])">{{ weekEndTick(stripWeeks[STRIP - 1]) }}</span>
                             </span>
@@ -563,15 +563,15 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                                     <div class="flex min-w-[17rem] items-center gap-2.5">
                                         <!-- The company's or platoon's guidon, or the nearest one above; the name beside it says whose. -->
                                         <Guidon v-if="['company', 'platoon'].includes(row.unit.type)" :design="row.unit.headerGuidon" :height="12" />
-                                        <span class="text-[14px] leading-tight font-semibold">
-                                            {{ row.unit.name }} <span class="font-mono text-[12px] font-normal text-muted-foreground">{{ shownCallsign(row.unit.callsign) }}</span>
-                                            <span v-if="showNicknames && row.unit.label" class="text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
+                                        <span class="text-body leading-tight font-semibold">
+                                            {{ row.unit.name }} <span class="font-mono text-caption font-normal text-muted-foreground">{{ shownCallsign(row.unit.callsign) }}</span>
+                                            <span v-if="showNicknames && row.unit.label" class="text-caption font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                         </span>
                                     </div>
                                     <dl class="flex items-center gap-6 font-normal">
-                                        <div title="Everyone serving in the unit and under it, HQ staff included. New Recruits, ELOA and Reservists count on their own group."><dt class="text-[11px] leading-tight text-muted-foreground">Headcount</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums">{{ row.unit.kpis.strength }}</dd></div>
-                                        <div><dt class="text-[11px] leading-tight text-muted-foreground">RC 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[unitTone(row.unit.kpis.rc, row.counts)]" :title="quietTitle(row.counts)">{{ percentLabel(row.unit.kpis.rc) }}</dd></div>
-                                        <div><dt class="text-[11px] leading-tight text-muted-foreground">SP 30d</dt><dd class="text-[13px] leading-tight font-semibold tabular-nums" :class="toneClass[unitTone(row.unit.kpis.sp, row.counts)]" :title="quietTitle(row.counts)">{{ percentLabel(row.unit.kpis.sp) }}</dd></div>
+                                        <div title="Everyone serving in the unit and under it, HQ staff included. New Recruits, ELOA and Reservists count on their own group."><dt class="text-micro leading-tight text-muted-foreground">Headcount</dt><dd class="text-compact leading-tight font-semibold tabular-nums">{{ row.unit.kpis.strength }}</dd></div>
+                                        <div><dt class="text-micro leading-tight text-muted-foreground">RC 30d</dt><dd class="text-compact leading-tight font-semibold tabular-nums" :class="toneClass[unitTone(row.unit.kpis.rc, row.counts)]" :title="quietTitle(row.counts)">{{ percentLabel(row.unit.kpis.rc) }}</dd></div>
+                                        <div><dt class="text-micro leading-tight text-muted-foreground">SP 30d</dt><dd class="text-compact leading-tight font-semibold tabular-nums" :class="toneClass[unitTone(row.unit.kpis.sp, row.counts)]" :title="quietTitle(row.counts)">{{ percentLabel(row.unit.kpis.sp) }}</dd></div>
                                     </dl>
                                     <span class="inline-flex gap-1 font-normal">
                                         <StatusLabel v-if="row.counts.risk" tone="bad" class="tabular-nums">{{ row.counts.risk }} at-risk</StatusLabel>
@@ -601,9 +601,9 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                                         <span class="flex flex-wrap items-baseline gap-x-2 leading-tight font-semibold">
                                             <span><template v-for="(part, i) in highlightParts(row.label, query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span>
                                             <span class="font-normal text-muted-foreground tabular-nums" data-testid="section-count">({{ searching ? `${row.shown} of ${row.total}` : row.total }})</span>
-                                            <span v-if="row.callsign" class="font-mono text-[12px] font-normal text-muted-foreground" data-testid="section-callsign">{{ row.callsign }}</span>
+                                            <span v-if="row.callsign" class="font-mono text-caption font-normal text-muted-foreground" data-testid="section-callsign">{{ row.callsign }}</span>
                                             <template v-if="!row.hq">
-                                                <span v-if="showNicknames && row.unit.label" class="text-[12px] font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
+                                                <span v-if="showNicknames && row.unit.label" class="text-caption font-normal text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                                 <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" class="self-center" />
                                             </template>
                                         </span>
@@ -654,15 +654,15 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                             <td v-if="shows('billet')">
                                 <span class="inline-flex items-center gap-1.5">
                                     <span :title="row.trooper.billet && billetText(row) !== row.trooper.billet ? row.trooper.billet : undefined" data-testid="billet"><template v-for="(part, i) in highlightParts(billetText(row), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was || (row.lead && row.trooper.placedIn)">,</template></span>
-                                    <span v-if="row.trooper.was" class="font-mono text-[12px] text-muted-foreground" :data-testid="`was-${row.trooper.id}`">was: {{ row.trooper.was }}</span>
-                                    <span v-if="row.lead && row.trooper.placedIn" class="font-mono text-[12px] text-muted-foreground" title="Placed in another unit on the roster, listed here as its lead" data-testid="lead-placed-in">placed in {{ row.trooper.placedIn }}</span>
+                                    <span v-if="row.trooper.was" class="font-mono text-caption text-muted-foreground" :data-testid="`was-${row.trooper.id}`">was: {{ row.trooper.was }}</span>
+                                    <span v-if="row.lead && row.trooper.placedIn" class="font-mono text-caption text-muted-foreground" title="Placed in another unit on the roster, listed here as its lead" data-testid="lead-placed-in">placed in {{ row.trooper.placedIn }}</span>
                                 </span>
                             </td>
                             <td v-if="shows('mos')" class="text-muted-foreground" data-testid="mos"><template v-if="row.trooper.mos">{{ mosLabel(row.trooper.mos) }}</template><NoValue v-else /></td>
                             <td v-if="shows('status')">
                                 <span class="inline-flex flex-wrap items-center gap-1.5" data-testid="status">
                                     <StatusLabel :tone="statusOf(row.trooper).tone" :icon="statusOf(row.trooper).icon ?? null">{{ statusOf(row.trooper).label }}</StatusLabel>
-                                    <span v-if="row.trooper.departed && row.trooper.departedAt" class="text-[12px]" data-testid="departed-at">Left {{ forumDate(row.trooper.departedAt) }}</span>
+                                    <span v-if="row.trooper.departed && row.trooper.departedAt" class="text-caption" data-testid="departed-at">Left {{ forumDate(row.trooper.departedAt) }}</span>
                                     <StatusLabel v-if="!row.trooper.departed && row.trooper.placedByHand" tone="info" hint="An Admin placed this trooper by hand; the next sync that can place them takes over" data-testid="placed-by-hand">Placed by hand</StatusLabel>
                                     <StatusLabel v-if="row.trooper.kpis?.atRisk" tone="bad" :icon="PhWarning" data-testid="flag-at-risk">At risk, {{ row.trooper.kpis.missed }} missed</StatusLabel>
                                 </span>
@@ -702,7 +702,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
             </table>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 text-caption text-muted-foreground">
             <span id="orbat-showing" class="tabular-nums" aria-live="polite">
                 <template v-if="loading">Loading roster</template>
                 <template v-else-if="searching">{{ shownCount }} of {{ scopedCount }} troopers<template v-if="query.trim() || filtering"> match</template><template v-if="sectionsShown"> in {{ sectionsShown }} section{{ sectionsShown === 1 ? '' : 's' }}</template></template>
@@ -723,7 +723,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
     border-bottom: 1px solid var(--border);
     background: var(--card);
     color: var(--muted-foreground);
-    font-size: 0.75rem;
+    font-size: var(--text-caption);
     font-weight: 500;
     line-height: 1.25;
     text-align: left;
@@ -774,7 +774,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
     color: var(--foreground);
-    font-size: 0.875rem;
+    font-size: var(--text-body);
     vertical-align: middle;
 }
 .orbat tbody tr:first-child.group-row th {
@@ -785,7 +785,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
     background: color-mix(in oklab, var(--muted) 60%, var(--card));
     border-bottom: 1px solid var(--border);
     color: var(--foreground);
-    font-size: 0.875rem;
+    font-size: var(--text-body);
     vertical-align: middle;
 }
 .orbat .strip-wk {

@@ -105,7 +105,7 @@ function clearFilters() {
         </template>
         <template #actions>
             <!-- Kept (AC), but quiet: a plain muted link, not a button. -->
-            <Link :href="`/roster/${unit.id}`" class="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground hover:underline" data-testid="back-to-roster">
+            <Link :href="`/roster/${unit.id}`" class="inline-flex items-center gap-1 text-compact text-muted-foreground hover:text-foreground hover:underline" data-testid="back-to-roster">
                 <PhArrowLeft class="size-3.5" aria-hidden="true" />Back to roster
             </Link>
             <DropdownMenu v-if="unitOptions.length > 1">
@@ -115,7 +115,7 @@ function clearFilters() {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="max-h-[min(28rem,calc(100dvh-6rem))] w-72 overflow-y-auto">
-                    <DropdownMenuLabel class="text-[12px] font-normal text-muted-foreground">Show training readiness for</DropdownMenuLabel>
+                    <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Show training readiness for</DropdownMenuLabel>
                     <DropdownMenuItem v-for="option in unitOptions" :key="option.id" as-child>
                         <Link
                             :href="`/readiness/${option.id}`"
@@ -147,7 +147,7 @@ function clearFilters() {
             <Button v-if="troopers.length" size="sm" :variant="gapsOnly ? 'primary' : 'secondary'" :aria-pressed="gapsOnly" data-testid="filter-gaps" @click="gapsOnly = !gapsOnly">
                 <PhFunnel aria-hidden="true" />Only troopers with a gap
             </Button>
-            <ul class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid="legend">
+            <ul class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted-foreground" data-testid="legend">
                 <li v-for="item in LEGEND" :key="item.status" class="flex items-center gap-1.5"><ReadinessMark :status="item.status" size="sm" decorative />{{ item.label }}</li>
             </ul>
         </div>
@@ -160,12 +160,12 @@ function clearFilters() {
             <TooltipProvider v-else :delay-duration="200">
                 <!-- Capped in height so a long unit scrolls inside the card with the course header in view; focusable so the keyboard can scroll it. -->
                 <div v-sticky-head="'box'" class="relative overflow-auto" style="--sticky-box-gap: 11rem" role="region" aria-labelledby="matrix-caption" tabindex="0">
-                    <table class="w-full border-separate border-spacing-0 text-[14px]" aria-label="Training readiness matrix">
+                    <table class="w-full border-separate border-spacing-0 text-body" aria-label="Training readiness matrix">
                         <caption id="matrix-caption" class="sr-only">Training readiness of {{ unitLabel }}</caption>
                         <thead>
                             <tr>
-                                <th scope="col" class="sticky top-0 left-0 z-20 h-10 w-[260px] min-w-[200px] border-r border-b border-border bg-muted px-4 text-left text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Trooper</th>
-                                <th v-for="course in courses" :key="course.id" scope="col" class="sticky top-0 z-10 h-10 border-b border-border bg-muted px-2 text-center text-[12px] font-semibold whitespace-nowrap text-muted-foreground" data-testid="course-column">
+                                <th scope="col" class="sticky top-0 left-0 z-20 h-10 w-[260px] min-w-[200px] border-r border-b border-border bg-muted px-4 text-left text-caption font-semibold whitespace-nowrap text-muted-foreground">Trooper</th>
+                                <th v-for="course in courses" :key="course.id" scope="col" class="sticky top-0 z-10 h-10 border-b border-border bg-muted px-2 text-center text-caption font-semibold whitespace-nowrap text-muted-foreground" data-testid="course-column">
                                     <!-- Focusable, so the full name is reachable by keyboard and touch; the name is also in the DOM for screen readers. -->
                                     <Tooltip>
                                         <TooltipTrigger as-child>
@@ -181,7 +181,7 @@ function clearFilters() {
 
                         <tbody v-for="group in groups" :key="group.id" :data-testid="`section-${group.id}`">
                             <tr v-if="group.name">
-                                <th scope="rowgroup" :colspan="courses.length + 1" class="sticky left-0 h-8 border-b border-border bg-muted/40 px-4 text-left text-[12px] font-semibold">
+                                <th scope="rowgroup" :colspan="courses.length + 1" class="sticky left-0 h-8 border-b border-border bg-muted/40 px-4 text-left text-caption font-semibold">
                                     {{ group.name }}<span v-if="group.callsign" class="ml-1 font-mono font-normal text-muted-foreground">{{ shownCallsign(group.callsign) }}</span>
                                 </th>
                             </tr>
@@ -190,7 +190,7 @@ function clearFilters() {
                                     <Link :href="`/troopers/${row.id}`" class="block truncate hover:underline" data-testid="trooper-link">
                                         <template v-if="rankOf(row)"><span class="text-muted-foreground" data-testid="trooper-rank">{{ rankOf(row) }}</span>{{ ' ' }}</template><span class="font-semibold">{{ nameOf(row) }}</span>
                                     </Link>
-                                    <span class="block truncate text-[12px] leading-4 text-muted-foreground" :title="row.billet ?? undefined">{{ row.billet ?? 'No billet on record' }}</span>
+                                    <span class="block truncate text-caption leading-4 text-muted-foreground" :title="row.billet ?? undefined">{{ row.billet ?? 'No billet on record' }}</span>
                                 </th>
                                 <td v-for="course in courses" :key="course.id" class="border-b border-border px-2 text-center" data-testid="cell">
                                     <ReadinessMark :status="row.statuses[course.id] ?? 'none'" />
@@ -200,9 +200,9 @@ function clearFilters() {
 
                         <tfoot v-if="rowCount">
                             <tr data-testid="coverage-row">
-                                <th scope="row" class="sticky left-0 z-10 border-r border-border bg-muted px-4 py-2.5 text-left text-[13px] font-semibold">Coverage</th>
+                                <th scope="row" class="sticky left-0 z-10 border-r border-border bg-muted px-4 py-2.5 text-left text-compact font-semibold">Coverage</th>
                                 <td v-for="course in courses" :key="course.id" class="bg-muted/40 px-2 py-2.5 text-center" data-testid="coverage">
-                                    <span class="block font-mono text-[12px] tabular-nums" :class="coverageOf(course) < 30 && 'font-semibold text-destructive'">{{ coverageOf(course) }}%</span>
+                                    <span class="block font-mono text-caption tabular-nums" :class="coverageOf(course) < 30 && 'font-semibold text-destructive'">{{ coverageOf(course) }}%</span>
                                     <span class="mx-auto mt-1 block h-1 w-10 overflow-hidden rounded-full bg-border" aria-hidden="true">
                                         <span class="block h-full bg-foreground/60" :style="{ width: `${coverageOf(course)}%` }" />
                                     </span>
@@ -221,7 +221,7 @@ function clearFilters() {
             </TooltipProvider>
         </section>
 
-        <p class="text-[12px] text-muted-foreground" data-testid="coverage-note">
+        <p class="text-caption text-muted-foreground" data-testid="coverage-note">
             Coverage is the share of the troopers shown who hold each course. A plain ratio for spotting bottlenecks, not a reported figure.
         </p>
         <span v-if="filtering" class="sr-only" aria-live="polite">{{ rowCount }} troopers shown</span>

@@ -289,14 +289,14 @@ function setFrom(trooper, event) {
     <div class="max-w-6xl space-y-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h1 class="text-xl font-semibold tracking-tight">Initial Counseling Statement</h1>
-                <p class="text-sm text-muted-foreground">
+                <h1 class="text-page-title font-semibold tracking-tight">Initial Counseling Statement</h1>
+                <p class="text-body text-muted-foreground">
                     The message your section sends a trooper who has just
                     joined, and who was sent it.
                 </p>
             </div>
             <div v-if="sections.length > 1" class="flex items-center gap-2">
-                <Label for="ics-section" class="text-xs text-muted-foreground"
+                <Label for="ics-section" class="text-caption text-muted-foreground"
                     >Section</Label
                 >
                 <NativeSelect
@@ -341,8 +341,8 @@ function setFrom(trooper, event) {
             <Card class="space-y-3 p-4" data-testid="ics-messages">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 class="text-sm font-semibold">Messages</h2>
-                        <p class="text-xs text-muted-foreground">
+                        <h2 class="text-body font-semibold">Messages</h2>
+                        <p class="text-caption text-muted-foreground">
                             Each trooper gets the message for how they arrived.
                             Write them under Administration, Templates, ICS.
                         </p>
@@ -371,7 +371,7 @@ function setFrom(trooper, event) {
                         <div
                             class="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1"
                         >
-                            <p class="text-sm font-medium">
+                            <p class="text-body font-medium">
                                 {{ message.label }}
                             </p>
                             <Badge variant="neutral" class="tabular-nums">{{
@@ -380,7 +380,7 @@ function setFrom(trooper, event) {
                                     : `${message.count} troopers`
                             }}</Badge>
                             <p
-                                class="text-xs text-muted-foreground"
+                                class="text-caption text-muted-foreground"
                                 data-testid="ics-message-from"
                             >
                                 {{ sourceText(message) }}
@@ -402,7 +402,7 @@ function setFrom(trooper, event) {
                                     <div class="w-52 shrink-0">
                                     <NativeSelect
                                         :id="`ics-pick-${message.type}`"
-                                        class="h-7 text-xs"
+                                        class="h-7 text-caption"
                                         :model-value="
                                             String(message.picker.picked ?? '')
                                         "
@@ -433,7 +433,7 @@ function setFrom(trooper, event) {
                                 </template>
                                 <button
                                     type="button"
-                                    class="h-7 rounded px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    class="h-7 rounded px-2 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
                                     :aria-expanded="openMessage === message.type"
                                     :data-testid="`ics-preview-${message.type}`"
                                     @click="openMessage = openMessage === message.type ? null : message.type"
@@ -443,7 +443,7 @@ function setFrom(trooper, event) {
                                 <Link
                                     v-if="message.edit"
                                     :href="message.edit"
-                                    class="h-7 rounded px-2 text-xs leading-7 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    class="h-7 rounded px-2 text-caption leading-7 text-muted-foreground hover:bg-muted hover:text-foreground"
                                     :data-testid="`ics-edit-${message.type}`"
                                     >Edit</Link
                                 >
@@ -451,7 +451,7 @@ function setFrom(trooper, event) {
                         </div>
                         <pre
                             v-show="openMessage === message.type"
-                            class="mt-1.5 mb-1 max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-sans text-[13px] whitespace-pre-wrap wrap-anywhere"
+                            class="mt-1.5 mb-1 max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-sans text-compact whitespace-pre-wrap wrap-anywhere"
                             :data-testid="`ics-message-body-${message.type}`"
                             >{{ message.body }}</pre
                         >
@@ -463,7 +463,7 @@ function setFrom(trooper, event) {
                 <div
                     class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"
                 >
-                    <h2 class="text-sm font-semibold">
+                    <h2 class="text-body font-semibold">
                         {{ section.designation }} troopers
                     </h2>
                     <!-- Planned, not built (07DEC26): IMO.Bot sends the PM and adds the leaders to it. Shown greyed
@@ -485,7 +485,7 @@ function setFrom(trooper, event) {
                         >
                     </span>
                     <p
-                        class="text-xs text-muted-foreground tabular-nums"
+                        class="text-caption text-muted-foreground tabular-nums"
                         data-testid="ics-counts"
                     >
                         {{ counts.sent }} of {{ counts.total }} sent<template
@@ -503,14 +503,14 @@ function setFrom(trooper, event) {
                 <p
                     v-if="error"
                     role="alert"
-                    class="mx-4 mt-3 text-sm text-destructive"
+                    class="mx-4 mt-3 text-body text-destructive"
                     data-testid="ics-error"
                 >
                     {{ error }}
                 </p>
                 <p
                     v-if="!troopers.length"
-                    class="px-4 py-6 text-sm text-muted-foreground"
+                    class="px-4 py-6 text-body text-muted-foreground"
                 >
                     Nobody is in this section.
                 </p>
@@ -522,7 +522,7 @@ function setFrom(trooper, event) {
                         :data-testid="`ics-row-${trooper.id}`"
                     >
                         <div class="min-w-[12rem] flex-1">
-                            <p class="text-sm font-medium">
+                            <p class="text-body font-medium">
                                 {{ trooper.displayName }}
                                 <span
                                     class="font-normal text-muted-foreground"
@@ -533,7 +533,7 @@ function setFrom(trooper, event) {
                             </p>
                             <p
                                 v-if="trooper.isNew || (!canMark && kindLabel(trooper))"
-                                class="text-xs text-muted-foreground"
+                                class="text-caption text-muted-foreground"
                                 data-testid="ics-joined-more"
                             >
                                 {{ [trooper.isNew ? `New in the last ${newDays} days` : null, !canMark && kindLabel(trooper) ? `${kindLabel(trooper)} message` : null].filter(Boolean).join(" · ") }}
@@ -544,13 +544,13 @@ function setFrom(trooper, event) {
                             >
                                 <Label
                                     :for="`ics-kind-${trooper.id}`"
-                                    class="text-xs text-muted-foreground"
+                                    class="text-caption text-muted-foreground"
                                     >Message</Label
                                 >
                                 <div class="w-64">
                                     <NativeSelect
                                         :id="`ics-kind-${trooper.id}`"
-                                        class="h-7 text-xs"
+                                        class="h-7 text-caption"
                                         :model-value="pickedKind(trooper)"
                                         :disabled="kindBusy === trooper.id || previewing"
                                         :title="previewing ? READ_ONLY : undefined"
@@ -594,7 +594,7 @@ function setFrom(trooper, event) {
                                         placeholder="From, such as 1/1/A/1-7"
                                         :value="trooper.from ?? ''"
                                         :disabled="kindBusy === trooper.id || previewing"
-                                        class="h-7 w-44 rounded-md border border-input bg-card px-2 text-xs"
+                                        class="h-7 w-44 rounded-md border border-input bg-card px-2 text-caption"
                                         :data-testid="`ics-from-${trooper.id}`"
                                         @change="setFrom(trooper, $event)"
                                     />

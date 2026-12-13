@@ -111,7 +111,7 @@ function onCloseAutoFocus(event) {
                 :aria-describedby="ariaDescribedby"
                 :title="title"
                 :class="[
-                    'h-8 w-full justify-between bg-card px-2.5 text-[13px] font-normal aria-invalid:border-destructive aria-invalid:ring-destructive/20',
+                    'h-8 w-full justify-between bg-card px-2.5 text-compact font-normal aria-invalid:border-destructive aria-invalid:ring-destructive/20',
                     prefix && 'justify-start gap-1.5',
                     buttonClass,
                 ]"

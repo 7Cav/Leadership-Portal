@@ -74,19 +74,19 @@ function actAs() {
 
     <AlertDialog :open="confirming" @update:open="(open) => (confirming = open)">
         <AlertDialogContent class="sm:max-w-md" data-testid="act-as-dialog">
-            <AlertDialogTitle class="text-base leading-snug font-semibold">
+            <AlertDialogTitle class="text-section leading-snug font-semibold">
                 {{ actsOnBillet ? `Act as the leader of ${viewAs?.designation}?` : `Act as ${viewAs?.label}?` }}
             </AlertDialogTitle>
-            <AlertDialogDescription v-if="actsOnBillet" class="text-[13px] text-muted-foreground">
+            <AlertDialogDescription v-if="actsOnBillet" class="text-compact text-muted-foreground">
                 <template v-if="throughBillet">{{ viewAs?.label }} has never signed in, so you act as the billet they hold.</template>
                 You get exactly the permissions of that unit's leader, whoever holds the billet or if nobody does, and lose
                 your Admin ones until you stop. Everything you change is real and is recorded in your name, as that billet.
             </AlertDialogDescription>
-            <AlertDialogDescription v-else class="text-[13px] text-muted-foreground">
+            <AlertDialogDescription v-else class="text-compact text-muted-foreground">
                 You get exactly their permissions, never Admin ones (not even theirs), and lose your own Admin ones until
                 you stop. Everything you change is real and the audit log records it as you acting for them.
             </AlertDialogDescription>
-            <p v-if="actError" role="alert" class="text-[12.5px] text-destructive" data-testid="act-as-error">{{ actError }}</p>
+            <p v-if="actError" role="alert" class="text-caption text-destructive" data-testid="act-as-error">{{ actError }}</p>
             <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                 <AlertDialogCancel :disabled="starting" class="mt-0">Cancel</AlertDialogCancel>
                 <Button variant="danger" :disabled="starting" data-testid="act-as-confirm" @click="actAs">{{ actLabel }}</Button>

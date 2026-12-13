@@ -23,7 +23,7 @@ const lines = computed(() => conflictLines(props.name, props.sections));
         <Badge v-if="compact" variant="warn" class="font-normal" :title="lines.join(' ')" data-testid="staff-report-conflict">
             Conflicting information<span class="sr-only">. {{ lines.join(' ') }}</span>
         </Badge>
-        <div v-else class="flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning/8 px-3.5 py-2 text-[13px]" data-testid="staff-report-conflict">
+        <div v-else class="flex items-start gap-2.5 rounded-lg border border-warning/35 bg-warning/8 px-3.5 py-2 text-compact" data-testid="staff-report-conflict">
             <PhWarning class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
             <div class="min-w-0 flex-1">
                 <p class="font-semibold">Conflicting information</p>

@@ -174,7 +174,7 @@ function testConnection(game) {
             <div class="flex flex-wrap items-end justify-between gap-x-4">
                 <SavedViews v-model="view" :views="views" param="tab" label="Games and servers" />
                 <!-- The keys live in env, so the page can only say whether each is set. -->
-                <p class="flex flex-wrap items-center gap-3 pb-2 text-[12px] text-muted-foreground" data-testid="credentials">
+                <p class="flex flex-wrap items-center gap-3 pb-2 text-caption text-muted-foreground" data-testid="credentials">
                     <span v-for="option in keyStatus" :key="option.value" class="flex items-center gap-1" :data-testid="`credentials-${option.value}`">
                         <PhWarningCircle v-if="keyFailing(option)" class="size-3.5 text-destructive" weight="fill" aria-hidden="true" />
                         <PhCheckCircle v-else-if="option.credentialsSet" class="size-3.5 text-success" weight="fill" aria-hidden="true" />
@@ -192,7 +192,7 @@ function testConnection(game) {
             {{ failureText(readings[game.id].reason).words }}
             {{ standIn(game) ? `Roll calls for ${game.sections} ${game.abbreviation ?? game.name} ${game.sections === 1 ? 'section is' : 'sections are'} read from ${interfaceLabel(standIn(game))} until it is fixed.` : `Nothing is read for ${game.name} until it answers again.` }}
             <button type="button" class="ml-1 underline underline-offset-2" :data-testid="`feed-down-open-${game.slug}`" @click="openConnections(game)">Open its connections</button>
-            <span v-if="failureText(readings[game.id].reason).raw" class="mt-1 block font-mono text-[11px] opacity-70" :data-testid="`feed-down-raw-${game.slug}`">{{ failureText(readings[game.id].reason).raw }}</span>
+            <span v-if="failureText(readings[game.id].reason).raw" class="mt-1 block font-mono text-micro opacity-70" :data-testid="`feed-down-raw-${game.slug}`">{{ failureText(readings[game.id].reason).raw }}</span>
         </Notice>
     </NoticeStack>
     <Notice v-if="rowError && view === 'games'" tone="warning" class="mb-4" data-testid="row-error">{{ rowError }}</Notice>

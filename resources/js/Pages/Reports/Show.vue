@@ -651,10 +651,10 @@ function useSuggestion() {
                     <!-- Where the send stands: the meter, and what blocks it or comes next. -->
                     <div v-if="!week.beforeFloor" class="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-1" data-testid="send-bar">
                         <div class="min-w-0 flex-1">
-                            <p class="text-[13px] font-medium" id="send-bar-title">
+                            <p class="text-compact font-medium" id="send-bar-title">
                                 {{ openChecks.length ? `${openChecks.length} ${openChecks.length === 1 ? 'check' : 'checks'} left before you can send` : 'Ready to freeze and send' }}
                             </p>
-                            <p class="text-xs text-muted-foreground">
+                            <p class="text-caption text-muted-foreground">
                                 <template v-if="readOnlyNote">{{ readOnlyNote }}.</template>
                                 <template v-else-if="blockedNote">{{ blockedNote }}. </template>
                                 <template v-if="!readOnlyNote && openChecks.length">
@@ -679,7 +679,7 @@ function useSuggestion() {
                     </div>
 
                     <div v-if="unit.isLeaf" class="space-y-1.5">
-                        <Label for="training-subject" class="text-[14px] font-semibold">Training subject</Label>
+                        <Label for="training-subject" class="text-body font-semibold">Training subject</Label>
                         <Input
                             id="training-subject"
                             v-model="content.trainingSubject"
@@ -691,25 +691,25 @@ function useSuggestion() {
                             :aria-describedby="`training-subject-help${subjectInvalid ? ' training-subject-error' : ''}`"
                             @blur="subjectTouched = true"
                         />
-                        <p v-if="subjectLocked" id="training-subject-help" class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="topic-note">
+                        <p v-if="subjectLocked" id="training-subject-help" class="flex items-center gap-1.5 text-caption text-muted-foreground" data-testid="topic-note">
                             <PhLockSimple aria-hidden="true" />Set by {{ topicFrom }} for this week. Your platoon leader locked it.
                         </p>
-                        <p v-else-if="sectionTopic" id="training-subject-help" class="text-xs text-muted-foreground" data-testid="topic-note">
+                        <p v-else-if="sectionTopic" id="training-subject-help" class="text-caption text-muted-foreground" data-testid="topic-note">
                             {{ topicFrom }} set "{{ sectionTopic.subject }}" for this week. You can change it.
                         </p>
-                        <p v-else id="training-subject-help" class="text-xs text-muted-foreground">One line, shown as the report headline. For example: Room clearing, two-man entries.</p>
-                        <p v-if="suggestion" class="text-xs text-muted-foreground" data-testid="subject-suggestion">
+                        <p v-else id="training-subject-help" class="text-caption text-muted-foreground">One line, shown as the report headline. For example: Room clearing, two-man entries.</p>
+                        <p v-if="suggestion" class="text-caption text-muted-foreground" data-testid="subject-suggestion">
                             Last week: {{ suggestion }}.
                             <button type="button" class="font-medium text-foreground underline underline-offset-2" @click="useSuggestion">Use it again</button>
                         </p>
-                        <p v-if="subjectInvalid" id="training-subject-error" class="text-xs text-destructive">Add a training subject. Command uses it to track what each section trained.</p>
+                        <p v-if="subjectInvalid" id="training-subject-error" class="text-caption text-destructive">Add a training subject. Command uses it to track what each section trained.</p>
                     </div>
                     <PlatoonTopicField v-if="unit.type === 'platoon' && (topic || canSetTopic)" :topic="topic" :can-set="canSetTopic" :read-only="readOnly" :url="`${baseUrl}/topic`" />
 
                     <div class="space-y-1.5" data-testid="notes-panel">
-                        <Label for="report-notes" class="text-[14px] font-semibold">Notes for command</Label>
+                        <Label for="report-notes" class="text-body font-semibold">Notes for command</Label>
                         <Textarea id="report-notes" v-model="content.notes" :disabled="readOnly" rows="6" maxlength="5000" placeholder="Anything command should know about this week" aria-describedby="report-notes-help" />
-                        <p id="report-notes-help" class="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                        <p id="report-notes-help" class="flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
                             <span class="inline-flex items-center gap-1.5" aria-live="polite" data-testid="save-state">
                             <template v-if="readOnlyNote"><PhLockSimple aria-hidden="true" />{{ readOnlyNote }}</template>
                             <template v-else-if="editing">{{ save.state === 'pending' ? 'Unsaved changes' : 'Saved when you send it again' }}</template>
@@ -725,11 +725,11 @@ function useSuggestion() {
                     </div>
 
                     <div class="rounded-md border p-3" :class="staleReview ? 'border-warning/45 bg-warning/6' : 'border-border'">
-                        <div class="flex items-start gap-2.5 text-[13px]">
+                        <div class="flex items-start gap-2.5 text-compact">
                             <Checkbox id="reviewed" v-model="reviewed" :disabled="readOnly" aria-describedby="reviewed-help" class="mt-0.5" @update:model-value="staleReview = false" />
                             <div>
-                                <Label for="reviewed" class="text-[13px] font-medium">I have read the preview and my notes as command will see them</Label>
-                                <p id="reviewed-help" class="mt-0.5 text-xs text-muted-foreground">
+                                <Label for="reviewed" class="text-compact font-medium">I have read the preview and my notes as command will see them</Label>
+                                <p id="reviewed-help" class="mt-0.5 text-caption text-muted-foreground">
                                     {{ staleReview ? 'You edited the notes after confirming. Read them once more, then tick again.' : 'Editing the notes afterwards unticks this.' }}
                                 </p>
                             </div>

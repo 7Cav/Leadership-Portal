@@ -12,7 +12,7 @@ defineProps({
 <template>
     <Card class="gap-0 py-0" data-slot="milpac-panel">
         <CardHeader class="items-center border-b border-border px-4 py-3 [.border-b]:pb-3">
-            <h2 data-slot="card-title" class="text-[15px] leading-none font-semibold">{{ title }}</h2>
+            <h2 data-slot="card-title" class="text-section leading-none font-semibold">{{ title }}</h2>
             <CardAction v-if="$slots.count" class="row-span-1 self-center"><slot name="count" /></CardAction>
         </CardHeader>
         <slot />

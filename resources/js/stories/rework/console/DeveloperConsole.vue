@@ -63,7 +63,7 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
 <template>
     <AppShell active="console" developer :crumbs="['Developer', 'Console']" title="Console">
         <template #description>
-            <template v-if="atGate">A shell in portal-app as www-data, the same as <code class="font-mono text-[13px]">docker compose exec portal-app sh</code>.</template>
+            <template v-if="atGate">A shell in portal-app as www-data, the same as <code class="font-mono text-compact">docker compose exec portal-app sh</code>.</template>
             <template v-else>Session {{ session.id }}, opened at {{ session.openedAt }} for: {{ session.reason }}</template>
         </template>
         <template v-if="!atGate && !closed" #actions><FButton variant="danger">End session</FButton></template>
@@ -114,7 +114,7 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                         <p :class="text.secondary">{{ item.when }}, {{ item.lasted.toLowerCase() }}</p>
                     </li>
                 </ul>
-                <a href="#" :class="[text.link, 'mt-4 inline-block text-[13px]']">All sessions in Console history</a>
+                <a href="#" :class="[text.link, 'mt-4 inline-block text-compact']">All sessions in Console history</a>
             </section>
         </div>
 
@@ -137,7 +137,7 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                             <div
                                 v-for="tab in tabs"
                                 :key="tab.id"
-                                class="flex items-center gap-2 border-r border-[hsl(75_6%_16%)] pr-1.5 pl-3 font-mono text-[12px]"
+                                class="flex items-center gap-2 border-r border-[hsl(75_6%_16%)] pr-1.5 pl-3 font-mono text-caption"
                                 :class="tab.active ? 'bg-[hsl(75_10%_7%)] text-[hsl(75_12%_90%)] shadow-[inset_0_2px_0_hsl(43_90%_58%)]' : 'text-[hsl(75_8%_60%)] hover:text-[hsl(75_12%_86%)]'"
                             >
                                 <button type="button" role="tab" :aria-selected="tab.active" class="h-full">{{ tab.id }}&nbsp;&nbsp;{{ tab.label }}</button>
@@ -146,9 +146,9 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                             <button type="button" :class="[tool, 'mx-1.5 self-center']" aria-label="Open another tab"><PhPlus class="size-3.5" aria-hidden="true" /></button>
                         </div>
                         <div class="ml-auto flex items-center gap-1">
-                            <button type="button" class="flex h-7 items-center gap-2 rounded px-2 text-[12px] text-[hsl(75_8%_70%)] hover:bg-[hsl(75_6%_16%)] hover:text-[hsl(75_12%_90%)]" :aria-expanded="screen === 'palette'">
+                            <button type="button" class="flex h-7 items-center gap-2 rounded px-2 text-caption text-[hsl(75_8%_70%)] hover:bg-[hsl(75_6%_16%)] hover:text-[hsl(75_12%_90%)]" :aria-expanded="screen === 'palette'">
                                 Commands
-                                <span class="flex gap-0.5"><kbd class="inline-grid h-5 min-w-5 place-items-center rounded border border-[hsl(75_6%_24%)] px-1 font-mono text-[11px]">Ctrl</kbd><kbd class="inline-grid h-5 min-w-5 place-items-center rounded border border-[hsl(75_6%_24%)] px-1 font-mono text-[11px]">K</kbd></span>
+                                <span class="flex gap-0.5"><kbd class="inline-grid h-5 min-w-5 place-items-center rounded border border-[hsl(75_6%_24%)] px-1 font-mono text-micro">Ctrl</kbd><kbd class="inline-grid h-5 min-w-5 place-items-center rounded border border-[hsl(75_6%_24%)] px-1 font-mono text-micro">K</kbd></span>
                             </button>
                             <span class="mx-1 h-4 w-px bg-[hsl(75_6%_20%)]" aria-hidden="true" />
                             <button type="button" :class="tool" aria-label="Find in the scrollback"><PhMagnifyingGlass class="size-4" aria-hidden="true" /></button>
@@ -163,7 +163,7 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                         <TerminalPane :lines="lines" :closed="closed" />
                     </div>
 
-                    <div class="flex h-7 shrink-0 items-center gap-4 border-t border-[hsl(75_6%_16%)] bg-[hsl(75_8%_10%)] px-3 font-mono text-[11px] text-[hsl(75_8%_62%)]">
+                    <div class="flex h-7 shrink-0 items-center gap-4 border-t border-[hsl(75_6%_16%)] bg-[hsl(75_8%_10%)] px-3 font-mono text-micro text-[hsl(75_8%_62%)]">
                         <span><span class="text-[hsl(43_90%_60%)]">www-data@portal-app</span> /var/www/html</span>
                         <span>{{ session.size }}</span>
                         <template v-if="closed"><span class="text-[hsl(36_90%_62%)]">Closed at 20:16Z</span></template>
@@ -185,7 +185,7 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                             </label>
                             <div class="max-h-[340px] overflow-y-auto p-1.5" role="listbox" aria-label="Commands">
                                 <div v-for="group in palette.groups" :key="group.label" class="mb-1 last:mb-0">
-                                    <p class="px-2.5 pt-1.5 pb-1 text-[12px] font-semibold text-muted-foreground">{{ group.label }}</p>
+                                    <p class="px-2.5 pt-1.5 pb-1 text-caption font-semibold text-muted-foreground">{{ group.label }}</p>
                                     <div
                                         v-for="item in group.items"
                                         :key="item.command"
@@ -195,14 +195,14 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                                         :class="item.active ? 'bg-muted shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-muted/60'"
                                     >
                                         <div class="min-w-0 flex-1">
-                                            <p class="truncate font-mono text-[13px]">{{ item.command }}</p>
+                                            <p class="truncate font-mono text-compact">{{ item.command }}</p>
                                             <p :class="text.secondary">{{ item.does }}</p>
                                         </div>
                                         <PhKeyReturn v-if="item.active" class="size-4 text-muted-foreground" aria-hidden="true" />
                                     </div>
                                 </div>
                             </div>
-                            <p class="border-t border-border bg-muted/50 px-3.5 py-2 text-[12px] text-muted-foreground">Enter puts the command at the prompt. Nothing runs until you press Enter in the terminal.</p>
+                            <p class="border-t border-border bg-muted/50 px-3.5 py-2 text-caption text-muted-foreground">Enter puts the command at the prompt. Nothing runs until you press Enter in the terminal.</p>
                         </div>
                     </div>
                 </div>
@@ -216,7 +216,7 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                                 <p :class="[text.secondary, 'truncate font-mono']">{{ logs.file }}</p>
                             </div>
                             <div class="flex shrink-0 items-center gap-2">
-                                <span class="flex items-center gap-1.5 text-[12px] text-success"><span class="size-1.5 rounded-full bg-success" aria-hidden="true" />Following</span>
+                                <span class="flex items-center gap-1.5 text-caption text-success"><span class="size-1.5 rounded-full bg-success" aria-hidden="true" />Following</span>
                                 <FButton size="sm" variant="ghost"><PhPause class="size-3.5" aria-hidden="true" />Pause</FButton>
                             </div>
                         </div>
@@ -225,7 +225,7 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                                 v-for="filter in levelFilters"
                                 :key="filter.id"
                                 type="button"
-                                class="flex h-6 flex-1 items-center justify-center gap-1 rounded text-[12px]"
+                                class="flex h-6 flex-1 items-center justify-center gap-1 rounded text-caption"
                                 :class="filter.on ? 'bg-muted font-semibold' : 'text-muted-foreground hover:text-foreground'"
                                 :aria-pressed="filter.on || false"
                             >
@@ -236,23 +236,23 @@ const tool = 'grid size-7 place-items-center rounded text-[hsl(75_8%_66%)] hover
                             <label class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-card px-2.5">
                                 <PhMagnifyingGlass class="size-3.5 text-muted-foreground" aria-hidden="true" />
                                 <span class="sr-only">Search the logs</span>
-                                <input class="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground" placeholder="Search the logs" />
+                                <input class="min-w-0 flex-1 bg-transparent text-compact outline-none placeholder:text-muted-foreground" placeholder="Search the logs" />
                             </label>
-                            <button type="button" class="inline-flex h-8 items-center gap-1 rounded-md border border-input bg-card px-2 text-[12px] hover:bg-muted">All sources<PhCaretDown class="size-3 text-muted-foreground" aria-hidden="true" /></button>
+                            <button type="button" class="inline-flex h-8 items-center gap-1 rounded-md border border-input bg-card px-2 text-caption hover:bg-muted">All sources<PhCaretDown class="size-3 text-muted-foreground" aria-hidden="true" /></button>
                         </div>
                     </header>
-                    <ol ref="logList" class="min-h-0 flex-1 overflow-y-auto py-1 font-mono text-[12px] leading-[18px]">
+                    <ol ref="logList" class="min-h-0 flex-1 overflow-y-auto py-1 font-mono text-caption leading-[18px]">
                         <li v-for="(line, index) in logs.lines" :key="index" class="border-l-2 px-3.5 py-1.5" :class="line.level === 'error' ? 'border-destructive bg-destructive/5' : line.level === 'warning' ? 'border-warning bg-warning/6' : 'border-transparent'">
                             <p class="flex gap-2 text-muted-foreground">
                                 <span>{{ line.at }}</span>
                                 <span :class="LEVELS[line.level].tone">{{ LEVELS[line.level].word }}</span>
                                 <span class="ml-auto">{{ line.source }}</span>
                             </p>
-                            <p class="font-sans text-[13px] break-words">{{ line.text }}</p>
+                            <p class="font-sans text-compact break-words">{{ line.text }}</p>
                             <p v-if="line.detail" class="mt-0.5 text-muted-foreground">{{ line.detail }}</p>
                         </li>
                     </ol>
-                    <p class="border-t border-border px-4 py-2 text-[12px] text-muted-foreground">Written by portal-app, queue and scheduler. Kept 14 days.</p>
+                    <p class="border-t border-border px-4 py-2 text-caption text-muted-foreground">Written by portal-app, queue and scheduler. Kept 14 days.</p>
                 </section>
             </div>
         </div>

@@ -158,7 +158,7 @@ function assigned() {
             >
                 <div>
                     <p class="flex flex-wrap items-center gap-x-2 font-medium">{{ billet.renamedFrom }} is now {{ billet.title }}<Badge variant="warn">Renamed</Badge></p>
-                    <p class="text-[13px] text-muted-foreground">
+                    <p class="text-compact text-muted-foreground">
                         The Cav renamed a billet placed in
                         <button type="button" class="underline-offset-2 hover:underline" @click="emit('select-unit', billet.unitId)">{{ billet.unitLabel }}</button>. Check the unit still
                         fits.
@@ -184,7 +184,7 @@ function assigned() {
                             {{ conflictHeading(conflict) }}<Badge variant="warn">Same name</Badge>
                         </p>
                         <p
-                            class="text-[13px] text-muted-foreground"
+                            class="text-compact text-muted-foreground"
                             title="Nobody is placed wrong, but rosters and reports show only the name, so people may mix them up. To tell them apart, rename one in the Cav or move it."
                             data-testid="billet-conflict-text"
                         >
@@ -214,7 +214,7 @@ function assigned() {
                                 placementUnits(conflict).length === 2 ? 'Two units' : 'Several units'
                             }}</Badge>
                         </p>
-                        <p class="text-[13px] text-muted-foreground" data-testid="billet-conflict-text">{{ placedSentence(conflict) }}</p>
+                        <p class="text-compact text-muted-foreground" data-testid="billet-conflict-text">{{ placedSentence(conflict) }}</p>
                     </div>
                     <div class="flex flex-wrap gap-2 sm:justify-end">
                         <Button
@@ -240,7 +240,7 @@ function assigned() {
             >
                 <div class="min-w-0">
                     <p class="flex flex-wrap items-center gap-x-2 font-medium">{{ billet.title }}, new<Badge variant="info">Unplaced</Badge></p>
-                    <p class="text-[13px] text-muted-foreground">
+                    <p class="text-compact text-muted-foreground">
                         A new Cav billet nothing places<template v-if="billet.group">, listed under {{ billet.group }}</template>.
                         <template v-if="billet.holders">{{ holdersLabel(billet.holders) }} {{ billet.holders === 1 ? 'counts' : 'count' }} nowhere until it is placed.</template>
                         <template v-else>Nobody holds it yet.</template>

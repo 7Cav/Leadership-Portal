@@ -59,7 +59,7 @@ const detailId = useId();
                     </TooltipTrigger>
                     <TooltipContent v-if="hint" data-slot="status-hint" :data-testid="part('tooltip')">{{ hint }}</TooltipContent>
                 </Tooltip>
-                <PopoverContent class="space-y-0.5 text-xs" data-slot="status-popover" :data-testid="part('popover')">
+                <PopoverContent class="space-y-0.5 text-caption" data-slot="status-popover" :data-testid="part('popover')">
                     <p v-for="(line, index) in details" :key="index">{{ line }}</p>
                 </PopoverContent>
             </Popover>

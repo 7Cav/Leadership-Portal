@@ -18,7 +18,7 @@ const text = computed(() => loaSyncText(props.sync));
 
 <template>
     <p
-        class="flex items-center gap-1.5 text-xs"
+        class="flex items-center gap-1.5 text-caption"
         :class="problem ? 'text-warning' : 'text-muted-foreground'"
         :role="problem ? 'status' : undefined"
         :data-state="problem ? 'problem' : 'ok'"

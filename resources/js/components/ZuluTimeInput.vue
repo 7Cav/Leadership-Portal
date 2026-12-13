@@ -41,6 +41,6 @@ function onInput(value) {
             class="pr-7 tabular-nums"
             @update:model-value="onInput"
         />
-        <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true">Z</span>
+        <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-body text-muted-foreground" aria-hidden="true">Z</span>
     </div>
 </template>

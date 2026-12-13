@@ -100,7 +100,7 @@ function moveRole(event, index) {
     <DocsLayout :contents="contents" :search="search" :tutorial="tutorial">
         <template #head>
             <header data-testid="docs-home-head">
-                <h1 class="text-[24px] leading-8 font-semibold">What do you need to do?</h1>
+                <h1 class="text-page-title leading-8 font-semibold">What do you need to do?</h1>
                 <p class="mt-1 text-muted-foreground">
                     Guides shown for your role: <strong class="font-semibold text-foreground" data-testid="docs-role">{{ roleLabel(audience) }}</strong>.
                 </p>
@@ -116,7 +116,7 @@ function moveRole(event, index) {
             >
                 <div class="flex flex-wrap items-start justify-between gap-4">
                     <div class="min-w-0 flex-1 basis-[18rem]">
-                        <h2 id="docs-tutorial-title" class="text-[16px] leading-6 font-semibold">Getting started tutorial</h2>
+                        <h2 id="docs-tutorial-title" class="text-section leading-6 font-semibold">Getting started tutorial</h2>
                         <p class="mt-1 text-muted-foreground">
                             {{ tutorial.steps.length }} short steps, from signing in to sending your weekly report. Each one has a page to try it on, or try them all in the tutorial, on practice data.
                         </p>
@@ -130,7 +130,7 @@ function moveRole(event, index) {
                         </Button>
                     </div>
                 </div>
-                <ol class="mt-5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-4 text-[13px] sm:grid-cols-4" aria-label="Tutorial progress" data-testid="docs-tutorial-steps">
+                <ol class="mt-5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-4 text-compact sm:grid-cols-4" aria-label="Tutorial progress" data-testid="docs-tutorial-steps">
                     <li v-for="step in tutorial.steps" :key="step.id" class="min-w-0" :data-done="progress.isDone(step.id)">
                         <span class="mb-1.5 block h-1 rounded-full" :class="progress.isDone(step.id) ? 'bg-foreground/70' : 'bg-border'" aria-hidden="true" />
                         <Link :href="step.url" class="block truncate hover:underline" :class="progress.isDone(step.id) ? 'text-muted-foreground' : ''">
@@ -138,7 +138,7 @@ function moveRole(event, index) {
                         </Link>
                     </li>
                 </ol>
-                <p class="mt-3 text-[12px] text-muted-foreground tabular-nums" data-testid="docs-tutorial-progress">{{ progress.count.value }} of {{ progress.total.value }} done</p>
+                <p class="mt-3 text-caption text-muted-foreground tabular-nums" data-testid="docs-tutorial-progress">{{ progress.count.value }} of {{ progress.total.value }} done</p>
             </section>
 
             <section
@@ -160,7 +160,7 @@ function moveRole(event, index) {
 
             <section v-if="paths.length" aria-labelledby="docs-paths-title" data-testid="docs-paths">
                 <h2 id="docs-paths-title" class="mb-1 font-semibold">Guides for your role</h2>
-                <p class="mb-4 text-sm text-muted-foreground">Pick the role closest to yours. The guides are in the order to read them.</p>
+                <p class="mb-4 text-body text-muted-foreground">Pick the role closest to yours. The guides are in the order to read them.</p>
 
                 <div role="tablist" aria-label="Roles" class="mb-4 flex flex-wrap gap-2">
                     <button
@@ -172,7 +172,7 @@ function moveRole(event, index) {
                         :aria-selected="role === option.key"
                         :tabindex="role === option.key ? 0 : -1"
                         aria-controls="docs-path-panel"
-                        class="inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                        class="inline-flex h-9 items-center rounded-full border px-3.5 text-compact font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         :class="
                             role === option.key
                                 ? 'border-foreground bg-foreground text-background'
@@ -187,18 +187,18 @@ function moveRole(event, index) {
                 </div>
 
                 <div v-if="path" id="docs-path-panel" role="tabpanel" :aria-labelledby="`docs-path-${path.key}`" data-testid="docs-path-panel">
-                    <p class="mb-3 text-sm">{{ path.blurb }}</p>
+                    <p class="mb-3 text-body">{{ path.blurb }}</p>
                     <ol class="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
                         <li v-for="(guide, index) in path.guides" :key="guide.url">
                             <Link :href="guide.url" class="group flex items-center gap-3.5 px-4 py-3 hover:bg-accent focus-visible:bg-accent">
                                 <span
-                                    class="grid size-7 flex-none place-items-center rounded-full border border-border text-xs font-semibold text-muted-foreground tabular-nums group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground"
+                                    class="grid size-7 flex-none place-items-center rounded-full border border-border text-caption font-semibold text-muted-foreground tabular-nums group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground"
                                     aria-hidden="true"
                                     >{{ index + 1 }}</span
                                 >
                                 <span class="min-w-0">
                                     <span class="block font-medium">{{ guide.title }}</span>
-                                    <span class="block text-[13px] leading-snug text-muted-foreground">{{ guide.summary }}</span>
+                                    <span class="block text-compact leading-snug text-muted-foreground">{{ guide.summary }}</span>
                                 </span>
                                 <PhArrowRight class="ml-auto flex-none text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                             </Link>
@@ -210,13 +210,13 @@ function moveRole(event, index) {
             <section aria-labelledby="docs-all-title">
                 <h2 id="docs-all-title" class="mb-2 font-semibold">All guides</h2>
                 <div v-for="group in groups" :key="group.id" class="mb-6" :data-testid="`docs-group-${group.id}`">
-                    <h3 class="mb-2 text-[13px] font-semibold text-muted-foreground">{{ group.title }}</h3>
+                    <h3 class="mb-2 text-compact font-semibold text-muted-foreground">{{ group.title }}</h3>
                     <ul v-if="group.rows" class="divide-y divide-border rounded-md border border-border bg-card">
                         <li v-for="guide in group.guides" :key="guide.url">
                             <Link :href="guide.url" :title="guide.summary" class="flex min-h-11 items-center justify-between gap-3 px-4 py-2 hover:bg-muted/50">
                                 <span class="min-w-0">
                                     <span class="block">{{ guide.title }}</span>
-                                    <small class="block text-[12px] leading-snug text-muted-foreground">{{ guide.summary }}</small>
+                                    <small class="block text-caption leading-snug text-muted-foreground">{{ guide.summary }}</small>
                                 </span>
                                 <PhCaretRight class="size-3.5 flex-none text-muted-foreground" aria-hidden="true" />
                             </Link>
@@ -224,21 +224,21 @@ function moveRole(event, index) {
                     </ul>
                     <ul v-else class="gap-x-5 sm:columns-2">
                         <li v-for="guide in group.guides" :key="guide.url" class="break-inside-avoid">
-                            <Link :href="guide.url" class="block rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
+                            <Link :href="guide.url" class="block rounded-md px-2 py-1.5 text-body text-muted-foreground hover:bg-accent hover:text-foreground">
                                 {{ guide.title }}
                             </Link>
                         </li>
                     </ul>
                 </div>
 
-                <p v-if="!groups.length" class="text-sm text-muted-foreground">No guides have been written for your role yet.</p>
+                <p v-if="!groups.length" class="text-body text-muted-foreground">No guides have been written for your role yet.</p>
             </section>
 
             <aside class="flex items-start gap-3 rounded-md border border-border bg-card p-4" aria-labelledby="docs-help-title" data-testid="docs-help">
                 <PhLifebuoy class="mt-0.5 size-5 flex-none text-[var(--nav-active-icon)]" aria-hidden="true" />
                 <div>
-                    <h2 id="docs-help-title" class="text-sm font-semibold">Something not working, or a question?</h2>
-                    <p class="text-[13px] text-muted-foreground">For any technical issue, question or concern, open a ticket with S6.</p>
+                    <h2 id="docs-help-title" class="text-body font-semibold">Something not working, or a question?</h2>
+                    <p class="text-compact text-muted-foreground">For any technical issue, question or concern, open a ticket with S6.</p>
                 </div>
             </aside>
         </div>

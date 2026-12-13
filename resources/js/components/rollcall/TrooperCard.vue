@@ -156,7 +156,7 @@ const TONE = {
     >
         <div
             v-if="!locked && offset !== 0"
-            class="absolute inset-0 flex items-center justify-between px-5 text-[13px] font-semibold"
+            class="absolute inset-0 flex items-center justify-between px-5 text-compact font-semibold"
             :class="offset > 0 ? 'bg-success/12 text-success' : 'bg-destructive/10 text-destructive'"
             aria-hidden="true"
         >
@@ -184,11 +184,11 @@ const TONE = {
                     <!-- Decorative: the rank is part of the name beside it. -->
                     <RankAvatar :rank="trooper.rankShort ?? null" :initials="initials(trooper)" />
                     <div class="min-w-0 flex-1">
-                        <p class="flex min-w-0 items-center gap-1.5 text-sm leading-tight font-semibold">
+                        <p class="flex min-w-0 items-center gap-1.5 text-body leading-tight font-semibold">
                             <span class="truncate">{{ name }}</span>
                             <MissingIdentityIcon :game="trooper.missingGame ?? null" :automatic="trooper.missingGameAutomatic !== false" />
                         </p>
-                        <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                        <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-micro text-muted-foreground">
                             <AttendanceStrip v-if="trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />
                             <Badge v-if="note" variant="neutral" :title="note.title" data-testid="placement-note">{{ note.label }}</Badge>
                             <StatusLabel
@@ -249,11 +249,11 @@ const TONE = {
                         aria-pressed="true"
                         title="Set automatically from the LOA thread. Nothing to mark this week."
                         data-testid="loa-button"
-                        :class="cn('inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 text-[13px] font-medium disabled:cursor-not-allowed sm:min-h-[2.125rem]', TONE.warn)"
+                        :class="cn('inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 text-compact font-medium disabled:cursor-not-allowed sm:min-h-[2.125rem]', TONE.warn)"
                     >
                         <PhLockSimple class="size-4" aria-hidden="true" />LOA
                     </button>
-                    <span class="pr-2 text-[12px] text-muted-foreground">Nothing to mark</span>
+                    <span class="pr-2 text-caption text-muted-foreground">Nothing to mark</span>
                     <Badge variant="neutral" class="mr-1 ml-auto">Locked</Badge>
                 </div>
                 <div
@@ -278,7 +278,7 @@ const TONE = {
                         :data-value="option.value"
                         :class="
                             cn(
-                                'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground transition-colors enabled:hover:text-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2',
+                                'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-compact leading-tight font-medium text-muted-foreground transition-colors enabled:hover:text-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2',
                                 TONE[option.tone],
                             )
                         "
@@ -293,7 +293,7 @@ const TONE = {
                         aria-pressed="false"
                         title="Set automatically from the LOA thread"
                         data-testid="loa-button"
-                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-compact leading-tight font-medium text-muted-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2"
                     >
                         <PhLockSimple class="hidden size-4 sm:block" aria-hidden="true" />LOA
                     </button>

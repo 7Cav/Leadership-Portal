@@ -71,27 +71,27 @@ const path = computed(() => {
                     >
                         <p class="flex items-center justify-between gap-2">
                             <span class="font-medium">{{ connection.label }}</span>
-                            <span class="text-[12px] text-muted-foreground">{{ interfaceLabel(source.interface) }}{{ index ? ' · fallback' : '' }}</span>
+                            <span class="text-caption text-muted-foreground">{{ interfaceLabel(source.interface) }}{{ index ? ' · fallback' : '' }}</span>
                         </p>
-                        <p v-if="!source.configured && source.noServer" class="text-[12px] text-destructive">No server selected: select a training server.</p>
-                        <p v-else-if="!source.configured" class="text-[12px] text-destructive">Credentials not set.</p>
-                        <p v-if="source.lastFailedAt && failingNow(source)" class="text-[12px] text-destructive" :title="source.lastFailureReason ?? undefined">
+                        <p v-if="!source.configured && source.noServer" class="text-caption text-destructive">No server selected: select a training server.</p>
+                        <p v-else-if="!source.configured" class="text-caption text-destructive">Credentials not set.</p>
+                        <p v-if="source.lastFailedAt && failingNow(source)" class="text-caption text-destructive" :title="source.lastFailureReason ?? undefined">
                             Failing since {{ zulu(source.lastFailedAt) }}<template v-if="source.lastSucceededAt">. Last good read {{ zulu(source.lastSucceededAt) }}</template>
                             <span class="sr-only">: {{ source.lastFailureReason }}</span>
                         </p>
                         <template v-else>
-                            <p class="text-[12px] text-muted-foreground">{{ source.lastSucceededAt ? `Last read ${zulu(source.lastSucceededAt)}` : 'Never read' }}</p>
-                            <p v-if="source.lastFailedAt" class="text-[12px] text-muted-foreground">Last failed {{ zulu(source.lastFailedAt) }}: {{ source.lastFailureReason }}</p>
+                            <p class="text-caption text-muted-foreground">{{ source.lastSucceededAt ? `Last read ${zulu(source.lastSucceededAt)}` : 'Never read' }}</p>
+                            <p v-if="source.lastFailedAt" class="text-caption text-muted-foreground">Last failed {{ zulu(source.lastFailedAt) }}: {{ source.lastFailureReason }}</p>
                         </template>
                     </li>
                 </template>
             </ul>
-            <p v-else class="text-[13px] text-muted-foreground" data-testid="connections-none">
+            <p v-else class="text-compact text-muted-foreground" data-testid="connections-none">
                 <template v-if="game.interface === 'impossible'">Attendance can't be read automatically for this game: leaders mark it by hand and reports say it is self-reported.</template>
                 <template v-else-if="game.interface === 'none'">Attendance read by none: not set up yet, so leaders mark it by hand.</template>
                 <template v-else>No training server selected: nothing is read.</template>
             </p>
-            <p v-if="row?.readsEnvServer" class="text-[13px] text-muted-foreground" :data-testid="`env-note-${game.id}`">No server selected: reads the {{ interfaceLabel(game.interface) }} server set in env.</p>
+            <p v-if="row?.readsEnvServer" class="text-compact text-muted-foreground" :data-testid="`env-note-${game.id}`">No server selected: reads the {{ interfaceLabel(game.interface) }} server set in env.</p>
 
             <div v-if="connections.length">
                 <div class="flex items-center justify-between gap-3">
@@ -100,7 +100,7 @@ const path = computed(() => {
                         <PhPlugsConnected aria-hidden="true" />{{ testing ? 'Testing' : 'Test again' }}
                     </Button>
                 </div>
-                <ul v-if="result" class="mt-2 space-y-1 text-[13px]" role="status" :data-testid="`test-result-${game.id}`">
+                <ul v-if="result" class="mt-2 space-y-1 text-compact" role="status" :data-testid="`test-result-${game.id}`">
                     <li v-for="(outcome, index) in result.outcomes" :key="index" class="flex items-start gap-2">
                         <PhCheckCircle v-if="outcome.status === 'ok'" class="mt-0.5 size-4 shrink-0 text-success" weight="fill" aria-hidden="true" />
                         <PhWarningCircle v-else class="mt-0.5 size-4 shrink-0 text-destructive" weight="fill" aria-hidden="true" />
@@ -109,7 +109,7 @@ const path = computed(() => {
                 </ul>
             </div>
 
-            <p v-if="keys.length" class="border-t border-border pt-4 text-[12px] text-muted-foreground" data-testid="env-keys">
+            <p v-if="keys.length" class="border-t border-border pt-4 text-caption text-muted-foreground" data-testid="env-keys">
                 <template v-for="(value, index) in keys" :key="value">
                     {{ index ? ' ' : '' }}The {{ interfaceLabel(value) }} key is {{ keySet(value) ? 'set' : 'not set' }} in env (<span class="font-mono">{{ ENV_KEYS[value] }}</span>).
                 </template>

@@ -91,7 +91,7 @@ async function confirm(move) {
             In {{ place }}, where your platoon leader is, practice at {{ current }} was {{ there(before) }} and is {{ there(after) }} from
             {{ change.phase === 'before' ? 'next week' : 'this week' }}. Move it to {{ moved }} to keep it at {{ there(before) }} there.
         </p>
-        <p v-if="ownDiffers" class="text-xs" data-testid="clock-change-own">
+        <p v-if="ownDiffers" class="text-caption" data-testid="clock-change-own">
             Your own time:
             <template v-if="local(before) === local(after)">{{ local(after) }}, which stays the same if the slot is kept.</template>
             <template v-else>{{ local(before) }} before, {{ local(after) }} after.</template>

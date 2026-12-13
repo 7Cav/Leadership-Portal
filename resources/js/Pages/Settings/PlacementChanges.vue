@@ -58,7 +58,7 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
     <PageHeader title="Org structure">
         <template #tabs>
             <OrgStructureTabs current="changes">
-                <div class="flex items-center gap-1 text-[13px]" role="group" aria-label="How far back">
+                <div class="flex items-center gap-1 text-compact" role="group" aria-label="How far back">
                     <span class="mr-1 text-muted-foreground">Last</span>
                     <button
                         v-for="span in [...spans].sort((a, b) => a - b)"
@@ -77,23 +77,23 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
         </template>
     </PageHeader>
 
-    <p class="mb-3 max-w-[70ch] text-[13px] text-muted-foreground" data-testid="placement-intro">
+    <p class="mb-3 max-w-[70ch] text-compact text-muted-foreground" data-testid="placement-intro">
         Every move between units, by the roster sync or an Admin. A move the sync made from a wrong milpac edit shows here the same day.
     </p>
 
     <div v-if="changes.length" class="max-w-[960px] overflow-hidden rounded-md border border-border bg-card">
-        <table class="w-full border-collapse text-left text-[14px]">
+        <table class="w-full border-collapse text-left text-body">
             <thead>
                 <tr class="bg-muted">
-                    <th scope="col" class="h-10 w-[76px] border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground"><abbr title="Zulu" class="no-underline">Time</abbr></th>
-                    <th scope="col" class="h-10 border-b border-border px-4 text-[12px] font-semibold text-muted-foreground">Trooper</th>
-                    <th scope="col" class="h-10 border-b border-border px-4 text-[12px] font-semibold text-muted-foreground">Move</th>
-                    <th scope="col" class="h-10 w-[180px] border-b border-border px-4 text-[12px] font-semibold text-muted-foreground">By</th>
+                    <th scope="col" class="h-10 w-[76px] border-b border-border px-4 text-caption font-semibold whitespace-nowrap text-muted-foreground"><abbr title="Zulu" class="no-underline">Time</abbr></th>
+                    <th scope="col" class="h-10 border-b border-border px-4 text-caption font-semibold text-muted-foreground">Trooper</th>
+                    <th scope="col" class="h-10 border-b border-border px-4 text-caption font-semibold text-muted-foreground">Move</th>
+                    <th scope="col" class="h-10 w-[180px] border-b border-border px-4 text-caption font-semibold text-muted-foreground">By</th>
                 </tr>
             </thead>
             <tbody v-for="group in groups" :key="group.day" data-testid="placement-day">
                 <tr>
-                    <th scope="rowgroup" colspan="4" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold" data-testid="placement-day-heading">{{ group.day }}</th>
+                    <th scope="rowgroup" colspan="4" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-caption font-semibold" data-testid="placement-day-heading">{{ group.day }}</th>
                 </tr>
                 <tr
                     v-for="(change, index) in group.changes"
@@ -101,7 +101,7 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
                     class="h-11 border-b border-border last:border-b-0 hover:bg-muted/50"
                     data-testid="placement-change"
                 >
-                    <td class="px-4 align-middle font-mono text-[12px] text-muted-foreground tabular-nums">{{ zuluTime(change.at) }}</td>
+                    <td class="px-4 align-middle font-mono text-caption text-muted-foreground tabular-nums">{{ zuluTime(change.at) }}</td>
                     <td class="px-4 align-middle font-medium">
                         <Link :href="`/troopers/${change.trooperId}`" class="underline-offset-2 hover:underline">{{ change.trooper }}</Link>
                     </td>
@@ -109,12 +109,12 @@ const show = (days) => router.get('/settings/placement-changes', { days }, { pre
                         <span class="flex flex-wrap items-center gap-x-2" :class="change.reversedAt && 'text-muted-foreground line-through decoration-muted-foreground/60'" data-testid="change-move">
                             <PhArrowUUpLeft v-if="change.reverses" class="size-4 text-info" aria-label="Undid an earlier move" />
                             <template v-if="change.from && change.to"
-                                ><span class="font-mono text-[13px]">{{ change.from }}</span><PhArrowRight class="size-3.5 text-muted-foreground" aria-hidden="true" /><span class="font-mono text-[13px]">{{ change.to }}</span></template
+                                ><span class="font-mono text-compact">{{ change.from }}</span><PhArrowRight class="size-3.5 text-muted-foreground" aria-hidden="true" /><span class="font-mono text-compact">{{ change.to }}</span></template
                             >
                             <template v-else>{{ move(change) }}</template>
                             <span v-if="change.from && change.to" class="sr-only">{{ move(change) }}</span>
                         </span>
-                        <span v-if="note(change)" class="block text-[12px] text-muted-foreground" data-testid="change-note">{{ note(change) }}</span>
+                        <span v-if="note(change)" class="block text-caption text-muted-foreground" data-testid="change-note">{{ note(change) }}</span>
                     </td>
                     <td class="px-4 align-middle" :class="change.source === 'sync' && 'text-muted-foreground'" data-testid="change-by">{{ byLabel(change) }}</td>
                 </tr>

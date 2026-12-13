@@ -30,9 +30,9 @@ const nowAt = computed(() => (props.todayIndex === null || props.todayIndex < 0 
         <!-- Wider screens: one lane per step across the day grid. -->
         <ul class="hidden border-t border-border pb-2 sm:block" data-testid="step-lanes">
             <li v-for="lane in lanes" :key="lane.label" class="grid grid-cols-[9.5rem_minmax(0,1fr)] items-center" :data-lane="lane.label">
-                <span class="px-5 text-xs text-muted-foreground">{{ lane.label }}</span>
+                <span class="px-5 text-caption text-muted-foreground">{{ lane.label }}</span>
                 <span
-                    class="relative my-1 mr-2 flex h-7 items-center overflow-hidden rounded-md border px-2 text-xs font-medium tabular-nums"
+                    class="relative my-1 mr-2 flex h-7 items-center overflow-hidden rounded-md border px-2 text-caption font-medium tabular-nums"
                     :class="lane.complete ? 'border-border bg-muted text-muted-foreground' : 'border-primary/50 bg-card'"
                     :title="`${lane.label}: ${lane.text}`"
                 >
@@ -46,12 +46,12 @@ const nowAt = computed(() => (props.todayIndex === null || props.todayIndex < 0 
         <!-- Phone: the same steps as a compact list. -->
         <ul class="space-y-2.5 border-t border-border px-4 py-3 sm:hidden" data-testid="step-lanes-mobile">
             <li v-for="lane in lanes" :key="lane.label">
-                <p class="text-xs text-muted-foreground">{{ lane.label }}</p>
+                <p class="text-caption text-muted-foreground">{{ lane.label }}</p>
                 <div class="mt-1 flex items-center gap-2">
                     <span class="h-1 w-16 flex-none overflow-hidden rounded-full bg-muted" aria-hidden="true">
                         <span class="block h-full rounded-full" :class="lane.complete ? 'bg-muted-foreground' : 'bg-primary'" :style="{ width: `${lane.fill * 100}%` }" />
                     </span>
-                    <span class="text-[13px] font-medium tabular-nums">{{ lane.text }}</span>
+                    <span class="text-compact font-medium tabular-nums">{{ lane.text }}</span>
                 </div>
             </li>
         </ul>

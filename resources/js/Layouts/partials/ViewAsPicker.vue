@@ -86,9 +86,9 @@ function backToMine() {
             </DialogDescription>
 
             <Command class="rounded-none bg-transparent">
-                <CommandInput :placeholder="placeholder" class="text-[14px]" aria-label="Search units and people to view as">
+                <CommandInput :placeholder="placeholder" class="text-body" aria-label="Search units and people to view as">
                     <template #prefix>
-                        <span class="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">View as</span>
+                        <span class="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-caption font-medium text-foreground">View as</span>
                     </template>
                 </CommandInput>
 
@@ -104,24 +104,24 @@ function backToMine() {
 
                 <div v-else-if="status === 'error'" role="alert" class="flex flex-col items-center gap-3 px-6 py-10 text-center" data-testid="view-as-error">
                     <PhWarningCircle class="size-6 text-destructive" aria-hidden="true" />
-                    <p class="max-w-[42ch] text-[13px] text-muted-foreground">The list of units and people did not load. Check your connection, then try again.</p>
+                    <p class="max-w-[42ch] text-compact text-muted-foreground">The list of units and people did not load. Check your connection, then try again.</p>
                     <Button variant="secondary" size="sm" @click="load">Try again</Button>
                 </div>
 
                 <div v-else-if="nothingToOffer && !viewAs" class="flex flex-col items-center gap-1.5 px-6 py-10 text-center" data-testid="view-as-empty">
-                    <p class="text-[13.5px] font-medium">Nothing to view as</p>
-                    <p class="max-w-[46ch] text-[12.5px] text-muted-foreground">
+                    <p class="text-body font-medium">Nothing to view as</p>
+                    <p class="max-w-[46ch] text-caption text-muted-foreground">
                         View as narrows the portal to a unit inside your own scope, and no unit is in yours yet. Scope comes from your
                         roster billet or a staff grant.
                     </p>
                 </div>
 
                 <CommandList v-else class="max-h-[min(420px,60vh)] p-1" data-testid="view-as-list">
-                    <CommandEmpty class="px-6 py-8 text-[13px] text-muted-foreground">No unit or person matches that search.</CommandEmpty>
+                    <CommandEmpty class="px-6 py-8 text-compact text-muted-foreground">No unit or person matches that search.</CommandEmpty>
 
                     <template v-if="viewAs">
                         <CommandGroup>
-                            <CommandItem value="exit" class="gap-2.5 py-2 text-[13.5px]" data-testid="view-as-back" @select="backToMine">
+                            <CommandItem value="exit" class="gap-2.5 py-2 text-body" data-testid="view-as-back" @select="backToMine">
                                 <PhArrowCounterClockwise class="size-4" aria-hidden="true" />
                                 Back to my own view
                             </CommandItem>
@@ -136,15 +136,15 @@ function backToMine() {
                             :key="`${person.kind ?? 'user'}-${person.id}`"
                             :value="`${person.kind ?? 'user'}:${person.id}`"
                             :data-testid="`view-as-${person.kind ?? 'user'}-${person.id}`"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="choose(person.kind ?? 'user', person.id)"
                         >
                             <PhUser class="size-4" aria-hidden="true" />
                             <span class="min-w-0 truncate">{{ person.label }}</span>
-                            <Badge v-if="person.admin" variant="neutral" class="shrink-0 text-[11px]">Admin</Badge>
+                            <Badge v-if="person.admin" variant="neutral" class="shrink-0 text-micro">Admin</Badge>
                             <!-- On the roster but never signed in: previewed from their billet. -->
-                            <Badge v-if="person.account === false" variant="neutral" class="shrink-0 text-[11px] text-muted-foreground">No account yet</Badge>
-                            <span v-if="person.designation" class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ person.designation }}</span>
+                            <Badge v-if="person.account === false" variant="neutral" class="shrink-0 text-micro text-muted-foreground">No account yet</Badge>
+                            <span v-if="person.designation" class="ml-auto shrink-0 font-mono text-caption text-muted-foreground">{{ person.designation }}</span>
                             <PhCheck
                                 v-if="isCurrent(person.kind ?? 'user', person.id)"
                                 :class="['size-4 text-foreground', person.designation ? '' : 'ml-auto']"
@@ -158,11 +158,11 @@ function backToMine() {
                             :key="`unit-${unit.id}`"
                             :value="`unit:${unit.id}`"
                             :data-testid="`view-as-unit-${unit.id}`"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="choose('unit', unit.id)"
                         >
                             <PhUsersThree class="size-4" aria-hidden="true" />
-                            <span class="shrink-0 font-mono text-[13px]">{{ unit.designation }}</span>
+                            <span class="shrink-0 font-mono text-compact">{{ unit.designation }}</span>
                             <span v-if="unit.name !== unit.designation" class="min-w-0 truncate text-muted-foreground">{{ unit.name }}</span>
                             <PhCheck v-if="isCurrent('unit', unit.id)" class="ml-auto size-4 text-foreground" aria-label="Current view" />
                         </CommandItem>
@@ -170,10 +170,10 @@ function backToMine() {
 
                 </CommandList>
 
-                <p v-if="submitError" role="alert" class="border-t px-4 py-2.5 text-[12.5px] text-destructive" data-testid="view-as-submit-error">
+                <p v-if="submitError" role="alert" class="border-t px-4 py-2.5 text-caption text-destructive" data-testid="view-as-submit-error">
                     {{ submitError }}
                 </p>
-                <p v-else class="border-t px-4 py-2 text-[12px] text-muted-foreground">
+                <p v-else class="border-t px-4 py-2 text-caption text-muted-foreground">
                     Read-only preview. Exit view as to make changes.
                 </p>
             </Command>

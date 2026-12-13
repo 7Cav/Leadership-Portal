@@ -51,7 +51,7 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
 </script>
 
 <template>
-    <div v-if="shown" class="mt-4 rounded-lg border border-border px-3.5 py-3 text-[13px]" data-testid="edit-request">
+    <div v-if="shown" class="mt-4 rounded-lg border border-border px-3.5 py-3 text-compact" data-testid="edit-request">
         <p v-if="approvedOpen" class="text-muted-foreground" data-testid="edit-request-status">
             {{ latest.decidedBy }} approved the edit request. Open until {{ stamp(editRequest.editableUntil) }}.
         </p>
@@ -71,7 +71,7 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
             <p v-else class="mt-1.5 text-muted-foreground">To change it now, ask a leader above you to unlock it.</p>
 
             <div v-if="editRequest.canDecide" class="mt-3 space-y-2" data-testid="edit-request-decide">
-                <Label for="edit-request-note" class="text-[13px]">Note for {{ latest.requestedBy }} (optional)</Label>
+                <Label for="edit-request-note" class="text-compact">Note for {{ latest.requestedBy }} (optional)</Label>
                 <Textarea id="edit-request-note" v-model="note" rows="2" maxlength="500" :aria-invalid="!!error" />
                 <div class="flex flex-wrap gap-2">
                     <Button variant="primary" size="sm" :disabled="processing" data-testid="edit-request-approve" @click="decide(true)">
@@ -81,7 +81,7 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
                         <PhX aria-hidden="true" />Deny
                     </Button>
                 </div>
-                <p class="text-xs text-muted-foreground">Approving unlocks it until the coming Saturday 23&#8202;59Z.</p>
+                <p class="text-caption text-muted-foreground">Approving unlocks it until the coming Saturday 23&#8202;59Z.</p>
             </div>
 
             <template v-if="editRequest.canRequest">
@@ -89,7 +89,7 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
                     <PhPaperPlaneTilt aria-hidden="true" />Request edit
                 </Button>
                 <div v-else class="mt-3 space-y-2">
-                    <Label for="edit-request-reason" class="text-[13px]">What needs to change, and why</Label>
+                    <Label for="edit-request-reason" class="text-compact">What needs to change, and why</Label>
                     <Textarea id="edit-request-reason" v-model="reason" rows="3" maxlength="1000" :aria-invalid="!!error" />
                     <div class="flex flex-wrap gap-2">
                         <Button variant="primary" size="sm" :disabled="!reason.trim() || processing" data-testid="edit-request-send" @click="sendRequest">
@@ -97,11 +97,11 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
                         </Button>
                         <Button size="sm" variant="ghost" :disabled="processing" @click="asking = false">Cancel</Button>
                     </div>
-                    <p class="text-xs text-muted-foreground">The leaders one level above you are notified.</p>
+                    <p class="text-caption text-muted-foreground">The leaders one level above you are notified.</p>
                 </div>
             </template>
 
-            <p v-if="error" class="mt-2 text-xs text-destructive" role="alert">{{ error }}</p>
+            <p v-if="error" class="mt-2 text-caption text-destructive" role="alert">{{ error }}</p>
         </template>
     </div>
 </template>

@@ -44,9 +44,9 @@ const stale = computed(() =>
 </script>
 
 <template>
-    <section class="rounded-lg border border-border bg-card px-4 py-3 text-[13px]" :aria-labelledby="headingId" data-testid="week-events">
-        <h2 :id="headingId" class="text-[13px] font-semibold">{{ title }}</h2>
-        <p v-if="empty" class="mt-1 text-xs text-muted-foreground" data-testid="week-events-empty">{{ empty }}</p>
+    <section class="rounded-lg border border-border bg-card px-4 py-3 text-compact" :aria-labelledby="headingId" data-testid="week-events">
+        <h2 :id="headingId" class="text-compact font-semibold">{{ title }}</h2>
+        <p v-if="empty" class="mt-1 text-caption text-muted-foreground" data-testid="week-events-empty">{{ empty }}</p>
         <ul v-else class="mt-1.5 divide-y divide-border" data-testid="week-events-list">
             <li v-for="event in items" :key="`${event.start} ${event.name}`" class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 py-1.5">
                 <span class="shrink-0 font-medium tabular-nums" data-testid="week-event-start">{{ startLabel(event.start) }}:</span>
@@ -56,7 +56,7 @@ const stale = computed(() =>
                 <span v-else class="min-w-0 break-words" data-testid="week-event-name">{{ event.name }}</span>
             </li>
         </ul>
-        <p v-if="events.frozen" class="mt-1.5 text-xs text-muted-foreground" data-testid="week-events-frozen">As the report kept them when it was sent.</p>
-        <p v-else-if="stale" class="mt-1.5 text-xs text-muted-foreground" data-testid="week-events-stale">{{ stale }}</p>
+        <p v-if="events.frozen" class="mt-1.5 text-caption text-muted-foreground" data-testid="week-events-frozen">As the report kept them when it was sent.</p>
+        <p v-else-if="stale" class="mt-1.5 text-caption text-muted-foreground" data-testid="week-events-stale">{{ stale }}</p>
     </section>
 </template>

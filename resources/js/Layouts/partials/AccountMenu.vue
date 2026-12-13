@@ -67,8 +67,8 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
             <!-- Decorative: the rank is written next to it. -->
             <RankAvatar :rank="chipRank" :initials="chipInitials" size="sm" class="!size-7" />
             <span class="hidden min-w-0 leading-tight md:grid">
-                <span class="truncate text-[14px] font-medium" data-testid="user-menu-name">{{ chipName }}</span>
-                <span class="truncate text-[12px] text-muted-foreground" data-testid="user-menu-scope">{{ scope }}</span>
+                <span class="truncate text-body font-medium" data-testid="user-menu-name">{{ chipName }}</span>
+                <span class="truncate text-caption text-muted-foreground" data-testid="user-menu-scope">{{ scope }}</span>
             </span>
             <PhCaretDown class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </DropdownMenuTrigger>
@@ -79,8 +79,8 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
                 <DropdownMenuLabel class="flex gap-3 px-4 pt-4 pb-3 font-normal" data-testid="account-viewing">
                     <RankAvatar :rank="chipRank" :initials="chipInitials" />
                     <span class="min-w-0">
-                        <span class="block text-[12px] text-muted-foreground">Viewing as</span>
-                        <span class="block text-[14px] font-semibold">{{ subject }}</span>
+                        <span class="block text-caption text-muted-foreground">Viewing as</span>
+                        <span class="block text-body font-semibold">{{ subject }}</span>
                     </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator class="my-0" />
@@ -88,15 +88,15 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
             <DropdownMenuLabel class="flex gap-3 p-4 font-normal">
                 <RankAvatar :rank="rank" :initials="initials" />
                 <span class="min-w-0">
-                    <span v-if="viewingAs" class="block text-[12px] text-muted-foreground" data-testid="account-signed-in">Signed in as</span>
-                    <span class="identity block text-[14px] font-semibold">{{ name }}</span>
-                    <span v-if="billet" class="block text-[12px] text-muted-foreground">{{ billet }}</span>
+                    <span v-if="viewingAs" class="block text-caption text-muted-foreground" data-testid="account-signed-in">Signed in as</span>
+                    <span class="identity block text-body font-semibold">{{ name }}</span>
+                    <span v-if="billet" class="block text-caption text-muted-foreground">{{ billet }}</span>
                     <!--
                       Provenance (AD-20 rule 1 / NFR7): rendered whenever there is a synced value
                       to attribute, and visible, not tucked in a tooltip; the title only adds the
                       full rank title and exact time.
                     -->
-                    <span v-if="provenance && !demoMode" class="provenance mt-1 flex items-start gap-1 text-[12px] text-muted-foreground" :title="provenanceDetail ?? undefined">
+                    <span v-if="provenance && !demoMode" class="provenance mt-1 flex items-start gap-1 text-caption text-muted-foreground" :title="provenanceDetail ?? undefined">
                         <PhArrowsClockwise class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                         <span>{{ provenance }}</span>
                     </span>
@@ -104,9 +104,9 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
             </DropdownMenuLabel>
             <DropdownMenuSeparator class="my-0" />
             <DropdownMenuLabel class="px-4 py-3 font-normal" data-testid="account-scope">
-                <span class="block text-[12px] text-muted-foreground">Access scope</span>
-                <span class="mt-0.5 block text-[14px] font-medium">{{ scope }} and all units under it</span>
-                <span class="block text-[12px] text-muted-foreground">{{ scopeSource }}</span>
+                <span class="block text-caption text-muted-foreground">Access scope</span>
+                <span class="mt-0.5 block text-body font-medium">{{ scope }} and all units under it</span>
+                <span class="block text-caption text-muted-foreground">{{ scopeSource }}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator class="my-0" />
 
@@ -129,7 +129,7 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
             <DropdownMenuSeparator class="my-0" />
 
             <div class="p-1">
-                <DropdownMenuLabel class="py-1 text-xs font-normal text-muted-foreground">Appearance</DropdownMenuLabel>
+                <DropdownMenuLabel class="py-1 text-caption font-normal text-muted-foreground">Appearance</DropdownMenuLabel>
                 <DropdownMenuRadioGroup :model-value="theme" @update:model-value="setTheme">
                     <DropdownMenuRadioItem value="light" data-testid="theme-light">
                         <PhSun class="size-4 text-muted-foreground" />

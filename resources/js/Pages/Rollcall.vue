@@ -1499,13 +1499,13 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
              sit in the More menu and the Details fold under the head. -->
         <PageHeader :title="sectionTitle">
             <template #title-suffix>
-                <span class="ml-2 align-middle font-mono text-[13px] font-normal text-muted-foreground" data-testid="section-designation">{{ section.designation }}</span>
+                <span class="ml-2 align-middle font-mono text-compact font-normal text-muted-foreground" data-testid="section-designation">{{ section.designation }}</span>
             </template>
             <template #meta>
                 <span data-testid="week-heading">Week of {{ weekOf }}</span><template v-if="practiceLine"> · <span data-testid="practice-line">{{ practiceLine }}</span></template>
             </template>
             <template #actions>
-                <span role="status" aria-live="polite" class="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground" data-testid="save-state">
+                <span role="status" aria-live="polite" class="inline-flex items-center gap-1.5 text-compact text-muted-foreground" data-testid="save-state">
                     <template v-if="saveLabel">
                         <PhCircleNotch v-if="autosave.state.value === 'saving'" class="size-4 animate-spin" aria-hidden="true" />
                         <PhCloudSlash v-else-if="autosave.state.value === 'error'" class="size-4 text-destructive" aria-hidden="true" />
@@ -1521,7 +1521,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 </Button>
                 <MoreMenu label="More for this roll call" testid="rollcall-more">
                     <template #default="{ item }">
-                        <p v-if="cycleState" class="px-2 pt-1 pb-1.5 text-[12px] text-muted-foreground" data-testid="cycle-state">{{ cycleState }}</p>
+                        <p v-if="cycleState" class="px-2 pt-1 pb-1.5 text-caption text-muted-foreground" data-testid="cycle-state">{{ cycleState }}</p>
                         <Link :href="weekHref(week.previous)" :class="item" :aria-label="earlierLabel ? `Previous week. ${earlierLabel}` : 'Previous week'" :title="earlierLabel ?? undefined" data-testid="previous-week" preserve-scroll>
                             <PhCaretLeft class="size-4 text-muted-foreground" aria-hidden="true" />Previous week<span v-if="earlierLabel" class="ml-auto size-1.5 rounded-full bg-warning" aria-hidden="true" data-testid="earlier-weeks-flag" />
                         </Link>
@@ -1736,7 +1736,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <span
                                 :class="
                                     cn(
-                                        'grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold text-muted-foreground tabular-nums lg:mt-0.5',
+                                        'grid size-6 shrink-0 place-items-center rounded-full border border-border text-caption font-semibold text-muted-foreground tabular-nums lg:mt-0.5',
                                         s.state === 'done' && 'border-transparent bg-success/15 text-success',
                                         s.state === 'warn' && 'border-warning/45 text-warning',
                                         step === s.n && 'border-transparent bg-primary text-primary-foreground',
@@ -1748,11 +1748,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                 <template v-else>{{ s.n }}</template>
                             </span>
                             <span class="min-w-0">
-                                <span :class="cn('block truncate text-[12px] lg:text-[14px]', step === s.n ? 'font-semibold' : stepClosed(s.n) && 'text-muted-foreground')">{{ s.title }}</span>
-                                <span class="hidden text-[12px] text-muted-foreground tabular-nums lg:block">{{ s.sub }}</span>
+                                <span :class="cn('block truncate text-caption lg:text-body', step === s.n ? 'font-semibold' : stepClosed(s.n) && 'text-muted-foreground')">{{ s.title }}</span>
+                                <span class="hidden text-caption text-muted-foreground tabular-nums lg:block">{{ s.sub }}</span>
                                 <!-- Shown on every step and every width (#176): the step leads to the drawer that resolves them. On Sign
                                      and mark itself the link under the list says it, as the story (Story 10.12 story match). -->
-                                <span v-if="s.unlinked && panel !== 'sign'" class="mt-0.5 block truncate text-[11px] text-warning tabular-nums" data-testid="unlinked-count">{{ unlinkedLabel(s.unlinked) }}</span>
+                                <span v-if="s.unlinked && panel !== 'sign'" class="mt-0.5 block truncate text-micro text-warning tabular-nums" data-testid="unlinked-count">{{ unlinkedLabel(s.unlinked) }}</span>
                             </span>
                         </button>
                     </li>
@@ -1775,7 +1775,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 @set-slot="editSlot()"
             />
             <div v-else class="max-w-[760px]" data-testid="rollcall-created">
-                <h2 id="step-1-title" ref="stepHeading" tabindex="-1" class="text-[18px] font-semibold outline-none">Roll call created</h2>
+                <h2 id="step-1-title" ref="stepHeading" tabindex="-1" class="text-heading font-semibold outline-none">Roll call created</h2>
                 <p class="mt-1 text-muted-foreground">
                     Created {{ forumDateTime(flowState.created.at) }}Z<template v-if="flowState.created.by"> by {{ flowState.created.by }}</template>. Change the
                     training date or topic below.
@@ -1868,7 +1868,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                          the recent weeks behind its More menu, the counts, guests and keys in folds under the list. -->
                     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
                         <div class="min-w-0 flex-[1_1_24rem]">
-                            <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="flex items-center gap-2 text-[18px] font-semibold outline-none" data-testid="sign-heading">
+                            <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="flex items-center gap-2 text-heading font-semibold outline-none" data-testid="sign-heading">
                                 <span
                                     v-if="allAttended"
                                     class="relative grid size-6 shrink-0 place-items-center rounded-full bg-success text-white"
@@ -1947,7 +1947,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </template>
                         <template #after>
                             <!-- The capture note and the players who are not ours, as the capture story (10.13) draws them under the list. -->
-                            <p v-if="captureNote || showDrawer" class="mt-2 text-[12px] text-muted-foreground" data-testid="capture-note">
+                            <p v-if="captureNote || showDrawer" class="mt-2 text-caption text-muted-foreground" data-testid="capture-note">
                                 <template v-if="captureNote">
                                     <PhWarning class="mr-1 inline size-3.5 text-warning" weight="fill" aria-hidden="true" />No game identity, so the server cannot see
                                     them: click the icon to link one.
@@ -1984,7 +1984,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <div class="mt-6 space-y-3">
                                 <button
                                     type="button"
-                                    class="flex items-center gap-2 rounded-sm text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    class="flex items-center gap-2 rounded-sm text-compact font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                     :aria-expanded="guestsOpen"
                                     aria-controls="sign-guests"
                                     data-testid="guests-fold"
@@ -2005,7 +2005,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
 
                                 <button
                                     type="button"
-                                    class="flex items-center gap-2 rounded-sm text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    class="flex items-center gap-2 rounded-sm text-compact font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                     :aria-expanded="countsOpen"
                                     aria-controls="sign-counts"
                                     data-testid="counts-fold"
@@ -2014,12 +2014,12 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                     <PhCaretRight :class="['size-4 text-muted-foreground transition-transform', countsOpen && 'rotate-90']" aria-hidden="true" />Counts and keys
                                 </button>
                                 <div v-show="countsOpen" id="sign-counts" class="space-y-2 pl-6">
-                                    <p class="text-[12px] text-muted-foreground tabular-nums" data-testid="sign-tallies">
+                                    <p class="text-caption text-muted-foreground tabular-nums" data-testid="sign-tallies">
                                         {{ counts.willAttend }} will attend · <span :class="counts.unsigned && 'text-warning'">{{ counts.unsigned }} unsigned</span> · {{ counts.present }} attended ·
                                         <span :class="counts.missed && 'text-destructive'">{{ counts.missed }} not attended</span> · {{ counts.excused }} excused · {{ counts.makeup }} make-up complete ·
                                         <span :class="makeupOwed.length && 'text-warning'">{{ makeupOwed.length }} owe a make-up</span> · {{ counts.loa }} on LOA · signatures close {{ closesLabel }}
                                     </p>
-                                    <p v-if="editable" class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground pointer-coarse:hidden" data-testid="keyboard-card">
+                                    <p v-if="editable" class="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground pointer-coarse:hidden" data-testid="keyboard-card">
                                         <span data-testid="keyboard-move"><Kbd>{{ keyLabel(SHORTCUTS['rollcall.next'].keys[0]) }}</Kbd> <Kbd>{{ keyLabel(SHORTCUTS['rollcall.previous'].keys[0]) }}</Kbd> next or previous choice</span>
                                         <span data-testid="keyboard-mark"><Kbd>1</Kbd> to <Kbd>4</Kbd> set the focused choice</span>
                                         <span><Kbd>{{ keyLabel(SHORTCUTS.help.keys[0]) }}</Kbd> all keyboard shortcuts</span>
@@ -2032,8 +2032,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
                         <Button variant="ghost" @click="go(2)"><PhCaretLeft />Post</Button>
                         <div class="flex flex-wrap items-center gap-3">
-                            <span v-if="openChoices" class="text-[12px] text-muted-foreground" data-testid="sign-missing">Choose a signing and an SP mark for {{ openChoices }} more first</span>
-                            <span v-else-if="rows.length" class="text-[12px] font-semibold text-success" :class="donePlaying && 'animate-motion-rise'" data-testid="sign-ready">Ready to close</span>
+                            <span v-if="openChoices" class="text-caption text-muted-foreground" data-testid="sign-missing">Choose a signing and an SP mark for {{ openChoices }} more first</span>
+                            <span v-else-if="rows.length" class="text-caption font-semibold text-success" :class="donePlaying && 'animate-motion-rise'" data-testid="sign-ready">Ready to close</span>
                             <span class="inline-flex rounded-md [--motion-tone:var(--primary)]" :class="donePlaying && 'animate-motion-pulse'">
                                 <Button variant="primary" data-testid="continue-to-close" @click="go(4)">Next: close for review<PhCaretRight /></Button>
                             </span>
@@ -2044,15 +2044,15 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 <!-- Step 1: signatures -->
                 <template v-if="panel === 'signatures'">
                     <div class="mb-1">
-                        <h2 v-if="panel !== 'sign'" :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-[17px] font-semibold tracking-tight outline-none">
+                        <h2 v-if="panel !== 'sign'" :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-heading font-semibold tracking-tight outline-none">
                             Signatures
                         </h2>
-                        <h3 v-else class="mt-2 text-[15px] font-semibold">Signatures</h3>
-                        <p class="mt-0.5 max-w-[62ch] text-[13px] text-muted-foreground">
+                        <h3 v-else class="mt-2 text-section font-semibold">Signatures</h3>
+                        <p class="mt-0.5 max-w-[62ch] text-compact text-muted-foreground">
                             Signatures are read from the replies in the roll call thread every hour. Set one by hand for a trooper who told you directly; a reply never overwrites it.
                         </p>
                     </div>
-                    <div v-if="unreadReplies.length" class="mt-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-[13px]" data-testid="unread-replies">
+                    <div v-if="unreadReplies.length" class="mt-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-compact" data-testid="unread-replies">
                         <p class="font-semibold">Replied, but no answer recognised</p>
                         <ul class="mt-1.5 space-y-1">
                             <li v-for="trooper in unreadReplies" :key="trooper.id" class="flex flex-wrap items-baseline gap-x-2">
@@ -2062,19 +2062,19 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                     :href="trooper.reply.url"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    class="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                                    class="text-caption text-muted-foreground underline underline-offset-2 hover:text-foreground"
                                     >Read the reply</a
                                 >
                             </li>
                         </ul>
                     </div>
-                    <p v-if="editable" class="mt-2 hidden items-center gap-2 text-xs text-muted-foreground pointer-coarse:flex">
+                    <p v-if="editable" class="mt-2 hidden items-center gap-2 text-caption text-muted-foreground pointer-coarse:flex">
                         <PhHandSwipeRight class="size-4" aria-hidden="true" />Swipe a card right for will attend, left for will not attend.
                     </p>
                     <div v-for="group in signatureView" :key="group.id" role="group" :aria-label="group.title" data-kind="signature">
-                        <div class="flex items-baseline justify-between gap-3 px-1 pt-3.5 pb-1.5 text-[13px] font-semibold">
+                        <div class="flex items-baseline justify-between gap-3 px-1 pt-3.5 pb-1.5 text-compact font-semibold">
                             <span>{{ group.title }}</span>
-                            <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ group.troopers.length }}</span>
+                            <span class="text-caption font-normal text-muted-foreground tabular-nums">{{ group.troopers.length }}</span>
                         </div>
                         <div class="space-y-2">
                             <TrooperCard
@@ -2099,11 +2099,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 <template v-if="panel === 'practice'">
                     <div :class="cn('mb-1 flex flex-wrap items-start gap-3', panel === 'sign' && 'mt-8')">
                         <div class="min-w-0 flex-1 basis-full sm:basis-0">
-                            <h2 v-if="panel !== 'sign'" :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-[17px] font-semibold tracking-tight outline-none">
+                            <h2 v-if="panel !== 'sign'" :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-heading font-semibold tracking-tight outline-none">
                                 Section practice
                             </h2>
-                            <h3 v-else class="text-[15px] font-semibold">Section practice</h3>
-                            <p class="mt-0.5 max-w-[62ch] text-[13px] text-muted-foreground">
+                            <h3 v-else class="text-section font-semibold">Section practice</h3>
+                            <p class="mt-0.5 max-w-[62ch] text-compact text-muted-foreground">
                                 Mark everyone who was expected. Troopers who said they will not attend or asked for a make-up are listed first.
                             </p>
                         </div>
@@ -2116,10 +2116,10 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                 :key="option.id"
                                 type="button"
                                 :aria-pressed="practiceFilter === option.id"
-                                class="inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)]"
+                                class="inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 text-caption font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)]"
                                 @click="practiceFilter = option.id"
                             >
-                                {{ option.label }} <span class="text-[11px] text-muted-foreground tabular-nums">{{ option.count }}</span>
+                                {{ option.label }} <span class="text-micro text-muted-foreground tabular-nums">{{ option.count }}</span>
                             </button>
                         </div>
                     </div>
@@ -2127,7 +2127,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <div
                         v-if="capture"
                         role="status"
-                        class="mt-3 flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-lg border border-info/35 bg-info/7 px-3.5 py-2.5 text-[13px]"
+                        class="mt-3 flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-lg border border-info/35 bg-info/7 px-3.5 py-2.5 text-compact"
                         data-testid="capture-banner"
                     >
                         <PhBroadcast class="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
@@ -2175,7 +2175,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
 
                     <div
                         role="status"
-                        class="mt-3 flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-lg border border-border px-3.5 py-2.5 text-[13px]"
+                        class="mt-3 flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-lg border border-border px-3.5 py-2.5 text-compact"
                         data-testid="prefill-banner"
                     >
                         <PhClockCounterClockwise class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -2189,10 +2189,10 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </Button>
                     </div>
 
-                    <p v-if="editable" class="mt-2 hidden items-center gap-2 text-xs text-muted-foreground pointer-coarse:flex">
+                    <p v-if="editable" class="mt-2 hidden items-center gap-2 text-caption text-muted-foreground pointer-coarse:flex">
                         <PhHandSwipeRight class="size-4" aria-hidden="true" />Swipe a card right for attended, left for not attended.
                     </p>
-                    <div v-if="editable && unmarked.length" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                    <div v-if="editable && unmarked.length" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-muted-foreground">
                         <span>Sets the {{ unmarked.length }} {{ unmarked.length === 1 ? 'trooper' : 'troopers' }} not marked yet. Marks you already set stay.</span>
                         <div class="flex flex-wrap gap-2 sm:ml-auto">
                             <Button variant="secondary" size="sm" data-testid="mark-all-present" @click="markAllPresent">
@@ -2212,9 +2212,9 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
 
                     <template v-if="practiceView.length">
                         <div v-for="group in practiceView" :key="group.id" role="group" :aria-label="group.title" data-kind="practice">
-                            <div class="flex items-baseline justify-between gap-3 px-1 pt-3.5 pb-1.5 text-[13px] font-semibold">
+                            <div class="flex items-baseline justify-between gap-3 px-1 pt-3.5 pb-1.5 text-compact font-semibold">
                                 <span>{{ group.title }}</span>
-                                <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ group.hint ?? group.troopers.length }}</span>
+                                <span class="text-caption font-normal text-muted-foreground tabular-nums">{{ group.hint ?? group.troopers.length }}</span>
                             </div>
                             <div class="space-y-2">
                                 <TrooperCard
@@ -2255,10 +2255,10 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 <!-- Step 3: review and post -->
                 <template v-if="panel === 'review'">
                     <div class="mb-1">
-                        <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-[17px] font-semibold tracking-tight outline-none">
+                        <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-heading font-semibold tracking-tight outline-none">
                             Review and post
                         </h2>
-                        <p class="mt-0.5 max-w-[62ch] text-[13px] text-muted-foreground">
+                        <p class="mt-0.5 max-w-[62ch] text-compact text-muted-foreground">
                             Check the totals, copy the roll call post into the roll call thread on 7cav.us, then mark it posted.
                         </p>
                     </div>
@@ -2266,7 +2266,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <div
                         v-if="unlinkedCount"
                         role="status"
-                        class="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border border-warning/40 bg-warning/7 px-3.5 py-2.5 text-[13px]"
+                        class="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border border-warning/40 bg-warning/7 px-3.5 py-2.5 text-compact"
                         data-testid="unlinked-review"
                     >
                         <PhUserCircleDashed class="size-4 shrink-0 text-warning" aria-hidden="true" />
@@ -2281,7 +2281,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         role="status"
                         :class="
                             cn(
-                                'mt-3 flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-[13px]',
+                                'mt-3 flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-compact',
                                 repostNeeded ? 'border-warning/40 bg-warning/7' : 'border-success/35 bg-success/7',
                             )
                         "
@@ -2293,7 +2293,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <p class="font-medium">
                                 Roll call posted <TimeAgo :at="posted.at" quiet>{{ postedLabel }}</TimeAgo><template v-if="posted.by"> by {{ posted.by }}</template>
                             </p>
-                            <p class="mt-0.5 text-xs text-muted-foreground">
+                            <p class="mt-0.5 text-caption text-muted-foreground">
                                 <template v-if="repostNeeded">Marks changed since then. Repost the updated BBCode, then mark it posted again.</template>
                                 <template v-else-if="weekLocked">
                                     The weekly report is sent, so this roll call is locked. To change it, edit the
@@ -2308,11 +2308,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         <template #changes>
                             <section aria-labelledby="review-changes" class="rounded-lg border border-border bg-card" data-testid="changes">
                                 <div class="flex items-baseline justify-between gap-3 px-4 pt-3.5 pb-1">
-                                    <h3 id="review-changes" class="text-[13px] font-semibold">Changes this visit</h3>
-                                    <span class="text-xs text-muted-foreground tabular-nums">{{ changes.length }}</span>
+                                    <h3 id="review-changes" class="text-compact font-semibold">Changes this visit</h3>
+                                    <span class="text-caption text-muted-foreground tabular-nums">{{ changes.length }}</span>
                                 </div>
                                 <ul v-if="changes.length" class="p-1.5">
-                                    <li v-for="change in changes" :key="change.key" class="p-2.5 text-[13px]">
+                                    <li v-for="change in changes" :key="change.key" class="p-2.5 text-compact">
                                         <span class="font-medium">{{ displayName(change.trooper) }}</span>
                                         <span class="ml-1 text-muted-foreground">{{ change.what }}</span>
                                         <span class="ml-1 inline-flex items-center gap-1.5">
@@ -2322,7 +2322,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                         </span>
                                     </li>
                                 </ul>
-                                <p v-else class="px-4 pt-1 pb-4 text-xs text-muted-foreground">Nothing changed on this visit.</p>
+                                <p v-else class="px-4 pt-1 pb-4 text-caption text-muted-foreground">Nothing changed on this visit.</p>
                             </section>
                         </template>
                         <FireteamPanel
@@ -2363,7 +2363,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </div>
                         <div
                             v-if="report && !report.sent"
-                            class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4 pb-3 text-[13px]"
+                            class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4 pb-3 text-compact"
                             data-testid="send-for-review"
                         >
                             <p class="min-w-[14rem] flex-1 text-muted-foreground">
@@ -2386,7 +2386,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                 <!-- The new flow's post step (#703, Story 10.12): copy the post to the forum, then say where it went. -->
                 <template v-if="panel === 'post'">
                     <div class="max-w-[760px]">
-                        <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-[18px] font-semibold outline-none">Post the roll call</h2>
+                        <h2 :id="`step-${step}-title`" ref="stepHeading" tabindex="-1" class="text-heading font-semibold outline-none">Post the roll call</h2>
                         <p class="mt-1 text-muted-foreground">
                             Copy it, start a thread in the section's roll call forum, then paste the thread link here. The portal never posts for you.
                         </p>
@@ -2422,7 +2422,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
 
                         <div class="mt-8 border-t border-border pt-5" data-testid="post-aside">
                             <p class="font-semibold">Posted it?</p>
-                            <p class="mt-0.5 text-[12px] text-muted-foreground" data-testid="thread-url-hint">
+                            <p class="mt-0.5 text-caption text-muted-foreground" data-testid="thread-url-hint">
                                 Paste the link to the thread. Signatures are read from it, the close step links to it, and Platoon Staff can open it from the report.
                             </p>
                             <div class="mt-2 flex max-w-[560px] flex-wrap gap-2">
@@ -2452,7 +2452,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
                         <Button variant="ghost" @click="go(1)"><PhCaretLeft />Create</Button>
                         <div class="flex flex-wrap items-center gap-3">
-                            <span v-if="!posted" class="text-[12px] text-muted-foreground" data-testid="post-missing">Not marked as posted yet</span>
+                            <span v-if="!posted" class="text-caption text-muted-foreground" data-testid="post-missing">Not marked as posted yet</span>
                             <Button variant="primary" :disabled="stepClosed(3)" :title="stepClosed(3) ? stepClosedTitle(3) : undefined" data-testid="post-next" @click="go(3)">Next: sign and mark<PhCaretRight /></Button>
                         </div>
                     </div>
@@ -2481,9 +2481,9 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     @dismissed="onDismissed"
                 />
                 <div class="hidden space-y-4 lg:block">
-                    <Card v-if="panel === 'signatures'" class="gap-0 p-4 text-[13px]">
+                    <Card v-if="panel === 'signatures'" class="gap-0 p-4 text-compact">
                         <p class="mb-1 font-semibold">This week's thread</p>
-                        <p class="text-xs text-muted-foreground">Signatures close {{ closesLabel }}.</p>
+                        <p class="text-caption text-muted-foreground">Signatures close {{ closesLabel }}.</p>
                         <dl class="mt-3 divide-y divide-border">
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Will attend</dt><dd class="font-medium tabular-nums">{{ counts.willAttend }}</dd></div>
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Will not attend</dt><dd class="font-medium tabular-nums">{{ counts.cannotAttend }}</dd></div>
@@ -2494,9 +2494,9 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         </dl>
                     </Card>
                     <!-- Sign and mark (#703, mockup 703-3): the week's tallies, and on to close once it is done. -->
-                    <Card v-else-if="panel === 'sign'" class="gap-0 p-4 text-[13px]" data-testid="sign-tallies">
+                    <Card v-else-if="panel === 'sign'" class="gap-0 p-4 text-compact" data-testid="sign-tallies">
                         <p class="mb-1 font-semibold">This week</p>
-                        <p class="text-xs text-muted-foreground">Signatures close {{ closesLabel }}.</p>
+                        <p class="text-caption text-muted-foreground">Signatures close {{ closesLabel }}.</p>
                         <dl class="mt-3 divide-y divide-border">
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Will attend</dt><dd class="font-medium tabular-nums">{{ counts.willAttend }}</dd></div>
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Unsigned</dt><dd :class="cn('font-medium tabular-nums', counts.unsigned && 'text-warning')">{{ counts.unsigned }}</dd></div>
@@ -2505,11 +2505,11 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Not marked</dt><dd :class="cn('font-medium tabular-nums', counts.unmarked && 'text-warning')">{{ counts.unmarked }}</dd></div>
                         </dl>
                         <Button variant="secondary" class="mt-3 w-full" data-testid="continue-to-close" @click="go(4)">Continue to close<PhCaretRight /></Button>
-                        <p class="mt-2 text-xs text-muted-foreground">You can keep editing until you close. A mark you set by hand always wins over the game server.</p>
+                        <p class="mt-2 text-caption text-muted-foreground">You can keep editing until you close. A mark you set by hand always wins over the game server.</p>
                     </Card>
-                    <Card v-else-if="panel === 'practice'" class="gap-0 p-4 text-[13px]">
+                    <Card v-else-if="panel === 'practice'" class="gap-0 p-4 text-compact">
                         <p class="mb-1 font-semibold">Section practice</p>
-                        <p class="text-xs text-muted-foreground">Week {{ weekRange }}.</p>
+                        <p class="text-caption text-muted-foreground">Week {{ weekRange }}.</p>
                         <dl class="mt-3 divide-y divide-border">
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Attended</dt><dd class="font-medium tabular-nums">{{ counts.present }}</dd></div>
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">Not attended</dt><dd :class="cn('font-medium tabular-nums', counts.missed && 'text-destructive')">{{ counts.missed }}</dd></div>
@@ -2520,13 +2520,13 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             <div class="flex justify-between py-1.5"><dt class="text-muted-foreground">On LOA</dt><dd class="font-medium text-muted-foreground tabular-nums">{{ counts.loa }}</dd></div>
                         </dl>
                     </Card>
-                    <Card v-if="panel === 'post'" class="gap-2 p-4 text-[13px]" data-testid="post-aside">
+                    <Card v-if="panel === 'post'" class="gap-2 p-4 text-compact" data-testid="post-aside">
                         <p class="font-semibold">Posted it?</p>
-                        <p class="text-xs text-muted-foreground">
+                        <p class="text-caption text-muted-foreground">
                             The portal never posts for you. Once the post is in the roll call thread, mark it posted; signatures are read from that thread.
                         </p>
                     </Card>
-                    <Card v-if="panel === 'review'" class="gap-0 p-4 text-[13px]">
+                    <Card v-if="panel === 'review'" class="gap-0 p-4 text-compact">
                         <p class="mb-2 font-semibold">To finish</p>
                         <ol class="space-y-2.5">
                             <li
@@ -2541,7 +2541,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                 <span
                                     :class="
                                         cn(
-                                            'grid size-6 place-items-center rounded-full border border-border bg-card text-xs font-semibold text-muted-foreground',
+                                            'grid size-6 place-items-center rounded-full border border-border bg-card text-caption font-semibold text-muted-foreground',
                                             item.done && 'border-success/35 bg-success/8 text-success',
                                         )
                                     "
@@ -2553,17 +2553,17 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             </li>
                         </ol>
                     </Card>
-                    <Card v-if="editable && markingCards" class="gap-1.5 p-4 text-xs text-muted-foreground pointer-coarse:hidden">
-                        <p class="mb-1 text-[13px] font-semibold text-foreground">Keyboard</p>
+                    <Card v-if="editable && markingCards" class="gap-1.5 p-4 text-caption text-muted-foreground pointer-coarse:hidden">
+                        <p class="mb-1 text-compact font-semibold text-foreground">Keyboard</p>
                         <p class="flex justify-between" data-testid="keyboard-move">
                             <span>Next or previous trooper</span>
-                            <span><kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-[11px]">{{ keyLabel(SHORTCUTS['rollcall.next'].keys[0]) }}</kbd> <kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-[11px]">{{ keyLabel(SHORTCUTS['rollcall.previous'].keys[0]) }}</kbd></span>
+                            <span><kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-micro">{{ keyLabel(SHORTCUTS['rollcall.next'].keys[0]) }}</kbd> <kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-micro">{{ keyLabel(SHORTCUTS['rollcall.previous'].keys[0]) }}</kbd></span>
                         </p>
                         <p class="flex justify-between" data-testid="keyboard-mark">
-                            <span>Set the mark on the focused card</span><span><kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-[11px]">{{ markKeys[0] }}</kbd> to <kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-[11px]">{{ markKeys[1] }}</kbd></span>
+                            <span>Set the mark on the focused card</span><span><kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-micro">{{ markKeys[0] }}</kbd> to <kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-micro">{{ markKeys[1] }}</kbd></span>
                         </p>
                         <p class="flex justify-between">
-                            <span>All keyboard shortcuts</span><span><kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-[11px]">{{ keyLabel(SHORTCUTS.help.keys[0]) }}</kbd></span>
+                            <span>All keyboard shortcuts</span><span><kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-micro">{{ keyLabel(SHORTCUTS.help.keys[0]) }}</kbd></span>
                         </p>
                     </Card>
                 </div>
@@ -2589,7 +2589,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     id="demo-server-list"
                     v-model="fakeList"
                     rows="5"
-                    class="w-full rounded-md border border-input bg-card px-2 py-1.5 font-mono text-[13px]"
+                    class="w-full rounded-md border border-input bg-card px-2 py-1.5 font-mono text-compact"
                     placeholder="Alpha.A 60&#10;Bravo.B 45&#10;Staff.S 50"
                     data-testid="demo-server-list"
                 />
@@ -2623,7 +2623,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <DialogDescription>Open another section's roll call for the same week.</DialogDescription>
                 </DialogHeader>
                 <SectionPicker :sections="sections" :current-id="section.id" :week="weekQuery" @picked="pickerOpen = false" />
-                <Link :href="listHref" class="text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="picker-all-sections">All sections this week</Link>
+                <Link :href="listHref" class="text-compact text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="picker-all-sections">All sections this week</Link>
             </DialogContent>
         </Dialog>
     </div>

@@ -7,7 +7,7 @@ const ITEMS = ['auto', 'manual', 'makeup'].map((key) => ({ key, ...SOURCES[key] 
 </script>
 
 <template>
-    <ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Attendance source legend">
+    <ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground" aria-label="Attendance source legend">
         <li v-for="item in ITEMS" :key="item.key" class="inline-flex items-center gap-1" :title="item.detail">
             <component :is="item.icon" :class="['size-3.5', item.tone]" aria-hidden="true" />{{ item.label }}
         </li>

@@ -119,17 +119,17 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                         <span class="flex items-center justify-between gap-2">
                             <span class="whitespace-nowrap" :class="item.date === week.date && 'font-semibold'">{{ railLabel(item) }}</span>
                             <span
-                                class="text-[12px] whitespace-nowrap"
+                                class="text-caption whitespace-nowrap"
                                 :class="railNote(item).tone === 'bad' ? 'text-destructive' : railNote(item).tone === 'warn' ? 'text-warning' : 'text-muted-foreground'"
                                 data-testid="rail-note"
                                 >{{ railNote(item).text }}</span
                             >
                         </span>
-                        <span class="block truncate text-[12px] text-muted-foreground" data-testid="rail-range">{{ railRange(item.date) }}</span>
+                        <span class="block truncate text-caption text-muted-foreground" data-testid="rail-range">{{ railRange(item.date) }}</span>
                     </Link>
                 </li>
             </ul>
-            <Link v-if="older" :href="railHref(older)" class="block border-t border-border px-4 py-2 text-[12px] text-muted-foreground hover:bg-muted/60 hover:text-foreground" data-testid="rail-older">Earlier weeks</Link>
+            <Link v-if="older" :href="railHref(older)" class="block border-t border-border px-4 py-2 text-caption text-muted-foreground hover:bg-muted/60 hover:text-foreground" data-testid="rail-older">Earlier weeks</Link>
         </nav>
 
         <div class="min-w-0">
@@ -141,7 +141,7 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                         v-model="search"
                         type="search"
                         placeholder="Find a section"
-                        class="h-8 w-full rounded-md border border-input bg-card pr-2.5 pl-8 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        class="h-8 w-full rounded-md border border-input bg-card pr-2.5 pl-8 text-compact outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                         data-testid="section-search"
                     />
                 </label>
@@ -152,21 +152,21 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
             </EmptyState>
             <div v-else class="overflow-x-auto rounded-md border border-border bg-card">
                 <div class="min-w-[44rem]">
-                    <div :class="[COLS, 'border-b border-border bg-muted px-4 py-2.5 text-[12px] font-semibold text-muted-foreground']" aria-hidden="true">
+                    <div :class="[COLS, 'border-b border-border bg-muted px-4 py-2.5 text-caption font-semibold text-muted-foreground']" aria-hidden="true">
                         <span>Section</span><span>Practice</span><span>Signed</span><span>SP marked</span><span>Stage</span>
                     </div>
-                    <p v-if="!groups.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="search-empty">
+                    <p v-if="!groups.length" class="px-4 py-6 text-center text-compact text-muted-foreground" data-testid="search-empty">
                         {{ search.trim() ? 'No section in your scope matches.' : 'Nobody is on any section in your scope this week.' }}
                     </p>
                     <!-- Each platoon stands apart (live review 11DEC26): a band of page background between platoons, and a tinted
                          heading, so the last section of one platoon never runs into the next platoon's heading. -->
                     <section v-for="group in groups" :key="group.platoon" :aria-label="group.name ?? group.platoon" class="border-t-8 border-background first-of-type:border-t-0" data-testid="platoon-group">
-                        <h3 v-if="group.opensCompany" class="border-b border-border bg-muted px-4 pt-3 pb-2 text-[14px] font-semibold" data-testid="company-heading">
-                            <template v-if="group.companyName && group.companyName !== group.company">{{ group.companyName }} <span class="ml-1 font-mono text-[12px] font-normal text-muted-foreground">{{ group.company }}</span></template>
+                        <h3 v-if="group.opensCompany" class="border-b border-border bg-muted px-4 pt-3 pb-2 text-body font-semibold" data-testid="company-heading">
+                            <template v-if="group.companyName && group.companyName !== group.company">{{ group.companyName }} <span class="ml-1 font-mono text-caption font-normal text-muted-foreground">{{ group.company }}</span></template>
                             <template v-else>{{ group.company }}</template>
                         </h3>
                         <!-- The platoon by name, its callsign beside it in grey (Story 10.12 review findings). -->
-                        <h3 class="border-b border-border bg-muted/40 px-4 pt-3 pb-2 text-[13px] font-semibold" data-testid="platoon-heading">
+                        <h3 class="border-b border-border bg-muted/40 px-4 pt-3 pb-2 text-compact font-semibold" data-testid="platoon-heading">
                             <template v-if="group.name && group.name !== group.platoon">{{ group.name }} <span class="ml-1 font-mono font-normal text-muted-foreground">{{ group.platoon }}</span></template>
                             <span v-else class="text-muted-foreground">{{ group.platoon }}</span>
                         </h3>
@@ -179,12 +179,12 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                         >
                             <span class="min-w-0">
                                 <span class="font-medium">{{ section.name }}</span>
-                                <span class="ml-2 font-mono text-[12px] text-muted-foreground">{{ section.designation }}</span>
-                                <span v-if="section.label" class="ml-2 rounded-sm border border-border px-1 text-[10px] font-semibold tracking-wide text-muted-foreground">{{ section.label }}</span>
-                                <span v-if="section.leader" class="block truncate text-[12px] text-muted-foreground" data-testid="list-leader">{{ section.leader }}</span>
+                                <span class="ml-2 font-mono text-caption text-muted-foreground">{{ section.designation }}</span>
+                                <span v-if="section.label" class="ml-2 rounded-sm border border-border px-1 text-micro font-semibold tracking-wide text-muted-foreground">{{ section.label }}</span>
+                                <span v-if="section.leader" class="block truncate text-caption text-muted-foreground" data-testid="list-leader">{{ section.leader }}</span>
                             </span>
                             <span class="tabular-nums" :class="!section.practiceAt && 'text-muted-foreground'" data-testid="list-practice">{{ practiceLabel(section.practiceAt) ?? '–' }}</span>
-                            <span v-for="(pair, index) in [section.signed, section.marked]" :key="index" class="flex items-center gap-2 text-[12px] tabular-nums" :data-testid="index ? 'list-marked' : 'list-signed'">
+                            <span v-for="(pair, index) in [section.signed, section.marked]" :key="index" class="flex items-center gap-2 text-caption tabular-nums" :data-testid="index ? 'list-marked' : 'list-signed'">
                                 <template v-if="pair">
                                     <span class="h-1.5 w-12 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span class="block h-full bg-foreground/60" :style="{ width: `${bar(pair)}%` }" /></span>{{ pair[0] }}/{{ pair[1] }}
                                 </template>
@@ -198,7 +198,7 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                     <button
                         v-if="emptyCount && !search.trim()"
                         type="button"
-                        class="w-full border-t border-border px-4 py-2.5 text-left text-[12px] text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                        class="w-full border-t border-border px-4 py-2.5 text-left text-caption text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                         :aria-expanded="showEmpty"
                         data-testid="toggle-empty"
                         @click="showEmpty = !showEmpty"

@@ -465,7 +465,7 @@ defineExpose({ insert });
                         @click="size(option.size)"
                     >
                         <span :style="{ fontSize: `${option.px}px` }">Size {{ option.size }}</span>
-                        <span class="text-[11px] text-muted-foreground">{{ option.px }}px</span>
+                        <span class="text-micro text-muted-foreground">{{ option.px }}px</span>
                     </button>
                 </PopoverContent>
             </Popover>
@@ -491,10 +491,10 @@ defineExpose({ insert });
                         />
                     </div>
                     <form class="flex gap-1.5" @submit.prevent="color(customColor)">
-                        <Input v-model="customColor" aria-label="Another colour, by name or #rrggbb" placeholder="#rrggbb or a name" class="h-8 text-xs" data-testid="tool-color-custom" />
+                        <Input v-model="customColor" aria-label="Another colour, by name or #rrggbb" placeholder="#rrggbb or a name" class="h-8 text-caption" data-testid="tool-color-custom" />
                         <Button type="submit" size="sm" variant="secondary" class="h-8">Use</Button>
                     </form>
-                    <p v-if="refusal" class="text-[11px] text-destructive" role="status" data-testid="tool-color-refusal">{{ refusal }}</p>
+                    <p v-if="refusal" class="text-micro text-destructive" role="status" data-testid="tool-color-refusal">{{ refusal }}</p>
                 </PopoverContent>
             </Popover>
 
@@ -512,13 +512,13 @@ defineExpose({ insert });
                 </PopoverTrigger>
                 <PopoverContent align="start" class="w-72 p-3" data-testid="tool-link-menu">
                     <form class="grid gap-2" @submit.prevent="link">
-                        <label for="template-link-address" class="text-xs font-medium">Link address</label>
+                        <label for="template-link-address" class="text-caption font-medium">Link address</label>
                         <div class="flex gap-1.5">
-                            <Input id="template-link-address" v-model="linkAddress" type="url" placeholder="https://7cav.us/..." class="h-8 text-xs" data-testid="tool-link-address" />
+                            <Input id="template-link-address" v-model="linkAddress" type="url" placeholder="https://7cav.us/..." class="h-8 text-caption" data-testid="tool-link-address" />
                             <Button variant="primary" type="submit" size="sm" class="h-8" data-testid="tool-link-add">Add link</Button>
                         </div>
-                        <p class="text-[11px] text-muted-foreground">Links the selected text, or adds the address as a link.</p>
-                        <p v-if="refusal" class="text-[11px] text-destructive" role="status" data-testid="tool-link-refusal">{{ refusal }}</p>
+                        <p class="text-micro text-muted-foreground">Links the selected text, or adds the address as a link.</p>
+                        <p v-if="refusal" class="text-micro text-destructive" role="status" data-testid="tool-link-refusal">{{ refusal }}</p>
                     </form>
                 </PopoverContent>
             </Popover>
@@ -531,21 +531,21 @@ defineExpose({ insert });
                 </PopoverTrigger>
                 <PopoverContent align="start" class="w-72 space-y-3 p-3" data-testid="tool-image-menu">
                     <div v-if="!isIcs" class="grid gap-1.5">
-                        <p class="text-xs font-medium">Trooper's live mark</p>
-                        <p class="text-xs text-muted-foreground" v-text="'Goes in a trooper row, inside {{#troopers}}.'" />
+                        <p class="text-caption font-medium">Trooper's live mark</p>
+                        <p class="text-caption text-muted-foreground" v-text="'Goes in a trooper row, inside {{#troopers}}.'" />
                         <div class="flex flex-wrap gap-1.5">
                             <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="tool-image-rc" @click="image('{{rc_image}}')">Signed RC</Button>
                             <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="tool-image-sp" @click="image('{{sp_image}}')">Attended SP</Button>
                         </div>
                     </div>
                     <form class="grid gap-1.5" @submit.prevent="image(imageAddress)">
-                        <label for="template-image-address" class="text-xs font-medium">{{ isIcs ? 'Image address' : 'Or an image address' }}</label>
+                        <label for="template-image-address" class="text-caption font-medium">{{ isIcs ? 'Image address' : 'Or an image address' }}</label>
                         <div class="flex gap-1.5">
-                            <Input id="template-image-address" v-model="imageAddress" type="url" placeholder="https://7cav.us/..." class="h-8 text-xs" data-testid="tool-image-address" />
+                            <Input id="template-image-address" v-model="imageAddress" type="url" placeholder="https://7cav.us/..." class="h-8 text-caption" data-testid="tool-image-address" />
                             <Button variant="primary" type="submit" size="sm" class="h-8">Add image</Button>
                         </div>
                     </form>
-                    <p v-if="refusal" class="text-[11px] text-destructive" role="status" data-testid="tool-image-refusal">{{ refusal }}</p>
+                    <p v-if="refusal" class="text-micro text-destructive" role="status" data-testid="tool-image-refusal">{{ refusal }}</p>
                 </PopoverContent>
             </Popover>
 
@@ -573,35 +573,35 @@ defineExpose({ insert });
                 </PopoverTrigger>
                 <PopoverContent align="start" class="w-80 p-0" data-testid="code-picker">
                     <div class="border-b border-border p-2">
-                        <Input v-model="pickerSearch" aria-label="Find a code" placeholder="Find a code" class="h-8 text-xs" data-testid="code-picker-search" />
-                        <p class="mt-1.5 px-0.5 text-[11px] text-muted-foreground" data-testid="code-picker-where">
+                        <Input v-model="pickerSearch" aria-label="Find a code" placeholder="Find a code" class="h-8 text-caption" data-testid="code-picker-search" />
+                        <p class="mt-1.5 px-0.5 text-micro text-muted-foreground" data-testid="code-picker-where">
                             {{ cursorWhere }}
                         </p>
                     </div>
                     <div class="max-h-80 overflow-y-auto p-1">
                         <section v-for="group in pickable" :key="group.key" :aria-label="group.title" class="py-1" :data-testid="`code-picker-${group.key}`">
-                            <h3 class="px-2 pt-1 pb-0.5 text-[11px] font-medium text-muted-foreground">{{ group.title }}</h3>
+                            <h3 class="px-2 pt-1 pb-0.5 text-micro font-medium text-muted-foreground">{{ group.title }}</h3>
                             <button
                                 v-for="entry in group.entries"
                                 :key="entry.name"
                                 type="button"
-                                class="flex w-full items-baseline justify-between gap-3 rounded-sm px-2 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                                class="flex w-full items-baseline justify-between gap-3 rounded-sm px-2 py-1.5 text-left text-compact outline-none hover:bg-accent focus-visible:bg-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                                 :title="entry.meaning"
                                 :disabled="entry.soon"
                                 :data-testid="`code-pick-${entry.name}`"
                                 @click="pick(entry)"
                             >
                                 <span>{{ entry.label }}<span v-if="entry.soon" class="text-muted-foreground"> (Coming soon)</span></span>
-                                <code class="font-mono text-[11px] text-muted-foreground">{{ entry.code }}</code>
+                                <code class="font-mono text-micro text-muted-foreground">{{ entry.code }}</code>
                             </button>
                         </section>
-                        <p v-if="!pickable.length" class="px-2 py-3 text-xs text-muted-foreground">No code matches that search.</p>
+                        <p v-if="!pickable.length" class="px-2 py-3 text-caption text-muted-foreground">No code matches that search.</p>
                     </div>
                 </PopoverContent>
             </Popover>
         </div>
 
-        <p v-if="refusal" class="mt-2 text-xs text-muted-foreground" role="status" data-testid="template-refusal">{{ refusal }}</p>
+        <p v-if="refusal" class="mt-2 text-caption text-muted-foreground" role="status" data-testid="template-refusal">{{ refusal }}</p>
 
         <TabsContent value="visual" class="min-w-0 pt-2.5">
             <TemplateVisualSurface
@@ -626,7 +626,7 @@ defineExpose({ insert });
                 :model-value="modelValue"
                 data-testid="template-body"
                 rows="16"
-                class="h-[300px] resize-none font-mono text-xs leading-[18px] [field-sizing:fixed]"
+                class="h-[300px] resize-none font-mono text-caption leading-[18px] [field-sizing:fixed]"
                 spellcheck="false"
                 :maxlength="maxLength"
                 :disabled="disabled"
@@ -644,16 +644,16 @@ defineExpose({ insert });
         <div
             v-if="problem"
             id="template-problem"
-            class="mt-2.5 flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/6 p-3 text-[13px]"
+            class="mt-2.5 flex items-start gap-2.5 rounded-md border border-destructive/35 bg-destructive/6 p-3 text-compact"
             role="status"
             data-testid="template-problem"
         >
             <PhWarningCircle class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
             <div class="min-w-0 flex-1">
                 <p class="font-medium text-foreground" data-testid="template-problem-message">{{ problem.error }}</p>
-                <p class="mt-0.5 text-xs text-muted-foreground">{{ where }} The save is refused until this is fixed.</p>
+                <p class="mt-0.5 text-caption text-muted-foreground">{{ where }} The save is refused until this is fixed.</p>
             </div>
-            <Button type="button" variant="secondary" size="sm" class="h-7 shrink-0 text-xs" data-testid="template-problem-show" @click="showProblem">Show in Source</Button>
+            <Button type="button" variant="secondary" size="sm" class="h-7 shrink-0 text-caption" data-testid="template-problem-show" @click="showProblem">Show in Source</Button>
         </div>
     </Tabs>
 </template>

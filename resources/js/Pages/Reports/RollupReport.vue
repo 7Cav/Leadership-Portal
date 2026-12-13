@@ -82,10 +82,10 @@ function ratioLine(child) {
 </script>
 
 <template>
-    <div class="space-y-5 text-[13px]" data-testid="report-panel" :data-report-unit="node.id">
+    <div class="space-y-5 text-compact" data-testid="report-panel" :data-report-unit="node.id">
         <div>
             <StatusLabel v-bind="statusLabel(status)" :data-status="status">{{ STATUS[status].label }}</StatusLabel>
-            <p class="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
+            <p class="mt-1.5 flex items-center gap-1 text-caption text-muted-foreground">
                 <PhLockSimple v-if="node.status === 'sent'" class="size-3.5" aria-hidden="true" />
                 <span v-if="node.callsign" class="truncate">{{ node.name }}.</span>
                 <span>{{ meta.before }}<TimeAgo v-if="meta.at" :at="meta.at">{{ dayTime(meta.at) }}</TimeAgo>{{ meta.after }}</span>
@@ -94,14 +94,14 @@ function ratioLine(child) {
 
         <p
             v-if="node.status === 'sent'"
-            class="snap-strip flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs text-muted-foreground"
+            class="snap-strip flex items-center gap-2 rounded-md border border-border px-3 py-2 text-caption text-muted-foreground"
         >
             <PhSnowflake class="size-4 shrink-0" aria-hidden="true" />
             Frozen snapshot. Attendance edits after {{ dayTime(node.sentAt) }} do not change it.
         </p>
         <p
             v-else
-            class="flex items-start gap-2 rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground"
+            class="flex items-start gap-2 rounded-md border border-dashed border-border px-3 py-2 text-caption text-muted-foreground"
             data-testid="live-label"
         >
             <PhLightning class="mt-px size-4 shrink-0" aria-hidden="true" />
@@ -138,8 +138,8 @@ function ratioLine(child) {
 
         <div>
             <div class="mb-2 flex items-baseline justify-between gap-2">
-                <h3 class="text-xs text-muted-foreground">Key figures</h3>
-                <span v-if="node.kpis" class="text-[11px] text-muted-foreground">
+                <h3 class="text-caption text-muted-foreground">Key figures</h3>
+                <span v-if="node.kpis" class="text-micro text-muted-foreground">
                     {{ node.delta ? "Compared with last week's sent report" : 'No sent report last week to compare' }}
                 </span>
             </div>
@@ -158,14 +158,14 @@ function ratioLine(child) {
             </p>
             <dl v-else class="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border bg-border" data-testid="kpis">
                 <div v-for="item in items" :key="item.label" class="min-w-0 bg-card px-3 py-2.5">
-                    <dt class="text-[11px] text-muted-foreground">{{ item.label }}</dt>
+                    <dt class="text-micro text-muted-foreground">{{ item.label }}</dt>
                     <dd class="mt-0.5 flex flex-wrap items-baseline gap-1.5">
-                        <span class="text-lg font-semibold tracking-tight tabular-nums" :class="{ 'text-muted-foreground': node.live && leaf }">
+                        <span class="text-heading font-semibold tracking-tight tabular-nums" :class="{ 'text-muted-foreground': node.live && leaf }">
                             {{ item.value ?? 'n/a' }}
                         </span>
                         <span
                             v-if="item.change !== undefined && item.change !== null"
-                            class="inline-flex items-center gap-0.5 text-[11px] tabular-nums"
+                            class="inline-flex items-center gap-0.5 text-micro tabular-nums"
                             :class="tone(item)"
                         >
                             <PhArrowUpRight v-if="item.change > 0" class="size-3" aria-hidden="true" />
@@ -178,7 +178,7 @@ function ratioLine(child) {
         </div>
 
         <div v-if="!leaf">
-            <h3 class="mb-2 text-xs text-muted-foreground">Reports below it</h3>
+            <h3 class="mb-2 text-caption text-muted-foreground">Reports below it</h3>
             <ul class="rounded-md border border-border">
                 <li
                     v-for="child in node.children"
@@ -187,16 +187,16 @@ function ratioLine(child) {
                 >
                     <button type="button" class="min-w-0 text-left underline-offset-2 hover:underline" @click="emit('select', child.id)">
                         <span class="block truncate">{{ unitLabel(child) }}</span>
-                        <span v-if="child.callsign" class="block truncate text-xs text-muted-foreground">{{ child.name }}</span>
+                        <span v-if="child.callsign" class="block truncate text-caption text-muted-foreground">{{ child.name }}</span>
                     </button>
-                    <span class="text-xs text-muted-foreground tabular-nums">{{ ratioLine(child) }}</span>
+                    <span class="text-caption text-muted-foreground tabular-nums">{{ ratioLine(child) }}</span>
                     <StatusLabel v-bind="statusLabel(displayStatus(child))" :data-status="displayStatus(child)">{{ STATUS[displayStatus(child)].label }}</StatusLabel>
                 </li>
             </ul>
         </div>
 
         <div>
-            <h3 class="mb-2 text-xs text-muted-foreground">{{ node.status === 'sent' ? 'Leader notes' : 'Draft notes' }}</h3>
+            <h3 class="mb-2 text-caption text-muted-foreground">{{ node.status === 'sent' ? 'Leader notes' : 'Draft notes' }}</h3>
             <blockquote v-if="node.notes" class="rounded-md border border-border bg-muted/50 p-3 leading-relaxed whitespace-pre-line wrap-anywhere">
                 {{ node.notes }}
             </blockquote>

@@ -108,7 +108,7 @@ async function create(notHeld = false) {
 
 <template>
     <section aria-labelledby="step-1-title" class="max-w-[760px]" data-testid="rollcall-create">
-        <h2 id="step-1-title" tabindex="-1" class="text-[18px] font-semibold outline-none">Create this week's roll call</h2>
+        <h2 id="step-1-title" tabindex="-1" class="text-heading font-semibold outline-none">Create this week's roll call</h2>
         <p class="mt-1 text-muted-foreground">Pick the practice and its topic. Nothing goes to the forum yet.</p>
 
         <form class="mt-6" @submit.prevent="create(false)">
@@ -122,15 +122,15 @@ async function create(notHeld = false) {
                         :data-day="d.weekday"
                     >
                         <input v-model="day" type="radio" name="create-day" class="sr-only" :value="String(d.weekday)" :disabled="disabled" />
-                        <span class="text-[12px] text-muted-foreground">{{ d.label.split(' ')[0] }}</span>
-                        <span class="text-[15px] tabular-nums">{{ d.label.split(' ')[1].slice(0, 5) }}</span>
+                        <span class="text-caption text-muted-foreground">{{ d.label.split(' ')[0] }}</span>
+                        <span class="text-section tabular-nums">{{ d.label.split(' ')[1].slice(0, 5) }}</span>
                     </label>
                 </div>
-                <p class="mt-1.5 text-[12px] text-muted-foreground">From your section's practice slot ({{ slotHint }}). Another day or time moves this week only.</p>
+                <p class="mt-1.5 text-caption text-muted-foreground">From your section's practice slot ({{ slotHint }}). Another day or time moves this week only.</p>
             </fieldset>
-            <p v-else-if="cancelled" class="text-[13px]" data-testid="create-cancelled">Practice is cancelled this week.</p>
-            <p v-else-if="slot" class="text-[13px] text-muted-foreground" data-testid="create-slot-later">No practice this week: the section's slot starts in a later week.</p>
-            <div v-else class="flex flex-wrap items-center gap-2 text-[13px]" data-testid="create-no-slot">
+            <p v-else-if="cancelled" class="text-compact" data-testid="create-cancelled">Practice is cancelled this week.</p>
+            <p v-else-if="slot" class="text-compact text-muted-foreground" data-testid="create-slot-later">No practice this week: the section's slot starts in a later week.</p>
+            <div v-else class="flex flex-wrap items-center gap-2 text-compact" data-testid="create-no-slot">
                 <span class="text-muted-foreground">This section has no practice slot, so the post has no date.</span>
                 <Button type="button" variant="secondary" size="sm" :disabled="disabled" @click="emit('set-slot')">Set the practice slot</Button>
             </div>
@@ -155,9 +155,9 @@ async function create(notHeld = false) {
                             data-testid="create-topic"
                         />
                     </div>
-                    <p v-if="training.enforced" class="text-[12px] text-muted-foreground" data-testid="create-topic-source">Set by {{ training.platoon }}, which enforces it, so it can't be changed here.</p>
-                    <p v-else-if="training.platoon" class="text-[12px] text-muted-foreground">From {{ training.platoon }}. You can change it for your section.</p>
-                    <p v-else class="text-[12px] text-muted-foreground" data-testid="create-no-topic">No topic from the platoon yet. Type your own; Platoon Staff see it in the report.</p>
+                    <p v-if="training.enforced" class="text-caption text-muted-foreground" data-testid="create-topic-source">Set by {{ training.platoon }}, which enforces it, so it can't be changed here.</p>
+                    <p v-else-if="training.platoon" class="text-caption text-muted-foreground">From {{ training.platoon }}. You can change it for your section.</p>
+                    <p v-else class="text-caption text-muted-foreground" data-testid="create-no-topic">No topic from the platoon yet. Type your own; Platoon Staff see it in the report.</p>
                 </div>
             </div>
 

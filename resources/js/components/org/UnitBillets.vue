@@ -131,7 +131,7 @@ function remove(reason) {
 
         <div v-if="adding" class="mb-3 rounded-md bg-muted/40 px-3 py-2.5">
             <BilletAssignForm :unit-id="unitId" :options="addOptions" pick-label="Billet" submit-label="Add billet" testid="unit-billet-add-form" @done="done('Billet added')" @cancel="adding = false" />
-            <p class="mt-1.5 text-xs text-muted-foreground" data-testid="unit-billets-footer">
+            <p class="mt-1.5 text-caption text-muted-foreground" data-testid="unit-billets-footer">
                 A billet you place here stays here, even if the Cav would put it elsewhere. People move on the next roster sync.
             </p>
         </div>
@@ -142,26 +142,26 @@ function remove(reason) {
                 :key="index"
                 data-testid="unit-billet-conflict"
                 role="alert"
-                class="rounded-md border border-warning/40 bg-warning/8 px-2.5 py-1.5 text-xs"
+                class="rounded-md border border-warning/40 bg-warning/8 px-2.5 py-1.5 text-caption"
             >
                 <span class="font-medium">{{ conflictHeading(conflict) }}.</span> {{ conflictSummary(conflict) }} Sort it out under Needs a look.
             </li>
         </ul>
         <ul v-if="acknowledgedConflicts.length" class="mb-2 space-y-1" aria-label="Billets in two units, marked fine">
-            <li v-for="(conflict, index) in acknowledgedConflicts" :key="index" data-testid="unit-billet-acknowledged" class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+            <li v-for="(conflict, index) in acknowledgedConflicts" :key="index" data-testid="unit-billet-acknowledged" class="flex flex-wrap items-baseline gap-x-2 text-caption text-muted-foreground">
                 <span>{{ conflict.title }}: also in {{ otherUnitsLabel(conflict, unitId) }} · marked fine</span>
-                <Button type="button" variant="link" size="sm" class="h-auto p-0 text-xs" data-testid="unit-billet-acknowledged-undo" @click="undoing = conflict">Flag again</Button>
+                <Button type="button" variant="link" size="sm" class="h-auto p-0 text-caption" data-testid="unit-billet-acknowledged-undo" @click="undoing = conflict">Flag again</Button>
             </li>
         </ul>
 
-        <p v-if="!billets.length" class="text-[13px] text-muted-foreground" data-testid="unit-billets-empty">No billet lands its holders in this unit.</p>
-        <table v-else class="w-full text-[14px]">
+        <p v-if="!billets.length" class="text-compact text-muted-foreground" data-testid="unit-billets-empty">No billet lands its holders in this unit.</p>
+        <table v-else class="w-full text-body">
             <tbody>
                 <template v-for="billet in billets" :key="billet.positionId">
                     <tr data-testid="unit-billet" class="border-b border-border last:border-b-0">
                         <td class="py-2 pr-3 font-medium" :title="billet.title" data-testid="unit-billet-title">{{ shortBilletTitle(billet.title, unitCallsign) }}</td>
-                        <td class="py-2 pr-3 text-[13px] text-muted-foreground" data-testid="unit-billet-source">{{ sourceLabel(billet) }}</td>
-                        <td class="py-2 text-right text-[13px] whitespace-nowrap">
+                        <td class="py-2 pr-3 text-compact text-muted-foreground" data-testid="unit-billet-source">{{ sourceLabel(billet) }}</td>
+                        <td class="py-2 text-right text-compact whitespace-nowrap">
                             <button
                                 v-if="billet.renamedFrom"
                                 type="button"

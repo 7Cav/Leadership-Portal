@@ -12,7 +12,7 @@ defineProps({
 </script>
 
 <template>
-    <p role="status" class="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/8 px-3 py-2 text-xs" data-testid="self-reported-notice">
+    <p role="status" class="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/8 px-3 py-2 text-caption" data-testid="self-reported-notice">
         <PhInfo class="mt-px size-3.5 shrink-0 text-warning" weight="fill" aria-hidden="true" />{{ selfReportedText(game) }}
     </p>
 </template>

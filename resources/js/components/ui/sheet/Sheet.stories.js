@@ -11,7 +11,7 @@ const content = (side) => `
             <SheetTitle>Unmatched players</SheetTitle>
             <SheetDescription>Players the capture could not tie to a trooper.</SheetDescription>
         </SheetHeader>
-        <p class="px-4 text-[13px] text-muted-foreground">Opens from the ${side}.</p>
+        <p class="px-4 text-compact text-muted-foreground">Opens from the ${side}.</p>
         <SheetFooter>
             <SheetClose as-child><Button variant="secondary">Close</Button></SheetClose>
         </SheetFooter>

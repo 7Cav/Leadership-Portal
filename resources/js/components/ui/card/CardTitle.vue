@@ -10,7 +10,7 @@ const props = defineProps<{
 <template>
   <h3
     data-slot="card-title"
-    :class="cn('text-section', props.class)"
+    :class="cn('text-section font-semibold', props.class)"
   >
     <slot />
   </h3>

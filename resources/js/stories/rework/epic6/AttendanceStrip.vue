@@ -20,7 +20,7 @@ const last = weeks.length - 1;
     <div>
         <div class="w-fit">
             <span class="flex gap-1"><WeekCell v-for="(code, n) in sp" :key="n" :rc="rc[n]" :sp="code" :week="weeks[n]" :current="n === last && to === 'This week'" :size="size" /></span>
-            <div class="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>{{ from }}</span><span>{{ to }}</span></div>
+            <div class="mt-1 flex justify-between text-caption text-muted-foreground"><span>{{ from }}</span><span>{{ to }}</span></div>
         </div>
         <div v-if="legend" class="mt-3 border-t border-border pt-3"><CellLegend /></div>
     </div>

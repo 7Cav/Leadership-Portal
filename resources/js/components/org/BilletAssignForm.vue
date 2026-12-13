@@ -96,8 +96,8 @@ function pick(value) {
             <Label :for="`${testid}-reason`">Reason</Label>
             <Input :id="`${testid}-reason`" v-model="reason" :data-testid="`${testid}-reason`" type="text" maxlength="500" placeholder="Why this unit, such as who confirmed it" />
         </div>
-        <p v-if="error" :data-testid="`${testid}-error`" role="alert" class="text-xs text-destructive">{{ error }}</p>
-        <div v-if="ask" :data-testid="`${testid}-${ask.kind}`" role="alert" class="rounded-md border border-warning/40 bg-warning/8 px-2.5 py-2 text-xs">
+        <p v-if="error" :data-testid="`${testid}-error`" role="alert" class="text-caption text-destructive">{{ error }}</p>
+        <div v-if="ask" :data-testid="`${testid}-${ask.kind}`" role="alert" class="rounded-md border border-warning/40 bg-warning/8 px-2.5 py-2 text-caption">
             <p>{{ ask.message }}</p>
             <div class="mt-2 flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" :data-testid="`${testid}-${ask.kind}-cancel`" @click="ask = null">{{ ask.kind === 'move' ? 'Keep it there' : 'Cancel' }}</Button>

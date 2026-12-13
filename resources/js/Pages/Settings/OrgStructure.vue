@@ -1023,7 +1023,7 @@ function confirmDelete() {
                 </template>
                 <template v-if="importResult.skippedTitles?.length">
                     {{ plural(importResult.skippedTitles.length, 'position title') }} skipped (designation not recognized):
-                    <span class="font-mono text-xs text-muted-foreground">{{ importResult.skippedTitles.join(', ') }}</span>
+                    <span class="font-mono text-caption text-muted-foreground">{{ importResult.skippedTitles.join(', ') }}</span>
                 </template>
                 <Link href="/settings/roster-sync" class="underline underline-offset-2" data-testid="import-details-link">Roster sync</Link> keeps the import runs.
             </Notice>
@@ -1062,7 +1062,7 @@ function confirmDelete() {
                             role="option"
                             :aria-selected="activeOption?.id === result.id"
                             :data-testid="`unit-search-option-${result.id}`"
-                            class="cursor-pointer rounded-md px-2 py-1.5 text-[13px]"
+                            class="cursor-pointer rounded-md px-2 py-1.5 text-compact"
                             :class="activeOption?.id === result.id && 'bg-accent'"
                             @mousedown.prevent
                             @mousemove="activeIndex = index"
@@ -1070,15 +1070,15 @@ function confirmDelete() {
                         >
                             <span class="block truncate">
                                 {{ result.name }}
-                                <span v-if="result.callsign" class="ml-1.5 font-mono text-[11px] text-muted-foreground">{{ shownCallsign(result.callsign) }}</span>
+                                <span v-if="result.callsign" class="ml-1.5 font-mono text-micro text-muted-foreground">{{ shownCallsign(result.callsign) }}</span>
                             </span>
-                            <span class="block truncate text-xs text-muted-foreground">
+                            <span class="block truncate text-caption text-muted-foreground">
                                 <span class="capitalize">{{ result.type }}</span><template v-if="result.trail"> in {{ result.trail }}</template>
                             </span>
                         </li>
                     </ul>
-                    <p v-if="!search.total" data-testid="unit-search-empty" class="px-2 py-1.5 text-[13px] text-muted-foreground">No unit matches that name or callsign.</p>
-                    <p v-else-if="search.total > search.results.length" data-testid="unit-search-more" class="px-2 pt-1 pb-0.5 text-xs text-muted-foreground">
+                    <p v-if="!search.total" data-testid="unit-search-empty" class="px-2 py-1.5 text-compact text-muted-foreground">No unit matches that name or callsign.</p>
+                    <p v-else-if="search.total > search.results.length" data-testid="unit-search-more" class="px-2 pt-1 pb-0.5 text-caption text-muted-foreground">
                         Showing {{ search.results.length }} of {{ search.total }}. Keep typing to narrow it down.
                     </p>
                 </div>
@@ -1097,7 +1097,7 @@ function confirmDelete() {
                 <PhTray class="size-4 text-muted-foreground" aria-hidden="true" />
                 <span class="flex-1 font-medium">Needs a look</span>
                 <span
-                    class="rounded-full px-2 text-[12px] font-semibold tabular-nums"
+                    class="rounded-full px-2 text-caption font-semibold tabular-nums"
                     :class="inboxTotal ? 'bg-warning/15 text-warning' : 'text-muted-foreground'"
                     data-testid="needs-a-look-count"
                     >{{ inboxTotal }}</span
@@ -1105,7 +1105,7 @@ function confirmDelete() {
             </button>
 
             <div v-if="units.length" data-testid="line-card">
-                <p class="flex items-center justify-between gap-2 bg-muted/60 px-3 py-1 text-[12px] font-semibold text-muted-foreground">
+                <p class="flex items-center justify-between gap-2 bg-muted/60 px-3 py-1 text-caption font-semibold text-muted-foreground">
                     <span>Chain of command</span>
                     <button
                         v-if="parentIds.length"
@@ -1131,13 +1131,13 @@ function confirmDelete() {
                     />
                 </ul>
             </div>
-            <p v-else class="px-3 py-6 text-center text-[13px] text-muted-foreground" data-testid="no-units">
+            <p v-else class="px-3 py-6 text-center text-compact text-muted-foreground" data-testid="no-units">
                 {{ isAdmin ? 'No units yet' : 'An Admin has not set up the chain of command yet.' }}
             </p>
 
             <!-- The regimental staff: portfolios, their departments and the holding groups, apart from the line. -->
             <div v-if="trees.staff.length" data-testid="staff-card">
-                <p class="bg-muted/60 px-3 py-1 text-[12px] font-semibold text-muted-foreground">
+                <p class="bg-muted/60 px-3 py-1 text-caption font-semibold text-muted-foreground">
                     Regimental staff
                 </p>
                 <ul role="tree" aria-label="Regimental staff" class="py-1">
@@ -1156,7 +1156,7 @@ function confirmDelete() {
             </div>
 
             <!-- What the toggles hide, and the toggles themselves behind Show. -->
-            <div v-if="hiddenLine" class="border-t border-border px-3 py-2 text-[12px] text-muted-foreground" data-testid="hidden-footer">
+            <div v-if="hiddenLine" class="border-t border-border px-3 py-2 text-caption text-muted-foreground" data-testid="hidden-footer">
                 <p>
                     Hidden: {{ hiddenLine }}.
                     <button type="button" class="underline underline-offset-2 hover:text-foreground" :aria-expanded="hiddenOpen" aria-controls="org-hidden-toggles" data-testid="hidden-toggle" @click="hiddenOpen = !hiddenOpen">
@@ -1182,7 +1182,7 @@ function confirmDelete() {
 
         <!-- First run: nothing imported yet. -->
         <section v-if="!units.length && isAdmin" class="rounded-md border border-border bg-card px-6 py-6" aria-labelledby="org-import-heading" data-testid="first-run">
-            <h2 id="org-import-heading" class="text-[16px] font-semibold">Import the regiment</h2>
+            <h2 id="org-import-heading" class="text-section font-semibold">Import the regiment</h2>
             <p class="mt-1 max-w-[560px] text-muted-foreground">
                 Builds the units from regiment down to section from the Cav roster and maps each position to its unit. Running it again later only adds what is new
                 and says what it could not read.
@@ -1193,7 +1193,7 @@ function confirmDelete() {
                 </Button>
                 <Button v-if="canAdd" type="button" variant="ghost" data-testid="add-unit-open" @click="addOpen = true"><PhPlus aria-hidden="true" />Add the regiment by hand</Button>
             </div>
-            <p v-if="unplacedTroopers?.length" data-testid="unplaced-hint" class="mt-4 text-[13px] text-muted-foreground">
+            <p v-if="unplacedTroopers?.length" data-testid="unplaced-hint" class="mt-4 text-compact text-muted-foreground">
                 {{ plural(unplacedCount, 'trooper') }} wait to be placed. The chain of command is empty, so no trooper can be mapped yet. Import it from the Cav roster first.
             </p>
         </section>
@@ -1220,11 +1220,11 @@ function confirmDelete() {
         >
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-border px-6 py-4">
                 <div class="min-w-0">
-                    <h2 id="org-unit-heading" class="text-[18px] font-semibold">
+                    <h2 id="org-unit-heading" class="text-heading font-semibold">
                         {{ selectedUnit.name }}
-                        <span v-if="selectedUnit.callsign" class="font-mono text-[12px] font-normal text-muted-foreground" data-testid="detail-callsign">{{ shownCallsign(selectedUnit.callsign) }}</span>
+                        <span v-if="selectedUnit.callsign" class="font-mono text-caption font-normal text-muted-foreground" data-testid="detail-callsign">{{ shownCallsign(selectedUnit.callsign) }}</span>
                     </h2>
-                    <p class="text-[13px] text-muted-foreground">
+                    <p class="text-compact text-muted-foreground">
                         {{ plural(selectedUnit.trooper_count ?? 0, 'trooper') }}<template v-if="selectedUnit.label">
                             · <span data-testid="detail-label">“{{ selectedUnit.label }}”</span></template
                         >
@@ -1289,14 +1289,14 @@ function confirmDelete() {
                             <div class="grid gap-1.5">
                                 <Label for="edit-name">Name</Label>
                                 <Input id="edit-name" v-model="editForm.name" data-testid="edit-name" type="text" :aria-invalid="!!editForm.errors.name" />
-                                <p v-if="editForm.errors.name" class="text-xs text-destructive" data-testid="edit-error-name">{{ editForm.errors.name }}</p>
+                                <p v-if="editForm.errors.name" class="text-caption text-destructive" data-testid="edit-error-name">{{ editForm.errors.name }}</p>
                             </div>
                             <div class="grid gap-1.5">
                                 <Label for="edit-callsign">Callsign</Label>
                                 <Input id="edit-callsign" v-model="editForm.callsign" data-testid="edit-callsign" type="text" class="font-mono" :aria-invalid="!!editForm.errors.callsign" />
-                                <p v-if="editForm.errors.callsign" class="text-xs text-destructive" data-testid="edit-error-callsign">{{ editForm.errors.callsign }}</p>
+                                <p v-if="editForm.errors.callsign" class="text-caption text-destructive" data-testid="edit-error-callsign">{{ editForm.errors.callsign }}</p>
                             </div>
-                            <p v-if="editForm.errors.parent_id" class="text-xs text-destructive sm:col-span-2" data-testid="edit-error-parent_id">{{ editForm.errors.parent_id }}</p>
+                            <p v-if="editForm.errors.parent_id" class="text-caption text-destructive sm:col-span-2" data-testid="edit-error-parent_id">{{ editForm.errors.parent_id }}</p>
                             <div class="flex gap-2 sm:col-span-2">
                                 <Button variant="primary" size="sm" type="submit" data-testid="save-unit" :disabled="editForm.processing">Save unit</Button>
                                 <Button type="button" size="sm" variant="ghost" data-testid="cancel-edit" @click="cancelEdit">Cancel</Button>
@@ -1314,8 +1314,8 @@ function confirmDelete() {
                                     aria-describedby="edit-label-hint"
                                     :aria-invalid="!!labelForm.errors.label"
                                 />
-                                <p id="edit-label-hint" class="text-xs text-muted-foreground">Shown next to the unit's name, for example Jaegers.</p>
-                                <p v-if="labelForm.errors.label" class="text-xs text-destructive" data-testid="edit-error-label">{{ labelForm.errors.label }}</p>
+                                <p id="edit-label-hint" class="text-caption text-muted-foreground">Shown next to the unit's name, for example Jaegers.</p>
+                                <p v-if="labelForm.errors.label" class="text-caption text-destructive" data-testid="edit-error-label">{{ labelForm.errors.label }}</p>
                             </div>
                             <Button type="submit" size="sm" variant="secondary" data-testid="save-label" :disabled="labelForm.processing" class="mt-[22px]">Save nickname</Button>
                         </form>
@@ -1341,16 +1341,16 @@ function confirmDelete() {
                     </span>
                     <template #editor>
                         <section data-testid="acting-lead" aria-label="Acting lead" class="max-w-[480px]">
-                            <h3 class="text-[13px] font-semibold">Acting lead</h3>
-                            <p class="mt-0.5 text-xs text-muted-foreground">
+                            <h3 class="text-compact font-semibold">Acting lead</h3>
+                            <p class="mt-0.5 text-caption text-muted-foreground">
                                 For a unit whose lead is not in the roster data, such as a DEVCOM starter platoon run by a DEVCOM Lead, or a Deputy Chief of Staff's
                                 portfolio. They command this unit while they serve.
                             </p>
-                            <p v-if="selectedUnit.acting_lead" data-testid="acting-lead-current" class="mt-2 text-[13px]">{{ selectedUnit.acting_lead.displayName }}</p>
+                            <p v-if="selectedUnit.acting_lead" data-testid="acting-lead-current" class="mt-2 text-compact">{{ selectedUnit.acting_lead.displayName }}</p>
                             <div v-else class="mt-2 grid gap-1.5">
                                 <Label for="acting-search">Trooper</Label>
                                 <Input id="acting-search" v-model="actingQuery" data-testid="acting-search" type="text" placeholder="Search by username" @input="searchActing" />
-                                <ul v-if="actingResults.length" class="max-h-40 overflow-y-auto text-[13px]">
+                                <ul v-if="actingResults.length" class="max-h-40 overflow-y-auto text-compact">
                                     <li v-for="result in actingResults" :key="result.id">
                                         <button
                                             type="button"
@@ -1368,7 +1368,7 @@ function confirmDelete() {
                                 <Label for="acting-reason">Reason</Label>
                                 <Input id="acting-reason" v-model="actingReason" data-testid="acting-reason" type="text" maxlength="500" placeholder="Who confirmed it" />
                             </div>
-                            <p v-if="actingError" data-testid="acting-error" role="alert" class="mt-1.5 text-xs text-destructive">{{ actingError }}</p>
+                            <p v-if="actingError" data-testid="acting-error" role="alert" class="mt-1.5 text-caption text-destructive">{{ actingError }}</p>
                             <div class="mt-2 flex gap-2">
                                 <Button
                                     v-if="selectedUnit.acting_lead"
@@ -1408,14 +1408,14 @@ function confirmDelete() {
                     </span>
                     <template #editor>
                         <section data-testid="oversight" aria-label="Oversight" class="max-w-[480px]">
-                            <p class="text-xs text-muted-foreground">The officer who oversees this unit.</p>
-                            <p v-if="selectedUnit.oversight" data-testid="oversight-current" class="mt-2 text-[13px]">
+                            <p class="text-caption text-muted-foreground">The officer who oversees this unit.</p>
+                            <p v-if="selectedUnit.oversight" data-testid="oversight-current" class="mt-2 text-compact">
                                 {{ selectedUnit.oversight.displayName }}<template v-if="!selectedUnit.oversight.serving"> (not serving)</template>
                             </p>
                             <div class="mt-2 grid gap-1.5">
                                 <Label for="oversight-search">{{ selectedUnit.oversight ? 'Change to' : 'Trooper' }}</Label>
                                 <Input id="oversight-search" v-model="oversightQuery" data-testid="oversight-search" type="text" placeholder="Search by username" @input="searchOversight" />
-                                <ul v-if="oversightResults.length" class="max-h-40 overflow-y-auto text-[13px]">
+                                <ul v-if="oversightResults.length" class="max-h-40 overflow-y-auto text-compact">
                                     <li v-for="result in oversightResults" :key="result.id">
                                         <button
                                             type="button"
@@ -1433,7 +1433,7 @@ function confirmDelete() {
                                 <Label for="oversight-reason">Reason</Label>
                                 <Input id="oversight-reason" v-model="oversightReason" data-testid="oversight-reason" type="text" maxlength="500" placeholder="Who confirmed it" />
                             </div>
-                            <p v-if="oversightError" data-testid="oversight-error" role="alert" class="mt-1.5 text-xs text-destructive">{{ oversightError }}</p>
+                            <p v-if="oversightError" data-testid="oversight-error" role="alert" class="mt-1.5 text-caption text-destructive">{{ oversightError }}</p>
                             <div class="mt-2 flex gap-2">
                                 <Button
                                     variant="primary"
@@ -1475,7 +1475,7 @@ function confirmDelete() {
                                         {{ game.name }}<template v-if="game.retired"> (retired)</template>
                                     </option>
                                 </NativeSelect>
-                                <p v-if="gameForm.errors.game_id" class="text-xs text-destructive" data-testid="edit-error-game">{{ gameForm.errors.game_id }}</p>
+                                <p v-if="gameForm.errors.game_id" class="text-caption text-destructive" data-testid="edit-error-game">{{ gameForm.errors.game_id }}</p>
                             </div>
                             <Button type="submit" size="sm" variant="secondary" data-testid="save-game" :disabled="gameForm.processing">Save game</Button>
                         </form>
@@ -1502,11 +1502,11 @@ function confirmDelete() {
                                     >Clear game</Button
                                 >
                             </div>
-                            <p class="text-xs text-muted-foreground">
+                            <p class="text-caption text-muted-foreground">
                                 <template v-if="selectedUnit.game_id !== null">{{ selectedUnit.game_locked_by }} has a game too. Clear this one to play the game of {{ selectedUnit.game_locked_by }}.</template>
                                 <template v-else>Set by {{ selectedUnit.game_locked_by }}. Clear the game there to pick one here.</template>
                             </p>
-                            <p v-if="gameForm.errors.game_id" class="text-xs text-destructive" data-testid="edit-error-game">{{ gameForm.errors.game_id }}</p>
+                            <p v-if="gameForm.errors.game_id" class="text-caption text-destructive" data-testid="edit-error-game">{{ gameForm.errors.game_id }}</p>
                         </div>
                     </template>
                 </UnitLine>
@@ -1515,11 +1515,11 @@ function confirmDelete() {
             <!-- Who is in this group: staff department, ELOA (with where each trooper was), Reservists, New Recruits. -->
             <section v-if="selectedMembers" data-testid="group-members" aria-label="Troopers in this group" class="border-t border-border px-6 py-4">
                 <h3 class="font-semibold">{{ plural(selectedMembers.length, 'trooper') }}</h3>
-                <ul class="mt-1.5 max-h-60 space-y-1 overflow-y-auto text-[13px]">
+                <ul class="mt-1.5 max-h-60 space-y-1 overflow-y-auto text-compact">
                     <li v-for="member in selectedMembers" :key="member.id" data-testid="group-member" class="flex flex-wrap items-baseline gap-x-2">
                         <span class="font-medium">{{ member.displayName }}</span>
-                        <span v-if="member.billet" class="text-xs text-muted-foreground">{{ member.billet }}<template v-if="member.was">,</template></span>
-                        <span v-if="member.was" data-testid="member-was" class="font-mono text-[11px] text-muted-foreground">was: {{ member.was }}</span>
+                        <span v-if="member.billet" class="text-caption text-muted-foreground">{{ member.billet }}<template v-if="member.was">,</template></span>
+                        <span v-if="member.was" data-testid="member-was" class="font-mono text-micro text-muted-foreground">was: {{ member.was }}</span>
                     </li>
                 </ul>
             </section>
@@ -1555,7 +1555,7 @@ function confirmDelete() {
             </div>
         </section>
 
-        <div v-else class="rounded-md border border-dashed border-border px-6 py-10 text-center text-[13px] text-muted-foreground" data-testid="detail-empty">
+        <div v-else class="rounded-md border border-dashed border-border px-6 py-10 text-center text-compact text-muted-foreground" data-testid="detail-empty">
             <p>Select a unit to see its details.</p>
             <Button v-if="canAdd" type="button" variant="secondary" size="sm" class="mt-3" data-testid="add-unit-open" @click="addOpen = true">
                 <PhPlus aria-hidden="true" />{{ addButtonLabel }}
@@ -1573,7 +1573,7 @@ function confirmDelete() {
             </DialogHeader>
 
             <div class="grid gap-1.5">
-                <Label for="edit-parent" class="text-[13px] font-semibold">Move under</Label>
+                <Label for="edit-parent" class="text-compact font-semibold">Move under</Label>
                 <SearchSelect
                     id="edit-parent"
                     v-model="editForm.parent_id"
@@ -1595,15 +1595,15 @@ function confirmDelete() {
                     <span class="font-mono">{{ moveRows[0].before.callsign }}</span><PhArrowRight class="size-4 text-muted-foreground" aria-hidden="true" /><span class="font-mono font-semibold">{{
                         moveRows[0].after.callsign ?? `pick a ${ordinalWord(moveRows[0].type)}`
                     }}</span>
-                    <span class="ml-auto text-[12px] text-muted-foreground">{{ moveRows[0].after.name }}</span>
+                    <span class="ml-auto text-caption text-muted-foreground">{{ moveRows[0].after.name }}</span>
                 </p>
 
-                <div v-if="movePlan?.clash" class="space-y-3 text-[13px]" data-testid="move-clash">
+                <div v-if="movePlan?.clash" class="space-y-3 text-compact" data-testid="move-clash">
                 <fieldset class="space-y-2">
                     <legend class="mb-2 font-medium" data-testid="move-clash-message">
                         {{ moveParent?.name }} already has a {{ movePlan.clash.name }} ({{ movePlan.clash.callsign }}). Choose what happens:
                     </legend>
-                    <p v-if="!clashRenumberable" class="text-xs text-muted-foreground" data-testid="move-clash-out-of-scope">
+                    <p v-if="!clashRenumberable" class="text-caption text-muted-foreground" data-testid="move-clash-out-of-scope">
                         That {{ selectedUnit.type }} ({{ movePlan.clash.callsign }}) is outside your write scope, so you may not swap or renumber it.
                     </p>
                     <label v-if="clashRenumberable" class="flex items-start gap-2" :class="{ 'opacity-60': !movePlan.swap }">
@@ -1619,10 +1619,10 @@ function confirmDelete() {
                         />
                         <span>
                             <span data-testid="clash-swap-label">Swap the two {{ selectedUnit.type }}s</span>
-                            <span class="block text-xs text-muted-foreground">
+                            <span class="block text-caption text-muted-foreground">
                                 The {{ movePlan.clash.name }} of {{ moveParent?.name }} takes the old place in {{ movePlan.oldParent?.name }}.
                             </span>
-                            <span v-if="movePlan.swapBlocked" class="block text-xs text-muted-foreground" data-testid="clash-swap-blocked">{{
+                            <span v-if="movePlan.swapBlocked" class="block text-caption text-muted-foreground" data-testid="clash-swap-blocked">{{
                                 movePlan.swapBlocked
                             }}</span>
                         </span>
@@ -1664,7 +1664,7 @@ function confirmDelete() {
                 </div>
             </div>
 
-            <section aria-labelledby="move-outcome-heading" aria-live="polite" class="text-[13px]" data-testid="move-outcome">
+            <section aria-labelledby="move-outcome-heading" aria-live="polite" class="text-compact" data-testid="move-outcome">
                 <h3 id="move-outcome-heading" class="font-semibold">What changes</h3>
                 <p v-if="movePlan?.clash && !editForm.clash" class="mt-1 text-muted-foreground" data-testid="move-outcome-pending">
                     Choose an option above to see what happens to the {{ selectedUnit.type }} already there.
@@ -1687,7 +1687,7 @@ function confirmDelete() {
                             >
                                 {{ belowSummary(row) }}
                             </button>
-                            <ul v-show="belowOpen[row.id]" class="mt-1 space-y-0.5 text-[12px]" :data-testid="`move-row-below-${row.id}`">
+                            <ul v-show="belowOpen[row.id]" class="mt-1 space-y-0.5 text-caption" :data-testid="`move-row-below-${row.id}`">
                                 <li v-for="item in row.below" :key="item.id">
                                     {{ item.name }} <span class="font-mono">{{ item.from }}</span> →
                                     <span class="font-mono">{{ item.to ?? '?' }}</span>
@@ -1699,11 +1699,11 @@ function confirmDelete() {
             </section>
             </template>
 
-            <p v-if="editForm.errors.clash" class="text-xs text-destructive" data-testid="move-error-clash">{{ editForm.errors.clash }}</p>
-            <p v-if="editForm.errors.clash_ordinal" class="text-xs text-destructive" data-testid="move-error-clash_ordinal">
+            <p v-if="editForm.errors.clash" class="text-caption text-destructive" data-testid="move-error-clash">{{ editForm.errors.clash }}</p>
+            <p v-if="editForm.errors.clash_ordinal" class="text-caption text-destructive" data-testid="move-error-clash_ordinal">
                 {{ editForm.errors.clash_ordinal }}
             </p>
-            <p v-if="editForm.errors.parent_id" class="text-xs text-destructive" data-testid="move-error-parent_id">{{ editForm.errors.parent_id }}</p>
+            <p v-if="editForm.errors.parent_id" class="text-caption text-destructive" data-testid="move-error-parent_id">{{ editForm.errors.parent_id }}</p>
 
             <DialogFooter class="flex-row justify-end gap-2">
                 <Button type="button" variant="ghost" data-testid="move-cancel" @click="closeMove">Cancel</Button>
@@ -1720,14 +1720,14 @@ function confirmDelete() {
                 <DialogDescription>The name and callsign follow from the parent and the number you pick.</DialogDescription>
             </DialogHeader>
             <form data-testid="add-unit-form" class="space-y-4" @submit.prevent="submitAdd">
-                <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]" data-testid="add-placement">
+                <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-compact" data-testid="add-placement">
                     <dt class="text-muted-foreground">Echelon</dt>
                     <dd class="capitalize" data-testid="add-type">{{ form.type }}</dd>
                     <dt class="text-muted-foreground">Parent</dt>
                     <dd data-testid="add-parent">{{ addTarget.parent ? addTarget.parent.name : 'None, this is the root' }}</dd>
                 </dl>
-                <p v-if="form.errors.type" class="text-xs text-destructive" data-testid="error-type">{{ form.errors.type }}</p>
-                <p v-if="form.errors.parent_id" class="text-xs text-destructive" data-testid="error-parent_id">{{ form.errors.parent_id }}</p>
+                <p v-if="form.errors.type" class="text-caption text-destructive" data-testid="error-type">{{ form.errors.type }}</p>
+                <p v-if="form.errors.parent_id" class="text-caption text-destructive" data-testid="error-parent_id">{{ form.errors.parent_id }}</p>
 
                 <div v-if="form.type !== 'regiment'" class="grid gap-1.5">
                     <Label for="add-ordinal" class="capitalize">{{ form.type }}</Label>
@@ -1741,13 +1741,13 @@ function confirmDelete() {
                         <option value="" disabled>{{ addOptions.length ? `Choose a ${form.type}` : 'None free' }}</option>
                         <option v-for="option in addOptions" :key="option.value" :value="option.value">{{ option.name }}</option>
                     </NativeSelect>
-                    <p v-if="addOptions.length === 0" class="text-xs text-muted-foreground" data-testid="add-ordinal-none">
+                    <p v-if="addOptions.length === 0" class="text-caption text-muted-foreground" data-testid="add-ordinal-none">
                         {{ addTarget.parent?.callsign ? `Every ${form.type} this parent can hold is already there.` : 'The parent has no callsign to build on. Give it one first.' }}
                     </p>
-                    <p v-if="form.errors.ordinal" class="text-xs text-destructive" data-testid="error-ordinal">{{ form.errors.ordinal }}</p>
+                    <p v-if="form.errors.ordinal" class="text-caption text-destructive" data-testid="error-ordinal">{{ form.errors.ordinal }}</p>
                 </div>
 
-                <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md bg-muted/50 px-3 py-2 text-[13px]" data-testid="add-result">
+                <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md bg-muted/50 px-3 py-2 text-compact" data-testid="add-result">
                     <dt class="text-muted-foreground">Name</dt>
                     <dd data-testid="add-name">{{ addPreview?.name ?? 'Pick one above' }}</dd>
                     <dt class="text-muted-foreground">Callsign</dt>

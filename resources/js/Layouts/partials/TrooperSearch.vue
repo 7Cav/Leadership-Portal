@@ -147,11 +147,11 @@ function choose(trooper) {
                         spellcheck="false"
                         data-testid="trooper-search-input"
                         @keydown="selectTopOnTab"
-                        class="flex h-10 w-full rounded-md bg-transparent py-3 text-[14px] outline-hidden placeholder:text-muted-foreground"
+                        class="flex h-10 w-full rounded-md bg-transparent py-3 text-body outline-hidden placeholder:text-muted-foreground"
                     />
                 </div>
 
-                <p v-if="status === 'idle'" class="px-4 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-hint">
+                <p v-if="status === 'idle'" class="px-4 py-8 text-center text-compact text-muted-foreground" data-testid="trooper-search-hint">
                     Type at least {{ MIN_CHARS }} letters of a username.
                 </p>
 
@@ -166,21 +166,21 @@ function choose(trooper) {
 
                 <div v-else-if="status === 'error'" role="alert" class="flex flex-col items-center gap-3 px-6 py-8 text-center" data-testid="trooper-search-error">
                     <PhWarningCircle class="size-6 text-destructive" aria-hidden="true" />
-                    <p class="max-w-[42ch] text-[13px] text-muted-foreground">The search did not load. Check your connection, then try again.</p>
+                    <p class="max-w-[42ch] text-compact text-muted-foreground">The search did not load. Check your connection, then try again.</p>
                     <Button variant="secondary" size="sm" @click="retry">Try again</Button>
                 </div>
 
-                <p v-else-if="status === 'tooLong'" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-too-long">
+                <p v-else-if="status === 'tooLong'" class="px-6 py-8 text-center text-compact text-muted-foreground" data-testid="trooper-search-too-long">
                     That is longer than any name. Search with at most {{ MAX_CHARS }} characters.
                 </p>
 
-                <p v-else-if="status === 'throttled'" role="alert" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-throttled">
+                <p v-else-if="status === 'throttled'" role="alert" class="px-6 py-8 text-center text-compact text-muted-foreground" data-testid="trooper-search-throttled">
                     Too many searches in a short time. Wait a moment, then keep typing.
                 </p>
 
-                <div v-else-if="!results.length" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-empty">
+                <div v-else-if="!results.length" class="px-6 py-8 text-center text-compact text-muted-foreground" data-testid="trooper-search-empty">
                     <p>No trooper in your scope matches "{{ query.trim() }}".</p>
-                    <p v-if="scoped" class="mx-auto mt-1 max-w-[46ch] text-[12px]" data-testid="trooper-search-scope-note">
+                    <p v-if="scoped" class="mx-auto mt-1 max-w-[46ch] text-caption" data-testid="trooper-search-scope-note">
                         Only troopers in your units are shown.
                     </p>
                 </div>
@@ -192,19 +192,19 @@ function choose(trooper) {
                             :key="trooper.id"
                             :value="trooper.id"
                             :data-testid="`trooper-search-result-${trooper.id}`"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="choose(trooper)"
                         >
                             <RankInsignia :rank="trooper.rank" />
                             <StatusLabel v-bind="rankStatus(trooper.rank, trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                             <span class="min-w-0 truncate font-medium" :class="trooper.departed && 'text-muted-foreground'">{{ trooper.name }}</span>
-                            <Badge v-if="trooper.departed" variant="neutral" class="shrink-0 text-[11px]"><PhSignOut />Departed</Badge>
-                            <span class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
+                            <Badge v-if="trooper.departed" variant="neutral" class="shrink-0 text-micro"><PhSignOut />Departed</Badge>
+                            <span class="ml-auto shrink-0 font-mono text-caption text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>
 
-                <p v-if="status === 'ready' && more" class="border-t px-4 py-2 text-[12px] text-muted-foreground" data-testid="trooper-search-more">
+                <p v-if="status === 'ready' && more" class="border-t px-4 py-2 text-caption text-muted-foreground" data-testid="trooper-search-more">
                     Showing the first {{ results.length }}. Type more of the name to narrow it down.
                 </p>
             </Command>

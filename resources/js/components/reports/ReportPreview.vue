@@ -142,19 +142,19 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
 <template>
     <section class="rounded-md border border-border bg-card px-6 py-5 outline-none" aria-labelledby="preview-title" tabindex="-1" id="preview">
         <div class="mb-3 flex items-center gap-2">
-            <p v-if="!sent" class="text-[12px] font-semibold text-muted-foreground">Preview, as {{ audience }} will see it</p>
+            <p v-if="!sent" class="text-caption font-semibold text-muted-foreground">Preview, as {{ audience }} will see it</p>
         </div>
 
-        <article class="text-[14px]">
+        <article class="text-body">
             <header class="flex items-baseline justify-between gap-3 border-b border-border pb-3">
                 <div id="preview-title" class="min-w-0">
-                    <p class="text-[12px] text-muted-foreground">Weekly report · {{ weekPhrase(week.start) }}</p>
-                    <h3 class="text-[18px] font-semibold">
+                    <p class="text-caption text-muted-foreground">Weekly report · {{ weekPhrase(week.start) }}</p>
+                    <h3 class="text-heading font-semibold">
                         {{ unit.name || unitLabel(unit) }}
-                        <span v-if="unit.callsign && unit.callsign !== unit.name" class="font-mono text-[13px] font-normal text-muted-foreground">{{ shownCallsign(unit.callsign) }}</span>
+                        <span v-if="unit.callsign && unit.callsign !== unit.name" class="font-mono text-compact font-normal text-muted-foreground">{{ shownCallsign(unit.callsign) }}</span>
                     </h3>
                 </div>
-                <p v-if="unit.leader || (sent && sentBy)" class="text-right text-[12px] text-muted-foreground" data-testid="preview-leader">{{ unit.leader ?? sentBy }}</p>
+                <p v-if="unit.leader || (sent && sentBy)" class="text-right text-caption text-muted-foreground" data-testid="preview-leader">{{ unit.leader ?? sentBy }}</p>
             </header>
 
             <div v-if="kpiError" role="alert" class="flex items-start gap-2.5 border-b border-border py-4">
@@ -165,9 +165,9 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
             <div v-else-if="kpis" class="border-b border-border py-4">
                 <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3" data-testid="kpi-grid">
                     <div v-for="kpi in KPIS" :key="kpi.key" class="min-w-0" :data-kpi="kpi.key">
-                        <dt class="text-[12px] text-muted-foreground">{{ kpi.label }}</dt>
+                        <dt class="text-caption text-muted-foreground">{{ kpi.label }}</dt>
                         <dd class="flex items-baseline gap-2">
-                            <span class="text-[20px] font-semibold tabular-nums">{{ formatKpi(kpis, kpi) }}</span>
+                            <span class="text-heading font-semibold tabular-nums">{{ formatKpi(kpis, kpi) }}</span>
                             <Delta :change="kpiChange(delta, kpi)" />
                         </dd>
                         <dd v-if="hints[kpi.key]" class="sr-only">{{ hints[kpi.key] }}</dd>
@@ -176,7 +176,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
             </div>
 
             <section class="border-b border-border py-4">
-                <h4 class="mb-1 text-[12px] font-semibold text-muted-foreground">Training</h4>
+                <h4 class="mb-1 text-caption font-semibold text-muted-foreground">Training</h4>
                 <template v-if="unit.isLeaf">
                     <p>
                         <template v-if="content.trainingSubject?.trim()">{{ content.trainingSubject.trim() }}</template>
@@ -189,7 +189,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
             </section>
 
             <section v-if="unit.isLeaf && content.unaccounted?.length" class="border-b border-border py-4" data-testid="missed-practice">
-                <h4 class="mb-2 text-[12px] font-semibold text-muted-foreground">Missed practice</h4>
+                <h4 class="mb-2 text-caption font-semibold text-muted-foreground">Missed practice</h4>
                 <ul class="space-y-1.5">
                     <li v-for="row in content.unaccounted" :key="row.trooper_id">
                         <span class="font-medium">{{ names[row.trooper_id] ?? (troopers ?? []).find((t) => t.id === row.trooper_id)?.name ?? 'A trooper no longer in the section' }}</span>
@@ -199,7 +199,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
             </section>
 
             <section class="border-b border-border py-4">
-                <h4 class="mb-1 text-[12px] font-semibold text-muted-foreground">{{ unit.isLeaf ? 'Notes from the section leader' : 'Notes from the leader' }}</h4>
+                <h4 class="mb-1 text-caption font-semibold text-muted-foreground">{{ unit.isLeaf ? 'Notes from the section leader' : 'Notes from the leader' }}</h4>
                 <p v-if="content.notes?.trim()" class="whitespace-pre-line wrap-anywhere">{{ content.notes.trim() }}</p>
                 <p v-else class="text-muted-foreground">No notes.</p>
             </section>
@@ -219,7 +219,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
             </div>
 
             <div v-show="detailsOpen" id="preview-details" data-testid="preview-details">
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-3 text-[12px] text-muted-foreground">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-3 text-caption text-muted-foreground">
                     <p v-if="!kpiError && kpis" data-testid="baseline">{{ baselineText(baseline) }}</p>
                     <LoaSyncNote v-if="loaSync" :sync="loaSync" />
                     <span class="flex-1" />
@@ -228,7 +228,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
 
             <template v-if="!kpiError && kpis">
                 <section class="border-b border-border py-4">
-                    <h4 class="mb-1 text-[12px] font-semibold text-muted-foreground">
+                    <h4 class="mb-1 text-caption font-semibold text-muted-foreground">
                         Highlights <span class="font-normal">· {{ sent ? 'written from the frozen snapshot' : "written from this week's data, updates as you work" }}</span>
                     </h4>
                     <HighlightList :items="highlights" />
@@ -239,18 +239,18 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                 </section>
 
                 <section v-if="troopers" class="border-b border-border py-4">
-                    <h4 class="mb-1 text-[12px] font-semibold text-muted-foreground">Troopers</h4>
+                    <h4 class="mb-1 text-caption font-semibold text-muted-foreground">Troopers</h4>
                     <EmptyState v-if="!troopers.length" :icon="PhStack" title="No troopers in this section" class="py-6">
                         Troopers appear here once the roster places them in this section.
                     </EmptyState>
                     <div v-else class="overflow-x-auto">
-                        <Table class="text-[13px]" data-testid="trooper-table">
+                        <Table class="text-compact" data-testid="trooper-table">
                             <TableHeader>
                                 <TableRow class="hover:bg-transparent">
-                                    <TableHead class="h-auto py-2 text-xs">Trooper</TableHead>
-                                    <TableHead class="h-auto py-2 text-xs">Roll call</TableHead>
-                                    <TableHead class="h-auto py-2 text-xs">SP</TableHead>
-                                    <TableHead class="h-auto py-2 text-xs">Note</TableHead>
+                                    <TableHead class="h-auto py-2 text-caption">Trooper</TableHead>
+                                    <TableHead class="h-auto py-2 text-caption">Roll call</TableHead>
+                                    <TableHead class="h-auto py-2 text-caption">SP</TableHead>
+                                    <TableHead class="h-auto py-2 text-caption">Note</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -265,7 +265,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                                         <Badge v-else-if="practiceOf(t)" :variant="SP[practiceOf(t)][1]">{{ SP[practiceOf(t)][0] }}</Badge>
                                         <Badge v-else variant="warn">Not marked</Badge>
                                     </TableCell>
-                                    <TableCell class="min-w-[12rem] text-xs whitespace-normal text-muted-foreground">{{ noteFor(t) }}</TableCell>
+                                    <TableCell class="min-w-[12rem] text-caption whitespace-normal text-muted-foreground">{{ noteFor(t) }}</TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>
@@ -273,7 +273,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                 </section>
 
                 <section v-if="sent && unit.isLeaf && content.makeupChecks?.length" class="border-b border-border py-4" data-testid="makeup-checks-sent">
-                    <h4 class="mb-2 text-[12px] font-semibold text-muted-foreground">Make-ups checked at send</h4>
+                    <h4 class="mb-2 text-caption font-semibold text-muted-foreground">Make-ups checked at send</h4>
                     <ul class="space-y-1.5">
                         <li v-for="row in content.makeupChecks" :key="row.trooper_id">
                             <span class="font-medium">{{ names[row.trooper_id] ?? 'A trooper no longer in the section' }}</span>
@@ -287,14 +287,14 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
 
             <template v-if="!kpiError && kpis">
                 <section v-if="children" class="border-b border-border py-4">
-                    <h4 class="mb-1 text-[12px] font-semibold text-muted-foreground">Units</h4>
+                    <h4 class="mb-1 text-caption font-semibold text-muted-foreground">Units</h4>
                     <div class="overflow-x-auto">
-                        <Table class="text-[13px]" data-testid="children-table">
+                        <Table class="text-compact" data-testid="children-table">
                             <TableHeader>
                                 <TableRow class="hover:bg-transparent">
-                                    <TableHead class="h-auto py-2 text-xs">Unit</TableHead>
-                                    <TableHead class="h-auto py-2 text-xs">Status</TableHead>
-                                    <TableHead v-for="k in sent ? [] : KPIS.slice(0, 4)" :key="k.key" class="h-auto py-2 text-right text-xs">{{ k.label.replace(' · 30d', '') }}</TableHead>
+                                    <TableHead class="h-auto py-2 text-caption">Unit</TableHead>
+                                    <TableHead class="h-auto py-2 text-caption">Status</TableHead>
+                                    <TableHead v-for="k in sent ? [] : KPIS.slice(0, 4)" :key="k.key" class="h-auto py-2 text-right text-caption">{{ k.label.replace(' · 30d', '') }}</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -313,13 +313,13 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                             </TableBody>
                         </Table>
                     </div>
-                    <p v-if="sent && missingChildren.length" class="mt-2 text-[12px] text-muted-foreground">
+                    <p v-if="sent && missingChildren.length" class="mt-2 text-caption text-muted-foreground">
                         Sent without {{ missingChildren.map(childLabel).join(', ') }}.
                     </p>
                 </section>
             </template>
 
-            <footer v-show="sent || !unit.isLeaf || detailsOpen" class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-[12px] text-muted-foreground" data-testid="provenance">
+            <footer v-show="sent || !unit.isLeaf || detailsOpen" class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-caption text-muted-foreground" data-testid="provenance">
                 <!-- The roster sync is today's, not the freeze's: a sent report leaves it out rather than pair a later sync with its freeze. -->
                 <span v-if="unit.isLeaf && !sent" class="inline-flex items-center gap-1.5" data-testid="roster-sync">
                     <PhArrowsClockwise aria-hidden="true" />

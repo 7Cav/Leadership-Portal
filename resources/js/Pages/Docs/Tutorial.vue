@@ -61,7 +61,7 @@ function advance() {
 
     <DocsLayout :contents="contents" :current="guide.url" :search="search" :tutorial="tutorial">
         <template #head>
-            <nav aria-label="Breadcrumb" class="mb-2 text-[12px] text-muted-foreground">
+            <nav aria-label="Breadcrumb" class="mb-2 text-caption text-muted-foreground">
                 <ol class="flex flex-wrap items-center gap-1.5">
                     <li><Link href="/docs" class="hover:text-foreground hover:underline">Docs</Link></li>
                     <li aria-hidden="true">/</li>
@@ -72,17 +72,17 @@ function advance() {
             </nav>
             <header class="flex flex-wrap items-start gap-x-4 gap-y-1">
                 <div class="min-w-0 flex-1">
-                    <h1 class="text-[24px] leading-8 font-semibold">{{ guide.title }}</h1>
+                    <h1 class="text-page-title leading-8 font-semibold">{{ guide.title }}</h1>
                     <p class="mt-1 text-muted-foreground">{{ guide.summary }}</p>
                 </div>
-                <span v-if="guide.minutes" class="inline-flex h-8 items-center gap-1.5 text-[13px] text-muted-foreground">
+                <span v-if="guide.minutes" class="inline-flex h-8 items-center gap-1.5 text-compact text-muted-foreground">
                     <PhClock class="size-4" aria-hidden="true" />About {{ guide.minutes }} {{ guide.minutes === 1 ? 'minute' : 'minutes' }}
                 </span>
             </header>
         </template>
         <article class="max-w-[680px]" data-testid="tutorial-step">
             <div class="mb-6">
-                <p class="mb-2 flex items-center text-[13px] font-semibold" data-testid="tutorial-position">
+                <p class="mb-2 flex items-center text-compact font-semibold" data-testid="tutorial-position">
                     Step {{ index + 1 }} of {{ steps.length }}
                     <span class="ml-auto font-normal text-muted-foreground tabular-nums">{{ progress.count.value }} done</span>
                 </p>
@@ -106,7 +106,7 @@ function advance() {
             <section v-if="tryIt" class="mt-8 flex flex-wrap items-center gap-3 rounded-md border border-border bg-card px-4 py-3" aria-label="Try it">
                 <div class="min-w-0 flex-1 basis-[16rem]">
                     <p class="font-semibold">Try it</p>
-                    <p class="text-[13px] text-muted-foreground">Open the page and look for what this step describes. Come back here with your browser's back button.</p>
+                    <p class="text-compact text-muted-foreground">Open the page and look for what this step describes. Come back here with your browser's back button.</p>
                 </div>
                 <Button as-child variant="secondary">
                     <Link :href="tryIt.href" data-testid="tutorial-try"><PhArrowSquareOut />{{ tryIt.label }}</Link>
@@ -124,7 +124,7 @@ function advance() {
                 />
                 I have done this step
             </label>
-            <p v-if="portalDone" id="tutorial-done-hint" class="mt-1 ml-6 text-[13px] text-muted-foreground" data-testid="tutorial-done-hint">
+            <p v-if="portalDone" id="tutorial-done-hint" class="mt-1 ml-6 text-compact text-muted-foreground" data-testid="tutorial-done-hint">
                 Done in the portal
             </p>
 
@@ -142,7 +142,7 @@ function advance() {
         </article>
 
         <template #rail>
-            <nav class="rounded-md border border-border bg-card p-3 text-[13px]" aria-labelledby="tutorial-steps-title" data-testid="tutorial-steps">
+            <nav class="rounded-md border border-border bg-card p-3 text-compact" aria-labelledby="tutorial-steps-title" data-testid="tutorial-steps">
                 <h2 id="tutorial-steps-title" class="mb-1.5 px-1.5 font-semibold">Getting started</h2>
                 <ol>
                     <li v-for="(s, i) in steps" :key="s.id">
@@ -155,7 +155,7 @@ function advance() {
                             <PhCheckCircle v-if="progress.isDone(s.id)" weight="fill" class="size-4 shrink-0 text-success" aria-label="Done" />
                             <span
                                 v-else
-                                class="grid size-4 shrink-0 place-items-center rounded-full border border-current text-[10px] font-semibold tabular-nums"
+                                class="grid size-4 shrink-0 place-items-center rounded-full border border-current text-micro font-semibold tabular-nums"
                                 aria-hidden="true"
                                 >{{ i + 1 }}</span
                             >

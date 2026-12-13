@@ -13,7 +13,7 @@ const props = defineProps({
 });
 
 const empty = computed(() => props.screen === 'empty');
-const chip = 'inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-[13px] hover:bg-muted';
+const chip = 'inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-compact hover:bg-muted';
 </script>
 
 <template>
@@ -32,14 +32,14 @@ const chip = 'inline-flex h-8 items-center gap-1.5 rounded-md border border-inpu
             <table :class="table.table">
                 <thead><tr :class="table.headRow"><th :class="[table.th, 'w-[76px]']" scope="col">Time</th><th :class="table.th" scope="col">Page</th><th :class="table.th" scope="col"><span class="sr-only">Address</span></th></tr></thead>
                 <tbody v-for="group in activity.days" :key="group.day">
-                    <tr><th scope="rowgroup" colspan="3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.day }}</th></tr>
+                    <tr><th scope="rowgroup" colspan="3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-caption font-semibold">{{ group.day }}</th></tr>
                     <tr v-for="visit in group.visits" :key="visit.at" :class="table.row">
-                        <td :class="[table.td, 'font-mono text-[12px] text-muted-foreground']">{{ visit.at }}</td>
+                        <td :class="[table.td, 'font-mono text-caption text-muted-foreground']">{{ visit.at }}</td>
                         <td :class="table.td">
                             <a href="#" class="hover:underline">{{ visit.page }}</a>
-                            <span v-if="visit.viewingAs" class="ml-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground"><PhEye class="size-3.5" aria-hidden="true" />{{ visit.viewingAs }}</span>
+                            <span v-if="visit.viewingAs" class="ml-2 inline-flex items-center gap-1 text-caption text-muted-foreground"><PhEye class="size-3.5" aria-hidden="true" />{{ visit.viewingAs }}</span>
                         </td>
-                        <td :class="[table.td, 'text-right font-mono text-[12px] text-muted-foreground']">{{ visit.url }}</td>
+                        <td :class="[table.td, 'text-right font-mono text-caption text-muted-foreground']">{{ visit.url }}</td>
                     </tr>
                 </tbody>
             </table>

@@ -101,7 +101,7 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
 
 <template>
     <div>
-        <div v-if="SERIES.length > 1" class="mb-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground" data-testid="strength-legend">
+        <div v-if="SERIES.length > 1" class="mb-2 flex flex-wrap items-center gap-4 text-caption text-muted-foreground" data-testid="strength-legend">
             <span v-for="s in SERIES" :key="s.key" class="inline-flex items-center gap-1.5">
                 <svg width="14" height="8" class="overflow-visible" aria-hidden="true">
                     <line x1="0" x2="14" y1="4" y2="4" :style="{ stroke: s.color }" stroke-width="2" />
@@ -113,7 +113,7 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
         </div>
 
         <div ref="box" class="relative" :style="{ height: `${height}px` }">
-            <p v-if="!hasData" class="grid h-full place-items-center text-xs text-muted-foreground" data-testid="strength-empty">
+            <p v-if="!hasData" class="grid h-full place-items-center text-caption text-muted-foreground" data-testid="strength-empty">
                 No strength is known for these weeks yet.
             </p>
             <svg
@@ -129,7 +129,7 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
             >
                 <g v-for="tick in ticks" :key="tick">
                     <line :x1="PAD.left" :x2="W - PAD.right" :y1="y(tick)" :y2="y(tick)" class="stroke-border" :stroke-dasharray="tick === 0 ? '' : '3 3'" />
-                    <text :x="PAD.left - 6" :y="y(tick) + 3" text-anchor="end" class="fill-muted-foreground text-[10px]">{{ tick }}</text>
+                    <text :x="PAD.left - 6" :y="y(tick) + 3" text-anchor="end" class="fill-muted-foreground text-micro">{{ tick }}</text>
                 </g>
                 <template v-if="!compact">
                     <text
@@ -139,7 +139,7 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
                         :x="x(i)"
                         :y="H - 6"
                         :text-anchor="i === points.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'"
-                        class="fill-muted-foreground text-[10px]"
+                        class="fill-muted-foreground text-micro"
                     >
                         {{ weekTick(p.week) }}
                     </text>
@@ -157,7 +157,7 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
             </svg>
             <div
                 v-if="hover !== null"
-                class="pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs shadow-floating"
+                class="pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-popover px-2.5 py-1.5 text-caption shadow-floating"
                 :style="{ left: `${Math.max(0, Math.min(x(hover) + 8, W - 170))}px` }"
                 aria-hidden="true"
             >
@@ -168,9 +168,9 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
         </div>
 
         <div v-if="!compact" class="mt-4 overflow-x-auto">
-            <table class="w-full text-[13px] tabular-nums" data-testid="strength-table">
+            <table class="w-full text-compact tabular-nums" data-testid="strength-table">
                 <caption class="sr-only">{{ label }}</caption>
-                <thead class="text-left text-xs text-muted-foreground">
+                <thead class="text-left text-caption text-muted-foreground">
                     <tr>
                         <th scope="col" class="py-1.5 pr-3 font-medium">Week</th>
                         <th scope="col" class="py-1.5 pr-3 text-right font-medium">Headcount</th>

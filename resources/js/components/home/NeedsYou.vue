@@ -46,7 +46,7 @@ const more = computed(() => Math.max(total.value, props.attention.items.length) 
 
 <template>
     <section aria-labelledby="needs-you-title" data-testid="needs-you">
-        <h2 id="needs-you-title" class="mb-3 text-[16px] font-semibold">Needs you</h2>
+        <h2 id="needs-you-title" class="mb-3 text-section font-semibold">Needs you</h2>
 
         <p v-if="!attention.items.length" class="flex items-center gap-3 text-muted-foreground" data-testid="all-clear">
             <PhCheckCircle class="size-5 shrink-0 text-success" weight="fill" aria-hidden="true" />
@@ -61,24 +61,24 @@ const more = computed(() => Math.max(total.value, props.attention.items.length) 
                         class="flex items-center gap-4 px-5 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                         :data-item="row.kind"
                     >
-                        <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold tabular-nums" aria-hidden="true">{{ index + 1 }}</span>
+                        <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-caption font-semibold tabular-nums" aria-hidden="true">{{ index + 1 }}</span>
                         <span class="min-w-0 flex-1">
                             <span class="block font-medium">{{ row.line.label }}</span>
-                            <span class="block text-[12px] text-muted-foreground">{{ row.line.detail }}</span>
+                            <span class="block text-caption text-muted-foreground">{{ row.line.detail }}</span>
                         </span>
-                        <span class="hidden text-[13px] whitespace-nowrap text-muted-foreground sm:inline">{{ row.line.action }}</span>
+                        <span class="hidden text-compact whitespace-nowrap text-muted-foreground sm:inline">{{ row.line.action }}</span>
                         <PhCaretRight class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     </Link>
                 </li>
             </ol>
-            <button v-if="more > 0" type="button" class="mt-2 text-[13px] underline underline-offset-2 hover:decoration-2" aria-expanded="false" data-testid="needs-you-more" @click="all = true">
+            <button v-if="more > 0" type="button" class="mt-2 text-compact underline underline-offset-2 hover:decoration-2" aria-expanded="false" data-testid="needs-you-more" @click="all = true">
                 {{ more }} more
             </button>
         </template>
 
         <template v-else>
             <NeedsAttention :attention="attention" />
-            <button type="button" class="mt-2 text-[13px] underline underline-offset-2 hover:decoration-2" aria-expanded="true" data-testid="needs-you-fewer" @click="all = false">
+            <button type="button" class="mt-2 text-compact underline underline-offset-2 hover:decoration-2" aria-expanded="true" data-testid="needs-you-fewer" @click="all = false">
                 Show the top {{ TOP }}
             </button>
         </template>

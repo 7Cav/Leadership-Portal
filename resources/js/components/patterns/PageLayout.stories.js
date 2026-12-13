@@ -62,7 +62,7 @@ export const SelectionAndPaging = {
         template: `
             <div class="space-y-4">
                 <BulkBar :count="3"><Button variant="secondary" size="sm">Excuse</Button><Button variant="secondary" size="sm">Move</Button></BulkBar>
-                <div class="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm">
+                <div class="flex items-center justify-between rounded-md border border-border px-3 py-2 text-body">
                     SGT Vasquez.R
                     <RowMenu label="Actions for SGT Vasquez.R"><DropdownMenuItem>Open</DropdownMenuItem><DropdownMenuItem>Excuse</DropdownMenuItem></RowMenu>
                 </div>

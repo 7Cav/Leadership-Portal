@@ -78,13 +78,13 @@ function serverNote(game) {
 
 <template>
     <section class="overflow-clip rounded-md border border-border bg-card" aria-label="Games">
-        <Table v-if="games.length" class="text-[14px]">
+        <Table v-if="games.length" class="text-body">
             <TableHeader>
                 <TableRow class="hover:bg-transparent">
-                    <TableHead class="h-10 px-4 text-[12px] font-semibold text-muted-foreground">Game</TableHead>
-                    <TableHead class="h-10 text-[12px] font-semibold text-muted-foreground">Player IDs</TableHead>
-                    <TableHead class="h-10 text-[12px] font-semibold text-muted-foreground">Attendance read by</TableHead>
-                    <TableHead v-if="readings" class="h-10 text-[12px] font-semibold text-muted-foreground">Reading</TableHead>
+                    <TableHead class="h-10 px-4 text-caption font-semibold text-muted-foreground">Game</TableHead>
+                    <TableHead class="h-10 text-caption font-semibold text-muted-foreground">Player IDs</TableHead>
+                    <TableHead class="h-10 text-caption font-semibold text-muted-foreground">Attendance read by</TableHead>
+                    <TableHead v-if="readings" class="h-10 text-caption font-semibold text-muted-foreground">Reading</TableHead>
                     <TableHead v-if="isAdmin" class="h-10 w-24 px-4"><span class="sr-only">Actions</span></TableHead>
                 </TableRow>
             </TableHeader>
@@ -98,10 +98,10 @@ function serverNote(game) {
                     <TableCell class="px-4 py-2.5 whitespace-normal">
                         <p class="flex flex-wrap items-center gap-2 font-semibold">
                             {{ game.name }}
-                            <span v-if="game.abbreviation" :data-testid="`abbreviation-${game.slug}`" class="font-mono text-[11px] font-semibold text-muted-foreground">{{ game.abbreviation }}</span>
+                            <span v-if="game.abbreviation" :data-testid="`abbreviation-${game.slug}`" class="font-mono text-micro font-semibold text-muted-foreground">{{ game.abbreviation }}</span>
                             <Badge v-if="game.retired" variant="neutral" :data-testid="`retired-${game.slug}`">Retired</Badge>
                         </p>
-                        <p class="text-[12px] text-muted-foreground" :title="tagsLine(game)">
+                        <p class="text-caption text-muted-foreground" :title="tagsLine(game)">
                             <span v-if="game.identities != null" :data-testid="`usage-${game.slug}`">{{ plural(game.identities ?? 0, 'identity', 'identities') }} · {{ plural(game.sections ?? 0, 'section', 'sections') }}</span>
                             <span class="sr-only">
                                 <span :data-testid="`event-tags-${game.slug}`">{{ game.eventTags?.length ? `Calendar tags: ${game.eventTags.join(', ')}` : 'No calendar tags' }}</span>
@@ -115,7 +115,7 @@ function serverNote(game) {
                         <button
                             v-if="isAdmin && !game.retired && game.pendingAccountLinks > 0"
                             type="button"
-                            class="block text-left text-[12px] underline underline-offset-2 hover:text-foreground"
+                            class="block text-left text-caption underline underline-offset-2 hover:text-foreground"
                             :data-testid="`apply-account-links-${game.slug}`"
                             @click="emit('apply-links', game)"
                         >
@@ -128,7 +128,7 @@ function serverNote(game) {
                             <StatusLabel :tone="READING[readings[game.id].state].tone" :dashed="!!READING[readings[game.id].state].dashed" class="cursor-pointer">{{ READING[readings[game.id].state].label }}</StatusLabel>
                         </button>
                         <StatusLabel v-else :tone="READING[readings[game.id].state].tone" :dashed="!!READING[readings[game.id].state].dashed" :data-testid="`reading-${game.slug}`">{{ READING[readings[game.id].state].label }}</StatusLabel>
-                        <p v-if="readingLine(game)" class="mt-0.5 text-[12px] whitespace-nowrap text-muted-foreground" :data-testid="`reading-line-${game.slug}`">{{ readingLine(game) }}</p>
+                        <p v-if="readingLine(game)" class="mt-0.5 text-caption whitespace-nowrap text-muted-foreground" :data-testid="`reading-line-${game.slug}`">{{ readingLine(game) }}</p>
                         <span v-if="serverNote(game)" class="sr-only" :data-testid="`env-${game.id}`">{{ serverNote(game) }}</span>
                     </TableCell>
                     <TableCell v-if="isAdmin" class="px-4 py-2 text-right">
@@ -148,23 +148,23 @@ function serverNote(game) {
     </section>
 
     <section v-if="isAdmin && identitiesToCheck.length" class="mt-8" aria-labelledby="identities-to-check" data-testid="identities-to-check">
-        <h2 id="identities-to-check" class="text-[16px] font-semibold">Identities to check <span class="font-normal text-muted-foreground">{{ identitiesToCheck.length }}</span></h2>
-        <p class="mb-3 text-[13px] text-muted-foreground">Saved before the ID checks existed. Nothing was changed; fix each one on Game identities.</p>
+        <h2 id="identities-to-check" class="text-section font-semibold">Identities to check <span class="font-normal text-muted-foreground">{{ identitiesToCheck.length }}</span></h2>
+        <p class="mb-3 text-compact text-muted-foreground">Saved before the ID checks existed. Nothing was changed; fix each one on Game identities.</p>
         <div class="overflow-clip rounded-md border border-border bg-card">
-            <Table class="text-[14px]">
+            <Table class="text-body">
                 <TableHeader>
                     <TableRow class="hover:bg-transparent">
-                        <TableHead class="h-10 px-4 text-[12px] font-semibold text-muted-foreground">Trooper</TableHead>
-                        <TableHead class="h-10 text-[12px] font-semibold text-muted-foreground">Game</TableHead>
-                        <TableHead class="h-10 text-[12px] font-semibold text-muted-foreground">ID as saved</TableHead>
-                        <TableHead class="h-10 px-4 text-[12px] font-semibold text-muted-foreground">What is wrong</TableHead>
+                        <TableHead class="h-10 px-4 text-caption font-semibold text-muted-foreground">Trooper</TableHead>
+                        <TableHead class="h-10 text-caption font-semibold text-muted-foreground">Game</TableHead>
+                        <TableHead class="h-10 text-caption font-semibold text-muted-foreground">ID as saved</TableHead>
+                        <TableHead class="h-10 px-4 text-caption font-semibold text-muted-foreground">What is wrong</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     <TableRow v-for="row in identitiesToCheck" :key="row.id" :data-testid="`check-${row.id}`">
                         <TableCell class="px-4 font-medium">{{ row.trooper ?? 'Unknown trooper' }}</TableCell>
-                        <TableCell>{{ row.game }}<span class="block text-[12px] text-muted-foreground">{{ row.idKind }}</span></TableCell>
-                        <TableCell class="whitespace-normal"><bdi class="block font-mono text-[12px] break-all">{{ row.platformId }}</bdi></TableCell>
+                        <TableCell>{{ row.game }}<span class="block text-caption text-muted-foreground">{{ row.idKind }}</span></TableCell>
+                        <TableCell class="whitespace-normal"><bdi class="block font-mono text-caption break-all">{{ row.platformId }}</bdi></TableCell>
                         <TableCell class="px-4 whitespace-normal">
                             <ul class="grid gap-0.5">
                                 <li v-for="problem in row.problems" :key="problem">{{ problem }}</li>

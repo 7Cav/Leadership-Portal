@@ -16,10 +16,10 @@ defineEmits(['remove']);
 
 <template>
     <ul class="space-y-1.5" data-testid="staff-practices">
-        <li v-for="entry in entries" :key="staffPracticeKey(entry)" class="flex items-start gap-2 text-[13px]" data-testid="staff-practice" :data-source="entry.source">
+        <li v-for="entry in entries" :key="staffPracticeKey(entry)" class="flex items-start gap-2 text-compact" data-testid="staff-practice" :data-source="entry.source">
             <span class="min-w-0 flex-1">
                 <span class="font-medium tabular-nums">{{ weekLabel(entry.week) }}</span>, {{ entry.section ?? 'a section no longer in the portal' }}
-                <span class="block text-[11px] text-muted-foreground" data-testid="staff-practice-source">{{ staffPracticeSource(entry) }}</span>
+                <span class="block text-micro text-muted-foreground" data-testid="staff-practice-source">{{ staffPracticeSource(entry) }}</span>
             </span>
             <Button
                 v-if="entry.removable"

@@ -107,9 +107,9 @@ function submit() {
 
         <template v-else>
             <div class="overflow-x-auto">
-                <table class="w-full text-[14px]">
+                <table class="w-full text-body">
                     <thead>
-                        <tr class="border-b border-border text-left text-[12px] text-muted-foreground">
+                        <tr class="border-b border-border text-left text-caption text-muted-foreground">
                             <th scope="col" class="h-9 px-3 font-medium">Trooper</th>
                             <th scope="col" class="h-9 px-3 font-medium">Position on the Cav roster</th>
                             <th scope="col" class="h-9 px-3 font-medium">Why it was not placed</th>
@@ -120,9 +120,9 @@ function submit() {
                         <tr v-for="trooper in rows" :key="trooper.id" class="border-b border-border/60 last:border-0" :class="placing?.id === trooper.id && 'bg-muted'" data-testid="unplaced-trooper">
                             <td class="px-3 py-2">
                                 <span class="font-semibold">{{ name(trooper) }}</span>
-                                <span class="block text-[12px] text-muted-foreground">Cav ID {{ trooper.cav_id }}</span>
+                                <span class="block text-caption text-muted-foreground">Cav ID {{ trooper.cav_id }}</span>
                             </td>
-                            <td class="px-3 py-2"><span v-if="trooper.mos" class="font-mono text-[13px] text-muted-foreground">{{ trooper.mos }} · </span>{{ position(trooper) }}</td>
+                            <td class="px-3 py-2"><span v-if="trooper.mos" class="font-mono text-compact text-muted-foreground">{{ trooper.mos }} · </span>{{ position(trooper) }}</td>
                             <td class="px-3 py-2 text-muted-foreground">{{ why(trooper) }}</td>
                             <td class="px-3 py-2 text-right">
                                 <Button variant="secondary" size="sm" :disabled="!options.length" :title="options.length ? undefined : 'There are no units to place into yet'" data-testid="assign-trooper" @click="place(trooper)">
@@ -140,20 +140,20 @@ function submit() {
                     </tbody>
                 </table>
             </div>
-            <p v-if="capped" class="border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground tabular-nums" data-testid="unplaced-capped">
+            <p v-if="capped" class="border-t border-border px-4 py-2.5 text-caption text-muted-foreground tabular-nums" data-testid="unplaced-capped">
                 Showing the first {{ unplaced.rows.length }} of {{ unplaced.total }}.
             </p>
         </template>
 
         <RecordFlyout v-model:open="open" kind="Place in a unit" :title="placing ? name(placing) : ''">
             <form v-if="placing" id="place-form" class="space-y-5" data-testid="assign-form" @submit.prevent="submit">
-                <dl class="space-y-3 text-[14px]">
+                <dl class="space-y-3 text-body">
                     <div>
-                        <dt class="text-[12px] text-muted-foreground">Cav roster says</dt>
-                        <dd><span v-if="placing.mos" class="font-mono text-[13px]">{{ placing.mos }} · </span>{{ position(placing) }}</dd>
+                        <dt class="text-caption text-muted-foreground">Cav roster says</dt>
+                        <dd><span v-if="placing.mos" class="font-mono text-compact">{{ placing.mos }} · </span>{{ position(placing) }}</dd>
                     </div>
                     <div>
-                        <dt class="text-[12px] text-muted-foreground">Why it was not placed</dt>
+                        <dt class="text-caption text-muted-foreground">Why it was not placed</dt>
                         <dd>{{ why(placing) }}</dd>
                     </div>
                 </dl>
@@ -174,12 +174,12 @@ function submit() {
                 <div class="grid gap-1.5">
                     <Label for="place-reason">Reason <span class="font-normal text-muted-foreground">(required)</span></Label>
                     <Textarea id="place-reason" v-model="reason" maxlength="500" rows="3" placeholder="Why this unit, such as who confirmed it" data-testid="assign-reason" />
-                    <span class="text-[12px] text-muted-foreground">Kept in the audit log with your name.</span>
+                    <span class="text-caption text-muted-foreground">Kept in the audit log with your name.</span>
                 </div>
-                <p class="rounded-md bg-muted px-3 py-2.5 text-[12px] text-muted-foreground">
+                <p class="rounded-md bg-muted px-3 py-2.5 text-caption text-muted-foreground">
                     This placement stays when the roster syncs. Once the Cav roster gives {{ name(placing) }} a section that exists, that one wins and this placement is cleared.
                 </p>
-                <p v-if="error" role="alert" class="text-[13px] text-destructive" data-testid="assign-error">{{ error }}</p>
+                <p v-if="error" role="alert" class="text-compact text-destructive" data-testid="assign-error">{{ error }}</p>
             </form>
             <template #footer>
                 <Button variant="ghost" data-testid="assign-cancel" @click="open = false">Cancel</Button>

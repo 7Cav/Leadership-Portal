@@ -330,8 +330,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
 
             <form v-if="filing" class="space-y-3" data-testid="counseling-form" @submit.prevent="submitFiling">
                 <fieldset class="grid gap-1.5" data-testid="counseling-source">
-                    <legend class="mb-1.5 text-sm font-medium">Document</legend>
-                    <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+                    <legend class="mb-1.5 text-body font-medium">Document</legend>
+                    <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-compact">
                         <label v-for="(source, value) in DOCUMENT_SOURCES" :key="value" class="inline-flex items-center gap-1.5">
                             <input v-model="fileForm.source" type="radio" name="counseling-source" :value="value" :data-testid="`counseling-source-${value}`" />
                             {{ source.label }}
@@ -345,12 +345,12 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                         <NativeSelect id="counseling-type" v-model="fileForm.type" data-testid="counseling-type" :aria-invalid="!!fileForm.errors.type">
                             <option v-for="type in canFile" :key="type" :value="type">{{ typeLabel(type) }} ({{ typeShort(type) }})</option>
                         </NativeSelect>
-                        <p v-if="fileForm.errors.type" class="text-xs text-destructive">{{ fileForm.errors.type }}</p>
+                        <p v-if="fileForm.errors.type" class="text-caption text-destructive">{{ fileForm.errors.type }}</p>
                     </div>
                     <div class="grid gap-1.5">
                         <Label for="counseling-date">{{ generating ? 'Date of letter' : 'Date' }}</Label>
                         <Input id="counseling-date" v-model="fileForm.counseled_on" type="date" :max="today" data-testid="counseling-date" :aria-invalid="!!fileForm.errors.counseled_on" />
-                        <p v-if="fileForm.errors.counseled_on" class="text-xs text-destructive" data-testid="counseling-error-date">{{ fileForm.errors.counseled_on }}</p>
+                        <p v-if="fileForm.errors.counseled_on" class="text-caption text-destructive" data-testid="counseling-error-date">{{ fileForm.errors.counseled_on }}</p>
                     </div>
                 </div>
 
@@ -360,10 +360,10 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                         <option value="" disabled>Choose one</option>
                         <option v-for="(kind, value) in COUNSELING_KINDS" :key="value" :value="value">{{ kind.label }}</option>
                     </NativeSelect>
-                    <p v-if="fileForm.errors.kind" class="text-xs text-destructive" data-testid="counseling-error-kind">{{ fileForm.errors.kind }}</p>
+                    <p v-if="fileForm.errors.kind" class="text-caption text-destructive" data-testid="counseling-error-kind">{{ fileForm.errors.kind }}</p>
                 </div>
 
-                <div v-if="hint.length" class="text-xs text-warning" data-testid="counseling-hint">
+                <div v-if="hint.length" class="text-caption text-warning" data-testid="counseling-hint">
                     <p>Filed with this date, the record would be flagged:</p>
                     <ul class="mt-0.5 list-disc pl-4">
                         <li v-for="flag in hint" :key="flag.key" :data-testid="`counseling-hint-${flag.key}`">{{ flag.message }}</li>
@@ -373,15 +373,15 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                 <div class="grid gap-1.5">
                     <Label for="counseling-reason">{{ generating ? 'Summary' : 'Reason' }}</Label>
                     <Textarea id="counseling-reason" v-model="fileForm.reason" rows="3" maxlength="2000" data-testid="counseling-reason" :aria-invalid="!!fileForm.errors.reason" />
-                    <p v-if="generating" class="text-xs text-muted-foreground">A short summary, shown in the list of records. The full text goes on the form.</p>
-                    <p v-if="fileForm.errors.reason" class="text-xs text-destructive" data-testid="counseling-error-reason">{{ fileForm.errors.reason }}</p>
+                    <p v-if="generating" class="text-caption text-muted-foreground">A short summary, shown in the list of records. The full text goes on the form.</p>
+                    <p v-if="fileForm.errors.reason" class="text-caption text-destructive" data-testid="counseling-error-reason">{{ fileForm.errors.reason }}</p>
                 </div>
 
                 <div v-if="generating" class="space-y-3" data-testid="counseling-generate">
                     <div v-if="parties" class="overflow-x-auto">
-                        <table class="w-full text-left text-[13px]" data-testid="counseling-section-1">
-                            <caption class="mb-1 text-left text-xs text-muted-foreground">Section 1, from the roster</caption>
-                            <thead class="text-xs text-muted-foreground">
+                        <table class="w-full text-left text-compact" data-testid="counseling-section-1">
+                            <caption class="mb-1 text-left text-caption text-muted-foreground">Section 1, from the roster</caption>
+                            <thead class="text-caption text-muted-foreground">
                                 <tr>
                                     <th scope="col" class="pr-3 font-normal">Title</th>
                                     <th scope="col" class="pr-3 font-normal">Rank</th>
@@ -411,14 +411,14 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                             :data-testid="`counseling-form-${field.key}`"
                             :aria-invalid="!!formError(field.key)"
                         />
-                        <p v-if="formError(field.key)" class="text-xs text-destructive" :data-testid="`counseling-error-form-${field.key}`">{{ formError(field.key) }}</p>
+                        <p v-if="formError(field.key)" class="text-caption text-destructive" :data-testid="`counseling-error-form-${field.key}`">{{ formError(field.key) }}</p>
                     </div>
 
                     <fieldset v-for="group in COLUMN_GROUPS" :key="group.key" class="grid gap-2">
-                        <legend class="mb-1.5 text-sm font-medium">{{ group.label }}</legend>
+                        <legend class="mb-1.5 text-body font-medium">{{ group.label }}</legend>
                         <div class="grid gap-3 sm:grid-cols-3">
                             <div v-for="column in COLUMNS" :key="column.key" class="flex min-w-0 flex-col gap-1.5">
-                                <Label :for="`counseling-form-${group.key}_${column.key}`" class="truncate text-xs">{{ column.label }}</Label>
+                                <Label :for="`counseling-form-${group.key}_${column.key}`" class="truncate text-caption">{{ column.label }}</Label>
                                 <Textarea
                                     class="field-sizing-fixed resize-none overflow-y-auto"
                                     :id="`counseling-form-${group.key}_${column.key}`"
@@ -429,7 +429,7 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                                     :data-testid="`counseling-form-${group.key}_${column.key}`"
                                     :aria-invalid="!!formError(`${group.key}_${column.key}`)"
                                 />
-                                <p v-if="formError(`${group.key}_${column.key}`)" class="text-xs text-destructive" :data-testid="`counseling-error-form-${group.key}_${column.key}`">
+                                <p v-if="formError(`${group.key}_${column.key}`)" class="text-caption text-destructive" :data-testid="`counseling-error-form-${group.key}_${column.key}`">
                                     {{ formError(`${group.key}_${column.key}`) }}
                                 </p>
                             </div>
@@ -438,8 +438,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
 
                     <template v-if="isLor">
                         <fieldset class="grid gap-1.5" data-testid="counseling-form-consequences">
-                            <legend class="mb-1.5 text-sm font-medium">Recommended consequence</legend>
-                            <label v-for="(consequence, value) in LOR_CONSEQUENCES" :key="value" :for="`counseling-consequence-${value}`" class="inline-flex items-start gap-1.5 text-[13px]">
+                            <legend class="mb-1.5 text-body font-medium">Recommended consequence</legend>
+                            <label v-for="(consequence, value) in LOR_CONSEQUENCES" :key="value" :for="`counseling-consequence-${value}`" class="inline-flex items-start gap-1.5 text-compact">
                                 <Checkbox
                                     :id="`counseling-consequence-${value}`"
                                     class="mt-0.5"
@@ -449,14 +449,14 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                                 />
                                 {{ consequence.label }}
                             </label>
-                            <div v-if="fileForm.form.consequences.includes('removal')" class="ml-5 flex flex-col gap-1 text-[13px]" data-testid="counseling-form-removal">
+                            <div v-if="fileForm.form.consequences.includes('removal')" class="ml-5 flex flex-col gap-1 text-compact" data-testid="counseling-form-removal">
                                 <label v-for="(removal, value) in LOR_REMOVALS" :key="value" class="inline-flex items-center gap-1.5">
                                     <input v-model="fileForm.form.removal" type="radio" name="counseling-removal" :value="value" :data-testid="`counseling-removal-${value}`" />
                                     {{ removal.label }}
                                 </label>
                             </div>
-                            <p v-if="formError('consequences')" class="text-xs text-destructive" data-testid="counseling-error-form-consequences">{{ formError('consequences') }}</p>
-                            <p v-if="formError('removal')" class="text-xs text-destructive" data-testid="counseling-error-form-removal">{{ formError('removal') }}</p>
+                            <p v-if="formError('consequences')" class="text-caption text-destructive" data-testid="counseling-error-form-consequences">{{ formError('consequences') }}</p>
+                            <p v-if="formError('removal')" class="text-caption text-destructive" data-testid="counseling-error-form-removal">{{ formError('removal') }}</p>
                         </fieldset>
 
                         <div class="grid gap-1.5">
@@ -468,25 +468,25 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                                 :maxlength="FORM_LIMITS.special_punishments"
                                 data-testid="counseling-form-special_punishments"
                             />
-                            <p v-if="formError('special_punishments')" class="text-xs text-destructive">{{ formError('special_punishments') }}</p>
+                            <p v-if="formError('special_punishments')" class="text-caption text-destructive">{{ formError('special_punishments') }}</p>
                         </div>
 
                         <fieldset class="grid gap-1.5" data-testid="counseling-form-appeal">
-                            <legend class="mb-1.5 text-sm font-medium">Right to appeal</legend>
-                            <p class="text-xs text-muted-foreground">You informed the trooper of their right to appeal one level higher in the chain of command. The trooper:</p>
-                            <label v-for="(appeal, value) in LOR_APPEALS" :key="value" class="inline-flex items-center gap-1.5 text-[13px]">
+                            <legend class="mb-1.5 text-body font-medium">Right to appeal</legend>
+                            <p class="text-caption text-muted-foreground">You informed the trooper of their right to appeal one level higher in the chain of command. The trooper:</p>
+                            <label v-for="(appeal, value) in LOR_APPEALS" :key="value" class="inline-flex items-center gap-1.5 text-compact">
                                 <input v-model="fileForm.form.appeal" type="radio" name="counseling-appeal" :value="value" :data-testid="`counseling-appeal-${value}`" />
                                 {{ appeal.label }}
                             </label>
-                            <p v-if="formError('appeal')" class="text-xs text-destructive" data-testid="counseling-error-form-appeal">{{ formError('appeal') }}</p>
+                            <p v-if="formError('appeal')" class="text-caption text-destructive" data-testid="counseling-error-form-appeal">{{ formError('appeal') }}</p>
                         </fieldset>
                     </template>
-                    <p v-else class="text-xs text-muted-foreground" data-testid="counseling-dcs-fixed">
+                    <p v-else class="text-caption text-muted-foreground" data-testid="counseling-dcs-fixed">
                         The consequence and appeal parts of a DCS carry the form's fixed text: counselling statements are not punitive and not subject to appeal.
                     </p>
 
-                    <p class="text-xs text-muted-foreground">The portal makes the PDF from this form. It is filed like an uploaded one, and a copy goes to the 7Cav Google Drive when it is set up.</p>
-                    <p v-if="formLevelError" class="text-xs text-destructive" data-testid="counseling-error-generated">{{ formLevelError }}</p>
+                    <p class="text-caption text-muted-foreground">The portal makes the PDF from this form. It is filed like an uploaded one, and a copy goes to the 7Cav Google Drive when it is set up.</p>
+                    <p v-if="formLevelError" class="text-caption text-destructive" data-testid="counseling-error-generated">{{ formLevelError }}</p>
                 </div>
 
                 <div v-else class="grid gap-1.5">
@@ -496,14 +496,14 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                         ref="fileInput"
                         type="file"
                         accept="application/pdf,.pdf"
-                        class="text-[13px] file:mr-3 file:rounded-md file:border file:border-input file:bg-card file:px-2.5 file:py-1 file:text-[13px]"
+                        class="text-compact file:mr-3 file:rounded-md file:border file:border-input file:bg-card file:px-2.5 file:py-1 file:text-compact"
                         data-testid="counseling-document"
                         :aria-invalid="!!fileForm.errors.document"
                         aria-describedby="counseling-document-hint"
                         @change="pickFile"
                     />
-                    <p id="counseling-document-hint" class="text-xs text-muted-foreground">A PDF of 10 MB or less. A copy goes to the 7Cav Google Drive when it is set up.</p>
-                    <p v-if="fileForm.errors.document" class="text-xs text-destructive" data-testid="counseling-error-document">{{ fileForm.errors.document }}</p>
+                    <p id="counseling-document-hint" class="text-caption text-muted-foreground">A PDF of 10 MB or less. A copy goes to the 7Cav Google Drive when it is set up.</p>
+                    <p v-if="fileForm.errors.document" class="text-caption text-destructive" data-testid="counseling-error-document">{{ fileForm.errors.document }}</p>
                 </div>
 
                 <div class="flex gap-2">
@@ -516,13 +516,13 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
             </form>
         </div>
 
-        <p v-if="!records.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="counseling-empty">{{ emptyText }}</p>
+        <p v-if="!records.length" class="px-4 py-6 text-center text-compact text-muted-foreground" data-testid="counseling-empty">{{ emptyText }}</p>
 
         <ul v-else>
             <li
                 v-for="record in records"
                 :key="record.id"
-                class="flex flex-col gap-1.5 border-b border-border px-4 py-3 text-[13px] last:border-b-0"
+                class="flex flex-col gap-1.5 border-b border-border px-4 py-3 text-compact last:border-b-0"
                 data-testid="counseling-record"
                 :data-type="record.type"
                 :data-overturned="record.overturned ? 'true' : undefined"
@@ -532,8 +532,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                     <Badge :variant="record.type === 'lor' ? 'bad' : 'warn'" :title="typeLabel(record.type)" data-testid="counseling-type-badge">
                         {{ typeShort(record.type) }}<span class="sr-only">: {{ typeLabel(record.type) }}</span>
                     </Badge>
-                    <time :datetime="record.date" class="font-mono text-xs" data-testid="counseling-date-text">{{ forumDate(record.date) }}</time>
-                    <span v-if="record.kindLabel" class="text-xs text-muted-foreground" data-testid="counseling-kind-text">{{ record.kindLabel }}</span>
+                    <time :datetime="record.date" class="font-mono text-caption" data-testid="counseling-date-text">{{ forumDate(record.date) }}</time>
+                    <span v-if="record.kindLabel" class="text-caption text-muted-foreground" data-testid="counseling-kind-text">{{ record.kindLabel }}</span>
                     <Badge v-if="record.frozen && record.freezesAt" variant="neutral" data-testid="counseling-frozen">
                         <PhLock aria-hidden="true" />Frozen <time :datetime="record.freezesAt">{{ utcStamp(record.freezesAt) }}</time>
                     </Badge>
@@ -544,28 +544,28 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                     <Badge :variant="drive(record.driveStatus).tone" class="ml-auto" data-testid="counseling-drive">{{ drive(record.driveStatus).label }}</Badge>
                 </div>
 
-                <ul v-if="record.flags?.length" class="flex flex-col gap-0.5 text-xs text-warning" data-testid="counseling-flags">
+                <ul v-if="record.flags?.length" class="flex flex-col gap-0.5 text-caption text-warning" data-testid="counseling-flags">
                     <li v-for="flag in record.flags" :key="flag.key" class="flex items-start gap-1" :data-testid="`counseling-flag-${flag.key}`">
                         <PhWarning class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{{ flag.message }}
                     </li>
                 </ul>
-                <p v-if="record.kindAssumed" class="text-xs text-muted-foreground" data-testid="counseling-kind-assumed">
+                <p v-if="record.kindAssumed" class="text-caption text-muted-foreground" data-testid="counseling-kind-assumed">
                     Filed before the portal asked what a record is for, so the other conduct rules apply to it.
                 </p>
 
                 <p class="whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground': record.overturned }" data-testid="counseling-reason-text">{{ record.reason }}</p>
-                <p class="text-xs text-muted-foreground" data-testid="counseling-issuer">Filed by {{ record.issuer }}<template v-if="record.generated">, made from the form in the portal</template></p>
-                <p v-if="record.appeal" class="flex items-start gap-1 text-xs" data-testid="counseling-appeal">
+                <p class="text-caption text-muted-foreground" data-testid="counseling-issuer">Filed by {{ record.issuer }}<template v-if="record.generated">, made from the form in the portal</template></p>
+                <p v-if="record.appeal" class="flex items-start gap-1 text-caption" data-testid="counseling-appeal">
                     <PhChatText class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span class="whitespace-pre-line wrap-anywhere"><span class="text-muted-foreground">{{ appealWords(record.type).filed }} <time :datetime="record.appeal.at">{{ utcStamp(record.appeal.at) }}</time>:</span> {{ record.appeal.statement }}</span>
                 </p>
-                <p v-if="changeable(record) && record.freezesAt" class="text-xs text-muted-foreground" data-testid="counseling-correct-until">
+                <p v-if="changeable(record) && record.freezesAt" class="text-caption text-muted-foreground" data-testid="counseling-correct-until">
                     Can be corrected until <time :datetime="record.freezesAt">{{ utcStamp(record.freezesAt) }}</time>
                 </p>
-                <p v-if="record.canAppeal && record.freezesAt" class="text-xs text-muted-foreground" data-testid="counseling-appeal-until">
+                <p v-if="record.canAppeal && record.freezesAt" class="text-caption text-muted-foreground" data-testid="counseling-appeal-until">
                     {{ appealWords(record.type).until }} <time :datetime="record.freezesAt">{{ utcStamp(record.freezesAt) }}</time>
                 </p>
-                <p v-if="record.overturned" class="flex items-start gap-1 text-xs text-muted-foreground" data-testid="counseling-overturned">
+                <p v-if="record.overturned" class="flex items-start gap-1 text-caption text-muted-foreground" data-testid="counseling-overturned">
                     <PhArrowCounterClockwise class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                     <span class="whitespace-pre-line wrap-anywhere">Overturned on {{ forumDate(record.overturned.date) }} by {{ record.overturned.by }}: {{ record.overturned.reason }}</span>
                 </p>
@@ -573,7 +573,7 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                 <div class="flex flex-wrap items-center gap-2">
                     <a
                         :href="`/counseling/${record.id}/document`"
-                        class="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                        class="inline-flex items-center gap-1 text-caption text-primary hover:underline"
                         data-testid="counseling-download"
                         @click="openDocument($event, record)"
                     >
@@ -605,21 +605,21 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                 </div>
 
                 <form v-if="editingId === record.id" class="mt-1 space-y-2 rounded-md border border-border p-3" data-testid="counseling-edit-form" @submit.prevent="submitEdit(record)">
-                    <p class="text-xs text-muted-foreground">The type and the document stay as filed. To change them, delete the record and file it again.</p>
+                    <p class="text-caption text-muted-foreground">The type and the document stay as filed. To change them, delete the record and file it again.</p>
                     <div class="grid gap-1.5">
                         <Label :for="`edit-date-${record.id}`">Date</Label>
                         <Input :id="`edit-date-${record.id}`" v-model="editForm.counseled_on" type="date" :max="today" data-testid="counseling-edit-date" />
-                        <p v-if="editForm.errors.counseled_on" class="text-xs text-destructive">{{ editForm.errors.counseled_on }}</p>
+                        <p v-if="editForm.errors.counseled_on" class="text-caption text-destructive">{{ editForm.errors.counseled_on }}</p>
                     </div>
                     <div class="grid gap-1.5">
                         <Label :for="`edit-reason-${record.id}`">Reason</Label>
                         <Textarea :id="`edit-reason-${record.id}`" v-model="editForm.reason" rows="3" maxlength="2000" data-testid="counseling-edit-reason" />
-                        <p v-if="editForm.errors.reason" class="text-xs text-destructive">{{ editForm.errors.reason }}</p>
+                        <p v-if="editForm.errors.reason" class="text-caption text-destructive">{{ editForm.errors.reason }}</p>
                     </div>
                     <div class="grid gap-1.5">
                         <Label :for="`edit-why-${record.id}`">Reason for the correction</Label>
                         <Input :id="`edit-why-${record.id}`" v-model="editForm.audit_reason" maxlength="500" data-testid="counseling-edit-why" />
-                        <p v-if="editForm.errors.audit_reason" class="text-xs text-destructive" data-testid="counseling-edit-why-error">{{ editForm.errors.audit_reason }}</p>
+                        <p v-if="editForm.errors.audit_reason" class="text-caption text-destructive" data-testid="counseling-edit-why-error">{{ editForm.errors.audit_reason }}</p>
                     </div>
                     <div class="flex gap-2">
                         <Button variant="primary" type="submit" size="sm" :disabled="editForm.processing" data-testid="counseling-edit-save">Save correction</Button>
@@ -628,11 +628,11 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                 </form>
 
                 <form v-if="deletingId === record.id" class="mt-1 space-y-2 rounded-md border border-destructive/30 p-3" data-testid="counseling-delete-form" @submit.prevent="submitDelete(record)">
-                    <p class="text-xs">Delete this {{ typeLabel(record.type) }} and its document from the portal? A copy already on the 7Cav Google Drive stays there.</p>
+                    <p class="text-caption">Delete this {{ typeLabel(record.type) }} and its document from the portal? A copy already on the 7Cav Google Drive stays there.</p>
                     <div class="grid gap-1.5">
                         <Label :for="`delete-why-${record.id}`">Reason for deleting</Label>
                         <Input :id="`delete-why-${record.id}`" v-model="deleteForm.audit_reason" maxlength="500" data-testid="counseling-delete-why" />
-                        <p v-if="deleteForm.errors.audit_reason" class="text-xs text-destructive" data-testid="counseling-delete-why-error">{{ deleteForm.errors.audit_reason }}</p>
+                        <p v-if="deleteForm.errors.audit_reason" class="text-caption text-destructive" data-testid="counseling-delete-why-error">{{ deleteForm.errors.audit_reason }}</p>
                     </div>
                     <div class="flex gap-2">
                         <Button type="submit" size="sm" variant="danger" :disabled="deleteForm.processing" data-testid="counseling-delete-confirm">Delete record</Button>
@@ -641,11 +641,11 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                 </form>
 
                 <form v-if="overturningId === record.id" class="mt-1 space-y-2 rounded-md border border-border p-3" data-testid="counseling-overturn-form" @submit.prevent="submitOverturn(record)">
-                    <p class="text-xs">Overturn this Letter of Reprimand? It stays on file, marked overturned with your reason, and no longer counts toward the counseling rules.</p>
+                    <p class="text-caption">Overturn this Letter of Reprimand? It stays on file, marked overturned with your reason, and no longer counts toward the counseling rules.</p>
                     <div class="grid gap-1.5">
                         <Label :for="`overturn-why-${record.id}`">Reason for overturning</Label>
                         <Input :id="`overturn-why-${record.id}`" v-model="overturnForm.reason" maxlength="500" data-testid="counseling-overturn-why" />
-                        <p v-if="overturnForm.errors.reason" class="text-xs text-destructive" data-testid="counseling-overturn-why-error">{{ overturnForm.errors.reason }}</p>
+                        <p v-if="overturnForm.errors.reason" class="text-caption text-destructive" data-testid="counseling-overturn-why-error">{{ overturnForm.errors.reason }}</p>
                     </div>
                     <div class="flex gap-2">
                         <Button variant="primary" type="submit" size="sm" :disabled="overturnForm.processing" data-testid="counseling-overturn-confirm">Overturn record</Button>
@@ -657,8 +657,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
 
         <Dialog v-model:open="appealOpen">
             <DialogContent class="sm:max-w-lg" data-testid="counseling-appeal-dialog">
-                <DialogTitle class="text-base font-semibold">{{ appealing ? appealWords(appealing.type).title : '' }}</DialogTitle>
-                <DialogDescription class="text-[13px] text-muted-foreground">
+                <DialogTitle class="text-section font-semibold">{{ appealing ? appealWords(appealing.type).title : '' }}</DialogTitle>
+                <DialogDescription class="text-compact text-muted-foreground">
                     You can file one, until <time v-if="appealing" :datetime="appealing.freezesAt">{{ utcStamp(appealing.freezesAt) }}</time>. It is added to
                     the record with the time, and your chain of command sees it there.
                 </DialogDescription>
@@ -672,8 +672,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
                         data-testid="counseling-appeal-statement"
                         :aria-invalid="!!appealForm.errors.statement"
                     />
-                    <p class="text-xs text-muted-foreground">Up to {{ APPEAL_STATEMENT_MAX }} characters.</p>
-                    <p v-if="appealForm.errors.statement" class="text-xs text-destructive" data-testid="counseling-appeal-error">{{ appealForm.errors.statement }}</p>
+                    <p class="text-caption text-muted-foreground">Up to {{ APPEAL_STATEMENT_MAX }} characters.</p>
+                    <p v-if="appealForm.errors.statement" class="text-caption text-destructive" data-testid="counseling-appeal-error">{{ appealForm.errors.statement }}</p>
                     <div class="flex gap-2">
                         <Button variant="primary" type="submit" size="sm" :disabled="appealForm.processing" data-testid="counseling-appeal-submit">
                             {{ appealing ? appealWords(appealing.type).submit : '' }}
@@ -686,8 +686,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
 
         <Dialog v-model:open="demoDocumentOpen">
             <DialogContent class="sm:max-w-md" data-testid="counseling-demo-dialog">
-                <DialogTitle class="text-base font-semibold">Demo file</DialogTitle>
-                <DialogDescription class="text-[13px] text-muted-foreground">
+                <DialogTitle class="text-section font-semibold">Demo file</DialogTitle>
+                <DialogDescription class="text-compact text-muted-foreground">
                     This file is a demo file and will not be downloaded. You can generate a real one with the form.
                 </DialogDescription>
             </DialogContent>
@@ -695,8 +695,8 @@ const drive = (status) => DRIVE_STATUS[status] ?? { label: status, tone: 'neutra
 
         <Dialog v-model:open="preview.open">
             <DialogContent class="sm:max-w-3xl" data-testid="counseling-preview-dialog">
-                <DialogTitle class="text-base font-semibold">Preview</DialogTitle>
-                <DialogDescription class="text-[13px] text-muted-foreground">The document as it will be filed. Close this to change it.</DialogDescription>
+                <DialogTitle class="text-section font-semibold">Preview</DialogTitle>
+                <DialogDescription class="text-compact text-muted-foreground">The document as it will be filed. Close this to change it.</DialogDescription>
                 <!-- Sandboxed with no permissions: the page runs no script and reaches nothing. -->
                 <iframe
                     :srcdoc="preview.html"

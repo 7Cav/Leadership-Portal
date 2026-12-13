@@ -52,12 +52,12 @@ const practice = computed(
 </script>
 
 <template>
-    <Card class="gap-0 p-4 text-[13px] sm:p-5" data-testid="rollcall-summary">
+    <Card class="gap-0 p-4 text-compact sm:p-5" data-testid="rollcall-summary">
         <div class="mb-2 flex items-baseline justify-between gap-3">
-            <h2 class="text-[15px] font-semibold">{{ live ? 'Roll call now' : 'Roll call' }}</h2>
-            <Link :href="rollcall.href" class="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Open the roll call</Link>
+            <h2 class="text-section font-semibold">{{ live ? 'Roll call now' : 'Roll call' }}</h2>
+            <Link :href="rollcall.href" class="text-caption text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Open the roll call</Link>
         </div>
-        <p v-if="live" class="mb-2 text-xs text-muted-foreground" data-testid="summary-live">As it stands today. Changes after the send are not in the report.</p>
+        <p v-if="live" class="mb-2 text-caption text-muted-foreground" data-testid="summary-live">As it stands today. Changes after the send are not in the report.</p>
         <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5">
             <dt class="text-muted-foreground">Training</dt>
             <dd data-testid="summary-training">{{ training }}</dd>

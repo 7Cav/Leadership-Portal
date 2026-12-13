@@ -72,8 +72,8 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
     <div v-else class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <section class="rounded-lg border border-border bg-card" aria-labelledby="history-list-title">
             <div class="flex items-center gap-2 px-4 pt-3.5 pb-2">
-                <h2 id="history-list-title" class="text-[15px] font-semibold">Sent reports</h2>
-                <span class="ml-auto text-xs text-muted-foreground">Newest first</span>
+                <h2 id="history-list-title" class="text-section font-semibold">Sent reports</h2>
+                <span class="ml-auto text-caption text-muted-foreground">Newest first</span>
             </div>
             <div class="p-1.5 pt-0" role="listbox" aria-label="Sent reports" data-testid="history-list">
                 <button
@@ -87,12 +87,12 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                     @click="selected = index"
                     @keydown="onKey($event, index)"
                 >
-                    <span class="text-[13px] font-medium">{{ weekLabel(entry.week) }}</span>
-                    <span class="justify-self-end text-xs text-muted-foreground tabular-nums">
+                    <span class="text-compact font-medium">{{ weekLabel(entry.week) }}</span>
+                    <span class="justify-self-end text-caption text-muted-foreground tabular-nums">
                         RC <template v-if="percent(entry.kpis?.rc) !== null">{{ percent(entry.kpis?.rc) }}</template><NoValue v-else />
                         SP <template v-if="percent(entry.kpis?.sp) !== null">{{ percent(entry.kpis?.sp) }}</template><NoValue v-else />
                     </span>
-                    <span class="col-span-2 truncate text-xs text-muted-foreground">Sent <TimeAgo :at="entry.sentAt" :tooltip="false">{{ stamp(entry.sentAt) }}</TimeAgo></span>
+                    <span class="col-span-2 truncate text-caption text-muted-foreground">Sent <TimeAgo :at="entry.sentAt" :tooltip="false">{{ stamp(entry.sentAt) }}</TimeAgo></span>
                 </button>
             </div>
         </section>
@@ -100,9 +100,9 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
         <section class="overflow-hidden rounded-lg border border-border bg-card" aria-labelledby="history-title">
             <div class="flex flex-wrap items-start gap-3 px-5 pt-4 pb-3.5">
                 <div class="min-w-0 flex-1">
-                    <p class="flex items-center gap-1.5 text-xs text-muted-foreground"><PhLockSimple aria-hidden="true" />Frozen snapshot, read-only</p>
-                    <h2 id="history-title" class="mt-1 text-base font-semibold"><WeekHeading :week="current.week" /></h2>
-                    <p class="mt-0.5 text-[13px] text-muted-foreground">
+                    <p class="flex items-center gap-1.5 text-caption text-muted-foreground"><PhLockSimple aria-hidden="true" />Frozen snapshot, read-only</p>
+                    <h2 id="history-title" class="mt-1 text-section font-semibold"><WeekHeading :week="current.week" /></h2>
+                    <p class="mt-0.5 text-compact text-muted-foreground">
                         Sent <TimeAgo :at="current.sentAt">{{ stamp(current.sentAt) }}</TimeAgo><template v-if="current.sentBy"> by {{ current.sentBy }}</template>.
                         <template v-if="current.trainingSubject"> Trained: {{ current.trainingSubject }}.</template>
                     </p>
@@ -113,7 +113,7 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                         :key="value"
                         type="button"
                         :aria-pressed="mode === value"
-                        class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                        class="inline-flex h-[1.625rem] items-center gap-1.5 rounded-sm px-2.5 text-caption font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         @click="mode = value"
                     >
                         <component :is="icon" aria-hidden="true" />{{ label }}
@@ -121,25 +121,25 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                 </div>
             </div>
 
-            <div v-if="!current.kpis" class="border-t border-border px-5 py-4 text-[13px] text-muted-foreground">
+            <div v-if="!current.kpis" class="border-t border-border px-5 py-4 text-compact text-muted-foreground">
                 This snapshot cannot be read. An Admin needs to look at it.
             </div>
 
             <template v-else-if="mode === 'diff'">
-                <p v-if="!previous" class="border-t border-border px-5 py-4 text-[13px] text-muted-foreground">
+                <p v-if="!previous" class="border-t border-border px-5 py-4 text-compact text-muted-foreground">
                     No earlier sent report to compare with.
                 </p>
                 <template v-else>
                     <div class="border-t border-border px-5 py-4">
-                        <h3 class="mb-1 text-[13px] font-semibold">KPIs</h3>
+                        <h3 class="mb-1 text-compact font-semibold">KPIs</h3>
                         <div class="overflow-x-auto">
-                            <Table class="text-[13px]" data-testid="history-diff">
+                            <Table class="text-compact" data-testid="history-diff">
                                 <TableHeader>
                                     <TableRow class="hover:bg-transparent">
-                                        <TableHead class="h-auto py-2 text-xs">Metric</TableHead>
-                                        <TableHead class="h-auto py-2 text-right text-xs">{{ weekLabel(previous.week) }}</TableHead>
-                                        <TableHead class="h-auto py-2 text-right text-xs">{{ weekLabel(current.week) }}</TableHead>
-                                        <TableHead class="h-auto py-2 text-right text-xs">Change</TableHead>
+                                        <TableHead class="h-auto py-2 text-caption">Metric</TableHead>
+                                        <TableHead class="h-auto py-2 text-right text-caption">{{ weekLabel(previous.week) }}</TableHead>
+                                        <TableHead class="h-auto py-2 text-right text-caption">{{ weekLabel(current.week) }}</TableHead>
+                                        <TableHead class="h-auto py-2 text-right text-caption">Change</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -154,10 +154,10 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                         </div>
                     </div>
                     <div class="space-y-3 border-t border-border px-5 py-4">
-                        <h3 class="text-[13px] font-semibold">Notes</h3>
+                        <h3 class="text-compact font-semibold">Notes</h3>
                         <div v-for="[label, key] in (isLeaf ? [['Training subject', 'trainingSubject'], ['Leader notes', 'notes']] : [['Leader notes', 'notes']])" :key="key">
-                            <h4 class="mb-1 text-xs text-muted-foreground">{{ label }}</h4>
-                            <ul class="space-y-0.5 text-[13px]">
+                            <h4 class="mb-1 text-caption text-muted-foreground">{{ label }}</h4>
+                            <ul class="space-y-0.5 text-compact">
                                 <li v-for="(line, i) in sentenceDiff(previous[key], current[key])" :key="i" class="flex gap-2" :class="DIFF[line.kind]">
                                     <span aria-hidden="true" class="w-3 flex-none" :class="{ 'text-success': line.kind === 'added' }">{{ line.kind === 'added' ? '+' : line.kind === 'removed' ? '-' : '' }}</span>
                                     <span><span class="sr-only">{{ line.kind === 'added' ? 'Added: ' : line.kind === 'removed' ? 'Removed: ' : '' }}</span>{{ line.text }}</span>
@@ -172,8 +172,8 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
             <template v-else>
                 <div class="border-t border-border"><KpiGrid :kpis="current.kpis" :delta="current.delta" /></div>
                 <div v-if="current.unaccounted.length" class="border-t border-border px-5 py-4">
-                    <h3 class="mb-1.5 text-[13px] font-semibold">Unaccounted troopers</h3>
-                    <ul class="space-y-1 text-[13px]">
+                    <h3 class="mb-1.5 text-compact font-semibold">Unaccounted troopers</h3>
+                    <ul class="space-y-1 text-compact">
                         <li v-for="row in current.unaccounted" :key="row.trooper_id">
                             <span class="font-medium">{{ names[row.trooper_id] ?? 'A trooper no longer in the section' }}</span>
                             <span class="text-muted-foreground">, {{ reasonLabels[row.reason] }}</span>
@@ -181,20 +181,20 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                     </ul>
                 </div>
                 <div class="border-t border-border px-5 py-4">
-                    <h3 class="mb-2 text-[13px] font-semibold">Leader notes</h3>
-                    <p class="text-[13px] leading-relaxed whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground italic': !current.notes }">
+                    <h3 class="mb-2 text-compact font-semibold">Leader notes</h3>
+                    <p class="text-compact leading-relaxed whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground italic': !current.notes }">
                         {{ current.notes || 'Nothing written' }}
                     </p>
                 </div>
             </template>
 
             <div v-if="current.revisions?.length" class="border-t border-border px-5 py-4" data-testid="history-revisions">
-                <h3 class="mb-1.5 text-[13px] font-semibold">Earlier versions</h3>
+                <h3 class="mb-1.5 text-compact font-semibold">Earlier versions</h3>
                 <ul class="space-y-1">
                     <li v-for="revision in current.revisions" :key="revision.sentAt" data-testid="history-revision">
                         <button
                             type="button"
-                            class="flex w-full items-center gap-1.5 rounded-md py-1 text-left text-[13px] hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                            class="flex w-full items-center gap-1.5 rounded-md py-1 text-left text-compact hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                             :aria-expanded="openRevision === revision.sentAt"
                             @click="openRevision = openRevision === revision.sentAt ? null : revision.sentAt"
                         >
@@ -202,7 +202,7 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                             <span>Sent {{ at(revision.sentAt) }}<template v-if="revision.sentBy"> by {{ revision.sentBy }}</template></span>
                         </button>
                         <div v-if="openRevision === revision.sentAt" class="mt-1.5 mb-3 ml-5 space-y-3" data-testid="history-revision-body">
-                            <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
+                            <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-compact">
                                 <template v-if="revision.reopened">
                                     <dt class="text-muted-foreground">Reopened</dt>
                                     <dd>
@@ -222,11 +222,11 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                                     <dd :class="{ 'text-muted-foreground italic': !revision.trainingSubject }">{{ revision.trainingSubject || 'Nothing written' }}</dd>
                                 </template>
                             </dl>
-                            <p v-if="!revision.kpis" class="text-[13px] text-muted-foreground">This snapshot cannot be read. An Admin needs to look at it.</p>
+                            <p v-if="!revision.kpis" class="text-compact text-muted-foreground">This snapshot cannot be read. An Admin needs to look at it.</p>
                             <div v-else class="overflow-hidden rounded-md border border-border"><KpiGrid :kpis="revision.kpis" :delta="revision.delta" /></div>
                             <div v-if="revision.unaccounted?.length">
-                                <h4 class="mb-1 text-xs text-muted-foreground">Unaccounted troopers</h4>
-                                <ul class="space-y-1 text-[13px]">
+                                <h4 class="mb-1 text-caption text-muted-foreground">Unaccounted troopers</h4>
+                                <ul class="space-y-1 text-compact">
                                     <li v-for="row in revision.unaccounted" :key="row.trooper_id">
                                         <span class="font-medium">{{ names[row.trooper_id] ?? 'A trooper no longer in the section' }}</span>
                                         <span class="text-muted-foreground">, {{ reasonLabels[row.reason] }}</span>
@@ -234,8 +234,8 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
                                 </ul>
                             </div>
                             <div>
-                                <h4 class="mb-1 text-xs text-muted-foreground">Leader notes</h4>
-                                <p class="text-[13px] leading-relaxed whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground italic': !revision.notes }">
+                                <h4 class="mb-1 text-caption text-muted-foreground">Leader notes</h4>
+                                <p class="text-compact leading-relaxed whitespace-pre-line wrap-anywhere" :class="{ 'text-muted-foreground italic': !revision.notes }">
                                     {{ revision.notes || 'Nothing written' }}
                                 </p>
                             </div>

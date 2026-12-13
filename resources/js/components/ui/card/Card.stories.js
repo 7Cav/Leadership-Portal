@@ -16,7 +16,7 @@ export const Full = {
                     <CardDescription>Week ending Saturday · 1st Squad</CardDescription>
                     <CardAction><Button variant="secondary" size="sm">Edit</Button></CardAction>
                 </CardHeader>
-                <CardContent class="text-[13px]">
+                <CardContent class="text-compact">
                     Attendance 92% · 2 on leave · 1 transfer pending.
                 </CardContent>
                 <CardFooter class="justify-end gap-2">
@@ -32,7 +32,7 @@ export const ContentOnly = {
         components: { Card, CardContent },
         template: `
             <Card class="max-w-md">
-                <CardContent class="text-[13px]">A panel with no header, the way the side panels use it.</CardContent>
+                <CardContent class="text-compact">A panel with no header, the way the side panels use it.</CardContent>
             </Card>`,
     }),
 };

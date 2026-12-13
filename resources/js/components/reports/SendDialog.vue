@@ -82,7 +82,7 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
             <div class="max-h-[70dvh] overflow-y-auto px-6 pt-5 pb-4">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <AlertDialogTitle class="text-[18px] leading-snug font-semibold">{{ again ? `Send the ${unitName} report again?` : `Send the ${unitName} report?` }}</AlertDialogTitle>
+                        <AlertDialogTitle class="text-heading leading-snug font-semibold">{{ again ? `Send the ${unitName} report again?` : `Send the ${unitName} report?` }}</AlertDialogTitle>
                         <AlertDialogDescription class="mt-1 text-muted-foreground">
                             These numbers and notes freeze as they are. {{ destination === 'command' ? 'Command' : destination }} sees exactly this.
                         </AlertDialogDescription>
@@ -92,7 +92,7 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
 
                 <dl v-if="kpis" class="mt-4 grid grid-cols-2 gap-3 rounded-md border border-border px-4 py-3 sm:grid-cols-3" data-testid="send-kpis">
                     <div v-for="kpi in KPIS" :key="kpi.key">
-                        <dt class="text-xs text-muted-foreground">{{ kpi.label }}</dt>
+                        <dt class="text-caption text-muted-foreground">{{ kpi.label }}</dt>
                         <dd class="flex items-baseline gap-1.5">
                             <span class="font-semibold tabular-nums">{{ formatKpi(kpis, kpi) }}</span>
                             <Delta :change="kpiChange(delta, kpi)" />
@@ -102,18 +102,18 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
 
                 <p v-if="unit.isLeaf" class="mt-3 text-muted-foreground">Trained: {{ content.trainingSubject?.trim() || 'Not filled in' }}</p>
                 <p class="line-clamp-2 whitespace-pre-line text-muted-foreground wrap-anywhere" :class="unit.isLeaf ? 'mt-1' : 'mt-3'" data-testid="send-notes">Notes: {{ content.notes?.trim() || 'None' }}</p>
-                <p class="mt-1 text-[12px] text-muted-foreground">
+                <p class="mt-1 text-caption text-muted-foreground">
                     {{ again ? 'Replaces the version sent before, which the portal keeps.' : 'Read-only once sent. Later roll call edits do not change it.' }} It stays in the portal; nothing
                     is posted outside it.<template v-if="due"> You can edit it until {{ stamp(due) }}.</template>
                 </p>
 
                 <fieldset v-if="makeupOwed.length" class="mt-4 rounded-md border border-border px-3 py-2.5" data-testid="makeup-checks">
-                    <legend class="px-1 text-[13px] font-semibold">Make-ups still owed</legend>
-                    <p class="text-xs text-muted-foreground">
+                    <legend class="px-1 text-compact font-semibold">Make-ups still owed</legend>
+                    <p class="text-caption text-muted-foreground">
                         These troopers asked for a make-up this week and none is recorded. Did they make it up? A yes records Make-up complete before the report freezes.
                     </p>
                     <ul class="mt-2 space-y-2">
-                        <li v-for="row in makeupOwed" :key="row.trooperId" class="flex flex-wrap items-center justify-between gap-2 text-[13px]" :data-makeup-trooper="row.trooperId">
+                        <li v-for="row in makeupOwed" :key="row.trooperId" class="flex flex-wrap items-center justify-between gap-2 text-compact" :data-makeup-trooper="row.trooperId">
                             <span class="min-w-0 font-medium">{{ row.name }}</span>
                             <span role="group" :aria-label="`Did ${row.name} make it up?`" class="inline-flex gap-[3px] rounded-md bg-muted p-[3px]">
                                 <button
@@ -125,7 +125,7 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
                                     type="button"
                                     :aria-pressed="answers[row.trooperId] === choice.done"
                                     :data-done="String(choice.done)"
-                                    class="min-h-9 rounded-sm px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)]"
+                                    class="min-h-9 rounded-sm px-2.5 text-compact font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)]"
                                     @click="answer(row.trooperId, choice.done)"
                                 >
                                     {{ choice.label }}
@@ -133,12 +133,12 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
                             </span>
                         </li>
                     </ul>
-                    <p v-if="unanswered" class="mt-2 text-xs text-muted-foreground" data-testid="makeup-unanswered">
+                    <p v-if="unanswered" class="mt-2 text-caption text-muted-foreground" data-testid="makeup-unanswered">
                         Answer for {{ unanswered === 1 ? 'one more trooper' : `${unanswered} more troopers` }} to send.
                     </p>
                 </fieldset>
 
-                <div v-if="anyway" class="mt-4 flex items-start gap-2.5 rounded-md border border-warning/35 bg-warning/8 px-3 py-2.5 text-[13px]" data-testid="send-warning">
+                <div v-if="anyway" class="mt-4 flex items-start gap-2.5 rounded-md border border-warning/35 bg-warning/8 px-3 py-2.5 text-compact" data-testid="send-warning">
                     <PhWarning class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
                     <div class="space-y-1">
                         <p class="font-medium">Send this report with items open?</p>
@@ -153,10 +153,10 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
                 </label>
 
                 <div class="mt-4 space-y-1.5">
-                    <Label for="send-reason" class="text-[13px]">Reason for the record</Label>
+                    <Label for="send-reason" class="text-compact">Reason for the record</Label>
                     <Textarea id="send-reason" v-model="reason" rows="2" aria-describedby="send-reason-help" :aria-invalid="blank || !!error" />
-                    <p id="send-reason-help" class="text-xs text-muted-foreground">Saved in the audit log with the snapshot.</p>
-                    <p v-if="error" class="text-xs text-destructive" role="alert">{{ error }}</p>
+                    <p id="send-reason-help" class="text-caption text-muted-foreground">Saved in the audit log with the snapshot.</p>
+                    <p v-if="error" class="text-caption text-destructive" role="alert">{{ error }}</p>
                 </div>
             </div>
 

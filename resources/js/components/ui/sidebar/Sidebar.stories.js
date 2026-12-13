@@ -54,7 +54,7 @@ const shell = (collapsible) => ({
     template: `
         <SidebarProvider :default-open="true">
             <Sidebar collapsible="${collapsible}">
-                <SidebarHeader><span class="px-2 text-sm font-semibold">7th Cavalry</span></SidebarHeader>
+                <SidebarHeader><span class="px-2 text-body font-semibold">7th Cavalry</span></SidebarHeader>
                 <SidebarContent>
                     <SidebarGroup>
                         <SidebarGroupLabel>Weekly cycle</SidebarGroupLabel>
@@ -78,15 +78,15 @@ const shell = (collapsible) => ({
                         </SidebarMenu>
                     </SidebarGroup>
                 </SidebarContent>
-                <SidebarFooter><span class="px-2 text-xs text-muted-foreground">Footer</span></SidebarFooter>
+                <SidebarFooter><span class="px-2 text-caption text-muted-foreground">Footer</span></SidebarFooter>
                 <SidebarRail />
             </Sidebar>
             <SidebarInset>
                 <header class="flex h-12 items-center gap-2 border-b px-3">
                     <SidebarTrigger aria-label="Toggle sidebar" />
-                    <span class="text-[13px]">Page</span>
+                    <span class="text-compact">Page</span>
                 </header>
-                <div class="p-4 text-[13px] text-muted-foreground">Page content</div>
+                <div class="p-4 text-compact text-muted-foreground">Page content</div>
             </SidebarInset>
         </SidebarProvider>`,
 });

@@ -174,7 +174,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     <a
         href="#main"
         @click="focusMain"
-        class="sr-only z-50 rounded-md border bg-card px-3 py-1.5 text-[13px] font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        class="sr-only z-50 rounded-md border bg-card px-3 py-1.5 text-compact font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
     >
         Skip to content
     </a>
@@ -199,14 +199,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 <SidebarTrigger class="lg:hidden" aria-label="Open navigation"><PhList /></SidebarTrigger>
                 <Link href="/home" class="flex shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-[208px]" data-testid="portal-mark">
                     <img src="/assets/cav-shield.png" alt="" class="size-6 object-contain" />
-                    <span class="hidden text-[14px] font-semibold sm:inline">Leadership Portal</span>
+                    <span class="hidden text-body font-semibold sm:inline">Leadership Portal</span>
                 </Link>
 
                 <!-- The trooper search (Find trooper before Story 10.5), drawn as the console's search field. It opens the
                      search dialog, which finds troopers as before. -->
                 <button
                     type="button"
-                    class="mx-auto flex h-8 w-full max-w-[520px] min-w-0 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-left text-[14px] text-muted-foreground outline-none hover:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring"
+                    class="mx-auto flex h-8 w-full max-w-[520px] min-w-0 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-left text-body text-muted-foreground outline-none hover:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring"
                     data-testid="trooper-search-trigger"
                     aria-haspopup="dialog"
                     :aria-keyshortcuts="slashClaimed ? (isMac ? 'Meta+K' : 'Control+K') : `/ ${isMac ? 'Meta+K' : 'Control+K'}`"
@@ -214,7 +214,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 >
                     <PhMagnifyingGlass class="size-4 shrink-0" aria-hidden="true" />
                     <span class="min-w-0 flex-1 truncate">Find a trooper</span>
-                    <kbd class="hidden rounded-sm border border-border bg-muted px-1 font-mono text-[11px] leading-4 sm:inline" aria-hidden="true">{{
+                    <kbd class="hidden rounded-sm border border-border bg-muted px-1 font-mono text-micro leading-4 sm:inline" aria-hidden="true">{{
                         isMac ? '⌘K' : 'Ctrl K'
                     }}</kbd>
                 </button>
@@ -243,7 +243,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                          button has focus (always on a touch screen), so the line reads as the shell's short trail. -->
                     <div v-if="trail.length" class="group/trail flex min-h-6 items-center gap-1" data-testid="page-trail">
                         <Breadcrumb class="min-w-0">
-                            <BreadcrumbList class="flex-nowrap gap-1.5 text-[12px] whitespace-nowrap sm:gap-1.5">
+                            <BreadcrumbList class="flex-nowrap gap-1.5 text-caption whitespace-nowrap sm:gap-1.5">
                                 <template v-for="(crumb, index) in trail" :key="crumb.label">
                                     <BreadcrumbSeparator v-if="index > 0" class="hidden sm:block" />
                                     <!-- On a phone only the current page shows; its trail and separators collapse. -->

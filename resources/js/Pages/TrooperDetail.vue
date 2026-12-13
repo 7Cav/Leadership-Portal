@@ -244,22 +244,22 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                 <Figure label="Rank" :value="trooper.rank ?? 'None'" compact data-testid="rank" />
                 <Figure label="MOS" :value="trooper.mos ?? 'None yet'" compact data-testid="mos" />
                 <Figure label="Time in service" :value="duration(trooper.tisMonths)" compact data-testid="tis">
-                    <dd v-if="trooper.tis" class="text-xs text-muted-foreground">Joined <span data-testid="joined">{{ forumDate(trooper.tis) }}</span></dd>
+                    <dd v-if="trooper.tis" class="text-caption text-muted-foreground">Joined <span data-testid="joined">{{ forumDate(trooper.tis) }}</span></dd>
                 </Figure>
                 <Figure label="Time in grade" :value="duration(trooper.tigMonths)" compact data-testid="tig">
-                    <dd v-if="trooper.tig" class="text-xs text-muted-foreground">Since {{ forumDate(trooper.tig) }}</dd>
+                    <dd v-if="trooper.tig" class="text-caption text-muted-foreground">Since {{ forumDate(trooper.tig) }}</dd>
                 </Figure>
                 <div class="flex min-w-0 flex-col gap-1 bg-card px-4 py-3" data-slot="figure" data-testid="section">
-                    <dt class="text-xs text-muted-foreground" data-testid="section-term">Unit</dt>
+                    <dt class="text-caption text-muted-foreground" data-testid="section-term">Unit</dt>
                     <dd class="truncate font-medium" :title="sectionLabel ?? undefined">
                         <template v-if="sectionLabel">{{ unitShort }}</template>
                         <span v-else class="font-normal text-muted-foreground" data-testid="unmapped">Not placed yet</span>
                     </dd>
-                    <dd v-if="trooper.departed && sectionLabel" class="text-xs text-muted-foreground">Last held</dd>
+                    <dd v-if="trooper.departed && sectionLabel" class="text-caption text-muted-foreground">Last held</dd>
                 </div>
-                <Figure label="Milpac ID" :value="String(trooper.cavId)" compact class="font-mono [&_dd]:text-[14px] [&_dd]:font-medium" data-testid="milpac-id" />
+                <Figure label="Milpac ID" :value="String(trooper.cavId)" compact class="font-mono [&_dd]:text-body [&_dd]:font-medium" data-testid="milpac-id" />
             </FiguresRow>
-            <p data-testid="source-line" class="mt-1.5 text-xs" :class="sync.stale || sync.lastSuccessAt === null ? 'text-warning' : 'text-muted-foreground'">
+            <p data-testid="source-line" class="mt-1.5 text-caption" :class="sync.stale || sync.lastSuccessAt === null ? 'text-warning' : 'text-muted-foreground'">
                 {{ sync.source }}
                 <template v-if="sync.lastSuccessAt">
                     · last synced <span data-testid="last-synced"><TimeAgo :at="sync.lastSuccessAt">{{ forumDateTime(sync.lastSuccessAt) }}Z</TimeAgo></span>
@@ -286,12 +286,12 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                 </NoticeStack>
                 </template>
                 <MilpacPanel title="Attendance" data-testid="attendance-panel">
-                    <p v-if="!attendance.length" class="px-4 py-6 text-[13px] text-muted-foreground" data-testid="attendance-empty">No weeks yet: not placed in a section.</p>
+                    <p v-if="!attendance.length" class="px-4 py-6 text-compact text-muted-foreground" data-testid="attendance-empty">No weeks yet: not placed in a section.</p>
                     <template v-else>
                         <!-- The story goes straight to the strip; a staff member's reports, which stand in for their roll calls, keep one figure. -->
                         <FiguresRow v-if="staffReports" flush class="grid-cols-1 border-b border-border" data-testid="attendance-kpis">
                             <Figure v-if="staffReports" :label="`Staff reports, last ${staffReports.weeks} weeks`" :value="`${staffReports.met} of ${staffReports.due}`" compact data-testid="staff-reports">
-                                <dd class="text-xs" :class="STAFF_TONE_CLASS[staffReportsTone(staffReports)]" data-testid="staff-reports-note">met · through the weekly staff report, not a roll call</dd>
+                                <dd class="text-caption" :class="STAFF_TONE_CLASS[staffReportsTone(staffReports)]" data-testid="staff-reports-note">met · through the weekly staff report, not a roll call</dd>
                             </Figure>
                         </FiguresRow>
 
@@ -303,7 +303,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                                         <WeekCell :rc="week.rc" :sp="week.sp" :staff="week.staff" size="sm" />
                                     </span>
                                 </div>
-                                <div class="mt-1 flex justify-between text-xs text-muted-foreground" data-testid="strip-ends">
+                                <div class="mt-1 flex justify-between text-caption text-muted-foreground" data-testid="strip-ends">
                                     <span>{{ firstWeekLabel }}</span><span>{{ weeks.at(-1)?.current ? 'This week' : weekDate(weeks.at(-1).week) }}</span>
                                 </div>
                             </div>
@@ -312,8 +312,8 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
 
                         <!-- Capped; a focusable scroll region so the keyboard can reach the rest. -->
                         <div class="max-h-96 overflow-y-auto border-t border-border" tabindex="0" aria-label="Attendance by Cav week, newest first">
-                            <table class="w-full text-left text-[13px]" data-testid="attendance-history">
-                                <thead class="sticky top-0 bg-card text-xs text-muted-foreground">
+                            <table class="w-full text-left text-compact" data-testid="attendance-history">
+                                <thead class="sticky top-0 bg-card text-caption text-muted-foreground">
                                     <tr class="border-b border-border">
                                         <th scope="col" class="px-4 py-1.5 font-medium">Week</th>
                                         <th scope="col" class="px-2 py-1.5 font-medium">{{ hasStaffWeeks ? 'Roll call or staff report' : 'Roll call' }}</th>
@@ -324,24 +324,24 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                                 <tbody>
                                     <tr v-for="row in newestFirst" :key="row.week" class="border-b border-border align-top last:border-0" data-testid="attendance-week">
                                         <td class="px-4 py-2 whitespace-nowrap" :title="weekLabel(row.week)">
-                                            <span class="font-mono text-[13px] tabular-nums">{{ weekDate(row.week) }}</span>
-                                            <span v-if="otherSection(row)" class="block text-xs text-muted-foreground" data-testid="attendance-section">{{ otherSection(row) }}</span>
+                                            <span class="font-mono text-compact tabular-nums">{{ weekDate(row.week) }}</span>
+                                            <span v-if="otherSection(row)" class="block text-caption text-muted-foreground" data-testid="attendance-section">{{ otherSection(row) }}</span>
                                         </td>
                                         <template v-if="row.staff">
                                             <td class="px-2 py-2" :class="STAFF_SENT_CLASS[row.staff.state]" data-testid="trooper-staff-sent">
                                                 {{ staffSentText(row.staff) }}
-                                                <span class="block text-xs text-muted-foreground">Staff report{{ row.staff.hq ? `, ${row.staff.hq}` : '' }}</span>
+                                                <span class="block text-caption text-muted-foreground">Staff report{{ row.staff.hq ? `, ${row.staff.hq}` : '' }}</span>
                                             </td>
                                             <td class="px-2 py-2" :class="STAFF_MET_CLASS[row.staff.state]" data-testid="trooper-staff-met">
                                                 {{ staffMetText(row.staff) }}
-                                                <span v-for="line in staffDetails(row.staff)" :key="line" class="block text-xs font-normal text-muted-foreground">{{ line }}</span>
+                                                <span v-for="line in staffDetails(row.staff)" :key="line" class="block text-caption font-normal text-muted-foreground">{{ line }}</span>
                                             </td>
                                         </template>
                                         <template v-else>
                                             <td class="px-2 py-2" :class="RC_BAD.includes(row.rc) && 'text-destructive'">{{ rcText(row.rc) }}</td>
                                             <td class="px-2 py-2" :class="row.sp === 'bad' ? 'font-semibold text-destructive' : row.sp === 'open' || row.sp === 'pending' ? 'text-muted-foreground' : ''">{{ SP_STATES[row.sp] }}</td>
                                         </template>
-                                        <td class="px-2 py-2 pr-4 text-xs text-muted-foreground">{{ sourceLabel(row) ?? '' }}</td>
+                                        <td class="px-2 py-2 pr-4 text-caption text-muted-foreground">{{ sourceLabel(row) ?? '' }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -355,7 +355,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
 
                 <MilpacPanel title="Service record" data-testid="timeline-panel">
                     <template v-if="legend.length" #count>
-                        <ul class="flex flex-wrap justify-end gap-3 text-xs text-muted-foreground" data-testid="timeline-legend">
+                        <ul class="flex flex-wrap justify-end gap-3 text-caption text-muted-foreground" data-testid="timeline-legend">
                             <li v-for="item in legend" :key="item.type" class="flex items-center gap-1.5" :data-testid="`legend-${item.type}`">
                                 <span class="size-2 rounded-full" :class="eventDot(item.type)" aria-hidden="true" />
                                 {{ item.label }}
@@ -363,15 +363,15 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                         </ul>
                     </template>
 
-                    <p v-if="!events.length" class="px-4 py-6 text-[13px] text-muted-foreground" data-testid="timeline-empty">No service record events on file.</p>
+                    <p v-if="!events.length" class="px-4 py-6 text-compact text-muted-foreground" data-testid="timeline-empty">No service record events on file.</p>
 
                     <ol v-else class="max-h-96 overflow-y-auto" tabindex="0" aria-label="Service record events, newest first" data-testid="timeline-list">
-                        <li v-for="(entry, index) in events" :key="`${entry.type}-${entry.date}-${index}`" class="grid grid-cols-[6rem_7rem_minmax(0,1fr)] items-start gap-2 border-b border-border px-4 py-2.5 text-[13px] last:border-b-0" :data-testid="`event-${entry.type}`">
-                            <time :datetime="entry.date" class="font-mono text-xs text-muted-foreground" data-testid="event-date">{{ forumDate(entry.date) }}</time>
-                            <span class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="event-type"><span class="size-2 shrink-0 rounded-full" :class="eventDot(entry.type)" aria-hidden="true" />{{ typeLabel[entry.type] ?? entry.type }}</span>
+                        <li v-for="(entry, index) in events" :key="`${entry.type}-${entry.date}-${index}`" class="grid grid-cols-[6rem_7rem_minmax(0,1fr)] items-start gap-2 border-b border-border px-4 py-2.5 text-compact last:border-b-0" :data-testid="`event-${entry.type}`">
+                            <time :datetime="entry.date" class="font-mono text-caption text-muted-foreground" data-testid="event-date">{{ forumDate(entry.date) }}</time>
+                            <span class="flex items-center gap-1.5 text-caption text-muted-foreground" data-testid="event-type"><span class="size-2 shrink-0 rounded-full" :class="eventDot(entry.type)" aria-hidden="true" />{{ typeLabel[entry.type] ?? entry.type }}</span>
                             <span class="min-w-0">
                                 <span class="font-medium" data-testid="event-title">{{ entry.title }}</span>
-                                <span v-if="entry.detail" class="block text-xs text-muted-foreground" data-testid="event-detail">{{ entry.detail }}</span>
+                                <span v-if="entry.detail" class="block text-caption text-muted-foreground" data-testid="event-detail">{{ entry.detail }}</span>
                             </span>
                         </li>
                     </ol>
@@ -381,19 +381,19 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
             <div class="flex min-w-0 flex-col gap-6" data-testid="column-profile">
                 <MilpacPanel title="Courses" data-testid="courses-panel">
                     <template v-if="courses.total" #count>
-                        <span class="text-xs text-muted-foreground tabular-nums" data-testid="courses-count">{{ courses.qualified }} of {{ courses.total }} qualified</span>
+                        <span class="text-caption text-muted-foreground tabular-nums" data-testid="courses-count">{{ courses.qualified }} of {{ courses.total }} qualified</span>
                     </template>
 
-                    <p v-if="!courses.groups.length" class="px-4 py-5 text-[13px] text-muted-foreground" data-testid="courses-empty">No courses on record.</p>
+                    <p v-if="!courses.groups.length" class="px-4 py-5 text-compact text-muted-foreground" data-testid="courses-empty">No courses on record.</p>
 
                     <section v-for="group in courses.groups" :key="group.status" :data-testid="`group-${group.status}`">
-                        <h3 class="border-b border-border bg-muted/40 px-4 py-1 text-xs font-semibold text-muted-foreground">{{ groupLabel(group) }}</h3>
+                        <h3 class="border-b border-border bg-muted/40 px-4 py-1 text-caption font-semibold text-muted-foreground">{{ groupLabel(group) }}</h3>
                         <ul class="divide-y divide-border">
-                            <li v-for="course in group.courses" :key="course.code" class="flex items-center gap-2.5 px-4 py-2 text-[13px]" data-testid="course">
+                            <li v-for="course in group.courses" :key="course.code" class="flex items-center gap-2.5 px-4 py-2 text-compact" data-testid="course">
                                 <ReadinessMark :status="group.status" size="sm" decorative />
                                 <span class="min-w-0 flex-1 truncate" :title="course.name">{{ course.name }}</span>
-                                <span v-if="course.awardedAt" class="font-mono text-xs text-muted-foreground" data-testid="awarded">{{ forumDate(course.awardedAt) }}</span>
-                                <span v-else class="font-mono text-xs text-muted-foreground">{{ course.code }}</span>
+                                <span v-if="course.awardedAt" class="font-mono text-caption text-muted-foreground" data-testid="awarded">{{ forumDate(course.awardedAt) }}</span>
+                                <span v-else class="font-mono text-caption text-muted-foreground">{{ course.code }}</span>
                             </li>
                         </ul>
                     </section>
@@ -401,22 +401,22 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
 
                 <!-- Read-only history from the Cav roster (AD-5): there is deliberately no way to add, edit or recommend an award here (FR17). -->
                 <MilpacPanel title="Awards" data-testid="awards-panel">
-                    <template #count><span class="text-xs text-muted-foreground">From the Cav roster</span></template>
+                    <template #count><span class="text-caption text-muted-foreground">From the Cav roster</span></template>
 
-                    <p v-if="!awards.available" class="px-4 py-5 text-[13px] text-muted-foreground" data-testid="awards-unavailable">
+                    <p v-if="!awards.available" class="px-4 py-5 text-compact text-muted-foreground" data-testid="awards-unavailable">
                         Awards are not synced from the Cav roster yet.
                         <a :href="trooper.milpacUrl" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline" data-testid="awards-milpac-link">
                             See them on 7cav.us<span class="sr-only"> (opens in a new tab)</span>.
                         </a>
                     </p>
-                    <p v-else-if="!awards.items.length" class="px-4 py-5 text-[13px] text-muted-foreground" data-testid="awards-empty">No awards on record.</p>
+                    <p v-else-if="!awards.items.length" class="px-4 py-5 text-compact text-muted-foreground" data-testid="awards-empty">No awards on record.</p>
                     <ul v-else class="divide-y divide-border">
-                        <li v-for="(award, index) in awards.items" :key="`${award.awardedAt}-${award.name}-${index}`" class="px-4 py-2 text-[13px]" data-testid="award">
+                        <li v-for="(award, index) in awards.items" :key="`${award.awardedAt}-${award.name}-${index}`" class="px-4 py-2 text-compact" data-testid="award">
                             <span class="flex items-baseline justify-between gap-2">
                                 <span>{{ award.name }}</span>
-                                <span v-if="award.awardedAt" class="font-mono text-xs text-muted-foreground" data-testid="award-date">{{ forumDate(award.awardedAt) }}</span>
+                                <span v-if="award.awardedAt" class="font-mono text-caption text-muted-foreground" data-testid="award-date">{{ forumDate(award.awardedAt) }}</span>
                             </span>
-                            <span v-if="award.citation" class="block text-xs text-muted-foreground" data-testid="award-citation">{{ award.citation }}</span>
+                            <span v-if="award.citation" class="block text-caption text-muted-foreground" data-testid="award-citation">{{ award.citation }}</span>
                         </li>
                     </ul>
                 </MilpacPanel>

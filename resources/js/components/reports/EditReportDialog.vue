@@ -40,17 +40,17 @@ const blank = computed(() => !reason.value.trim());
     <AlertDialog :open="open" @update:open="emit('update:open', $event)">
         <AlertDialogContent class="gap-0 p-0 sm:max-w-md" data-testid="edit-dialog">
             <div class="p-5 pb-4">
-                <AlertDialogTitle class="text-base leading-snug font-semibold">Edit this sent report?</AlertDialogTitle>
-                <AlertDialogDescription class="mt-1 text-[13px] text-muted-foreground">
+                <AlertDialogTitle class="text-section leading-snug font-semibold">Edit this sent report?</AlertDialogTitle>
+                <AlertDialogDescription class="mt-1 text-compact text-muted-foreground">
                     The week's roll call opens again. The sent version stays the record until you send the report again, which you
                     can do until {{ stamp(due) }}.
                 </AlertDialogDescription>
 
                 <div class="mt-4 space-y-1.5">
-                    <Label for="edit-reason" class="text-[13px]">Reason for the record</Label>
+                    <Label for="edit-reason" class="text-compact">Reason for the record</Label>
                     <Textarea id="edit-reason" v-model="reason" rows="2" maxlength="1000" aria-describedby="edit-reason-help" :aria-invalid="!!error" />
-                    <p id="edit-reason-help" class="text-xs text-muted-foreground">Saved in the audit log.</p>
-                    <p v-if="error" class="text-xs text-destructive" role="alert">{{ error }}</p>
+                    <p id="edit-reason-help" class="text-caption text-muted-foreground">Saved in the audit log.</p>
+                    <p v-if="error" class="text-caption text-destructive" role="alert">{{ error }}</p>
                 </div>
             </div>
 

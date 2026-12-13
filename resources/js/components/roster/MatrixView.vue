@@ -365,7 +365,7 @@ function clearAll() {
             <Figure label="RC 30d" :value="percentLabel(root.kpis.rc)" />
             <Figure label="SP 30d" :value="percentLabel(root.kpis.sp)" />
             <Figure label="On LOA" :value="loaNever ? null : root.kpis.onLoa" data-testid="figure-loa">
-                <dd v-if="inReview && !loaNever" class="text-xs text-warning" data-testid="figure-loa-review">+{{ inReview }} in review</dd>
+                <dd v-if="inReview && !loaNever" class="text-caption text-warning" data-testid="figure-loa-review">+{{ inReview }} in review</dd>
             </Figure>
             <Figure label="At risk" :value="root.kpis.atRisk" :warn="root.kpis.atRisk > 0" />
         </FiguresRow>
@@ -387,7 +387,7 @@ function clearAll() {
                         <Button variant="ghost" size="sm" data-testid="matrix-sort"><PhSortAscending />{{ SORT_OPTIONS[sortKey].label }}</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">Sort troopers</DropdownMenuLabel>
+                        <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Sort troopers</DropdownMenuLabel>
                         <DropdownMenuRadioGroup v-model="sortKey">
                             <DropdownMenuRadioItem v-for="(sort, key) in SORT_OPTIONS" :key="key" :value="key" :data-testid="`sort-${key}`">{{ sort.label }}</DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
@@ -405,7 +405,7 @@ function clearAll() {
             </GridToolbar>
 
             <div ref="wrap" v-sticky-head="'box'" class="overflow-auto overscroll-x-contain lg:[--sticky-box-gap:12.5rem]" @keydown="onGridKey">
-                <table :class="grouped && 'is-grouped'" class="rm min-w-full border-separate border-spacing-0 text-[13px]" role="grid" aria-labelledby="matrix-title" :aria-describedby="grouped ? 'matrix-legend' : 'roster-legend'" :aria-busy="loading || undefined">
+                <table :class="grouped && 'is-grouped'" class="rm min-w-full border-separate border-spacing-0 text-compact" role="grid" aria-labelledby="matrix-title" :aria-describedby="grouped ? 'matrix-legend' : 'roster-legend'" :aria-busy="loading || undefined">
                     <!-- Platoon scope: the story's plain columns, the weeks under one heading with More at its right. -->
                     <thead v-if="grouped">
                         <tr>
@@ -433,12 +433,12 @@ function clearAll() {
                                             </DropdownMenuItem>
                                             <DropdownMenuCheckboxItem v-model="legendOpen" data-testid="matrix-show-legend">Full cell legend</DropdownMenuCheckboxItem>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">Sort troopers</DropdownMenuLabel>
+                                            <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Sort troopers</DropdownMenuLabel>
                                             <DropdownMenuRadioGroup v-model="sortKey">
                                                 <DropdownMenuRadioItem v-for="(sort, key) in SORT_OPTIONS" :key="key" :value="key" :data-testid="`sort-${key}`">{{ sort.label }}</DropdownMenuRadioItem>
                                             </DropdownMenuRadioGroup>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">Weeks shown</DropdownMenuLabel>
+                                            <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Weeks shown</DropdownMenuLabel>
                                             <DropdownMenuRadioGroup :model-value="win" @update:model-value="selectWindow">
                                                 <DropdownMenuRadioItem value="8" data-testid="window-8">8 weeks</DropdownMenuRadioItem>
                                                 <DropdownMenuRadioItem value="20" data-testid="window-20">20 weeks</DropdownMenuRadioItem>
@@ -544,20 +544,20 @@ function clearAll() {
                                             <span class="flex items-center gap-1.5">
                                                 <component :is="row.open ? PhCaretDown : PhCaretRight" class="size-3.5 text-muted-foreground" aria-hidden="true" />
                                                 <span class="font-medium">{{ row.unit.name }}</span>
-                                                <span v-if="row.unit.callsign" class="font-mono text-xs text-muted-foreground">{{ shownCallsign(row.unit.callsign) }}</span>
-                                                <span v-if="!grouped && showNicknames && row.unit.label" class="truncate text-xs text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
+                                                <span v-if="row.unit.callsign" class="font-mono text-caption text-muted-foreground">{{ shownCallsign(row.unit.callsign) }}</span>
+                                                <span v-if="!grouped && showNicknames && row.unit.label" class="truncate text-caption text-muted-foreground" :data-testid="`label-${row.unit.id}`">· {{ row.unit.label }}</span>
                                                 <PracticeSlotMissingIcon :missing="row.unit.practiceSlotMissing ?? false" />
                                             </span>
-                                            <span v-if="!grouped" class="block truncate pl-5 text-xs text-muted-foreground">
+                                            <span v-if="!grouped" class="block truncate pl-5 text-caption text-muted-foreground">
                                                 <template v-if="row.unit.leader">{{ row.unit.leader.displayName }}, </template>{{ row.members.length }} troopers
                                             </span>
-                                            <span v-if="!grouped && row.unit.practiceSlot" class="block truncate pl-5 text-xs text-muted-foreground" :data-testid="`matrix-slot-${row.unit.id}`">
+                                            <span v-if="!grouped && row.unit.practiceSlot" class="block truncate pl-5 text-caption text-muted-foreground" :data-testid="`matrix-slot-${row.unit.id}`">
                                                 Practice {{ slotLabel(row.unit.practiceSlot) }}
                                             </span>
                                         </button>
                                         <span v-else class="nm-btn" data-nav :data-r="row.r" data-c="0" :tabindex="tabFor(row.r, 0)">
                                             <span class="block font-medium">Section average</span>
-                                            <span class="block text-xs text-muted-foreground">{{ row.members.length }} troopers</span>
+                                            <span class="block text-caption text-muted-foreground">{{ row.members.length }} troopers</span>
                                         </span>
                                         <Button v-if="row.kind === 'section'" as-child variant="ghost" size="icon-sm" class="flex-none" :class="grouped && 'opacity-0 group-hover/agg:opacity-100 focus-visible:opacity-100'">
                                             <Link :href="`/roster/${row.unit.id}?view=matrix`" :aria-label="`Show ${row.unit.callsign ?? row.unit.name} only`" :title="`Show ${row.unit.callsign ?? row.unit.name} only`">
@@ -592,7 +592,7 @@ function clearAll() {
                                     <td class="fill" />
                                 </template>
                                 <template v-else>
-                                <td class="st text-xs text-muted-foreground" :data-testid="`agg-figures-${row.unit.id}`">
+                                <td class="st text-caption text-muted-foreground" :data-testid="`agg-figures-${row.unit.id}`">
                                     <span class="block">Strength <span class="font-medium text-foreground tabular-nums">{{ row.unit.kpis.strength }}</span></span>
                                     <span class="block">
                                         On LOA <span class="font-medium text-foreground tabular-nums">{{ loaNever ? '–' : row.unit.kpis.onLoa }}</span> · At risk
@@ -645,19 +645,19 @@ function clearAll() {
                                             <PhLockSimple v-if="row.trooper.kpis?.onLoa" class="text-muted-foreground" aria-label="On LOA" />
                                             <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" />
                                         </span>
-                                        <span v-if="row.trooper.departed" class="block pl-[2.35rem] text-xs text-muted-foreground">Departed</span>
+                                        <span v-if="row.trooper.departed" class="block pl-[2.35rem] text-caption text-muted-foreground">Departed</span>
                                     </button>
                                 </td>
                                 <td class="st" :colspan="grouped ? 5 : 1" :data-status="statuses.get(row.trooper.id).key" data-testid="matrix-status">
                                     <span
                                         v-if="statuses.get(row.trooper.id).key === 'clear' && staffReportsText(row.trooper.staffReports)"
-                                        class="block text-[11px] leading-tight font-medium"
+                                        class="block text-micro leading-tight font-medium"
                                         :class="toneClass[staffReportsTone(row.trooper.staffReports)]"
                                         :title="`Staff reports for the last ${row.trooper.staffReports.weeks} finished Cav weeks, in place of RC and SP 30d`"
                                         data-testid="matrix-staff-reports"
                                         >{{ staffReportsText(row.trooper.staffReports) }}</span
                                     >
-                                    <span v-else-if="statuses.get(row.trooper.id).key === 'clear'" class="text-xs text-muted-foreground">All clear</span>
+                                    <span v-else-if="statuses.get(row.trooper.id).key === 'clear'" class="text-caption text-muted-foreground">All clear</span>
                                     <StatusLabel
                                         v-else
                                         :tone="statuses.get(row.trooper.id).tone"
@@ -700,7 +700,7 @@ function clearAll() {
             </div>
             <FloatingTip :container="wrap" :resolve="resolveTip" />
         </section>
-        <p v-if="grouped" id="matrix-legend" class="-mt-2 text-[12px] text-muted-foreground" data-testid="matrix-hq-note">
+        <p v-if="grouped" id="matrix-legend" class="-mt-2 text-caption text-muted-foreground" data-testid="matrix-hq-note">
             Green 90% and up, light green 75%, amber 60%, red below. Platoon HQ files a staff report instead of a roll call.
         </p>
     </div>
@@ -715,7 +715,7 @@ function clearAll() {
     border-bottom: 1px solid var(--border);
     background: var(--card);
     color: var(--muted-foreground);
-    font-size: 0.6875rem;
+    font-size: var(--text-micro);
     font-weight: 500;
     text-align: left;
     white-space: nowrap;
@@ -758,7 +758,7 @@ function clearAll() {
     text-align: center;
 }
 .rm th.wk {
-    font-size: 0.65625rem;
+    font-size: var(--text-micro);
     font-variant-numeric: tabular-nums;
     padding-left: 2px;
     padding-right: 2px;
@@ -808,7 +808,7 @@ function clearAll() {
     font-variant-numeric: tabular-nums;
 }
 .rm.is-grouped th {
-    font-size: 0.75rem;
+    font-size: var(--text-caption);
     font-weight: 600;
     padding-top: 0.625rem;
     padding-bottom: 0.625rem;
@@ -928,7 +928,7 @@ function clearAll() {
     padding-bottom: 0.375rem;
     background-color: var(--background);
     color: var(--muted-foreground);
-    font-size: 0.75rem;
+    font-size: var(--text-caption);
 }
 .rm .is-muted .nm-name {
     color: var(--muted-foreground);
@@ -943,7 +943,7 @@ function clearAll() {
     display: inline-block;
     min-width: 2.1rem;
     color: var(--muted-foreground);
-    font-size: 0.6875rem;
+    font-size: var(--text-micro);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
 }

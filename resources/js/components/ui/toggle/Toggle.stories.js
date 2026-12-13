@@ -18,7 +18,7 @@ export const Variants = {
                 <div v-for="variant in variants" :key="variant" class="flex items-center gap-2">
                     <Toggle :variant="variant" aria-label="Bold, off"><PhTextB /></Toggle>
                     <Toggle :variant="variant" :default-value="true" aria-label="Bold, on"><PhTextB /></Toggle>
-                    <span class="text-xs text-muted-foreground">{{ variant }}</span>
+                    <span class="text-caption text-muted-foreground">{{ variant }}</span>
                 </div>
             </div>`,
     }),

@@ -20,7 +20,7 @@ defineProps({
         <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3" data-slot="page-title-row">
             <div class="min-w-0 flex-[1_1_18rem]">
                 <nav v-if="crumbs.length" aria-label="Breadcrumb">
-                    <ol class="flex flex-wrap items-center gap-1.5 text-[14px] text-muted-foreground">
+                    <ol class="flex flex-wrap items-center gap-1.5 text-body text-muted-foreground">
                         <li v-for="(crumb, i) in crumbs" :key="i" class="flex items-center gap-1.5">
                             <span v-if="i" aria-hidden="true">/</span>
                             <Link v-if="crumb.href && i < crumbs.length - 1" :href="crumb.href" class="hover:text-foreground hover:underline">{{ crumb.label }}</Link>
@@ -28,12 +28,12 @@ defineProps({
                         </li>
                     </ol>
                 </nav>
-                <h1 :class="crumbs.length && 'mt-1'" class="text-[24px] leading-8 font-semibold">{{ title }}<slot name="title-suffix" /></h1>
-                <p v-if="$slots.meta" class="mt-1 text-[14px] text-muted-foreground"><slot name="meta" /></p>
+                <h1 :class="crumbs.length && 'mt-1'" class="text-page-title leading-8 font-semibold">{{ title }}<slot name="title-suffix" /></h1>
+                <p v-if="$slots.meta" class="mt-1 text-body text-muted-foreground"><slot name="meta" /></p>
             </div>
             <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2" data-slot="page-actions"><slot name="actions" /></div>
         </div>
-        <div v-if="$slots.details" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground" data-slot="page-details"><slot name="details" /></div>
+        <div v-if="$slots.details" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-compact text-muted-foreground" data-slot="page-details"><slot name="details" /></div>
         <div v-if="$slots.notice" class="mt-4"><slot name="notice" /></div>
         <div v-if="$slots.tabs" class="mt-4"><slot name="tabs" /></div>
     </header>

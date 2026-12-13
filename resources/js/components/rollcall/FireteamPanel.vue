@@ -142,23 +142,23 @@ function setPolicy(field, raw) {
 }
 
 const segment =
-    'inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)] disabled:cursor-not-allowed disabled:opacity-60';
+    'inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 text-caption font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_1px_var(--border)] disabled:cursor-not-allowed disabled:opacity-60';
 </script>
 
 <template>
-    <section aria-labelledby="fireteams-title" class="mt-5 rounded-lg border border-border bg-card text-[13px]" data-testid="fireteams">
+    <section aria-labelledby="fireteams-title" class="mt-5 rounded-lg border border-border bg-card text-compact" data-testid="fireteams">
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pt-3.5">
             <h3 id="fireteams-title" class="flex items-center gap-2 font-semibold">
                 <PhUsersFour class="size-4 text-muted-foreground" aria-hidden="true" />Order and fireteams
             </h3>
             <PhCircleNotch v-if="busy" class="size-3.5 animate-spin text-muted-foreground" aria-label="Saving" />
-            <span v-if="readOnlyNote" class="ml-auto text-xs text-muted-foreground" data-testid="fireteams-read-only">{{ readOnlyNote }}</span>
+            <span v-if="readOnlyNote" class="ml-auto text-caption text-muted-foreground" data-testid="fireteams-read-only">{{ readOnlyNote }}</span>
         </div>
-        <p class="px-4 pt-0.5 text-xs text-muted-foreground" data-testid="fireteams-summary">{{ summary }}</p>
+        <p class="px-4 pt-0.5 text-caption text-muted-foreground" data-testid="fireteams-summary">{{ summary }}</p>
 
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 pt-3">
             <div class="flex flex-wrap items-center gap-2">
-                <span id="fireteams-show-label" class="text-xs text-muted-foreground">Fireteam leaders</span>
+                <span id="fireteams-show-label" class="text-caption text-muted-foreground">Fireteam leaders</span>
                 <div class="inline-flex gap-0.5 rounded-md bg-muted p-0.5" role="group" aria-labelledby="fireteams-show-label" data-testid="fireteams-show">
                     <button
                         v-for="option in [{ value: false, label: 'Hidden' }, { value: true, label: 'Shown' }]"
@@ -173,11 +173,11 @@ const segment =
                         {{ option.label }}
                     </button>
                 </div>
-                <span v-if="showEnforced" class="text-xs text-muted-foreground" data-testid="fireteams-show-enforced">Set by company</span>
+                <span v-if="showEnforced" class="text-caption text-muted-foreground" data-testid="fireteams-show-enforced">Set by company</span>
             </div>
 
             <div v-if="fireteams.show" class="flex flex-wrap items-center gap-2">
-                <span id="fireteams-order-label" class="text-xs text-muted-foreground">List them</span>
+                <span id="fireteams-order-label" class="text-caption text-muted-foreground">List them</span>
                 <div class="inline-flex gap-0.5 rounded-md bg-muted p-0.5" role="group" aria-labelledby="fireteams-order-label" data-testid="fireteams-order">
                     <button
                         v-for="option in [{ value: 'leaders_first', label: 'All above the rest' }, { value: 'by_fireteam', label: 'Above their fireteam' }]"
@@ -192,7 +192,7 @@ const segment =
                         {{ option.label }}
                     </button>
                 </div>
-                <span v-if="orderEnforced" class="text-xs text-muted-foreground" data-testid="fireteams-order-enforced">Set by company</span>
+                <span v-if="orderEnforced" class="text-caption text-muted-foreground" data-testid="fireteams-order-enforced">Set by company</span>
             </div>
         </div>
 
@@ -201,7 +201,7 @@ const segment =
         <template v-if="fireteams.show">
             <button
                 type="button"
-                class="mx-4 mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
+                class="mx-4 mt-3 inline-flex items-center gap-1.5 text-caption font-medium text-foreground hover:underline"
                 :aria-expanded="open"
                 aria-controls="fireteams-list"
                 data-testid="fireteams-toggle"
@@ -215,14 +215,14 @@ const segment =
                 <span
                     v-for="ftl in ftls"
                     :key="ftl.id"
-                    class="inline-flex items-center gap-1.5 rounded-md border border-border py-0.5 pr-2 pl-0.5 text-xs"
+                    class="inline-flex items-center gap-1.5 rounded-md border border-border py-0.5 pr-2 pl-0.5 text-caption"
                     :data-testid="`fireteam-team-${ftl.id}`"
                 >
                     <Badge variant="neutral" class="font-normal">{{ names.get(ftl.id) }}</Badge>
                     <span class="truncate">{{ fullName(ftl) }}</span>
                     <span class="text-muted-foreground tabular-nums" :title="`${membersOf(ftl) + 1} in the fireteam`">{{ membersOf(ftl) + 1 }}</span>
                 </span>
-                <span v-if="!ftls.length" class="text-xs text-muted-foreground">No fireteams yet.</span>
+                <span v-if="!ftls.length" class="text-caption text-muted-foreground">No fireteams yet.</span>
                 <Button
                     v-if="canEdit && !creating && freeLetters.length"
                     type="button"
@@ -240,13 +240,13 @@ const segment =
                 class="mx-4 mt-2 flex flex-wrap items-end gap-2 rounded-md bg-muted/50 px-3 py-2.5"
                 data-testid="fireteams-create"
             >
-                <label class="grid gap-1 text-xs text-muted-foreground">
+                <label class="grid gap-1 text-caption text-muted-foreground">
                     Fireteam
                     <NativeSelect v-model="newLetter" class="w-32" data-testid="fireteams-create-letter">
                         <option v-for="letter in freeLetters" :key="letter.index" :value="String(letter.index)">{{ letter.name }}</option>
                     </NativeSelect>
                 </label>
-                <label class="grid gap-1 text-xs text-muted-foreground">
+                <label class="grid gap-1 text-caption text-muted-foreground">
                     Led by
                     <NativeSelect v-model="newLeader" class="w-56" data-testid="fireteams-create-leader">
                         <option value="" disabled>Choose a trooper</option>
@@ -271,7 +271,7 @@ const segment =
                         <Badge v-if="commands(trooper)" variant="neutral" class="shrink-0 font-normal">{{ ROLE_LABELS[trooper.role] }}</Badge>
                         <Badge v-if="names.has(trooper.id)" variant="neutral" class="shrink-0 font-normal" data-testid="fireteam-name">{{ names.get(trooper.id) }}</Badge>
                     </span>
-                    <span v-if="!selectable(trooper)" class="shrink-0 text-xs text-muted-foreground">Listed first</span>
+                    <span v-if="!selectable(trooper)" class="shrink-0 text-caption text-muted-foreground">Listed first</span>
                     <div v-else class="w-56 max-w-full shrink-0">
                         <NativeSelect
                             :model-value="valueOf(trooper)"
@@ -291,11 +291,11 @@ const segment =
         </template>
 
         <div v-if="company && canEditPolicy" :key="revision" class="mt-3 border-t border-border px-4 py-3" data-testid="fireteams-policy">
-            <p class="flex items-center gap-2 text-xs font-semibold">
+            <p class="flex items-center gap-2 text-caption font-semibold">
                 <PhBuildings class="size-4 text-muted-foreground" aria-hidden="true" />Company policy, every section in {{ company.designation }}
             </p>
             <div class="mt-2 grid gap-2 sm:grid-cols-3">
-                <label class="grid gap-1 text-xs text-muted-foreground">
+                <label class="grid gap-1 text-caption text-muted-foreground">
                     Fireteam leaders
                     <NativeSelect
                         :model-value="policyShowValue"
@@ -308,7 +308,7 @@ const segment =
                         <option value="hidden">Hidden on every section</option>
                     </NativeSelect>
                 </label>
-                <label class="grid gap-1 text-xs text-muted-foreground">
+                <label class="grid gap-1 text-caption text-muted-foreground">
                     Order
                     <NativeSelect
                         :model-value="company.order ?? ''"
@@ -320,7 +320,7 @@ const segment =
                         <option value="leaders_first">All fireteam leaders above the rest</option>
                     </NativeSelect>
                 </label>
-                <label class="grid gap-1 text-xs text-muted-foreground">
+                <label class="grid gap-1 text-caption text-muted-foreground">
                     SL and ASL can lead a fireteam
                     <NativeSelect
                         :model-value="company.slAslLead ? 'yes' : 'no'"
