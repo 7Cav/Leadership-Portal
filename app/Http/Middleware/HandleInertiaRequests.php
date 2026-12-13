@@ -138,8 +138,8 @@ class HandleInertiaRequests extends Middleware
             'canSetBattalionAccountability' => fn () => $request->user() !== null
                 && $this->scope->activeViewAs($request->user()) === null
                 && $this->scope->isRegimentalHqStaff($request->user()),
-            // Whether the sidebar shows Settings > Roadmap to someone who is not an Admin: the roadmap editors and S6 HQ.
-            // Navigation only: the page checks for itself.
+            // Whether the sidebar shows Help > Roadmap: Admins, the roadmap editors and S6 HQ, signed in as themselves.
+            // Navigation only: every roadmap route checks for itself.
             'canSeeRoadmap' => fn () => $request->user() !== null && $this->roadmap->mayView($request->user()),
             'adminBilletsPending' => fn () => $request->user() && $this->scope->actsAsAdmin($request->user()) ? $this->adminBillets->pendingCount() : 0,
             // How many billets wait on Org structure, for the sidebar's count there: placed billets the Cav renamed and

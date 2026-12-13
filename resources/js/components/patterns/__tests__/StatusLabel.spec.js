@@ -25,6 +25,22 @@ describe('StatusLabel', () => {
         expect(wrapper.element.tagName).not.toBe('BUTTON');
     });
 
+    it('anchors the details popover to the label itself, not the tooltip around it', async () => {
+        const wrapper = mount(StatusLabel, {
+            props: { tone: 'warn', hint: 'LOA until 20OCT26', details: ['LOA from 05OCT26 to 20OCT26'], testid: 'loa' },
+            slots: { default: 'LOA ends in 2d' },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('button').trigger('click');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const content = wrapper.findComponent({ name: 'PopperContent' });
+        expect(content.exists()).toBe(true);
+        expect(content.props('reference')).toBe(wrapper.get('button').element);
+        wrapper.unmount();
+    });
+
     it('passes attributes through to the label', () => {
         expect(mount(StatusLabel, { attrs: { 'data-status': 'sent', class: 'w-12' } }).attributes()).toMatchObject({ 'data-status': 'sent', class: expect.stringContaining('w-12') });
     });
