@@ -12,6 +12,7 @@ use App\Models\ChangelogState;
 use App\Models\CounselingRecord;
 use App\Models\Course;
 use App\Models\CrossSectionSighting;
+use App\Models\ExcusedWeekOverride;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
 use App\Models\Game;
@@ -78,6 +79,7 @@ final class AuditSubject
         UnitPatch::class => ['unit'],
         IcsRecord::class => ['trooper', 'unit'],
         IcsKindOverride::class => ['trooper', 'unit'],
+        ExcusedWeekOverride::class => ['trooper', 'section'],
         Template::class => ['company', 'section'],
         TemplateVersion::class => ['template.company', 'template.section'],
         UnitTemplateChoice::class => ['unit', 'template'],
@@ -214,6 +216,7 @@ final class AuditSubject
             $target instanceof UnitPatch => 'Patch of '.$unit($rel($target, 'unit')),
             $target instanceof IcsRecord => 'ICS for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
             $target instanceof IcsKindOverride => 'ICS kind for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
+            $target instanceof ExcusedWeekOverride => 'Counted week of '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'section')).$week($target->week_start),
             $target instanceof TemplateVersion => self::template($rel($target, 'template'), $unit).', version '.$target->version,
             $target instanceof Template => self::template($target, $unit),
             $target instanceof UnitTemplateChoice => 'Template pick of '.$unit($rel($target, 'unit'))

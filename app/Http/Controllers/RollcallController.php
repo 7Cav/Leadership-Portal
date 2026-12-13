@@ -9,6 +9,9 @@ use App\Commands\Attendance\ConfirmPracticeRefusedException;
 use App\Commands\Attendance\ConfirmSectionPractice;
 use App\Commands\Attendance\ConfirmSectionPracticeForbiddenException;
 use App\Commands\Attendance\ConfirmSectionPracticeHandler;
+use App\Commands\Attendance\CountExcusedWeek;
+use App\Commands\Attendance\CountExcusedWeekForbiddenException;
+use App\Commands\Attendance\CountExcusedWeekHandler;
 use App\Commands\Attendance\InvalidAttendanceMarkException;
 use App\Commands\Attendance\MarkAttendance;
 use App\Commands\Attendance\MarkAttendanceForbiddenException;
@@ -433,6 +436,50 @@ class RollcallController extends Controller
         }
 
         return response()->json(['posted' => $this->postedProps($practice)]);
+    }
+
+    /**
+     * "Count this week" and "Excuse again" on a trooper's automatically excused week (13DEC26), through the audited
+     * `CountExcusedWeek` Command: `count` true counts the week like any other, false excuses it again. Answers the
+     * trooper's `excused` and `autoExcused` as the page reads them, a 403 outside the section's write scope or while
+     * viewing as someone, a 422 for a trooper not on the roll call or a week not excused automatically, and a 409 with
+     * `locked` once the week's report is sent (AD-12).
+     */
+    public function excused(Request $request, int $unit, CountExcusedWeekHandler $handler): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'week' => ['required', 'date_format:Y-m-d'],
+            'trooper_id' => ['required', 'integer'],
+            'count' => ['required', 'boolean'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        $weekStart = $this->requestedWeek($request->input('week'), WeekOf::start(CarbonImmutable::now()));
+        $trooperId = (int) $request->input('trooper_id');
+
+        try {
+            $handler->handle($request->user(), new CountExcusedWeek($unit, $trooperId, $weekStart, $request->boolean('count')));
+        } catch (CountExcusedWeekForbiddenException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (InvalidAttendanceMarkException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (RollcallWeekLockedException $e) {
+            return response()->json(['message' => $e->getMessage(), 'locked' => true], 409);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'The portal hit an error changing the excused week. Reload to see whether it changed.'], 500);
+        }
+
+        $detail = $this->autoExcused->detailsFor([$trooperId], $weekStart)[$trooperId] ?? null;
+
+        return response()->json([
+            'excused' => $detail !== null && ! $detail['counted'] ? $detail['reason'] : null,
+            'autoExcused' => $detail,
+        ]);
     }
 
     /**
@@ -1052,9 +1099,10 @@ class RollcallController extends Controller
         $covers = $this->loaCoverage->forTroopers($trooperIds, $weekStart);
         // Leave starting the week after this one, for the leader planning the next practice (read-only).
         $leaveFrom = $this->upcomingLeave->startingAfter($trooperIds, $weekStart);
-        // The automatic Excused of a first week after a transfer or joining (2026-10-30): `recruit` or `transfer`, or null.
-        // Only a default: the screen shows it on whichever of the two facts nobody recorded, and a leader's choice wins.
-        $excused = $this->autoExcused->forTroopers($trooperIds, $weekStart);
+        // The automatic Excused of a first week after a transfer or joining (2026-10-30), with why and since when, and
+        // whether a leader counted the week anyway ("Count this week", 13DEC26). Only a default: the screen shows it on
+        // whichever of the two facts nobody recorded, and a leader's choice wins.
+        $autoExcused = $this->autoExcused->detailsFor($trooperIds, $weekStart);
         // The game each trooper placed here has no identity linked for, so the capture cannot see them; read-only.
         $missingGame = $this->missingIdentities->placedIn([$section->id]);
         // The section, when it needs a slot and has none (#392), with whether its game is read automatically.
@@ -1067,7 +1115,11 @@ class RollcallController extends Controller
                 // shape; null with none. A leave that needs review derives no status, so that row stays markable.
                 'loa' => $covers[$row['id']]->hasLeave() ? $covers[$row['id']]->toArray() : null,
                 'leaveFrom' => $leaveFrom[$row['id']] ?? null,
-                'excused' => $excused[$row['id']] ?? null,
+                // `recruit` or `transfer` while the week is excused automatically, null otherwise (a counted week too).
+                'excused' => isset($autoExcused[$row['id']]) && ! $autoExcused[$row['id']]['counted'] ? $autoExcused[$row['id']]['reason'] : null,
+                // `AutoExcused::detailsFor()`'s {reason, on, counted, countedBy}, counted or not, for the reason line and
+                // its Count this week / Excuse again; null when the portal excuses nothing this week.
+                'autoExcused' => $autoExcused[$row['id']] ?? null,
                 'history' => $history[$row['id']],
                 'missingGame' => ($missingGame[$row['id']] ?? null)?->name,
                 // The game's slug, for linking an identity from the row (Story 10.13).
