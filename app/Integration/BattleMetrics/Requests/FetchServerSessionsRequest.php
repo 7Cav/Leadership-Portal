@@ -10,7 +10,7 @@ use Saloon\Http\Request;
  * Reads the sessions on one server that overlap a window:
  * `GET {base}/servers/{id}/relationships/sessions`, with the players' identifiers included.
  *
- * With the server listing (#389), the only request class in `Integration/BattleMetrics`; nothing that
+ * With the server listing (#389) and one player's record (#1004), the only request classes in `Integration/BattleMetrics`; nothing that
  * changes BattleMetrics state (flags, notes, bans) is modelled anywhere. Later pages repeat the endpoint with the
  * query of the `links.next` URL BattleMetrics returned, passed as `$nextQuery` (Saloon refuses
  * an absolute URL as an endpoint, which also keeps the key on the configured host).
