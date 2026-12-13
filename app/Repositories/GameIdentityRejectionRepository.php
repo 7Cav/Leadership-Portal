@@ -6,7 +6,7 @@ use App\Models\Game;
 
 /**
  * Sole DB access for `game_identity_rejections` (AD-2): the automatic links a leader undid (#1002). Written by the
- * audited Undo Command, read by the nightly link.
+ * audited Undo Command, read by the automatic link.
  */
 interface GameIdentityRejectionRepository
 {

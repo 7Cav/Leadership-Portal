@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * #1002: a leader's Undo of an automatic link: the trooper, game and ID the nightly link must never pair again. A
+     * #1002: a leader's Undo of an automatic link: the trooper, game and ID the automatic link must never pair again. A
      * leader can still link them by hand. Portal-owned (AD-22): not re-fetchable from any source, so it belongs on the
      * backup list. One writer, the audited Undo Command.
      */

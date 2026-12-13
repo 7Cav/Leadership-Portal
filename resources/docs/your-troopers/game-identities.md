@@ -61,7 +61,7 @@ Every night the portal looks for the troopers with no identity on a game, and li
 - of the last five sessions their name was seen in, the same ID was there in at least two, and no other ID was seen under their name;
 - the name fits no other trooper, and the ID belongs to nobody and was not dismissed.
 
-Anything less is left for you, as before. A new link also marks the trooper present at their own section's captured practices that saw them, in weeks not sent or confirmed yet. A manual or leave mark is never changed. The section's leader gets a message in the bell listing the troopers it linked.
+Anything less is left for you, as before. A new link also marks the trooper present at their own section's captured practices that saw them, in weeks not sent or confirmed yet. A manual or leave mark is never changed. The section's leader gets a message in the bell listing the troopers it linked; a leader who ran **Find missing IDs** themselves sees the result on the page instead.
 
 ### Find missing IDs now
 

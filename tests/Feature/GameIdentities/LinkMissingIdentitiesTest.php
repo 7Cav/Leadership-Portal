@@ -5,6 +5,10 @@ use App\Commands\Capture\CaptureSource;
 use App\Commands\Capture\CaptureSources;
 use App\Commands\Capture\CaptureSourceUnavailable;
 use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
+use App\Commands\GameIdentities\GameIdentityForbiddenException;
+use App\Commands\GameIdentities\SetTrooperGameIdentity;
+use App\Commands\GameIdentities\SetTrooperGameIdentityHandler;
+use App\Commands\GameIdentities\UnmatchedPlayerResolutionException;
 use App\Integration\Crcon\Data\CrconPlayer;
 use App\Integration\Crcon\Data\CrconPresence;
 use App\Models\Attendance;
@@ -18,6 +22,7 @@ use App\Models\SectionPractice;
 use App\Models\SyncRun;
 use App\Models\Trooper;
 use App\Models\TrooperGameIdentity;
+use App\Models\TrooperStatus;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
@@ -172,7 +177,7 @@ it('names a server it could not read and links nobody on it, and still records t
     $result = autoLinkRun();
 
     expect(TrooperGameIdentity::query()->count())->toBe(0)
-        ->and($result->failures)->toBe(['Hell Let Loose (WW2) server HLL Training']);
+        ->and($result->failures)->toBe(['Hell Let Loose (WW2) server HLL Training: 14 of 14 days unread (crcon: unreachable)']);
     $run = SyncRun::query()->where('source', SyncRun::SOURCE_GAME_IDENTITIES)->sole();
     expect($run->errored)->toBe(1)->and($run->error)->toContain('HLL Training');
 });
@@ -218,4 +223,106 @@ it('writes nothing on a dry run', function () {
         ->and(SyncRun::query()->count())->toBe(0)
         ->and($result->summary())->toStartWith('Would link 1 trooper');
     Notification::assertNothingSent();
+});
+
+it('marks no practice of another section, and none where the trooper was on the server under the presence minimum', function () {
+    $elsewhere = Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']);
+    $cadre = autoLinkPractice($elsewhere, '2026-10-03', '2026-10-07 21:00:00');
+    autoLinkSeen($cadre, 'Ortega.M', ORTEGA_ID);
+    autoLinkSeen($this->thisWeek, 'Ortega.M', ORTEGA_ID);
+    PracticeCapturePlayer::query()->where('section_practice_id', $this->thisWeek->id)->update(['minutes' => 3]);
+
+    autoLinkRun();
+
+    expect(TrooperGameIdentity::query()->where('trooper_id', $this->ortega->id)->exists())->toBeTrue()
+        ->and(Attendance::query()->where('trooper_id', $this->ortega->id)->count())->toBe(0);
+});
+
+it('never links a departed trooper, a practice roster trooper, or on a retired game', function (string $case) {
+    match ($case) {
+        'departed' => $this->ortega->forceFill(['status' => TrooperStatus::Inactive])->save(),
+        'practice' => $this->ortega->forceFill(['cav_id' => Trooper::PRACTICE_CAV_IDS[0] + 5])->save(),
+        'retired' => game('hll')->forceFill(['retired_at' => now()])->save(),
+    };
+    autoLinkSeen($this->thisWeek, 'Ortega.M', ORTEGA_ID);
+    autoLinkSeen($this->lastWeek, 'Ortega.M', ORTEGA_ID);
+
+    $result = autoLinkRun();
+
+    expect(TrooperGameIdentity::query()->count())->toBe(0)->and($result->linked)->toBe([]);
+})->with(['departed', 'practice', 'retired']);
+
+it('leaves a leader\'s trooper whose name fits a trooper outside their scope', function () {
+    $elsewhere = Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']);
+    autoLinkTrooper($elsewhere, 'Ortega.M');
+    autoLinkSeen($this->thisWeek, 'Ortega.M', ORTEGA_ID);
+    autoLinkSeen($this->lastWeek, 'Ortega.M', ORTEGA_ID);
+
+    $result = autoLinkRun($this->leader);
+
+    expect(TrooperGameIdentity::query()->count())->toBe(0)
+        ->and($result->doubtful[0]['reason'])->toContain('another trooper');
+});
+
+it('leaves a trooper whose link the writer refused meanwhile, and marks and tells nobody', function () {
+    Notification::fake();
+    $writer = Mockery::mock(SetTrooperGameIdentityHandler::class);
+    $writer->shouldReceive('handleAsSystem')->andThrow(UnmatchedPlayerResolutionException::alreadyHasIdentity('765', 'Hell Let Loose (WW2)'));
+    app()->instance(SetTrooperGameIdentityHandler::class, $writer);
+    autoLinkSeen($this->thisWeek, 'Ortega.M', ORTEGA_ID);
+    autoLinkSeen($this->lastWeek, 'Ortega.M', ORTEGA_ID);
+
+    $result = autoLinkRun();
+
+    expect($result->linked)->toBe([])
+        ->and($result->doubtful[0]['reason'])->toContain('meanwhile')
+        ->and(Attendance::query()->count())->toBe(0);
+    Notification::assertNothingSent();
+});
+
+it('never lets the System write replace an identity the trooper holds, nor write for a trooper not serving', function () {
+    TrooperGameIdentity::factory()->create(['trooper_id' => $this->ortega->id, 'game_id' => game('hll')->id, 'platform_id' => '76561190000000555']);
+    $writer = app(SetTrooperGameIdentityHandler::class);
+
+    expect(fn () => $writer->handleAsSystem(new SetTrooperGameIdentity($this->ortega->id, game('hll'), ORTEGA_ID, replacing: ORTEGA_ID, reportedByServer: true)))
+        ->toThrow(UnmatchedPlayerResolutionException::class);
+    expect(TrooperGameIdentity::query()->where('trooper_id', $this->ortega->id)->sole()->platform_id)->toBe('76561190000000555');
+
+    $gone = autoLinkTrooper($this->section, 'Gone.A');
+    $gone->forceFill(['status' => TrooperStatus::Inactive])->save();
+    expect(fn () => $writer->handleAsSystem(new SetTrooperGameIdentity($gone->id, game('hll'), ORTEGA_ID, replacing: ORTEGA_ID, reportedByServer: true)))
+        ->toThrow(GameIdentityForbiddenException::class);
+    expect(AuditLogEntry::query()->where('action', 'game_identity.linked')->count())->toBe(0);
+});
+
+it('links from the server that answered when another could not be read, and from a fallback source', function () {
+    $hll = game('hll')->id;
+    $answer = fn (DateTimeImmutable $start, DateTimeImmutable $end) => new CrconPresence([new CrconPlayer('Ortega.M', ORTEGA_ID)], $start, $end, $end);
+    $down = fn () => throw new CaptureSourceUnavailable('crcon: unreachable');
+    app()->instance(CaptureSources::class, new CaptureSources([], fn (Game $game) => $game->id === $hll ? [
+        new CaptureServer(1, 'Down', [new CaptureSource('crcon', 'crcon:1', $down)]),
+        new CaptureServer(2, 'Twin', [new CaptureSource('crcon', 'crcon:2', $down), new CaptureSource('battlemetrics', 'battlemetrics:2', $answer)]),
+    ] : []));
+
+    $result = autoLinkRun();
+
+    expect(TrooperGameIdentity::query()->where('trooper_id', $this->ortega->id)->sole()->platform_id)->toBe(ORTEGA_ID)
+        ->and($result->failures)->toHaveCount(1)
+        ->and($result->failures[0])->toStartWith('Hell Let Loose (WW2) server Down:');
+});
+
+it('reads Nightwatch only within its 48 hours', function () {
+    $spans = new ArrayObject;
+    $hll = game('hll')->id;
+    app()->instance(CaptureSources::class, new CaptureSources([], fn (Game $game) => $game->id === $hll ? [
+        new CaptureServer(1, 'WARDOGS', [new CaptureSource('nightwatch', 'nightwatch:1', function (DateTimeImmutable $start, DateTimeImmutable $end) use ($spans) {
+            $spans[] = intdiv($end->getTimestamp() - $start->getTimestamp(), 3600);
+
+            return new CrconPresence([], $start, $end, $end);
+        })]),
+    ] : []));
+
+    autoLinkRun();
+
+    expect($spans->getArrayCopy())->toBe([23, 23]);
 });

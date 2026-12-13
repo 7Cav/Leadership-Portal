@@ -110,10 +110,11 @@ that single edge in the same PR, with a one-line reason. That deliberate, review
 - Reads never mutate. Every state change goes through a Command → CommandHandler;
   personnel actions and report sends **require** a reason. These route through the
   audited-action envelope in `app/Support/Audit/` (AD-16).
-- In-game identities have one writer, `SetTrooperGameIdentityHandler` (AD-19). A player a game server saw is linked
-  to a trooper by a leader, or by the nightly link (`portal:link-game-identities`) only when the match is beyond doubt
-  (`App\Commands\GameIdentities\AutoLink\IdentityMatcher`). Every other unmatched player stays a leader's call: the
-  portal suggests, it never guesses.
+- A player a game server saw is linked to a trooper by a leader, or by the automatic link (nightly through
+  `portal:link-game-identities`, or a leader's **Find missing IDs**) only when the match is beyond doubt
+  (`App\Commands\GameIdentities\AutoLink\IdentityMatcher`, AD-19 as amended by #1002). The automatic link writes only
+  through `SetTrooperGameIdentityHandler`. Every other unmatched player stays a leader's call: the portal suggests, it
+  never guesses.
 - KPIs are defined once and computed by the one shared KPI service, `App\Kpi\KpiService`
   (AD-21) — never re-derived inline in a feature.
 - Repositories return fully-loaded models or DTOs. `preventLazyLoading()` is on outside

@@ -14,6 +14,7 @@ use App\Commands\GameIdentities\SetTrooperGameIdentity;
 use App\Commands\GameIdentities\SetTrooperGameIdentityHandler;
 use App\Commands\GameIdentities\UnknownIdKindException;
 use App\Commands\GameIdentities\UnmatchedPlayerResolutionException;
+use App\Commands\Practices\PresenceMinimum;
 use App\Models\Game;
 use App\Models\IdentitySource;
 use App\Models\PracticeCapturePlayer;
@@ -49,20 +50,28 @@ use Throwable;
  *    another), each one session: the players a capture saw and credited to nobody.
  * 2. For the troopers those captures never named, the game's training servers ({@see CaptureSources::for()}, never a public
  *    one) read live over the last {@see self::LIVE_DAYS} days, each day of each server one session. Nightwatch keeps its
- *    matches for 48 hours, so it is read over its last two 23-hour spans. A server none of whose sources answers a span
- *    is named in the result and the run goes on: its troopers are left for the next run, never linked on less.
+ *    matches for 48 hours, so it is read over its last two 23-hour spans. A span none of a server's sources answers is
+ *    named in the result, with why and how many of the server's spans were lost, and the run goes on with what the
+ *    other spans and servers answered (the issue's "still links what the other sources prove"): the matcher's rules
+ *    still hold over what was read, but an ID seen only in a lost span cannot raise a doubt.
  *
  * **Links** go through the one identity writer ({@see SetTrooperGameIdentityHandler}) as `auto`, recorded as System for
  * the nightly run and as the person who started it otherwise, and only ever onto a trooper with no identity on the game:
  * the write names the ID itself as the one it may replace, so one made meanwhile is refused, never overwritten. A new
  * link pre-marks the trooper present ({@see MarkAttendanceHandler::preMark()}) at the captured practices of their own
- * section that saw the ID, in weeks from the floor on; a sent or confirmed week, and a manual or leave mark, are kept.
+ * section that saw the ID for at least the presence minimum ({@see PresenceMinimum}, or seen at all where the source
+ * gives no minutes), in weeks from the floor on; a sent or confirmed week, and a manual or leave mark, are kept. The
+ * stored capture does not say whether it read the slot's hour or the whole week, so the minimum is always asked: a
+ * system write marks no one the capture itself might not have.
  *
  * **Who:** the serving troopers placed in the starter's write scope (AD-8), or everyone for the nightly run. A practice
  * roster trooper ({@see Trooper::PRACTICE_CAV_IDS}) is never linked. Whether a name fits two troopers is judged against
  * every serving trooper, whatever the scope.
  *
- * Each section's leader is told in the bell who was linked. A dry run reads the same and writes nothing: no link, no
+ * The captured practices are read first and win: an ID they linked is taken for the live read, so a trooper the live
+ * read gives the same ID is left as "another trooper has it". Each section's leader (the holder of its commanding
+ * billet, unless they started the run and so see its result) is told in the bell who was linked, once per game as its links are written, so a run that
+ * fails later still tells them about the links already made. A dry run reads the same and writes nothing: no link, no
  * mark, no bell, no `sync_runs` row. A run is otherwise one `sync_runs` row under {@see SyncRun::SOURCE_GAME_IDENTITIES}.
  */
 class LinkMissingIdentitiesHandler
@@ -87,6 +96,7 @@ class LinkMissingIdentitiesHandler
         private readonly SyncRunRepository $syncRuns,
         private readonly UnitCommandMappingRepository $commands,
         private readonly UserRepository $users,
+        private readonly PresenceMinimum $minimum,
     ) {}
 
     /**
@@ -96,6 +106,11 @@ class LinkMissingIdentitiesHandler
      */
     public function handle(?User $startedBy = null, bool $dryRun = false): AutoLinkResult
     {
+        // A run killed by its timeout leaves its row open; close it before starting another, as every sync does.
+        if (! $dryRun) {
+            $this->syncRuns->failOrphaned(SyncRun::SOURCE_GAME_IDENTITIES);
+        }
+
         $run = $dryRun ? null : $this->syncRuns->open(SyncRun::SOURCE_GAME_IDENTITIES, $startedBy?->id ?? 'system');
 
         try {
@@ -139,6 +154,8 @@ class LinkMissingIdentitiesHandler
         $user = $this->users->find($triggeredBy);
 
         if ($user === null) {
+            AutoLinkStatus::failed($triggeredBy);
+
             return null;
         }
 
@@ -167,7 +184,6 @@ class LinkMissingIdentitiesHandler
         $linked = [];
         $doubtful = [];
         $failures = [];
-        $notify = [];
 
         foreach ($this->games->all() as $game) {
             if ($game->isRetired() || ! ($game->interface?->reads() ?? false)) {
@@ -195,6 +211,7 @@ class LinkMissingIdentitiesHandler
             );
 
             $links = $captured->links + $live->links;
+            $notify = [];
             $reasons = array_diff_key(array_replace($captured->doubtful, $live->doubtful), $links);
 
             foreach ($links as $trooperId => $link) {
@@ -216,14 +233,14 @@ class LinkMissingIdentitiesHandler
                 $linked[] = ['trooperId' => $trooperId, 'trooper' => $trooper->display_name, 'game' => $game->name, 'platformId' => $link['platformId'], 'sessions' => $link['sessions']];
             }
 
+            $this->notify($startedBy, $notify);
+
             foreach ($reasons as $trooperId => $reason) {
                 $doubtful[] = ['trooperId' => $trooperId, 'trooper' => $serving->get($trooperId)->display_name, 'game' => $game->name, 'reason' => $reason];
             }
         }
 
-        $this->notify($startedBy, $notify);
-
-        return new AutoLinkResult($linked, $doubtful, array_values(array_unique($failures)), $dryRun);
+        return new AutoLinkResult($linked, $doubtful, $failures, $dryRun);
     }
 
     /**
@@ -282,14 +299,16 @@ class LinkMissingIdentitiesHandler
             }
 
             [$spans, $hours] = $sources[0]->name === 'nightwatch' ? [2, 23] : [self::LIVE_DAYS, 24];
+            $lost = 0;
+            $why = null;
 
             for ($span = 0; $span < $spans; $span++) {
                 $end = $now->modify('-'.($span * $hours).' hours');
                 $start = $end->modify("-{$hours} hours");
-                $presence = $this->readSpan($server, $start, $end);
+                $presence = $this->readSpan($server, $start, $end, $why);
 
                 if ($presence === null) {
-                    $failures[] = "{$game->name} server {$server->label}";
+                    $lost++;
 
                     continue;
                 }
@@ -298,19 +317,23 @@ class LinkMissingIdentitiesHandler
                     $sightings[] = new Sighting("live:{$server->label}:{$span}", $end, $player->playerName, $player->platformId, $player->idSource === null);
                 }
             }
+
+            if ($lost > 0) {
+                $failures[] = "{$game->name} server {$server->label}: {$lost} of {$spans} ".($hours === 24 ? 'days' : 'spans')." unread ({$why})";
+            }
         }
 
         return $sightings;
     }
 
-    /** The first answer of the server's sources over the span, or null when none answered. */
-    private function readSpan(CaptureServer $server, DateTimeImmutable $start, DateTimeImmutable $end): mixed
+    /** The first answer of the server's sources over the span, or null when none answered, with the last reason in `$why`. */
+    private function readSpan(CaptureServer $server, DateTimeImmutable $start, DateTimeImmutable $end, ?string &$why): mixed
     {
         foreach ($server->configuredSources() as $source) {
             try {
                 return ($source->fetch)($start, $end);
-            } catch (CaptureSourceUnavailable) {
-                continue;
+            } catch (CaptureSourceUnavailable $e) {
+                $why = $e->getMessage();
             }
         }
 
@@ -349,7 +372,8 @@ class LinkMissingIdentitiesHandler
         $rows
             ->filter(fn (PracticeCapturePlayer $row) => mb_strtolower((string) $row->platform_id) === mb_strtolower($platformId)
                 && (int) $row->practice->section_id === (int) $trooper->primary_section_id
-                && ! WeekOf::isBeforeFloor($row->practice->week_start))
+                && ! WeekOf::isBeforeFloor($row->practice->week_start)
+                && ($row->minutes === null || $row->minutes >= $this->minimum->forUnit((int) $row->practice->section_id)))
             ->map(fn (PracticeCapturePlayer $row) => $row->practice)
             ->unique('id')
             ->each(fn (SectionPractice $practice) => $this->attendance->preMark($practice, [$trooper->id], $startedBy?->id ?? 'system'));

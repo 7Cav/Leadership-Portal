@@ -340,24 +340,26 @@ class GameIdentityController extends Controller
             abort(403, 'You may not change anyone\'s game identities.');
         }
 
-        AutoLinkStatus::queued($request->user()->id);
+        // Queued first: a dispatch that throws must not leave the page saying a run is under way.
         LinkMissingIdentitiesJob::dispatch($request->user()->id);
+        AutoLinkStatus::queued($request->user()->id);
 
         return back();
     }
 
-    /** Undo an automatic link (#1002): the identity goes, and the nightly link never makes the same pair again. */
+    /** Undo an automatic link (#1002): the identity goes, and the automatic link never makes the same pair again. */
     public function undoAutoLink(Request $request, int $trooper, string $platform, UndoAutoLinkHandler $handler): RedirectResponse
     {
         $game = $this->games->findBySlug($platform) ?? abort(404);
 
         try {
-            $handler->handle($request->user(), new UndoAutoLink($trooper, $game));
+            $undone = $handler->handle($request->user(), new UndoAutoLink($trooper, $game));
         } catch (GameIdentityForbiddenException $e) {
             abort(403, $e->getMessage());
         }
 
-        return back();
+        // Nothing undone: the link was changed or undone since the page was loaded. Said, so nobody thinks it is rejected.
+        return $undone ? back() : back()->withErrors(['undo' => 'This is no longer an automatic link, so nothing was undone. Reload the page to see it now.']);
     }
 
     public function destroy(Request $request, int $trooper, string $platform, RemoveTrooperGameIdentityHandler $handler): RedirectResponse

@@ -20,7 +20,7 @@ enum IdentitySource: string
     /** Added or replaced by a leader's bulk import from a text file on Game identities. */
     case Imported = 'imported';
 
-    /** Linked by the nightly match of a trooper's name and ID on the training servers (#1002), never chosen by a leader. */
+    /** Linked by the automatic match of a trooper's name and ID on the training servers (#1002), nightly or from Find missing IDs: no leader chose the trooper. */
     case Auto = 'auto';
 
     public function label(): string

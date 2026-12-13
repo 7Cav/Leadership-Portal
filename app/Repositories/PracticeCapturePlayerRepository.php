@@ -81,8 +81,8 @@ interface PracticeCapturePlayerRepository
 
     /**
      * The players the captures of `$game`'s practices since `$since` saw without crediting anyone (`trooper_id` null), with
-     * their practice loaded: the sessions the nightly link reads names and IDs from (#1002). Every section's practices,
-     * since a trooper may be cadre at another. Newest practice first. One query.
+     * their practice loaded: the sessions the automatic link reads names and IDs from (#1002). Every section's practices,
+     * since a trooper may be cadre at another. Newest practice first. Two queries: the rows and their practices.
      *
      * @return Collection<int, PracticeCapturePlayer>
      */

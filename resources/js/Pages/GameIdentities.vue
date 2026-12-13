@@ -443,7 +443,7 @@ function findMissing() {
     });
 }
 
-// Undo an automatic link (#1002): the link goes, and the nightly search never makes it again. A leader can still link
+// Undo an automatic link (#1002): the link goes, and the automatic search never makes it again. A leader can still link
 // the same ID by hand.
 const undoing = ref(null);
 function undoAuto(value) {
@@ -461,7 +461,7 @@ function undoAuto(value) {
             if (fresh) fill(fresh, value);
             else gone(index);
         },
-        onError: () => (notice.value = 'Could not undo the automatic link. Reload the page and try again.'),
+        onError: (errors) => (notice.value = errors.undo ?? 'Could not undo the automatic link. Reload the page and try again.'),
         onFinish: () => (removeProcessing.value = false),
     });
 }

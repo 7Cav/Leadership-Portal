@@ -18,6 +18,8 @@ use App\Support\Audit\AuditEnvelope;
  * link never makes the same pair again. A leader can still link the two by hand. Scope-gated like any identity change
  * (AD-8). Only an identity the link made (`auto`) can be undone this way: one a leader made is removed as ever. The
  * attendance an automatic link marked stays: it is the leader's to change on the roll call, like any automatic mark.
+ * The row is read again under lock inside the transaction, so a link changed meanwhile is left alone and nothing is
+ * logged.
  */
 class UndoAutoLinkHandler
 {
@@ -46,18 +48,30 @@ class UndoAutoLinkHandler
             return false;
         }
 
-        $this->audit->record(
-            actorId: $actor->id,
-            action: 'game_identity.auto_rejected',
-            reason: null,
-            reasonRequired: false,
-            mutation: function () use ($command, $existing, $actor) {
-                $this->rejections->reject($command->trooperId, $command->game, $existing->platform_id, $actor->id);
-                $this->identities->unlink($command->trooperId, $command->game);
+        try {
+            $this->audit->record(
+                actorId: $actor->id,
+                action: 'game_identity.auto_rejected',
+                reason: null,
+                reasonRequired: false,
+                mutation: function () use ($command, $existing, $actor) {
+                    // Read again under lock: a leader who replaced the link since the check above must not lose their
+                    // identity, nor have the old ID stored as rejected.
+                    $held = $this->identities->lockForTrooper($command->trooperId, $command->game);
 
-                return $existing;
-            },
-        );
+                    if ($held === null || $held->source !== IdentitySource::Auto || $held->platform_id !== $existing->platform_id) {
+                        throw new AutoLinkChangedException;
+                    }
+
+                    $this->rejections->reject($command->trooperId, $command->game, $held->platform_id, $actor->id);
+                    $this->identities->unlink($command->trooperId, $command->game);
+
+                    return $held;
+                },
+            );
+        } catch (AutoLinkChangedException) {
+            return false;
+        }
 
         return true;
     }

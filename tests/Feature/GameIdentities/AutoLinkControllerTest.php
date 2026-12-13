@@ -2,6 +2,7 @@
 
 use App\Commands\GameIdentities\AutoLink\AutoLinkResult;
 use App\Commands\GameIdentities\AutoLink\AutoLinkStatus;
+use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Jobs\LinkMissingIdentitiesJob;
 use App\Models\AuditLogEntry;
 use App\Models\GameIdentityRejection;
@@ -11,6 +12,7 @@ use App\Models\TrooperGameIdentity;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -71,9 +73,10 @@ it('undoes an automatic link: the identity goes, the pair is rejected, and it is
 it('does not undo a link a leader made', function () {
     autoLinked($this->trooper, IdentitySource::Typed);
 
-    $this->actingAs($this->leader)->delete("/game-identities/{$this->trooper->id}/hll/auto")->assertRedirect();
+    $this->actingAs($this->leader)->delete("/game-identities/{$this->trooper->id}/hll/auto")->assertSessionHasErrors('undo');
 
-    expect(TrooperGameIdentity::query()->count())->toBe(1)->and(GameIdentityRejection::query()->count())->toBe(0);
+    expect(TrooperGameIdentity::query()->count())->toBe(1)->and(GameIdentityRejection::query()->count())->toBe(0)
+        ->and(AuditLogEntry::query()->where('action', 'game_identity.auto_rejected')->count())->toBe(0);
 });
 
 it('refuses an Undo outside the leader\'s scope', function () {
@@ -95,5 +98,23 @@ it('queues the link from the console, and lists a dry run without writing', func
 });
 
 it('is scheduled nightly', function () {
-    $this->artisan('schedule:list')->expectsOutputToContain('portal:link-game-identities');
+    $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'portal:link-game-identities'));
+
+    expect($event?->expression)->toBe('45 4 * * *');
+});
+
+it('shows the result once the queued run has finished, and a failure however the job failed', function () {
+    app()->instance(LinkMissingIdentitiesHandler::class, app(LinkMissingIdentitiesHandler::class));
+    (new LinkMissingIdentitiesJob($this->leader->id))->handle(app(LinkMissingIdentitiesHandler::class));
+    expect(AutoLinkStatus::of($this->leader->id)['status'])->toBe('done');
+
+    (new LinkMissingIdentitiesJob($this->leader->id))->failed(new RuntimeException('timed out'));
+    expect(AutoLinkStatus::of($this->leader->id)['status'])->toBe('failed');
+});
+
+it('waits for a run already going instead of failing on its first release', function () {
+    $job = new LinkMissingIdentitiesJob(1);
+
+    expect($job->retryUntil()->getTimestamp())->toBeGreaterThan(now()->addMinutes(30)->getTimestamp())
+        ->and($job->maxExceptions)->toBe(1);
 });
