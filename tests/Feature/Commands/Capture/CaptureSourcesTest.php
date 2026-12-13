@@ -229,6 +229,9 @@ describe('with servers selected for the game', function () {
         'HLL WW2\'s twin' => [['Steam ID', 'Epic ID', 'Xbox ID'], true, ['steamID']],
         'Arma Reforger, a free-form kind' => [['Player ID'], false, ['steamID', 'reforgerUUID', 'BEGUID', 'playFabID']],
         'a Steam game' => [['Steam ID'], false, ['steamID']],
+        'HLL WW2 on a BattleMetrics server of its own' => [['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID'], false, ['steamID']],
+        'a free-form kind next to a shaped one' => [['Player ID', 'Epic ID'], false, []],
+        'a console kind alone' => [['Xbox ID'], false, []],
         'a game with no Steam or free-form kind' => [['Epic ID'], false, []],
     ]);
 

@@ -176,8 +176,9 @@ final class CaptureSources
      *
      * - A game read by its EOS ID ({@see Game::requiredIdKind()}: Squad, Hell Let Loose: Vietnam): the EOS ID alone.
      * - A CRCON server's BattleMetrics twin: the Steam ID alone, the ID CRCON itself reports for a Steam player.
-     * - Otherwise the Steam ID when the game takes one, and the Reforger, BattlEye and PlayFab IDs only when one of
-     *   its kinds has no fixed shape ({@see IdKindFormat}, such as Arma Reforger's "Player ID").
+     * - A game whose every kind is free-form ({@see IdKindFormat} knows no shape for it) and none a console's, such as
+     *   Arma Reforger's "Player ID": the Steam, Reforger, BattlEye and PlayFab IDs.
+     * - Otherwise the Steam ID when the game takes one, else none.
      *
      * @return list<string>
      */
@@ -192,14 +193,19 @@ final class CaptureSources
         }
 
         $kinds = $game->id_kinds ?? [];
-        $free = array_filter($kinds, fn (string $kind) => IdKindFormat::for($kind) === null) !== [];
+        $name = fn (string $kind) => strtolower(preg_replace('/\s+/', '', $kind) ?? '');
 
-        if ($free) {
+        // Only a game whose every kind is free-form, and none a console's, holds any of them (Arma Reforger's "Player
+        // ID"): next to a shaped kind, a BattlEye GUID would pass for an Epic ID, a PlayFab ID be stored as the default.
+        $freeForm = $kinds !== [] && array_filter($kinds, fn (string $kind) => IdKindFormat::for($kind) !== null
+            || in_array($name($kind), ['xboxid', 'playstationid'], true)) === [];
+
+        if ($freeForm) {
             return BattleMetricsApi::DEFAULT_ID_TYPES;
         }
 
         // A Steam ID kind, named as IdKindFormat names it: case and spaces ignored, "Steam ID" or "SteamID64".
-        $steam = array_filter($kinds, fn (string $kind) => in_array(strtolower(preg_replace('/\s+/', '', $kind) ?? ''), ['steamid', 'steamid64'], true)) !== [];
+        $steam = array_filter($kinds, fn (string $kind) => in_array($name($kind), ['steamid', 'steamid64'], true)) !== [];
 
         return $steam ? ['steamID'] : [];
     }
