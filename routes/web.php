@@ -85,7 +85,7 @@ foreach (['unit', 'grant', 'trooper', 'version', 'game', 'server', 'counseling',
 
 // `/` is only a doorway (Story 1.15 retired the Story 1.1 sample page): signed-in users land on
 // home, everyone else on the login screen, in one hop either way.
-Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'));
+Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'))->middleware('throttle:public-pages');
 
 // The roll call result images the forum post embeds in each trooper's row (#641): one trooper's mark. Public: the unit's
 // secret token in the URL is the key. Outside the session and cookie middleware so the response carries no cookie and a
@@ -128,15 +128,31 @@ Route::get('/patches/{unit}.png', [UnitPatchController::class, 'show'])
     ->name('unit.patch');
 
 // A member's sensitive bug report: the link security.txt gives, a redirect to a prefilled 7cav.us direct message to the
-// maintainers and the current S6 1IC and 2IC (`SecurityReportController`). Public; the file itself is static.
-Route::get('/security/report', SecurityReportController::class)->name('security.report');
+// maintainers and the current S6 1IC and 2IC (`SecurityReportController`). Public; the file itself is static. Outside
+// the session and cookie middleware like the public images above: it reads no session and sets no cookie.
+Route::get('/security/report', SecurityReportController::class)
+    ->middleware('throttle:public-pages')
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        ActAsUser::class,
+        HandleInertiaRequests::class,
+        BlockedWhilePreviewing::class,
+        ReadOnlyWhileViewingAs::class,
+        RecordPageVisit::class,
+        PreventCachingAuthenticatedResponses::class,
+    ])
+    ->name('security.report');
 
 // 7Cav SSO (Story 1.4). `login` is the name Laravel's auth middleware redirects to.
 // Login screen + starting the handshake are guest-only; the callback stays public so
 // it can always complete the OAuth2 round-trip. Both handshake routes run under the `login`
 // rate limiter (AppServiceProvider): each hit costs a session write or a forum token exchange.
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [ForumAuthController::class, 'show'])->name('login');
+    Route::get('/login', [ForumAuthController::class, 'show'])->middleware('throttle:public-pages')->name('login');
     Route::get('/auth/redirect', [ForumAuthController::class, 'redirect'])->middleware('throttle:login')->name('auth.redirect');
 });
 // Path matches the redirect URI registered for the forum OAuth client (`{APP_URL}/auth/callback`).
@@ -352,9 +368,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/logout', [ForumAuthController::class, 'logout'])->name('logout');
 
     // The hands-on tutorial: a private practice copy of the portal for the signed-in person (App\Tutorial). Starting and
-    // starting over build a fresh copy, so they share the audited-writes limit. These three run outside the sandbox.
-    Route::post('/tutorial', [TutorialController::class, 'store'])->middleware('throttle:audited-writes')->name('tutorial.store');
-    Route::post('/tutorial/restart', [TutorialController::class, 'restart'])->middleware('throttle:audited-writes')->name('tutorial.restart');
+    // starting over build a fresh copy, so they share a small limit of their own (tutorial-starts). These three run
+    // outside the sandbox.
+    Route::post('/tutorial', [TutorialController::class, 'store'])->middleware('throttle:tutorial-starts')->name('tutorial.store');
+    Route::post('/tutorial/restart', [TutorialController::class, 'restart'])->middleware('throttle:tutorial-starts')->name('tutorial.restart');
     Route::delete('/tutorial', [TutorialController::class, 'destroy'])->middleware('throttle:audited-writes')->name('tutorial.destroy');
 
     // View-as switcher (Story 1.13, AD-9). The picker reads its options as JSON; entering and

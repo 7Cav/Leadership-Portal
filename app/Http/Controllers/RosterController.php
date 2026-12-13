@@ -52,6 +52,7 @@ use App\Repositories\UnitPatchRepository;
 use App\Repositories\UnitRepository;
 use App\Rollcall\MissingGameIdentities;
 use App\Support\Time\WeekOf;
+use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -94,6 +95,7 @@ class RosterController extends Controller
         private readonly BilletTags $billetTags,
         private readonly UnitGuidonRepository $guidons,
         private readonly UnitPatchRepository $patches,
+        private readonly TutorialSandbox $sandbox,
         private readonly StrengthTrends $strengthTrends,
         private readonly AutoExcused $autoExcused,
         private readonly MissingGameIdentities $missingIdentities,
@@ -193,8 +195,8 @@ class RosterController extends Controller
                 'syncUnit' => $syncsUnit,
                 // Make and save this unit's guidon (#446).
                 'editGuidon' => $editsGuidon,
-                // Upload or remove this unit's patch (#757): whoever commands it, any unit, never in a preview.
-                'editPatch' => $syncsUnit,
+                // Upload or remove this unit's patch (#757): whoever commands it, any unit, never in a preview or the tutorial.
+                'editPatch' => $syncsUnit && ! $this->sandbox->entered(),
                 // The Admin tab: shown when the viewer may change something on it.
                 'admin' => $editsAccountability || $editsGuidon || $syncsUnit,
             ],
