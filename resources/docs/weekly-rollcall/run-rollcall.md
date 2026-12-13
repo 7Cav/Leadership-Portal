@@ -173,6 +173,10 @@ The practice slot is kept in Zulu, so when daylight saving starts or ends where 
 
 > [!good-to-know] The portal goes by the time zone of your platoon leader's own browser, which it learns when they open the portal. A platoon with no platoon leader is not asked.
 
+## When the page says to contact S6
+
+If your section is missing setup its roll call needs, such as a game or a roll call template, a warning at the top of the roll call says what is missing and gives a code, for example "This section has no game set. Contact S6 with code RC-101." Send S6 that code and your section; it tells them what to fix. You can still mark the section meanwhile. A missing practice slot you can set yourself (see [Set the practice slot](#set-the-practice-slot)); the warning still gives its code in case you can't. Each warning goes away once the setup is fixed, and your **Home** lists them under **Needs you** too.
+
 ## Who can mark it
 
 1. The SL and ASL mark their own section.
