@@ -205,7 +205,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('platform-lookup', fn (Request $request) => Limit::perMinute(20)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
-        // "Find missing IDs" on Game identities (#1002) queues a run that reads every training server over two weeks, so
+        // "Find missing IDs" on Game identities (#1002) queues a run that reads every training server over weeks, so
         // it is capped per user: a few an hour is plenty, since the run takes minutes and the result waits on the page.
         RateLimiter::for('game-identity-auto-link', fn (Request $request) => Limit::perHour(4)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));

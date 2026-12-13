@@ -55,7 +55,7 @@ Nothing is linked at all if the ID already belongs to another trooper on one of 
 
 ## Links the portal makes on its own
 
-Every night the portal looks for the troopers with no identity on a game, and links them itself when the game's **training** servers leave no doubt who they are. Public servers are never read. It looks at the practices captured on that game, any section's, and then at the training servers over the last two weeks. A trooper is linked only when all of these are true:
+Every night the portal looks for the troopers with no identity on a game, and links them itself when the game's **training** servers leave no doubt who they are. Public servers are never read. It looks at the practices captured on that game, any section's, and then at the training servers over the last six weeks (45 days). A trooper is linked only when all of these are true:
 
 - their in-game name holds their whole forum username, such as `[7Cav] PFC Ortega.M` for **Ortega.M**;
 - of the last five sessions their name was seen in, the same ID was there in at least two, and no other ID was seen under their name;

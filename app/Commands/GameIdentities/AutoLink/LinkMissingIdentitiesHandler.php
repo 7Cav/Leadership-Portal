@@ -78,7 +78,19 @@ class LinkMissingIdentitiesHandler
 {
     public const CAPTURED_WEEKS = 26;
 
-    public const LIVE_DAYS = 14;
+    public const LIVE_DAYS = 45;
+
+    /** Lost spans in a row after which a server is not read further this run: it is down, and each try waits a timeout. */
+    public const MAX_LOST_IN_A_ROW = 3;
+
+    /**
+     * How long the live reads of one run may take, in seconds, so the run ends inside its job's timeout
+     * (900 s, `App\Jobs\LinkMissingIdentitiesJob`) with room to write its links: spans not read by then are lost.
+     */
+    public const READ_BUDGET_SECONDS = 600;
+
+    /** When this run's live reads started, the start of {@see self::READ_BUDGET_SECONDS}. */
+    private ?CarbonImmutable $readsStarted = null;
 
     public function __construct(
         private readonly ScopeResolver $scope,
@@ -174,6 +186,7 @@ class LinkMissingIdentitiesHandler
 
     private function link(?User $startedBy, bool $dryRun): AutoLinkResult
     {
+        $this->readsStarted = null;
         $allUnits = $this->units->tree()->modelKeys();
         $serving = $this->troopers->placedInAny($allUnits)->keyBy('id');
         $inScope = $startedBy === null ? $serving : $this->troopers->placedInAny($this->scope->writeScope($startedBy)->all())->keyBy('id');
@@ -300,18 +313,38 @@ class LinkMissingIdentitiesHandler
 
             [$spans, $hours] = $sources[0]->name === 'nightwatch' ? [2, 23] : [self::LIVE_DAYS, 24];
             $lost = 0;
+            $inARow = 0;
             $why = null;
+            $stopped = null;
 
             for ($span = 0; $span < $spans; $span++) {
+                // A server down for several spans in a row, or a run out of time, is not read further: the spans left
+                // are lost, so the run ends inside its job's timeout and still links what was read.
+                $this->readsStarted ??= CarbonImmutable::now();
+                $stopped ??= match (true) {
+                    $inARow >= self::MAX_LOST_IN_A_ROW => "stopped after {$inARow} in a row",
+                    $this->readsStarted->diffInSeconds(CarbonImmutable::now()) >= self::READ_BUDGET_SECONDS => 'out of time',
+                    default => null,
+                };
+
+                if ($stopped !== null) {
+                    $lost += $spans - $span;
+
+                    break;
+                }
+
                 $end = $now->modify('-'.($span * $hours).' hours');
                 $start = $end->modify("-{$hours} hours");
                 $presence = $this->readSpan($server, $start, $end, $why);
 
                 if ($presence === null) {
                     $lost++;
+                    $inARow++;
 
                     continue;
                 }
+
+                $inARow = 0;
 
                 foreach ($presence->players as $player) {
                     $sightings[] = new Sighting("live:{$server->label}:{$span}", $end, $player->playerName, $player->platformId, $player->idSource === null);
@@ -319,7 +352,8 @@ class LinkMissingIdentitiesHandler
             }
 
             if ($lost > 0) {
-                $failures[] = "{$game->name} server {$server->label}: {$lost} of {$spans} ".($hours === 24 ? 'days' : 'spans')." unread ({$why})";
+                $reasons = implode('; ', array_filter([$why, $stopped]));
+                $failures[] = "{$game->name} server {$server->label}: {$lost} of {$spans} ".($hours === 24 ? 'days' : 'spans')." unread ({$reasons})";
             }
         }
 

@@ -13,7 +13,9 @@ use Throwable;
 /**
  * The queued wrapper of the game identity link (#1002, {@see LinkMissingIdentitiesHandler}): the nightly run
  * (`'system'`) and a run a leader or Admin starts from Game identities (their user id). A run reads every training server
- * over two weeks, so it stays off the request path, gets several minutes, and runs one at a time: two runs at once would
+ * day by day over {@see LinkMissingIdentitiesHandler::LIVE_DAYS} days, within the handler's read budget
+ * ({@see LinkMissingIdentitiesHandler::READ_BUDGET_SECONDS}, kept below this job's timeout), so it stays off the
+ * request path, gets several minutes, and runs one at a time: two runs at once would
  * only race each other to the same links. A run that finds another going waits for it, put back on the queue for up to
  * {@see self::WAIT_MINUTES} minutes; a release is not a failure. A run that fails is not tried again (the next night's
  * reads afresh), and the person who started it is told on Game identities, however it failed.
