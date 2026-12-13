@@ -481,7 +481,40 @@ function beforeLink(trooperId) {
 // The server linked the player and pre-marked the trooper (a manual mark is kept, so the row takes
 // what the server says it now holds), unless the leader's own mark is newer than that answer: still
 // queued or held, or set while the link was in flight. That mark saves as manual and wins.
-function onLinked({ player, marked, trooper, before, replaced, atRisk }) {
+// A trooper from outside the section (0.9.0) is listed as a guest instead: nothing on this roll call changes, the Guests
+// list is read again, and the toast says what became of their guest entry and make-up.
+const OUTSIDE_MAKEUP = {
+    marked: 'Listed as a guest. Their own roll call shows Make-up complete for this week.',
+    kept: 'Listed as a guest. Their own roll call already had a mark for this week, so it stayed.',
+    locked: 'Listed as a guest. Their own section\'s week is locked, so no make-up was recorded there.',
+    pending: 'Listed as a guest. Their own roll call gets Make-up complete once this practice is over.',
+    staff: 'Listed as a guest. HQ staff have no roll call of their own; the server read shows on their staff report.',
+    none: 'Listed as a guest. They have no section roll call this week, so no make-up is needed.',
+};
+
+function reloadGuests() {
+    router.reload({ only: ['guests'], preserveScroll: true, preserveState: true });
+}
+
+function onLinkedOutside({ player, trooper, trooperName, guest, makeup, guestAdded, notGuest, replaced, atRisk }) {
+    unmatchedPlayers.value = unmatchedPlayers.value.filter((p) => !sameUnmatched(p, player));
+    const name = trooperName ?? `trooper ${trooper.id}`;
+    const entry = { player, trooperId: trooper.id, trooperName: name, replaced: replaced ?? null, clearMark: false, restoreMissed: false, removeGuest: Boolean(guestAdded), outside: true };
+    linkedPlayers.value = [...linkedPlayers.value.filter((e) => !sameUnmatched(e.player, player)), entry];
+    liveAtRisk.value = atRisk ?? liveAtRisk.value;
+    if (guest) reloadGuests();
+    const description = guest ? (guest.staffGuest ? OUTSIDE_MAKEUP.staff.replace('Listed as a guest', 'Listed as a staff guest') : (OUTSIDE_MAKEUP[makeup] ?? OUTSIDE_MAKEUP.marked)) : `Linked only. ${notGuest ?? ''}`.trim();
+    const toastOf = guest ? toast.success : toast.warning;
+    toastOf(`Linked ${player.playerName} to ${name}`, { description, action: { label: 'Undo', onClick: () => undoLink(entry) } });
+}
+
+function onLinked(result) {
+    if (result.outside) {
+        onLinkedOutside(result);
+
+        return;
+    }
+    const { player, marked, trooper, before, replaced, atRisk } = result;
     unmatchedPlayers.value = unmatchedPlayers.value.filter((p) => !sameUnmatched(p, player));
     const row = rows.value.find((t) => t.id === trooper.id);
     const entry = {
@@ -527,6 +560,7 @@ async function undoLink(entry) {
         replaced: entry.replaced,
         clear_mark: entry.clearMark,
         restore_missed: entry.restoreMissed,
+        ...(entry.outside ? { remove_guest: entry.removeGuest } : {}),
     }).catch(unreachable);
     if (!result.ok) {
         toast.error(`Could not undo linking ${entry.player.playerName}`, { description: messageFor(result) });
@@ -543,6 +577,14 @@ async function undoLink(entry) {
         if (posted.value) editedSincePost.value = true;
     }
     liveAtRisk.value = atRisk ?? liveAtRisk.value;
+    if (entry.outside) {
+        if (entry.removeGuest) reloadGuests();
+        toast.success(`Unlinked ${entry.player.playerName}`, {
+            description: entry.removeGuest ? `${entry.trooperName} is no longer listed as a guest here.` : `${entry.trooperName}'s ID was taken back.`,
+        });
+
+        return true;
+    }
     toast.success(`Unlinked ${entry.player.playerName}`, {
         description: cleared ? `${entry.trooperName}'s attended mark was taken back.` : entry.clearMark ? `${entry.trooperName}'s mark was changed since, so it stays.` : `${entry.trooperName}'s mark is unchanged.`,
     });
