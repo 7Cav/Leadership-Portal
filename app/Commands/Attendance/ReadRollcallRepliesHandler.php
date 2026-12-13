@@ -7,11 +7,13 @@ use App\Integration\Forum\Data\ForumPost;
 use App\Integration\Forum\ForumApi;
 use App\Integration\Forum\ForumRequestException;
 use App\Models\Attendance;
+use App\Models\RollcallReply;
 use App\Models\RollcallSignature;
 use App\Models\RollcallSource;
 use App\Models\SectionPractice;
 use App\Models\SyncRun;
 use App\Models\Trooper;
+use App\Models\Unit;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\RollcallReplyRepository;
 use App\Repositories\RollcallReplyWrite;
@@ -23,6 +25,7 @@ use App\Repositories\WeeklyReportRepository;
 use App\Rollcall\ReplyAnswer;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -63,7 +66,9 @@ use Throwable;
  *
  * One week can also be read on demand ({@see readOne()}): a leader's "Read replies now" on a posted roll call. Both
  * paths share one cache lock ({@see LOCK}), so an on-demand read never runs beside the hourly one; the hourly run waits
- * for it, the on-demand read is refused while the hourly one runs. An Admin may stand in for a trooper on one roll call
+ * for it, the on-demand read is refused while the hourly one runs. Once the lock is let go, the section's leaders are
+ * told about each reply that newly says the trooper cannot attend or asks for a make-up ({@see RollcallReplyAlerts}),
+ * never for a demo practice; a failure there never fails the read. An Admin may stand in for a trooper on one roll call
  * for testing ({@see RollcallTestSigner}): their own replies on that thread are read as that trooper's.
  */
 class ReadRollcallRepliesHandler
@@ -73,6 +78,9 @@ class ReadRollcallRepliesHandler
 
     /** The most pages of one thread a run reads; a roll call thread is a page or two. */
     private const MAX_PAGES = 20;
+
+    /** The answers a section's leaders are told about when a reply first gives them. */
+    private const ALERTED = [RollcallSignature::CannotAttend, RollcallSignature::MakeupRequested];
 
     /** The lock every read of the replies holds, so the hourly run and an on-demand read never write at once. */
     public const LOCK = 'rollcall-replies:read';
@@ -94,6 +102,7 @@ class ReadRollcallRepliesHandler
         private readonly SyncRunRepository $syncRuns,
         private readonly RollcallTestSigner $testSigners,
         private readonly DemoMode $demoMode,
+        private readonly RollcallReplyAlerts $alerts,
     ) {}
 
     /**
@@ -110,7 +119,10 @@ class ReadRollcallRepliesHandler
      */
     public function handle(int|string $triggeredBy = 'system'): RollcallRepliesRead
     {
-        return Cache::lock(self::LOCK, self::LOCK_SECONDS)->block(self::LOCK_WAIT_SECONDS, fn () => $this->readAll($triggeredBy));
+        $read = Cache::lock(self::LOCK, self::LOCK_SECONDS)->block(self::LOCK_WAIT_SECONDS, fn () => $this->readAll($triggeredBy));
+        $this->alerts->send($read->alerts);
+
+        return $read;
     }
 
     /**
@@ -132,6 +144,19 @@ class ReadRollcallRepliesHandler
             throw RollcallWeekLockedException::for($practice->section_id, $practice->week_start);
         }
 
+        $read = $this->readOneLocked($practice, $triggeredBy, $quiet);
+        $this->alerts->send($read->alerts);
+
+        return $read;
+    }
+
+    /**
+     * {@see readOne()} under the lock, which is let go before the leaders are told.
+     *
+     * @throws RepliesReadBusyException|UnreadableThreadException|ForumRequestException
+     */
+    private function readOneLocked(SectionPractice $practice, int|string $triggeredBy, bool $quiet): RollcallRepliesRead
+    {
         $lock = Cache::lock(self::LOCK, self::LOCK_SECONDS);
 
         if (! $lock->get()) {
@@ -248,6 +273,7 @@ class ReadRollcallRepliesHandler
         }
 
         $answers = array_map(fn (ForumPost $post) => ReplyAnswer::read($post->message), $latest);
+        $before = $this->replies->forPractice($practice);
 
         $this->replies->replace($practice, array_values(array_map(
             fn (int $trooperId) => new RollcallReplyWrite(
@@ -287,7 +313,47 @@ class ReadRollcallRepliesHandler
             signed: $signed,
             cleared: $cleared,
             unrecognised: count(array_filter($answers, fn (?RollcallSignature $answer) => $answer === null)),
+            alerts: $practice->is_demo ? [] : $this->newAlerts($practice, $section, $roster->keyBy('id')->all(), $latest, $answers, $before),
         );
+    }
+
+    /**
+     * The replies the section's leaders are told about ({@see RollcallReplyAlerts}): a trooper's latest reply that says
+     * they cannot attend or asks for a make-up, when the stored reply before this read was another post or said
+     * something else. A reply already read is never told twice, and a trooper who changes their answer is told again.
+     *
+     * @param  array<int, Trooper>  $roster  keyed by trooper id
+     * @param  array<int, ForumPost>  $latest
+     * @param  array<int, RollcallSignature|null>  $answers
+     * @param  Collection<int, RollcallReply>  $before  the practice's replies before this read, keyed by trooper id
+     * @return list<RollcallReplyAlert>
+     */
+    private function newAlerts(SectionPractice $practice, Unit $section, array $roster, array $latest, array $answers, Collection $before): array
+    {
+        $alerts = [];
+
+        foreach ($latest as $trooperId => $post) {
+            $answer = $answers[$trooperId] ?? null;
+            $stored = $before->get($trooperId);
+            $trooper = $roster[$trooperId] ?? null;
+
+            if (! in_array($answer, self::ALERTED, true) || $trooper === null
+                || ($stored !== null && (int) $stored->forum_post_id === $post->postId && $stored->answer === $answer)) {
+                continue;
+            }
+
+            $alerts[] = new RollcallReplyAlert(
+                sectionId: $section->id,
+                section: (string) ($section->callsign ?? $section->name),
+                weekStart: CarbonImmutable::instance($practice->week_start),
+                trooperId: $trooperId,
+                trooperCavId: $trooper->cav_id === null ? null : (int) $trooper->cav_id,
+                trooper: $trooper->display_name,
+                answer: $answer,
+            );
+        }
+
+        return $alerts;
     }
 
     /**
