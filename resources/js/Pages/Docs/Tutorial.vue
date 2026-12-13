@@ -5,6 +5,7 @@ import { PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhCheck, PhCheckCircle, Ph
 import { Button } from '@/components/ui/button';
 import DocsLayout from '@/components/docs/DocsLayout.vue';
 import GuideFeedback from '@/components/docs/GuideFeedback.vue';
+import { usePageTrail } from '@/composables/usePageTrail';
 import { useTutorialProgress } from '@/composables/useTutorialProgress';
 import { openablePage } from '@/lib/docs';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -29,6 +30,8 @@ const props = defineProps({
 });
 
 const page = usePage();
+// One breadcrumb, the shell's: Docs › Getting started › the step.
+usePageTrail(computed(() => [{ label: 'Getting started', href: null }]));
 const progress = useTutorialProgress(
     () => props.steps,
     () => ({ userId: page.props.auth?.user?.id ?? null, previewing: page.props.viewAs != null, portal: page.props.portalDone ?? [] }),
@@ -61,15 +64,6 @@ function advance() {
 
     <DocsLayout :contents="contents" :current="guide.url" :search="search" :tutorial="tutorial">
         <template #head>
-            <nav aria-label="Breadcrumb" class="mb-2 text-[12px] text-muted-foreground">
-                <ol class="flex flex-wrap items-center gap-1.5">
-                    <li><Link href="/docs" class="hover:text-foreground hover:underline">Docs</Link></li>
-                    <li aria-hidden="true">/</li>
-                    <li>Getting started</li>
-                    <li aria-hidden="true">/</li>
-                    <li aria-current="page">{{ guide.title }}</li>
-                </ol>
-            </nav>
             <header class="flex flex-wrap items-start gap-x-4 gap-y-1">
                 <div class="min-w-0 flex-1">
                     <h1 class="text-[24px] leading-8 font-semibold">{{ guide.title }}</h1>
