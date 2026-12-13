@@ -17,7 +17,6 @@ const guidedPages = Object.values(sources)
 const NO_GUIDE = {
     '/docs': 'the docs themselves',
     '/settings/demo-data': 'a testing tool, never on in production',
-    '/settings/data-transfer': 'temporary: removed once the data has moved to the live portal',
 };
 
 // Screens whose guide is still being written by the content tickets (#414 to #417). Remove a line when its guide

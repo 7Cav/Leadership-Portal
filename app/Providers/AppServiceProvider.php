@@ -164,11 +164,6 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('audited-writes', fn (Request $request) => Limit::perMinute(60)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
-        // Data transfer upload chunks (temporary): an export of a few hundred MB is a few dozen 8 MB chunks sent one after
-        // another, so this only stops a loop. Admin only, and only while the transfer switch is on.
-        RateLimiter::for('data-transfer-uploads', fn (Request $request) => Limit::perMinute(300)
-            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
-
         // The rollcall's mark autosave (3.8), sized so marking a whole section quickly never reaches it. The screen
         // debounces 700 ms and sends one batch at a time, so even a mark every 0.7 s is under 90 requests a minute, and a
         // section of 15 troopers with a practice mark and a signature each is at most 30. 240 leaves room for the
