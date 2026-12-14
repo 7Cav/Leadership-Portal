@@ -322,7 +322,7 @@ const rows = computed(() => {
             const key = hqKey(unit);
             const open = searching.value || !collapsed.value.has(key);
             const label = HQ_LABELS[unit.type] ?? unit.name ?? unitName(unit);
-            const callsign = unit.callsign ? `${unit.callsign}${HQ_LABELS[unit.type] ? ' HQ' : ''}` : null;
+            const callsign = unit.callsign ? `${shownCallsign(unit.callsign)}${HQ_LABELS[unit.type] ? ' HQ' : ''}` : null;
             out.push({ kind: 'section', key, hq: true, label, callsign, unit, open, total: own.filter((t) => !t.departed).length, shown: ownShown.length, members: own, counts: counts(own) });
             if (open) out.push(...leadRows(unit, ownShown));
             continue;
