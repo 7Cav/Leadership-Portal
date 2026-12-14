@@ -62,6 +62,7 @@ use App\Models\CrossSectionSighting;
 use App\Models\Game;
 use App\Models\GameIdentityText;
 use App\Models\PracticeCapturePlayer;
+use App\Models\RollcallPostCheck;
 use App\Models\RollcallSignature;
 use App\Models\SectionPractice;
 use App\Models\Trooper;
@@ -771,9 +772,11 @@ class RollcallController extends Controller
     }
 
     /**
-     * `threadUrl` is the forum thread it was posted in, when the leader gave it (#703).
+     * `threadUrl` is the forum thread it was posted in, when the leader gave it (#703). `check` is what the reply reader
+     * last found about the post in that thread ({@see RollcallPostCheck}): `status` null before the first read, `found`,
+     * or a flag with its `detail`, and `at` when it was read. Null with no thread link, as nothing is read then.
      *
-     * @return array{at: string, by: ?string, threadUrl: ?string}|null
+     * @return array{at: string, by: ?string, threadUrl: ?string, canUndo: bool, check: ?array{status: ?string, detail: ?string, at: ?string}}|null
      */
     private function postedProps(?SectionPractice $practice): ?array
     {
@@ -787,6 +790,11 @@ class RollcallController extends Controller
             'threadUrl' => $practice->rollcall_thread_url,
             // Whether unticking "I edited the forum post" can put back the stamp this one replaced (#766).
             'canUndo' => is_array($practice->rollcall_post_undo) && ($practice->rollcall_post_undo['at'] ?? null) !== null,
+            'check' => blank($practice->rollcall_thread_url) ? null : [
+                'status' => $practice->rollcall_post_check?->value,
+                'detail' => $practice->rollcall_post_check_detail,
+                'at' => $practice->rollcall_post_checked_at?->toIso8601String(),
+            ],
         ];
     }
 
@@ -899,6 +907,8 @@ class RollcallController extends Controller
                     'unmarked' => $unmarked,
                     'started' => $week !== null && ($week->signed > 0 || $week->marked > $week->onLoa),
                     'posted' => $week?->postedAt !== null,
+                    // The reply reader found something wrong with the post in the linked thread ({@see RollcallPostCheck}).
+                    'postFlagged' => $practice?->rollcall_posted_at !== null && $practice->rollcall_post_check?->flagged() === true,
                 ],
                 'leader' => $leaders->get($option['id'])?->display_name,
                 'practiceAt' => $this->practiceStart($practice, $slots[$option['id']] ?? null, $weekStart)?->toIso8601String(),

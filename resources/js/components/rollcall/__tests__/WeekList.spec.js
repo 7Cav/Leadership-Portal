@@ -38,6 +38,20 @@ describe('WeekList (Story 10.12)', () => {
         expect(wrapper.get('[data-section="14"] [data-stage]').text()).toBe('Closed · sent');
     });
 
+    it('flags a section whose roll call post the reply reader found wanting, until the week is closed', () => {
+        const wrapper = factory({
+            sections: [
+                row({ id: 12, name: '2nd Section', progress: { posted: true, postFlagged: true }, stage: 'open' }),
+                row({ id: 13, name: '3rd Section', progress: { posted: true, postFlagged: false }, stage: 'open' }),
+                row({ id: 14, name: '1st Section', progress: { posted: true, postFlagged: true }, stage: 'closed' }),
+            ],
+        });
+
+        expect(wrapper.get('[data-section="12"] [data-testid="post-flagged"]').text()).toBe('Check the thread');
+        expect(wrapper.find('[data-section="13"] [data-testid="post-flagged"]').exists()).toBe(false);
+        expect(wrapper.find('[data-section="14"] [data-testid="post-flagged"]').exists()).toBe(false);
+    });
+
     it('notes on each week of the rail what is left to do, and links it to the list for that week', () => {
         const items = factory().findAll('[data-testid="week-rail"] a');
 

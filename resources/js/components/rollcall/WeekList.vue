@@ -209,6 +209,14 @@ const PHONE_ROW = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-cente
                             </span>
                             <span class="order-2 justify-self-end md:order-none md:justify-self-auto">
                                 <StatusLabel v-if="STAGES[section.stage]" :tone="STAGES[section.stage].tone" :data-stage="section.stage" testid="stage">{{ STAGES[section.stage].label }}</StatusLabel>
+                                <StatusLabel
+                                    v-if="section.progress?.postFlagged && section.stage !== 'closed'"
+                                    tone="warn"
+                                    class="ml-1"
+                                    hint="The roll call post in the linked thread needs a look: open the roll call to see why"
+                                    data-testid="post-flagged"
+                                    >Check the thread</StatusLabel
+                                >
                             </span>
                         </Link>
                     </section>

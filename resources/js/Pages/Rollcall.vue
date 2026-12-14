@@ -59,6 +59,7 @@ import RollcallCreate from '@/components/rollcall/RollcallCreate.vue';
 import RepliesReadNow from '@/components/rollcall/RepliesReadNow.vue';
 import GroupPm from '@/components/rollcall/GroupPm.vue';
 import { makeupGroupPm, unsignedPm, unsignedTroopers } from '@/lib/groupPm';
+import PostCheck from '@/components/rollcall/PostCheck.vue';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
 import MoreMenu from '@/components/patterns/MoreMenu.vue';
@@ -2473,6 +2474,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                             Roll call posted <TimeAgo :at="posted.at" quiet>{{ postedLabel }}</TimeAgo><template v-if="posted.by"> by {{ posted.by }}</template>
                             <template v-if="copyStale">. Marks changed since you copied it: copy it again before you update the thread.</template>
                         </Notice>
+                        <PostCheck v-if="posted" :check="posted.check" class="mt-2" />
                         <div class="mt-5 space-y-4">
                             <FireteamPanel
                                 v-if="fireteams"

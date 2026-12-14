@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { PhCaretLeft, PhCaretRight, PhCheck, PhCheckCircle, PhCircle, PhCopy } from '@phosphor-icons/vue';
 import MotionCheck from '@/components/motion/MotionCheck.vue';
+import PostCheck from '@/components/rollcall/PostCheck.vue';
 import { Button } from '@/components/ui/button';
 import { useMotion } from '@/composables/useMotion';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,7 +20,8 @@ import { displayName, signatureOf } from '@/lib/rollcall';
 // marks (AD-12); an edit of the report reopens the roll call. As the story (Story 10.12 story match): the two numbered
 // steps, then Back and Close. The training, the notes, the checks before closing and the review fold under them.
 const props = defineProps({
-    // `{ at, by, threadUrl, canUndo }` of the latest "posted" stamp, or null.
+    // `{ at, by, threadUrl, canUndo, check }` of the latest "posted" stamp, or null; `check` is the reply reader's check of
+    // the post in the thread (`PostCheck`).
     posted: { type: Object, default: null },
     // Marks or the post changed since that stamp: the forum post needs editing again.
     editedSincePost: { type: Boolean, default: false },
@@ -125,6 +127,7 @@ function onEdited(value) {
                             Open the thread
                         </a>
                     </p>
+                    <PostCheck v-if="posted" :check="posted.check" class="mt-1" />
                     <div class="mt-2 flex flex-wrap items-center gap-4">
                         <Button variant="secondary" :disabled="!postReady" data-testid="close-copy" @click="emit('copy')">
                             <MotionCheck v-if="copyFlash" play class="size-4" data-testid="copied-check" /><PhCopy v-else />{{ copied ? 'Copy again' : 'Copy the post' }}

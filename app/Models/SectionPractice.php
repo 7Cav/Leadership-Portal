@@ -23,7 +23,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * written only for the audited `ConfirmSectionPractice` Command, as is `not_held`, which says the leader confirmed the
  * practice did not take place (#634), and `rollcall_thread_url`, the forum thread it was posted in (#703). `flow_version` is the roll call flow the week follows (#703, `RollcallFlow`),
  * given once when the Repository layer makes the row; `rollcall_created_at`/`_by` record a flow 2 roll call being
- * created, written only for the audited `CreateRollcall` Command.
+ * created, written only for the audited `CreateRollcall` Command. `rollcall_post_check`/`_detail`/`_checked_at` are what
+ * the reply reader last found about the roll call post itself ({@see RollcallPostCheck}), written only by the Repository
+ * layer for that reader and cleared there when the thread link changes or the posted mark is undone.
  */
 #[Fillable(['section_id', 'week_start', 'flow_version'])]
 class SectionPractice extends Model
@@ -41,6 +43,9 @@ class SectionPractice extends Model
             'rollcall_posted_at' => 'immutable_datetime',
             // The stamp a "mark posted" replaced, for Undo (`{at, by, threadUrl}`): written only by the Repository layer.
             'rollcall_post_undo' => 'array',
+            // Whether the linked thread's opening post checked out, and when: written only by the Repository layer.
+            'rollcall_post_check' => RollcallPostCheck::class,
+            'rollcall_post_checked_at' => 'immutable_datetime',
             'confirmed_at' => 'immutable_datetime',
             'flow_version' => 'integer',
             'rollcall_created_at' => 'immutable_datetime',

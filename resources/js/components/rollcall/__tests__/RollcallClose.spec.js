@@ -40,6 +40,17 @@ describe('RollcallClose (#703)', () => {
         expect(wrapper.get('[data-testid="close-post"]').text()).toContain('edit the post you made on 14NOV26');
     });
 
+    it('shows the reply reader\'s check of the post with the thread link, and nothing without a link', () => {
+        expect(factory().find('[data-testid="post-check"]').exists()).toBe(false);
+
+        const found = factory({ posted: { ...POSTED, threadUrl: 'https://7cav.us/threads/rc.5/', check: { status: 'found', detail: null, at: '2026-11-14T19:05:00+00:00' } } });
+        expect(found.get('[data-testid="close-post"] [data-testid="post-check"]').text()).toBe('Post found in the thread, checked 14NOV26 19\u200A05Z');
+
+        const flagged = factory({ posted: { ...POSTED, threadUrl: 'https://7cav.us/threads/rc.5/', check: { status: 'not_leader', detail: 'Nextdoor.N', at: '2026-11-14T19:05:00+00:00' } } });
+        expect(flagged.get('[data-testid="post-check"]').attributes('data-state')).toBe('flagged');
+        expect(flagged.get('[data-testid="post-check"]').text()).toContain('started by Nextdoor.N');
+    });
+
     it('lists what is done before closing, the forum post only once it was edited after the last change', () => {
         expect(checks(factory())).toEqual({ confirmed: true, marked: true, edited: false });
         expect(checks(factory({ editedSincePost: false }))).toEqual({ confirmed: true, marked: true, edited: true });
