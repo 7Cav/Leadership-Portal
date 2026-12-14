@@ -57,6 +57,8 @@ import TrainingCard from '@/components/rollcall/TrainingCard.vue';
 import RollcallClose from '@/components/rollcall/RollcallClose.vue';
 import RollcallCreate from '@/components/rollcall/RollcallCreate.vue';
 import RepliesReadNow from '@/components/rollcall/RepliesReadNow.vue';
+import GroupPm from '@/components/rollcall/GroupPm.vue';
+import { makeupGroupPm, unsignedPm, unsignedTroopers } from '@/lib/groupPm';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
 import MoreMenu from '@/components/patterns/MoreMenu.vue';
@@ -198,6 +200,8 @@ const props = defineProps({
     weekRail: { type: Array, default: () => [] },
     // Demo history is held in the portal (#115): the week list says its figures include it (11DEC26).
     demoHistory: { type: Boolean, default: false },
+    // cavbot2 is configured (0.9.0): the signatures step offers "Message on Discord" beside the forum PM links.
+    discord: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -1484,6 +1488,12 @@ const signIntro = computed(() => {
 const openCount = computed(() => practiceGroups(rows.value, true).reduce((sum, group) => sum + group.troopers.length, 0));
 // Who owes a make-up (2026-10-30): earlier weeks from the server, this week read live from the cards.
 const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOwed.value, props.week.date));
+// "PM the unsigned" (0.9.0): forum PM links to everyone still unsigned while the week's signatures are open, and to
+// everyone who owes a make-up, on the signatures step; "Message on Discord" beside them only with cavbot2 configured.
+const unsignedCount = computed(() => (props.week.isCurrent ? unsignedTroopers(orderedRows.value).length : 0));
+const unsignedGroup = computed(() => unsignedPm(page.props.forum?.baseUrl, orderedRows.value, props.week.date));
+const makeupGroup = computed(() => makeupGroupPm(page.props.forum?.baseUrl, makeupOwed.value));
+const discordOffered = computed(() => props.discord && !previewReason.value);
 </script>
 
 <template>
@@ -1916,6 +1926,28 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                 :disabled-reason="readOnlyReason"
                                 @read="onRepliesRead"
                             />
+                            <div v-if="unsignedCount || makeupOwed.length" class="mt-3 space-y-2" data-testid="group-pms">
+                                <GroupPm
+                                    v-if="unsignedCount"
+                                    kind="unsigned"
+                                    :label="`${unsignedCount} unsigned`"
+                                    :section-id="section.id"
+                                    :week="week.date"
+                                    :pm="unsignedGroup"
+                                    :discord="discordOffered"
+                                    :disabled-reason="readOnlyReason"
+                                />
+                                <GroupPm
+                                    v-if="makeupOwed.length"
+                                    kind="makeup"
+                                    :label="`${makeupOwed.length} ${makeupOwed.length === 1 ? 'owes' : 'owe'} a make-up`"
+                                    :section-id="section.id"
+                                    :week="week.date"
+                                    :pm="makeupGroup"
+                                    :discord="discordOffered"
+                                    :disabled-reason="previewReason"
+                                />
+                            </div>
                         </div>
                         <div class="flex shrink-0 items-center gap-1" data-testid="sign-mark-toolbar">
                             <Button v-if="editable && unmarked.length" variant="secondary" data-testid="mark-all-present" @click="markAllPresent"><PhCheck />Mark the rest attended at SP</Button>
@@ -2076,6 +2108,28 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                         <p class="mt-0.5 max-w-[62ch] text-[13px] text-muted-foreground">
                             Signatures are read from the replies in the roll call thread every hour. Set one by hand for a trooper who told you directly; a reply never overwrites it.
                         </p>
+                        <div v-if="unsignedCount || makeupOwed.length" class="mt-3 space-y-2" data-testid="group-pms">
+                            <GroupPm
+                                v-if="unsignedCount"
+                                kind="unsigned"
+                                :label="`${unsignedCount} unsigned`"
+                                :section-id="section.id"
+                                :week="week.date"
+                                :pm="unsignedGroup"
+                                :discord="discordOffered"
+                                :disabled-reason="readOnlyReason"
+                            />
+                            <GroupPm
+                                v-if="makeupOwed.length"
+                                kind="makeup"
+                                :label="`${makeupOwed.length} ${makeupOwed.length === 1 ? 'owes' : 'owe'} a make-up`"
+                                :section-id="section.id"
+                                :week="week.date"
+                                :pm="makeupGroup"
+                                :discord="discordOffered"
+                                :disabled-reason="previewReason"
+                            />
+                        </div>
                     </div>
                     <div v-if="unreadReplies.length" class="mt-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-[13px]" data-testid="unread-replies">
                         <p class="font-semibold">Replied, but no answer recognised</p>

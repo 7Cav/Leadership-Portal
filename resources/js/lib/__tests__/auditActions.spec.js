@@ -95,6 +95,8 @@ const WRITTEN = [
         'roadmap.topic_moved',
         'roadmap.topic_updated',
         'rollcall.created',
+        'rollcall.discord.makeup',
+        'rollcall.discord.unsigned',
         'rollcall.post_undone',
         'rollcall.posted',
         'staff_practice.recorded',

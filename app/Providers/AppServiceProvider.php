@@ -6,6 +6,7 @@ use App\Commands\Capture\CaptureSources;
 use App\Commands\Capture\TelemetryCredentials;
 use App\Integration\BattleMetrics\BattleMetricsApi;
 use App\Integration\Cav\CavApi;
+use App\Integration\Cavbot\CavbotApi;
 use App\Integration\Crcon\CrconApi;
 use App\Integration\Forum\ForumApi;
 use App\Integration\GoogleDrive\GoogleDriveApi;
@@ -52,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(CavApi::class, fn () => new CavApi(config('services.cav')));
 
         // The CRCON presence seam (AD-3, Story 7.3). Key and URL come from config (env only, AD-23).
+        $this->app->singleton(CavbotApi::class, fn () => new CavbotApi(config('services.cavbot')));
         $this->app->singleton(CrconApi::class, fn () => new CrconApi(config('services.crcon')));
 
         // The BattleMetrics presence seam (AD-3, Story 7.4). Key and server id come from config (env only, AD-23).
