@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { PhGameController, PhLockSimple, PhMagnifyingGlass, PhPlus, PhUploadSimple } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
@@ -102,6 +102,14 @@ const mainMissing = computed(() => props.troopers.filter((trooper) => mainOf(tro
 const otherLinked = (trooper) => linkedOf(trooper).filter((p) => !p.retired && p.value !== trooper.mainGame);
 const short = (p) => p.abbreviation || p.label;
 const queue = computed(() => ({ needs: needsLink.value, main: mainMissing.value, none: noIdentity.value })[view.value] ?? props.troopers);
+
+// The table draws the queue a page at a time (13DEC26): a regiment's few hundred troopers times every game's column drew
+// some 25,000 elements at once. The counts and coverage still read every trooper; only the rows on screen are capped.
+const PAGE = 100;
+const shownRows = ref(PAGE);
+watch(view, () => (shownRows.value = PAGE));
+const visibleQueue = computed(() => queue.value.slice(0, shownRows.value));
+const hiddenRows = computed(() => Math.max(0, queue.value.length - shownRows.value));
 
 // Coverage counts troopers, not game slots: each one whose unit plays a game, and whether they are linked on it. Other games
 // are optional, so a trooper missing only those is not counted against the leader (C/ACD feedback, 59 of 576).
@@ -554,7 +562,7 @@ function undoAuto(value) {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="trooper in queue"
+                            v-for="trooper in visibleQueue"
                             :key="trooper.id"
                             :data-testid="`row-${trooper.id}`"
                             :class="cn('h-11 border-b border-border last:border-b-0 hover:bg-muted/50', selectedId === trooper.id && 'bg-primary/8 hover:bg-primary/8')"
@@ -604,6 +612,11 @@ function undoAuto(value) {
                         </tr>
                     </tbody>
                 </table>
+                <div v-if="hiddenRows" class="flex items-center gap-3 border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground" data-testid="queue-more">
+                    Showing {{ visibleQueue.length }} of {{ queue.length }}.
+                    <Button variant="secondary" size="sm" data-testid="queue-show-more" @click="shownRows += PAGE">Show {{ Math.min(PAGE, hiddenRows) }} more</Button>
+                    <Button v-if="hiddenRows > PAGE" variant="ghost" size="sm" data-testid="queue-show-all" @click="shownRows = queue.length">Show all</Button>
+                </div>
             </div>
         </template>
     </div>
