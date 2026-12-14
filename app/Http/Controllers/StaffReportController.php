@@ -83,8 +83,13 @@ class StaffReportController extends Controller
         ]);
     }
 
-    public function show(Request $request, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, StaffReportOwed $owed, WeekEvents $weekEvents, int $trooper, string $week): Response
+    public function show(Request $request, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, StaffReportOwed $owed, WeekEvents $weekEvents, int $trooper, string $week): Response|RedirectResponse
     {
+        // A link with another day of the week opens the week (its Saturday), before anything else is read.
+        if (($opens = WeekOf::otherDayOf($week)) !== null) {
+            return redirect()->route('staff-report.show', ['trooper' => $trooper, 'week' => $opens->toDateString()]);
+        }
+
         $trooper = $this->troopers->find($trooper) ?? abort(404);
         $weekStart = $this->weekStart($week);
         $user = $request->user();

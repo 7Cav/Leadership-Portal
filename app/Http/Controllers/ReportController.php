@@ -126,8 +126,13 @@ class ReportController extends Controller
         private readonly FirstWeek $firstWeek,
     ) {}
 
-    public function show(Request $request, UnaccountedSuggestions $suggestions, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, int $unit, string $week): Response
+    public function show(Request $request, UnaccountedSuggestions $suggestions, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, int $unit, string $week): Response|RedirectResponse
     {
+        // A link with another day of the week opens the week (its Saturday), before anything else is read.
+        if (($opens = WeekOf::otherDayOf($week)) !== null) {
+            return redirect()->route('reports.show', ['unit' => $unit, 'week' => $opens->toDateString()]);
+        }
+
         $unit = $this->unitInScope($request, $unit);
         $weekStart = $this->weekStart($week);
         $report = $this->reports->find($unit->id, $weekStart);
