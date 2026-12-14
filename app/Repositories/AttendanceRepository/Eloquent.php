@@ -365,11 +365,21 @@ class Eloquent implements AttendanceRepository
                 ...self::timingColumns(),
             ]);
 
-        $practices = $found->keyBy(fn (object $row) => $row->section_id.'|'.CarbonImmutable::parse($row->week_start, 'UTC')->toDateString());
+        // A regiment's window is tens of thousands of trooper-weeks over a few thousand practices, so what depends only
+        // on the practice or the week is worked out once each (13DEC26: the regiment roster spent seconds here).
+        $days = [];
+        $dayOf = function (string $raw) use (&$days): string {
+            return $days[$raw] ??= CarbonImmutable::parse($raw, 'UTC')->toDateString();
+        };
+        $practices = $found->keyBy(fn (object $row) => $row->section_id.'|'.$dayOf((string) $row->week_start));
         $rows = $found->whereNotNull('trooper_id')->keyBy(fn (object $row) => $row->trooper_id.'|'.$row->id);
         // A practice still to come, and not confirmed, holds nothing and its marks wait (#634).
         $now = CarbonImmutable::now();
-        $stateOf = fn (object $practice) => self::timingState($practice, $now);
+        $states = [];
+        $stateOf = function (object $practice) use (&$states, $now): string {
+            return $states[$practice->id] ??= self::timingState($practice, $now);
+        };
+        $weekStarts = [];
 
         $statusOf = fn (array $option) => $option['row']?->status === null
             ? null
@@ -381,21 +391,44 @@ class Eloquent implements AttendanceRepository
             ksort($weeks);
 
             foreach ($weeks as $week => $sections) {
-                $options = collect($sections)
-                    ->map(fn (int $sectionId) => $practices->get($sectionId.'|'.$week))
-                    ->filter()
-                    ->map(fn (object $practice) => ['practice' => $practice, 'row' => $rows->get($trooperId.'|'.$practice->id)])
-                    ->values();
+                // Plain arrays, not collections: this runs once per trooper-week.
+                $options = [];
+                foreach ($sections as $sectionId) {
+                    $practice = $practices->get($sectionId.'|'.$week);
+                    if ($practice !== null) {
+                        $options[] = ['practice' => $practice, 'row' => $rows->get($trooperId.'|'.$practice->id)];
+                    }
+                }
 
                 // No practice row that week at any section they were in: no counting mark, as before.
-                if ($options->isEmpty()) {
+                if ($options === []) {
                     continue;
                 }
 
-                $chosen = $options->last(fn (array $option) => $statusOf($option)?->attended() ?? false)
-                    ?? $options->last(fn (array $option) => $statusOf($option) !== null)
-                    ?? $options->last();
-                $signedAt = $signed($chosen) ? $chosen : $options->first($signed);
+                // The last option they attended, else the last one with a mark, else the last one.
+                $attendedAt = null;
+                $markedAt = null;
+                foreach ($options as $option) {
+                    $status = $statusOf($option);
+                    if ($status !== null) {
+                        $markedAt = $option;
+                        if ($status->attended()) {
+                            $attendedAt = $option;
+                        }
+                    }
+                }
+                $chosen = $attendedAt ?? $markedAt ?? $options[array_key_last($options)];
+                $signedAt = null;
+                if ($signed($chosen)) {
+                    $signedAt = $chosen;
+                } else {
+                    foreach ($options as $option) {
+                        if ($signed($option)) {
+                            $signedAt = $option;
+                            break;
+                        }
+                    }
+                }
                 $row = $chosen['row'];
                 $recorded = $row?->status === null ? null : AttendanceStatus::from($row->status);
                 // A mark held back only because the practice is still to come: the roster shows it as pending.
@@ -404,7 +437,7 @@ class Eloquent implements AttendanceRepository
 
                 $marks[] = new CountingMark(
                     trooperId: (int) $trooperId,
-                    weekStart: CarbonImmutable::parse($week, 'UTC'),
+                    weekStart: $weekStarts[$week] ??= CarbonImmutable::parse($week, 'UTC'),
                     status: $statusOf($chosen),
                     // Unsigned when they have no row, or signed at none of the week's practices.
                     rollcall: $signedAt === null ? RollcallSignature::Unsigned : RollcallSignature::from($signedAt['row']->rollcall),
