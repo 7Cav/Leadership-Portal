@@ -89,6 +89,8 @@ Once the roll call is marked posted with its thread link, the portal reads the r
 
 > [!good-to-know] **Make-up requested** counts as signed. The trooper then shows **Owes a make-up** here and on Home's **Needs you** until you mark **Make-up complete** for that week, or a host section adds them as a guest.
 
+> [!good-to-know] To point a trooper to a make-up, choose **Find a make-up** beside their name in the **Owes a make-up** list (step 3, **Review and post**, or **Close for review** on the new roll call). It lists the other sections that play your game and practise this Cav week, any battalion, with the day and Zulu time and the game's training server. The ones still to come are first; the ones already over are dimmed below them. Once this week's are all over, next week's are listed. Pick one and **Send makeup PM** opens the forum's message form with that practice in the title.
+
 ## Remind who has not signed
 
 Under the intro of **Sign and mark** (on a week from before the new roll call, **Signatures**), a line says how many are still unsigned this week, and another how many owe a make-up.

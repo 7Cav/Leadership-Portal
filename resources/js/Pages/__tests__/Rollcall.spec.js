@@ -547,6 +547,15 @@ describe('Rollcall page', () => {
             expect(wrapper.find('[data-trooper="3"] [data-testid="owes-makeup"]').exists()).toBe(false);
         });
 
+        it('offers the make-up finder by each trooper who owes a make-up, and none without its prop', async () => {
+            page.url = '/rollcall/12?step=3';
+            const troopers = [trooper(3, 'makeup_requested', null)];
+            const practices = { state: 'listed', game: 'Hell Let Loose', week: '2026-10-03', servers: [], items: [] };
+
+            expect(factory({ troopers, makeupPractices: practices }).find('[data-testid="makeup-owed"] [data-testid="makeup-finder"]').exists()).toBe(true);
+            expect(factory({ troopers }).find('[data-testid="makeup-owed"] [data-testid="makeup-finder"]').exists()).toBe(false);
+        });
+
         it('shows an automatic Excused pressed and badged, and lets the leader override it by hand', async () => {
             page.url = '/rollcall/12?step=2';
             const wrapper = factory({ troopers: [trooper(3, 'unsigned', null, { excused: 'transfer' })] });

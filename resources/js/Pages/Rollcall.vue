@@ -193,6 +193,9 @@ const props = defineProps({
     // The week's events on the 7Cav calendar for the section's game (#751, `Rollcall\WeekEvents`), which a template prints
     // as `{{events}}`: `{ state, game, items: [{ name, start, url }], readAt, lastReadFailed, frozen }`. Null for the picker.
     events: { type: Object, default: null },
+    // The make-up finder (0.9.0, `Commands\Practices\MakeupPractices`): the other sections' practices this Cav week that
+    // play the section's game, `{ state, game, week, servers, items }`, for whoever owes a make-up. Null for the picker.
+    makeupPractices: { type: Object, default: null },
     // Which roll call flow the week follows (#703): `{ version, created: { at, by } | null }`. Null for the picker.
     flow: { type: Object, default: null },
     // The section's report draft for the close step (#703): `{ notes, unaccounted, reasons }`. Null for the picker.
@@ -1882,7 +1885,15 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                     @change-date="editSlot()"
                 />
             </template>
-            <StepReview :troopers="orderedRows" :at-risk="liveAtRisk" :makeup-owed="makeupOwed" :fix-step="3" @go="go" />
+            <StepReview
+                :troopers="orderedRows"
+                :at-risk="liveAtRisk"
+                :makeup-owed="makeupOwed"
+                :makeup-practices="makeupPractices"
+                :current-week="week.current"
+                :fix-step="3"
+                @go="go"
+            />
         </RollcallClose>
 
         <div v-else :class="cn('grid grid-cols-1 items-start gap-6', !cycle && 'xl:grid-cols-[minmax(0,1fr)_18.5rem]')">
@@ -2384,7 +2395,15 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                             </p>
                         </div>
                     </div>
-                    <StepReview :troopers="orderedRows" :at-risk="liveAtRisk" :makeup-owed="makeupOwed" :upcoming="upcoming" @go="go">
+                    <StepReview
+                        :troopers="orderedRows"
+                        :at-risk="liveAtRisk"
+                        :makeup-owed="makeupOwed"
+                        :makeup-practices="makeupPractices"
+                        :current-week="week.current"
+                        :upcoming="upcoming"
+                        @go="go"
+                    >
                         <template #changes>
                             <section aria-labelledby="review-changes" class="rounded-lg border border-border bg-card" data-testid="changes">
                                 <div class="flex items-baseline justify-between gap-3 px-4 pt-3.5 pb-1">

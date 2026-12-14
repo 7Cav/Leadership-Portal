@@ -42,6 +42,7 @@ use App\Commands\GameIdentities\UndoUnmatchedLink;
 use App\Commands\GameIdentities\UndoUnmatchedLinkHandler;
 use App\Commands\GameIdentities\UnmatchedPlayerResolutionException;
 use App\Commands\Practices\ConfirmClockChange;
+use App\Commands\Practices\MakeupPractices;
 use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Practices\RollcallSetupGaps;
 use App\Commands\Practices\SectionsWithoutSlot;
@@ -172,6 +173,7 @@ class RollcallController extends Controller
         private readonly ChainOfCommand $chainOfCommand,
         private readonly WeekEvents $weekEvents,
         private readonly RollcallSetupGaps $setupGaps,
+        private readonly MakeupPractices $makeupPractices,
         private readonly FirstWeek $firstWeek,
     ) {}
 
@@ -247,6 +249,9 @@ class RollcallController extends Controller
             // The week's events on the 7Cav calendar for the section's game (#751), read from the cache, which the post
             // prints as `{{events}}`: as the report froze them once it is sent.
             'events' => $this->eventsProps($section, $weekStart),
+            // The make-up finder (0.9.0): the other sections' practices this Cav week that play the section's game, for a
+            // trooper who owes a make-up. Once per page, the same for every trooper on it, and not read on a partial reload that leaves it out.
+            'makeupPractices' => fn () => $this->makeupPractices->forSection($section),
             'report' => $this->reportProps($section, $weekStart),
             // Which roll call flow the week follows and whether its roll call was created (#703).
             'flow' => $this->cycle->flow($section, $weekStart),
