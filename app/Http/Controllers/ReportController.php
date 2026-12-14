@@ -57,6 +57,7 @@ use App\Repositories\CountingMark;
 use App\Repositories\PlatoonTrainingTopicRepository;
 use App\Repositories\ReportEditWindow;
 use App\Repositories\ReportRevisionTrail;
+use App\Repositories\RollcallReplyRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitCommandMappingRepository;
@@ -65,6 +66,7 @@ use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
 use App\Repositories\WeeklyReportAlreadySentException;
 use App\Repositories\WeeklyReportRepository;
+use App\Rollcall\LateSignature;
 use App\Rollcall\RollcallRoster;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
@@ -120,6 +122,7 @@ class ReportController extends Controller
         private readonly SectionsWithoutSlot $withoutSlot,
         private readonly ConfirmClockChange $clockChange,
         private readonly UnitCommandMappingRepository $commands,
+        private readonly RollcallReplyRepository $replies,
         private readonly FirstWeek $firstWeek,
     ) {}
 
@@ -778,10 +781,11 @@ class ReportController extends Controller
         $excused = $this->autoExcused->forTroopers($roster->pluck('id')->all(), $weekStart);
         // The one LOA rule (AD-21), as the roll call and the roster read it: a covered week reads LOA on both halves.
         $covers = $this->loaCoverage->forTroopers($roster->pluck('id')->all(), $weekStart);
+        $late = $this->lateSignatures($section, $weekStart);
 
         $week = $weekStart->toDateString();
 
-        return $roster->map(function (Trooper $trooper) use ($marks, $kpis, $excused, $covers, $week) {
+        return $roster->map(function (Trooper $trooper) use ($marks, $kpis, $excused, $covers, $late, $week) {
             /** @var CountingMark|null $mark */
             $mark = $marks->get($trooper->id);
             /** @var TrooperAttendance|null $reading */
@@ -805,8 +809,27 @@ class ReportController extends Controller
                 'excused' => $excused[$trooper->id] ?? null,
                 // Asked for a make-up on this week's roll call and none recorded: the send asks whether they made it up.
                 'owesMakeup' => in_array($week, $reading->makeupOwedWeeks ?? [], true),
+                // When a late signature was given ({@see LateSignature}), null when in time or set by hand.
+                'lateSignedAt' => $late[$trooper->id] ?? null,
             ];
         })->values()->all();
+    }
+
+    /**
+     * The section's signatures this week that a reply gave after the week ended: trooper id => when ({@see LateSignature}),
+     * read off the roll call thread's replies as the roll call page reads them. Empty with no practice or no thread.
+     *
+     * @return array<int, string>
+     */
+    private function lateSignatures(Unit $section, CarbonImmutable $weekStart): array
+    {
+        $practice = $this->practices->find($section->id, $weekStart);
+
+        if ($practice === null || blank($practice->rollcall_thread_url)) {
+            return [];
+        }
+
+        return LateSignature::forPractice($this->attendance->forPractice($practice)->keyBy('trooper_id'), $this->replies->forPractice($practice), $weekStart);
     }
 
     /**

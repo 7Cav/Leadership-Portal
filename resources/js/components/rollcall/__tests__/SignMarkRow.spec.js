@@ -34,6 +34,14 @@ describe('SignMarkRow (Story 10.12)', () => {
         expect(wrapper.get('[data-testid="leave-from"]').text()).toBe('Leave from 12OCT26');
     });
 
+    it('marks a signature a reply gave after the week ended Late, with when, and nothing on one in time (0.9.0)', () => {
+        const wrapper = factory({ rollcall: 'will_attend', rollcallSource: 'reply', lateSignedAt: '2026-12-19T03:12:00+00:00' });
+
+        expect(wrapper.get('[data-testid="late-badge"]').text()).toBe('Late');
+        expect(wrapper.get('[data-testid="late-details"]').text()).toBe('Signed 19DEC26 03\u200A12Z, after the week ended');
+        expect(factory({ rollcall: 'will_attend', rollcallSource: 'reply', lateSignedAt: null }).find('[data-testid="late-badge"]').exists()).toBe(false);
+    });
+
     it('sets the SP mark on a swipe right', async () => {
         const wrapper = factory();
         const li = wrapper.get('li');

@@ -81,6 +81,8 @@ Once the roll call is marked posted with its thread link, the portal reads the r
 
 > [!good-to-know] A signature you set by hand is never overwritten by a reply. If the trooper's reply says something else, the card shows **Reply says** and their answer, with a link to the reply, so you can see the difference.
 
+> [!good-to-know] A trooper signed from a reply posted after the Cav week ended (from 0000Z on the Saturday after) shows **Late** beside their name. Hover or tap it to see when they signed. A late signature still counts as signed for RC. Only leaders see it, here and on the section's report draft; the forum post never shows it. A signature you set by hand is never marked late.
+
 > [!good-to-know] On **Sign and mark**, a trooper whose leave covers the week shows a dashed, locked label instead of the two choices: both are set from the LOA thread, not by hand. On a week from before the new roll call, troopers whose leave covers the week are locked and listed under **On LOA**, with the **LOA** button pressed on both tabs from the LOA data. Every other trooper shows the **LOA** button unpressed: it cannot be clicked, it is set only from the LOA thread. They post as LOA; you do not mark them. A trooper whose leave starts next Cav week shows **Leave from** and the date; mark them as usual this week.
 
 > [!good-to-know] **Excused** counts for nothing, like LOA: the week leaves the trooper's RC or SP and is accounted on the report. A trooper's first week in your section after a transfer, and a new recruit's first week, are excused for you: the card shows **Excused, automatic**. Choose any other button to override it.

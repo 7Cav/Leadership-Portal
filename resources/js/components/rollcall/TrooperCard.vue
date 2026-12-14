@@ -17,6 +17,7 @@ import {
     fullName,
     initials,
     isLocked,
+    lateNote,
     optionsFor,
     owesMakeup,
     placementNote,
@@ -91,6 +92,8 @@ const valueLabel = computed(() => (props.kind === 'signature' ? signatureLabel(v
 // The trooper's latest reply on the thread, on the signature step only: one the reader could not read, or one whose
 // answer differs from the signature a leader set by hand.
 const reply = computed(() => (props.kind === 'signature' ? replyNote(props.trooper) : null));
+// A signature a reply gave after the week ended, on the signature step only: when it was given, in its popover.
+const late = computed(() => (props.kind === 'signature' ? lateNote(props.trooper) : null));
 const name = computed(() => fullName(props.trooper));
 // On a week that has ended: moved out or departed since, or joined partway through it.
 const note = computed(() => placementNote(props.trooper.placement));
@@ -216,6 +219,7 @@ const TONE = {
                                 <PhSignature class="size-3.5" aria-hidden="true" />
                                 {{ signatureLine(trooper, valueLabel) }}
                             </span>
+                            <StatusLabel v-if="late" tone="warn" :hint="late.hint" :details="late.details" data-testid="late-badge" testid="late">{{ late.label }}</StatusLabel>
                             <component
                                 :is="reply.url ? 'a' : 'span'"
                                 v-if="reply"
