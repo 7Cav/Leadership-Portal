@@ -181,6 +181,10 @@ whose practice is early in the week can post its roll call days before: create i
 mark it posted with its thread link. The hourly reply reader reads that thread from then on. Signing and marking,
 practice confirmation, capture, guests and the report stay closed until the week starts; the page says so.
 
+A weekly class keeps its topic, so until a week's roll call is created its Create step offers the topic of the section's
+most recent earlier week that had one (up to four weeks back), under the topic field with "Use it again". It never fills
+the field on its own, and only the topic carries over: the date comes from the practice slot.
+
 1. Signatures: for each trooper, Will attend, Will not attend, Make-up requested, Excused or Unsigned, as signed on the
    forum's roll call thread. Make-up requested counts as signed; Excused takes the week out of RC. Once the roll call
    is marked posted with its thread link, the replies in that thread are read every hour and each trooper is signed
