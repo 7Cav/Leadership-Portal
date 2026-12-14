@@ -75,6 +75,12 @@ class InvalidAttendanceMarkException extends RuntimeException
         return new self('There is no posted mark to undo. Reload the page to see the roll call as it is.');
     }
 
+    /** "Count this week" for a week the portal does not excuse automatically: nothing to count (13DEC26). */
+    public static function notAutoExcused(): self
+    {
+        return new self('This week is not excused automatically for this trooper, so there is nothing to count. Reload the page to see the roll call as it is.');
+    }
+
     /**
      * @param  list<int>  $trooperIds
      */

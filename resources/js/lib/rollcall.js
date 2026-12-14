@@ -51,6 +51,34 @@ export function excusedReason(reason) {
     return EXCUSED_REASONS[reason] ?? null;
 }
 
+// The reason line of an automatic Excused on a roll call row (13DEC26): "Excused: joined this week", with the day in its
+// title, or "Counted: joined this week" once a leader chose Count this week. `trooper.autoExcused` is the server's
+// `AutoExcused::detailsFor()` ({ reason, on, counted, countedBy }); a row without it falls back to `excused` alone.
+// Shown only while the automatic Excused covers a fact nobody recorded, as before: `kind` narrows that to the signature
+// or the practice half, either half when left out. Null when there is nothing to say.
+const EXCUSED_WHY = { recruit: 'joined this week', transfer: 'transferred in this week' };
+const EXCUSED_EVENT = { recruit: 'Joined the Cav', transfer: 'Placed in this section' };
+
+export function excusedNote(trooper, kind = null) {
+    const detail = trooper.autoExcused ?? (trooper.excused ? { reason: trooper.excused, on: null, counted: false, countedBy: null } : null);
+    if (!detail || !EXCUSED_WHY[detail.reason]) return null;
+
+    const asExcused = { ...trooper, excused: detail.reason };
+    const covers = kind === 'signature' ? autoExcusesSignature(asExcused) : kind === 'practice' ? autoExcusesPractice(asExcused) : autoExcusesSignature(asExcused) || autoExcusesPractice(asExcused);
+    if (!covers) return null;
+
+    const event = `${EXCUSED_EVENT[detail.reason]}${detail.on ? ` ${forumDate(`${detail.on}T00:00:00Z`)}` : ''}.`;
+    if (detail.counted) {
+        return {
+            label: `Counted: ${EXCUSED_WHY[detail.reason]}`,
+            title: `${event} Counts like any other week${detail.countedBy ? `, set by ${detail.countedBy}` : ''}.`,
+            counted: true,
+        };
+    }
+
+    return { label: `Excused: ${EXCUSED_WHY[detail.reason]}`, title: `${event} The first week is excused automatically.`, counted: false };
+}
+
 // The automatic Excused covers a fact only while no one recorded it: an unsigned signature, and a practice mark that is
 // empty or an automatic one that is not attended. Whatever a leader sets wins. The server reads the same rule
 // (`AutoExcused::excusesSignature()` / `excusesPractice()`).

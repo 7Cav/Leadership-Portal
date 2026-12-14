@@ -99,6 +99,8 @@ const WRITTEN = [
         'rollcall.discord.unsigned',
         'rollcall.post_undone',
         'rollcall.posted',
+        'rollcall.week_counted',
+        'rollcall.week_excused',
         'staff_practice.recorded',
         'staff_practice.removed',
         'staff_report.edited',

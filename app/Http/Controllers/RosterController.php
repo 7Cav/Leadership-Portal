@@ -495,7 +495,7 @@ class RosterController extends Controller
 
     /**
      * @param  Collection<int, CountingMark>  $marks  this trooper's marks over the history window
-     * @param  array<string, string>  $excused  their automatically excused history weeks ({@see AutoExcused})
+     * @param  array<string, array{reason: string, on: string, counted: bool, countedBy: ?string}>  $excused  their automatically excused history weeks, counted ones included ({@see AutoExcused::detailsOverWeeks()})
      * @param  list<string>  $loaWeeks  the history weeks their leave covers ({@see loaWeeks()})
      * @param  array{weeks: list<?array<string, mixed>>, reports: ?array<string, int>}|null  $staff  their staff report weeks ({@see staffWeeks()})
      * @return array<string, mixed>
@@ -555,8 +555,11 @@ class RosterController extends Controller
                 ];
             }, $this->weeks($week)),
             // The history weeks excused automatically (2026-10-30), `Y-m-d` => `recruit` or `transfer`: the cell shows
-            // Excused on whichever half nobody recorded.
-            'excusedWeeks' => (object) $excused,
+            // Excused on whichever half nobody recorded. A week a leader counted (13DEC26) is not among them.
+            'excusedWeeks' => (object) array_map(fn (array $detail) => $detail['reason'], array_filter($excused, fn (array $detail) => ! $detail['counted'])),
+            // The same weeks with why, since when and whether a leader counted them, `Y-m-d` => {reason, on, counted,
+            // countedBy}, for the cell's hover.
+            'autoExcused' => (object) $excused,
             // Per history week, oldest first, whether they were placed in a section (#623): false on HQ staff or in a
             // group, so a week with no mark reads "No section that week" rather than unsigned. Null when unknown.
             'inSection' => $inSection,
@@ -750,14 +753,15 @@ class RosterController extends Controller
     }
 
     /**
-     * The automatically excused weeks ({@see AutoExcused}) of these troopers over the history window.
+     * The automatically excused weeks ({@see AutoExcused}) of these troopers over the history window, with the weeks a
+     * leader counted, each with its detail.
      *
      * @param  list<int>  $trooperIds
-     * @return array<int, array<string, string>>
+     * @return array<int, array<string, array{reason: string, on: string, counted: bool, countedBy: ?string}>>
      */
     private function excusedWeeks(array $trooperIds, CarbonImmutable $week): array
     {
-        return $this->autoExcused->forTroopersOverWeeks($trooperIds, $week->subWeeks(self::HISTORY_WEEKS - 1), self::HISTORY_WEEKS);
+        return $this->autoExcused->detailsOverWeeks($trooperIds, $week->subWeeks(self::HISTORY_WEEKS - 1), self::HISTORY_WEEKS);
     }
 
     /**

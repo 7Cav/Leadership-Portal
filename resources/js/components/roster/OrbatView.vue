@@ -30,6 +30,7 @@ import {
     billetLabel,
     compareOrbat,
     displayName,
+    excusedWeekRow,
     highlightParts,
     isNewRecruit,
     matchesQuery,
@@ -401,7 +402,7 @@ function resolveTip(key) {
         const cell = cellAt(trooper, index);
         if (cell.staff) return { title, rows: staffTipRows(cell.staff) };
 
-        return { title, rows: [['Roll call', RC_STATES[cell.rc]], ['SP', SP_STATES[cell.sp], sourceLabel(mark)]] };
+        return { title, rows: [['Roll call', RC_STATES[cell.rc]], ['SP', SP_STATES[cell.sp], sourceLabel(mark)], ...[excusedWeekRow(trooper, week, cell)].filter(Boolean)] };
     }
     const unit = unitById.value.get(Number(id));
     const agg = aggregateWeek((membersBySection.value.get(unit.id) ?? []).filter((t) => !t.departed), index, week, current);

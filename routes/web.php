@@ -270,6 +270,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/rollcall/{unit}/confirm', [RollcallController::class, 'confirm'])->middleware('throttle:audited-writes')->name('rollcall.confirm');
     Route::post('/rollcall/{unit}/posted', [RollcallController::class, 'posted'])->middleware('throttle:audited-writes')->name('rollcall.posted');
     Route::post('/rollcall/{unit}/posted/undo', [RollcallController::class, 'unposted'])->middleware('throttle:audited-writes')->name('rollcall.posted.undo');
+    // "Count this week" / "Excuse again" on an automatically excused week (13DEC26): an audited Command, write scope.
+    Route::post('/rollcall/{unit}/excused', [RollcallController::class, 'excused'])->middleware('throttle:audited-writes')->name('rollcall.excused');
     // Read a posted roll call's thread now instead of at the hourly run, and the Admins' test signer for trying it on a
     // live thread (RollcallReplyReads): throttled like the capture retry, since each read calls the forum.
     Route::post('/rollcall/{unit}/replies/read', [RollcallRepliesController::class, 'read'])->middleware('throttle:practice-capture')->name('rollcall.replies.read');

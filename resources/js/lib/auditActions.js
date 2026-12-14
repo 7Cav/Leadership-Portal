@@ -101,6 +101,8 @@ export const AUDIT_ACTIONS = {
     'rollcall.discord.unsigned': 'Messaged the unsigned on Discord',
     'rollcall.post_undone': 'Undid a roll call post',
     'rollcall.posted': 'Posted a roll call',
+    'rollcall.week_counted': 'Counted an automatically excused week',
+    'rollcall.week_excused': 'Excused a counted week again',
     'staff_practice.recorded': 'Recorded a staff practice',
     'staff_practice.removed': 'Removed a staff practice',
     'staff_report.edited': 'Edited a staff report',
