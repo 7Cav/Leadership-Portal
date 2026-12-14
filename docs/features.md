@@ -187,7 +187,12 @@ practice confirmation, capture, guests and the report stay closed until the week
    from their latest reply (see "Roll call replies" under "Background jobs"). A card signed that way says "Signed in
    the thread". A reply with no answer recognised stays unsigned and is listed under "Replied, but no answer
    recognised" with a link to the post. A signature a leader sets by hand is never overwritten by a reply; when the
-   reply says something else, the card shows "Reply says" and the reply's answer, with a link.
+   reply says something else, the card shows "Reply says" and the reply's answer, with a link. When a read finds a
+   trooper's latest reply newly saying they cannot attend or asking for a make-up (a new post, or a new answer), the
+   section's SL and ASL with a portal account get a bell notification linked to the trooper's card; a section with
+   neither tells its PL and PSG. A re-read never tells twice, and demo practices tell no one. With CavBot set up
+   (`CAVBOT_BASE_URL`, `CAVBOT_API_KEY`), each of those leaders also gets one Discord direct message per read listing
+   every such reply; a CavBot that is down is logged and never fails the read.
 2. Section practice: Attended, Not attended, Excused or Make-up complete. Make-up complete also covers a practice
    attended at another section (the old "Attached", merged into it). "Mark all attended", "Mark the rest not attended"
    and "use last week's marks" fill many rows at once, with Undo, and leave an excused first week alone. Number keys
