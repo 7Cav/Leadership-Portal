@@ -89,6 +89,9 @@ function factory(props = {}) {
     });
 }
 
+// A setup gap as the server sends it (RollcallSetupGaps, milestone 0.9.0).
+const GAP = { code: 'RC-101', short: 'No game set', title: 'This section has no game set', message: 'Contact S6 with code RC-101.', replaces: null, fix: null };
+
 describe('Rollcall page', () => {
     // Relative times ("30 min ago") read the clock; tests that check them pin it with setSystemTime.
     afterEach(() => vi.useRealTimers());
@@ -1016,6 +1019,16 @@ describe('Rollcall page', () => {
             expect(wrapper.get('[data-testid="forum-view-preview"]').text()).toBe('Show the preview');
         });
 
+        // Milestone 0.9.0: a setup gap names why there is no post, with its code.
+        it('says why there is no post in the setup gap words, with its code', () => {
+            const template = { state: 'no_active_template', companyId: 1, versionId: null, version: null, body: null };
+            const gap = { ...GAP, code: 'RC-107', title: 'No roll call template applies to this section', message: "The portal can't write the forum post. Contact S6 with code RC-107.", replaces: 'post' };
+
+            expect(factory({ template, setupGaps: [gap] }).get('[data-testid="forum-post-unavailable"]').text()).toContain(
+                "No roll call template applies to this section. The portal can't write the forum post. Contact S6 with code RC-107.",
+            );
+        });
+
         it.each([
             ['a company with no active template', { state: 'no_active_template', companyId: 1, versionId: null, version: null, body: null }, 'no roll call template'],
             ['a section under no company', { state: 'no_owning_company', companyId: null, versionId: null, version: null, body: null }, 'does not sit under a company'],
@@ -1894,6 +1907,17 @@ describe('Rollcall page', () => {
 
             wrapper = factory({ telemetry: { ...FAILED, platformLabel: null, feeds: [], canRetry: false } });
             expect(wrapper.find('[data-testid="telemetry-banner"]').text()).toMatch(/^Game server could not be read/);
+        });
+
+        // Milestone 0.9.0: a setup gap at the top already says capture is not set up, with its code.
+        it('leaves out the practice step capture notice that a setup gap already says, but never a failed capture', () => {
+            const capture = { ...GAP, code: 'RC-104', title: 'No game server is selected for Hell Let Loose', replaces: 'telemetry' };
+            const notConfigured = { state: 'not_configured', platformLabel: 'Hell Let Loose', feeds: [], lastAttemptAt: null, canRetry: false, detail: 'no_server' };
+
+            expect(factory({ telemetry: notConfigured, setupGaps: [capture] }).find('[data-testid="telemetry-banner"]').exists()).toBe(false);
+            expect(factory({ telemetry: notConfigured }).find('[data-testid="telemetry-banner"]').exists()).toBe(true);
+            const failed = { ...notConfigured, state: 'failed', lastAttemptAt: '2026-10-08T15:42:00Z', canRetry: true, detail: null };
+            expect(factory({ telemetry: failed, setupGaps: [capture] }).find('[data-testid="telemetry-banner"]').exists()).toBe(true);
         });
 
         it('says telemetry is not configured, with no retry to offer', () => {
@@ -2867,6 +2891,30 @@ describe('Rollcall page: a week on each flow (#703)', () => {
 
             expect(factory().find('[data-testid="slot-missing-banner"]').exists()).toBe(false);
         });
+
+        // Milestone 0.9.0: each setup gap says so once, with its code for S6.
+        it('says each setup gap at the top with its code, and where it is fixed only when the server sends it (an Admin)', () => {
+            const notice = factory({ setupGaps: [GAP] }).get('[data-testid="setup-gap"]');
+
+            expect(notice.attributes('data-code')).toBe('RC-101');
+            expect(notice.attributes('data-tone')).toBe('warning');
+            expect(notice.find('.font-semibold').text()).toBe('This section has no game set');
+            expect(notice.text()).toContain('Contact S6 with code RC-101.');
+            expect(notice.find('[data-testid="setup-gap-fix"]').exists()).toBe(false);
+
+            const admin = factory({ setupGaps: [{ ...GAP, fix: { label: 'Administration, Org structure', href: '/settings/org-structure?unit=1' } }] }).get('[data-testid="setup-gap-fix"]');
+            expect(admin.text()).toBe('Fixed in Administration, Org structure.');
+            expect(admin.find('a').attributes('href')).toBe('/settings/org-structure?unit=1');
+        });
+
+        it('adds the practice slot gap to the slot notice instead of a second notice', () => {
+            const slot = { ...GAP, code: 'RC-106', title: 'This section has no practice slot set', message: 'Its SL or ASL can set it on this page. If that is not possible, contact S6 with code RC-106.', replaces: 'slot' };
+            const wrapper = factory({ practiceSlotMissing: true, setupGaps: [slot] });
+
+            expect(wrapper.find('[data-testid="setup-gap"]').exists()).toBe(false);
+            expect(wrapper.get('[data-testid="slot-missing-code"]').text()).toContain('contact S6 with code RC-106');
+        });
+
 
         it('names the troopers missing a game identity from the page rows', () => {
             const wrapper = factory({ troopers: [trooper(1, 'will_attend', 'present', { missingGame: 'Arma Reforger' }), trooper(2, 'unsigned', null)] });

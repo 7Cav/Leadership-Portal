@@ -77,6 +77,7 @@ import { takeHistoryRestore } from '@/lib/historyRestore';
 import { orderTroopers } from '@/lib/fireteams';
 import { postJson } from '@/lib/postJson';
 import { rollcallPost } from '@/lib/rollcallBbcode';
+import { setupGapPostMessage, setupGapView } from '@/lib/setupGaps';
 import { displayKeys, isShortcut, isTypingTarget, keyLabel, overlayOpen, shortcutIndex, SHORTCUTS } from '@/lib/shortcuts';
 import {
     captureSourceLabel,
@@ -140,6 +141,9 @@ const props = defineProps({
     practiceSlotMissing: { type: Boolean, default: false },
     // A clock change the platoon leader keeps or moves the slot for (16NOV26), or null.
     clockChange: { type: Object, default: null },
+    // The setup this section's roll call needs and does not have, each with its code for S6 (RollcallSetupGaps):
+    // `{ code, short, title, message, replaces, fix }`, `fix` (where it is fixed) for an Admin only.
+    setupGaps: { type: Array, default: () => [] },
     // The Cav week a slot saved now starts with when this week is held, or null.
     practiceSlotChangesFrom: { type: String, default: null },
     // Whether the section's game is read from its server; the slot warning says what a slot changes only then.
@@ -665,6 +669,10 @@ const slotDisabled = computed(() => previewReason.value);
 const slotEditor = ref(null);
 // Gone as soon as a slot is saved here, without waiting for the next load.
 const slotMissing = computed(() => props.practiceSlotMissing && !currentSlot.value);
+// Where each setup gap shows, so the page says it once (lib/setupGaps.js).
+const gaps = computed(() => setupGapView(props.setupGaps, props.telemetry));
+// The practice step's own telemetry notice, unless a setup gap says it at the top.
+const telemetryNotice = computed(() => (props.telemetry && !gaps.value.coversTelemetry ? props.telemetry : null));
 
 const templatePickDisabled = computed(() => previewReason.value ?? (props.canWrite ? null : 'Only the section and its command can pick its template'));
 
@@ -696,7 +704,7 @@ const trainingStart = computed(() => (currentSlot.value?.week?.cancelled ? null 
 // The forum post (3.10, 3.11): the section's template filled with the current marks, generated client-side and copied
 // by the leader. The portal makes no outbound call on copy or on marking posted (AD-20).
 const nicknameHref = computed(() => (props.section ? `/settings/org-structure?unit=${props.section.id}` : null));
-const post = computed(() =>
+const rawPost = computed(() =>
     props.section
         ? rollcallPost(currentTemplate.value, {
               section: props.section,
@@ -710,6 +718,12 @@ const post = computed(() =>
           })
         : null,
 );
+const post = computed(() => {
+    const out = rawPost.value;
+
+    // No template applies because of a setup gap: the empty post area says it in the gap's words, with its code.
+    return out?.state === 'none' && gaps.value.post ? { ...out, message: setupGapPostMessage(gaps.value.post) } : out;
+});
 
 // A post on the forum printed the old date or topic, so it needs reposting when the BBCode changed.
 function onTraining(value) {
@@ -1379,6 +1393,7 @@ const hasNotice = computed(() =>
             autosave?.rejectedMessage.value ||
             autosave?.onLeaveMessage.value ||
             slotMissing.value ||
+            gaps.value.notices.length > 0 ||
             clockChangeState.value ||
             deadline.value ||
             (missingPressing.value && panel.value !== 'sign') ||
@@ -1649,6 +1664,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     <!-- Not dismissible: it goes away once the section has a slot. -->
                     <Notice v-if="slotMissing" tone="critical" title="This section has no practice slot set" data-testid="slot-missing-banner">
                         <p v-if="practiceSlotAutomatic" data-testid="slot-missing-consequence">Without a slot, its practices aren't captured automatically and make-ups aren't given from the game server.</p>
+                        <p v-if="gaps.slot" data-testid="slot-missing-code">{{ gaps.slot.message }}</p>
                         <template v-if="canWrite" #action>
                             <Button
                                 size="sm"
@@ -1662,6 +1678,15 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                                 Set the practice slot
                             </Button>
                         </template>
+                    </Notice>
+                    <!-- Not dismissible: each goes away once S6 fixes the setup. The fix line is for Admins only. -->
+                    <Notice v-for="gap in gaps.notices" :key="gap.code" tone="warning" :title="gap.title" data-testid="setup-gap" :data-code="gap.code">
+                        <p>{{ gap.message }}</p>
+                        <p v-if="gap.fix" class="text-[13px] text-muted-foreground" data-testid="setup-gap-fix">
+                            Fixed in
+                            <Link v-if="gap.fix.href" :href="gap.fix.href" class="font-medium underline underline-offset-2 hover:decoration-2">{{ gap.fix.label }}</Link>
+                            <template v-else>{{ gap.fix.label }}</template>.
+                        </p>
                     </Notice>
                     <ClockChangeCard
                         v-if="clockChangeState"
@@ -2143,7 +2168,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                     </div>
 
                     <Notice
-                        v-if="telemetry"
+                        v-if="telemetryNotice"
                         tone="warning"
                         :icon="telemetryFailed ? null : PhPlugsConnected"
                         class="mt-3"
@@ -2183,7 +2208,7 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
                             Pre-filled from last week: each trooper still to mark shows last week's practice mark as a suggestion.
                         </p>
                         <p v-else class="min-w-[14rem] flex-1 text-muted-foreground">Nothing pre-filled: no practice marks were recorded last week.</p>
-                        <AttendanceSourceLegend v-if="!capture && !telemetry" class="w-full sm:w-auto" />
+                        <AttendanceSourceLegend v-if="!capture && !telemetryNotice" class="w-full sm:w-auto" />
                         <Button v-if="editable && prefillable.length" variant="secondary" size="sm" data-testid="use-last-week" @click="useLastWeek">
                             Use last week's marks ({{ prefillable.length }})
                         </Button>

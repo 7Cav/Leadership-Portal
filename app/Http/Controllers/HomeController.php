@@ -7,6 +7,7 @@ use App\Authorization\StaffReportAccess;
 use App\Commands\Capture\AutomaticAttendance;
 use App\Commands\Practices\ConfirmClockChange;
 use App\Commands\Practices\PracticeSchedule;
+use App\Commands\Practices\RollcallSetupGaps;
 use App\Commands\Practices\SectionsWithoutSlot;
 use App\Kpi\AutoExcused;
 use App\Kpi\ChainNode;
@@ -93,6 +94,7 @@ class HomeController extends Controller
         private readonly PracticeSchedule $schedule,
         private readonly SectionsWithoutSlot $sectionsWithoutSlot,
         private readonly ConfirmClockChange $clockChange,
+        private readonly RollcallSetupGaps $setupGaps,
         private readonly FirstWeek $firstWeek,
     ) {}
 
@@ -143,7 +145,7 @@ class HomeController extends Controller
             // Demo history is held (#115): the page says its figures include demo weeks (11DEC26).
             'demoHistory' => fn () => app(DemoHistoryRepository::class)->any(),
             'kpis' => $roots->isEmpty() ? null : $this->kpiProps($attendance, $roots, $scope, $weekStart),
-            'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart, $tree),
+            'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart, $tree, $warns),
             'steps' => $this->stepProps($scope, $weekStart, $reports, $sent),
             'staffReport' => $this->staffReportProps($request),
             // Troopers in scope with no identity linked for the game their unit plays, by game (read-only). Leaders only
@@ -360,13 +362,17 @@ class HomeController extends Controller
      * (`TrooperAttendance::$makeupOwedWeeks`, 2026-10-30) is a `makeup_owed` item, linked to their card on the roll call
      * of the latest week they owe, until a make-up is recorded from a capture, a guest entry or by hand.
      *
+     * A setup gap ({@see RollcallSetupGaps}, milestone 0.9.0) is a `setup_gap` item per code, naming every section in
+     * scope it hits and linked to the first one's roll call, which says it in full. Only with `$warns`: a leader at
+     * battalion level or below, as for the missing identity and practice slot warnings.
+     *
      * @param  Collection<int, Collection<int, TrooperAttendance>>  $attendance  each root's per-trooper rows
      * @param  Collection<int, ChainNode>  $chains
      * @param  Collection<int, int>  $scope
      * @param  Collection<int, Unit>  $tree
-     * @return array{groups: list<array<string, mixed>>, items: list<array<string, mixed>>, totals: array{holding: int, atRisk: int, loaReview: int, makeupOwed: int, clockChange: int}}
+     * @return array{groups: list<array<string, mixed>>, items: list<array<string, mixed>>, totals: array{holding: int, atRisk: int, loaReview: int, makeupOwed: int, clockChange: int, setupGap: int}}
      */
-    private function attentionProps(Collection $attendance, Collection $chains, Collection $scope, CarbonImmutable $weekStart, Collection $tree): array
+    private function attentionProps(Collection $attendance, Collection $chains, Collection $scope, CarbonImmutable $weekStart, Collection $tree, bool $warns = false): array
     {
         // Each unit with the name of the unit above it, so a line names it in words ("2nd Section, 1st Platoon", Story
         // 10.15): two sections share a name across platoons. Read off the tree, never a lazy load.
@@ -417,6 +423,15 @@ class HomeController extends Controller
             ...array_map(fn (array $row) => [...$row, 'week' => $weekStart], $this->clockChange->pendingAmong($sections->values(), $weekStart)),
             ...($current->equalTo($weekStart) ? [] : array_map(fn (array $row) => [...$row, 'week' => $current], $this->clockChange->pendingAmong($sections->values(), $current))),
         ])->unique(fn (array $row) => $row['section']->id.'|'.$row['notice']['at'])->values();
+
+        // Setup a section's roll call needs and does not have ({@see RollcallSetupGaps}), one row per code with the
+        // sections it hits, for the leaders the other setup warnings are for (`$warns`). The practice slot is left out:
+        // Home already warns about it above the page, with the sections named.
+        $setupGaps = collect($warns ? $this->setupGaps->among($sections->keys()) : [])
+            ->flatMap(fn (array $gaps, int $sectionId) => array_map(fn (array $gap) => [...$gap, 'sectionId' => $sectionId], $gaps))
+            ->reject(fn (array $gap) => $gap['code'] === RollcallSetupGaps::NO_PRACTICE_SLOT)
+            ->groupBy('code')
+            ->sortKeys();
 
         return [
             'groups' => $this->holdingGroups($holding, $chains, $byId, $named),
@@ -505,8 +520,17 @@ class HomeController extends Controller
                             : route('roster.index', ['trooper' => $trooper->id]),
                     ];
                 })->all(),
+                ...$setupGaps->take(self::WORKLIST_LIMIT)->map(fn (Collection $rows, string $code) => [
+                    'kind' => 'setup_gap',
+                    'id' => "setup-gap-{$code}",
+                    'code' => $code,
+                    'short' => $rows->first()['short'],
+                    'sections' => $rows->map(fn (array $row) => $named($sections->get($row['sectionId'])))->values()->all(),
+                    // The roll call of the first section it hits, which says it in full.
+                    'href' => route('rollcall.show', ['unit' => $rows->first()['sectionId']]),
+                ])->values()->all(),
             ],
-            'totals' => ['holding' => $holding->count(), 'atRisk' => $atRisk->count(), 'loaReview' => $review->count(), 'makeupOwed' => $owed->count(), 'clockChange' => $clockChanges->count()],
+            'totals' => ['holding' => $holding->count(), 'atRisk' => $atRisk->count(), 'loaReview' => $review->count(), 'makeupOwed' => $owed->count(), 'clockChange' => $clockChanges->count(), 'setupGap' => $setupGaps->count()],
         ];
     }
 

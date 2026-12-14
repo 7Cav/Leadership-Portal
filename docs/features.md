@@ -251,6 +251,14 @@ On the same page:
   interface other than none and a training server, or the legacy env server, with credentials). For a game that is
   not, attendance is marked by hand, so the warning leaves out the line about captures and make-ups (Home and the
   roster when no listed section's game is read; the roll call for its own section).
+- Setup gaps (0.9.0): a line section with someone serving in it that lacks setup its roll call needs says so once,
+  at the top of its roll call, with a stable code to give S6 ("This section has no game set. Contact S6 with code
+  RC-101."): no game, a retired game, game reading not set up, no game server selected, server keys not set, no
+  practice slot (which its SL or ASL can set themselves, so the slot warning carries the code), no roll call template,
+  or no company above it. One class works them out (`RollcallSetupGaps`). A gap replaces the practice step's "capture
+  is not set up" notice and gives the empty forum post area its words. Admins also see where each is fixed. Leaders at
+  battalion level or below get one Needs you row per code on Home, naming the sections it hits (the slot has its own
+  Home warning). The codes are listed for S6 in docs/operations.md.
 - Capture review: when game-server data was captured for the practice, marks it made show their source.
 - Practice confirmation: on any section with troopers on its roll call, the leader confirms the week's practice as held
   ("Confirm practice took place", every trooper marked; leave and an automatic Excused count as marked) or as not held ("Practice did not take place",

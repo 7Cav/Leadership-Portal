@@ -203,6 +203,26 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 Which of these a game uses is set per game on Administration > Games and servers. A game whose interface has no keys set (or is set to
 none) shows "not configured" on the roll call instead of failing.
 
+## Roll call setup error codes
+
+A section's roll call says when setup it needs is missing and tells the leader to contact S6 with a code. The codes come
+from `App\Commands\Practices\RollcallSetupGaps` and are stable: a code is never renumbered or reused, and a new gap
+takes the next free number. Only line sections with someone serving in them are checked. Admins see the same "Fixed in"
+line on the roll call.
+
+| Code | What it means | Where to fix it |
+| --- | --- | --- |
+| RC-101 | No game is set on the section or any unit above it. | Administration > Org structure: set the game on the section, or on its platoon or company. |
+| RC-102 | The game the section plays is retired, so troopers can't link new IDs for it. | Administration > Org structure: set the game it plays now (or reinstate the game under Games and servers). |
+| RC-103 | The game's telemetry interface is `none`: reading attendance is not set up. | Administration > Games and servers, Games tab: pick the interface. |
+| RC-104 | The game reads a server, but no training server is selected and the legacy env server is not its own. | Administration > Games and servers, Servers tab: select a training server for the game. |
+| RC-105 | The game has a server to read, but its interface's env keys are not set. | The practice capture keys in the env (see "Env keys that matter"), then `php artisan config:cache`. |
+| RC-106 | The section has no weekly practice slot. Its SL or ASL can set it. | The section's roll call: **Set the practice slot**. |
+| RC-107 | No roll call template applies, not even the regiment default. | Administration > Templates: give the regiment default (or the company) an active template. |
+| RC-108 | The section sits under no company, so no roll call template can apply. | Administration > Org structure: move the section (or its platoon) under a company. |
+
+A game whose interface is `impossible` is not a gap: its attendance is marked by hand by design.
+
 ## Counseling documents and Google Drive
 
 DCS and LOR documents are PDFs kept on the private `counseling` disk, `storage/app/counseling` (the `data/storage`

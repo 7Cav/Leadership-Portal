@@ -42,6 +42,7 @@ use App\Commands\GameIdentities\UndoUnmatchedLinkHandler;
 use App\Commands\GameIdentities\UnmatchedPlayerResolutionException;
 use App\Commands\Practices\ConfirmClockChange;
 use App\Commands\Practices\PracticeSchedule;
+use App\Commands\Practices\RollcallSetupGaps;
 use App\Commands\Practices\SectionsWithoutSlot;
 use App\Commands\Practices\SetPracticeSlot;
 use App\Jobs\CaptureSectionPracticeJob;
@@ -168,6 +169,7 @@ class RollcallController extends Controller
         private readonly PageAccess $pages,
         private readonly ChainOfCommand $chainOfCommand,
         private readonly WeekEvents $weekEvents,
+        private readonly RollcallSetupGaps $setupGaps,
         private readonly FirstWeek $firstWeek,
     ) {}
 
@@ -255,6 +257,9 @@ class RollcallController extends Controller
             // A clock change where the platoon leader lives, this week or next (16NOV26): the slot to keep or move, and
             // whether this viewer may answer. Null when there is none.
             'clockChange' => ($notice = $this->clockChange->notice($section, $weekStart)) === null ? null : [...$notice, 'canConfirm' => $this->clockChange->mayConfirm($user, $section)],
+            // The setup this section's roll call needs and does not have ({@see RollcallSetupGaps}), each with the code the
+            // leader gives S6. Where it is fixed (`fix`) is for Admins only; everyone else gets null there.
+            'setupGaps' => $this->setupGapProps($user, $section),
         ]);
     }
 
@@ -1299,6 +1304,19 @@ class RollcallController extends Controller
             'canRetry' => $state->canRetry,
             'detail' => $state->detail,
         ] : null;
+    }
+
+    /**
+     * The section's setup gaps for the page: as {@see RollcallSetupGaps::forSection()} gives them, with `fix` kept for an
+     * Admin, who can open the screen that fixes the gap, and null for everyone else, who passes the code on to S6.
+     *
+     * @return list<array{code: string, short: string, title: string, message: string, replaces: ?string, fix: ?array{label: string, href: ?string}}>
+     */
+    private function setupGapProps(User $user, Unit $section): array
+    {
+        $admin = $this->scope->isAdmin($user);
+
+        return array_map(fn (array $gap) => [...$gap, 'fix' => $admin ? $gap['fix'] : null], $this->setupGaps->forSection($section));
     }
 
     /**
