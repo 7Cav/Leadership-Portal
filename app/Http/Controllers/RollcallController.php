@@ -603,8 +603,13 @@ class RollcallController extends Controller
      * same request again with `replace: true` and `replacing`, the platform id it was shown (#176).
      * If the trooper's identity changed since, the answer is the same 422 with the new `current`,
      * and the drawer asks again; `replace` without `replacing` is refused by validation.
+     *
+     * A trooper from outside the section (0.9.0) is listed as a guest at the practice: the answer then carries `outside`,
+     * their name, the guest row in the Guests list's shape with what became of their make-up, `guestAdded` (whether
+     * this link made the entry, so its Undo removes only that) or `notGuest`, the sentence that says why they were
+     * linked but not listed.
      */
-    public function linkUnmatched(Request $request, int $unit, LinkUnmatchedPlayerHandler $handler): JsonResponse
+    public function linkUnmatched(Request $request, int $unit, LinkUnmatchedPlayerHandler $handler, RollcallGuests $guestRows): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'week' => ['required', 'date_format:Y-m-d'],
@@ -677,12 +682,32 @@ class RollcallController extends Controller
             $atRisk = null;
         }
 
+        $outside = [];
+
+        if ($result->outside) {
+            try {
+                $guestTrooper = $this->troopers->find($trooperId);
+                $outside = [
+                    'outside' => true,
+                    'trooperName' => $guestTrooper?->display_name,
+                    'guest' => $result->guest === null || $guestTrooper === null ? null : $guestRows->one($result->guest->sighting, $guestTrooper),
+                    'makeup' => $result->guest?->makeup,
+                    'guestAdded' => $result->guestAdded,
+                    'notGuest' => $result->notGuest,
+                ];
+            } catch (Throwable $e) {
+                report($e);
+                $outside = ['outside' => true, 'guestAdded' => $result->guestAdded, 'notGuest' => $result->notGuest];
+            }
+        }
+
         return response()->json([
             'marked' => $result->marked > 0,
             'trooper' => ['id' => $trooperId, 'status' => $mark?->status?->value, 'source' => $mark?->source?->value],
             // What the mark was before the link: an Undo puts an automatic `missed` back, and leaves anything else unmarked.
             'before' => ['status' => $before?->status?->value, 'source' => $before?->source?->value],
             'atRisk' => $atRisk,
+            ...$outside,
         ]);
     }
 
@@ -701,6 +726,7 @@ class RollcallController extends Controller
             'replaced' => ['nullable', 'string', 'max:255'],
             'clear_mark' => ['sometimes', 'boolean'],
             'restore_missed' => ['sometimes', 'boolean'],
+            'remove_guest' => ['sometimes', 'boolean'],
         ]);
 
         if ($validator->fails()) {
@@ -714,7 +740,7 @@ class RollcallController extends Controller
         try {
             $cleared = $handler->handle($request->user(), new UndoUnmatchedLink(
                 $unit, $weekStart, $game, $request->input('platform_id'), $trooperId, $request->input('replaced'),
-                $request->boolean('clear_mark'), $request->boolean('restore_missed'),
+                $request->boolean('clear_mark'), $request->boolean('restore_missed'), $request->boolean('remove_guest'),
             ));
         } catch (GameIdentityForbiddenException $e) {
             return response()->json(['message' => $e->getMessage()], 403);

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import Rollcall from '../Rollcall.vue';
+import UnmatchedDrawer from '@/components/rollcall/UnmatchedDrawer.vue';
 import { chooseSearch, searchLabels } from '@/testing/searchSelect';
 
 const page = reactive({ url: '/rollcall/12', props: { auth: { user: { username: 'Vasquez.R', is_admin: false } }, viewAs: null } });
@@ -1478,6 +1479,42 @@ describe('Rollcall page', () => {
             expect(wrapper.find('[data-testid="linked-list"]').text()).toContain('Linked to');
             expect(wrapper.find('[data-testid="unmatched-banner"]').exists()).toBe(false);
             expect(wrapper.find('[data-trooper="3"]').text()).toContain('Attended');
+        });
+
+        it('lists a player linked to a trooper from outside the section as a guest: no row changes, the Guests list reloads, Undo removes the guest (0.9.0)', async () => {
+            const wrapper = factory({ capture: CAPTURE, unmatched: UNMATCHED });
+            wrapper.findComponent(UnmatchedDrawer).vm.$emit('linked', {
+                player: UNMATCHED[0], outside: true, marked: false, trooper: { id: 227, status: null, source: null }, trooperName: '1LT Damico.J',
+                guest: { trooperId: 227, staffGuest: true }, makeup: 'staff', guestAdded: true, atRisk: [],
+            });
+            await flushPromises();
+
+            expect(wrapper.find('[data-testid="linked-list"]').text()).toContain('Linked to 1LT Damico.J');
+            expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['guests'] }));
+            expect(toastSuccess).toHaveBeenCalledWith('Linked Trooper1 to 1LT Damico.J', expect.objectContaining({ description: expect.stringContaining('Listed as a staff guest') }));
+
+            reload.mockClear();
+            post.mockResolvedValueOnce({ ok: true, status: 200, data: { cleared: false, trooper: { id: 227, status: null, source: null }, atRisk: [] } });
+            await wrapper.find('[data-testid="undo-link"]').trigger('click');
+            await flushPromises();
+
+            expect(post).toHaveBeenLastCalledWith('/rollcall/12/unmatched/unlink', {
+                week: expect.any(String), platform: 'hll', platform_id: UNMATCHED[0].platformId, trooper_id: 227, replaced: null, clear_mark: false, restore_missed: false, remove_guest: true,
+            });
+            expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['guests'] }));
+            expect(wrapper.find('[data-testid="unmatched-banner"]').exists()).toBe(true);
+        });
+
+        it('warns when a trooper from outside was linked but not listed as a guest, and says why', async () => {
+            const wrapper = factory({ capture: CAPTURE, unmatched: UNMATCHED });
+            wrapper.findComponent(UnmatchedDrawer).vm.$emit('linked', {
+                player: UNMATCHED[0], outside: true, marked: false, trooper: { id: 227 }, trooperName: '1LT Damico.J', guest: null, guestAdded: false,
+                notGuest: 'On the server 5 min, under the 40-minute minimum, so not listed as a guest.',
+            });
+            await flushPromises();
+
+            expect(reload).not.toHaveBeenCalledWith(expect.objectContaining({ only: ['guests'] }));
+            expect(toastWarning).toHaveBeenCalledWith('Linked Trooper1 to 1LT Damico.J', expect.objectContaining({ description: expect.stringContaining('under the 40-minute minimum') }));
         });
 
         it('undoes a link from its row: posts what to put back, lists the player again and takes the mark back', async () => {

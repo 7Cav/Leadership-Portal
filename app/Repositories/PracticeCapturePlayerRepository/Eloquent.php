@@ -104,7 +104,13 @@ class Eloquent implements PracticeCapturePlayerRepository
         return PracticeCapturePlayer::query()
             ->with('practice.section')
             ->join('section_practices', 'section_practices.id', '=', 'practice_capture_players.section_practice_id')
-            ->where('practice_capture_players.trooper_id', $trooperId)
+            // Through the row's trooper (matched at capture), or an ID linked since (an unmatched player linked from the
+            // roll call, a guest from outside the section included), as {@see seenInWeek()} reads it.
+            ->leftJoin('trooper_game_identities', fn ($join) => $join
+                ->on('trooper_game_identities.game_id', '=', 'practice_capture_players.game_id')
+                ->on('trooper_game_identities.platform_id', '=', 'practice_capture_players.platform_id'))
+            ->where(fn ($query) => $query->where('practice_capture_players.trooper_id', $trooperId)
+                ->orWhere('trooper_game_identities.trooper_id', $trooperId))
             ->orderByDesc('section_practices.week_start')
             ->orderBy('practice_capture_players.id')
             ->select('practice_capture_players.*')

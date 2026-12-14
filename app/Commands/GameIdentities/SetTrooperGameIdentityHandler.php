@@ -18,7 +18,8 @@ use App\Support\Audit\AuditEnvelope;
  * in-game identity by hand, or the automatic link makes a sure match (AD-19 as amended by #1002): as the person who
  * started it, or through {@see handleAsSystem()} for the nightly run. Every link or correction is one audited action (AD-16).
  *
- * {@see handle()} refuses a trooper outside the actor's scope (AD-8) before anything else. A trooper holds one
+ * {@see handle()} refuses a trooper outside the actor's scope (AD-8) before anything else, except on a guest link,
+ * which may only give a serving trooper their first ID on the game. A trooper holds one
  * identity per game, so setting it again replaces theirs: the row is updated, never added to. Saving what is already stored is a no-op that records
  * nothing, so a double-click leaves one audit entry. An identifier already linked to another
  * trooper is refused by the repository and rolls the whole action back, log entry included.
@@ -65,7 +66,9 @@ class SetTrooperGameIdentityHandler
      */
     public function handle(User $actor, SetTrooperGameIdentity $command): TrooperGameIdentity
     {
-        $this->authorizedTrooper($actor, $command->trooperId, $this->scope, $this->troopers);
+        $command->guestLink
+            ? $this->servingTrooper($command->trooperId, $this->troopers)
+            : $this->authorizedTrooper($actor, $command->trooperId, $this->scope, $this->troopers);
 
         return $this->write($actor->id, $command);
     }
@@ -154,10 +157,13 @@ class SetTrooperGameIdentityHandler
             // lock first, so another leader's change (or the Game identities screen) either
             // committed before this check and is refused, or waits for this transaction. The
             // refusal carries what the trooper holds now, so the screen can ask again.
-            if ($command->replacing !== null) {
+            // A guest link never replaces: only no ID yet, or already this one, gets through.
+            $replacing = $command->guestLink ? $platformId : $command->replacing;
+
+            if ($replacing !== null) {
                 $held = $this->identities->lockForTrooper($command->trooperId, $command->game);
 
-                if ($held !== null && $held->platform_id !== $platformId && $held->platform_id !== $command->replacing) {
+                if ($held !== null && $held->platform_id !== $platformId && $held->platform_id !== $replacing) {
                     throw UnmatchedPlayerResolutionException::alreadyHasIdentity($held->platform_id, $command->game->name);
                 }
             }

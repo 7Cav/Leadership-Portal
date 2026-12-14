@@ -10,6 +10,9 @@ use DateTimeImmutable;
  * trooper back to the ID they held before (`$replaced`, or none), and, when the link marked them attended
  * (`$clearMark`), that mark back to what it was (`$restoreMissed`: an automatic `missed`, else unmarked). Handled by
  * {@see UndoUnmatchedLinkHandler}.
+ *
+ * For a trooper from outside the section (a guest link), `$removeGuest` also takes back the guest entry the link added,
+ * with the make-up it brought.
  */
 final readonly class UndoUnmatchedLink
 {
@@ -22,5 +25,6 @@ final readonly class UndoUnmatchedLink
         public ?string $replaced = null,
         public bool $clearMark = false,
         public bool $restoreMissed = false,
+        public bool $removeGuest = false,
     ) {}
 }
