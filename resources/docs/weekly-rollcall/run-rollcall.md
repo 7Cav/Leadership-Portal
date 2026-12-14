@@ -163,7 +163,7 @@ On the new roll call, the training card is on **Create** once the roll call is c
 
 The events on the 7Cav calendar for your section's game that start this week are listed on [Home](/docs/basics/home), with the start in Zulu and the name. A weekly event shows once for each time it falls in the week.
 
-1. Your template prints them where it has `{{events}}`. See [Roll call templates](/docs/admin/rollcall-templates).
+1. Your template prints them where it has `{{events}}`, and the week's classes apart where it has `{{classes}}`. See [Roll call templates](/docs/admin/rollcall-templates).
 2. If your section plays no game, none are listed. An Admin sets a unit's game on Org structure, and which events belong to a game on Games.
 3. Once your section's report is sent, the post keeps the events it had, even if the calendar changes.
 

@@ -223,6 +223,9 @@ On the same page:
   them with `{{events}}` (one line each, start then name), or one by one with `{{#events}}...{{/events}}` and its
   `{{event_name}}` and `{{event_start}}`. Once the week's report is sent, it keeps the events it had and the page shows
   those, whatever the calendar says later. Events are only listed: nothing marks anyone as having been at one.
+  Classes (filed in the game's Classes calendar) are kept apart since 14DEC26: Home lists them under their own heading
+  in each game's box, `{{events}}` leaves them out, and `{{classes}}` (or `{{#classes}}...{{/classes}}` with the same
+  event values) prints them. A migration gave every template that printed `{{events}}` a `Classes this week` block after it.
 - LOA: a trooper whose leave covers the week is locked, shows the LOA button pressed on both tabs (every other card shows it unpressed and disabled: it is set only from the LOA thread), is listed under "On LOA", and posts as `LOA`. A leave post the
   sync could not read shows a "needs review" badge but stays markable. An LOA posted in the wrong LOA forum shows an
   "LOA in wrong forum" badge naming where it belongs (see the LOA sync below), stays markable and excuses nothing. A trooper whose cleanly read leave starts the
