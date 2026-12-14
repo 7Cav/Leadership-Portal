@@ -113,4 +113,13 @@ describe('WeekList (Story 10.12)', () => {
 
         expect(factory({ sections }).find('[data-testid="company-heading"]').exists()).toBe(false);
     });
+
+    it('names each figure on a phone, where the header row is hidden (13DEC26)', () => {
+        const open = factory().get('[data-section="12"]');
+
+        // The label comes from a data attribute drawn before the figure, so the figure's own text stays the figure alone.
+        expect(open.get('[data-testid="list-signed"]').attributes('data-label')).toBe('Signed');
+        expect(open.get('[data-testid="list-marked"]').attributes('data-label')).toBe('SP');
+        expect(open.get('[data-testid="list-signed"]').classes()).toContain('max-md:before:content-[attr(data-label)]');
+    });
 });

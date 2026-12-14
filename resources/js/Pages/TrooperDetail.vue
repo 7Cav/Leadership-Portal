@@ -241,7 +241,8 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
     <div class="space-y-6">
         <div>
             <FiguresRow class="sm:grid-cols-3 lg:grid-cols-6" data-testid="id-block">
-                <Figure label="Rank" :value="trooper.rank ?? 'None'" compact data-testid="rank" />
+                <!-- A long rank ("Private First Class") wraps on a phone rather than being cut off (13DEC26). -->
+                <Figure label="Rank" :value="trooper.rank ?? 'None'" compact class="max-sm:[&_[data-slot=figure-value]]:whitespace-normal" data-testid="rank" />
                 <Figure label="MOS" :value="trooper.mos ?? 'None yet'" compact data-testid="mos" />
                 <Figure label="Time in service" :value="duration(trooper.tisMonths)" compact data-testid="tis">
                     <dd v-if="trooper.tis" class="text-xs text-muted-foreground">Joined <span data-testid="joined">{{ forumDate(trooper.tis) }}</span></dd>
@@ -251,7 +252,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                 </Figure>
                 <div class="flex min-w-0 flex-col gap-1 bg-card px-4 py-3" data-slot="figure" data-testid="section">
                     <dt class="text-xs text-muted-foreground" data-testid="section-term">Unit</dt>
-                    <dd class="truncate font-medium" :title="sectionLabel ?? undefined">
+                    <dd class="truncate font-medium max-sm:whitespace-normal" :title="sectionLabel ?? undefined">
                         <template v-if="sectionLabel">{{ unitShort }}</template>
                         <span v-else class="font-normal text-muted-foreground" data-testid="unmapped">Not placed yet</span>
                     </dd>
@@ -366,10 +367,11 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                     <p v-if="!events.length" class="px-4 py-6 text-[13px] text-muted-foreground" data-testid="timeline-empty">No service record events on file.</p>
 
                     <ol v-else class="max-h-96 overflow-y-auto" tabindex="0" aria-label="Service record events, newest first" data-testid="timeline-list">
-                        <li v-for="(entry, index) in events" :key="`${entry.type}-${entry.date}-${index}`" class="grid grid-cols-[6rem_7rem_minmax(0,1fr)] items-start gap-2 border-b border-border px-4 py-2.5 text-[13px] last:border-b-0" :data-testid="`event-${entry.type}`">
+                        <li v-for="(entry, index) in events" :key="`${entry.type}-${entry.date}-${index}`" class="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 border-b sm:grid-cols-[6rem_7rem_minmax(0,1fr)] sm:gap-2 border-border px-4 py-2.5 text-[13px] last:border-b-0" :data-testid="`event-${entry.type}`">
                             <time :datetime="entry.date" class="font-mono text-xs text-muted-foreground" data-testid="event-date">{{ forumDate(entry.date) }}</time>
                             <span class="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="event-type"><span class="size-2 shrink-0 rounded-full" :class="eventDot(entry.type)" aria-hidden="true" />{{ typeLabel[entry.type] ?? entry.type }}</span>
-                            <span class="min-w-0">
+                            <!-- On a phone the event goes under its date and type, at full width (13DEC26). -->
+                            <span class="col-span-2 min-w-0 sm:col-span-1">
                                 <span class="font-medium" data-testid="event-title">{{ entry.title }}</span>
                                 <span v-if="entry.detail" class="block text-xs text-muted-foreground" data-testid="event-detail">{{ entry.detail }}</span>
                             </span>

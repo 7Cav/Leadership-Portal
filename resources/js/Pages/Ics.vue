@@ -385,8 +385,10 @@ function setFrom(trooper, event) {
                             >
                                 {{ sourceText(message) }}
                             </p>
+                            <!-- On a phone the picker row takes the full width and the picker shrinks into it: at its desktop
+                                 width Edit sat past the card's edge (13DEC26). -->
                             <div
-                                class="ml-auto flex shrink-0 items-center gap-1.5"
+                                class="ml-auto flex shrink-0 items-center gap-1.5 max-sm:w-full"
                             >
                                 <template
                                     v-if="
@@ -399,7 +401,7 @@ function setFrom(trooper, event) {
                                         class="sr-only"
                                         >Template for {{ message.label }}</Label
                                     >
-                                    <div class="w-52 shrink-0">
+                                    <div class="w-52 shrink-0 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
                                     <NativeSelect
                                         :id="`ics-pick-${message.type}`"
                                         class="h-7 text-xs"

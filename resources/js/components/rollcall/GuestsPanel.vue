@@ -197,7 +197,9 @@ async function undo(guest) {
 <template>
     <Card class="mt-5 gap-0 overflow-hidden py-0 text-[13px]" data-testid="guests-panel" aria-labelledby="guests-title">
         <div class="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-border px-4 py-3">
-            <div class="min-w-0 flex-1">
+            <!-- basis-72: on a phone the explanation takes the whole line and Add guest wraps under it, rather than the
+                 text running as a narrow block beside the button (13DEC26). -->
+            <div class="min-w-0 flex-1 basis-72">
                 <h3 id="guests-title" class="flex items-center gap-2 text-sm font-semibold">
                     <PhUsers class="size-4 text-muted-foreground" aria-hidden="true" />Guests at this practice
                     <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ list.length }}</span>

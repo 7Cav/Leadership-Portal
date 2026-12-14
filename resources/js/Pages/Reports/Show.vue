@@ -545,23 +545,26 @@ function useSuggestion() {
                 <Guidon v-if="unit.guidon" :design="unit.guidon" :height="28" class="ml-3 inline-block align-[-6px]" />
             </template>
             <template #meta>
-                <span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    <StatusLabel :tone="statusLabel.tone" :icon="statusLabel.icon" :dashed="statusLabel.dashed" data-testid="status-badge">{{ statusLabel.text }}</StatusLabel>
-                    <span class="inline-flex items-center gap-0.5" aria-label="Choose week" role="navigation">
-                        <Link :href="weekUrl(week.previous)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft class="size-3.5" /></Link>
-                        <WeekHeading :week="week.start" />
-                        <Link v-if="week.next" :href="weekUrl(week.next)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight class="size-3.5" /></Link>
-                        <span v-else class="grid size-6 place-items-center opacity-40" aria-label="Next week, not open yet" role="img"><PhCaretRight class="size-3.5" /></span>
+                <!-- The "·" before the sent or due line is clipped whenever that line wraps to the start of a row, so a
+                     wrapped row never starts with a lone dot (13DEC26): the row is shifted left by 12px (-ml-3), the badge
+                     and the sent or due line step back in by it (ml-3), and the dot sits in that line's margin, which the
+                     clip-path cuts off at the left edge only. The week stays beside the badge, so it keeps the usual gap. -->
+                <span class="block [clip-path:inset(-0.5rem_-0.5rem_-0.5rem_0)]">
+                    <span class="-ml-3 flex flex-wrap items-center gap-y-1">
+                        <StatusLabel class="ml-3" :tone="statusLabel.tone" :icon="statusLabel.icon" :dashed="statusLabel.dashed" data-testid="status-badge">{{ statusLabel.text }}</StatusLabel>
+                        <span class="ml-1.5 inline-flex items-center gap-0.5" aria-label="Choose week" role="navigation">
+                            <Link :href="weekUrl(week.previous)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft class="size-3.5" /></Link>
+                            <WeekHeading :week="week.start" />
+                            <Link v-if="week.next" :href="weekUrl(week.next)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight class="size-3.5" /></Link>
+                            <span v-else class="grid size-6 place-items-center opacity-40" aria-label="Next week, not open yet" role="img"><PhCaretRight class="size-3.5" /></span>
+                        </span>
+                        <span class="relative ml-3 before:absolute before:-left-2 before:content-['·']" :class="!sent && 'whitespace-nowrap'">
+                            <span v-if="sent" data-testid="sent-line">Sent <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template></span>
+                            <span v-else-if="week.notDue" data-testid="not-due-line">not due, before the portal was in use</span>
+                            <template v-else>due {{ stamp(week.due) }}</template>
+                        </span>
+                        <span v-if="!sent && countdown" class="sr-only" data-testid="countdown">{{ countdown }}</span>
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <template v-if="sent">
-                        <span data-testid="sent-line">Sent <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template></span>
-                    </template>
-                    <template v-else>
-                        <span v-if="week.notDue" data-testid="not-due-line">not due, before the portal was in use</span>
-                        <span v-else>due {{ stamp(week.due) }}</span>
-                        <span v-if="countdown" class="sr-only" data-testid="countdown">{{ countdown }}</span>
-                    </template>
                 </span>
             </template>
             <template #actions>
@@ -652,7 +655,7 @@ function useSuggestion() {
 
                     <!-- Where the send stands: the meter, and what blocks it or comes next. -->
                     <div v-if="!week.beforeFloor" class="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-1" data-testid="send-bar">
-                        <div class="min-w-0 flex-1">
+                        <div class="min-w-0 flex-1 basis-[14rem]">
                             <p class="text-[13px] font-medium" id="send-bar-title">
                                 {{ openChecks.length ? `${openChecks.length} ${openChecks.length === 1 ? 'check' : 'checks'} left before you can send` : 'Ready to freeze and send' }}
                             </p>
@@ -722,7 +725,7 @@ function useSuggestion() {
                                 <button v-if="save.state === 'error'" type="button" class="underline underline-offset-2 hover:text-foreground" @click="saveDraft">Retry</button>
                             </template>
                             </span>
-                            <span v-if="!readOnlyNote && !editing">· frozen with the report when you send</span>
+                            <span v-if="!readOnlyNote && !editing"><span class="max-sm:hidden">· </span>frozen with the report when you send</span>
                         </p>
                     </div>
 

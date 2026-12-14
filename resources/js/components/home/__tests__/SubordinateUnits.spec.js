@@ -91,4 +91,13 @@ describe('SubordinateUnits', () => {
         expect(wrapper.find('[data-unit="1"] [data-testid="kpis-unavailable"]').text()).toContain('Unavailable');
         expect(wrapper.find('[data-unit="2"] [data-testid="kpis-unavailable"]').exists()).toBe(false);
     });
+
+    it('puts the KPIs on a line of their own under a long unit name on a phone (13DEC26)', () => {
+        const wrapper = mountTable([unit(1, 'ACD', { name: 'Auxiliary Combat Detachment', type: 'battalion', holding: true })]);
+        const row = wrapper.get('[data-unit="1"]');
+
+        // A grid on a phone: the name, status and caret on top, the KPI words across the full width below; one line from sm.
+        expect(row.classes()).toEqual(expect.arrayContaining(['grid', 'sm:flex']));
+        expect(row.get('[data-testid="unit-kpis-1"]').classes()).toEqual(expect.arrayContaining(['order-last', 'col-span-full', 'sm:order-none']));
+    });
 });
