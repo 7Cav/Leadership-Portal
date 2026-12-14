@@ -104,6 +104,7 @@ change its schedule there. All times are UTC.
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
 | `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
+| `queue:prune-failed --hours=168` | daily, at 04:35 | deletes failed queue jobs older than 7 days | always |
 
 The sync commands queue their job, so a queue worker picks it up; add `--now` to run one in the foreground instead,
 e.g. `php artisan portal:sync-roster --now` for the first sync. Locally, `php artisan schedule:work` runs the

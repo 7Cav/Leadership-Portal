@@ -282,6 +282,11 @@ it('lets a platoon leader send with a child missing, freezing who was missing', 
     expect(ReportSnapshot::fromArray($report->kpis)->missingChildren)->toBe([$this->section->id, $this->sibling->id]);
 });
 
+it('answers an Admin 404 for a unit that does not exist, where a leader gets 403', function () {
+    $this->actingAs(User::factory()->admin()->create())->get("/reports/999999/{$this->week}")->assertNotFound();
+    $this->actingAs($this->leader)->get("/reports/999999/{$this->week}")->assertForbidden();
+});
+
 it('lets an admin open any unit\'s report', function () {
     $this->actingAs(User::factory()->admin()->create())->get(reportUrl($this->sibling, $this->week))->assertOk();
 });

@@ -58,6 +58,9 @@ const groups = computed(() => {
     });
 });
 
+// Whether any company heading shows, so the platoon headings sit one level under it.
+const hasCompanyHeadings = computed(() => groups.value.some((group) => group.opensCompany));
+
 // The links name their week unless it is the running one the bare URL opens.
 const bareWeek = computed(() => (props.week.reporting ?? props.week.current) === props.week.current);
 const weekParam = (date) => (date === props.week.current && bareWeek.value ? '' : `week=${date}`);
@@ -164,15 +167,16 @@ const PHONE_ROW = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-cente
                     <!-- Each platoon stands apart (live review 11DEC26): a band of page background between platoons, and a tinted
                          heading, so the last section of one platoon never runs into the next platoon's heading. -->
                     <section v-for="group in groups" :key="group.platoon" :aria-label="group.name ?? group.platoon" class="border-t-8 border-background first-of-type:border-t-0" data-testid="platoon-group">
-                        <h3 v-if="group.opensCompany" class="border-b border-border bg-muted px-4 pt-3 pb-2 text-[14px] font-semibold" data-testid="company-heading">
+                        <!-- Headings follow the page's h1: companies h2, platoons under them h3 (h2 with no company above). -->
+                        <h2 v-if="group.opensCompany" class="border-b border-border bg-muted px-4 pt-3 pb-2 text-[14px] font-semibold" data-testid="company-heading">
                             <template v-if="group.companyName && group.companyName !== group.company">{{ group.companyName }} <span class="ml-1 font-mono text-[12px] font-normal text-muted-foreground">{{ group.company }}</span></template>
                             <template v-else>{{ group.company }}</template>
-                        </h3>
+                        </h2>
                         <!-- The platoon by name, its callsign beside it in grey (Story 10.12 review findings). -->
-                        <h3 class="border-b border-border bg-muted/40 px-4 pt-3 pb-2 text-[13px] font-semibold" data-testid="platoon-heading">
+                        <component :is="hasCompanyHeadings ? 'h3' : 'h2'" class="border-b border-border bg-muted/40 px-4 pt-3 pb-2 text-[13px] font-semibold" data-testid="platoon-heading">
                             <template v-if="group.name && group.name !== group.platoon">{{ group.name }} <span class="ml-1 font-mono font-normal text-muted-foreground">{{ group.platoon }}</span></template>
                             <span v-else class="text-muted-foreground">{{ group.platoon }}</span>
-                        </h3>
+                        </component>
                         <Link
                             v-for="section in group.rows"
                             :key="section.id"

@@ -137,6 +137,9 @@ it('denies a unit outside the leader\'s scope server-side (2.8, 4.6, AD-8)', fun
 
 it('404s a unit id too long for an integer rather than erroring', function () {
     $this->actingAs($this->leader)->get('/roster/99999999999999999999')->assertNotFound();
+    // A unit that does not exist: "outside your scope" to a leader, a 404 to an Admin, whose scope is every unit.
+    $this->actingAs($this->leader)->get('/roster/999999')->assertForbidden();
+    $this->actingAs(User::factory()->admin()->create())->get('/roster/999999')->assertNotFound();
 });
 
 it('lists a unit\'s lead placed elsewhere or nowhere as a leader row of that unit, out of its strength (11DEC26)', function () {
