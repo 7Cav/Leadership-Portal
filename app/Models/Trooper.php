@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\TrooperFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -180,6 +181,24 @@ class Trooper extends Model
     protected function placedWithin(Builder $query, Unit $unit): void
     {
         $query->whereIn('troopers.status', TrooperStatus::servingValues())
+            ->whereIn('troopers.primary_section_id', Unit::query()->active()->select('id')->where('path', 'like', "{$unit->path}%"));
+    }
+
+    /**
+     * The roster's population (2.8, #1026): every trooper placed anywhere in `$unit`'s subtree who is serving, or who
+     * left on or after `$since`, the first week of the history the roster shows, so a departure inside that history
+     * still reads "Left the Cav". `markDepartedExcept` keeps a departed trooper's `primary_section_id`, so without the
+     * bound every departure would stay on the roster for good. A null `departed_at` (left before it was recorded) is
+     * left out: when they left is unknown, so they stay off the roster as they stay off every past rollcall
+     * (`TrooperPlacementRepository::sectionsByWeekWithin()`).
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function onRosterWithin(Builder $query, Unit $unit, CarbonInterface $since): void
+    {
+        $query->where(fn (Builder $q) => $q->whereIn('troopers.status', TrooperStatus::servingValues())
+            ->orWhere('troopers.departed_at', '>=', $since))
             ->whereIn('troopers.primary_section_id', Unit::query()->active()->select('id')->where('path', 'like', "{$unit->path}%"));
     }
 }
