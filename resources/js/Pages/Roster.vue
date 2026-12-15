@@ -493,7 +493,7 @@ function syncNow() {
             <DropdownMenu v-if="scopeOptions.length" v-model:open="scopeMenuOpen">
                 <DropdownMenuTrigger as-child>
                     <Button data-testid="roster-scope" :aria-label="`Unit: ${pickerLabel}. Change unit`">
-                        <span class="max-w-72 truncate">{{ pickerLabel }}</span>
+                        <span class="max-w-72 truncate max-sm:max-w-[calc(100vw-7.5rem)]">{{ pickerLabel }}</span>
                         <PhCaretDown class="size-3.5 text-muted-foreground" />
                     </Button>
                 </DropdownMenuTrigger>

@@ -2,23 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Authorization\CounselingAccess;
-use App\Authorization\CounselingPermissions;
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffPracticeAccess;
-use App\Commands\Counseling\CounselingFormParties;
 use App\Commands\StaffPractices\RecordStaffPracticeHandler;
 use App\Kpi\AttendanceHistory;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\TrooperAttendance;
 use App\Loa\UpcomingLeave;
-use App\Milpac\CounselingHistory;
 use App\Milpac\StaffPracticeHistory;
 use App\Milpac\TrooperMilpac;
-use App\Models\CounselingRecord;
-use App\Models\CounselingType;
 use App\Models\Trooper;
 use App\Models\Unit;
 use App\Models\UnitType;
@@ -26,7 +20,6 @@ use App\Models\User;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Support\Time\WeekOf;
-use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -44,7 +37,7 @@ use Inertia\Response;
  *
  * Every signed-in trooper may also open their own page (decided 2026-10-28, {@see ScopeResolver::isOwnTrooper()}),
  * read-only for what their scope does not reach: the quick actions and the makeup PM follow the scope as before, so they
- * stay hidden, and the counseling and staff practice panels decide what the trooper may do on their own record.
+ * stay hidden, and the staff practice panel decides what the trooper may do on their own record.
  */
 class TrooperDetailController extends Controller
 {
@@ -54,14 +47,10 @@ class TrooperDetailController extends Controller
         private readonly UnitRepository $units,
         private readonly KpiService $kpis,
         private readonly AttendanceHistory $history,
-        private readonly CounselingAccess $access,
-        private readonly CounselingHistory $counselingHistory,
         private readonly StaffPracticeAccess $staffAccess,
         private readonly StaffPracticeHistory $staffHistory,
         private readonly Headcount $headcount,
-        private readonly CounselingFormParties $formParties,
         private readonly UnitGuidonRepository $guidons,
-        private readonly TutorialSandbox $sandbox,
         private readonly PageAccess $pages,
         private readonly UpcomingLeave $upcomingLeave,
         private readonly RosterController $roster,
@@ -106,8 +95,6 @@ class TrooperDetailController extends Controller
             // Their attendance across every unit they were in (2026-10-27): anyone who may see the trooper now sees
             // the weeks from before a transfer too. Past weekly reports stay with the unit that sent them.
             'attendance' => $this->history->forTrooper($trooper, $week),
-            // Null while counseling is switched off (`portal.counseling`): the page then shows no panel.
-            'counseling' => config('portal.counseling') ? $this->counseling($user, $trooper) : null,
             'staffPractices' => $this->staffPractices($user, $trooper),
             // A line HQ staff member's staff report weeks and their "x of y met" over the KPI window, read as the roster
             // reads them (Story 10.10 review findings: the roster Sheet showed both). Null for anyone never on such an HQ.
@@ -123,52 +110,6 @@ class TrooperDetailController extends Controller
         $section = $trooper->primary_section_id === null ? null : $this->units->findActive($trooper->primary_section_id);
 
         return $section === null ? null : $this->guidons->designsFor([$section], inherit: true)[$section->id];
-    }
-
-    /**
-     * The DCSs and LORs this viewer may see (#381), with what they may do: file either type, and change each record.
-     * During a view-as preview nothing is offered, since every write is refused then (AD-9), and nothing on a trooper
-     * who has left the Cav, whose records are read-only.
-     *
-     * @return array<string, mixed>
-     */
-    private function counseling(User $user, Trooper $trooper): array
-    {
-        $permissions = $this->access->for($user, $trooper);
-        $writable = $this->scope->activeViewAs($user) === null;
-        // Nothing is filed in the tutorial, whose practice copy does not hold files (CounselingController::store).
-        $mayFile = $writable && ! $this->sandbox->entered();
-        $files = array_values(array_filter(CounselingType::cases(), fn (CounselingType $type) => $mayFile && $permissions->files($type)));
-
-        return [
-            ...$this->counselingHistory->for(
-                $trooper,
-                $permissions->seesDcs,
-                $permissions->seesLor,
-                fn (CounselingRecord $record) => $writable && $permissions->changes($record),
-                $files,
-                // A frozen LOR (72 hours after filing) is overturned by the Regimental Executive Officer only.
-                fn (CounselingRecord $record) => $writable && $permissions->overturns($record),
-                fn (CounselingRecord $record) => CounselingPermissions::frozen($record),
-                $permissions->seesExpired,
-                // Within those 72 hours the trooper, signed in as themselves, may appeal (or comment on a DCS).
-                fn (CounselingRecord $record) => $writable && $permissions->appeals($record),
-            ),
-            // Left the Cav: the records are read-only for everyone, and the panel says so.
-            'departed' => $permissions->departed,
-            // Which types the list can hold for this viewer, so an empty list says what it is empty of.
-            'sees' => [
-                CounselingType::Dcs->value => $permissions->seesDcs,
-                CounselingType::Lor->value => $permissions->seesLor,
-            ],
-            'canFile' => [
-                CounselingType::Dcs->value => $mayFile && $permissions->filesDcs,
-                CounselingType::Lor->value => $mayFile && $permissions->filesLor,
-            ],
-            // Section 1 of the portal's form, shown read-only to a viewer who may file: the PDF is rendered from the
-            // same roster rows, never from what the browser sends back.
-            'formParties' => $files !== [] ? $this->formParties->for($trooper, $user) : null,
-        ];
     }
 
     /**

@@ -14,11 +14,6 @@ use InvalidArgumentException;
 interface LoaRepository
 {
     /**
-     * The row for one forum thread, the key the sync upserts on.
-     */
-    public function findByForumThreadId(int $forumThreadId): ?Loa;
-
-    /**
      * Every leave row for a trooper, newest first: by start date, rows with no start (a
      * `needs_review` row) last, then by id so the order never shuffles between requests.
      *
