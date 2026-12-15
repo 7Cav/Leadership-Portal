@@ -273,29 +273,49 @@ class ForumApi
     }
 
     /**
-     * Build the browser redirect to the forum authorize endpoint. `$state` is the
-     * caller-minted CSRF nonce echoed back on the callback.
+     * Whether sign-in uses PKCE (S256), per `SEVENCAV_OAUTH_PKCE`. Off unless set: whether the
+     * forum accepts it is confirmed against the live 7cav.us before it is turned on.
      */
-    public function authorizeUrl(string $state): string
+    public function usesPkce(): bool
     {
-        $query = http_build_query([
+        return ($this->config['pkce'] ?? false) === true;
+    }
+
+    /**
+     * Build the browser redirect to the forum authorize endpoint. `$state` is the
+     * caller-minted CSRF nonce echoed back on the callback. With PKCE on, `$codeVerifier`
+     * goes out as its S256 challenge (RFC 7636 §4.2); with it off, it is ignored.
+     */
+    public function authorizeUrl(string $state, #[\SensitiveParameter] ?string $codeVerifier = null): string
+    {
+        $params = [
             'response_type' => 'code',
             'client_id' => $this->config['client_id'],
             'redirect_uri' => $this->config['redirect_uri'],
             'scope' => implode(' ', $this->config['scopes']),
             'state' => $state,
-        ]);
+        ];
 
-        return $this->config['authorize_url'].'?'.$query;
+        if ($this->usesPkce() && $codeVerifier !== null) {
+            $params['code_challenge'] = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+            $params['code_challenge_method'] = 'S256';
+        }
+
+        return $this->config['authorize_url'].'?'.http_build_query($params);
     }
 
-    public function exchangeCode(#[\SensitiveParameter] string $code): ForumToken
+    /**
+     * Redeem the code. With PKCE on, `$codeVerifier` is sent as `code_verifier`; with it off,
+     * it is ignored, so turning the switch off mid-flow cannot send a verifier the forum never asked for.
+     */
+    public function exchangeCode(#[\SensitiveParameter] string $code, #[\SensitiveParameter] ?string $codeVerifier = null): ForumToken
     {
         $request = new ExchangeCodeRequest(
             code: $code,
             clientId: $this->config['client_id'],
             clientSecret: $this->config['client_secret'],
             redirectUri: $this->config['redirect_uri'],
+            codeVerifier: $this->usesPkce() ? $codeVerifier : null,
         );
 
         return ForumToken::fromArray(

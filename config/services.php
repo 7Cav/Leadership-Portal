@@ -56,6 +56,9 @@ return [
             'trim',
             explode(',', (string) env('SEVENCAV_OAUTH_SCOPES', 'user:read')),
         ))),
+        // PKCE (S256) on the sign-in: binds the code to the browser that started the flow. Off until
+        // the forum is confirmed to accept `code_challenge_method=S256`, so a deploy cannot break sign-in.
+        'pkce' => filter_var(env('SEVENCAV_OAUTH_PKCE', false), FILTER_VALIDATE_BOOL),
         // Reading ELOA threads (Story 4.1) uses a forum API key, a machine credential created in the
         // forum's admin panel, not a user's OAuth token. Env only (AD-23); empty means the forum
         // cannot be read for leave, and ELOA is skipped. LOA does not need it: it comes from the roster API.
