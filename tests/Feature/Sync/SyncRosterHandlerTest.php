@@ -366,11 +366,37 @@ it('refuses a roster answer missing most troopers, changing nobody\'s status, ov
         ->and(UnitOversight::query()->sole()->trooper_id)->toBe($serving[20]->id)
         ->and(AuditLogEntry::count())->toBe(0);
 
+    // In plain words, so the sync settings page shows it as the run's problem, not as an internal error.
     $run = SyncRun::query()->sole();
     expect($run->status)->toBe(SyncRunStatus::Failure)
-        ->and($run->error)->toContain('would mark 35 of 40 serving troopers departed');
+        ->and($run->error)->toStartWith('Cav\'s roster would mark 35 of 40 serving troopers departed')
+        ->and($run->error)->toContain('--accept-departures');
 
     CarbonImmutable::setTestNow();
+});
+
+it('lets a real mass departure through when the run is told to accept it (#1020)', function () {
+    Trooper::factory()->count(12)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Combat]);
+
+    srCombatOnly([1]);
+
+    syncRosterHandler()->handle('system', null, acceptDepartures: true);
+
+    expect(Trooper::query()->where('status', TrooperStatus::Inactive->value)->count())->toBe(11)
+        ->and(SyncRun::query()->sole()->status)->toBe(SyncRunStatus::Success)
+        ->and(SyncRun::query()->sole()->inactivated)->toBe(11);
+});
+
+it('still refuses an empty roster when the run is told to accept departures (#1020)', function () {
+    Trooper::factory()->count(5)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Reserve]);
+    Trooper::factory()->create(['cav_id' => 99, 'status' => TrooperStatus::Combat]);
+
+    srCombatOnly([99]);
+
+    expect(fn () => syncRosterHandler()->handle('system', null, acceptDepartures: true))->toThrow(EmptyRosterException::class);
+    expect(SyncRun::query()->sole()->error)->toStartWith('Cav returned an empty Reserve roster');
 });
 
 it('lets a normal departure of a few troopers through (#1020)', function () {

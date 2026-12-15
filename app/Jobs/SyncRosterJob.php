@@ -56,17 +56,19 @@ class SyncRosterJob implements ShouldBeUnique, ShouldQueue
     public int $uniqueFor = 600;
 
     /**
-     * `$unitId` narrows the run to one echelon (a leader's manual sync); null is the whole roster.
+     * `$unitId` narrows the run to one echelon (a leader's manual sync); null is the whole roster. `$acceptDepartures`
+     * lets one run depart more troopers than the partial-answer guard allows, for a real mass departure (#1020).
      */
     public function __construct(
         public readonly int|string $triggeredBy = 'system',
         public readonly ?int $unitId = null,
+        public readonly bool $acceptDepartures = false,
     ) {}
 
     public function handle(SyncRosterHandler $handler): void
     {
         try {
-            $handler->handle($this->triggeredBy, $this->unitId);
+            $handler->handle($this->triggeredBy, $this->unitId, $this->acceptDepartures);
         } catch (UnitNoLongerExistsException $e) {
             // Permanent: retrying cannot bring the unit back, and would hold the unique lock for every attempt.
             $this->fail($e);
