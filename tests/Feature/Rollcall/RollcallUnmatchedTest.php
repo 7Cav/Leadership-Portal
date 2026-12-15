@@ -20,6 +20,7 @@ use App\Models\TrooperStatus;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
+use App\Models\WeeklyReport;
 use App\Repositories\PracticeCapturePlayerRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -774,4 +775,17 @@ it('leaves the mark of a confirmed practice, and still undoes the link', functio
         ->assertOk()
         ->assertJsonPath('cleared', false)
         ->assertJsonPath('trooper', ['id' => $this->ortega->id, 'status' => 'present', 'source' => 'auto']);
+});
+
+it('leaves the mark of a week whose report was sent, and still undoes the link', function () {
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this))->assertOk();
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => $this->practice->week_start]);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/unlink", unlinkBody($this))
+        ->assertOk()
+        ->assertJsonPath('cleared', false)
+        ->assertJsonPath('trooper', ['id' => $this->ortega->id, 'status' => 'present', 'source' => 'auto']);
+
+    expect(TrooperGameIdentity::query()->count())->toBe(0)
+        ->and(AuditLogEntry::query()->where('action', 'attendance.auto_unmarked')->count())->toBe(0);
 });
