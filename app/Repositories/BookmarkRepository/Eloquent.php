@@ -55,9 +55,9 @@ class Eloquent implements BookmarkRepository
         return $ids === [] ? 0 : $this->of($userId)->whereKey($ids)->delete();
     }
 
-    public function move(int $userId, int $id, bool $up): bool
+    public function move(int $userId, int $id, bool $up, array $skip = []): bool
     {
-        return DB::transaction(function () use ($userId, $id, $up) {
+        return DB::transaction(function () use ($userId, $id, $up, $skip) {
             $rows = $this->of($userId)->lockForUpdate()->orderBy('position')->orderBy('id')->get()->values();
             $index = $rows->search(fn (Bookmark $row) => $row->id === $id);
 
@@ -65,14 +65,18 @@ class Eloquent implements BookmarkRepository
                 return false;
             }
 
-            $other = $rows->get($up ? $index - 1 : $index + 1);
-            if ($other === null) {
+            $step = $up ? -1 : 1;
+            $at = $index + $step;
+            while ($rows->has($at) && in_array($rows[$at]->id, $skip, true)) {
+                $at += $step;
+            }
+            if (! $rows->has($at)) {
                 return true;
             }
 
             // Renumbered from the list's order, so equal or missing positions never stop a swap.
             $order = $rows->pluck('id')->all();
-            [$order[$index], $order[$up ? $index - 1 : $index + 1]] = [$order[$up ? $index - 1 : $index + 1], $order[$index]];
+            [$order[$index], $order[$at]] = [$order[$at], $order[$index]];
             foreach ($order as $position => $rowId) {
                 $this->of($userId)->whereKey($rowId)->update(['position' => $position + 1]);
             }

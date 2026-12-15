@@ -179,6 +179,22 @@ final class BookmarkablePages
     }
 
     /**
+     * Whether `$route` with `$params` is a page that is only switched off for now, for everyone: the docs while
+     * DOCS_ENABLED is off, or a guide whose portal switch (`feature:`) is off. Its bookmarks are hidden, not dropped,
+     * and show again once it is switched back on.
+     *
+     * @param  array<string, int|string>  $params
+     */
+    public function switchedOff(string $route, array $params): bool
+    {
+        return match ($route) {
+            'docs.index' => ! DocsPages::enabled(),
+            'docs.show' => $this->docs->switchedOff((string) $params['section'], (string) $params['slug']),
+            default => false,
+        };
+    }
+
+    /**
      * Each bookmarkable route's rule: the page's label while `$user` may open it, else null. Every one asks the rule
      * the page's controller enforces and decides nothing of its own.
      *

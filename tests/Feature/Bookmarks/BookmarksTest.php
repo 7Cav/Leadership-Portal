@@ -10,7 +10,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 require_once __DIR__.'/../StaffPractices/fixture.php';
 
 // The sidebar's bookmarks: a person keeps up to ten pages they may open, each a route on the allowlist with its
-// parameters. A page they can no longer open is dropped the next time their bookmarks are read. Bookmarks belong to
+// parameters. A page they can no longer open is dropped the next time their bookmarks are read; a page that is only
+// switched off (the docs, or a guide's feature) is hidden and comes back when it is switched on. Bookmarks belong to
 // the person signed in as themselves, so view as and act as hide them and refuse every write.
 
 beforeEach(function () {
@@ -171,7 +172,7 @@ it('drops a bookmark the user can no longer open when the list is read', functio
     expect(Bookmark::query()->where('user_id', $grant->id)->pluck('id')->all())->toBe([$kept->id]);
 });
 
-it('bookmarks a guide by its title, and drops it while the docs are off', function () {
+it('bookmarks a guide by its title, and hides it while the docs are off', function () {
     config(['portal.docs' => true]);
     $sl = $this->users['sl'];
 
@@ -185,8 +186,87 @@ it('bookmarks a guide by its title, and drops it while the docs are off', functi
     $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page
         ->where('bookmarks.items.0.label', 'Bookmark the pages you use most')
         ->where('bookmarks.items.0.href', '/docs/basics/bookmarks'));
+});
+
+it('keeps docs bookmarks while the docs are switched off, and shows them again once they are back on', function () {
+    config(['portal.docs' => true]);
+    $sl = $this->users['sl'];
+    $guide = bookmarkRow($sl, 'docs.show', ['section' => 'basics', 'slug' => 'bookmarks'], 1);
+    $home = bookmarkRow($sl, 'docs.index', [], 2);
+    // A unit that no longer exists is gone for good, switched-off docs or not.
+    bookmarkRow($sl, 'roster.index', ['unit' => 999999], 3);
 
     config(['portal.docs' => false]);
+    // Hidden, but each still holds its slot.
+    $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page
+        ->has('bookmarks.items', 0)
+        ->where('bookmarks.limit', 10)
+        ->where('bookmarks.hidden', 2));
+    expect(Bookmark::query()->pluck('id')->sort()->values()->all())->toBe([$guide->id, $home->id]);
+
+    config(['portal.docs' => true]);
+    $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page
+        ->where('bookmarks.hidden', 0)
+        ->has('bookmarks.items', 2)
+        ->where('bookmarks.items.0.href', '/docs/basics/bookmarks')
+        ->where('bookmarks.items.1.href', '/docs'));
+});
+
+it('keeps a guide bookmark while the guide\'s feature is switched off', function () {
+    config(['portal.docs' => true, 'portal.counseling' => false]);
+    $sl = $this->users['sl'];
+    $row = bookmarkRow($sl, 'docs.show', ['section' => 'your-troopers', 'slug' => 'counseling']);
+
+    $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page->has('bookmarks.items', 0));
+    expect(Bookmark::query()->pluck('id')->all())->toBe([$row->id]);
+
+    config(['portal.counseling' => true]);
+    $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page
+        ->has('bookmarks.items', 1)
+        ->where('bookmarks.items.0.label', 'File a DCS or LOR'));
+});
+
+it('refuses an add once bookmarks to switched-off pages fill the remaining slots', function () {
+    config(['portal.docs' => true]);
+    $admin = $this->users['admin'];
+    bookmarkRow($admin, 'docs.show', ['section' => 'basics', 'slug' => 'bookmarks'], 1);
+    bookmarkRow($admin, 'docs.index', [], 2);
+    foreach (['settings.org-structure', 'settings.staff-grants', 'settings.templates', 'settings.games', 'settings.servers', 'settings.audit-log', 'settings.activity-log', 'settings.placement-changes'] as $i => $route) {
+        bookmarkRow($admin, $route, [], $i + 3);
+    }
+
+    config(['portal.docs' => false]);
+    $this->actingAs($admin)->get('/home')->assertInertia(fn (Assert $page) => $page
+        ->has('bookmarks.items', 8)
+        ->where('bookmarks.limit', 10)
+        ->where('bookmarks.hidden', 2));
+    $this->actingAs($admin)->post('/bookmarks', ['route' => 'settings.roster-sync', 'params' => []])
+        ->assertSessionHasErrors(['bookmark' => 'All 10 bookmark slots are in use. Remove one to add this page.']);
+    expect(Bookmark::query()->where('user_id', $admin->id)->count())->toBe(10);
+});
+
+it('moves a bookmark past one to a switched-off page, so the sidebar order changes', function () {
+    config(['portal.docs' => true]);
+    $sl = $this->users['sl'];
+    $first = bookmarkRow($sl, 'settings.games', [], 1);
+    $guide = bookmarkRow($sl, 'docs.show', ['section' => 'basics', 'slug' => 'bookmarks'], 2);
+    $third = bookmarkRow($sl, 'settings.templates', [], 3);
+
+    config(['portal.docs' => false]);
+    $this->actingAs($sl)->patch("/bookmarks/{$third->id}", ['direction' => 'up'])->assertRedirect();
+    $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page
+        ->has('bookmarks.items', 2)
+        ->where('bookmarks.items.0.id', $third->id)
+        ->where('bookmarks.items.1.id', $first->id));
+    expect(Bookmark::query()->orderBy('position')->pluck('id')->all())->toBe([$third->id, $guide->id, $first->id]);
+});
+
+it('drops a guide bookmark once the docs are on and the guide still cannot be read', function () {
+    config(['portal.docs' => true, 'portal.counseling' => true]);
+    $sl = $this->users['sl'];
+    bookmarkRow($sl, 'docs.show', ['section' => 'basics', 'slug' => 'not-a-guide'], 1);
+    bookmarkRow($sl, 'docs.show', ['section' => 'admin', 'slug' => 'org-structure'], 2);
+
     $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page->has('bookmarks.items', 0));
     expect(Bookmark::query()->count())->toBe(0);
 });
