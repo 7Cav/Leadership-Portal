@@ -49,11 +49,14 @@ describe('Settings/WhoCanSignIn', () => {
         expect(wrapper.get('[data-testid="title-Lead Support Coordinator"] [data-testid="title-unheld"]').text()).toContain('Nobody serving holds this title');
     });
 
-    it('finds someone by name or billet, and shows who the rule turns away', async () => {
+    it('finds someone by name, forum name or billet, and shows who the rule turns away', async () => {
         const wrapper = makeWrapper({}, { attachTo: document.body });
 
         await wrapper.get('[data-testid="search"]').setValue('devcom');
         expect(keys(wrapper)).toEqual(['person-t2']);
+
+        await wrapper.get('[data-testid="search"]').setValue('vance.tom');
+        expect(keys(wrapper)).toEqual(['person-t4']);
 
         await wrapper.get('[data-testid="search"]').setValue('quinn');
         expect(wrapper.get('[data-testid="people-empty"]').text()).toContain('Nobody matches');

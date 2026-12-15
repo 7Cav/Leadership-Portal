@@ -79,7 +79,8 @@ const shown = computed(() => {
         if (who.value === 'cannot' && passes(person)) return false;
         if (reason.value !== 'any' && !person.reasons.some((r) => r.key === reason.value)) return false;
 
-        return !term || [person.name, person.billet].some((text) => (text ?? '').toLowerCase().includes(term));
+        // The forum name too: a ticket from someone turned away carries the name they sign in with.
+        return !term || [person.name, person.billet, person.signsInAs].some((text) => (text ?? '').toLowerCase().includes(term));
     });
 });
 
