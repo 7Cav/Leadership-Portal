@@ -45,7 +45,7 @@ final class GuideParser
      * The switches a guide may hang on (`feature:`): the `portal.<feature>` setting. While it is off the guide is
      * hidden from every reader, as if it did not exist.
      */
-    public const FEATURES = ['counseling'];
+    public const FEATURES = ['counseling', 'wiki_feed'];
 
     private const REQUIRED = ['title', 'summary', 'section', 'order', 'audience'];
 
