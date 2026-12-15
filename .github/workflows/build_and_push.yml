@@ -84,9 +84,10 @@ jobs:
             exit 1
           fi
 
-      # The command string is the bare tag and nothing else. The host's forced command reads it, writes
-      # IMAGE_TAG to the stack .env, pulls, and runs `docker compose up -d --wait`, so the ssh exit code says
-      # whether the new containers came up healthy. Migrations run when the app container starts, which is why
+      # The command string is the bare tag and nothing else. The host's forced command (docker/deploy/deploy.sh)
+      # reads it, dumps the database, writes IMAGE_TAG to the stack .env, pulls, and runs
+      # `docker compose up -d --wait`, so the ssh exit code says whether the dump worked and the new containers
+      # came up healthy. Migrations run when the app container starts, which is why
       # the step gets fifteen minutes.
       #
       # The host and its key are secrets, not variables: this repo is public, and a step log prints variables.
