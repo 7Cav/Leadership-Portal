@@ -111,21 +111,50 @@ it('removes nothing while no period is set, which is the default', function () {
         ->and(AuditLogEntry::query()->count())->toBe(0);
 });
 
-it('treats a period that is not a whole number of days from 1 as never', function (mixed $value) {
-    retainAllFor(365);
+it('refuses a period that is not a whole number of days, never applies it, and fails the run', function (mixed $value) {
+    retainAllFor(400);
     config(['portal.retention.game_identities_days' => $value]);
     $gone = trooperWithHistory(departedDaysAgo(5000));
 
-    $this->artisan('portal:purge-departed')->assertSuccessful();
+    $this->artisan('portal:purge-departed')
+        ->expectsOutputToContain('Refused retention periods, never applied: game_identities_days')
+        ->assertFailed();
 
     expect(TrooperGameIdentity::query()->count())->toBe(1)
         ->and($gone['trooper']->fresh()->username)->toBeNull();
-})->with([0, -5, '365', 'abc', 1.5]);
+})->with([
+    'zero' => [0], 'negative' => [-5], 'words' => ['abc'], 'a fraction' => [1.5],
+    // `env()` makes "true" a boolean, which must not read as one day.
+    'true' => [true], 'a leading zero' => ['0400'], 'an exponent' => ['1e3'], 'a unit' => ['400 days'],
+]);
+
+it('reads a period from the environment as whole days', function () {
+    retainAllFor(400);
+    config(['portal.retention.game_identities_days' => '30', 'portal.retention.identity_days' => ' 400 ']);
+    $gone = trooperWithHistory(departedDaysAgo(450));
+
+    $this->artisan('portal:purge-departed')->assertSuccessful();
+
+    expect(TrooperGameIdentity::query()->count())->toBe(0)
+        ->and($gone['trooper']->fresh()->username)->toBeNull();
+});
+
+it('refuses LOA details and identity periods of a year or less, which the LOA sync would undo', function (string $key) {
+    retainFor([$key => 365]);
+    $gone = trooperWithHistory(departedDaysAgo(5000));
+
+    $this->artisan('portal:purge-departed')
+        ->expectsOutputToContain("Refused retention periods, never applied: {$key}. Each must be a whole number of days, at least {$key} 366.")
+        ->assertFailed();
+
+    expect($gone['trooper']->fresh()->username)->toBe($gone['trooper']->username)
+        ->and($gone['loa']->fresh()->raw_excerpt)->not->toBeNull();
+})->with(['loa_details_days', 'identity_days']);
 
 it('removes or anonymises a trooper past the period, and leaves one within it alone', function () {
-    retainAllFor(365);
-    $past = trooperWithHistory(departedDaysAgo(366));
-    $within = trooperWithHistory(departedDaysAgo(364));
+    retainAllFor(400);
+    $past = trooperWithHistory(departedDaysAgo(401));
+    $within = trooperWithHistory(departedDaysAgo(399));
 
     $this->artisan('portal:purge-departed')->assertSuccessful();
 
@@ -156,8 +185,8 @@ it('removes or anonymises a trooper past the period, and leaves one within it al
 });
 
 it('keeps the rows past weeks\' totals count, so the totals do not move', function () {
-    retainAllFor(365);
-    $past = trooperWithHistory(departedDaysAgo(400));
+    retainAllFor(400);
+    $past = trooperWithHistory(departedDaysAgo(450));
     $marksBefore = Attendance::query()->where('section_practice_id', $past['attendance']->section_practice_id)->count();
 
     $this->artisan('portal:purge-departed')->assertSuccessful();
@@ -170,7 +199,7 @@ it('keeps the rows past weeks\' totals count, so the totals do not move', functi
 });
 
 it('never touches a trooper who came back, nor one whose departure was never recorded', function () {
-    retainAllFor(30);
+    retainAllFor(366);
     $returned = trooperWithHistory(['status' => TrooperStatus::Combat, 'departed_at' => null, 'returned_at' => now()->subDays(2)]);
     // Still marked departed long ago in a stale read, but serving again: the status decides.
     $servingWithStaleDate = trooperWithHistory(['status' => TrooperStatus::Reserve, 'departed_at' => now()->subYears(3)]);
@@ -186,7 +215,7 @@ it('never touches a trooper who came back, nor one whose departure was never rec
 });
 
 it('re-checks that a trooper is still departed in the write itself', function () {
-    retainAllFor(30);
+    retainAllFor(366);
     $past = trooperWithHistory(departedDaysAgo(400));
     $repository = app(DepartedDataRepository::class);
     $ids = $repository->departedBefore(now()->subDays(30), 0, 10);
@@ -215,8 +244,8 @@ it('applies each period on its own', function () {
 });
 
 it('writes one audit entry per run with the counts, as the system', function () {
-    retainAllFor(365);
-    trooperWithHistory(departedDaysAgo(400));
+    retainAllFor(400);
+    trooperWithHistory(departedDaysAgo(450));
     trooperWithHistory(departedDaysAgo(500));
 
     $this->artisan('portal:purge-departed')
@@ -242,8 +271,8 @@ it('writes one audit entry per run with the counts, as the system', function () 
 });
 
 it('counts on a dry run and writes nothing', function () {
-    retainAllFor(365);
-    $past = trooperWithHistory(departedDaysAgo(400));
+    retainAllFor(400);
+    $past = trooperWithHistory(departedDaysAgo(450));
     User::factory()->create(['updated_at' => now()->subYears(2)]);
 
     $this->artisan('portal:purge-departed --dry-run')
@@ -262,13 +291,14 @@ it('counts on a dry run and writes nothing', function () {
 });
 
 it('takes the departed in chunks and reaches every one', function () {
-    retainFor(['identity_days' => 30]);
-    $troopers = Trooper::factory()->count(5)->create(departedDaysAgo(60));
+    retainFor(['identity_days' => 400, 'unadmitted_users_days' => 30]);
+    $troopers = Trooper::factory()->count(5)->create(departedDaysAgo(450));
+    User::factory()->count(3)->create(['updated_at' => now()->subDays(60)]);
     $repository = app(DepartedDataRepository::class);
 
     $seen = [];
     $after = 0;
-    while (($ids = $repository->departedBefore(now()->subDays(30), $after, 2)) !== []) {
+    while (($ids = $repository->departedBefore(now()->subDays(400), $after, 2)) !== []) {
         expect(count($ids))->toBeLessThanOrEqual(2);
         $seen = [...$seen, ...$ids];
         $after = max($ids);
@@ -276,7 +306,43 @@ it('takes the departed in chunks and reaches every one', function () {
 
     expect($seen)->toBe($troopers->modelKeys());
 
-    $this->artisan('portal:purge-departed')->expectsOutput('Troopers anonymised: 5')->assertSuccessful();
+    // The handler with a chunk of 2: three chunks of troopers and two of accounts, counted across all of them, on a dry
+    // run (nothing removed between chunks) and for real.
+    $this->app->when(PurgeDepartedDataHandler::class)->needs('$chunk')->give(2);
+
+    $this->artisan('portal:purge-departed --dry-run')
+        ->expectsOutput('Troopers to anonymise: 5')
+        ->expectsOutput('Never-admitted accounts to delete: 3')
+        ->assertSuccessful();
+    $this->artisan('portal:purge-departed')
+        ->expectsOutput('Troopers anonymised: 5')
+        ->expectsOutput('Never-admitted accounts deleted: 3')
+        ->assertSuccessful();
+
+    expect(Trooper::query()->whereNotNull('username')->count())->toBe(0)
+        ->and(SyncRun::query()->where('source', SyncRun::SOURCE_RETENTION)->sole()->cursor['counts'])->toContain('Troopers anonymised: 5');
+});
+
+it('applies the LOA details and identity periods each to its own kind', function () {
+    retainFor(['loa_details_days' => 400, 'identity_days' => 800]);
+    $middle = trooperWithHistory(departedDaysAgo(500));
+    $oldest = trooperWithHistory(departedDaysAgo(900));
+
+    $this->artisan('portal:purge-departed')->assertSuccessful();
+
+    expect($middle['loa']->fresh()->raw_excerpt)->toBeNull()
+        ->and($middle['trooper']->fresh()->username)->toBe($middle['trooper']->username)
+        ->and($oldest['loa']->fresh()->raw_excerpt)->toBeNull()
+        ->and($oldest['trooper']->fresh()->username)->toBeNull();
+});
+
+it('closes a run an earlier one left open', function () {
+    retainFor(['game_identities_days' => 30]);
+    $orphan = SyncRun::factory()->create(['source' => SyncRun::SOURCE_RETENTION, 'status' => SyncRunStatus::InProgress, 'started_at' => now()->subDay()]);
+
+    $this->artisan('portal:purge-departed')->assertSuccessful();
+
+    expect($orphan->fresh()->status)->toBe(SyncRunStatus::Failure);
 });
 
 it('deletes accounts never admitted after their last sign-in, keeping the log of it without the name', function () {
@@ -288,6 +354,7 @@ it('deletes accounts never admitted after their last sign-in, keeping the log of
     $signIn->refused($refusedLongAgo, 'Not a serving member.', 'https://portal.test', null);
     Carbon::setTestNow('2026-12-15 04:32:00');
     DB::table('sessions')->insert(['id' => 'old-session', 'user_id' => $refusedLongAgo->id, 'payload' => '', 'last_activity' => now()->subDays(200)->timestamp]);
+    DB::table('notifications')->insert(['id' => 'b7c1f6a0-0000-4000-8000-000000000001', 'type' => 'Test', 'notifiable_type' => (new User)->getMorphClass(), 'notifiable_id' => $refusedLongAgo->id, 'data' => '{}', 'created_at' => now()->subDays(200)]);
 
     // Created long ago, but refused again last week: their last sign-in is recent.
     $refusedRecently = User::factory()->create(['updated_at' => now()->subDays(200)]);
@@ -298,6 +365,9 @@ it('deletes accounts never admitted after their last sign-in, keeping the log of
     // Once acted in the portal (here: was made Admin, then not): their history names them.
     $actedOnce = User::factory()->create(['updated_at' => now()->subDays(500)]);
     AuditLogEntry::factory()->create(['actor_id' => $actedOnce->id, 'action' => 'user.admin_revoked', 'target_type' => 'User', 'target_id' => (string) $actedOnce->id, 'created_at' => now()->subDays(400)]);
+    // Named only as the person an Admin acted for: the log names them too.
+    $actedFor = User::factory()->create(['updated_at' => now()->subDays(500)]);
+    AuditLogEntry::factory()->create(['actor_id' => $admin->id, 'on_behalf_of_id' => $actedFor->id, 'action' => 'weekly_report.sent', 'target_type' => 'WeeklyReport', 'target_id' => '1', 'created_at' => now()->subDays(400)]);
 
     $this->artisan('portal:purge-departed')->expectsOutput('Never-admitted accounts deleted: 1')->assertSuccessful();
 
@@ -306,16 +376,19 @@ it('deletes accounts never admitted after their last sign-in, keeping the log of
         ->and(User::query()->find($refusedRecently->id))->not->toBeNull()
         ->and(User::query()->find($member->id))->not->toBeNull()
         ->and(User::query()->find($admin->id))->not->toBeNull()
-        ->and(User::query()->find($actedOnce->id))->not->toBeNull();
+        ->and(User::query()->find($actedOnce->id))->not->toBeNull()
+        ->and(User::query()->find($actedFor->id))->not->toBeNull()
+        ->and(DB::table('notifications')->where('notifiable_id', $refusedLongAgo->id)->exists())->toBeFalse();
 
     $refusal = AuditLogEntry::query()->where('action', 'auth.refused')->where('target_id', (string) $refusedLongAgo->id)->sole();
     expect($refusal->actor_id)->toBeNull()
-        ->and($refusal->details)->toBeNull();
+        ->and($refusal->details)->toBeNull()
+        ->and($refusal->page)->toBeNull();
 });
 
 it('still writes the run\'s one audit entry when it stops on an error, with what it had done', function () {
-    retainAllFor(365);
-    trooperWithHistory(departedDaysAgo(400));
+    retainAllFor(400);
+    trooperWithHistory(departedDaysAgo(450));
     $real = app(DepartedDataRepository::class);
     $this->app->instance(DepartedDataRepository::class, new class($real) implements DepartedDataRepository
     {
@@ -345,6 +418,7 @@ it('still writes the run\'s one audit entry when it stops on an error, with what
     expect(fn () => $this->artisan('portal:purge-departed')->run())->toThrow(RuntimeException::class, 'database went away');
 
     $entry = AuditLogEntry::query()->where('action', PurgeDepartedDataHandler::ACTION)->sole();
-    expect(collect($entry->details['changes'])->pluck('field')->all())->toContain('Troopers anonymised: 1', 'Stopped on an error: database went away')
+    expect(collect($entry->details['changes'])->pluck('field')->all())->toContain('Troopers anonymised: 1', 'Stopped on an unexpected error (RuntimeException); the chunks before it stay removed.')
+        ->and(collect($entry->details['changes'])->pluck('field')->implode(' '))->not->toContain('database went away')
         ->and(SyncRun::query()->where('source', SyncRun::SOURCE_RETENTION)->sole()->status)->toBe(SyncRunStatus::Failure);
 });

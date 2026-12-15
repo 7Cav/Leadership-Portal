@@ -10,6 +10,7 @@ final readonly class DepartedDataPurged
 {
     /**
      * @param  array<string, int|null>  $periods  keyed as `config('portal.retention')`
+     * @param  list<string>  $invalid  the periods set to something that is not a valid number of days, so never applied
      */
     public function __construct(
         public bool $dryRun,
@@ -18,6 +19,7 @@ final readonly class DepartedDataPurged
         public int $loas = 0,
         public int $troopers = 0,
         public int $users = 0,
+        public array $invalid = [],
     ) {}
 
     /** Whether no period is set, so the run had nothing it could remove. */
@@ -50,6 +52,7 @@ final readonly class DepartedDataPurged
                 array_keys($this->periods),
                 $this->periods,
             )),
+            ...($this->invalid === [] ? [] : ['Refused, so never applied (not a whole number of days, or below the minimum): '.implode(', ', $this->invalid)]),
         ];
     }
 }

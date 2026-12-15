@@ -264,10 +264,17 @@ Schedule::command('portal:prune-notifications')->dailyAt('04:30');
 Artisan::command('portal:purge-departed {--dry-run : Count what would be removed, and write nothing}', function (PurgeDepartedDataHandler $handler) {
     $result = $handler->handle(new PurgeDepartedData(CarbonImmutable::now(), (bool) $this->option('dry-run')));
 
-    if ($result->isOff()) {
-        $this->info('No retention period is set (portal.retention), so nothing was removed.');
+    // A period set to something it cannot read is never applied, and fails the run so the scheduler's log shows it.
+    $refused = $result->invalid === [] ? null
+        : 'Refused retention periods, never applied: '.implode(', ', $result->invalid).'. Each must be a whole number of days, at least '
+            .implode(', ', array_map(fn ($key) => "{$key} ".PurgeDepartedDataHandler::MINIMUM_DAYS[$key], $result->invalid)).'.';
 
-        return 0;
+    if ($result->isOff()) {
+        $refused === null
+            ? $this->info('No retention period is set (portal.retention), so nothing was removed.')
+            : $this->error($refused);
+
+        return $refused === null ? 0 : 1;
     }
 
     foreach ($result->lines() as $line) {
@@ -275,6 +282,12 @@ Artisan::command('portal:purge-departed {--dry-run : Count what would be removed
     }
 
     $this->info($result->dryRun ? 'Dry run: nothing was written.' : 'Done.');
+
+    if ($refused !== null) {
+        $this->error($refused);
+
+        return 1;
+    }
 
     return 0;
 })->purpose('Remove or anonymise departed troopers\' data past its retention period, and accounts never admitted');

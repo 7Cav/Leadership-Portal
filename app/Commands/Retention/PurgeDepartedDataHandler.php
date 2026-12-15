@@ -27,18 +27,31 @@ class PurgeDepartedDataHandler
 
     public const CHUNK = 200;
 
+    /**
+     * The fewest days each period may be. The LOA details and the identity stay over a year: the daily full LOA sync
+     * re-reads a year of leave threads, and would write a newer thread's forum text back, or lose its link to a trooper
+     * whose name was cleared (changing past weeks' coverage).
+     */
+    public const MINIMUM_DAYS = [
+        'game_identities_days' => 1,
+        'loa_details_days' => 366,
+        'identity_days' => 366,
+        'unadmitted_users_days' => 1,
+    ];
+
     public function __construct(
         private readonly DepartedDataRepository $departed,
         private readonly SyncRunRepository $syncRuns,
         private readonly AuditEnvelope $audit,
+        private readonly int $chunk = self::CHUNK,
     ) {}
 
     public function handle(PurgeDepartedData $command): DepartedDataPurged
     {
-        $periods = self::periods();
+        ['periods' => $periods, 'invalid' => $invalid] = self::periods();
 
         if ((new DepartedDataPurged($command->dryRun, $periods))->isOff()) {
-            return new DepartedDataPurged($command->dryRun, $periods);
+            return new DepartedDataPurged($command->dryRun, $periods, invalid: $invalid);
         }
 
         $before = fn (?int $days) => $days === null ? null : $command->now->subDays($days);
@@ -58,30 +71,52 @@ class PurgeDepartedDataHandler
         $troopers = new DepartedPurgeCounts;
         $users = 0;
         // By reference: the counts so far, read when the run ends or stops.
-        $tally = function () use ($command, $periods, &$troopers, &$users) {
-            return new DepartedDataPurged($command->dryRun, $periods, $troopers->gameIdentities, $troopers->loas, $troopers->troopers, $users);
+        $tally = function () use ($command, $periods, $invalid, &$troopers, &$users) {
+            return new DepartedDataPurged($command->dryRun, $periods, $troopers->gameIdentities, $troopers->loas, $troopers->troopers, $users, $invalid);
+        };
+        // Each chunk commits on its own: its counts are saved on the run as it goes, so a run killed before it can close
+        // still shows how much it had removed.
+        $saveCounts = function () use ($run, $tally) {
+            if ($run !== null) {
+                $this->syncRuns->saveCursor($run, ['counts' => $tally()->lines()]);
+            }
         };
 
         try {
             if ($cutoffs->latest() !== null) {
                 $after = 0;
-                while (($ids = $this->departed->departedBefore($cutoffs->latest(), $after, self::CHUNK)) !== []) {
+                while (($ids = $this->departed->departedBefore($cutoffs->latest(), $after, $this->chunk)) !== []) {
                     $troopers = $troopers->plus($this->departed->purge($ids, $cutoffs, $command->dryRun));
                     $after = max($ids);
+                    $saveCounts();
                 }
             }
 
             if ($usersCutoff !== null) {
                 $after = 0;
-                while (($ids = $this->departed->unadmittedUsersBefore($usersCutoff, $after, self::CHUNK)) !== []) {
+                while (($ids = $this->departed->unadmittedUsersBefore($usersCutoff, $after, $this->chunk)) !== []) {
                     $users += $this->departed->deleteUnadmittedUsers($ids, $usersCutoff, $command->dryRun);
                     $after = max($ids);
+                    $saveCounts();
                 }
             }
         } catch (Throwable $e) {
+            // Never the exception's message: a query error carries ids and values, and the audit log is never pruned. The
+            // worker log keeps the detail. Each step is tried on its own, so a failing database here cannot hide `$e`.
+            $why = 'Stopped on an unexpected error ('.class_basename($e).'); the chunks before it stay removed.';
+
             if ($run !== null) {
-                $this->syncRuns->fail($run, $e->getMessage(), internal: true);
-                $this->audit->recordAsSystem(self::ACTION, fn () => $run, [...$tally()->lines(), 'Stopped on an error: '.$e->getMessage()]);
+                try {
+                    $this->syncRuns->fail($run, $why, internal: true);
+                } catch (Throwable $failed) {
+                    report($failed);
+                }
+
+                try {
+                    $this->audit->recordAsSystem(self::ACTION, fn () => $run, [...$tally()->lines(), $why]);
+                } catch (Throwable $failed) {
+                    report($failed);
+                }
             }
 
             throw $e;
@@ -101,24 +136,32 @@ class PurgeDepartedDataHandler
     }
 
     /**
-     * The retention periods in days, null for a kind never removed. The config already turns anything but a whole
-     * number of days, 1 or more, into null; this checks again, so a value set some other way cannot purge everything.
+     * The retention periods in days, read from `config('portal.retention')`: null for a kind never removed. Unset (null
+     * or empty) is never. Anything but plain digits, or fewer days than {@see MINIMUM_DAYS}, is refused rather than
+     * guessed at: `true` (which `env()` makes of "true") is not one day, nor "0400" four hundred. A refused kind is never
+     * removed and is listed in `invalid`, for the command to say so and fail.
      *
-     * @return array{game_identities_days: int|null, loa_details_days: int|null, identity_days: int|null, unadmitted_users_days: int|null}
+     * @return array{periods: array<string, int|null>, invalid: list<string>}
      */
     public static function periods(): array
     {
-        $days = function (string $key): ?int {
+        $periods = [];
+        $invalid = [];
+
+        foreach (self::MINIMUM_DAYS as $key => $minimum) {
             $value = config("portal.retention.{$key}");
+            $digits = is_int($value) ? (string) $value : (is_string($value) ? trim($value) : null);
 
-            return is_int($value) && $value >= 1 ? $value : null;
-        };
+            if ($value === null || $digits === '') {
+                $periods[$key] = null;
+            } elseif ($digits !== null && preg_match('/^[1-9][0-9]{0,5}$/', $digits) === 1 && (int) $digits >= $minimum) {
+                $periods[$key] = (int) $digits;
+            } else {
+                $periods[$key] = null;
+                $invalid[] = $key;
+            }
+        }
 
-        return [
-            'game_identities_days' => $days('game_identities_days'),
-            'loa_details_days' => $days('loa_details_days'),
-            'identity_days' => $days('identity_days'),
-            'unadmitted_users_days' => $days('unadmitted_users_days'),
-        ];
+        return ['periods' => $periods, 'invalid' => $invalid];
     }
 }

@@ -53,7 +53,8 @@ class Eloquent implements DepartedDataRepository
                 : Loa::query()->whereIn('trooper_id', $this->due($trooperIds, $cutoffs->loaDetails))->where($this->anyFilled(self::LOA_DETAIL_COLUMNS));
 
             $troopers = $cutoffs->identity === null ? null
-                : Trooper::query()->whereIn('id', $this->due($trooperIds, $cutoffs->identity))->where($this->anyFilled(self::IDENTITY_COLUMNS));
+                // Not through `due()`: MySQL refuses an UPDATE whose subquery reads the table it updates (error 1093).
+                : $this->departed($cutoffs->identity)->whereIn('troopers.id', $trooperIds)->where($this->anyFilled(self::IDENTITY_COLUMNS));
 
             if ($dryRun) {
                 return new DepartedPurgeCounts(
