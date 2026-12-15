@@ -52,6 +52,11 @@ function growingTableIndexesMigration(): object
     return require database_path('migrations/2026_12_15_001032_add_indexes_on_growing_tables.php');
 }
 
+function serverStatsMigration(): object
+{
+    return require database_path('migrations/2026_12_13_100000_create_server_stats_tables.php');
+}
+
 function eventCapturesMigration(): object
 {
     return require database_path('migrations/2026_12_14_000200_create_event_captures.php');
@@ -77,7 +82,9 @@ function unitGameMigration(): object
 // 3730). `units.game_id` only comes off on MySQL: SQLite drops a column by rebuilding the table, which its foreign
 // key check refuses inside the test's transaction while other tables point at units. The #428 columns come off
 // before the games table too, and so do the #183 connections table, the kept identities table, the #1002 rejections and
-// the #1032 index on a capture player's `(game_id, platform_id)`. On MySQL so do the make-up event captures and the
+// the #1032 index on a capture player's `(game_id, platform_id)`. So do the server stats tables, which point at
+// `game_servers`.
+// On MySQL so do the make-up event captures and the
 // platoon FTXs, which point at `games`; the FTX migration also takes its columns off other tables, which SQLite would
 // rebuild, so like `units.game_id` they stay there on SQLite.
 // The telemetry connections table comes back with its failure streak columns.
@@ -91,6 +98,7 @@ function rollBackToPlatformEnum(): void
         platoonFtxesMigration()->down();
         eventCapturesMigration()->down();
     }
+    serverStatsMigration()->down();
     identityRejectionsMigration()->down();
     keptIdentitiesMigration()->down();
     telemetryConnectionsMigration()->down();
@@ -107,6 +115,7 @@ function restoreGames(): void
     telemetryConnectionsMigration()->up();
     keptIdentitiesMigration()->up();
     identityRejectionsMigration()->up();
+    serverStatsMigration()->up();
     if (DB::getDriverName() === 'mysql') {
         eventCapturesMigration()->up();
         platoonFtxesMigration()->up();

@@ -7,6 +7,7 @@ use App\Models\Trooper;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Support\Time\WeekLabel;
+use App\Support\Time\WeekOf;
 use Illuminate\Support\Collection;
 
 /**
@@ -33,6 +34,9 @@ final class StaffReportSheetRow
     /** How many "What Section practice did you attend" columns the staff tab has, one per platoon on the form. */
     public const STAFF_PRACTICE_COLUMNS = 5;
 
+    /** Those columns as S6 HQ's Master report sheet endpoint names them, one per platoon on the form. */
+    private const PRACTICE_KEYS = ['alphaPractice', 'bravoPractice', 'charliePractice', 'deltaPractice', 'echoPractice'];
+
     /** The battalions whose companies the form named in the WWII phonetic alphabet (Past Phonics Company). */
     private const PAST_PHONICS_BATTALIONS = ['2-7'];
 
@@ -45,40 +49,69 @@ final class StaffReportSheetRow
      */
     public static function staff(StaffReport $report, Trooper $trooper, Unit $hq, Collection $units): array
     {
+        return [self::timestamp($report), ...array_values(self::staffFields($report, $trooper, $hq, $units)), self::otherEvents($report)];
+    }
+
+    /**
+     * The staff tab's columns B to U, keyed as S6 HQ's Master report sheet endpoint names them (#185). `$isoDates`
+     * writes the week ending and the FTX date as `2026-10-16`, as the endpoint takes them; the tab keeps the form's.
+     *
+     * @param  Collection<int, Unit>  $units  the org tree keyed by id
+     * @return array<string, string>
+     */
+    public static function staffFields(StaffReport $report, Trooper $trooper, Unit $hq, Collection $units, bool $isoDates = false): array
+    {
         $company = self::ancestor($hq, UnitType::Company, $units);
         $battalion = self::ancestor($hq, UnitType::Battalion, $units);
         $platoon = $hq->type === UnitType::Platoon;
-        $practices = array_pad([self::practices($report)], self::STAFF_PRACTICE_COLUMNS, '');
+        $practices = array_combine(self::PRACTICE_KEYS, array_pad([self::practices($report)], self::STAFF_PRACTICE_COLUMNS, ''));
         $ftx = $report->practice_type === StaffReport::FTX;
-        $companyWord = $company === null ? '' : (string) strtok((string) $company->name, ' ');
-        $past = $battalion !== null && in_array($battalion->callsign, self::PAST_PHONICS_BATTALIONS, true);
+        [$modern, $past] = self::companyNames($company, $battalion);
 
         return [
-            self::timestamp($report),
-            self::name($trooper),
-            self::designation($battalion),
-            $past ? '' : $companyWord,
-            $past ? (self::PAST_PHONICS[strtoupper(substr($companyWord, 0, 1))] ?? $companyWord) : '',
-            self::weekEnding($report),
-            self::hour($report),
-            self::practiceType($report),
+            'lastname' => self::name($trooper),
+            'battalion' => self::designation($battalion),
+            'modernPhonicsCompany' => $modern,
+            'pastPhonicsCompany' => $past,
+            'weekEnding' => self::weekEnding($report, $isoDates),
+            'publicServerHour' => self::hour($report),
+            'sectionPracticeTypes' => self::practiceType($report),
             ...$practices,
-            $ftx ? (string) $report->ftx_name : '',
-            $ftx && $report->ftx_date !== null ? $report->ftx_date->format('n/j/Y') : '',
-            $platoon ? 'Platoon' : 'Company',
-            $platoon ? (string) $trooper->billet : '',
-            $platoon ? (string) $hq->name : '',
-            $platoon ? (string) $report->notes : '',
-            $platoon ? '' : (string) $trooper->billet,
-            $platoon ? '' : (string) $report->notes,
-            self::joined([self::legacyOfficeHour($report), $report->other_events]),
+            'ftxName' => $ftx ? (string) $report->ftx_name : '',
+            'ftxDate' => $ftx && $report->ftx_date !== null ? $report->ftx_date->format($isoDates ? 'Y-m-d' : 'n/j/Y') : '',
+            'reportType' => $platoon ? 'Platoon' : 'Company',
+            'platoonBillet' => $platoon ? (string) $trooper->billet : '',
+            'platoonAssignment' => $platoon ? (string) $hq->name : '',
+            'platoonNotes' => $platoon ? (string) $report->notes : '',
+            'companyBillet' => $platoon ? '' : (string) $trooper->billet,
+            'companyNotes' => $platoon ? '' : (string) $report->notes,
         ];
+    }
+
+    /**
+     * The other events a staff report names, an office hour sent as accountability first: the staff tab's column V,
+     * which the form never had.
+     */
+    public static function otherEvents(StaffReport $report): string
+    {
+        return self::joined([self::legacyOfficeHour($report), $report->other_events]);
     }
 
     /**
      * @return list<string>
      */
     public static function battalion(StaffReport $report, Trooper $trooper, Unit $hq): array
+    {
+        return [self::timestamp($report), ...array_values(self::battalionFields($report, $trooper, $hq))];
+    }
+
+    /**
+     * The battalion tab's columns B to P, keyed as S6 HQ's Master report sheet endpoint names them (#185).
+     * `$isoDates` writes the week ending as `2026-10-16`, as the endpoint takes it.
+     *
+     * @return array<string, string>
+     */
+    public static function battalionFields(StaffReport $report, Trooper $trooper, Unit $hq, bool $isoDates = false): array
     {
         $named = in_array($report->practice_type, StaffReport::NAMED_TYPES, true)
             ? self::practiceType($report).': '.$report->ftx_name.($report->ftx_date === null ? '' : ' ('.$report->ftx_date->format('n/j/Y').')')
@@ -94,15 +127,68 @@ final class StaffReportSheetRow
         $acd = self::isAcd($hq);
 
         return [
-            self::timestamp($report),
-            self::name($trooper),
-            (string) $hq->name,
-            self::weekEnding($report),
-            ...($acd ? $empty : $block),
-            ...($acd ? $block : $empty),
-            '',
-            '',
+            'lastname' => self::name($trooper),
+            'organization' => (string) $hq->name,
+            'weekEnding' => self::weekEnding($report, $isoDates),
+            ...array_combine(self::block('battalion'), $acd ? $empty : $block),
+            ...array_combine(self::block('acd'), $acd ? $block : $empty),
+            'email' => '',
+            'score' => '',
         ];
+    }
+
+    /**
+     * The company as the forms named it, `[modern, past]`: "Alpha" from "Alpha Company" in Modern Phonics Company, or,
+     * for a battalion that used the WWII alphabet, "Able" in Past Phonics Company. Empty when there is no company.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function companyNames(?Unit $company, ?Unit $battalion): array
+    {
+        $word = $company === null ? '' : (string) strtok((string) $company->name, ' ');
+        $past = $battalion !== null && in_array($battalion->callsign, self::PAST_PHONICS_BATTALIONS, true);
+
+        return $past ? ['', self::PAST_PHONICS[strtoupper(substr($word, 0, 1))] ?? $word] : [$word, ''];
+    }
+
+    /** `1-7`, the unit as the forms named a battalion: its designation, else its name. Empty for none. */
+    public static function designation(?Unit $unit): string
+    {
+        return $unit === null ? '' : (string) ($unit->callsign ?? $unit->name);
+    }
+
+    /** `Vasquez.R`: the forum name, as the forms asked for it. */
+    public static function name(Trooper $trooper): string
+    {
+        return filled($trooper->username) ? (string) $trooper->username : $trooper->display_name;
+    }
+
+    /**
+     * The nearest unit of `$type` at or above `$unit`, or null.
+     *
+     * @param  Collection<int, Unit>  $units  the org tree keyed by id
+     */
+    public static function ancestor(Unit $unit, UnitType $type, Collection $units): ?Unit
+    {
+        for ($node = $unit, $guard = 0; $node !== null && $guard < 8; $guard++) {
+            if ($node->type === $type) {
+                return $node;
+            }
+            $node = $node->parent_id === null ? null : $units->get($node->parent_id);
+        }
+
+        return null;
+    }
+
+    /**
+     * The battalion tab's five columns for one HQ, keyed for the endpoint: `battalionBillet`, `battalionPublicServerHour`,
+     * `battalionSectionPractice`, `battalionEvents`, `battalionNotes` (and the same with `acd`).
+     *
+     * @return list<string>
+     */
+    private static function block(string $prefix): array
+    {
+        return ["{$prefix}Billet", "{$prefix}PublicServerHour", "{$prefix}SectionPractice", "{$prefix}Events", "{$prefix}Notes"];
     }
 
     public static function isAcd(Unit $hq): bool
@@ -116,10 +202,10 @@ final class StaffReportSheetRow
         return $report->sent_at->utc()->format('n/j/Y G:i:s');
     }
 
-    /** The Friday the Cav week ends on, as the forum writes a date: `09JAN26`. */
-    private static function weekEnding(StaffReport $report): string
+    /** The Friday the Cav week ends on, as the forum writes a date (`09JAN26`), or `2026-01-09` with `$iso`. */
+    private static function weekEnding(StaffReport $report, bool $iso = false): string
     {
-        return WeekLabel::ending($report->week_start);
+        return $iso ? WeekOf::start($report->week_start)->addDays(6)->toDateString() : WeekLabel::ending($report->week_start);
     }
 
     private static function practiceType(StaffReport $report): string
@@ -173,31 +259,5 @@ final class StaffReportSheetRow
             fn (array $row) => $row['section'] ?? null,
             $report->practices ?? [],
         ), fn (?string $label) => $label !== null && $label !== '')));
-    }
-
-    /** `Vasquez.R`: the forum name, as the forms asked for it. */
-    private static function name(Trooper $trooper): string
-    {
-        return filled($trooper->username) ? (string) $trooper->username : $trooper->display_name;
-    }
-
-    private static function designation(?Unit $unit): string
-    {
-        return $unit === null ? '' : (string) ($unit->callsign ?? $unit->name);
-    }
-
-    /**
-     * @param  Collection<int, Unit>  $units
-     */
-    private static function ancestor(Unit $unit, UnitType $type, Collection $units): ?Unit
-    {
-        for ($node = $unit, $guard = 0; $node !== null && $guard < 8; $guard++) {
-            if ($node->type === $type) {
-                return $node;
-            }
-            $node = $node->parent_id === null ? null : $units->get($node->parent_id);
-        }
-
-        return null;
     }
 }
