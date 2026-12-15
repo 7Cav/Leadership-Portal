@@ -92,6 +92,92 @@ docker compose exec portal-app php artisan schedule:list
 
 A backup is the database dump plus `data/storage`. A counseling record without its file downloads as not found.
 
+[`backup.sh`](backup.sh) takes both every night. It dumps the database with `mysqldump --single-transaction`,
+archives `data/storage` (without `tutorial/`), and encrypts each one with [age](https://age-encryption.org) to a
+public key. It then pushes the two files to an off-host [restic](https://restic.net) repository and prunes old
+snapshots. Plaintext never touches the disk. The age private key is not kept on the server, so a copy of the
+server or the repository cannot read the backups.
+
+### Retention
+
+The script enforces this on every run with `restic forget --prune`:
+
+| Kept | How many |
+| --- | --- |
+| Daily | the last 7 |
+| Weekly | the last 4 |
+| Monthly | the last 6 |
+
+That is about six months of history. `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` and `BACKUP_KEEP_MONTHLY` change it.
+
+### Installing the nightly backup
+
+On the server, as root. The script needs `docker`, `age`, `restic` and `curl` (for the failure alert), for
+example `apt install age restic curl`.
+
+1. Make a key pair on a trusted machine, not the server: `age-keygen -o portal-backup.key`. It prints the public
+   key (`age1...`). Store `portal-backup.key` in the password manager, with a second copy offline. Without it no
+   backup can be restored.
+2. Copy `docker/backup.sh` into the stack directory, owned by root, mode `700`.
+3. Copy [`backup/portal-backup.env.example`](backup/portal-backup.env.example) to `/etc/portal-backup.env`, mode
+   `600`. Fill in the public key, the restic repository, the alert webhook and the healthcheck URL. Write a long random restic password
+   to the file `RESTIC_PASSWORD_FILE` names, also mode `600`, and keep a copy of it next to the age key.
+4. Create the repository: `set -a; . /etc/portal-backup.env; set +a; restic init`.
+5. Copy the three units in [`backup/`](backup/) to `/etc/systemd/system/`, replace `/path/to/stack` in
+   `portal-backup.service`, then:
+
+   ```bash
+   systemctl daemon-reload
+   systemctl enable --now portal-backup.timer
+   systemctl start portal-backup.service      # first run now; check it with journalctl -u portal-backup.service
+   systemctl list-timers portal-backup.timer
+   ```
+
+The timer runs at 04:30 UTC, give or take 15 minutes, and catches up after downtime. A failed run starts
+`portal-backup-alert.service`, which posts to `BACKUP_ALERT_WEBHOOK`. To test the alert, run
+`systemctl start portal-backup-alert.service`. A run that never starts raises no failure, so point
+`BACKUP_HEALTHCHECK_URL` at a dead-man switch that alerts when a day passes without a ping.
+
+### Restoring
+
+On a scratch host with Docker, `age` and `restic`, and a copy of the env file whose `RESTIC_PASSWORD_FILE` points
+at the copy of the restic password. Restore onto a scratch database first, even when the goal is to replace
+production.
+
+```bash
+umask 077
+set -a; . ./portal-backup.env; set +a
+restic snapshots --tag portal                       # pick a snapshot, or use latest
+restic restore latest --tag portal --target ./restore
+b=./restore/var/lib/portal-backup/staging           # the server's BACKUP_STAGING_DIR + /staging
+
+# Database: into a throwaway MySQL 8.4
+docker run -d --name restore-db -e MYSQL_ROOT_PASSWORD=scratch -e MYSQL_DATABASE=portal mysql:8.4
+# wait until `docker exec restore-db mysqladmin -uroot -pscratch ping` answers
+age -d -i /path/to/portal-backup.key "$b/portal-db.sql.age" | docker exec -i restore-db mysql -uroot -pscratch portal
+docker exec restore-db mysql -uroot -pscratch -e 'SELECT COUNT(*) FROM portal.users'
+
+# Files: lands in ./restore-files/storage
+mkdir -p ./restore-files
+age -d -i /path/to/portal-backup.key "$b/portal-storage.tar.gz.age" | tar -xzf - -C ./restore-files
+```
+
+The `users` count should match production's at the time of the snapshot. To put a backup back into production,
+stop `portal-app`, `queue` and `scheduler`, drop and recreate the database (tables a later migration added would
+otherwise stay), load the dump into the `portal-db` container the same way (the database name and root password
+come from `.env`), replace `data/storage` with the restored folder
+(`chown -R 33:33`), and start the stack again.
+
+Run a restore onto a scratch host at least once a quarter, and record it here.
+
+| Date | Snapshot | `users` rows | By |
+| --- | --- | --- | --- |
+| _not yet run on production backups_ | | | |
+
+### One-off backup
+
+Before a risky change, a plain copy on the server is quicker:
+
 ```bash
 mkdir -p ../portal-backups && chmod 700 ../portal-backups
 umask 077
