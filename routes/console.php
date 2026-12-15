@@ -14,6 +14,7 @@ use App\Commands\Demo\PurgeDemoHistoryHandler;
 use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
+use App\Commands\Reminders\SendReminders;
 use App\Commands\ServerStats\CollectServerStats;
 use App\Commands\Retention\PurgeDepartedData;
 use App\Commands\Retention\PurgeDepartedDataHandler;
@@ -291,6 +292,18 @@ Artisan::command('portal:prune-page-visits', function (PageVisitRepository $visi
 })->purpose('Delete activity-log page visits older than '.PageVisit::RETENTION_DAYS.' days');
 
 Schedule::command('portal:prune-page-visits')->dailyAt('04:15');
+
+// Bell reminders before something is late (SendReminders): reports due on the deadline day, a roll call not posted the
+// day before practice. Each person gets each one once a week, so running hourly only picks up what newly fell due.
+Artisan::command('portal:send-reminders', function (SendReminders $reminders) {
+    $sent = $reminders->handle(CarbonImmutable::now());
+
+    $this->info("Sent {$sent} ".($sent === 1 ? 'reminder' : 'reminders').'.');
+
+    return 0;
+})->purpose('Send the bell reminders for reports due today and roll calls not posted before practice');
+
+Schedule::command('portal:send-reminders')->hourlyAt(5)->withoutOverlapping(10);
 
 // A notification in the bell is deleted 14 days after it was read; unread ones stay. Daily, after the page-visit prune.
 Artisan::command('portal:prune-notifications', function (NotificationRepository $notifications) {
