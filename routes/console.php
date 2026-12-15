@@ -12,6 +12,8 @@ use App\Commands\Demo\PurgeDemoHistoryHandler;
 use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
+use App\Commands\Retention\PurgeDepartedData;
+use App\Commands\Retention\PurgeDepartedDataHandler;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
 use App\Jobs\CaptureSectionPracticeJob;
@@ -254,6 +256,43 @@ Artisan::command('portal:prune-notifications', function (NotificationRepository 
 })->purpose('Delete notifications read more than 14 days ago');
 
 Schedule::command('portal:prune-notifications')->dailyAt('04:30');
+
+// Departed troopers' data past its retention period, and portal accounts never admitted (#1089): see
+// `config('portal.retention')` for what each period removes or anonymises. Every period is unset until S1 agrees it,
+// and an unset one removes nothing, so until then a run does nothing. `--dry-run` counts what would go and writes
+// nothing. Daily, after the notification prune and before the failed-job prune.
+Artisan::command('portal:purge-departed {--dry-run : Count what would be removed, and write nothing}', function (PurgeDepartedDataHandler $handler) {
+    $result = $handler->handle(new PurgeDepartedData(CarbonImmutable::now(), (bool) $this->option('dry-run')));
+
+    // A period set to something it cannot read is never applied, and fails the run so the scheduler's log shows it.
+    $refused = $result->invalid === [] ? null
+        : 'Refused retention periods, never applied: '.implode(', ', $result->invalid).'. Each must be a whole number of days, at least '
+            .implode(', ', array_map(fn ($key) => "{$key} ".PurgeDepartedDataHandler::MINIMUM_DAYS[$key], $result->invalid)).'.';
+
+    if ($result->isOff()) {
+        $refused === null
+            ? $this->info('No retention period is set (portal.retention), so nothing was removed.')
+            : $this->error($refused);
+
+        return $refused === null ? 0 : 1;
+    }
+
+    foreach ($result->lines() as $line) {
+        $this->line($line);
+    }
+
+    $this->info($result->dryRun ? 'Dry run: nothing was written.' : 'Done.');
+
+    if ($refused !== null) {
+        $this->error($refused);
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Remove or anonymise departed troopers\' data past its retention period, and accounts never admitted');
+
+Schedule::command('portal:purge-departed')->dailyAt('04:32')->withoutOverlapping(60);
 
 // Failed queue jobs are kept a week to look into, then pruned, so the table does not grow for ever.
 Schedule::command('queue:prune-failed', ['--hours' => 168])->dailyAt('04:35');

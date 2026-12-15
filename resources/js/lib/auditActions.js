@@ -90,6 +90,7 @@ export const AUDIT_ACTIONS = {
     'report_edit.approved': 'Approved a report edit',
     'report_edit.denied': 'Denied a report edit',
     'report_edit.requested': 'Asked to edit a sent report',
+    'retention.purged': 'Removed departed troopers’ data past its retention period',
     'roadmap.epic_created': 'Added a roadmap epic',
     'roadmap.epic_deleted': 'Deleted a roadmap epic',
     'roadmap.epic_updated': 'Changed a roadmap epic',

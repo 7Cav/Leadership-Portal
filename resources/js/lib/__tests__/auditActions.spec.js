@@ -82,6 +82,7 @@ const WRITTEN = [
         'report_edit.approved',
         'report_edit.denied',
         'report_edit.requested',
+        'retention.purged',
         'roadmap.epic_created',
         'roadmap.epic_deleted',
         'roadmap.epic_updated',
