@@ -63,7 +63,20 @@ it('answers a 20-digit id with 404, not a 500', function (string $method, string
     'remove a roadmap topic' => ['DELETE', '/roadmap/topics/99999999999999999999'],
     'change a roadmap epic' => ['PATCH', '/roadmap/epics/99999999999999999999'],
     'remove a roadmap epic' => ['DELETE', '/roadmap/epics/99999999999999999999'],
+    'test a game connection' => ['POST', '/settings/servers/games/99999999999999999999/test'],
+    'remove a kept game identity' => ['DELETE', '/game-identities/kept/99999999999999999999'],
 ]);
+
+/**
+ * The parameter names routes/web.php caps globally, read from the router rather than copied here,
+ * so a name added to (or dropped from) that list is checked without touching this file.
+ *
+ * @return list<string>
+ */
+function globallyCappedParameters(): array
+{
+    return array_keys(array_filter(Route::getPatterns(), fn (string $pattern) => $pattern === '[0-9]{1,18}'));
+}
 
 it('still routes an 18-digit id, which an int can hold', function () {
     $unit = app(UnitRepository::class)->create(UnitType::Regiment, '7th Cavalry Regiment', '7CAV', null);
@@ -80,7 +93,8 @@ it('still routes an 18-digit id, which an int can hold', function () {
 });
 
 it('caps every id-like route parameter at 18 digits, so a new route cannot forget it', function () {
-    $capped = ['unit', 'grant', 'trooper', 'version', 'template'];
+    $capped = globallyCappedParameters();
+    expect($capped)->toContain('unit', 'trooper', 'game', 'kept');
 
     $uncapped = collect(Route::getRoutes()->getRoutes())
         ->flatMap(fn ($route) => $route->parameterNames())
@@ -89,20 +103,19 @@ it('caps every id-like route parameter at 18 digits, so a new route cannot forge
         ->reject(fn (string $name) => in_array($name, $capped, true));
 
     expect($uncapped->all())->toBe([]);
-
-    foreach ($capped as $name) {
-        expect(Route::getPatterns())->toHaveKey($name, '[0-9]{1,18}');
-    }
 });
 
 it('keeps the 18-digit cap on every route, so no route-level where() replaces it', function () {
     // The global patterns are merged into a route when it is created; a later `whereNumber()` or
-    // `where()` on that route overwrites them. Check what each route actually matches with.
-    $capped = ['unit', 'grant', 'trooper', 'version', 'template'];
+    // `where()` on that route overwrites them. Check what each route actually matches with. Any
+    // parameter, capped globally or not, that a route constrains to an unbounded run of digits
+    // (`whereNumber()`, `\d+`) is loosened too: it reaches an `int` parameter just the same.
+    $capped = globallyCappedParameters();
 
     $loosened = collect(Route::getRoutes()->getRoutes())
         ->flatMap(fn ($route) => collect($route->parameterNames())
-            ->intersect($capped)
+            ->filter(fn (string $name) => in_array($name, $capped, true)
+                || in_array($route->wheres[$name] ?? null, ['[0-9]+', '\\d+'], true))
             ->reject(fn (string $name) => ($route->wheres[$name] ?? null) === '[0-9]{1,18}')
             ->map(fn (string $name) => $route->uri().' {'.$name.'} '.($route->wheres[$name] ?? '(none)')))
         ->values();
