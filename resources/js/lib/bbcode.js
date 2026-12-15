@@ -4,8 +4,8 @@
 //
 // The template language is deliberately small and cannot run code. It is the same as Mustache's core, nothing more:
 //   {{name}} and {{name|upper}} (or |lower)   print a value
-//   {{#name}} ... {{/name}}                    repeat for each trooper (`troopers`) or event (`events`), or show when a
-//                                              flag or value is set
+//   {{#name}} ... {{/name}}                    repeat for each trooper (`troopers`), event (`events`) or class
+//                                              (`classes`), or show when a flag or value is set
 //   {{^name}} ... {{/name}}                    show when it is not set (use {{^troopers}} for an empty section)
 // A value is set when it is not empty and not a count of zero, so {{^attended}} can say that nobody attended.
 // Every name is from the fixed lists below, so a typo is refused when an Admin saves the template (the server checks
@@ -17,14 +17,14 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'count', 'signed', 'attended', 'patch'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
 export const TOP_FLAGS = ['fireteams_shown'];
 /**
- * The lists a template may repeat over: the troopers, and the week's calendar events (#751). `events` is also a value,
- * which prints every event on its own line.
+ * The lists a template may repeat over: the troopers, the week's calendar events (#751), and apart from them the week's
+ * classes (14DEC26). `events` and `classes` are also values, which print each one on its own line.
  */
-export const LISTS = ['troopers', 'events'];
+export const LISTS = ['troopers', 'events', 'classes'];
 /** Names printable inside {{#troopers}}. */
 export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'qualification', 'qualification_name', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 /**
@@ -32,14 +32,14 @@ export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'ran
  * Make-up complete; it stays so a template saved before still renders.
  */
 export const ROW_FLAGS = ['sp_present', 'sp_missed', 'sp_excused', 'sp_makeup', 'sp_attached', 'sp_loa', 'sp_unmarked', 'rc_yes', 'rc_no', 'rc_makeup_requested', 'rc_excused', 'rc_loa', 'rc_unsigned', 'is_sl', 'is_asl', 'is_ftl'];
-/** Names printable inside {{#events}}. */
+/** Names printable inside {{#events}} and {{#classes}}. */
 export const EVENT_STRINGS = ['event_name', 'event_start', 'event_url'];
 export const FILTERS = ['upper', 'lower'];
 
 // The names that may be used only inside each list, by the list.
-const IN_LIST = { troopers: [...ROW_STRINGS, ...ROW_FLAGS], events: EVENT_STRINGS };
+const IN_LIST = { troopers: [...ROW_STRINGS, ...ROW_FLAGS], events: EVENT_STRINGS, classes: EVENT_STRINGS };
 // What each list repeats for, in the message that says it cannot be printed.
-const EACH = { troopers: 'trooper', events: 'event' };
+const EACH = { troopers: 'trooper', events: 'event', classes: 'class' };
 // The word between the two dates of {{week}}. A filter changes the dates, never this word: {{week|upper}} prints
 // 16MAY26 to 22MAY26, the house style for a week.
 export const WEEK_JOIN = ' to ';
@@ -57,8 +57,12 @@ const MEANINGS = {
     training_date: ["When this week's practice starts: the section's slot, or this week's own time when it was moved. Empty when there is no practice this week", 'Wed 20May26 2300Z'],
     training_topic: ["This week's training topic: the platoon's, or the section's own. The weekly report shows the same one. Empty until one is set", 'Land navigation: map and compass'],
     events: [
-        "The week's events on the 7Cav calendar for the section's game, one per line: the start in Zulu, then the name linked to the event on the calendar. Empty when there are none or the calendar could not be read. As a list, {{#events}}...{{/events}} repeats what is inside once for each event and {{^events}}...{{/events}} shows when there are none",
+        "The week's events on the 7Cav calendar for the section's game, one per line: the start in Zulu, then the name linked to the event on the calendar. Operations, FTXs and other events; classes are left to {{classes}}. Empty when there are none or the calendar could not be read. As a list, {{#events}}...{{/events}} repeats what is inside once for each event and {{^events}}...{{/events}} shows when there are none",
         '[LIST]{{#events}}[*]{{event_start}}: {{event_name}}{{/events}}[/LIST]',
+    ],
+    classes: [
+        "The week's classes on the 7Cav calendar for the section's game, those filed in the game's Classes calendar, printed like {{events}}: one per line, the start in Zulu, then the name linked to the class on the calendar. Empty when there are none or the calendar could not be read. As a list, {{#classes}}...{{/classes}} repeats what is inside once for each class, with the same {{event_name}}, {{event_start}} and {{event_url}}, and {{^classes}}...{{/classes}} shows when there are none",
+        '[LIST]{{#classes}}[*]{{event_start}}: {{event_name}}{{/classes}}[/LIST]',
     ],
     event_name: ["The event's name, as the 7Cav calendar has it", 'SQUAD | Squad Saturday @1900Z'],
     event_start: ['When the event starts, in Zulu, with its weekday', '16MAY26 1900Z (SAT)'],
@@ -125,6 +129,7 @@ const LABELS = {
     training_topic: 'Training topic',
     coc: 'Chain of command',
     events: 'Events',
+    classes: 'Classes',
     event_name: 'Event name',
     event_start: 'Event start',
     event_url: 'Event link',
@@ -212,7 +217,7 @@ export function templateLegend() {
         group('lists', 'Lists', '', LISTS, block),
         group('rowValues', 'Trooper values', 'Inside {{#troopers}}', ROW_STRINGS, tag),
         group('rowFlags', 'Yes/no flags for a trooper', 'Inside {{#troopers}}', ROW_FLAGS, block),
-        group('eventValues', 'Event values', 'Inside {{#events}}', EVENT_STRINGS, tag),
+        group('eventValues', 'Event values', 'Inside {{#events}} or {{#classes}}', EVENT_STRINGS, tag),
         group('filters', 'Filters', 'After a value', FILTERS, (name) => single(`{{value|${name}}}`)),
     ];
 }
@@ -237,6 +242,9 @@ const SAMPLE_EVENTS = [
     { event_name: 'SQUAD | Squad Saturday @1900Z', event_start: '16MAY26 1900Z (SAT)', event_url: 'https://7cav.us/events/1064/' },
     { event_name: 'SQUAD | Operation Paper Trail', event_start: '17MAY26 2000Z (SUN)', event_url: 'https://7cav.us/events/4075/' },
 ];
+
+// The sample week's classes.
+const SAMPLE_CLASSES = [{ event_name: 'VCTS | Basic Leadership Course [BLC]', event_start: '20MAY26 0200Z (WED)', event_url: 'https://7cav.us/events/4120/' }];
 
 // The forum's own rank insignia, for the sample section's rows.
 const SAMPLE_ICON = (file) => `https://7cav.us/data/roster_ranks/0/${file}`;
@@ -306,6 +314,7 @@ export function sampleContext() {
         training_topic: example('training_topic'),
         coc: SAMPLE_CHAIN,
         events: SAMPLE_EVENTS,
+        classes: SAMPLE_CLASSES,
         count: String(troopers.length),
         signed: String(troopers.filter((trooper) => trooper.rc_yes).length),
         attended: String(troopers.filter((trooper) => trooper.sp_present || trooper.sp_makeup).length),
@@ -426,7 +435,7 @@ function print(value, filter) {
 }
 
 /**
- * The week's events as `{{events}}` prints them: one line each, the start in Zulu, a colon, then the name linked to the
+ * The week's events as `{{events}}` prints them, and its classes as `{{classes}}` does: one line each, the start in Zulu, a colon, then the name linked to the
  * event's page on the calendar (`21NOV26 1900Z (SAT): [url=https://7cav.us/events/1064/]SQUAD | Squad Saturday[/url]`).
  * The words are inert like every other value and take the filter; the address is the server's and is left as it is, and
  * an event without a usable one prints its name unlinked. Nothing for a week with none.
@@ -510,7 +519,7 @@ function renderNodes(nodes, scopes) {
             out += node.value;
         } else if (node.type === 'value') {
             const value = find(node.name);
-            if (node.name === 'events') out += eventsText(value, node.filter);
+            if (node.name === 'events' || node.name === 'classes') out += eventsText(value, node.filter);
             else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
             else if (node.name === 'patch') out += patchImage(value);
             else if (node.name === 'week' && node.filter !== undefined) out += String(value ?? '').split(WEEK_JOIN).map((date) => print(date, node.filter)).join(WEEK_JOIN);
@@ -545,7 +554,7 @@ function parseOnce(source) {
  * Render a template with the week's data.
  *
  * @param {string} source the template body
- * @param {object} context `{ unit, unit_name, week, ..., troopers: [row], events: [event] }`, as {@link rollcallContext} builds it
+ * @param {object} context `{ unit, unit_name, week, ..., troopers: [row], events: [event], classes: [event] }`, as {@link rollcallContext} builds it
  * @returns {{ok: true, text: string} | {ok: false, error: string}}
  */
 export function render(source, context) {

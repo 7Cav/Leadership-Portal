@@ -187,7 +187,7 @@ describe('AppLayout', () => {
             const linkHrefs = wrapper.findAllComponents({ name: 'Link' }).map((link) => link.props('href'));
             const navHrefs = wrapper.findAll('nav[aria-label="Primary"] a').map((a) => a.attributes('href'));
 
-            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/games', '/settings/templates', '/settings/audit-log', '/settings/activity-log', '/settings/makeup-checks', '/roadmap', '/changelog']);
+            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/games', '/settings/templates', '/settings/audit-log', '/settings/activity-log', '/settings/makeup-checks', '/changelog']);
             for (const href of navHrefs) expect(linkHrefs).toContain(href);
         });
 
@@ -421,8 +421,10 @@ describe('AppLayout', () => {
             expect(inBody('.identity').textContent).toBe('WO1 Hale.S');
             expect(inBody('[role="menu"]').textContent).toContain('S1 Personnel NCO');
             const provenance = inBody('.provenance');
+            // One line in the menu's footer (look and feel 0.11.0): the source's host and the full rank title in its title.
             expect(provenance.textContent).toContain('MOS 42A');
-            expect(provenance.textContent).toContain('Cav roster (api.7cav.us)');
+            expect(provenance.textContent).toContain('Cav roster');
+            expect(provenance.getAttribute('title')).toContain('Cav roster (api.7cav.us)');
             expect(provenance.getAttribute('title')).toContain('Warrant Officer 1');
         });
 
@@ -668,16 +670,18 @@ describe('AppLayout', () => {
             const scopeOf = async (options) => {
                 wrapper = mountLayout(options);
                 await openMenu(wrapper, 'user-menu');
-                const text = inBody('[data-testid="account-scope"]').textContent;
+                const line = inBody('[data-testid="account-scope"]');
+                const text = `${line.textContent.trim()}|${line.getAttribute('title')}`;
                 wrapper.unmount();
                 document.body.innerHTML = '';
 
                 return text;
             };
 
-            expect(await scopeOf({ user: { id: 1, username: 'Hale.S', is_admin: true } })).toContain('As an Admin');
-            expect(await scopeOf({ extra: { scopeTop: [{ id: 4, designation: '1/A/1-7', name: '1st Platoon' }] } })).toMatch(/1\/A\/1-7 and all units under it.*From the billets you hold on the Cav roster/);
-            expect(await scopeOf({ viewAs: AS_PERSON })).toContain('As SGT Vasquez.R sees it');
+            // One line in the menu's header (look and feel 0.11.0), the full sentence as its title.
+            expect(await scopeOf({ user: { id: 1, username: 'Hale.S', is_admin: true } })).toMatch(/Sees .+ and below · Admin\|.+ and all units under it\. As an Admin/);
+            expect(await scopeOf({ extra: { scopeTop: [{ id: 4, designation: '1/A/1-7', name: '1st Platoon' }] } })).toMatch(/Sees 1\/A\/1-7 and below · from your billets\|1\/A\/1-7 and all units under it\. From the billets you hold on the Cav roster/);
+            expect(await scopeOf({ viewAs: AS_PERSON })).toMatch(/Sees .+ and below · preview\|.+As SGT Vasquez\.R sees it/);
         });
 
         it('links Help and release notes to the docs, or to the changelog while the docs are off', async () => {

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openOwnRollcall } from './open-rollcall.js';
 
 // "Mark all attended" and "Mark the rest not attended" hold their saves for the Undo window. Leaving the step or the page
-// sends them at once instead of dropping them with the hold's timer. Against RollcallHeldMarksSeeder: each leader's
+// sends them at once instead of dropping them with the hold's timer, and a page left for waits for that save. Against RollcallHeldMarksSeeder: each leader's
 // section has three troopers nobody has marked this week, and every test has its own section, since a saved practice
 // mark cannot be cleared again.
 
@@ -77,6 +77,29 @@ test('leaving for another week saves the held marks once the leader agrees to le
     await expect(page).toHaveURL(/week=/);
     await page.goto(new URL(page.url()).pathname + '?step=2');
     await expect(practiceStep(page)).toHaveAttribute('aria-label', /All marked/);
+});
+
+test('leaving for Reports during the Undo window shows the marks on the report', async ({ page }) => {
+    await openPractice(page, 'Rossi.E');
+
+    await page.getByTestId('mark-all-present').click();
+    // The report is not asked for until the held marks are saved, so it never reads them as unmarked.
+    const order = [];
+    page.on('response', (response) => isSave(response.request()) && order.push('saved'));
+    page.on('request', (request) => request.method() === 'GET' && new URL(request.url()).pathname === '/reports' && order.push('report'));
+    const save = nextSave(page);
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('link', { name: 'Reports', exact: true }).first().click();
+
+    const saved = await save;
+    expect(saved.status()).toBe(200);
+    expect(saved.request().postDataJSON().marks).toHaveLength(3);
+    await expect(page).toHaveURL(/\/reports\/\d+\/\d{4}-\d{2}-\d{2}$/);
+    const practice = page.getByTestId('checklist').locator('[data-check="practice"]');
+    await expect(practice).toHaveAttribute('data-done', '');
+    await expect(practice).toContainText('3/3');
+    await expect(page.getByTestId('no-attendance')).toHaveCount(0);
+    expect(order.slice(0, 2)).toEqual(['saved', 'report']);
 });
 
 test('closing the tab right after "Mark all attended" still saves the marks', async ({ context }) => {

@@ -6,7 +6,6 @@ use App\Models\Attendance;
 use App\Models\AuditLogEntry;
 use App\Models\BattalionSetting;
 use App\Models\ChangelogEntry;
-use App\Models\CounselingRecord;
 use App\Models\CrossSectionSighting;
 use App\Models\ExcusedWeekOverride;
 use App\Models\FireteamAssignment;
@@ -95,14 +94,14 @@ class Eloquent implements AuditLogRepository
         'SectionPracticeSlot' => [SectionPracticeSlot::class, []],
         'BattalionSetting' => [BattalionSetting::class, []],
         'UnitAccountabilitySetting' => [UnitAccountabilitySetting::class, []],
-        'CounselingRecord' => [CounselingRecord::class, []],
+        // `CounselingRecord` is gone (#1091): its old entries read as a type with nothing to link.
         'ChangelogEntry' => [ChangelogEntry::class, []],
         'CrossSectionSighting' => [CrossSectionSighting::class, []],
         'UnitActingLead' => [UnitActingLead::class, []],
         'UnitOversight' => [UnitOversight::class, []],
     ];
 
-    public function recordWithMutation(int $actorId, string $action, ?string $reason, Closure $mutation, ?int $onBehalfOf = null, ?int $onBehalfOfUnit = null, array $notes = [], ?string $page = null): mixed
+    public function recordWithMutation(?int $actorId, string $action, ?string $reason, Closure $mutation, ?int $onBehalfOf = null, ?int $onBehalfOfUnit = null, array $notes = [], ?string $page = null): mixed
     {
         return DB::transaction(function () use ($actorId, $action, $reason, $mutation, $onBehalfOf, $onBehalfOfUnit, $notes, $page) {
             $result = $mutation();
@@ -385,5 +384,15 @@ class Eloquent implements AuditLogRepository
     public function actions(): Collection
     {
         return AuditLogEntry::query()->select('action')->distinct()->orderBy('action')->pluck('action');
+    }
+
+    public function latestOf(string $action): ?AuditLogEntry
+    {
+        return AuditLogEntry::query()
+            ->with('actor')
+            ->where('action', $action)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
     }
 }

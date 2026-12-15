@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { DRIVE_STATUS } from '@/lib/counseling';
 import { STATUS } from '@/lib/reportRollup';
 import { TROOPER_STATUS, trooperStatusOf } from '@/lib/roster';
 import { planStatus } from '@/lib/trainingPlan';
@@ -306,7 +305,6 @@ describe('callers', () => {
     it('resolve every exported status table to a Badge tone', () => {
         const isTone = (variant) => badgeVariants({ variant }) !== badgeVariants({ variant: 'unknown' });
         const tones = [
-            ...Object.values(DRIVE_STATUS).map((status) => status.tone),
             ...Object.values(STATUS).map((status) => status.variant),
             ...Object.values(TROOPER_STATUS).map((status) => status.variant),
             trooperStatusOf('bogus').variant,

@@ -109,8 +109,8 @@ describe('who may open it', function () {
         expect($missing->exception?->getMessage())->toBe($outside->exception?->getMessage());
     });
 
-    it('answers an Admin 403 for a unit that does not exist, as the report screen does', function () {
-        $this->actingAs(User::factory()->admin()->create())->get('/readiness/999999')->assertForbidden();
+    it('answers an Admin 404 for a unit that does not exist, as the report screen does', function () {
+        $this->actingAs(User::factory()->admin()->create())->get('/readiness/999999')->assertNotFound();
     });
 
     it('answers a unit id too long for an integer with 404 rather than erroring', function () {

@@ -58,6 +58,9 @@ const groups = computed(() => {
     });
 });
 
+// Whether any company heading shows, so the platoon headings sit one level under it.
+const hasCompanyHeadings = computed(() => groups.value.some((group) => group.opensCompany));
+
 // The links name their week unless it is the running one the bare URL opens.
 const bareWeek = computed(() => (props.week.reporting ?? props.week.current) === props.week.current);
 const weekParam = (date) => (date === props.week.current && bareWeek.value ? '' : `week=${date}`);
@@ -101,7 +104,10 @@ const railNote = (item) => {
 // The practice as the story writes it, day, date and Zulu time, in the portal's date style: "Sat 05DEC26 20 00Z".
 const practiceLabel = (at) => (at ? `${WEEKDAYS[new Date(at).getUTCDay()]} ${forumDate(at)} ${zuluTime(at)}` : null);
 const bar = (pair) => (pair && pair[1] ? Math.round((pair[0] / pair[1]) * 100) : 0);
-const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] items-center gap-4';
+const COLS = 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] md:items-center md:gap-4';
+// Below md a row is a small card instead of a table row scrolling sideways (the Signed, SP and Stage columns sat off the
+// right edge of a phone, 13DEC26): the section and its stage on top, the practice under it, then Signed and SP marked.
+const PHONE_ROW = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5';
 </script>
 
 <template>
@@ -151,8 +157,8 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                 Roll calls are kept per section. Once you lead a section, or hold a grant over one, it is listed here.
             </EmptyState>
             <div v-else class="overflow-x-auto rounded-md border border-border bg-card">
-                <div class="min-w-[44rem]">
-                    <div :class="[COLS, 'border-b border-border bg-muted px-4 py-2.5 text-[12px] font-semibold text-muted-foreground']" aria-hidden="true">
+                <div class="md:min-w-[44rem]">
+                    <div :class="[COLS, 'hidden border-b border-border bg-muted px-4 py-2.5 text-[12px] font-semibold text-muted-foreground md:grid']" aria-hidden="true">
                         <span>Section</span><span>Practice</span><span>Signed</span><span>SP marked</span><span>Stage</span>
                     </div>
                     <p v-if="!groups.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="search-empty">
@@ -161,36 +167,51 @@ const COLS = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_7rem_7rem_11rem] i
                     <!-- Each platoon stands apart (live review 11DEC26): a band of page background between platoons, and a tinted
                          heading, so the last section of one platoon never runs into the next platoon's heading. -->
                     <section v-for="group in groups" :key="group.platoon" :aria-label="group.name ?? group.platoon" class="border-t-8 border-background first-of-type:border-t-0" data-testid="platoon-group">
-                        <h3 v-if="group.opensCompany" class="border-b border-border bg-muted px-4 pt-3 pb-2 text-[14px] font-semibold" data-testid="company-heading">
+                        <!-- Headings follow the page's h1: companies h2, platoons under them h3 (h2 with no company above). -->
+                        <h2 v-if="group.opensCompany" class="border-b border-border bg-muted px-4 pt-3 pb-2 text-[14px] font-semibold" data-testid="company-heading">
                             <template v-if="group.companyName && group.companyName !== group.company">{{ group.companyName }} <span class="ml-1 font-mono text-[12px] font-normal text-muted-foreground">{{ group.company }}</span></template>
                             <template v-else>{{ group.company }}</template>
-                        </h3>
+                        </h2>
                         <!-- The platoon by name, its callsign beside it in grey (Story 10.12 review findings). -->
-                        <h3 class="border-b border-border bg-muted/40 px-4 pt-3 pb-2 text-[13px] font-semibold" data-testid="platoon-heading">
+                        <component :is="hasCompanyHeadings ? 'h3' : 'h2'" class="border-b border-border bg-muted/40 px-4 pt-3 pb-2 text-[13px] font-semibold" data-testid="platoon-heading">
                             <template v-if="group.name && group.name !== group.platoon">{{ group.name }} <span class="ml-1 font-mono font-normal text-muted-foreground">{{ group.platoon }}</span></template>
                             <span v-else class="text-muted-foreground">{{ group.platoon }}</span>
-                        </h3>
+                        </component>
                         <Link
                             v-for="section in group.rows"
                             :key="section.id"
                             :href="sectionHref(section)"
-                            :class="[COLS, 'border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-muted/50']"
+                            :class="[PHONE_ROW, COLS, 'border-b border-border px-4 py-3 last:border-b-0 hover:bg-muted/50 md:py-2.5']"
                             :data-section="section.id"
                         >
-                            <span class="min-w-0">
+                            <span class="order-1 col-span-2 min-w-0 md:order-none md:col-span-1">
                                 <span class="font-medium">{{ section.name }}</span>
-                                <span class="ml-2 font-mono text-[12px] text-muted-foreground">{{ section.designation }}</span>
+                                <span class="ml-2 font-mono text-[12px] text-muted-foreground max-md:whitespace-nowrap">{{ section.designation }}</span>
                                 <span v-if="section.label" class="ml-2 rounded-sm border border-border px-1 text-[10px] font-semibold tracking-wide text-muted-foreground">{{ section.label }}</span>
                                 <span v-if="section.leader" class="block truncate text-[12px] text-muted-foreground" data-testid="list-leader">{{ section.leader }}</span>
                             </span>
-                            <span class="tabular-nums" :class="!section.practiceAt && 'text-muted-foreground'" data-testid="list-practice">{{ practiceLabel(section.practiceAt) ?? '–' }}</span>
-                            <span v-for="(pair, index) in [section.signed, section.marked]" :key="index" class="flex items-center gap-2 text-[12px] tabular-nums" :data-testid="index ? 'list-marked' : 'list-signed'">
+                            <span
+                                class="order-3 col-span-3 tabular-nums max-md:text-[12px] md:order-none md:col-span-1"
+                                :class="!section.practiceAt && 'text-muted-foreground max-md:hidden'"
+                                data-testid="list-practice"
+                                >{{ practiceLabel(section.practiceAt) ?? '–' }}</span
+                            >
+                            <!-- On a phone each figure names itself (the header row is hidden there), from a data attribute so the text
+                                 stays the figure alone. -->
+                            <span
+                                v-for="(pair, index) in [section.signed, section.marked]"
+                                :key="index"
+                                class="order-4 flex items-center gap-2 text-[12px] whitespace-nowrap tabular-nums max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)] md:order-none"
+                                :class="index && 'max-md:col-span-2'"
+                                :data-label="index ? 'SP' : 'Signed'"
+                                :data-testid="index ? 'list-marked' : 'list-signed'"
+                            >
                                 <template v-if="pair">
-                                    <span class="h-1.5 w-12 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span class="block h-full bg-foreground/60" :style="{ width: `${bar(pair)}%` }" /></span>{{ pair[0] }}/{{ pair[1] }}
+                                    <span class="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-muted max-md:hidden" aria-hidden="true"><span class="block h-full bg-foreground/60" :style="{ width: `${bar(pair)}%` }" /></span>{{ pair[0] }}/{{ pair[1] }}
                                 </template>
                                 <span v-else class="text-muted-foreground">–</span>
                             </span>
-                            <span>
+                            <span class="order-2 justify-self-end md:order-none md:justify-self-auto">
                                 <StatusLabel v-if="STAGES[section.stage]" :tone="STAGES[section.stage].tone" :data-stage="section.stage" testid="stage">{{ STAGES[section.stage].label }}</StatusLabel>
                                 <StatusLabel
                                     v-if="section.progress?.postFlagged && section.stage !== 'closed'"

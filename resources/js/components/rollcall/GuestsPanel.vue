@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { PhBroadcast, PhCircleNotch, PhUserPlus, PhUsers, PhX } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
@@ -8,9 +8,10 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { rankStatus } from '@/lib/roster';
-import { DEBOUNCE_MS, MAX_CHARS, MIN_CHARS } from '@/composables/useTrooperSearch';
+import { MAX_CHARS, MIN_CHARS } from '@/composables/useTrooperSearch';
+import { useRemoteSearch } from '@/composables/useRemoteSearch';
 import { messageFor, unreachable } from '@/composables/useRollcallAutosave';
-import { postJson, reloadPage, sessionEnded } from '@/lib/postJson';
+import { postJson } from '@/lib/postJson';
 
 // The practice step's "Guests" area (JSAM evidence, decided 2026-10-23): troopers from other sections who attended
 // this section's practice, as the leader adds them by hand (the game server records guests again once practices have
@@ -54,85 +55,17 @@ const MAKEUP_REMOVED = {
 };
 
 // The picker: closed until "Add guest", then a username search with a pause before each request, as the shell's.
+// Each answer marks the troopers already on the list, so they cannot be added twice.
 const adding = ref(false);
-const query = ref('');
-const status = ref('idle'); // idle | loading | ready | error | throttled | tooLong
-const results = ref([]);
-const more = ref(false);
 const busy = ref(null); // the trooper id being added or removed
-let timer = null;
-let controller = null;
-let latest = 0;
-
-// Characters as the server counts them (`mb_strlen`, one per code point), not as `String.length` does (UTF-16 units),
-// so the picker sends exactly the searches the server accepts, as the shell's search does.
-const charCount = (text) => [...text].length;
-
-function clearResults(next) {
-    results.value = [];
-    more.value = false;
-    status.value = next;
-}
-
-function cancel() {
-    clearTimeout(timer);
-    controller?.abort();
-    controller = null;
-}
-onBeforeUnmount(cancel);
-
-async function search(q) {
-    const id = ++latest;
-    controller = new AbortController();
-    try {
-        const response = await fetch(`/rollcall/${props.sectionId}/guests/search?q=${encodeURIComponent(q)}`, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin',
-            signal: controller.signal,
-        });
-        if (id !== latest) return;
-        if (sessionEnded(response.status)) {
-            reloadPage();
-            return;
-        }
-        if (response.status === 429) {
-            status.value = 'throttled';
-            return;
-        }
-        // The server's length check (2 to 64 characters) is not a broken connection. Only a search counted in range is
-        // sent, so a refusal means the server counted more (a space PHP's trim keeps): say too long.
-        if (response.status === 422) {
-            clearResults(charCount(q) < MIN_CHARS ? 'idle' : 'tooLong');
-            return;
-        }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const body = await response.json();
-        if (id !== latest) return;
+const { query, status, results, more } = useRemoteSearch((q) => `/rollcall/${props.sectionId}/guests/search?q=${q}`, {
+    map: (body) => {
         const listed = new Set(list.value.map((guest) => guest.trooperId));
-        results.value = body.troopers.map((trooper) => ({ ...trooper, listed: listed.has(trooper.id) }));
-        more.value = body.more;
-        status.value = 'ready';
-    } catch (error) {
-        if (error?.name === 'AbortError' || id !== latest) return;
-        status.value = 'error';
-    }
-}
-
-watch(query, (value) => {
-    cancel();
-    const q = value.trim();
-    const length = charCount(q);
-    if (length < MIN_CHARS || length > MAX_CHARS) {
-        latest++;
-        clearResults(length > MAX_CHARS ? 'tooLong' : 'idle');
-        return;
-    }
-    status.value = 'loading';
-    timer = setTimeout(() => search(q), DEBOUNCE_MS);
+        return body.troopers.map((trooper) => ({ ...trooper, listed: listed.has(trooper.id) }));
+    },
 });
 
 function closePicker() {
-    cancel();
     adding.value = false;
     query.value = '';
 }
@@ -197,7 +130,9 @@ async function undo(guest) {
 <template>
     <Card class="mt-5 gap-0 overflow-hidden py-0 text-[13px]" data-testid="guests-panel" aria-labelledby="guests-title">
         <div class="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-border px-4 py-3">
-            <div class="min-w-0 flex-1">
+            <!-- basis-72: on a phone the explanation takes the whole line and Add guest wraps under it, rather than the
+                 text running as a narrow block beside the button (13DEC26). -->
+            <div class="min-w-0 flex-1 basis-72">
                 <h3 id="guests-title" class="flex items-center gap-2 text-sm font-semibold">
                     <PhUsers class="size-4 text-muted-foreground" aria-hidden="true" />Guests at this practice
                     <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ list.length }}</span>

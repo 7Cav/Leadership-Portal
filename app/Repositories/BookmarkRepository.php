@@ -19,8 +19,6 @@ interface BookmarkRepository
      */
     public function forUser(int $userId): Collection;
 
-    public function countFor(int $userId): int;
-
     /**
      * Add a bookmark at the end of the user's list. Null when the user already has this page (`params` is the canonical
      * text, {@see Bookmark::encodeParams()}), or when the list already holds `$limit`.
@@ -38,8 +36,11 @@ interface BookmarkRepository
     public function removeMany(int $userId, array $ids): int;
 
     /**
-     * Swap one of the user's bookmarks with its neighbour above (`$up`) or below. False when the user has none with that
-     * id; true, changing nothing, when it is already first or last.
+     * Swap one of the user's bookmarks with its neighbour above (`$up`) or below, stepping over the rows in `$skip` (ones
+     * not shown, so a move never swaps with one the person cannot see). False when the user has none with that id; true,
+     * changing nothing, when it is already first or last.
+     *
+     * @param  list<int>  $skip
      */
-    public function move(int $userId, int $id, bool $up): bool;
+    public function move(int $userId, int $id, bool $up, array $skip = []): bool;
 }

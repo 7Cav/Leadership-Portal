@@ -84,6 +84,7 @@ final class KpiService
         private readonly AttendanceRepository $attendance,
         private readonly LoaCoverage $loa,
         private readonly AutoExcused $autoExcused,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -226,6 +227,11 @@ final class KpiService
     private function window(Unit $unit, CarbonImmutable $weekStart): CountingWindow
     {
         $first = $weekStart->subWeeks(self::WINDOW_WEEKS - 1);
+        // Weeks before the portal was in use ({@see FirstWeek}) are nobody's to sign or attend: the window starts at the
+        // first week, so a trooper is never short for weeks nobody could have recorded.
+        if (! $this->firstWeek->isBefore($weekStart)) {
+            $first = $this->firstWeek->clamp($first);
+        }
 
         // A week that has ended is measured over who was in the unit that week (the 2026-10-29 audit), so its report
         // agrees with its rollcall after a move or a departure; the running week over who is assigned now.

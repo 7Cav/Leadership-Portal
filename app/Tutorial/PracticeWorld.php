@@ -36,7 +36,7 @@ use LogicException;
  */
 final class PracticeWorld
 {
-    public const REGIMENT = '9CAV';
+    public const REGIMENT = '9Cav';
 
     public const BATTALION = '9-7';
 

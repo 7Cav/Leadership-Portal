@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import RankInsignia from '@/components/RankInsignia.vue';
 import { router } from '@inertiajs/vue3';
 import { ListboxFilter } from 'reka-ui';
@@ -12,8 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Skeleton } from '@/components/ui/skeleton';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { rankStatus } from '@/lib/roster';
-import { DEBOUNCE_MS, MAX_CHARS, MIN_CHARS, useTrooperSearch } from '@/composables/useTrooperSearch';
-import { reloadPage, sessionEnded } from '@/lib/postJson';
+import { MAX_CHARS, MIN_CHARS, useTrooperSearch } from '@/composables/useTrooperSearch';
+import { useRemoteSearch } from '@/composables/useRemoteSearch';
 
 // The shell's trooper search: type part of a username (a leading rank and a space for the dot are fine, and a number
 // finds that milpac id), pick a trooper, land on their milpac. The server answers with only
@@ -22,101 +22,20 @@ import { reloadPage, sessionEnded } from '@/lib/postJson';
 // one would also filter the rows by their text).
 const { searchOpen } = useTrooperSearch();
 
-const query = ref('');
-const status = ref('idle'); // idle | loading | ready | error | throttled | tooLong
-const results = ref([]);
-const more = ref(false);
 // Whether the server limited the answer to the viewer's units (anyone but an acting Admin), so an empty list can say so.
 const scoped = ref(true);
 
-let timer = null;
-let controller = null;
-let latest = 0;
-
-// Characters as the server counts them (`mb_strlen`, one per code point), not as `String.length` does (UTF-16 units,
-// two for an emoji), so the dialog sends exactly the searches the server accepts.
-const charCount = (text) => [...text].length;
-
-function clearResults(next) {
-    results.value = [];
-    more.value = false;
-    status.value = next;
-}
-
-function cancel() {
-    clearTimeout(timer);
-    controller?.abort();
-    controller = null;
-}
-
-async function run(q) {
-    const id = ++latest;
-    controller = new AbortController();
-    try {
-        const response = await fetch(`/troopers/search?q=${encodeURIComponent(q)}`, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin',
-            signal: controller.signal,
-        });
-        if (id !== latest) return;
-        // A session that ended while the page sat open: reload into sign-in, as the other JSON fetches do.
-        if (sessionEnded(response.status)) {
-            reloadPage();
-            return;
-        }
-        if (response.status === 429) {
-            status.value = 'throttled';
-            return;
-        }
-        // The server's length check (2 to 64 characters) is not a broken connection. The dialog only sends a search it
-        // counts in range, so a refusal means the server counted more, as for a space PHP's trim keeps: say too long.
-        if (response.status === 422) {
-            clearResults(charCount(q) < MIN_CHARS ? 'idle' : 'tooLong');
-            return;
-        }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const body = await response.json();
-        if (id !== latest) return;
-        results.value = body.troopers;
-        more.value = body.more;
+const { query, status, results, more, retry } = useRemoteSearch((q) => `/troopers/search?q=${q}`, {
+    map: (body) => {
         scoped.value = body.scoped !== false;
-        status.value = 'ready';
-    } catch (error) {
-        if (error?.name === 'AbortError' || id !== latest) return;
-        status.value = 'error';
-    }
-}
-
-// Waits for a pause in typing, and drops an answer that a newer search has overtaken.
-watch(query, (value) => {
-    cancel();
-    const q = value.trim();
-    const length = charCount(q);
-    if (length < MIN_CHARS || length > MAX_CHARS) {
-        latest++;
-        clearResults(length > MAX_CHARS ? 'tooLong' : 'idle');
-        return;
-    }
-    status.value = 'loading';
-    timer = setTimeout(() => run(q), DEBOUNCE_MS);
+        return body.troopers;
+    },
 });
-
-// Try again shows the search under way, and drops a request still out (or a search waiting on the debounce) first, so
-// only this one's answer can land.
-function retry() {
-    cancel();
-    status.value = 'loading';
-    run(query.value.trim());
-}
 
 // Each opening starts blank: an old search would show troopers from a scope the viewer may since have left.
 watch(searchOpen, (open) => {
-    if (open) return;
-    cancel();
-    query.value = '';
+    if (!open) query.value = '';
 });
-
-onBeforeUnmount(cancel);
 
 function choose(trooper) {
     searchOpen.value = false;

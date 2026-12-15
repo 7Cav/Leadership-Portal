@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { Head, Link, router, usePage } from "@inertiajs/vue3";
+import { shownCallsign } from "@/lib/callsign";
 import { toast } from "vue-sonner";
 import {
     PhArrowsClockwise,
@@ -431,7 +432,7 @@ function syncNow() {
 </script>
 
 <template>
-    <Head :title="unit ? `Roster ${unit.callsign ?? unit.name} · 7Cav Leadership Portal` : 'Roster · 7Cav Leadership Portal'" />
+    <Head :title="unit ? `Roster ${shownCallsign(unit.callsign) ?? unit.name} · 7Cav Leadership Portal` : 'Roster · 7Cav Leadership Portal'" />
 
     <PageHeader :title="unit ? unit.name : 'Roster'">
         <template v-if="unit" #title-suffix>
@@ -444,7 +445,7 @@ function syncNow() {
             ><template v-if="view === 'matrix'">
                 <!-- As the picked stories: a platoon or wider names its strength, a section its callsign and leader. -->
                 <span v-if="root && root.type !== 'section'" data-testid="scope-line"><span class="tabular-nums">{{ strength }}</span> troopers</span>
-                <span v-else data-testid="scope-line"><span class="font-mono text-[13px]">{{ unit.callsign ?? unit.name }}</span><template v-if="root?.leader">{{ " · " }}{{ root.leader.displayName }}</template></span>
+                <span v-else data-testid="scope-line"><span class="font-mono text-[13px]">{{ shownCallsign(unit.callsign) ?? unit.name }}</span><template v-if="root?.leader">{{ " · " }}{{ root.leader.displayName }}</template></span>
                 <template v-if="loaLine">
                     ·
                     <span :class="(loaSync.stale || loaSync.neverSynced) && 'font-semibold text-warning'" data-testid="loa-line">{{ loaLine }}</span>
@@ -454,7 +455,7 @@ function syncNow() {
                 ><!-- The order of battle says what the picked grid says: strength and sections, then the sync. -->
                 <template v-if="view === 'orbat'"><template v-if="strength"><span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template></template
                     ><template v-else>No troopers assigned yet</template></template
-                ><template v-else><span class="font-mono text-[13px]">{{ unit.callsign ?? unit.name }}</span><template v-if="strength"
+                ><template v-else><span class="font-mono text-[13px]">{{ shownCallsign(unit.callsign) ?? unit.name }}</span><template v-if="strength"
                     >{{ " · " }}<span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template
                     >{{ " · " }}<span class="whitespace-nowrap">RC 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.rc) }}</span></span
                     >{{ " · " }}<span class="whitespace-nowrap">SP 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.sp) }}</span></span></template
@@ -492,7 +493,7 @@ function syncNow() {
             <DropdownMenu v-if="scopeOptions.length" v-model:open="scopeMenuOpen">
                 <DropdownMenuTrigger as-child>
                     <Button data-testid="roster-scope" :aria-label="`Unit: ${pickerLabel}. Change unit`">
-                        <span class="max-w-72 truncate">{{ pickerLabel }}</span>
+                        <span class="max-w-72 truncate max-sm:max-w-[calc(100vw-7.5rem)]">{{ pickerLabel }}</span>
                         <PhCaretDown class="size-3.5 text-muted-foreground" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -507,7 +508,7 @@ function syncNow() {
                             :class="option.id === unit?.id && 'bg-accent'"
                             :data-testid="`scope-option-${option.id}`"
                         >
-                            <span class="font-medium">{{ option.callsign ?? option.name }}</span>
+                            <span class="font-medium">{{ shownCallsign(option.callsign) ?? option.name }}</span>
                             <Guidon :design="option.guidon" :height="12" />
                             <span class="truncate text-muted-foreground">{{ option.name }}</span>
                             <PhCheck v-if="option.id === unit?.id" class="ml-auto" aria-label="Current unit" />
@@ -598,7 +599,7 @@ function syncNow() {
             <!-- The Strength tab has no toolbar, so its way back sits above the charts. -->
             <Button v-if="view === 'strength' && parentCrumb" variant="secondary" size="sm" as-child class="w-fit">
                 <Link :href="unitHref(parentCrumb.id)" data-testid="roster-up"
-                    ><PhCaretRight class="rotate-180" aria-hidden="true" />Return to {{ parentCrumb.callsign ?? parentCrumb.name }}</Link
+                    ><PhCaretRight class="rotate-180" aria-hidden="true" />Return to {{ shownCallsign(parentCrumb.callsign) ?? parentCrumb.name }}</Link
                 >
             </Button>
             <section v-if="view === 'admin'" class="grid gap-3" data-testid="roster-admin">
@@ -636,7 +637,7 @@ function syncNow() {
                 <SavedViews v-model="savedView" :views="savedViews" param="show" label="Roster views" class="mb-3" />
                 <UnplacedView v-if="savedView === 'unplaced' && unplaced" :unplaced="unplaced" />
                 <section v-else-if="!strength && !troopers.length" class="rounded-md border border-border bg-card py-14">
-                    <EmptyState :icon="PhUsersThree" :title="`No troopers in ${unit.callsign ?? unit.name} yet`">
+                    <EmptyState :icon="PhUsersThree" :title="`No troopers in ${shownCallsign(unit.callsign) ?? unit.name} yet`">
                         Troopers appear here once milpac places them in a section of this unit and the roster syncs.
                         <template v-if="sync.lastSuccessAt">The last sync, {{ clock(sync.lastSuccessAt) }}, placed nobody here.</template>
                         <template v-if="can.sync">Check the section mapping in Org structure, then sync.</template>
@@ -657,7 +658,7 @@ function syncNow() {
                 />
             </template>
             <section v-else-if="!strength && !troopers.length" class="rounded-md border border-border bg-card py-14">
-                <EmptyState :icon="PhUsersThree" :title="`No troopers in ${unit.callsign ?? unit.name} yet`">
+                <EmptyState :icon="PhUsersThree" :title="`No troopers in ${shownCallsign(unit.callsign) ?? unit.name} yet`">
                     Troopers appear here once milpac places them in a section of this unit and the roster syncs.
                     <template v-if="sync.lastSuccessAt">The last sync, {{ clock(sync.lastSuccessAt) }}, placed nobody here.</template>
                     <template v-if="can.sync">Check the section mapping in Org structure, then sync.</template>
@@ -679,7 +680,7 @@ function syncNow() {
                 <template v-if="parentCrumb" #more>
                     <DropdownMenuItem as-child>
                         <Link :href="unitHref(parentCrumb.id)" data-testid="roster-up"
-                            ><PhCaretRight class="rotate-180" aria-hidden="true" />Return to {{ parentCrumb.callsign ?? parentCrumb.name }}</Link
+                            ><PhCaretRight class="rotate-180" aria-hidden="true" />Return to {{ shownCallsign(parentCrumb.callsign) ?? parentCrumb.name }}</Link
                         >
                     </DropdownMenuItem>
                 </template>
@@ -700,7 +701,7 @@ function syncNow() {
                     <component :is="guestsOpen ? PhCaretDown : PhCaretRight" class="size-3.5" aria-hidden="true" />Guests at our practices
                     <span class="tabular-nums">{{ guests.rows.length }}</span>
                 </button>
-                <PracticeGuestsPanel v-show="view !== 'matrix' || guestsOpen" id="roster-guests" :guests="guests" :unit-label="unit.callsign ?? unit.name" />
+                <PracticeGuestsPanel v-show="view !== 'matrix' || guestsOpen" id="roster-guests" :guests="guests" :unit-label="shownCallsign(unit.callsign) ?? unit.name" />
             </template>
 
             <!-- On the Attendance tab the header names the leave source; the note stays for the older weeks still being read. -->
@@ -710,7 +711,7 @@ function syncNow() {
 
     <Dialog v-if="can.editGuidon" v-model:open="guidonOpen">
         <DialogContent class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
-            <DialogTitle>Guidon of {{ unit.callsign ?? unit.name }}</DialogTitle>
+            <DialogTitle>Guidon of {{ shownCallsign(unit.callsign) ?? unit.name }}</DialogTitle>
             <DialogDescription>Pick a format, the colors and the text, then save. The saved guidon shows next to the unit in the portal.</DialogDescription>
             <GuidonGenerator :unit="unit" @saved="guidonOpen = false" />
         </DialogContent>

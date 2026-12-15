@@ -52,7 +52,7 @@ Both warnings are for leaders at battalion level and below. If you lead the regi
 1. The bar shows the days of the Cav week and when the report is due.
 2. Its five lanes count your sections: **Roll call posted**, **Roll call signed**, **SP held**, **Attendance marked** and **Report sent**.
 3. **Roll call signed** counts only troopers who signed. Troopers on leave, or excused in their first week after joining or a transfer, have nothing to sign: they are left out of both numbers and named after them, as in "3 of 5 signed, 2 on LOA". That is how RC leaves them out on the reports.
-4. Below the bar, one box per game your units play lists that game's events on the 7Cav calendar starting this week, with the start in Zulu and the name linked to the calendar. A unit with no game set has none. Your roll call post can still print them with `{{events}}`.
+4. Below the bar, one box per game your units play lists that game's events on the 7Cav calendar starting this week, with the start in Zulu and the name linked to the calendar. Classes are listed apart under **Classes** in the same box. A unit with no game set has none. Your roll call post can still print them with `{{events}}` and `{{classes}}`.
 5. The table under it has a row per section. Choose a section's step to go to the place where it gets done.
 
 > [!good-to-know] Home counts the line units only: sections, platoons, companies, battalions and the regiment. Staff groups have no report chain, and a unit with nobody in it is left out until someone is placed there. The week shown stays the closing one until its report is due, 2359Z on the Saturday after it ends.

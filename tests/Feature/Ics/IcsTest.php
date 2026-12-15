@@ -291,6 +291,8 @@ describe('how a trooper arrived', function () {
     it('stamps a return when the roster sync sees a departed trooper serving again, and not for a move between serving standings', function () {
         $troopers = app(TrooperRepository::class);
         $row = fn (Trooper $trooper, TrooperStatus $status) => ['cav_id' => $trooper->cav_id, 'rank' => null, 'mos' => null, 'tis' => null, 'tig' => null, 'status' => $status->value];
+        // Gone for two days: back within a day would be a roster blip, not a return (#1020).
+        CarbonImmutable::setTestNow('2026-12-04 12:00:00');
         $troopers->markDepartedExcept([$this->veteran->cav_id]);
 
         CarbonImmutable::setTestNow('2026-12-06 13:00:00');

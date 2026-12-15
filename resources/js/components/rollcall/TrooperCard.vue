@@ -184,7 +184,7 @@ const TONE = {
             data-card-face
             :aria-label="`${name}, ${kind === 'signature' ? 'roll call' : 'section practice'}: ${valueLabel}${locked ? ', locked' : ''}`"
         >
-            <div class="flex flex-col gap-3 sm:@4xl:flex-row sm:@4xl:items-center">
+            <div class="flex flex-col gap-3 max-sm:gap-2 sm:@4xl:flex-row sm:@4xl:items-center">
                 <div class="flex min-w-0 flex-1 items-center gap-3">
                     <!-- Decorative: the rank is part of the name beside it. -->
                     <RankAvatar :rank="trooper.rankShort ?? null" :initials="initials(trooper)" />
@@ -280,8 +280,8 @@ const TONE = {
                     :aria-label="`${kind === 'signature' ? 'Roll call signature' : 'Section practice'} for ${name}`"
                     :class="
                         cn(
-                            // Four or five long labels: two or three to a row on a phone, one row once the card is wide.
-                            'grid grid-cols-2 gap-[3px] rounded-md bg-muted p-[3px] min-[25rem]:grid-cols-3 sm:@2xl:auto-cols-fr sm:@2xl:grid-flow-col sm:@2xl:grid-cols-none',
+                            // Four or five long labels plus LOA: three to a row (two rows) on a phone, one row once the card is wide.
+                            'grid grid-cols-3 gap-[3px] rounded-md bg-muted p-[3px] sm:@2xl:auto-cols-fr sm:@2xl:grid-flow-col sm:@2xl:grid-cols-none',
                             kind === 'practice' ? 'sm:@4xl:w-[34rem]' : 'sm:@4xl:w-[38rem]',
                         )
                     "
@@ -296,7 +296,7 @@ const TONE = {
                         :data-value="option.value"
                         :class="
                             cn(
-                                'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground transition-colors enabled:hover:text-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2',
+                                'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground max-[25rem]:px-1 max-[25rem]:text-[12px] transition-colors enabled:hover:text-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2',
                                 TONE[option.tone],
                             )
                         "
@@ -311,7 +311,7 @@ const TONE = {
                         aria-pressed="false"
                         title="Set automatically from the LOA thread"
                         data-testid="loa-button"
-                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground max-[25rem]:px-1 max-[25rem]:text-[12px] disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2"
                     >
                         <PhLockSimple class="hidden size-4 sm:block" aria-hidden="true" />LOA
                     </button>
