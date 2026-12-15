@@ -38,6 +38,6 @@ class CaptureEventJob implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping("event-capture:{$this->command->eventId}:{$this->command->gameId}"))->releaseAfter(60)->expireAfter(600)];
+        return [(new WithoutOverlapping("event-capture:{$this->command->key()}"))->releaseAfter(60)->expireAfter(600)];
     }
 }

@@ -390,7 +390,9 @@ const readOnlyReason = computed(() => previewReason.value ?? lockedReason.value)
 // The row's `makeupSource` for a make-up just picked, until the page next reads it from the server.
 function pendingSource(basis) {
     const choices = props.makeupChoices ?? {};
-    const event = (choices.events ?? []).find((item) => item.id === basis.event_id);
+    // A platoon FTX is sent as `ftx_id` and listed as `ftx:{id}`.
+    const eventId = basis.ftx_id ? `ftx:${basis.ftx_id}` : basis.event_id;
+    const event = (choices.events ?? []).find((item) => item.id === eventId);
     const section = (choices.practices ?? []).find((item) => item.sectionId === basis.section_id);
     const kindLabel = (choices.kinds ?? []).find((item) => item.kind === basis.kind)?.label ?? 'Make-up';
     const label = basis.kind === 'sp' ? `Practice at ${section?.designation ?? 'another section'}` : basis.kind === 'server_hour' ? `Server hour: ${basis.note}` : `${kindLabel}: ${event?.name ?? basis.note ?? ''}`;
@@ -407,10 +409,11 @@ function askMakeup(trooper, options = {}, preset = null) {
 }
 
 // "Accept make-up" on an S7 class the servers saw them at (#891): the dialog opens on that class, and still asks how
-// the leader confirmed it with S7.
+// the leader confirmed it with S7. On a platoon FTX (13DEC26, `ftx:{id}`) it opens on that FTX.
 function acceptClass(trooper, eventId) {
     if (!editable.value || isLocked(trooper)) return;
-    askMakeup(trooper, {}, { kind: 'class', event_id: eventId });
+    const kind = String(eventId).startsWith('ftx:') ? 'ftx' : 'class';
+    askMakeup(trooper, {}, { kind, event_id: eventId });
 }
 
 function confirmMakeup(basis) {

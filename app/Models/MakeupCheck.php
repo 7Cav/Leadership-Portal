@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * hide it. Written by `MarkAttendanceHandler` in the same transaction as the mark; read only by the Admins' make-up
  * checks page (`MakeupDiscrepancies`), which compares each with what the game servers saw.
  */
-#[Fillable(['trooper_id', 'section_id', 'week_start', 'kind', 'host_section_id', 'event_id', 'label', 'marked_by', 'marked_by_trooper_id', 'created_at'])]
+#[Fillable(['trooper_id', 'section_id', 'week_start', 'kind', 'host_section_id', 'event_id', 'ftx_id', 'label', 'marked_by', 'marked_by_trooper_id', 'created_at'])]
 class MakeupCheck extends Model
 {
     public const UPDATED_AT = null;
@@ -24,6 +24,7 @@ class MakeupCheck extends Model
             'kind' => MakeupKind::class,
             'host_section_id' => 'integer',
             'event_id' => 'integer',
+            'ftx_id' => 'integer',
             'marked_by_trooper_id' => 'integer',
         ];
     }

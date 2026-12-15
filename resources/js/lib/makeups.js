@@ -12,7 +12,14 @@ export function emptyBasis(kind = null) {
     return { kind, section_id: null, event_id: null, note: '', confirmed: null, link: '' };
 }
 
-// The week's calendar events a kind may pick from.
+// The platoon FTX id a picked `ftx:{id}` names, or null for a calendar event.
+export function ftxIdOf(eventId) {
+    const match = /^ftx:(\d+)$/.exec(String(eventId ?? ''));
+
+    return match ? Number(match[1]) : null;
+}
+
+// The week's calendar events (and, for an FTX, the platoon FTXs) a kind may pick from.
 export function eventsFor(kind, events = []) {
     if (kind === 'event') return events;
     const wanted = CALENDAR_KIND[kind];
@@ -47,7 +54,10 @@ export function payload(basis) {
     const note = (basis.note ?? '').trim();
     const out = { kind: basis.kind };
     if (basis.kind === 'sp') out.section_id = Number(basis.section_id);
-    if (['operation', 'ftx', 'class', 'event'].includes(basis.kind) && basis.event_id) out.event_id = Number(basis.event_id);
+    // A platoon FTX (13DEC26) is picked by `ftx:{id}`, and sent as `ftx_id`.
+    const ftx = ftxIdOf(basis.event_id);
+    if (basis.kind === 'ftx' && ftx) out.ftx_id = ftx;
+    else if (['operation', 'ftx', 'class', 'event'].includes(basis.kind) && basis.event_id) out.event_id = Number(basis.event_id);
     if (takesNote(basis.kind) && note && !(basis.event_id && basis.kind !== 'server_hour')) out.note = note;
     if (basis.kind === 'class') {
         out.confirmed = basis.confirmed;

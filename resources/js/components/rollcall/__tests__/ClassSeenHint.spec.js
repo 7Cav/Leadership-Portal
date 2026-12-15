@@ -19,3 +19,17 @@ describe('ClassSeenHint', () => {
         expect(mount(ClassSeenHint, { props: { classes } }).find('[data-testid="class-seen-accept"]').exists()).toBe(false);
     });
 });
+
+// 13DEC26: a platoon FTX seen by the servers, for a trooper from outside that platoon.
+describe('ClassSeenHint on a platoon FTX', () => {
+    const classes = [{ eventId: 'ftx:7', kind: 'ftx', name: '1/A/1-7, Night raid', url: null, minutes: 95 }];
+
+    it('names the FTX and accepts it by its ftx id', async () => {
+        const wrapper = mount(ClassSeenHint, { props: { classes, editable: true, name: 'Smith.J' } });
+
+        expect(wrapper.text()).toContain('Seen at platoon FTX: 1/A/1-7, Night raid (95 min).');
+        expect(wrapper.text()).not.toContain('S7');
+        await wrapper.get('[data-testid="ftx-seen-accept"]').trigger('click');
+        expect(wrapper.emitted('accept')).toEqual([['ftx:7']]);
+    });
+});

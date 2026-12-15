@@ -137,7 +137,7 @@ it('keeps a class as a sighting only, shown on the roll call for the leader to c
     expect(Attendance::query()->count())->toBe(0);
 
     $rows = collect(app(RollcallRoster::class)->forWeek($this->section, $this->week)->troopers)->keyBy('id');
-    expect($rows[$this->long->id]['classesSeen'])->toBe([['eventId' => $this->class->id, 'name' => 'Basic Rifleman', 'url' => null, 'minutes' => 90]])
+    expect($rows[$this->long->id]['classesSeen'])->toBe([['eventId' => $this->class->id, 'kind' => 'class', 'name' => 'Basic Rifleman', 'url' => null, 'minutes' => 90]])
         ->and($rows[$this->away->id]['classesSeen'])->toBe([]);
 
     // Once accepted with a source, the hint goes and the make-up reads as seen.

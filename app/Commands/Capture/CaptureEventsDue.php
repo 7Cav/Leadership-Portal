@@ -5,9 +5,11 @@ namespace App\Commands\Capture;
 use App\Models\CalendarEvent;
 use App\Models\EventCapture;
 use App\Models\Game;
+use App\Models\PlatoonFtx;
 use App\Repositories\CalendarEventRepository;
 use App\Repositories\EventCaptureRepository;
 use App\Repositories\GameRepository;
+use App\Repositories\PlatoonFtxRepository;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -18,6 +20,8 @@ use Illuminate\Support\Facades\Cache;
  * {@see LOOKBACK_DAYS} days, once for each game that files it as an operation, FTX or S7 class
  * ({@see Game::eventKind()}), that was not read cleanly yet. A failed read is tried again on the next run until the event
  * falls out of the lookback. A read queued but not started yet counts as tried for {@see QUEUED_MINUTES}.
+ *
+ * Platoon FTXs (13DEC26) that ended in the same lookback are read the same way, once, for the game each was scheduled in.
  *
  * Skipped, with the reason (for `--dry-run`): an event in a week before the portal's first week, one with no end time
  * on the calendar (the event's length is what is read; such events are never among those that ended), one only its
@@ -34,6 +38,7 @@ class CaptureEventsDue
         private readonly GameRepository $games,
         private readonly EventCaptureRepository $captures,
         private readonly CaptureSources $sources,
+        private readonly PlatoonFtxRepository $ftxes,
     ) {}
 
     /**
@@ -66,7 +71,45 @@ class CaptureEventsDue
             }
         }
 
+        // Platoon FTXs (13DEC26): scheduled in the portal, read for the game they were scheduled in.
+        $ftxes = $this->ftxes->endingBetween($now->subDays(self::LOOKBACK_DAYS), $now);
+        $ftxCaptures = $this->captures->forFtxes($ftxes->pluck('id')->map(fn ($id) => (int) $id)->all())
+            ->keyBy(fn (EventCapture $capture) => "{$capture->platoon_ftx_id}:{$capture->game_id}");
+
+        foreach ($ftxes as $ftx) {
+            $name = ($ftx->platoon?->callsign ?? $ftx->platoon?->name ?? 'A platoon').": {$ftx->title} (".$ftx->starts_at->utc()->format('D d M Hi').'Z)';
+            $game = $ftx->game_id === null ? null : $games->firstWhere('id', $ftx->game_id);
+            $verdict = $game === null
+                ? 'its game is gone or retired'
+                : $this->ftxVerdict($ftx, $game, $ftxCaptures->get("{$ftx->id}:{$game->id}"));
+
+            if ($verdict === null) {
+                $due[] = ['event' => $name, 'capture' => CaptureEvent::forFtx($ftx->id, $game->id)];
+            } else {
+                $skipped[] = ['event' => $name, 'reason' => $verdict];
+            }
+        }
+
         return ['due' => $due, 'skipped' => $skipped];
+    }
+
+    private function ftxVerdict(PlatoonFtx $ftx, Game $game, ?EventCapture $capture): ?string
+    {
+        if (WeekOf::isBeforeFloor($ftx->starts_at)) {
+            return 'before the portal\'s first week';
+        }
+
+        if ($capture?->status === EventCapture::CAPTURED) {
+            return 'already read';
+        }
+
+        if (Cache::has(self::queuedKey(CaptureEvent::forFtx($ftx->id, $game->id)))) {
+            return 'already queued';
+        }
+
+        $configured = array_filter(CaptureEventHandler::serversOf($this->sources, $game), fn (CaptureServer $server) => $server->configuredSources() !== []);
+
+        return $configured === [] ? "no game server set up for {$game->name}" : null;
     }
 
     public function markQueued(CaptureEvent $capture): void
@@ -76,7 +119,7 @@ class CaptureEventsDue
 
     private static function queuedKey(CaptureEvent $capture): string
     {
-        return "event-capture-queued:{$capture->eventId}:{$capture->gameId}";
+        return "event-capture-queued:{$capture->key()}";
     }
 
     private function verdict(CalendarEvent $event, Game $game, ?EventCapture $capture): ?string

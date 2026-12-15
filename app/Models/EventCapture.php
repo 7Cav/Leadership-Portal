@@ -12,9 +12,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * over the event's own length on the calendar. `kind` is the calendar kind (`Game::eventKind()`) when it was read.
  * `captured` when every server answered, with who was seen in {@see EventSighting}; `failed` with the `error` when one
  * could not be read, so the next run tries again. Written only by `Commands\Capture\CaptureEventHandler` through
- * `EventCaptureRepository`.
+ * `EventCaptureRepository`. A platoon FTX's read (13DEC26) has `platoon_ftx_id` instead of `calendar_event_id`: a platoon
+ * FTX is scheduled in the portal, never on the calendar.
  */
-#[Fillable(['calendar_event_id', 'game_id', 'kind', 'status', 'error', 'window_start', 'window_end', 'captured_at', 'sync_run_id'])]
+#[Fillable(['calendar_event_id', 'platoon_ftx_id', 'game_id', 'kind', 'status', 'error', 'window_start', 'window_end', 'captured_at', 'sync_run_id'])]
 class EventCapture extends Model
 {
     public const CAPTURED = 'captured';
@@ -25,6 +26,7 @@ class EventCapture extends Model
     {
         return [
             'calendar_event_id' => 'integer',
+            'platoon_ftx_id' => 'integer',
             'game_id' => 'integer',
             'sync_run_id' => 'integer',
             'window_start' => 'immutable_datetime',
@@ -37,6 +39,12 @@ class EventCapture extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(CalendarEvent::class, 'calendar_event_id');
+    }
+
+    /** @return BelongsTo<PlatoonFtx, $this> */
+    public function ftx(): BelongsTo
+    {
+        return $this->belongsTo(PlatoonFtx::class, 'platoon_ftx_id');
     }
 
     /** @return BelongsTo<Game, $this> */

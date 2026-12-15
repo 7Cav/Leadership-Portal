@@ -4,6 +4,7 @@ import TrainingPlan from '../TrainingPlan.vue';
 
 const put = vi.fn();
 const post = vi.fn();
+const destroy = vi.fn();
 let pageProps = {};
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
@@ -14,6 +15,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     router: {
         put: (...args) => put(...args),
         post: (...args) => post(...args),
+        delete: (...args) => destroy(...args),
     },
 }));
 
@@ -175,5 +177,83 @@ describe('Reports/TrainingPlan', () => {
         expect(wrapper.get('[data-testid="platoon-2"] a').attributes('href')).toBe('/reports/2/plans/2026-11');
         expect(wrapper.get('[data-testid="platoon-3"]').text()).toContain('Not written');
         expect(wrapper.find('[data-testid="plan-status"]').exists()).toBe(false);
+    });
+
+    // 13DEC26: the platoon's FTXs, scheduled by its PL or PSG.
+    const SECTIONS = [
+        { id: 4, name: '1/1/A/1-7', replaced: false, locked: null },
+        { id: 5, name: '2/1/A/1-7', replaced: false, locked: "2/1/A/1-7's report for the week is already sent." },
+    ];
+    const FTX = {
+        id: 9,
+        title: 'Night raid',
+        start: '2026-11-15T19:00:00Z',
+        end: '2026-11-15T21:30:00Z',
+        week: '2026-11-14',
+        threadUrl: 'https://7cav.us/threads/1/',
+        scheduledBy: 'Hale.J',
+        read: { state: 'scheduled', seen: null },
+        sections: [{ ...SECTIONS[0], replaced: true }, SECTIONS[1]],
+    };
+    const ftxProps = (overrides = {}) => ({
+        ftxes: [FTX],
+        ftxWeeks: Object.fromEntries(WEEKS.map((week) => [week.start, SECTIONS])),
+        ftxGame: 'Squad',
+        canScheduleFtx: true,
+        ...overrides,
+    });
+
+    it('lists the month\'s platoon FTXs with what they replace and where their read stands', () => {
+        const wrapper = mountPage(ftxProps({ ftxes: [FTX, { ...FTX, id: 10, read: { state: 'read', seen: 12 } }] }));
+
+        expect(wrapper.get('[data-testid="ftx-9"]').text()).toContain('Night raid');
+        expect(wrapper.get('[data-testid="ftx-9"]').text()).toContain("In place of 1/1/A/1-7's practice");
+        expect(wrapper.get('[data-testid="ftx-9"] [data-testid="ftx-read"]').text()).toBe('Scheduled');
+        expect(wrapper.get('[data-testid="ftx-10"] [data-testid="ftx-read"]').text()).toBe('Read, 12 seen');
+        // A read FTX can no longer change.
+        expect(wrapper.find('[data-testid="ftx-10"] [data-testid="ftx-change"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="ftx-9"] [data-testid="ftx-change"]').exists()).toBe(true);
+    });
+
+    it('schedules an FTX with the sections it stands in for', async () => {
+        const wrapper = mountPage(ftxProps({ ftxes: [] }));
+
+        expect(wrapper.text()).toContain('No platoon FTX this month');
+        await wrapper.get('[data-testid="ftx-schedule"]').trigger('click');
+        await flushPromises();
+
+        const dialog = document.body.querySelector('[data-testid="ftx-dialog"]');
+        expect(dialog).not.toBeNull();
+        expect(dialog.querySelector('#ftx-title').value).toBe('1/A/1-7 FTX');
+        expect(dialog.querySelector('[data-testid="ftx-section-locked"]').textContent).toContain('already sent');
+
+        dialog.querySelector('[data-section="4"] button').click();
+        await flushPromises();
+        dialog.querySelector('[data-testid="ftx-save"]').click();
+        await flushPromises();
+
+        expect(post).toHaveBeenCalledWith(
+            '/reports/2/ftxes',
+            { title: '1/A/1-7 FTX', starts_at: '2026-11-07T19:00:00.000Z', ends_at: '2026-11-07T21:00:00.000Z', thread_url: null, replaces: [4] },
+            expect.any(Object),
+        );
+    });
+
+    it('deletes an FTX once the leader confirms', async () => {
+        const wrapper = mountPage(ftxProps());
+
+        await wrapper.get('[data-testid="ftx-9"] [data-testid="ftx-delete"]').trigger('click');
+        await flushPromises();
+        document.body.querySelector('[data-testid="ftx-delete-confirm"]').click();
+        await flushPromises();
+
+        expect(destroy).toHaveBeenCalledWith('/reports/2/ftxes/9', expect.any(Object));
+    });
+
+    it('offers no scheduling to someone who only reads the plan', () => {
+        const wrapper = mountPage(ftxProps({ canScheduleFtx: false, canEdit: false }));
+
+        expect(wrapper.find('[data-testid="ftx-schedule"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="ftx-change"]').exists()).toBe(false);
     });
 });

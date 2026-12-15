@@ -212,7 +212,8 @@ class MarkAttendanceHandler
             'week_start' => $weekStart,
             'kind' => $basis->kind->value,
             'host_section_id' => $basis->kind === MakeupKind::Practice ? $basis->sectionId : null,
-            'event_id' => $basis->kind === MakeupKind::Practice ? null : $basis->eventId,
+            'event_id' => $basis->kind === MakeupKind::Practice || $basis->ftxId !== null ? null : $basis->eventId,
+            'ftx_id' => $basis->kind === MakeupKind::Ftx ? $basis->ftxId : null,
             'label' => $basis->note === null ? null : mb_substr($basis->note, 0, 255),
             'marked_by' => $markedBy,
             'marked_by_trooper_id' => $trooper?->id,
@@ -445,9 +446,12 @@ class MarkAttendanceHandler
      * one the event's sightings no longer show for {@see CaptureEventHandler::OPERATION_MINUTES}. An S7 class is never
      * given one here: the leader confirms it with S7 first.
      *
+     * With `$ftxId` the make-up stands for a platoon FTX (13DEC26, `makeup_ftx_id`), backed by that FTX's sightings, and
+     * `$eventId` is not read.
+     *
      * @param  list<int>  $trooperIds
      */
-    public function preMarkEventMakeups(int $eventId, MakeupKind $kind, CarbonImmutable $weekStart, array $trooperIds, int $minimum, int|string $triggeredBy = 'system'): MakeupMarkResult
+    public function preMarkEventMakeups(int $eventId, MakeupKind $kind, CarbonImmutable $weekStart, array $trooperIds, int $minimum, int|string $triggeredBy = 'system', ?int $ftxId = null): MakeupMarkResult
     {
         $trooperIds = array_values(array_unique($trooperIds));
         sort($trooperIds);
@@ -477,8 +481,12 @@ class MarkAttendanceHandler
         }
 
         ksort($bySection);
-        $basis = ['makeup_kind' => $kind->value, 'makeup_event_id' => $eventId];
-        $supportedBy = fn (array $ids) => $this->eventCaptures->trooperIdsSeenAt($eventId, $ids, $minimum);
+        $basis = $ftxId === null
+            ? ['makeup_kind' => $kind->value, 'makeup_event_id' => $eventId]
+            : ['makeup_kind' => MakeupKind::Ftx->value, 'makeup_ftx_id' => $ftxId];
+        $supportedBy = $ftxId === null
+            ? fn (array $ids) => $this->eventCaptures->trooperIdsSeenAt($eventId, $ids, $minimum)
+            : fn (array $ids) => $this->eventCaptures->trooperIdsSeenAtFtx($ftxId, $ids, $minimum);
 
         foreach ($bySection as $sectionId => $ids) {
             $result = $result->plus($this->makeupIn($sectionId, $weekStart, $ids, $triggeredBy, $supportedBy, $basis));

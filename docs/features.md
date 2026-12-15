@@ -412,6 +412,17 @@ leaves the Cav; one who left before it began doing so has no date and is on no p
     leaves a week blank clears the topic an earlier approval of the same plan wrote there (a topic set by hand stays).
     A week whose platoon report is sent, or that is before the week floor, keeps its subject. Above a platoon, the same address lists every
     platoon's plan for the month and where it stands.
+  - Platoon FTXs (0.10.0): a platoon FTX is posted in the platoon forum, not on the calendar, so the platoon's chain
+    of command (PL, PSG, anyone above them, Admins) schedules it on the training plan page with a name, start, end
+    and an optional forum link (30 minutes to 12 hours, up to 12 months ahead, or after the fact for a week whose
+    reports are not sent). They tick which of the platoon's sections' practices that Cav week it replaces (none by
+    default). A replaced section's practice is read over the FTX window (`section_practices.replaced_by_ftx_id`,
+    `slot_moved_to`/`slot_moved_until`), Present at the presence minimum, and the roll call says "Platoon FTX in place
+    of SP". A section whose report is sent or whose practice was read cannot be ticked or unticked. After it ends,
+    `portal:capture-events` reads the game's training and public servers over it (`event_captures.platoon_ftx_id`).
+    Platoon members whose practice was not replaced and who were seen for at least an hour get an automatic FTX
+    make-up; troopers outside the platoon get a "Seen at platoon FTX" hint their leader can accept. Change and delete
+    stop once it is read. Audited as `platoon_ftx.saved` / `platoon_ftx.deleted`.
   - Send: freezes the KPIs, notes, subject and reasons with a reason for the record. When checks are open or children
     have not sent, the button becomes "Send anyway"; missing children are recorded and their numbers stay out.
   - A sent report is read back exactly as frozen and never recalculated. Sending a section's report locks that week's

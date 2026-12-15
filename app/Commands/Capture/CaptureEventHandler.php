@@ -10,8 +10,11 @@ use App\Repositories\CalendarEventRepository;
 use App\Repositories\EventCaptureRepository;
 use App\Repositories\GameRepository;
 use App\Repositories\GameServerRepository;
+use App\Repositories\PlatoonFtxRepository;
 use App\Repositories\SyncRunRepository;
 use App\Repositories\TrooperGameIdentityRepository;
+use App\Repositories\TrooperRepository;
+use App\Repositories\UnitRepository;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
@@ -35,6 +38,8 @@ use Throwable;
  * - an S7 class: only the sighting is kept. The roll call shows the leader that the trooper was seen there, and the
  *   leader confirms it with S7 or the graduation post before marking the make-up (decided 13DEC26).
  *
+ * A platoon FTX scheduled in the portal (13DEC26) is read the same way: see {@see handleFtx()}.
+ *
  * Every run is a `sync_runs` row ({@see SOURCE}), and each stored server's read is recorded against it, so Games and
  * servers shows the last read as it does for a practice.
  */
@@ -57,6 +62,9 @@ final class CaptureEventHandler
         private readonly SyncRunRepository $syncRuns,
         private readonly GameServerRepository $servers,
         private readonly MarkAttendanceHandler $attendance,
+        private readonly PlatoonFtxRepository $ftxes,
+        private readonly TrooperRepository $troopers,
+        private readonly UnitRepository $units,
     ) {}
 
     /**
@@ -65,6 +73,10 @@ final class CaptureEventHandler
      */
     public function handle(CaptureEvent $command): EventCaptureResult
     {
+        if ($command->ftxId !== null) {
+            return $this->handleFtx($command);
+        }
+
         $event = $this->events->find($command->eventId) ?? throw new InvalidArgumentException("Calendar event {$command->eventId} is no longer on the calendar.");
         $game = $this->games->find($command->gameId) ?? throw new InvalidArgumentException("Game {$command->gameId} no longer exists.");
         $kind = $game->eventKind($event);
@@ -115,6 +127,71 @@ final class CaptureEventHandler
             return new EventCaptureResult(true, count($byTrooper), $madeUp);
         } catch (Throwable $e) {
             Log::error('Event capture failed.', ['eventId' => $event->id, 'gameId' => $game->id, 'exception' => $e->getMessage()]);
+            $this->syncRuns->fail($run, "the event capture hit an unexpected error ({$label}, ".class_basename($e).')', internal: true);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * A platoon FTX (13DEC26): read like an FTX on the calendar, over its own start and end, for the game it was
+     * scheduled in. Who it gives an automatic FTX make-up: the platoon's own troopers seen for
+     * {@see OPERATION_MINUTES} or more whose section's practice it did not stand in for (those are marked present by
+     * their practice's own read of the FTX's window). Anyone else seen there is only kept as a sighting: their leader
+     * sees it on the roll call and decides (another platoon's FTX counts at the company's discretion, 3BN SP policy).
+     *
+     * @throws InvalidArgumentException when the FTX or game is gone.
+     */
+    private function handleFtx(CaptureEvent $command): EventCaptureResult
+    {
+        $ftx = $this->ftxes->find((int) $command->ftxId) ?? throw new InvalidArgumentException("Platoon FTX {$command->ftxId} is no longer scheduled.");
+        $game = $this->games->find($command->gameId) ?? throw new InvalidArgumentException("Game {$command->gameId} no longer exists.");
+        $start = $ftx->starts_at->utc();
+        $end = $ftx->ends_at->utc();
+        $run = $this->syncRuns->open(self::SOURCE, $command->triggeredBy);
+        $label = "{$game->abbreviation} platoon FTX {$ftx->id}";
+
+        try {
+            $reasons = [];
+            $answers = [];
+
+            foreach (self::serversOf($this->sources, $game) as $server) {
+                $players = $this->read($server, $start, $end, $run->id, $reasons);
+
+                if ($players !== null) {
+                    $answers[] = $players;
+                }
+            }
+
+            if ($reasons !== [] || $answers === []) {
+                $reasons = $reasons === [] ? ['no game server set up'] : $reasons;
+                $this->captures->saveFtxFailed($ftx->id, $game->id, $start, $end, $run->id, implode('; ', $reasons));
+                $this->syncRuns->fail($run, "event not read ({$label}): ".implode('; ', $reasons));
+
+                return new EventCaptureResult(false, reasons: $reasons);
+            }
+
+            $byTrooper = $this->troopersOf($game, $this->merge($answers, intdiv($end->getTimestamp() - $start->getTimestamp(), 60)));
+            $this->captures->saveFtxCaptured($ftx->id, $game->id, $start, $end, $run->id, $byTrooper);
+
+            $weekStart = WeekOf::start($start);
+            $replaced = $ftx->replacedPractices->pluck('section_id')->map(fn ($id) => (int) $id)->all();
+            $platoonSections = $ftx->platoon === null ? [] : $this->units->children($ftx->platoon)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $longEnough = array_keys(array_filter($byTrooper, fn (?int $minutes) => $minutes !== null && $minutes >= self::OPERATION_MINUTES));
+            $eligible = [];
+
+            foreach ($this->troopers->ownSectionsInWeek($longEnough, $weekStart) as $trooperId => $sectionId) {
+                if (in_array($sectionId, $platoonSections, true) && ! in_array($sectionId, $replaced, true)) {
+                    $eligible[] = $trooperId;
+                }
+            }
+
+            $madeUp = $this->attendance->preMarkEventMakeups(0, MakeupKind::Ftx, $weekStart, $eligible, self::OPERATION_MINUTES, $command->triggeredBy, $ftx->id)->marked;
+            $this->syncRuns->complete($run, count($byTrooper), $madeUp, 0, 0);
+
+            return new EventCaptureResult(true, count($byTrooper), $madeUp);
+        } catch (Throwable $e) {
+            Log::error('Platoon FTX capture failed.', ['ftxId' => $ftx->id, 'gameId' => $game->id, 'exception' => $e->getMessage()]);
             $this->syncRuns->fail($run, "the event capture hit an unexpected error ({$label}, ".class_basename($e).')', internal: true);
 
             throw $e;

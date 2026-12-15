@@ -11,7 +11,7 @@ use App\Repositories\AttendanceRepository;
  * {@see MarkAttendanceHandler}'s check.
  *
  * - Another section's practice (`sp`): the host section.
- * - An operation or FTX: the calendar event.
+ * - An operation or FTX: the calendar event; an FTX may instead be a platoon FTX scheduled in the portal (13DEC26).
  * - An S7 class: the calendar event, or a note naming the class when it is not on the calendar, and always how the
  *   leader confirmed it: with S7 (`s7`), or from the graduation post (`graduation_post`), whose link is then required.
  * - Another official event: the calendar event, or a note naming it.
@@ -32,12 +32,14 @@ final readonly class MakeupBasis
         public ?string $note = null,
         public ?string $confirmed = null,
         public ?string $link = null,
+        public ?int $ftxId = null,
     ) {
         $note = $this->note === null ? '' : trim($this->note);
 
         $complete = match ($kind) {
             MakeupKind::Practice => $sectionId !== null,
-            MakeupKind::Operation, MakeupKind::Ftx => $eventId !== null,
+            MakeupKind::Operation => $eventId !== null,
+            MakeupKind::Ftx => $eventId !== null || $ftxId !== null,
             MakeupKind::ClassType, MakeupKind::Event => $eventId !== null || $note !== '',
             MakeupKind::ServerHour => $note !== '',
         };
@@ -82,6 +84,7 @@ final readonly class MakeupBasis
             note: $text('note'),
             confirmed: $text('confirmed'),
             link: $text('link'),
+            ftxId: isset($input['ftx_id']) ? (int) $input['ftx_id'] : null,
         );
     }
 
@@ -93,7 +96,8 @@ final readonly class MakeupBasis
         return [
             'makeup_kind' => $this->kind->value,
             'makeup_section_id' => $this->kind === MakeupKind::Practice ? $this->sectionId : null,
-            'makeup_event_id' => $this->kind === MakeupKind::Practice ? null : $this->eventId,
+            'makeup_event_id' => $this->kind === MakeupKind::Practice || $this->ftxId !== null ? null : $this->eventId,
+            'makeup_ftx_id' => $this->kind === MakeupKind::Ftx ? $this->ftxId : null,
             'makeup_note' => $this->kind === MakeupKind::Practice ? null : $note,
             'makeup_confirmed' => $this->kind === MakeupKind::ClassType ? $this->confirmed : null,
             'makeup_link' => $this->kind === MakeupKind::ClassType && $this->confirmed === self::CONFIRMED_GRADUATION_POST ? $this->link : null,
