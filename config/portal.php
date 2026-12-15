@@ -18,6 +18,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Version
+    |--------------------------------------------------------------------------
+    |
+    | The release this copy of the portal runs, such as `0.9.1`. The release build bakes it into the Docker image
+    | (`PORTAL_VERSION`), and `/version` reports it so a release can check the live site took it. Null outside an
+    | image built from a release.
+    |
+    */
+
+    'version' => env('PORTAL_VERSION') ?: null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Sign-in needs a role
     |--------------------------------------------------------------------------
     |
