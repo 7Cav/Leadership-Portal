@@ -43,6 +43,9 @@ class SyncRun extends Model
     /** The `source` the link of troopers to their game IDs from the training servers records its runs under (#1002). */
     public const SOURCE_GAME_IDENTITIES = 'game-identities';
 
+    /** The `source` the daily check of which troopers have a Discord account linked records its runs under (Epic 9). */
+    public const SOURCE_DISCORD_LINKS = 'discord-links';
+
     public $timestamps = false;
 
     protected function casts(): array
