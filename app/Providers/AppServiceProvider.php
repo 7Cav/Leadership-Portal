@@ -165,6 +165,10 @@ class AppServiceProvider extends ServiceProvider
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // The shell's trooper search: the client waits for a pause in typing, so a person searching stays far below this.
+        // CSV exports (roster, readiness matrix, roll-up): each builds a whole page's table, so a user gets a few a minute.
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         RateLimiter::for('trooper-search', fn (Request $request) => Limit::perMinute(60)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
@@ -232,6 +236,10 @@ class AppServiceProvider extends ServiceProvider
 
         // The public unit patches (#757): a page of forum posts or a wiki table shows many at once, cached for an hour.
         RateLimiter::for('unit-patches', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+
+        // What the wiki shows from the portal (#888): a wiki page shows several guidons and an order of battle at once,
+        // and each answer is cached, so the bucket is as generous as the patches'.
+        RateLimiter::for('wiki-feed', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
 
         // Patch uploads (#757): each one is decoded and redrawn, and a unit changes its patch rarely, so one a minute per
         // person (07DEC26).

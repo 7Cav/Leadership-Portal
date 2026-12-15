@@ -7,6 +7,7 @@ use App\Commands\Capture\CaptureEventHandler;
 use App\Commands\Capture\CaptureEventsDue;
 use App\Commands\Capture\CapturePracticesDue;
 use App\Commands\Capture\CaptureSectionPracticeHandler;
+use App\Commands\Courses\CourseCensus;
 use App\Commands\Demo\GenerateDemoHistory;
 use App\Commands\Demo\GenerateDemoHistoryHandler;
 use App\Commands\Demo\PurgeDemoHistory;
@@ -17,9 +18,9 @@ use App\Commands\MasterReportSheet\SendToMasterReportSheet;
 use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
 use App\Commands\Reminders\SendReminders;
-use App\Commands\ServerStats\CollectServerStats;
 use App\Commands\Retention\PurgeDepartedData;
 use App\Commands\Retention\PurgeDepartedDataHandler;
+use App\Commands\ServerStats\CollectServerStats;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
 use App\Jobs\CaptureEventJob;
@@ -53,6 +54,7 @@ use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 
 // The syncs (Stories 2.4, 4.2), as commands so the scheduler and an operator start them the same way. Each queues
 // its job stamped as triggered by `system` (the manual-trigger controllers dispatch the same jobs with a user id);
@@ -690,3 +692,34 @@ Artisan::command('portal:import-wiki-patches {admin : The portal username of the
 
     return 0;
 })->purpose('Import the unit patches the wiki order of battle shows (Admins, once)');
+
+// The course census (#136): every graduation line in the milpac history, grouped for a person to review into the course
+// catalogue. Run by hand; writes two CSVs to the private disk (course-census/), never to the repository.
+Artisan::command('portal:course-census', function (CourseCensus $census) {
+    $result = $census->run();
+    $csv = function (array $rows): string {
+        $handle = fopen('php://temp', 'r+');
+        foreach ($rows as $row) {
+            fputcsv($handle, $row, escape: '');
+        }
+        rewind($handle);
+
+        return (string) stream_get_contents($handle);
+    };
+
+    $courses = [['key', 'name', 'graduates', 'first', 'last', 'spellings']];
+    foreach ($result['courses'] as $course) {
+        $courses[] = [$course['key'], $course['name'], $course['graduates'], $course['first'], $course['last'],
+            implode(' | ', array_map(fn ($spelling, $count) => "{$spelling} ({$count})", array_keys($course['spellings']), $course['spellings']))];
+    }
+
+    $repeats = [['milpac_id', 'username', 'course', 'dates']];
+    foreach ($result['repeats'] as $repeat) {
+        $repeats[] = [$repeat['cavId'], $repeat['username'], $repeat['course'], implode(' ', array_map(fn ($d) => $d ?? '?', $repeat['dates']))];
+    }
+
+    Storage::disk('local')->put('course-census/courses.csv', $csv($courses));
+    Storage::disk('local')->put('course-census/repeats.csv', $csv($repeats));
+
+    $this->info(count($result['courses']).' courses, '.count($result['repeats']).' repeated graduations. Written to storage/app/private/course-census/.');
+})->purpose('List every course in the milpac history for review (#136)');

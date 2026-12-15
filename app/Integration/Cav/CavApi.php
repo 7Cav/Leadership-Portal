@@ -320,6 +320,60 @@ class CavApi
     }
 
     /**
+     * Every "Graduated ..." service record on one roster, current or past (#136, the course census): per trooper their
+     * milpac id, username and the graduation lines with their dates. Read only by the census command, by hand; the
+     * answer is never stored. A roster that fails aborts the read, so a census is never quietly short.
+     *
+     * @return list<array{cavId: int, username: ?string, graduations: list<array{date: ?string, text: string}>}>
+     *
+     * @throws CavRequestException when the roster call fails or returns an unusable shape
+     */
+    public function fetchGraduations(RosterType $roster): array
+    {
+        $payload = $this->sendForJson(
+            new FetchFullRosterRequest($roster),
+            fn (int $status) => CavRequestException::rosterFetchFailed($roster->value, $status),
+        );
+
+        $profiles = $payload['profiles'] ?? null;
+
+        if (! is_array($profiles) || ($profiles !== [] && array_is_list($profiles))) {
+            throw CavRequestException::malformedRoster('it carried no `profiles` map keyed by milpac id');
+        }
+
+        $out = [];
+
+        foreach ($profiles as $key => $entry) {
+            try {
+                $cavId = $this->parseRosterKey($key);
+            } catch (CavRequestException) {
+                continue;
+            }
+
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $graduations = [];
+
+            foreach (is_array($entry['records'] ?? null) ? $entry['records'] : [] as $record) {
+                $text = is_array($record) && is_string($record['recordDetails'] ?? null) ? trim($record['recordDetails']) : '';
+
+                if (preg_match('/^graduated\b/i', $text) === 1) {
+                    $date = is_string($record['recordDate'] ?? null) ? substr($record['recordDate'], 0, 10) : null;
+                    $graduations[] = ['date' => $date, 'text' => $text];
+                }
+            }
+
+            $user = $entry['user'] ?? null;
+            $username = is_array($user) && is_string($user['username'] ?? null) ? $user['username'] : null;
+            $out[] = ['cavId' => $cavId, 'username' => $username, 'graduations' => $graduations];
+        }
+
+        return $out;
+    }
+
+    /**
      * Fetch every milpac position group with its positions (story 2.9), sorted into Cav's own
      * display order.
      *

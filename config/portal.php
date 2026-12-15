@@ -81,6 +81,11 @@ return [
     // guides so they do not change whenever a real guide is edited.
     'docs_path' => env('DOCS_PATH', ''),
 
+    // What the wiki shows from the portal (#888): `/guidons/{unit}.png` and a unit's order of battle at
+    // `/orbat/{unit}.json` and `.wiki`. Off by default: every one of those addresses answers 404 until S6 has the wiki
+    // ready to show them. The unit patch (`/patches/{unit}.png`) is not behind this switch.
+    'wiki_feed' => (bool) env('WIKI_FEED_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Trusted proxies
@@ -309,6 +314,23 @@ return [
     */
 
     'unit_add_scope' => 'admin',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Feed failure alerts
+    |--------------------------------------------------------------------------
+    |
+    | When an attendance feed (a CRCON, BattleMetrics or Nightwatch source of a game) fails this many reads in a row, the
+    | holders of `billets` (S6 1IC, S6 2IC, by exact Cav billet title, compared without case) are told in the bell, once
+    | for that run of failures, and again when it answers. Every read counts: a capture after a practice and an Admin's
+    | Test connection. 0 turns the alert off.
+    |
+    */
+
+    'feed_alerts' => [
+        'after_failures' => (int) env('FEED_ALERT_AFTER_FAILURES', 3),
+        'billets' => ['S6 1IC', 'S6 2IC'],
+    ],
 
     /*
     |--------------------------------------------------------------------------

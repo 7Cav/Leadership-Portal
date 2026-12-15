@@ -93,6 +93,16 @@ describe('Reports/Rollup', () => {
         expect(wrapper.find('[data-testid="flyout"]').exists()).toBe(false);
     });
 
+    it('offers the shown week of a single chain as a CSV download, and none for several chains', () => {
+        mountRollup();
+
+        expect(wrapper.find('[data-testid="rollup-export"]').attributes('href')).toBe('/reports/1/export?week=2026-10-03');
+
+        wrapper.unmount();
+        mountRollup({ roots: [...roots(), unit(5, 'company', 'Bravo Company', 'B/1-7')] });
+        expect(wrapper.find('[data-testid="rollup-export"]').exists()).toBe(false);
+    });
+
     it('shows each report with its status pill', async () => {
         mountRollup();
 
