@@ -1,6 +1,8 @@
 # The workflow actions are pinned to commit SHAs and the base images to digests, so nothing
 # moves them forward on its own. Dependabot opens a weekly PR when a pinned action or image has
-# a newer release, keeping the SHA or digest and its tag in step.
+# a newer release, keeping the SHA or digest and its tag in step. For images it only refreshes the
+# digest and patch tag: a new node, PHP or MySQL line (mysql:8.4 is LTS; a jump upgrades the data
+# directory for good) is a deliberate upgrade, not a weekly bump.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -20,6 +22,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       docker:
         patterns:
@@ -31,6 +36,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       docker-compose:
         patterns:
