@@ -97,6 +97,9 @@ interface SyncRunRepository
      */
     public function latestForUnit(string $source, int $unitId): ?SyncRun;
 
+    /** When the first run of `$source` that succeeded started, or null when none has: the install's first sync. */
+    public function firstSuccessfulAt(string $source): ?CarbonImmutable;
+
     /** Whether any run of `$source` exists for the practice, finished or not: a capture was attempted (#393). */
     public function existsForPractice(string $source, int $sectionPracticeId): bool;
 

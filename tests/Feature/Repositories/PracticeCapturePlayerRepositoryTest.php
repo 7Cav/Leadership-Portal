@@ -6,6 +6,7 @@ use App\Models\TrooperGameIdentity;
 use App\Models\User;
 use App\Repositories\GamePlayerDismissalRepository;
 use App\Repositories\PracticeCapturePlayerRepository;
+use Carbon\CarbonImmutable;
 
 // 7.7: what a capture left for review, and the dismissals that hide players from it.
 
@@ -86,4 +87,35 @@ it('counts every player the practice\'s capture saw, matched or not, and only th
 
     expect($this->repo->seenCountFor($this->practice->id))->toBe(3)
         ->and($this->repo->seenCountFor($other->id))->toBe(1);
+});
+
+it('lists the practices that saw a trooper, matched at capture or through an ID linked since, once each, newest week first (#1032)', function () {
+    $trooper = Trooper::factory()->create();
+    $older = SectionPractice::factory()->create(['week_start' => '2026-09-26 00:00:00']);
+    $newer = SectionPractice::factory()->create(['week_start' => '2026-10-03 00:00:00']);
+    $other = SectionPractice::factory()->create(['week_start' => '2026-10-03 00:00:00']);
+    TrooperGameIdentity::factory()->create(['trooper_id' => $trooper->id, 'game_id' => game('hll')->id, 'platform_id' => 'linked']);
+
+    $this->repo->replaceForPractice($older->id, game('hll'), [playerRow('matched', 'P', $trooper->id)]);
+    // Seen twice in one practice: matched at capture, and through the ID linked since.
+    $this->repo->replaceForPractice($newer->id, game('hll'), [playerRow('matched', 'P', $trooper->id), playerRow('linked')]);
+    $this->repo->replaceForPractice($other->id, game('hll'), [playerRow('someone-else')]);
+
+    $seen = $this->repo->seenTrooper($trooper->id);
+
+    expect($seen->pluck('section_practice_id')->all())->toBe([$newer->id, $older->id])
+        ->and($seen->first()->relationLoaded('practice'))->toBeTrue()
+        ->and($seen->first()->practice->relationLoaded('section'))->toBeTrue();
+});
+
+it('lists only the practices of the week asked for (#1032)', function () {
+    $trooper = Trooper::factory()->create();
+    $older = SectionPractice::factory()->create(['week_start' => '2026-09-26 00:00:00']);
+    $newer = SectionPractice::factory()->create(['week_start' => '2026-10-03 00:00:00']);
+    TrooperGameIdentity::factory()->create(['trooper_id' => $trooper->id, 'game_id' => game('hll')->id, 'platform_id' => 'linked']);
+    $this->repo->replaceForPractice($older->id, game('hll'), [playerRow('linked')]);
+    $this->repo->replaceForPractice($newer->id, game('hll'), [playerRow('matched', 'P', $trooper->id)]);
+
+    expect($this->repo->seenTrooper($trooper->id, CarbonImmutable::parse('2026-09-26'))->pluck('section_practice_id')->all())->toBe([$older->id])
+        ->and($this->repo->seenTrooper($trooper->id, CarbonImmutable::parse('2026-10-03'))->pluck('section_practice_id')->all())->toBe([$newer->id]);
 });

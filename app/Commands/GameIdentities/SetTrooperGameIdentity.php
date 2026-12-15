@@ -27,6 +27,10 @@ use App\Repositories\TrooperGameIdentityRepository;
  *
  * `$gamertag` sets the player's in-game name shown beside the ID (its value null clears it); null leaves it as the
  * repository does ({@see TrooperGameIdentityRepository::link()}): kept for the same ID, gone with a new one.
+ *
+ * `$guestLink` is the unmatched list's link to a trooper from outside the leader's scope, who becomes a guest of that
+ * practice: the trooper need only be serving, and the write only ever gives a first ID on the game (or keeps the same
+ * one), whatever `$replacing` says, so a leader can never change the ID of a trooper they do not lead.
  */
 final readonly class SetTrooperGameIdentity
 {
@@ -45,6 +49,7 @@ final readonly class SetTrooperGameIdentity
         public bool $reportedByServer = false,
         public IdentitySource $source = IdentitySource::Typed,
         public ?Gamertag $gamertag = null,
+        public bool $guestLink = false,
     ) {
         $this->platformId = GameIdentityText::clean($platformId);
         $this->replacing = $replacing === null ? null : trim($replacing);

@@ -245,10 +245,11 @@ it('refuses a section outside the viewer\'s scope server-side (AD-8)', function 
     $this->actingAs(User::factory()->serving()->create())->get("/rollcall/{$this->section->id}")->assertForbidden();
 });
 
-it('403s a unit nobody can scope (it does not exist) and 404s a unit that is not a section', function () {
+it('403s a unit that does not exist to a leader, 404s it to an Admin, and 404s a unit that is not a section', function () {
     $admin = User::factory()->admin()->create();
 
-    $this->actingAs($admin)->get('/rollcall/999999')->assertForbidden();
+    $this->actingAs($this->leader)->get('/rollcall/999999')->assertForbidden();
+    $this->actingAs($admin)->get('/rollcall/999999')->assertNotFound();
     $this->actingAs($admin)->get("/rollcall/{$this->platoon->id}")->assertNotFound();
 });
 
@@ -320,7 +321,7 @@ it('names who leads each section on the week list, by the trooper its billet map
             ->where('sections.1.leader', 'SGT Okafor.B'));
 });
 
-const EMPTY_PROGRESS = ['strength' => 0, 'onLoa' => 0, 'unsigned' => 0, 'unmarked' => 0, 'started' => false, 'posted' => false];
+const EMPTY_PROGRESS = ['strength' => 0, 'onLoa' => 0, 'unsigned' => 0, 'unmarked' => 0, 'started' => false, 'posted' => false, 'postFlagged' => false];
 
 // A section with nobody to sign or mark and no slot, on the week list (Story 10.12): on the three-step flow there is
 // no create or post step, so with nothing left to do it reads ready. Nobody on it and nothing started: empty (11DEC26).
@@ -403,8 +404,8 @@ it('tells the picker where each section stands for the week shown', function () 
 
     $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
         ->assertInertia(fn ($page) => $page
-            ->where('sections.0.progress', ['strength' => 4, 'onLoa' => 1, 'unsigned' => 2, 'unmarked' => 2, 'started' => true, 'posted' => false])
-            ->where('sections.1.progress', ['strength' => 1, 'onLoa' => 0, 'unsigned' => 1, 'unmarked' => 1, 'started' => false, 'posted' => false]));
+            ->where('sections.0.progress', ['strength' => 4, 'onLoa' => 1, 'unsigned' => 2, 'unmarked' => 2, 'started' => true, 'posted' => false, 'postFlagged' => false])
+            ->where('sections.1.progress', ['strength' => 1, 'onLoa' => 0, 'unsigned' => 1, 'unmarked' => 1, 'started' => false, 'posted' => false, 'postFlagged' => false]));
 
     $this->actingAs($platoonLeader)->get('/rollcall?pick=1&week=2026-09-26')
         ->assertInertia(fn ($page) => $page->where('sections.1.progress.posted', true)->where('sections.0.progress.started', false));
@@ -428,7 +429,7 @@ it('counts a trooper whose synced leave covers the week as on LOA in the picker,
 
     $this->actingAs($platoonLeader)->get('/rollcall?pick=1')
         ->assertInertia(fn ($page) => $page
-            ->where('sections.0.progress', ['strength' => 3, 'onLoa' => 1, 'unsigned' => 1, 'unmarked' => 1, 'started' => true, 'posted' => false]));
+            ->where('sections.0.progress', ['strength' => 3, 'onLoa' => 1, 'unsigned' => 1, 'unmarked' => 1, 'started' => true, 'posted' => false, 'postFlagged' => false]));
 });
 
 it('gives a user with no sections in scope an empty picker', function () {
@@ -443,6 +444,8 @@ it("gives the deadline banner the shown week's report: when it is due, whether i
             'due' => '2026-10-10T23:59:00+00:00',
             'overdueUntil' => '2026-10-31T00:00:00+00:00',
             'sent' => false,
+            'editing' => false,
+            'notDue' => false,
             'href' => route('reports.show', ['unit' => $this->section->id, 'week' => '2026-10-03']),
         ]));
 

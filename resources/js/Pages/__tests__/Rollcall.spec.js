@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import Rollcall from '../Rollcall.vue';
+import UnmatchedDrawer from '@/components/rollcall/UnmatchedDrawer.vue';
 import { chooseSearch, searchLabels } from '@/testing/searchSelect';
 
 const page = reactive({ url: '/rollcall/12', props: { auth: { user: { username: 'Vasquez.R', is_admin: false } }, viewAs: null } });
@@ -88,6 +89,9 @@ function factory(props = {}) {
         global: { stubs: { Dialog: true, DialogContent: true, SectionPicker: { props: ['sections'], template: '<div data-picker>{{ sections.length }}</div>' } } },
     });
 }
+
+// A setup gap as the server sends it (RollcallSetupGaps, milestone 0.9.0).
+const GAP = { code: 'RC-101', short: 'No game set', title: 'This section has no game set', message: 'Contact S6 with code RC-101.', replaces: null, fix: null };
 
 describe('Rollcall page', () => {
     // Relative times ("30 min ago") read the clock; tests that check them pin it with setSystemTime.
@@ -544,12 +548,22 @@ describe('Rollcall page', () => {
             expect(wrapper.find('[data-trooper="3"] [data-testid="owes-makeup"]').exists()).toBe(false);
         });
 
+        it('offers the make-up finder by each trooper who owes a make-up, and none without its prop', async () => {
+            page.url = '/rollcall/12?step=3';
+            const troopers = [trooper(3, 'makeup_requested', null)];
+            const practices = { state: 'listed', game: 'Hell Let Loose', week: '2026-10-03', servers: [], items: [] };
+
+            expect(factory({ troopers, makeupPractices: practices }).find('[data-testid="makeup-owed"] [data-testid="makeup-finder"]').exists()).toBe(true);
+            expect(factory({ troopers }).find('[data-testid="makeup-owed"] [data-testid="makeup-finder"]').exists()).toBe(false);
+        });
+
         it('shows an automatic Excused pressed and badged, and lets the leader override it by hand', async () => {
             page.url = '/rollcall/12?step=2';
             const wrapper = factory({ troopers: [trooper(3, 'unsigned', null, { excused: 'transfer' })] });
 
             expect(wrapper.find('[data-trooper="3"] button[data-value="excused"]').attributes('aria-pressed')).toBe('true');
-            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').attributes('title')).toContain('after a transfer');
+            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').text()).toBe('Excused: transferred in this week');
+            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').attributes('title')).toContain('Placed in this section');
             // "Mark all present" leaves an automatically excused first week alone.
             expect(wrapper.find('[data-testid="mark-all-present"]').exists()).toBe(false);
 
@@ -558,6 +572,28 @@ describe('Rollcall page', () => {
 
             expect(post).toHaveBeenCalledWith('/rollcall/12', { week: '2026-10-03', marks: [{ trooper_id: 3, status: 'present' }] });
             expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').exists()).toBe(false);
+        });
+
+        it('counts an automatically excused week with one click and excuses it again, from what the server answers (13DEC26)', async () => {
+            page.url = '/rollcall/12?step=2';
+            const detail = { reason: 'transfer', on: '2026-10-05', counted: false, countedBy: null };
+            const wrapper = factory({ troopers: [trooper(3, 'unsigned', null, { excused: 'transfer', autoExcused: detail })] });
+
+            post.mockResolvedValueOnce({ ok: true, status: 200, data: { excused: null, autoExcused: { ...detail, counted: true, countedBy: 'Vasquez.R' } } });
+            await wrapper.find('[data-trooper="3"] [data-testid="auto-excused-toggle"]').trigger('click');
+            await flushPromises();
+
+            expect(post).toHaveBeenCalledWith('/rollcall/12/excused', { week: '2026-10-03', trooper_id: 3, count: true });
+            expect(wrapper.find('[data-trooper="3"] button[data-value="excused"]').attributes('aria-pressed')).toBe('false');
+            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').text()).toBe('Counted: transferred in this week');
+
+            post.mockResolvedValueOnce({ ok: false, status: 409, data: { message: 'The report for this week has been sent, so its roll call is locked.', locked: true } });
+            await wrapper.find('[data-trooper="3"] [data-testid="auto-excused-toggle"]').trigger('click');
+            await flushPromises();
+
+            expect(post).toHaveBeenLastCalledWith('/rollcall/12/excused', { week: '2026-10-03', trooper_id: 3, count: false });
+            expect(toastError).toHaveBeenCalledWith('Could not excuse this week again', { description: 'The report for this week has been sent, so its roll call is locked.' });
+            expect(wrapper.find('[data-trooper="3"] [data-testid="auto-excused"]').text()).toBe('Counted: transferred in this week');
         });
 
         it('marks every unmarked, non-LOA trooper present in one action, and Undo takes it back unsent', async () => {
@@ -1016,6 +1052,16 @@ describe('Rollcall page', () => {
             expect(wrapper.get('[data-testid="forum-view-preview"]').text()).toBe('Show the preview');
         });
 
+        // Milestone 0.9.0: a setup gap names why there is no post, with its code.
+        it('says why there is no post in the setup gap words, with its code', () => {
+            const template = { state: 'no_active_template', companyId: 1, versionId: null, version: null, body: null };
+            const gap = { ...GAP, code: 'RC-107', title: 'No roll call template applies to this section', message: "The portal can't write the forum post. Contact S6 with code RC-107.", replaces: 'post' };
+
+            expect(factory({ template, setupGaps: [gap] }).get('[data-testid="forum-post-unavailable"]').text()).toContain(
+                "No roll call template applies to this section. The portal can't write the forum post. Contact S6 with code RC-107.",
+            );
+        });
+
         it.each([
             ['a company with no active template', { state: 'no_active_template', companyId: 1, versionId: null, version: null, body: null }, 'no roll call template'],
             ['a section under no company', { state: 'no_owning_company', companyId: null, versionId: null, version: null, body: null }, 'does not sit under a company'],
@@ -1100,7 +1146,7 @@ describe('Rollcall page', () => {
             expect(writeText.mock.calls[0][0]).toContain('[tr][td]PFC[/td][td]Trooper2.A[/td][td]Cannot attend[/td][td]Not marked[/td][/tr]');
             expect(post).not.toHaveBeenCalled();
             await vi.waitFor(() => expect(wrapper.find('[data-testid="copy-bbcode"]').text()).toBe('Copy again'));
-            expect(toastSuccess).toHaveBeenCalledWith('BBCode copied', { description: 'Paste it as a reply in the 2/1/A/1-7 roll call thread.' });
+            expect(toastSuccess).toHaveBeenCalledWith('BBCode copied', { description: "Start this week's thread in the 2/1/A/1-7 roll call forum and paste it there." });
         });
 
         describe('a copy made before the marks changed', () => {
@@ -1433,6 +1479,42 @@ describe('Rollcall page', () => {
             expect(wrapper.find('[data-testid="linked-list"]').text()).toContain('Linked to');
             expect(wrapper.find('[data-testid="unmatched-banner"]').exists()).toBe(false);
             expect(wrapper.find('[data-trooper="3"]').text()).toContain('Attended');
+        });
+
+        it('lists a player linked to a trooper from outside the section as a guest: no row changes, the Guests list reloads, Undo removes the guest (0.9.0)', async () => {
+            const wrapper = factory({ capture: CAPTURE, unmatched: UNMATCHED });
+            wrapper.findComponent(UnmatchedDrawer).vm.$emit('linked', {
+                player: UNMATCHED[0], outside: true, marked: false, trooper: { id: 227, status: null, source: null }, trooperName: '1LT Damico.J',
+                guest: { trooperId: 227, staffGuest: true }, makeup: 'staff', guestAdded: true, atRisk: [],
+            });
+            await flushPromises();
+
+            expect(wrapper.find('[data-testid="linked-list"]').text()).toContain('Linked to 1LT Damico.J');
+            expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['guests'] }));
+            expect(toastSuccess).toHaveBeenCalledWith('Linked Trooper1 to 1LT Damico.J', expect.objectContaining({ description: expect.stringContaining('Listed as a staff guest') }));
+
+            reload.mockClear();
+            post.mockResolvedValueOnce({ ok: true, status: 200, data: { cleared: false, trooper: { id: 227, status: null, source: null }, atRisk: [] } });
+            await wrapper.find('[data-testid="undo-link"]').trigger('click');
+            await flushPromises();
+
+            expect(post).toHaveBeenLastCalledWith('/rollcall/12/unmatched/unlink', {
+                week: expect.any(String), platform: 'hll', platform_id: UNMATCHED[0].platformId, trooper_id: 227, replaced: null, clear_mark: false, restore_missed: false, remove_guest: true,
+            });
+            expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['guests'] }));
+            expect(wrapper.find('[data-testid="unmatched-banner"]').exists()).toBe(true);
+        });
+
+        it('warns when a trooper from outside was linked but not listed as a guest, and says why', async () => {
+            const wrapper = factory({ capture: CAPTURE, unmatched: UNMATCHED });
+            wrapper.findComponent(UnmatchedDrawer).vm.$emit('linked', {
+                player: UNMATCHED[0], outside: true, marked: false, trooper: { id: 227 }, trooperName: '1LT Damico.J', guest: null, guestAdded: false,
+                notGuest: 'On the server 5 min, under the 40-minute minimum, so not listed as a guest.',
+            });
+            await flushPromises();
+
+            expect(reload).not.toHaveBeenCalledWith(expect.objectContaining({ only: ['guests'] }));
+            expect(toastWarning).toHaveBeenCalledWith('Linked Trooper1 to 1LT Damico.J', expect.objectContaining({ description: expect.stringContaining('under the 40-minute minimum') }));
         });
 
         it('undoes a link from its row: posts what to put back, lists the player again and takes the mark back', async () => {
@@ -1894,6 +1976,17 @@ describe('Rollcall page', () => {
 
             wrapper = factory({ telemetry: { ...FAILED, platformLabel: null, feeds: [], canRetry: false } });
             expect(wrapper.find('[data-testid="telemetry-banner"]').text()).toMatch(/^Game server could not be read/);
+        });
+
+        // Milestone 0.9.0: a setup gap at the top already says capture is not set up, with its code.
+        it('leaves out the practice step capture notice that a setup gap already says, but never a failed capture', () => {
+            const capture = { ...GAP, code: 'RC-104', title: 'No game server is selected for Hell Let Loose', replaces: 'telemetry' };
+            const notConfigured = { state: 'not_configured', platformLabel: 'Hell Let Loose', feeds: [], lastAttemptAt: null, canRetry: false, detail: 'no_server' };
+
+            expect(factory({ telemetry: notConfigured, setupGaps: [capture] }).find('[data-testid="telemetry-banner"]').exists()).toBe(false);
+            expect(factory({ telemetry: notConfigured }).find('[data-testid="telemetry-banner"]').exists()).toBe(true);
+            const failed = { ...notConfigured, state: 'failed', lastAttemptAt: '2026-10-08T15:42:00Z', canRetry: true, detail: null };
+            expect(factory({ telemetry: failed, setupGaps: [capture] }).find('[data-testid="telemetry-banner"]').exists()).toBe(true);
         });
 
         it('says telemetry is not configured, with no retry to offer', () => {
@@ -2753,6 +2846,20 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         expect(wrapper.get('[data-testid="close-thread"]').attributes('href')).toBe('https://7cav.us/threads/rc.1/');
     });
 
+    it('shows the reply reader\'s check of the post under the posted stamp on the post step', async () => {
+        page.url = '/rollcall/12?step=2';
+        const thread = 'https://7cav.us/threads/rc.1/';
+        const wrapper = cycle({ flow: CREATED, practice: { ...POSTED, posted: { ...POSTED.posted, threadUrl: thread, check: { status: null, detail: null, at: null } } } });
+        expect(wrapper.get('[data-testid="post-check"]').text()).toBe('Not checked yet');
+
+        await wrapper.setProps({
+            practice: { ...POSTED, posted: { ...POSTED.posted, threadUrl: thread, check: { status: 'shared', detail: "this section's roll call for the week ending 02OCT26", at: '2026-10-04T12:45:00+00:00' } } },
+        });
+        const flagged = wrapper.get('[data-testid="post-check"]');
+        expect(flagged.attributes('data-state')).toBe('flagged');
+        expect(flagged.text()).toContain("This thread is also linked as this section's roll call for the week ending 02OCT26.");
+    });
+
     it('writes the report\'s notes and reasons on the close step, and saves them before sending', async () => {
         vi.useFakeTimers();
         page.url = '/rollcall/12?step=4';
@@ -2840,6 +2947,52 @@ describe('Rollcall page: a week on each flow (#703)', () => {
             await flushPromises();
             expect(visit).toHaveBeenCalledWith('/reports/12/2026-10-03?send=1');
         });
+
+        // #1021: a reopened report takes its notes and reasons on the report page, with its re-send.
+        it('shows the notes and reasons read-only on a reopened report, and still sends from here', () => {
+            page.url = '/rollcall/12?step=4';
+            const wrapper = cycle({
+                flow: CREATED,
+                practice: { ...POSTED, confirmation: { at: '2026-10-08T10:00:00+00:00', by: 'Vasquez.R', held: true } },
+                troopers: [trooper(1, 'will_attend', 'present'), trooper(2, 'unsigned', 'missed')],
+                reportDraft: DRAFT,
+                report: { ...REPORT, sent: true, editing: true },
+                locked: false,
+            });
+
+            expect(wrapper.get('[data-testid="close-notes"]').attributes('disabled')).toBeDefined();
+            expect(wrapper.get('[data-reason-trooper="2"] select').attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-testid="close-editing"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="close-send"]').attributes('disabled')).toBeUndefined();
+        });
+
+        it('sends for review without saving the notes once the report is reopened under them', async () => {
+            vi.useFakeTimers();
+            post.mockResolvedValue({ ok: true, status: 200, data: {} });
+            const wrapper = close();
+
+            await wrapper.get('[data-testid="close-notes"]').setValue('Typed before the reopen');
+            await wrapper.setProps({ report: { ...REPORT, sent: true, editing: true } });
+            await wrapper.get('[data-testid="close-send"]').trigger('click');
+            await flushPromises();
+
+            expect(notesCalls()).toHaveLength(0);
+            expect(visit).toHaveBeenCalledWith('/reports/12/2026-10-03?send=1');
+        });
+
+        it('does not reload on the refusal of a reopened week\'s notes, which a reload would not change', async () => {
+            vi.useFakeTimers();
+            post.mockResolvedValue({ ok: false, status: 409, data: { message: 'This report is being edited.', editing: true } });
+            const wrapper = close();
+
+            await wrapper.get('[data-testid="close-notes"]').setValue('Refused');
+            await vi.advanceTimersByTimeAsync(900);
+            await flushPromises();
+
+            expect(notesCalls()).toHaveLength(1);
+            expect(toastError).toHaveBeenCalled();
+            expect(reload).not.toHaveBeenCalled();
+        });
     });
 
     it('opens a sent week on its closed last step, locked', () => {
@@ -2867,6 +3020,30 @@ describe('Rollcall page: a week on each flow (#703)', () => {
 
             expect(factory().find('[data-testid="slot-missing-banner"]').exists()).toBe(false);
         });
+
+        // Milestone 0.9.0: each setup gap says so once, with its code for S6.
+        it('says each setup gap at the top with its code, and where it is fixed only when the server sends it (an Admin)', () => {
+            const notice = factory({ setupGaps: [GAP] }).get('[data-testid="setup-gap"]');
+
+            expect(notice.attributes('data-code')).toBe('RC-101');
+            expect(notice.attributes('data-tone')).toBe('warning');
+            expect(notice.find('.font-semibold').text()).toBe('This section has no game set');
+            expect(notice.text()).toContain('Contact S6 with code RC-101.');
+            expect(notice.find('[data-testid="setup-gap-fix"]').exists()).toBe(false);
+
+            const admin = factory({ setupGaps: [{ ...GAP, fix: { label: 'Administration, Org structure', href: '/settings/org-structure?unit=1' } }] }).get('[data-testid="setup-gap-fix"]');
+            expect(admin.text()).toBe('Fixed in Administration, Org structure.');
+            expect(admin.find('a').attributes('href')).toBe('/settings/org-structure?unit=1');
+        });
+
+        it('adds the practice slot gap to the slot notice instead of a second notice', () => {
+            const slot = { ...GAP, code: 'RC-106', title: 'This section has no practice slot set', message: 'Its SL or ASL can set it on this page. If that is not possible, contact S6 with code RC-106.', replaces: 'slot' };
+            const wrapper = factory({ practiceSlotMissing: true, setupGaps: [slot] });
+
+            expect(wrapper.find('[data-testid="setup-gap"]').exists()).toBe(false);
+            expect(wrapper.get('[data-testid="slot-missing-code"]').text()).toContain('contact S6 with code RC-106');
+        });
+
 
         it('names the troopers missing a game identity from the page rows', () => {
             const wrapper = factory({ troopers: [trooper(1, 'will_attend', 'present', { missingGame: 'Arma Reforger' }), trooper(2, 'unsigned', null)] });

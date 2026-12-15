@@ -66,10 +66,12 @@ class Eloquent implements TrooperRepository
             // When they left every serving roster, for a past week's rollcall (2026-10-29): set as the status leaves
             // the serving ones, cleared when it returns. A trooper first seen already departed has no known date.
             // A trooper whose status comes back to a serving one from one that is not re-enlisted (06DEC26): when, for the
-            // ICS page to send them the re-enlistment message.
+            // ICS page to send them the re-enlistment message. Back within a day of leaving is a roster blip, not a return
+            // (#1020): the departure is cleared and nothing is stamped. Without a departure date it is a return.
             if (! $trooper->wasRecentlyCreated && $trooper->wasChanged('status')) {
                 $before = TrooperStatus::tryFrom((string) ($trooper->getPrevious()['status'] ?? ''));
-                $returned = $trooper->status->isServing() && $before !== null && ! $before->isServing();
+                $returned = $trooper->status->isServing() && $before !== null && ! $before->isServing()
+                    && ($trooper->departed_at === null || $trooper->departed_at->lessThanOrEqualTo(CarbonImmutable::now()->subDay()));
                 $trooper->forceFill([
                     'departed_at' => $trooper->status->isServing() ? null : ($trooper->departed_at ?? CarbonImmutable::now()),
                     ...($returned ? ['returned_at' => CarbonImmutable::now()] : []),
@@ -106,6 +108,14 @@ class Eloquent implements TrooperRepository
             ->count();
     }
 
+    public function countServingDeparting(array $activeCavIds): int
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->whereNotIn('cav_id', $activeCavIds)
+            ->count();
+    }
+
     public function updatePrimarySections(array $cavIdToSectionId, array $eloaUnitIds = []): int
     {
         return DB::transaction(fn () => $this->applyPrimarySections($cavIdToSectionId, $eloaUnitIds));
@@ -120,6 +130,8 @@ class Eloquent implements TrooperRepository
         $updated = 0;
         $at = CarbonImmutable::now();
         $lineUnits = Unit::query()->select('id')->where('kind', UnitKind::Line->value);
+        // Read once, before the first section is placed: the whole first sync on a new install starts the history.
+        $beforeHistory = (bool) config('portal.placement_history_bootstrap') && $this->placements->isEmpty();
 
         // Grouped by target unit rather than one UPDATE per trooper: a full-roster sync can
         // resolve several hundred troopers into a handful of units, and this turns that into
@@ -151,6 +163,7 @@ class Eloquent implements TrooperRepository
                 $moving->map(fn (?int $from) => [$from, (int) $sectionId])->all(),
                 PlacementSource::Sync,
                 $at,
+                beforeHistory: $beforeHistory,
             );
         }
 
@@ -488,11 +501,11 @@ class Eloquent implements TrooperRepository
         return $found;
     }
 
-    public function placedWithin(Unit $unit): EloquentCollection
+    public function placedWithin(Unit $unit, CarbonInterface $since): EloquentCollection
     {
         return Trooper::query()
             ->with('lastLineUnit')
-            ->whereIn('primary_section_id', Unit::query()->active()->select('id')->where('path', 'like', "{$unit->path}%"))
+            ->onRosterWithin($unit, $since)
             ->orderBy('id')
             ->get();
     }

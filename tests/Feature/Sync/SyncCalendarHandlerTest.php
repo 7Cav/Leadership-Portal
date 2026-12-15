@@ -197,12 +197,74 @@ it('reads each forum calendar a game names and stores the calendar of each event
         ->and(CalendarEvent::query()->where('uid', '1064')->pluck('calendar_id')->unique()->all())->toBe([null]);
 });
 
-it('records a failed run and changes nothing when a forum calendar cannot be read', function () {
+it('keeps going past a forum calendar it cannot read, makes the run partial, and names the calendar and why', function () {
+    Game::factory()->create(['name' => 'Squad', 'event_calendars' => ['operation' => [34], 'class' => [36], 'ftx' => [35]]]);
+    MockClient::destroyGlobal();
+    MockClient::global([
+        '*/calendar/34/export' => MockResponse::make(calOne(['4075' => ['SQUAD | Operation Paper Trail', '20261115T200000Z']]), 200),
+        '*/calendar/35/export' => MockResponse::make('Oops', 500),
+        '*/calendar/36/export' => MockResponse::make('<!DOCTYPE html><html><title>Oops! We ran into some problems.</title></html>', 200, ['Content-Type' => 'text/html']),
+        '*/events/export' => MockResponse::make(calExport(), 200),
+    ]);
+
+    app(SyncCalendarHandler::class)->handle();
+
+    $run = SyncRun::query()->sole();
+    expect(CalendarEvent::query()->count())->toBe(10)
+        ->and(CalendarEvent::query()->where('uid', '4075')->sole()->calendar_id)->toBe(34)
+        ->and($run->status)->toBe(SyncRunStatus::Partial)
+        ->and($run->errored)->toBe(2)
+        ->and($run->error)->toBe('Forum calendars 35, 36 could not be read, so nothing filed in them was deleted. 35: the forum answered HTTP 500. 36: the forum showed a web page, not a calendar (not public, or gone).')
+        ->and($run->cursor)->toBe(['unread_calendars' => [35 => 'the forum answered HTTP 500', 36 => 'the forum showed a web page, not a calendar (not public, or gone)']]);
+});
+
+it('deletes nothing filed in a calendar it could not read, and keeps its calendar on what the whole export lists', function () {
     Game::factory()->create(['name' => 'Squad', 'event_calendars' => ['operation' => [34]]]);
+    MockClient::destroyGlobal();
+    MockClient::global([
+        '*/calendar/34/export' => MockResponse::make(calOne(['4075' => ['SQUAD | Operation Paper Trail', '20261115T200000Z'], '5000' => ['Night op', '20261116T010000Z']]), 200),
+        '*/events/export' => MockResponse::make(calExport(), 200),
+    ]);
+    app(SyncCalendarHandler::class)->handle();
+
     MockClient::destroyGlobal();
     MockClient::global([
         '*/calendar/34/export' => MockResponse::make('Oops', 500),
         '*/events/export' => MockResponse::make(calExport(), 200),
+    ]);
+    app(SyncCalendarHandler::class)->handle();
+
+    // 5000 only its calendar listed, so it stays; 4075 the whole export lists, so it keeps calendar 34.
+    expect(CalendarEvent::query()->where('uid', '5000')->sole()->calendar_id)->toBe(34)
+        ->and(CalendarEvent::query()->where('uid', '4075')->sole()->calendar_id)->toBe(34)
+        ->and(SyncRun::query()->latest('id')->first()->inactivated)->toBe(0);
+});
+
+it('reads a calendar the forum says has no events to export as empty, and the run succeeds', function () {
+    Game::factory()->create(['name' => 'Squad', 'event_calendars' => ['operation' => [19]]]);
+    $page = "<!DOCTYPE html>\n<html><head><title>Oops! We ran into some problems. | 7th Cavalry Gaming</title></head><body>\n"
+        ."<div class=\"blockMessage\">\n\t\t\tThere are no events to export.\n\t\t</div></body></html>";
+    MockClient::destroyGlobal();
+    MockClient::global([
+        '*/calendar/19/export' => MockResponse::make($page, 200, ['Content-Type' => 'text/html; charset=utf-8']),
+        '*/events/export' => MockResponse::make(calExport(), 200),
+    ]);
+
+    app(SyncCalendarHandler::class)->handle();
+
+    $run = SyncRun::query()->sole();
+    expect($run->status)->toBe(SyncRunStatus::Success)
+        ->and($run->error)->toBeNull()
+        ->and($run->cursor)->toBe(['unread_calendars' => []])
+        ->and(CalendarEvent::query()->count())->toBe(10);
+});
+
+it('records a failed run and changes nothing when the whole calendar cannot be read', function () {
+    Game::factory()->create(['name' => 'Squad', 'event_calendars' => ['operation' => [34]]]);
+    MockClient::destroyGlobal();
+    MockClient::global([
+        '*/calendar/34/export' => MockResponse::make(calOne([]), 200),
+        '*/events/export' => MockResponse::make('Oops', 500),
     ]);
 
     expect(fn () => app(SyncCalendarHandler::class)->handle())->toThrow(ForumRequestException::class);

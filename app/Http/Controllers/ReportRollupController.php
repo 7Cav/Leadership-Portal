@@ -6,6 +6,7 @@ use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
 use App\Kpi\ChainNode;
 use App\Kpi\ChildReport;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Kpi\KpiDelta;
 use App\Kpi\ReportChain;
@@ -57,11 +58,13 @@ class ReportRollupController extends Controller
         private readonly UnitGuidonRepository $guidons,
         private readonly PageAccess $pages,
         private readonly UnitCommandMappingRepository $commands,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     public function index(Request $request, SelfReportedGame $selfReported, ?int $unit = null): Response|RedirectResponse
     {
-        $current = WeekOf::reporting(CarbonImmutable::now());
+        // The week whose report cycle runs; never one before the portal was in use, which nobody owes.
+        $current = $this->firstWeek->clamp(WeekOf::reporting(CarbonImmutable::now()));
         $week = $this->requestedWeek($request, $current);
         $scope = $this->scope->resolve($request->user());
 

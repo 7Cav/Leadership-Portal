@@ -7,8 +7,10 @@ export { default as Button } from "./Button.vue"
 // appears once per screen; `secondary` is the everyday button; `danger` stays quiet until hovered, so a destructive
 // action never shouts from a row of buttons; `link` is underlined text for navigation that should not look like an
 // action. Focus is the global gold outline (app.css `:focus-visible`), never removed here.
+// On a touch screen every button's tap area reaches 6px past its edges (an empty ::after), so a 28px or 32px button
+// takes a 40-44px tap without growing on screen (phone pass 13DEC26). A mouse keeps the drawn size.
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border font-medium transition-[color,background-color,border-color,translate] duration-100 active:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:opacity-55 aria-invalid:border-destructive",
+  "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-[''] inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border font-medium transition-[color,background-color,border-color,translate] duration-100 active:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:opacity-55 aria-invalid:border-destructive",
   {
     variants: {
       variant: {

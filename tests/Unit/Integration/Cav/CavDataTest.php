@@ -20,23 +20,23 @@ $fetchedAt = new CarbonImmutable('2026-08-03 09:14:00');
 function cavProfilePayload(array $overrides = []): array
 {
     return [...[
-        'user' => ['userId' => '3', 'username' => 'Jarvis.A'],
+        'user' => ['userId' => '3', 'username' => 'Joyner.P'],
         'rank' => [
-            'rankShort' => 'MG',
-            'rankFull' => 'Major General',
+            'rankShort' => 'SSG',
+            'rankFull' => 'Staff Sergeant',
             'rankImageUrl' => 'https://7cav.us/data/roster_ranks/0/4.jpg',
             'rankId' => '4',
         ],
-        'realName' => 'Adam Jarvis',
+        'realName' => 'Paul Joyner',
         'uniformUrl' => 'https://7cav.us/data/roster_uniforms/0/1.jpg',
         'roster' => 'ROSTER_TYPE_COMBAT',
-        'primary' => ['positionTitle' => 'Regimental Technical Aide', 'positionId' => '773'],
+        'primary' => ['positionTitle' => 'Squad Leader', 'positionId' => '773'],
         'secondaries' => [],
-        'joinDate' => '2012-05-18',
-        'promotionDate' => '2025-05-16',
+        'joinDate' => '2014-03-11',
+        'promotionDate' => '2025-04-22',
         'discordId' => '100000000000000001',
-        'lastForumPostDate' => '2024-07-05 06:27:07',
-        'mos' => '255N',
+        'lastForumPostDate' => '2024-06-14 18:40:12',
+        'mos' => '11B',
         'consoleGamertag' => '',
     ], ...$overrides];
 }
@@ -48,11 +48,11 @@ describe('CavRosterProfile::fromPayload', function () use ($fetchedAt) {
         // cavId is the milpac relation id (the path/map key); forumUserId is the body's userId.
         expect($profile->cavId)->toBe(1)
             ->and($profile->forumUserId)->toBe(3)
-            ->and($profile->username)->toBe('Jarvis.A')
-            ->and($profile->rankShort)->toBe('MG')
-            ->and($profile->rankFull)->toBe('Major General')
-            ->and($profile->billet)->toBe('Regimental Technical Aide')
-            ->and($profile->mos)->toBe('255N')
+            ->and($profile->username)->toBe('Joyner.P')
+            ->and($profile->rankShort)->toBe('SSG')
+            ->and($profile->rankFull)->toBe('Staff Sergeant')
+            ->and($profile->billet)->toBe('Squad Leader')
+            ->and($profile->mos)->toBe('11B')
             ->and($profile->roster)->toBe(RosterType::Combat)
             ->and($profile->fetchedAt)->toEqual($fetchedAt);
     });
@@ -153,7 +153,7 @@ describe('CavRosterProfile::findInRoster', function () use ($fetchedAt) {
 
     it('never falls back to matching a username', function () use ($fetchedAt) {
         // Same username, different forum id: the roster sweep must not claim this record.
-        $roster = ['profiles' => ['1' => cavProfilePayload(['user' => ['userId' => '4', 'username' => 'Jarvis.A']])]];
+        $roster = ['profiles' => ['1' => cavProfilePayload(['user' => ['userId' => '4', 'username' => 'Joyner.P']])]];
 
         expect(CavRosterProfile::findInRoster($roster, 3, $fetchedAt))->toBeNull();
     });
@@ -161,7 +161,7 @@ describe('CavRosterProfile::findInRoster', function () use ($fetchedAt) {
     it('skips malformed entries rather than failing the whole sweep', function () use ($fetchedAt) {
         $roster = ['profiles' => [
             '1' => ['user' => null],
-            '2' => cavProfilePayload(['user' => ['userId' => '3', 'username' => 'Jarvis.A']]),
+            '2' => cavProfilePayload(['user' => ['userId' => '3', 'username' => 'Joyner.P']]),
         ]];
 
         expect(CavRosterProfile::findInRoster($roster, 3, $fetchedAt)?->cavId)->toBe(2);
@@ -246,7 +246,7 @@ describe('CavRosterProfile::findInRoster', function () use ($fetchedAt) {
 
     it('reports an unusable entry for the sought trooper instead of claiming they have no milpac', function () use ($fetchedAt) {
         // Map key 0 is not a valid milpac id, but the entry IS forum user 3's.
-        $roster = ['profiles' => ['0' => ['user' => ['userId' => '3', 'username' => 'Jarvis.A']]]];
+        $roster = ['profiles' => ['0' => ['user' => ['userId' => '3', 'username' => 'Joyner.P']]]];
 
         CavRosterProfile::findInRoster($roster, 3, $fetchedAt);
     })->throws(CavRequestException::class);

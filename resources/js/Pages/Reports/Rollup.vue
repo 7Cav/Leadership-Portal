@@ -171,11 +171,13 @@ async function copyReminder(node) {
 // The briefing's outline (epic5/VBBriefing.vue, the roll-up): the top unit is a header (px-5 py-4); each unit with units
 // under it is a ruled row with a caret (py-3); a section sits under its parent's name (py-2, no rule), its group closing
 // with a little air. One caret (size-4 and gap-3, 1.75rem) per level.
-const STEP = 1.75;
+// On a phone a level steps in 1rem, not 1.75rem, so a section five levels down keeps room for its name (13DEC26): the
+// steps go to CSS as a count and the row's padding (INDENT) turns them into a width per screen size.
 function indent(row) {
-    const offset = props.roots.length > 1 ? STEP : 0;
-    return row.level === 1 ? '1.25rem' : `${1.25 + offset + STEP * (row.level - 2)}rem`;
+    const offset = props.roots.length > 1 ? 1 : 0;
+    return row.level === 1 ? 0 : offset + row.level - 2;
 }
+const INDENT = 'pl-[calc(1rem+var(--steps)*1rem)] sm:pl-[calc(1.25rem+var(--steps)*1.75rem)]';
 
 function rowClass(row, next) {
     if (row.level === 1) return 'py-4 border-t border-border first:border-t-0';
@@ -237,9 +239,9 @@ function rowClass(row, next) {
                             v-for="(row, index) in rows"
                             :key="row.node.id"
                             role="row"
-                            class="ol-row group flex cursor-pointer items-center gap-3 pr-5 outline-none hover:bg-muted/40 focus-visible:shadow-[inset_0_0_0_2px_var(--ring)] aria-selected:bg-accent"
-                            :class="rowClass(row, rows[index + 1])"
-                            :style="{ paddingLeft: indent(row) }"
+                            class="ol-row group flex cursor-pointer items-center gap-3 pr-3 outline-none sm:pr-5 hover:bg-muted/40 focus-visible:shadow-[inset_0_0_0_2px_var(--ring)] aria-selected:bg-accent"
+                            :class="[rowClass(row, rows[index + 1]), INDENT]"
+                            :style="{ '--steps': indent(row) }"
                             :data-row-id="row.node.id"
                             :data-level="row.level"
                             :aria-level="row.level"
@@ -265,14 +267,14 @@ function rowClass(row, next) {
                                 </button>
                                 <span class="min-w-0 flex-1">
                                     <span :class="row.level === 1 ? 'text-[16px] font-semibold' : row.hasChildren ? 'font-semibold' : 'font-medium group-hover:underline'">{{ row.node.name }}</span>
-                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-[12px] font-normal text-muted-foreground" data-testid="outline-callsign">{{ shownCallsign(row.node.callsign) }}</span>
+                                    <span v-if="row.node.callsign" class="ml-2 font-mono text-[12px] font-normal whitespace-nowrap text-muted-foreground" data-testid="outline-callsign">{{ shownCallsign(row.node.callsign) }}</span>
                                     <!-- A sent snapshot this row depends on cannot be read: no numbers, never a plausible zero. -->
                                     <span v-if="!row.node.kpis && !row.node.coverage?.missing?.length" class="block text-[12px] text-warning" data-testid="kpis-unavailable">
                                         Figures unavailable: a sent report below cannot be read
                                     </span>
                                     <span
                                         v-else
-                                        class="block truncate text-muted-foreground tabular-nums"
+                                        class="block text-muted-foreground tabular-nums sm:truncate"
                                         :class="row.level === 1 ? 'text-[14px]' : 'text-[12px]'"
                                         :title="outlineLine(row.node, byId, { summary: row.level === 1 })"
                                         data-testid="outline-line"

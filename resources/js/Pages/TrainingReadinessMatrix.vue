@@ -114,7 +114,7 @@ function clearFilters() {
             <DropdownMenu v-if="unitOptions.length > 1">
                 <DropdownMenuTrigger as-child>
                     <Button variant="ghost" data-testid="matrix-unit" :aria-label="`Unit: ${unit.name}. Change unit`">
-                        <span class="max-w-40 truncate">{{ unit.name }}</span><PhCaretDown class="size-3.5" aria-hidden="true" />
+                        <span class="max-w-40 truncate max-sm:max-w-[calc(100vw-12.5rem)]">{{ unit.name }}</span><PhCaretDown class="size-3.5" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="max-h-[min(28rem,calc(100dvh-6rem))] w-72 overflow-y-auto">

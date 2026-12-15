@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Commands\WeeklyReports\SectionTrainingSubject;
+use App\Models\PlatoonTrainingTopic;
 use App\Models\UnaccountedReason;
 use App\Models\Unit;
+use App\Models\WeeklyReport;
 use App\Models\WeeklyReportStatus;
 use App\Repositories\PlatoonTrainingTopicRepository;
 use App\Repositories\RollcallFlow;
@@ -16,11 +18,15 @@ use Carbon\CarbonImmutable;
 
 /**
  * The roll call's weekly cycle (#703): the `flow` prop, which flow the week follows and whether its roll call was
- * created, and the `training` prop, the week's training topic as the weekly report holds it. The roll call page reads
+ * created, the `training` prop, the week's training topic as the weekly report holds it, and the `lastTopic` prop, the
+ * topic of the section's last week that had one, which the Create step offers. The roll call page reads
  * both on load and its cycle writes answer with them, so the page and the server show the same state.
  */
 final class RollcallCycleProps
 {
+    /** How many earlier weeks {@see self::lastTopic()} looks back for a topic. */
+    public const LAST_TOPIC_WEEKS = 4;
+
     public function __construct(
         private readonly WeeklyReportRepository $reports,
         private readonly PlatoonTrainingTopicRepository $topics,
@@ -81,10 +87,53 @@ final class RollcallCycleProps
         $platoon = $topic === null ? null : $this->units->find($topic->unit_id);
 
         return [
-            'subject' => $sent ? $report->training_subject : SectionTrainingSubject::effective($topic, $report?->training_subject),
+            'subject' => $this->subjectOf($report, $topic),
             'enforced' => (bool) $topic?->enforced,
             'platoon' => $platoon?->name,
             'canEdit' => $canWrite && ! $sent && ! WeekOf::isBeforeFloor($weekStart) && ! $topic?->enforced,
         ];
+    }
+
+    /**
+     * The topic a weekly class trained last (0.9.0, topic carry-over): the subject of the section's most recent earlier
+     * week that has one, looking back {@see self::LAST_TOPIC_WEEKS} weeks, so a week off or a week nobody typed a topic
+     * for does not lose it. The subject is the one the report shows for that week, as {@see self::training()} gives it
+     * (a sent report's frozen one, else the platoon's enforced topic, the section's own, or the platoon's). `week` is
+     * that week's start, `YYYY-MM-DD`. The Create step offers it, so it is null once this week's roll call is created,
+     * on a week of the three-step flow, which has no Create step, and when no recent week has a topic. Only the topic
+     * carries over: the date comes from the practice slot.
+     *
+     * @return array{subject: string, week: string}|null
+     */
+    public function lastTopic(Unit $section, CarbonImmutable $weekStart): ?array
+    {
+        $practice = $this->practices->find($section->id, $weekStart);
+
+        if ($practice?->rollcall_created_at !== null || RollcallFlow::of($practice, $weekStart) !== RollcallFlow::V2) {
+            return null;
+        }
+
+        for ($back = 1; $back <= self::LAST_TOPIC_WEEKS; $back++) {
+            $week = $weekStart->subWeeks($back);
+            $report = $this->reports->find($section->id, $week);
+            $topic = $report?->status === WeeklyReportStatus::Sent ? null : $this->topics->forSection($section, $week);
+            $subject = trim((string) $this->subjectOf($report, $topic));
+
+            if ($subject !== '') {
+                return ['subject' => $subject, 'week' => $week->toDateString()];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A week's topic as its report shows it: the subject a sent report froze, else the platoon's enforced topic, the
+     * section's own entry, or the platoon's topic ({@see SectionTrainingSubject::effective()}). `$topic` is the
+     * platoon's for that week, and is not read for a sent report.
+     */
+    private function subjectOf(?WeeklyReport $report, ?PlatoonTrainingTopic $topic): ?string
+    {
+        return $report?->status === WeeklyReportStatus::Sent ? $report->training_subject : SectionTrainingSubject::effective($topic, $report?->training_subject);
     }
 }
