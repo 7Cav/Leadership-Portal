@@ -12,8 +12,10 @@ x-app: &app
     DB_CONNECTION: mysql
     DB_HOST: portal-db
     DB_PORT: 3306
-    # .env also supplies Compose's MYSQL_ROOT_PASSWORD, but app processes never need it.
+    # .env also supplies Compose's MYSQL_ROOT_PASSWORD and the migration account, but app processes never need them.
     DB_ROOT_PASSWORD: ""
+    DB_MIGRATE_USERNAME: ""
+    DB_MIGRATE_PASSWORD: ""
     LOG_CHANNEL: stderr
   volumes:
     # A folder next to this file, not a named volume, so a backup of the stack directory holds the uploads.
@@ -30,8 +32,11 @@ services:
     container_name: portal-app
     environment:
       <<: *app-env
-      # Runs migrate --force and config/route/view/event caching on every start.
+      # Runs migrate --force and config/route/view/event caching on every start. Once the app runs with a DML-only
+      # account (docker/mysql/create-app-user.sql), set AUTORUN_LARAVEL_MIGRATION=false in .env and migrate with
+      # the `migrate` service below instead, which uses the full-rights account.
       AUTORUN_ENABLED: "true"
+      AUTORUN_LARAVEL_MIGRATION: ${AUTORUN_LARAVEL_MIGRATION:-true}
       AUTORUN_LARAVEL_STORAGE_LINK: "false"
       # The image's nginx would otherwise put the Cloudflare client address in REMOTE_ADDR. Laravel then sees
       # no trusted proxy, ignores X-Forwarded-Proto and builds http:// URLs. Laravel alone reads the proxy
@@ -73,14 +78,28 @@ services:
       portal-app:
         condition: service_healthy
 
+  # A one-off: `docker compose run --rm migrate`, before `up`. It uses DB_MIGRATE_USERNAME, the account that may
+  # change the schema, and falls back to DB_USERNAME while that is unset.
+  migrate:
+    <<: *app
+    profiles: [migrate]
+    restart: "no"
+    command: ["php", "/var/www/html/artisan", "migrate", "--force"]
+    environment:
+      <<: *app-env
+      DB_USERNAME: ${DB_MIGRATE_USERNAME:-${DB_USERNAME}}
+      DB_PASSWORD: ${DB_MIGRATE_PASSWORD:-${DB_PASSWORD}}
+
   mysql:
     image: mysql:8.4
     container_name: portal-db
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:?set DB_DATABASE in .env}
-      MYSQL_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      # The image gives this account every privilege on the database, on the first start only, so it is the
+      # migration account when one is set.
+      MYSQL_USER: ${DB_MIGRATE_USERNAME:-${DB_USERNAME:?set DB_USERNAME in .env}}
+      MYSQL_PASSWORD: ${DB_MIGRATE_PASSWORD:-${DB_PASSWORD:?set DB_PASSWORD in .env}}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
     volumes:
       - mysql:/var/lib/mysql
