@@ -87,8 +87,8 @@ function save() {
                     <Input id="ftx-title" v-model="draft.title" maxlength="120" autocomplete="off" data-testid="ftx-title" />
                 </div>
 
-                <div class="grid grid-cols-[minmax(0,1fr)_6rem_6rem] gap-2">
-                    <div class="grid gap-1.5">
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_6rem]">
+                    <div class="col-span-2 grid gap-1.5 sm:col-span-1">
                         <Label for="ftx-date">Day</Label>
                         <Input id="ftx-date" v-model="draft.date" type="date" data-testid="ftx-date" />
                     </div>
