@@ -64,7 +64,8 @@ If they start with `http://`, `TRUSTED_PROXIES` does not cover the proxy.
 
 Publish a GitHub release whose tag is a bare semver version (`1.4.0`, no leading `v`). The workflow builds and
 pushes the image, then connects to the server over SSH with the tag. The server writes `IMAGE_TAG` to `.env`,
-pulls, and recreates the containers. A prerelease is built and pushed but not deployed.
+pulls, and recreates the containers. A prerelease is built and pushed but not deployed. The image carries its tag as
+`PORTAL_VERSION`, and `/version` on the site answers it, so you can see which release is live.
 
 To redeploy or roll back, run the workflow by hand with a tag Docker Hub already holds. A rollback does not undo
 migrations the newer release ran, so back up the database before a release that has migrations.
