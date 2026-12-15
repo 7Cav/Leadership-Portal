@@ -5,6 +5,7 @@ namespace App\Commands\Attendance;
 use App\Authorization\ScopeResolver;
 use App\Commands\Units\AccountabilityRules;
 use App\Loa\LoaCoverage;
+use App\Models\Attendance;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
 use App\Models\MakeupKind;
@@ -655,7 +656,7 @@ class MarkAttendanceHandler
         $outcome = MakeupWithdrawal::Kept;
 
         foreach ($practices as $practice) {
-            $one = $this->withdrawMakeupFrom($practice, $trooperId, $weekStart, $triggeredBy);
+            $one = $this->clearAuto($practice, $triggeredBy, fn () => $this->attendance->clearMakeupAuto($practice, $trooperId));
 
             // Withdrawn from any wins; else a locked one is the answer, so the leader is told it stayed for that reason.
             if ($one === MakeupWithdrawal::Withdrawn || ($one === MakeupWithdrawal::Locked && $outcome === MakeupWithdrawal::Kept)) {
@@ -676,46 +677,30 @@ class MarkAttendanceHandler
      */
     public function undoPreMark(SectionPractice $practice, int $trooperId, bool $restoreMissed, int $triggeredBy): bool
     {
+        return $this->clearAuto($practice, $triggeredBy, fn () => $this->attendance->clearPracticeAuto($practice, $trooperId, $restoreMissed))
+            === MakeupWithdrawal::Withdrawn;
+    }
+
+    /**
+     * The one path {@see undoPreMark()} and {@see withdrawMakeup()} take back an automatic mark on `$practice` by:
+     * `$clear` (the repository writer that wrote it) runs inside an audited `attendance.auto_unmarked` batch with
+     * `$triggeredBy` as the actor, and returns the cleared row, or null when it is no longer the automatic mark (`Kept`).
+     * A week before `WeekOf::floor()`, a week whose report was really sent (AD-12) or a practice its leader confirmed
+     * (7.8) changes nothing (`Locked`): checked first and again under the locks, a refusal rolling back without an entry.
+     *
+     * @param  Closure(): ?Attendance  $clear
+     */
+    private function clearAuto(SectionPractice $practice, int $triggeredBy, Closure $clear): MakeupWithdrawal
+    {
         $sectionId = $practice->section_id;
         $weekStart = $practice->week_start;
 
         if (WeekOf::isBeforeFloor($weekStart) || $this->reports->isSentFor($sectionId, $weekStart) || $this->practices->findById($practice->id)?->confirmed_at !== null) {
-            return false;
-        }
-
-        try {
-            $this->audit->recordBatch($triggeredBy, 'attendance.auto_unmarked', null, false, function () use ($practice, $sectionId, $weekStart, $trooperId, $restoreMissed) {
-                if ($this->reports->isSentFor($sectionId, $weekStart)) {
-                    throw RollcallWeekLockedException::for($sectionId, $weekStart);
-                }
-
-                if ($this->practices->lockById($practice->id)?->confirmed_at !== null) {
-                    throw new PracticeConfirmedMeanwhileException($practice);
-                }
-
-                // Nothing to take back: thrown so the audited transaction rolls back without an empty entry.
-                $cleared = $this->attendance->clearPracticeAuto($practice, $trooperId, $restoreMissed) ?? throw new NoAutoMakeupException;
-
-                return new AuditedBatch($practice, $cleared);
-            });
-        } catch (RollcallWeekLockedException|PracticeConfirmedMeanwhileException|NoAutoMakeupException) {
-            return false;
-        }
-
-        return true;
-    }
-
-    /** {@see withdrawMakeup()} for one practice holding the makeup. */
-    private function withdrawMakeupFrom(SectionPractice $practice, int $trooperId, CarbonImmutable $weekStart, int $triggeredBy): MakeupWithdrawal
-    {
-        $sectionId = $practice->section_id;
-
-        if (WeekOf::isBeforeFloor($weekStart) || $this->reports->isSentFor($sectionId, $weekStart) || $practice->confirmed_at !== null) {
             return MakeupWithdrawal::Locked;
         }
 
         try {
-            $this->audit->recordBatch($triggeredBy, 'attendance.auto_unmarked', null, false, function () use ($practice, $sectionId, $weekStart, $trooperId) {
+            $this->audit->recordBatch($triggeredBy, 'attendance.auto_unmarked', null, false, function () use ($practice, $sectionId, $weekStart, $clear) {
                 if ($this->reports->isSentFor($sectionId, $weekStart)) {
                     throw RollcallWeekLockedException::for($sectionId, $weekStart);
                 }
@@ -725,7 +710,7 @@ class MarkAttendanceHandler
                 }
 
                 // Nothing to take back: thrown so the audited transaction rolls back without an empty entry.
-                $cleared = $this->attendance->clearMakeupAuto($practice, $trooperId) ?? throw new NoAutoMakeupException;
+                $cleared = $clear() ?? throw new NoAutoMakeupException;
 
                 return new AuditedBatch($practice, $cleared);
             });

@@ -8,6 +8,9 @@ const del = vi.fn();
 let pageProps = {};
 // The page's Inertia `before` listener (its leave guard).
 let visitGuard = null;
+// The page's Inertia `finish` listeners, and a visit finishing (an interrupted one carries `interrupted: true`).
+const finishListeners = new Set();
+const finishVisit = (visit = {}) => [...finishListeners].forEach((listener) => listener({ detail: { visit } }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
@@ -18,7 +21,16 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
         put: (...args) => put(...args),
         post: (...args) => post(...args),
         delete: (...args) => del(...args),
-        on: (event, callback) => ((visitGuard = callback), () => (visitGuard = null)),
+        on: (event, callback) => {
+            if (event === 'finish') {
+                finishListeners.add(callback);
+
+                return () => finishListeners.delete(callback);
+            }
+            visitGuard = callback;
+
+            return () => (visitGuard = null);
+        },
     },
 }));
 
@@ -78,6 +90,7 @@ beforeEach(() => {
     put.mockReset();
     post.mockReset();
     del.mockReset();
+    finishListeners.clear();
 });
 
 afterEach(() => {
@@ -231,6 +244,143 @@ describe('Reports/Show', () => {
         await flushPromises();
         expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Draft saved');
         expect(closeAsks()).toBe(false);
+    });
+
+    it('retries a draft save that another visit interrupts, then stops guarding leaving (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        await flushPromises();
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Saving');
+
+        // Inertia 3: a new non-async visit interrupts this one, which then only fires onCancel and onFinish.
+        put.mock.calls[0][2].onCancel();
+        finishVisit({ interrupted: true });
+        await flushPromises();
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Unsaved changes');
+        expect(closeAsks()).toBe(true);
+
+        // No retry while the interrupting visit is still out, so it is never interrupted in turn; an async visit
+        // (the tutorial's reload) finishing meanwhile is not it.
+        finishVisit({ async: true });
+        vi.advanceTimersByTime(2000);
+        expect(put).toHaveBeenCalledTimes(1);
+
+        finishVisit();
+        vi.advanceTimersByTime(900);
+        expect(put).toHaveBeenCalledTimes(2);
+        expect(put.mock.calls[1][1].notes).toBe('Comms tighter.');
+        put.mock.calls[1][2].onSuccess();
+        await flushPromises();
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Draft saved');
+        expect(closeAsks()).toBe(false);
+    });
+
+    it('saves the draft again when a send interrupts its save and is refused (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        expect(put).toHaveBeenCalledTimes(1);
+        // The send interrupts the save in flight as it goes out, then comes back 422.
+        post.mockImplementation((url, data, options) => {
+            put.mock.calls[0][2].onCancel();
+            options.onError({ report: 'Give a reason for sending with checks open.' });
+            options.onFinish();
+        });
+
+        await wrapper.get('[data-testid="send-anyway"]').trigger('click');
+        await flushPromises();
+        document.querySelector('[data-testid="send-confirm"]').click();
+        await flushPromises();
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Unsaved changes');
+
+        vi.advanceTimersByTime(900);
+        expect(put).toHaveBeenCalledTimes(2);
+        put.mock.calls[1][2].onSuccess();
+        await flushPromises();
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Draft saved');
+        expect(closeAsks()).toBe(false);
+    });
+
+    it('leaves the save to the newer one when its own next save interrupts it (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        await wrapper.get('#report-notes').setValue('Comms tighter. Breaching drills next week.');
+        put.mockImplementationOnce(() => put.mock.calls[0][2].onCancel());
+        vi.advanceTimersByTime(900);
+        expect(put).toHaveBeenCalledTimes(2);
+        expect(finishListeners.size).toBe(0);
+
+        put.mock.calls[1][2].onSuccess();
+        await flushPromises();
+        finishVisit();
+        vi.advanceTimersByTime(2000);
+        expect(put).toHaveBeenCalledTimes(2);
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Draft saved');
+    });
+
+    it('saves nothing more when a send interrupts the save and goes through (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        post.mockImplementation((url, data, options) => {
+            put.mock.calls[0][2].onCancel();
+            options.onSuccess();
+            options.onFinish();
+            finishVisit();
+        });
+
+        await wrapper.get('[data-testid="send-anyway"]').trigger('click');
+        await flushPromises();
+        document.querySelector('[data-testid="send-confirm"]').click();
+        await flushPromises();
+        vi.advanceTimersByTime(2000);
+
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(closeAsks()).toBe(false);
+    });
+
+    it('stops waiting to retry once the page is left (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        put.mock.calls[0][2].onCancel();
+        expect(finishListeners.size).toBe(1);
+
+        wrapper.unmount();
+        mounted.splice(mounted.indexOf(wrapper), 1);
+        expect(finishListeners.size).toBe(0);
+    });
+
+    it('does not start a draft save while a send that interrupted the last one is still out (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        post.mockImplementation(() => put.mock.calls[0][2].onCancel());
+
+        await wrapper.get('[data-testid="send-anyway"]').trigger('click');
+        await flushPromises();
+        document.querySelector('[data-testid="send-confirm"]').click();
+        await flushPromises();
+        vi.advanceTimersByTime(2000);
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(put).toHaveBeenCalledTimes(1);
     });
 
     it('records a reason for an unaccounted trooper and saves it with the draft', async () => {
@@ -954,6 +1104,15 @@ describe('Reports/Show deadline banner', () => {
         expect(wrapper.find('[data-testid="report-deadline"]').text()).toContain('Report overdue by 24 h');
         // The deadline notice says it; the header does not say "Deadline passed" as well.
         expect(wrapper.find('[data-testid="countdown"]').exists()).toBe(false);
+    });
+
+    it('says nothing is due for a week before the portal was in use, even on its deadline day', () => {
+        vi.useFakeTimers({ now: new Date('2026-10-10T23:00:00Z') });
+        const wrapper = mountShow({ week: { ...props().week, notDue: true } });
+
+        expect(wrapper.find('[data-testid="report-deadline"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="countdown"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="not-due-line"]').text()).toBe('not due, before the portal was in use');
     });
 
     it('says "Deadline passed" once the week has left the overdue window and the banner is gone', () => {

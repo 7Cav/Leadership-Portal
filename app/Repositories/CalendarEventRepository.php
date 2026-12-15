@@ -19,10 +19,15 @@ interface CalendarEventRepository
      * deleted: the event was cancelled, moved, or stopped repeating. One that started before `$from` is kept as it is,
      * since the calendar stops listing an event once it has taken place and a week's roll call still lists it.
      *
+     * `$unreadCalendars` are the forum calendars this read could not get: a stored occurrence filed in one of them is
+     * never deleted, and keeps its calendar when the occurrence read now does not say one (it is in the whole export,
+     * but its own calendar's export, which says where it is filed, was not read).
+     *
      * @param  list<CalendarOccurrence>  $occurrences
+     * @param  list<int>  $unreadCalendars
      * @return array{inserted: int, updated: int, deleted: int}
      */
-    public function sync(array $occurrences, CarbonImmutable $from, CarbonImmutable $to): array;
+    public function sync(array $occurrences, CarbonImmutable $from, CarbonImmutable $to, array $unreadCalendars = []): array;
 
     /**
      * The occurrences that start from `$from` up to (not including) `$to`, earliest first, then by title.

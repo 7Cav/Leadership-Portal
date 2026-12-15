@@ -245,10 +245,11 @@ it('refuses a section outside the viewer\'s scope server-side (AD-8)', function 
     $this->actingAs(User::factory()->serving()->create())->get("/rollcall/{$this->section->id}")->assertForbidden();
 });
 
-it('403s a unit nobody can scope (it does not exist) and 404s a unit that is not a section', function () {
+it('403s a unit that does not exist to a leader, 404s it to an Admin, and 404s a unit that is not a section', function () {
     $admin = User::factory()->admin()->create();
 
-    $this->actingAs($admin)->get('/rollcall/999999')->assertForbidden();
+    $this->actingAs($this->leader)->get('/rollcall/999999')->assertForbidden();
+    $this->actingAs($admin)->get('/rollcall/999999')->assertNotFound();
     $this->actingAs($admin)->get("/rollcall/{$this->platoon->id}")->assertNotFound();
 });
 
@@ -443,6 +444,8 @@ it("gives the deadline banner the shown week's report: when it is due, whether i
             'due' => '2026-10-10T23:59:00+00:00',
             'overdueUntil' => '2026-10-31T00:00:00+00:00',
             'sent' => false,
+            'editing' => false,
+            'notDue' => false,
             'href' => route('reports.show', ['unit' => $this->section->id, 'week' => '2026-10-03']),
         ]));
 

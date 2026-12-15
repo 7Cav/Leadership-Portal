@@ -31,6 +31,7 @@ export const AUDIT_ACTIONS = {
     'changelog.restored': 'Restored a changelog entry',
     'changelog.technical_setting_changed': 'Changed who sees technical changelog entries',
     'changelog.updated': 'Edited a changelog entry',
+    // Counseling is gone (#1091). Its keys stay so the entries written before still read as words.
     'counseling.appealed': 'Appealed a counseling record',
     'counseling.corrected': 'Corrected a counseling record',
     'counseling.deleted': 'Deleted a counseling record',
@@ -58,6 +59,7 @@ export const AUDIT_ACTIONS = {
     'game_identity.imported': 'Imported game identities',
     'game_identity.linked': 'Linked a game identity',
     'game_identity.removed': 'Removed a game identity',
+    'game_identity.auto_rejected': 'Undid an automatic game identity link',
     'game_identity.updated': 'Changed a game identity',
     'game_player.dismissed': 'Dismissed an unmatched player',
     'game_player.restored': 'Restored a dismissed player',
@@ -88,6 +90,7 @@ export const AUDIT_ACTIONS = {
     'report_edit.approved': 'Approved a report edit',
     'report_edit.denied': 'Denied a report edit',
     'report_edit.requested': 'Asked to edit a sent report',
+    'retention.purged': 'Removed departed troopers’ data past its retention period',
     'roadmap.epic_created': 'Added a roadmap epic',
     'roadmap.epic_deleted': 'Deleted a roadmap epic',
     'roadmap.epic_updated': 'Changed a roadmap epic',

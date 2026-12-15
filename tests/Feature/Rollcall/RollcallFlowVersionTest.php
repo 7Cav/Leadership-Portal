@@ -35,6 +35,9 @@ it('puts a week on the new flow from the cutover Saturday, and earlier weeks on 
 it('starts the new flow with the Saturday the release recorded, unless the setting names one', function () {
     config(['portal.rollcall_flow_v2_from' => null]);
     DB::table('rollcall_flow_cutovers')->update(['first_week' => '2026-11-28']);
+    // A week ran on the three steps before the cutover (an install upgraded to the new flow).
+    config(['portal.rollcall_flow_new_install' => true]);
+    SectionPractice::factory()->create(['section_id' => $this->section->id, 'week_start' => '2026-11-14']);
 
     expect(RollcallFlow::forWeek(CarbonImmutable::parse('2026-11-21', 'UTC')))->toBe(RollcallFlow::V1)
         ->and(RollcallFlow::forWeek(CarbonImmutable::parse('2026-11-28', 'UTC')))->toBe(RollcallFlow::V2);
@@ -42,6 +45,22 @@ it('starts the new flow with the Saturday the release recorded, unless the setti
     // With nothing recorded, no week is on the new flow.
     DB::table('rollcall_flow_cutovers')->delete();
     expect(RollcallFlow::forWeek(CarbonImmutable::parse('2026-12-05', 'UTC')))->toBe(RollcallFlow::V1);
+});
+
+it('puts every week on the new flow on a new install, where no week ran on the three steps', function () {
+    config(['portal.rollcall_flow_v2_from' => null, 'portal.rollcall_flow_new_install' => true]);
+    DB::table('rollcall_flow_cutovers')->update(['first_week' => '2026-12-19']);
+
+    expect(RollcallFlow::forWeek(CarbonImmutable::parse('2026-12-12', 'UTC')))->toBe(RollcallFlow::V2)
+        ->and(RollcallFlow::forWeek(CarbonImmutable::parse('2026-12-05', 'UTC')))->toBe(RollcallFlow::V2);
+
+    // A practice row made under that rule keeps the new flow once an earlier week exists.
+    $week = app(SectionPracticeRepository::class)->findOrCreate($this->section->id, CarbonImmutable::parse('2026-12-12', 'UTC'));
+    expect($week->flow_version)->toBe(2);
+
+    // A setting still wins.
+    config(['portal.rollcall_flow_v2_from' => false]);
+    expect(RollcallFlow::forWeek(CarbonImmutable::parse('2026-12-12', 'UTC')))->toBe(RollcallFlow::V1);
 });
 
 it('records the first Saturday after the migration runs, so the running week keeps the three steps', function () {

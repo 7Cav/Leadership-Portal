@@ -1,9 +1,11 @@
 <?php
 
+use App\Integration\Forum\ForumApi;
 use App\Integration\Forum\Requests\ExchangeCodeRequest;
 use App\Integration\Forum\Requests\FetchProfileRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use Saloon\Exceptions\Request\FatalRequestException;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
@@ -297,4 +299,107 @@ it('sends an array-valued code back to the login screen instead of a 500', funct
 
     $this->assertGuest();
     expect(User::count())->toBe(0);
+});
+
+/** The query string of the forum authorize URL the redirect action sent the browser to. */
+function authorizeQuery(TestResponse $response): array
+{
+    parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+    return $query;
+}
+
+/** The form body of the one token request the callback sent, read off the global mock. */
+function sentTokenBody(): array
+{
+    $sent = MockClient::global()->findResponseByRequest(ExchangeCodeRequest::class)?->getPendingRequest();
+
+    return $sent->body()->all();
+}
+
+it('with PKCE on, the authorize URL carries an S256 challenge of a 64-char verifier kept in the session', function () {
+    config()->set('services.sevencav.pkce', true);
+
+    $response = $this->get('/auth/redirect');
+
+    $verifier = session('forum_oauth_verifier');
+    expect($verifier)->toBeString()->toHaveLength(64);
+
+    $query = authorizeQuery($response);
+    expect($query['code_challenge_method'])->toBe('S256');
+    expect($query['code_challenge'])->toBe(rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='));
+});
+
+it('with PKCE on, the token request carries the verifier whose S256 hash is the challenge sent', function () {
+    config()->set('services.sevencav.pkce', true);
+    User::factory()->serving()->create(['forum_user_id' => 4]);
+    mockForum();
+
+    $challenge = authorizeQuery($this->get('/auth/redirect'))['code_challenge'];
+    $state = session('forum_oauth_state');
+
+    $this->get("/auth/callback?code=good-code&state={$state}")->assertRedirect(route('home'));
+    $this->assertAuthenticated();
+
+    $verifier = sentTokenBody()['code_verifier'] ?? null;
+    expect($verifier)->toBeString();
+    expect(rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='))->toBe($challenge);
+    // Single use: the callback pulled it out of the session.
+    expect(session()->has('forum_oauth_verifier'))->toBeFalse();
+});
+
+it('with PKCE on, a callback with no verifier in the session is refused like a state mismatch', function () {
+    config()->set('services.sevencav.pkce', true);
+    mockForum();
+
+    $response = $this->withSession(['forum_oauth_state' => 'valid-state'])
+        ->get('/auth/callback?code=good-code&state=valid-state');
+
+    $response->assertRedirect(route('login'));
+    $response->assertSessionHas('error', 'Sign-in was cancelled or could not be verified. Try again.');
+    $this->assertGuest();
+    expect(User::count())->toBe(0);
+    // Refused before any token work.
+    expect(MockClient::global()->findResponseByRequest(ExchangeCodeRequest::class))->toBeNull();
+});
+
+it('with PKCE off, no challenge is sent, no verifier is kept and none goes to the token endpoint', function () {
+    config()->set('services.sevencav.pkce', false);
+    User::factory()->serving()->create(['forum_user_id' => 4]);
+    mockForum();
+
+    $query = authorizeQuery($this->get('/auth/redirect'));
+    expect($query)->not->toHaveKey('code_challenge')->not->toHaveKey('code_challenge_method');
+    expect(session()->has('forum_oauth_verifier'))->toBeFalse();
+
+    $this->get('/auth/callback?code=good-code&state='.session('forum_oauth_state'))->assertRedirect(route('home'));
+    expect(sentTokenBody())->not->toHaveKey('code_verifier');
+});
+
+it('derives the S256 challenge exactly as RFC 7636 Appendix B does', function () {
+    $forum = new ForumApi(config('services.sevencav') + ['pkce' => true]);
+
+    parse_str((string) parse_url($forum->authorizeUrl('s', 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'), PHP_URL_QUERY), $query);
+
+    expect($query['code_challenge'])->toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+});
+
+it('with PKCE off, starting a sign-in drops a verifier left from an earlier attempt', function () {
+    config()->set('services.sevencav.pkce', false);
+
+    $this->withSession(['forum_oauth_verifier' => 'stale'])->get('/auth/redirect');
+
+    expect(session()->has('forum_oauth_verifier'))->toBeFalse();
+});
+
+it('with PKCE turned off mid sign-in, a verifier still in the session is not sent', function () {
+    config()->set('services.sevencav.pkce', false);
+    User::factory()->serving()->create(['forum_user_id' => 4]);
+    mockForum();
+
+    $this->withSession(['forum_oauth_state' => 'valid-state', 'forum_oauth_verifier' => str_repeat('v', 64)])
+        ->get('/auth/callback?code=good-code&state=valid-state')
+        ->assertRedirect(route('home'));
+
+    expect(sentTokenBody())->not->toHaveKey('code_verifier');
 });

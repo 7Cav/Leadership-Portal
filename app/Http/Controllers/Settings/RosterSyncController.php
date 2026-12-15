@@ -109,7 +109,7 @@ class RosterSyncController extends Controller
             ->mapWithKeys(fn (int $id) => [$id => ($unit = $unitsById->get($id)) === null ? null : ($unit->callsign ?? $unit->name)]);
         $row = fn (SyncRun $run) => $this->runRow($run, $starters->all(), $unitNames->all());
 
-        $lastImport = $audit->filtered(action: 'org_structure.imported', perPage: 1)->first();
+        $lastImport = $audit->latestOf('org_structure.imported');
 
         return Inertia::render('Settings/RosterSync', [
             'tab' => $tab,

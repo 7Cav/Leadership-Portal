@@ -137,6 +137,9 @@ it('denies a unit outside the leader\'s scope server-side (2.8, 4.6, AD-8)', fun
 
 it('404s a unit id too long for an integer rather than erroring', function () {
     $this->actingAs($this->leader)->get('/roster/99999999999999999999')->assertNotFound();
+    // A unit that does not exist: "outside your scope" to a leader, a 404 to an Admin, whose scope is every unit.
+    $this->actingAs($this->leader)->get('/roster/999999')->assertForbidden();
+    $this->actingAs(User::factory()->admin()->create())->get('/roster/999999')->assertNotFound();
 });
 
 it('lists a unit\'s lead placed elsewhere or nowhere as a leader row of that unit, out of its strength (11DEC26)', function () {
@@ -228,7 +231,7 @@ it('lays out 20 Cav weeks of marks per trooper with each mark\'s source, null wh
 });
 
 it('shows a departed trooper as departed, unmeasured, rather than dropping them (2.8)', function () {
-    $gone = rosterTrooper($this->section1, ['status' => TrooperStatus::Inactive]);
+    $gone = rosterTrooper($this->section1, ['status' => TrooperStatus::Inactive, 'departed_at' => '2026-09-30 10:00:00']);
 
     $this->actingAs($this->leader)->get('/roster')->assertInertia(fn ($page) => $page
         ->has('troopers', 2)
@@ -241,7 +244,7 @@ it('shows a departed trooper as departed, unmeasured, rather than dropping them 
 it('keeps a departed trooper\'s past marks in their history (2.8)', function () {
     $gone = rosterTrooper($this->section1);
     rosterMark($gone, $this->section1, 3, AttendanceStatus::Present, RollcallSignature::WillAttend);
-    $gone->update(['status' => TrooperStatus::Inactive]);
+    $gone->forceFill(['status' => TrooperStatus::Inactive, 'departed_at' => '2026-09-30 10:00:00'])->save();
 
     $row = collect($this->actingAs($this->leader)->get('/roster')->viewData('page')['props']['troopers'])->firstWhere('id', $gone->id);
 
@@ -429,6 +432,45 @@ it('keeps a leader by billet on their billet\'s unit when they are also acting l
     UnitActingLead::query()->create(['unit_id' => $this->platoon2->id, 'trooper_id' => $this->leaderTrooper->id, 'assigned_by' => null]);
 
     $this->actingAs($this->leader)->get('/roster')->assertInertia(fn ($page) => $page->where('unit.id', $this->section1->id));
+});
+
+describe('departed troopers the history window shows (#1026)', function () {
+    // The window's first week is 19 weeks before ROSTER_WEEK: Saturday 2026-05-23.
+    it('leaves out a trooper who left before the window, and keeps one who left inside it as Left the Cav', function () {
+        $before = rosterTrooper($this->section1, ['status' => TrooperStatus::Inactive, 'departed_at' => '2026-05-22 23:59:59']);
+        $inside = rosterTrooper($this->section1, ['status' => TrooperStatus::Inactive, 'departed_at' => '2026-05-23 00:00:00']);
+
+        $rows = collect($this->actingAs($this->leader)->get('/roster')->viewData('page')['props']['troopers'])->keyBy('id');
+
+        expect($rows->has($before->id))->toBeFalse()
+            ->and($rows[$inside->id]['departed'])->toBeTrue()
+            ->and($rows[$inside->id]['departedAt'])->toBe('2026-05-23')
+            ->and($rows->has($this->leaderTrooper->id))->toBeTrue();
+    });
+
+    it('leaves out a trooper who left before the date was recorded', function () {
+        $unknown = rosterTrooper($this->section1, ['status' => TrooperStatus::Inactive, 'departed_at' => null]);
+
+        $rows = collect($this->actingAs($this->leader)->get('/roster')->viewData('page')['props']['troopers'])->keyBy('id');
+
+        expect($rows->has($unknown->id))->toBeFalse();
+    });
+
+    it('builds no mark for the weeks after the one a trooper left in', function () {
+        $gone = rosterTrooper($this->section1);
+        // Present in the week of 2026-09-12, then left on Monday 2026-09-14; the section practised every week after.
+        rosterMark($gone, $this->section1, 3, AttendanceStatus::Present, RollcallSignature::WillAttend);
+        rosterMark($this->leaderTrooper, $this->section1, 2, AttendanceStatus::Present);
+        rosterMark($gone, $this->section1, 1, AttendanceStatus::Missed);
+        $gone->forceFill(['status' => TrooperStatus::Inactive, 'departed_at' => '2026-09-14 18:00:00'])->save();
+
+        $row = collect($this->actingAs($this->leader)->get('/roster')->viewData('page')['props']['troopers'])->firstWhere('id', $gone->id);
+
+        expect($row['weeks'][16]['status'])->toBe('present')
+            ->and($row['weeks'][17])->toBeNull()
+            ->and($row['weeks'][18])->toBeNull()
+            ->and($row['weeks'][19])->toBeNull();
+    });
 });
 
 describe('week cells by placement and departure (#623)', function () {

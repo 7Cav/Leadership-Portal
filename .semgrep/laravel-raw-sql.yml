@@ -1,0 +1,67 @@
+# Project rules for the `sast` job in .github/workflows/ci.yml, run beside the registry packs.
+#
+# The registry's Laravel SQL rule only treats PHP superglobals ($_GET, $_POST, ...) as input and only
+# DB::table(...) chains as queries, so it misses the way this code base reads a request
+# (request('id'), $request->input('id')) and the raw entry points (DB::select, whereRaw, DB::raw).
+# This rule fills that gap: request input reaching the SQL string of a raw query. Values passed as
+# bindings (the `?` array) are safe and do not match.
+#
+# Limit: Semgrep's open-source taint mode follows data inside one function only. Input that a controller
+# hands to a command handler or a Repositories/ method arrives there as a plain parameter, which this rule
+# does not treat as input. It catches raw SQL built from the request where the request is read; it is not
+# full SQL-injection coverage, so a raw query in a repository still needs a reviewer's eye.
+rules:
+  - id: laravel-request-input-in-raw-sql
+    mode: taint
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Request input reaches the SQL text of a raw query. Pass it as a binding instead
+      (DB::select('... where id = ?', [$id]), whereRaw('... = ?', [$value])), or use the query builder.
+    metadata:
+      category: security
+      cwe: 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (SQL Injection)'
+    pattern-sources:
+      - pattern: request(...)
+      - pattern: request()->$METHOD(...)
+      - pattern: Request::$METHOD(...)
+      - patterns:
+          - pattern: $REQUEST->$METHOD(...)
+          - metavariable-regex:
+              metavariable: $REQUEST
+              regex: (?i)^\$\w*request$
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(input|query|post|get|all|only|except|string|str|validate|validated|safe|route|header|cookie|json|collect|keys)$
+      - patterns:
+          - pattern: $REQUEST->$PROPERTY
+          - metavariable-regex:
+              metavariable: $REQUEST
+              regex: (?i)^\$\w*request$
+          - metavariable-regex:
+              metavariable: $PROPERTY
+              regex: ^(?!(attributes|headers|server|files|cookies|query|request|json)$)\w+$
+      - patterns:
+          - pattern: $REQUEST[$KEY]
+          - metavariable-regex:
+              metavariable: $REQUEST
+              regex: (?i)^\$\w*request$
+    pattern-sanitizers:
+      - pattern: (int) $X
+      - pattern: intval(...)
+      - pattern: $REQUEST->integer(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: $SQL
+          - pattern-either:
+              - pattern-inside: DB::$RAW($SQL, ...)
+              - pattern-inside: DB::connection(...)->$RAW($SQL, ...)
+          - metavariable-regex:
+              metavariable: $RAW
+              regex: ^(select|selectOne|selectResultSets|scalar|cursor|statement|unprepared|insert|update|delete|affectingStatement|raw)$
+      - patterns:
+          - pattern: $SQL
+          - pattern-inside: $QUERY->$RAW($SQL, ...)
+          - metavariable-regex:
+              metavariable: $RAW
+              regex: ^(whereRaw|orWhereRaw|selectRaw|fromRaw|orderByRaw|groupByRaw|havingRaw|orHavingRaw)$

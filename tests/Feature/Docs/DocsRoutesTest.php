@@ -5,6 +5,7 @@ use App\Authorization\ViewAsKind;
 use App\Authorization\ViewAsTarget;
 use App\Docs\GuideLibrary;
 use App\Docs\GuideParser;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Trooper;
 use App\Models\TrooperStatus;
 use App\Models\UnitCommandMapping;
@@ -154,6 +155,17 @@ it("ships a search index of only the viewer's guides, as plain text", function (
         ]));
 
     $this->actingAs($this->trooper)->get('/docs/basics/sign-in')->assertInertia(fn (Assert $page) => $page->has('search', 1)->where('search.0.url', '/docs/basics/sign-in'));
+});
+
+it('sends the search index once per audience: a docs visit that already holds it gets none', function () {
+    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()), 'X-Requested-With' => 'XMLHttpRequest'];
+
+    $first = $this->actingAs($this->leader)->get('/docs', $headers)->assertOk()->json();
+    expect($first['props'])->toHaveKey('search')
+        ->and($first['onceProps'] ?? [])->toHaveKey('docs-search-'.$first['props']['audience']);
+
+    $again = $this->actingAs($this->leader)->get('/docs/weekly-rollcall/run-rollcall', [...$headers, 'X-Inertia-Except-Once-Props' => 'docs-search-'.$first['props']['audience']])->assertOk()->json();
+    expect($again['props'])->not->toHaveKey('search');
 });
 
 it('passes the feedback link S6 set to every docs page', function () {

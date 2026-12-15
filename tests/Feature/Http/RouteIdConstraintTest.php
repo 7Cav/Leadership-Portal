@@ -49,10 +49,6 @@ it('answers a 20-digit id with 404, not a 500', function (string $method, string
     'remove a game identity' => ['DELETE', '/game-identities/99999999999999999999/hll'],
     'place a trooper' => ['POST', '/settings/org-structure/troopers/99999999999999999999/placement'],
     'activate a template version' => ['POST', '/settings/templates/99999999999999999999/activate'],
-    'file a counseling record' => ['POST', '/troopers/99999999999999999999/counseling'],
-    'correct a counseling record' => ['PATCH', '/counseling/99999999999999999999'],
-    'delete a counseling record' => ['DELETE', '/counseling/99999999999999999999'],
-    'download a counseling document' => ['GET', '/counseling/99999999999999999999/document'],
     'switch a template' => ['POST', '/settings/templates/99999999999999999999/switch'],
     'make a company default' => ['POST', '/settings/templates/99999999999999999999/company-active'],
     'pick a section template' => ['POST', '/rollcall/99999999999999999999/template'],
@@ -63,7 +59,20 @@ it('answers a 20-digit id with 404, not a 500', function (string $method, string
     'remove a roadmap topic' => ['DELETE', '/roadmap/topics/99999999999999999999'],
     'change a roadmap epic' => ['PATCH', '/roadmap/epics/99999999999999999999'],
     'remove a roadmap epic' => ['DELETE', '/roadmap/epics/99999999999999999999'],
+    'test a game connection' => ['POST', '/settings/servers/games/99999999999999999999/test'],
+    'remove a kept game identity' => ['DELETE', '/game-identities/kept/99999999999999999999'],
 ]);
+
+/**
+ * The parameter names routes/web.php caps globally, read from the router rather than copied here,
+ * so a name added to (or dropped from) that list is checked without touching this file.
+ *
+ * @return list<string>
+ */
+function globallyCappedParameters(): array
+{
+    return array_keys(array_filter(Route::getPatterns(), fn (string $pattern) => $pattern === '[0-9]{1,18}'));
+}
 
 it('still routes an 18-digit id, which an int can hold', function () {
     $unit = app(UnitRepository::class)->create(UnitType::Regiment, '7th Cavalry Regiment', '7CAV', null);
@@ -80,7 +89,8 @@ it('still routes an 18-digit id, which an int can hold', function () {
 });
 
 it('caps every id-like route parameter at 18 digits, so a new route cannot forget it', function () {
-    $capped = ['unit', 'grant', 'trooper', 'version', 'template'];
+    $capped = globallyCappedParameters();
+    expect($capped)->toContain('unit', 'trooper', 'game', 'kept');
 
     $uncapped = collect(Route::getRoutes()->getRoutes())
         ->flatMap(fn ($route) => $route->parameterNames())
@@ -89,23 +99,38 @@ it('caps every id-like route parameter at 18 digits, so a new route cannot forge
         ->reject(fn (string $name) => in_array($name, $capped, true));
 
     expect($uncapped->all())->toBe([]);
-
-    foreach ($capped as $name) {
-        expect(Route::getPatterns())->toHaveKey($name, '[0-9]{1,18}');
-    }
 });
 
 it('keeps the 18-digit cap on every route, so no route-level where() replaces it', function () {
     // The global patterns are merged into a route when it is created; a later `whereNumber()` or
-    // `where()` on that route overwrites them. Check what each route actually matches with.
-    $capped = ['unit', 'grant', 'trooper', 'version', 'template'];
+    // `where()` on that route overwrites them. Check what each route actually matches with. Any
+    // parameter, capped globally or not, that a route constrains to an unbounded run of digits
+    // (`whereNumber()`, `\d+`) is loosened too: it reaches an `int` parameter just the same.
+    $capped = globallyCappedParameters();
 
     $loosened = collect(Route::getRoutes()->getRoutes())
         ->flatMap(fn ($route) => collect($route->parameterNames())
-            ->intersect($capped)
+            ->filter(fn (string $name) => in_array($name, $capped, true)
+                || in_array($route->wheres[$name] ?? null, ['[0-9]+', '\\d+'], true))
             ->reject(fn (string $name) => ($route->wheres[$name] ?? null) === '[0-9]{1,18}')
             ->map(fn (string $name) => $route->uri().' {'.$name.'} '.($route->wheres[$name] ?? '(none)')))
         ->values();
 
     expect($loosened->all())->toBe([]);
+});
+
+it('caps every route parameter a controller takes as an int, whatever its name', function () {
+    // The name-based checks above only see a parameter that is in the global list or looks like an
+    // id. What actually turns a 20-digit id into a 500 is an `int` controller argument, so check
+    // those directly: each must match at most 18 digits, globally or on its route.
+    $uncapped = collect(Route::getRoutes()->getRoutes())
+        ->flatMap(fn ($route) => collect($route->signatureParameters())
+            ->filter(fn (ReflectionParameter $parameter) => $parameter->getType() instanceof ReflectionNamedType
+                && $parameter->getType()->getName() === 'int'
+                && in_array($parameter->getName(), $route->parameterNames(), true))
+            ->reject(fn (ReflectionParameter $parameter) => ($route->wheres[$parameter->getName()] ?? null) === '[0-9]{1,18}')
+            ->map(fn (ReflectionParameter $parameter) => $route->uri().' {'.$parameter->getName().'} '.($route->wheres[$parameter->getName()] ?? '(none)')))
+        ->values();
+
+    expect($uncapped->all())->toBe([]);
 });

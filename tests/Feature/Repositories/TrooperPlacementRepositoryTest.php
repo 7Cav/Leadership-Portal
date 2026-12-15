@@ -4,6 +4,7 @@ use App\Commands\Troopers\PlaceTrooperInSection;
 use App\Commands\Troopers\PlaceTrooperInSectionHandler;
 use App\Commands\Units\DeleteUnit;
 use App\Integration\Cav\CavApi;
+use App\Kpi\AutoExcused;
 use App\Models\PlacementSource;
 use App\Models\Trooper;
 use App\Models\TrooperPlacement;
@@ -87,19 +88,51 @@ describe('written by the roster sync', function () {
 
     it('records a first placement, a transfer and nothing for a sync that changes nothing', function () {
         $this->travelTo(CarbonImmutable::parse('2026-10-05 18:00:00', 'UTC'));
-        phSync(['42' => phRow('700', 'Jarvis.A')]);
+        phSync(['42' => phRow('700', 'Joyner.P')]);
         $trooper = Trooper::where('cav_id', 42)->sole();
 
         $this->travelTo(CarbonImmutable::parse('2026-10-06 18:00:00', 'UTC'));
-        phSync(['42' => phRow('700', 'Jarvis.A')]);
+        phSync(['42' => phRow('700', 'Joyner.P')]);
 
         $this->travelTo(CarbonImmutable::parse('2026-10-12 18:00:00', 'UTC'));
-        phSync(['42' => phRow('701', 'Jarvis.A')]);
+        phSync(['42' => phRow('701', 'Joyner.P')]);
 
         expect(phHistory($trooper))->toBe([
             ['unit' => $this->sectionA->id, 'from' => '2026-10-05 18:00:00', 'until' => '2026-10-12 18:00:00', 'source' => 'sync'],
             ['unit' => $this->sectionB->id, 'from' => '2026-10-12 18:00:00', 'until' => null, 'source' => 'sync'],
         ])->and($trooper->fresh()->primary_section_id)->toBe($this->sectionB->id);
+    });
+
+    it('starts the history with the first sync on a new install, so its placements are no transfers', function () {
+        config(['portal.placement_history_bootstrap' => true]);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-12 16:46:20', 'UTC'));
+        phSync(['42' => phRow('700', 'Joyner.P'), '43' => phRow('701', 'Kent.B')]);
+        $joyner = Trooper::where('cav_id', 42)->sole();
+        $kent = Trooper::where('cav_id', 43)->sole();
+
+        // A later first placement (a new trooper) and a move are dated as before.
+        $this->travelTo(CarbonImmutable::parse('2026-12-19 18:00:00', 'UTC'));
+        phSync(['42' => phRow('701', 'Joyner.P'), '43' => phRow('701', 'Kent.B'), '44' => phRow('700', 'Lowe.C')]);
+        $lowe = Trooper::where('cav_id', 44)->sole();
+
+        expect(phHistory($joyner))->toBe([
+            ['unit' => $this->sectionA->id, 'from' => null, 'until' => '2026-12-19 18:00:00', 'source' => 'sync'],
+            ['unit' => $this->sectionB->id, 'from' => '2026-12-19 18:00:00', 'until' => null, 'source' => 'sync'],
+        ])->and(phHistory($kent))->toBe([
+            ['unit' => $this->sectionB->id, 'from' => null, 'until' => null, 'source' => 'sync'],
+        ])->and(phHistory($lowe))->toBe([
+            ['unit' => $this->sectionA->id, 'from' => '2026-12-19 18:00:00', 'until' => null, 'source' => 'sync'],
+        ])->and(app(AutoExcused::class)->forTroopers([$joyner->id, $kent->id], CarbonImmutable::parse('2026-12-12', 'UTC')))->toBe([]);
+    });
+
+    it('dates the first placements as before when the setting is off', function () {
+        $this->travelTo(CarbonImmutable::parse('2026-12-12 16:46:20', 'UTC'));
+        phSync(['42' => phRow('700', 'Joyner.P')]);
+
+        expect(phHistory(Trooper::where('cav_id', 42)->sole()))->toBe([
+            ['unit' => $this->sectionA->id, 'from' => '2026-12-12 16:46:20', 'until' => null, 'source' => 'sync'],
+        ]);
     });
 });
 

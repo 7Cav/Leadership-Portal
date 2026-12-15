@@ -19,11 +19,13 @@ use App\Models\Game;
 use App\Models\GameIdentityText;
 use App\Models\IdKindFormat;
 use App\Models\SharedAccount;
+use App\Models\SyncRun;
 use App\Models\TelemetryInterface;
 use App\Models\TrooperGameIdentity;
 use App\Models\UnitType;
 use App\Repositories\GameInUseException;
 use App\Repositories\GameRepository;
+use App\Repositories\SyncRunRepository;
 use App\Repositories\TelemetryConnectionRepository;
 use App\Repositories\TrooperGameIdentityRepository;
 use App\Repositories\UnitGame;
@@ -64,6 +66,7 @@ class GamesController extends Controller
         ServersController $servers,
         CaptureSources $sources,
         TelemetryConnectionRepository $connections,
+        SyncRunRepository $syncRuns,
     ): Response {
         // Open to everyone signed in (PageAccess::openSetting); the page shows a non-Admin only what is theirs.
         $this->pages->openSetting($request->user())->orAbort();
@@ -73,6 +76,8 @@ class GamesController extends Controller
         // The regiment-wide counts are for an Admin deciding what a game change touches: nobody else is sent them.
         $identityCounts = $isAdmin ? $identities->countsByGame() : null;
         $sectionCounts = $isAdmin ? $this->sectionsByGame($units) : null;
+        // Admin only: the forum calendars the last calendar sync could not read, id => why (SyncCalendarHandler).
+        $unreadCalendars = $isAdmin ? ($syncRuns->latestCursor(SyncRun::SOURCE_CALENDAR)['unread_calendars'] ?? []) : [];
 
         // Games and servers (Story 10.19): the games, and for an Admin the Servers tab and how each game's reading
         // stands. The servers stay Admin-only, as on their own page before: nobody else is sent any of it.
@@ -95,6 +100,12 @@ class GamesController extends Controller
                 'eventTags' => $game->eventTags(),
                 // The forum calendars its operations, classes and FTXs are filed in, by kind: what ties an event to it.
                 'eventCalendars' => $game->eventCalendars(),
+                // Admin only: those of them the last calendar sync could not read, each with why, so its events there
+                // are not being kept up to date.
+                'unreadCalendars' => array_values(array_map(
+                    fn (int $id) => ['id' => $id, 'reason' => (string) $unreadCalendars[$id]],
+                    array_filter($game->eventCalendarIds(), fn (int $id) => isset($unreadCalendars[$id])),
+                )),
                 'retired' => $game->isRetired(),
                 // A game in use can be retired, not deleted: the page offers only what the server would accept.
                 'inUse' => isset($inUse[$game->id]),

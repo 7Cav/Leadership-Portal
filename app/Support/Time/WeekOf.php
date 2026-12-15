@@ -31,6 +31,28 @@ final class WeekOf
     }
 
     /**
+     * The Saturday that opens the Cav week holding `$date` (a `Y-m-d` day), when `$date` is a real day of that week other
+     * than its Saturday; null for the Saturday itself and for anything that is not a day. A report address carries the
+     * Saturday, so a link with another day of the week is sent on to it rather than answered with a 404.
+     */
+    public static function otherDayOf(string $date): ?CarbonImmutable
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            return null;
+        }
+
+        $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'UTC');
+
+        if ($day === false || $day->toDateString() !== $date) {
+            return null;
+        }
+
+        $start = self::start($day);
+
+        return $start->equalTo($day) ? null : $start;
+    }
+
+    /**
      * The start of the Cav week before the one opening at `$weekStart`.
      *
      * @throws InvalidArgumentException when `$weekStart` is not a Saturday 00:00 UTC.

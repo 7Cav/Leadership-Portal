@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Authorization\ScopeResolver;
+use App\Commands\GameIdentities\AutoLink\AutoLinkStatus;
+use App\Commands\GameIdentities\AutoLink\UndoAutoLink;
+use App\Commands\GameIdentities\AutoLink\UndoAutoLinkHandler;
 use App\Commands\GameIdentities\FillIdentityFromServer;
 use App\Commands\GameIdentities\GameIdentityForbiddenException;
 use App\Commands\GameIdentities\GameRetiredException;
@@ -24,6 +27,7 @@ use App\Commands\GameIdentities\SetTrooperGameIdentity;
 use App\Commands\GameIdentities\SetTrooperGameIdentityHandler;
 use App\Commands\GameIdentities\SharedAccountException;
 use App\Commands\GameIdentities\UnknownIdKindException;
+use App\Jobs\LinkMissingIdentitiesJob;
 use App\Models\Game;
 use App\Models\Gamertag;
 use App\Models\IdKindFormat;
@@ -96,6 +100,8 @@ class GameIdentityController extends Controller
         return Inertia::render('GameIdentities', [
             // Import identities: for anyone who may change at least one trooper here; each line is checked on its own.
             'canImport' => $writable->isNotEmpty(),
+            // Find missing IDs (#1002): offered to the same people; the latest run they started in the last day, or null.
+            'autoLink' => $writable->isNotEmpty() ? AutoLinkStatus::of($request->user()->id) : null,
             // Kept identities: IDs kept on file for Cav names with no trooper in the portal, for Admins only (null otherwise).
             'kept' => $this->scope->isAdmin($request->user()) ? $this->kept->all()->map(fn (KeptGameIdentity $row) => [
                 'id' => $row->id,
@@ -321,6 +327,39 @@ class GameIdentityController extends Controller
         }
 
         return back();
+    }
+
+    /**
+     * "Find missing IDs" (#1002): queue the game identity link for the troopers in the viewer's write scope, recorded as
+     * theirs. Its result waits for them on this page ({@see AutoLinkStatus}). Refused to anyone who may change nobody here,
+     * and to a view-as preview by the read-only guard.
+     */
+    public function autoLink(Request $request): RedirectResponse
+    {
+        if ($this->scope->writeScope($request->user())->isEmpty()) {
+            abort(403, 'You may not change anyone\'s game identities.');
+        }
+
+        // Queued first: a dispatch that throws must not leave the page saying a run is under way.
+        LinkMissingIdentitiesJob::dispatch($request->user()->id);
+        AutoLinkStatus::queued($request->user()->id);
+
+        return back();
+    }
+
+    /** Undo an automatic link (#1002): the identity goes, and the automatic link never makes the same pair again. */
+    public function undoAutoLink(Request $request, int $trooper, string $platform, UndoAutoLinkHandler $handler): RedirectResponse
+    {
+        $game = $this->games->findBySlug($platform) ?? abort(404);
+
+        try {
+            $undone = $handler->handle($request->user(), new UndoAutoLink($trooper, $game));
+        } catch (GameIdentityForbiddenException $e) {
+            abort(403, $e->getMessage());
+        }
+
+        // Nothing undone: the link was changed or undone since the page was loaded. Said, so nobody thinks it is rejected.
+        return $undone ? back() : back()->withErrors(['undo' => 'This is no longer an automatic link, so nothing was undone. Reload the page to see it now.']);
     }
 
     public function destroy(Request $request, int $trooper, string $platform, RemoveTrooperGameIdentityHandler $handler): RedirectResponse

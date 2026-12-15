@@ -3,6 +3,8 @@ import { router } from '@inertiajs/vue3';
 import { postJson } from '@/lib/postJson';
 
 export const DEBOUNCE_MS = 700;
+// How long a visit away waits for the save on the way out before it goes anyway (a stalled connection).
+export const LEAVE_WAIT_MS = 5000;
 
 // Autosave for the rollcall screen (3.8): every change is queued per trooper and sent in one
 // debounced batch to `rollcall.store`, which writes it through the audited MarkAttendance Command.
@@ -319,21 +321,55 @@ export function useRollcallAutosave({
         event.preventDefault();
         event.returnValue = '';
     };
-    // Any Inertia visit away — a link, another week, or a form such as Sign out — prompts too, and
-    // a leader who leaves anyway has their changes sent before the next page is asked for, so that
-    // page reads them. Saves themselves are fetches, and step changes client-side visits; neither
-    // reaches here. A partial reload (`only`/`except`, such as the capture retry's poll) refreshes
-    // props on this page and keeps the queue, so it is not leaving: asking there would stall the poll.
+    // Any Inertia visit away — a link, another week, or a form such as Sign out — prompts too. A
+    // leader who leaves anyway has the visit held back until their changes are saved, then made again
+    // with its method and data, so the next page reads those changes instead of racing them to the
+    // server. Saves themselves are fetches, and step changes client-side visits; neither reaches here.
+    // A partial reload (`only`/`except`, such as the capture retry's poll) refreshes props on this page
+    // and keeps the queue, so it is not leaving: asking there would stall the poll. Nor is a prefetch.
+    // The visit to make once the save on the way out has answered. Any other visit while it waits is
+    // dropped: a second click, or the page's own reload when that save finds the week locked.
+    let departure = null;
+    // The held visit being made again, which the guard lets through.
+    let departing = false;
     const visitGuard = (event) => {
-        if (!hasUnsaved.value) return;
+        if (departing) return;
         const visit = event?.detail?.visit;
-        if (visit?.only?.length || visit?.except?.length) return;
+        if (visit?.prefetch || visit?.only?.length || visit?.except?.length) return;
+        if (departure) return false;
+        if (!hasUnsaved.value) return;
 
-        const goAnyway = window.confirm('Some roll call changes are not saved yet. Leave anyway?');
-        if (goAnyway) leave();
+        if (!window.confirm('Some roll call changes are not saved yet. Leave anyway?')) return false;
+        departure = visit;
+        leaveThen();
 
-        return goAnyway;
+        return false;
     };
+    // Whatever the save answers, the leader chose to leave: a failed save stays queued, and the
+    // screen unmounting sends it once more. A save with no answer after `LEAVE_WAIT_MS` is left to
+    // finish on its own (it is `keepalive`), so a stalled connection never traps the leader here.
+    // Browser Back while waiting has already left elsewhere.
+    async function leaveThen() {
+        let waited;
+        try {
+            await Promise.race([leave(), new Promise((resolve) => (waited = setTimeout(resolve, LEAVE_WAIT_MS)))]);
+        } catch (e) {
+            console.error('Rollcall save before leaving failed', e);
+        } finally {
+            clearTimeout(waited);
+        }
+        const visit = departure;
+        departure = null;
+        if (gone || !visit) return;
+
+        const { id, cancelled, completed, interrupted, url, ...options } = visit;
+        departing = true;
+        try {
+            router.visit(url, options);
+        } finally {
+            departing = false;
+        }
+    }
     // Back online after a dropped connection: send what is waiting.
     const online = () => state.value === 'error' && retry();
     let removeVisitGuard = () => {};

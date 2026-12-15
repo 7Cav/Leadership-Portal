@@ -30,7 +30,6 @@ final readonly class Guide
         public array $headings,
         public ?string $updated = null,
         public ?string $try = null,
-        public ?string $feature = null,
     ) {}
 
     public function url(): string

@@ -188,7 +188,8 @@ it('redirects the old strength address to the roster with the Strength tab open'
 it('refuses a unit outside the viewer scope', function () {
     // A serving Section Leader of 2nd Section reads their own section, not the platoon above it.
     $this->actingAs(User::factory()->commanding($this->section2)->create())->get("/roster/{$this->platoon->id}?view=strength")->assertForbidden();
-    $this->actingAs($this->admin)->get('/roster/999999?view=strength')->assertForbidden();
+    // Every unit is in an Admin's scope: one that does not exist is simply not found.
+    $this->actingAs($this->admin)->get('/roster/999999?view=strength')->assertNotFound();
 });
 
 it('gives a battalion its companies with their platoons under them, and a company none', function () {

@@ -1193,7 +1193,7 @@ describe('Rollcall page', () => {
             expect(writeText.mock.calls[0][0]).toContain('[tr][td]PFC[/td][td]Trooper2.A[/td][td]Cannot attend[/td][td]Not marked[/td][/tr]');
             expect(post).not.toHaveBeenCalled();
             await vi.waitFor(() => expect(wrapper.find('[data-testid="copy-bbcode"]').text()).toBe('Copy again'));
-            expect(toastSuccess).toHaveBeenCalledWith('BBCode copied', { description: 'Paste it as a reply in the 2/1/A/1-7 roll call thread.' });
+            expect(toastSuccess).toHaveBeenCalledWith('BBCode copied', { description: "Start this week's thread in the 2/1/A/1-7 roll call forum and paste it there." });
         });
 
         describe('a copy made before the marks changed', () => {
@@ -2994,6 +2994,52 @@ describe('Rollcall page: a week on each flow (#703)', () => {
             answer({ ok: true, status: 200, data: { reportDraft: DRAFT } });
             await flushPromises();
             expect(visit).toHaveBeenCalledWith('/reports/12/2026-10-03?send=1');
+        });
+
+        // #1021: a reopened report takes its notes and reasons on the report page, with its re-send.
+        it('shows the notes and reasons read-only on a reopened report, and still sends from here', () => {
+            page.url = '/rollcall/12?step=4';
+            const wrapper = cycle({
+                flow: CREATED,
+                practice: { ...POSTED, confirmation: { at: '2026-10-08T10:00:00+00:00', by: 'Vasquez.R', held: true } },
+                troopers: [trooper(1, 'will_attend', 'present'), trooper(2, 'unsigned', 'missed')],
+                reportDraft: DRAFT,
+                report: { ...REPORT, sent: true, editing: true },
+                locked: false,
+            });
+
+            expect(wrapper.get('[data-testid="close-notes"]').attributes('disabled')).toBeDefined();
+            expect(wrapper.get('[data-reason-trooper="2"] select').attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-testid="close-editing"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="close-send"]').attributes('disabled')).toBeUndefined();
+        });
+
+        it('sends for review without saving the notes once the report is reopened under them', async () => {
+            vi.useFakeTimers();
+            post.mockResolvedValue({ ok: true, status: 200, data: {} });
+            const wrapper = close();
+
+            await wrapper.get('[data-testid="close-notes"]').setValue('Typed before the reopen');
+            await wrapper.setProps({ report: { ...REPORT, sent: true, editing: true } });
+            await wrapper.get('[data-testid="close-send"]').trigger('click');
+            await flushPromises();
+
+            expect(notesCalls()).toHaveLength(0);
+            expect(visit).toHaveBeenCalledWith('/reports/12/2026-10-03?send=1');
+        });
+
+        it('does not reload on the refusal of a reopened week\'s notes, which a reload would not change', async () => {
+            vi.useFakeTimers();
+            post.mockResolvedValue({ ok: false, status: 409, data: { message: 'This report is being edited.', editing: true } });
+            const wrapper = close();
+
+            await wrapper.get('[data-testid="close-notes"]').setValue('Refused');
+            await vi.advanceTimersByTimeAsync(900);
+            await flushPromises();
+
+            expect(notesCalls()).toHaveLength(1);
+            expect(toastError).toHaveBeenCalled();
+            expect(reload).not.toHaveBeenCalled();
         });
     });
 
