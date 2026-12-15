@@ -13,6 +13,7 @@ use App\Commands\StaffReports\StaffReportForbiddenException;
 use App\Commands\StaffReports\StaffReportRefusedException;
 use App\Commands\Units\AccountabilityRules;
 use App\Jobs\PushStaffReportToSheetJob;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\StaffHqHealth;
@@ -65,6 +66,7 @@ class StaffReportController extends Controller
         private readonly StaffHqHealth $health,
         private readonly AccountabilityRules $accountability,
         private readonly SectionPracticeRepository $practices,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -81,8 +83,13 @@ class StaffReportController extends Controller
         ]);
     }
 
-    public function show(Request $request, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, StaffReportOwed $owed, WeekEvents $weekEvents, int $trooper, string $week): Response
+    public function show(Request $request, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, StaffReportOwed $owed, WeekEvents $weekEvents, int $trooper, string $week): Response|RedirectResponse
     {
+        // A link with another day of the week opens the week (its Saturday), before anything else is read.
+        if (($opens = WeekOf::otherDayOf($week)) !== null) {
+            return redirect()->route('staff-report.show', ['trooper' => $trooper, 'week' => $opens->toDateString()]);
+        }
+
         $trooper = $this->troopers->find($trooper) ?? abort(404);
         $weekStart = $this->weekStart($week);
         $user = $request->user();
@@ -118,6 +125,8 @@ class StaffReportController extends Controller
                 'previous' => $weekStart->subWeek()->toDateString(),
                 'next' => $weekStart->addWeek()->lessThanOrEqualTo($current) ? $weekStart->addWeek()->toDateString() : null,
                 'beforeFloor' => $beforeFloor,
+                // Before the portal was in use ({@see FirstWeek}): never due, so no deadline, countdown or overdue notice.
+                'notDue' => $this->firstWeek->isBefore($weekStart),
                 // The week before, while the staff member still owes its report (not on leave that week): the page
                 // warns and links to it. Their own page only.
                 'owed' => $self ? $owed->previousWeek($trooper, $weekStart) : null,

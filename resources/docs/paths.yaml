@@ -44,8 +44,8 @@ admin:
     - admin/syncs
     - admin/audit-log
 trooper:
-  title: Any trooper
-  blurb: Sign in, find your unit and know who to ask.
+  title: Staff grant holder
+  blurb: Read the units your grant covers, find a trooper and know who to ask.
   audience: everyone
   guides:
     - basics/sign-in

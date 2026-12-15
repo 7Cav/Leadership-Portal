@@ -31,6 +31,7 @@ use App\Models\Trooper;
 use App\Repositories\CounselingDocuments;
 use App\Repositories\CounselingRecordRepository;
 use App\Repositories\TrooperRepository;
+use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Bus\Dispatcher;
@@ -98,11 +99,13 @@ class CounselingController extends Controller implements HasMiddleware
         private readonly CounselingRecordRepository $records,
     ) {}
 
-    public function store(Request $request, int $trooper, FileCounselingRecordHandler $handler, Dispatcher $bus): RedirectResponse
+    public function store(Request $request, int $trooper, FileCounselingRecordHandler $handler, Dispatcher $bus, TutorialSandbox $sandbox): RedirectResponse
     {
         $found = $this->troopers->find($trooper);
         abort_unless($found !== null && $this->scope->canSee($request->user(), $found), 404);
         $this->refuseDeparted($found);
+        // The tutorial's practice copy does not hold files, so nothing is filed there (like the roadmap and the changelog).
+        abort_if($sandbox->entered(), 403, 'Records cannot be filed in the tutorial. Exit the tutorial first.');
 
         $generated = $request->input('source') === self::SOURCE_FORM;
         $type = CounselingType::tryFrom((string) $request->input('type'));

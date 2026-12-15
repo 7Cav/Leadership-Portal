@@ -6,7 +6,7 @@ import {
     PhMinus,
     PhX,
 } from '@phosphor-icons/vue';
-import { forumDate, zuluTime } from './forumDate';
+import { forumDate, forumZulu, zuluTime } from './forumDate';
 import { initialsOf } from './initials';
 
 // The vocabulary of the rollcall screen (Stories 3.7–3.10, mockups/v2/rollcall-r3.html; statuses of 2026-10-30).
@@ -49,6 +49,34 @@ const EXCUSED_REASONS = {
 
 export function excusedReason(reason) {
     return EXCUSED_REASONS[reason] ?? null;
+}
+
+// The reason line of an automatic Excused on a roll call row (13DEC26): "Excused: joined this week", with the day in its
+// title, or "Counted: joined this week" once a leader chose Count this week. `trooper.autoExcused` is the server's
+// `AutoExcused::detailsFor()` ({ reason, on, counted, countedBy }); a row without it falls back to `excused` alone.
+// Shown only while the automatic Excused covers a fact nobody recorded, as before: `kind` narrows that to the signature
+// or the practice half, either half when left out. Null when there is nothing to say.
+const EXCUSED_WHY = { recruit: 'joined this week', transfer: 'transferred in this week' };
+const EXCUSED_EVENT = { recruit: 'Joined the Cav', transfer: 'Placed in this section' };
+
+export function excusedNote(trooper, kind = null) {
+    const detail = trooper.autoExcused ?? (trooper.excused ? { reason: trooper.excused, on: null, counted: false, countedBy: null } : null);
+    if (!detail || !EXCUSED_WHY[detail.reason]) return null;
+
+    const asExcused = { ...trooper, excused: detail.reason };
+    const covers = kind === 'signature' ? autoExcusesSignature(asExcused) : kind === 'practice' ? autoExcusesPractice(asExcused) : autoExcusesSignature(asExcused) || autoExcusesPractice(asExcused);
+    if (!covers) return null;
+
+    const event = `${EXCUSED_EVENT[detail.reason]}${detail.on ? ` ${forumDate(`${detail.on}T00:00:00Z`)}` : ''}.`;
+    if (detail.counted) {
+        return {
+            label: `Counted: ${EXCUSED_WHY[detail.reason]}`,
+            title: `${event} Counts like any other week${detail.countedBy ? `, set by ${detail.countedBy}` : ''}.`,
+            counted: true,
+        };
+    }
+
+    return { label: `Excused: ${EXCUSED_WHY[detail.reason]}`, title: `${event} The first week is excused automatically.`, counted: false };
 }
 
 // The automatic Excused covers a fact only while no one recorded it: an unsigned signature, and a practice mark that is
@@ -191,6 +219,8 @@ export function countsOf(troopers) {
 // troopers on LOA neither unsigned nor unmarked, as on this screen.
 export function sectionStatus(progress) {
     if (!progress) return null;
+    // The reply reader found the post in the linked thread wanting (`postFlagged`): posted, but not done.
+    if (progress.posted && progress.postFlagged) return { state: 'todo', text: 'Posted · check the thread' };
     if (progress.posted) return { state: 'done', text: 'Posted' };
     if (progress.strength === 0) return { state: 'none', text: 'No troopers' };
     if (!progress.started && progress.strength > progress.onLoa) return { state: 'todo', text: 'Not started' };
@@ -340,6 +370,19 @@ export function replyNote(trooper) {
     if (reply.answer !== trooper.rollcall) return { kind: 'differs', label: `Reply says ${inSentence(signatureLabel(reply.answer))}`, url: reply.url ?? null };
 
     return null;
+}
+
+// A signature a reply gave after the roll call's Cav week ended (`lateSignedAt`, judged by the server's one rule,
+// `LateSignature`): a note for leadership on the roll call page and the report draft, never in the post. It
+// still counts as signed. `{ label, hint, details }` (the hover and the tap say the same), or null while the trooper is on leave, or once a leader set the signature
+// by hand or took it away on the page.
+export function lateNote(trooper) {
+    if (!trooper.lateSignedAt || isLocked(trooper) || trooper.rollcallSource === 'manual') return null;
+    if (!['will_attend', 'cannot_attend', 'makeup_requested'].includes(trooper.rollcall)) return null;
+
+    const when = `Signed ${forumZulu(trooper.lateSignedAt)}, after the week ended`;
+
+    return { label: 'Late', hint: when, details: [when] };
 }
 
 // The troopers whose latest reply gave no answer the reader recognised, in the order given, for the list on step 1.

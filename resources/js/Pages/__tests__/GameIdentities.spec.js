@@ -623,3 +623,32 @@ describe('Import identities', () => {
         expect(mounted(true).find('[data-testid="identity-import-open"]').exists()).toBe(false);
     });
 });
+
+describe('GameIdentities: a long queue', () => {
+    const many = Array.from({ length: 250 }, (_, i) => trooper(100 + i, `PVT Number.${String(i).padStart(3, '0')}`));
+
+    it('draws a hundred rows at a time, with the counts still over everyone', async () => {
+        const page = factory(many);
+        await page.get('[data-testid="view-everyone"]').trigger('mousedown');
+
+        expect(page.findAll('[data-testid^="row-"]')).toHaveLength(100);
+        expect(page.get('[data-testid="queue-more"]').text()).toContain('Showing 100 of 250.');
+
+        await page.get('[data-testid="queue-show-more"]').trigger('click');
+        expect(page.findAll('[data-testid^="row-"]')).toHaveLength(200);
+
+        await page.get('[data-testid="queue-show-more"]').trigger('click');
+        expect(page.findAll('[data-testid^="row-"]')).toHaveLength(250);
+        expect(page.find('[data-testid="queue-more"]').exists()).toBe(false);
+    });
+
+    it('shows all at once, and starts over at a hundred when the view changes', async () => {
+        const page = factory(many);
+        await page.get('[data-testid="view-everyone"]').trigger('mousedown');
+        await page.get('[data-testid="queue-show-all"]').trigger('click');
+        expect(page.findAll('[data-testid^="row-"]')).toHaveLength(250);
+
+        await page.get('[data-testid="view-needs"]').trigger('mousedown');
+        expect(page.findAll('[data-testid^="row-"]')).toHaveLength(100);
+    });
+});

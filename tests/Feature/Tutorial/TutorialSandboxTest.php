@@ -15,8 +15,10 @@ use App\Models\TrooperGameIdentity;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
+use App\Repositories\CounselingDocuments;
 use App\Repositories\PracticeCapturePlayerRepository;
 use App\Repositories\TutorialPracticeRepository;
+use App\Repositories\UnitPatchFiles;
 use App\Support\Time\WeekOf;
 use App\Tutorial\PracticePublicServerHour;
 use App\Tutorial\PracticeWorld;
@@ -25,11 +27,14 @@ use App\Tutorial\TutorialPersona;
 use App\Tutorial\TutorialSandbox;
 use App\Tutorial\TutorialSteps;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Saloon\Enums\Method;
 use Saloon\Http\Connector;
 use Saloon\Http\Request as SaloonRequest;
+use Tests\Support\PatchFixtures;
 
 // The hands-on tutorial's isolation (App\Tutorial). The practice copies live in a temporary folder kept between runs, so
 // the migrated template is built once and reused.
@@ -154,9 +159,8 @@ it('asks for an answer for Demo.K, and ticks it only once that answer is not Uns
     $before = $step();
     expect(strtolower($before['body']))->not->toContain('not signed')
         ->and(strtolower($before['body']))->not->toContain('unsigned')
-        ->and($before['body'])->toContain('has not answered the roll call yet')
-        ->and($before['body'])->toContain('Will attend')
-        ->and($before['checklist'][3])->toBe(['label' => 'Pick an answer for SPC Demo.K', 'done' => false]);
+        ->and($before['body'])->toContain('has not replied yet')
+        ->and($before['checklist'][3])->toBe(['label' => 'Choose a Roll call signing for SPC Demo.K', 'done' => false]);
 
     $sign = fn (string $answer) => $this->postJson("/rollcall/{$section}", ['week' => $week, 'marks' => [['trooper_id' => $demo, 'rollcall' => $answer]]])->assertOk();
 
@@ -187,7 +191,7 @@ it('points at each roll call step in turn: its tab while another step is open, t
     expect($highlight())->toBe('[data-step="1"]:not([aria-current="step"]), section[aria-labelledby="step-1-title"] [data-testid="create-rollcall"]');
 
     $this->postJson("/rollcall/{$section}/create", ['week' => $week])->assertOk();
-    expect($highlight())->toBe('[data-step="2"]:not([aria-current="step"]), section[aria-labelledby="step-2-title"] [data-testid="mark-posted"]');
+    expect($highlight())->toBe('[data-step="2"]:not([aria-current="step"]), section[aria-labelledby="step-2-title"] [data-testid="thread-url"]:placeholder-shown, section[aria-labelledby="step-2-title"] [data-testid="mark-posted"]:not(:disabled)');
 
     $this->postJson("/rollcall/{$section}/posted", ['week' => $week])->assertOk();
     expect($highlight())->toBe('[data-step="3"]:not([aria-current="step"]), section[aria-labelledby="step-3-title"] [data-kind="signature"] [data-trooper="'.$demo.'"], section[aria-labelledby="step-3-title"] [data-trooper="'.$demo.'"] [data-kind="signature"]');
@@ -196,7 +200,8 @@ it('points at each roll call step in turn: its tab while another step is open, t
     expect($highlight())->toBe('[data-step="3"]:not([aria-current="step"]), section[aria-labelledby="step-3-title"] [data-kind="practice"] [data-trooper="'.$demo.'"], section[aria-labelledby="step-3-title"] [data-trooper="'.$demo.'"] [data-kind="practice"]');
 
     markDemo($this, $leader->id, $section, $week);
-    expect($highlight())->toBe('[data-testid="confirm-practice"]');
+    // Confirm: on Close for review, in the More menu, or that menu's button while it is shut.
+    expect($highlight())->toBe('[data-testid="confirm-practice"], [data-testid="menu-confirm-practice"], body:not(:has([data-testid="confirm-practice"], [data-testid="menu-confirm-practice"])) [data-testid="rollcall-more"]');
 
     $this->postJson("/rollcall/{$section}/confirm", ['week' => $week])->assertOk();
     expect($highlight())->toBeNull();
@@ -217,7 +222,7 @@ it('ticks the subject of a platoon report from its training topic, and points at
     expect($before['weekly-report']['checklist'][1]['done'])->toBeFalse()
         ->and($before['weekly-report']['highlight'])->toStartWith('[data-row-id="'.$platoon.'"]:not([aria-selected="true"]), [data-report-unit="'.$platoon.'"] [data-testid="open-report"], ')
         // The rows above it, should they be collapsed, so the row shows.
-        ->and($before['weekly-report']['highlight'])->toContain('[aria-expanded="false"] .rt-caret')
+        ->and($before['weekly-report']['highlight'])->toContain('[aria-expanded="false"] button[aria-label^="Expand"]')
         ->and($before['weekly-report']['area'])->toBe('/reports')
         ->and($before['weekly-report']['nav'])->toBe('[data-testid="nav-Reports"]')
         ->and($before['rollcall']['nav'])->toBe('[data-testid="nav-Roll call"]');
@@ -241,9 +246,28 @@ it('ticks the subject of a platoon report from its training topic, and points at
         return $steps();
     });
     expect($after['weekly-report']['checklist'][1]['done'])->toBeTrue()
-        ->and($after['weekly-report']['checklist'][2]['label'])->toBe('Write a note')
+        ->and($after['weekly-report']['checklist'][2]['label'])->toBe('Write a short note for command')
         ->and($after['weekly-report']['checklist'][2]['done'])->toBeFalse()
         ->and($after['weekly-report']['highlight'])->toBe('#report-notes');
+});
+
+it('sends a section report from the roll call\'s Close for review, as in the real week, topic and note first', function () {
+    $leader = User::factory()->commanding($this->section)->create();
+    $this->actingAs($leader)->post('/tutorial');
+    $persona = new TutorialPersona(
+        admin: false, leads: UnitType::Section, hqStaff: null,
+        username: 'Someone.X', forumUserId: 1, cavId: 1, rankShort: 'SGT', rank: 'Sergeant',
+    );
+    $step = inTutorial($leader->id, fn () => collect(app(TutorialSteps::class)->describe($leader->id, $persona))->keyBy('id')['weekly-report']);
+
+    expect($step['title'])->toBe('Close the week and send the report')
+        ->and($step['href'])->toEndWith('?step=4')
+        ->and($step['area'])->toBe(['/rollcall', '/reports'])
+        ->and($step['nav'])->toBe('[data-testid="nav-Roll call"]')
+        ->and(array_column($step['checklist'], 'label'))->toBe(['Write the training topic', 'Write a short note for command', 'Choose Close and send report', 'Tick I have read the preview', 'Choose Send report'])
+        // The topic first, behind Training, notes and checks while it is shut.
+        ->and($step['highlight'])->toContain('section[aria-labelledby="step-4-title"] [data-testid="close-more-toggle"][aria-expanded="false"]')
+        ->and($step['highlight'])->toContain('#training-topic');
 });
 
 it('asks a company leader for a note only, as a company report has no subject, and then points at Send', function () {
@@ -262,8 +286,8 @@ it('asks a company leader for a note only, as a company report has no subject, a
         return $steps();
     });
 
-    expect(array_column($opened['weekly-report']['checklist'], 'label'))->toBe(['Open the report for this week', 'Write a note', 'Send the report'])
-        ->and($opened['weekly-report']['body'])->toStartWith('Write a short note, check the numbers')
+    expect(array_column($opened['weekly-report']['checklist'], 'label'))->toBe(["Open your unit's report", 'Write a short note for command', 'Tick I have read the preview', 'Choose Review and send, then Send report'])
+        ->and($opened['weekly-report']['body'])->toStartWith("Open your unit's report, write a short note")
         ->and($opened['weekly-report']['highlight'])->toBe('#report-notes');
 });
 
@@ -588,7 +612,7 @@ it('walks a platoon leader through a make-up, a guest, a blocked report and a mi
     $this->get("/reports/{$section}/{$week}")->assertOk();
     $send();
     expect($steps()['blocked-report']['checklist'][2]['done'])->toBeFalse()
-        ->and($steps()['blocked-report']['highlight'])->toBe('[data-check="confirmed"] a, [data-testid="confirm-practice"]');
+        ->and($steps()['blocked-report']['highlight'])->toStartWith('[data-check="confirmed"] a, [data-testid="confirm-practice"], [data-testid="menu-confirm-practice"]');
     $this->postJson("/rollcall/{$section}/confirm", ['week' => $week])->assertOk();
     // Confirmed: Reports from the roll call, the section on the roll-up, then the reason before the send.
     expect(array_column($steps()['blocked-report']['checklist'], 'label')[0])->toBe('Confirm the practice')
@@ -618,4 +642,31 @@ it('ignores a track that is not a single word, starting the basics tutorial', fu
 
     $this->actingAs($leader)->post('/tutorial', ['track' => ['fix-problems']])->assertRedirect();
     expect(session('tutorial')['track'] ?? null)->toBe('basics');
+});
+
+it('lets nobody save or remove a patch or file a record in the tutorial, whose practice copy holds no files', function () {
+    Storage::fake(UnitPatchFiles::DISK);
+    Storage::fake(CounselingDocuments::DISK);
+    config(['portal.counseling' => true]);
+    $leader = User::factory()->commanding($this->section)->create();
+
+    $this->actingAs($leader)->post('/tutorial')->assertRedirect();
+    $section = practiceSectionId($leader->id);
+    $demo = inTutorial($leader->id, fn () => app(TutorialPracticeRepository::class)->trooperByUsername(PracticeWorld::DEMO)->id);
+
+    $this->post("/units/{$section}/patch", ['patch' => UploadedFile::fake()->createWithContent('patch.png', PatchFixtures::png(16, 16))])->assertForbidden();
+    $this->delete("/units/{$section}/patch")->assertForbidden();
+    $this->post("/troopers/{$demo}/counseling", [
+        'type' => 'dcs',
+        'kind' => 'negative',
+        'counseled_on' => CarbonImmutable::now()->toDateString(),
+        'reason' => 'Practice',
+        'document' => UploadedFile::fake()->createWithContent('dcs.pdf', "%PDF-1.4\n%%EOF"),
+    ])->assertForbidden();
+
+    expect(Storage::disk(UnitPatchFiles::DISK)->allFiles())->toBe([])
+        ->and(Storage::disk(CounselingDocuments::DISK)->allFiles())->toBe([]);
+
+    // The roster offers no patch upload there either.
+    $this->get("/roster/{$section}")->assertInertia(fn ($page) => $page->where('can.editPatch', false));
 });

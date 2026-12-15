@@ -86,8 +86,8 @@ it('accepts the rank icon only inside the trooper list', function () {
         ->and(TemplateSyntax::check('[IMG]{{rank_icon}}[/IMG]'))->toContain('can only be used inside {{#troopers}}');
 });
 
-it('knows exactly two lists, the troopers and the events of the week, and two filters', function () {
-    expect(TemplateSyntax::LISTS)->toBe(['troopers', 'events'])->and(TemplateSyntax::FILTERS)->toBe(['upper', 'lower']);
+it('knows exactly three lists, the troopers and the events and classes of the week, and two filters', function () {
+    expect(TemplateSyntax::LISTS)->toBe(['troopers', 'events', 'classes'])->and(TemplateSyntax::FILTERS)->toBe(['upper', 'lower']);
 });
 
 it('prints the events of the week as a value, and repeats for each one as a list, its values only inside it (#751)', function () {

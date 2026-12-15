@@ -16,6 +16,7 @@ use App\Http\Controllers\ReportEditRequestController;
 use App\Http\Controllers\ReportRollupController;
 use App\Http\Controllers\RoadmapController;
 use App\Http\Controllers\RollcallController;
+use App\Http\Controllers\RollcallDiscordController;
 use App\Http\Controllers\RollcallFireteamController;
 use App\Http\Controllers\RollcallGuestController;
 use App\Http\Controllers\RollcallPracticeSlotController;
@@ -57,6 +58,7 @@ use App\Http\Controllers\UnitRosterSyncController;
 use App\Http\Controllers\ViewAsController;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
+use App\Http\Middleware\EnsureRoadmapAccess;
 use App\Http\Middleware\EnsureServingMember;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreventCachingAuthenticatedResponses;
@@ -83,7 +85,7 @@ foreach (['unit', 'grant', 'trooper', 'version', 'game', 'server', 'counseling',
 
 // `/` is only a doorway (Story 1.15 retired the Story 1.1 sample page): signed-in users land on
 // home, everyone else on the login screen, in one hop either way.
-Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'));
+Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'))->middleware('throttle:public-pages');
 
 // The roll call result images the forum post embeds in each trooper's row (#641): one trooper's mark. Public: the unit's
 // secret token in the URL is the key. Outside the session and cookie middleware so the response carries no cookie and a
@@ -126,15 +128,31 @@ Route::get('/patches/{unit}.png', [UnitPatchController::class, 'show'])
     ->name('unit.patch');
 
 // A member's sensitive bug report: the link security.txt gives, a redirect to a prefilled 7cav.us direct message to the
-// maintainers and the current S6 1IC and 2IC (`SecurityReportController`). Public; the file itself is static.
-Route::get('/security/report', SecurityReportController::class)->name('security.report');
+// maintainers and the current S6 1IC and 2IC (`SecurityReportController`). Public; the file itself is static. Outside
+// the session and cookie middleware like the public images above: it reads no session and sets no cookie.
+Route::get('/security/report', SecurityReportController::class)
+    ->middleware('throttle:public-pages')
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        ActAsUser::class,
+        HandleInertiaRequests::class,
+        BlockedWhilePreviewing::class,
+        ReadOnlyWhileViewingAs::class,
+        RecordPageVisit::class,
+        PreventCachingAuthenticatedResponses::class,
+    ])
+    ->name('security.report');
 
 // 7Cav SSO (Story 1.4). `login` is the name Laravel's auth middleware redirects to.
 // Login screen + starting the handshake are guest-only; the callback stays public so
 // it can always complete the OAuth2 round-trip. Both handshake routes run under the `login`
 // rate limiter (AppServiceProvider): each hit costs a session write or a forum token exchange.
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [ForumAuthController::class, 'show'])->name('login');
+    Route::get('/login', [ForumAuthController::class, 'show'])->middleware('throttle:public-pages')->name('login');
     Route::get('/auth/redirect', [ForumAuthController::class, 'redirect'])->middleware('throttle:login')->name('auth.redirect');
 });
 // Path matches the redirect URI registered for the forum OAuth client (`{APP_URL}/auth/callback`).
@@ -252,6 +270,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/rollcall/{unit}/confirm', [RollcallController::class, 'confirm'])->middleware('throttle:audited-writes')->name('rollcall.confirm');
     Route::post('/rollcall/{unit}/posted', [RollcallController::class, 'posted'])->middleware('throttle:audited-writes')->name('rollcall.posted');
     Route::post('/rollcall/{unit}/posted/undo', [RollcallController::class, 'unposted'])->middleware('throttle:audited-writes')->name('rollcall.posted.undo');
+    // "Count this week" / "Excuse again" on an automatically excused week (13DEC26): an audited Command, write scope.
+    Route::post('/rollcall/{unit}/excused', [RollcallController::class, 'excused'])->middleware('throttle:audited-writes')->name('rollcall.excused');
     // Read a posted roll call's thread now instead of at the hourly run, and the Admins' test signer for trying it on a
     // live thread (RollcallReplyReads): throttled like the capture retry, since each read calls the forum.
     Route::post('/rollcall/{unit}/replies/read', [RollcallRepliesController::class, 'read'])->middleware('throttle:practice-capture')->name('rollcall.replies.read');
@@ -259,6 +279,9 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/rollcall/{unit}/demo-delete/{kind}', [DemoRecordsController::class, 'section'])->whereIn('kind', ['rollcall', 'report', 'server-read'])->middleware('throttle:audited-writes')->name('rollcall.demo-delete');
     Route::post('/staff-report/{trooper}/{week}/demo-delete', [DemoRecordsController::class, 'staffReport'])->where('week', '\d{4}-\d{2}-\d{2}')->middleware('throttle:audited-writes')->name('staff-report.demo-delete');
     Route::post('/rollcall/{unit}/replies/test-signer', [RollcallRepliesController::class, 'testSigner'])->middleware('throttle:audited-writes')->name('rollcall.replies.test-signer');
+    // "Message on Discord" on the signatures step (0.9.0): one DM per unsigned trooper, or per trooper owing a make-up,
+    // through cavbot2 (MessageOnDiscordHandler, audited, once an hour per kind). 404 while cavbot2 is not configured.
+    Route::post('/rollcall/{unit}/discord/{kind}', RollcallDiscordController::class)->whereIn('kind', ['unsigned', 'makeup'])->middleware('throttle:audited-writes')->name('rollcall.discord');
     // Fireteams on the rollcall (the owner's order, 2026-10-16): each write is an audited Command whose handler checks
     // the actor commands the section (or, for the policy, its company); a staff grant reads, it does not write. These,
     // the unmatched dismiss and restore, the topic and the guest add and remove share one per-user throttle, since each
@@ -295,24 +318,29 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // {trooper}/{platform} routes so "kept" is never read as a trooper.
     Route::delete('/game-identities/kept/{kept}', [GameIdentityController::class, 'destroyKept'])->whereNumber('kept')->middleware('throttle:audited-writes')->name('game-identities.kept.destroy');
     Route::put('/game-identities/{trooper}/{platform}', [GameIdentityController::class, 'update'])->middleware('throttle:audited-writes')->name('game-identities.update');
+    Route::delete('/game-identities/{trooper}/{platform}/auto', [GameIdentityController::class, 'undoAutoLink'])->middleware('throttle:audited-writes')->name('game-identities.auto.destroy');
     Route::delete('/game-identities/{trooper}/{platform}', [GameIdentityController::class, 'destroy'])->middleware('throttle:audited-writes')->name('game-identities.destroy');
     Route::post('/game-identities/import/preview', [GameIdentityController::class, 'importPreview'])->middleware(['throttle:platform-lookup', 'throttle:audited-writes'])->name('game-identities.import.preview');
+    Route::post('/game-identities/auto-link', [GameIdentityController::class, 'autoLink'])->middleware(['throttle:game-identity-auto-link', 'throttle:audited-writes'])->name('game-identities.auto-link');
     Route::post('/game-identities/import', [GameIdentityController::class, 'import'])->middleware('throttle:audited-writes')->name('game-identities.import');
     Route::post('/game-identities/{trooper}/{platform}/lookup', [GameIdentityController::class, 'lookup'])->middleware('throttle:platform-lookup')->name('game-identities.lookup');
     Route::post('/game-identities/{trooper}/{platform}/fill', [GameIdentityController::class, 'fill'])->middleware(['throttle:platform-lookup', 'throttle:audited-writes'])->name('game-identities.fill');
     Route::post('/game-identities/{trooper}/{platform}/account', [GameIdentityController::class, 'linkAccount'])->middleware('throttle:audited-writes')->name('game-identities.account.store');
     Route::delete('/game-identities/{trooper}/{platform}/account', [GameIdentityController::class, 'destroyAccount'])->middleware('throttle:audited-writes')->name('game-identities.account.destroy');
 
-    // The roadmap board: Admins, the roadmap editors and S6 HQ open it; S6 HQ adds topics and epics, and only the editors
-    // plan, change and remove them (RoadmapAccess). Every write audited and on the audited-writes throttle.
-    Route::get('/roadmap', [RoadmapController::class, 'index'])->name('roadmap.index');
-    Route::post('/roadmap/topics', [RoadmapController::class, 'store'])->middleware('throttle:audited-writes')->name('roadmap.topics.store');
-    Route::patch('/roadmap/topics/{item}', [RoadmapController::class, 'update'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.update');
-    Route::post('/roadmap/topics/{item}/move', [RoadmapController::class, 'move'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.move');
-    Route::delete('/roadmap/topics/{item}', [RoadmapController::class, 'destroy'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.destroy');
-    Route::post('/roadmap/epics', [RoadmapController::class, 'storeEpic'])->middleware('throttle:audited-writes')->name('roadmap.epics.store');
-    Route::patch('/roadmap/epics/{epic}', [RoadmapController::class, 'updateEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.update');
-    Route::delete('/roadmap/epics/{epic}', [RoadmapController::class, 'destroyEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.destroy');
+    // The roadmap board: only Admins, the roadmap editors and S6 HQ open it, signed in as themselves (RoadmapAccess):
+    // EnsureRoadmapAccess refuses everyone else on every route before the controller runs. S6 HQ adds topics and
+    // epics, and only the editors plan, change and remove them. Every write audited and on the audited-writes throttle.
+    Route::middleware(EnsureRoadmapAccess::class)->group(function () {
+        Route::get('/roadmap', [RoadmapController::class, 'index'])->name('roadmap.index');
+        Route::post('/roadmap/topics', [RoadmapController::class, 'store'])->middleware('throttle:audited-writes')->name('roadmap.topics.store');
+        Route::patch('/roadmap/topics/{item}', [RoadmapController::class, 'update'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.update');
+        Route::post('/roadmap/topics/{item}/move', [RoadmapController::class, 'move'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.move');
+        Route::delete('/roadmap/topics/{item}', [RoadmapController::class, 'destroy'])->where('item', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.topics.destroy');
+        Route::post('/roadmap/epics', [RoadmapController::class, 'storeEpic'])->middleware('throttle:audited-writes')->name('roadmap.epics.store');
+        Route::patch('/roadmap/epics/{epic}', [RoadmapController::class, 'updateEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.update');
+        Route::delete('/roadmap/epics/{epic}', [RoadmapController::class, 'destroyEpic'])->where('epic', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('roadmap.epics.destroy');
+    });
 
     // The changelog: open to everyone signed in; only the changelog editors write it (an Admin changes its one setting), each write audited and on the
     // shared audited-writes throttle. The import preview writes nothing but shares the throttle, as every POST does.
@@ -345,9 +373,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/logout', [ForumAuthController::class, 'logout'])->name('logout');
 
     // The hands-on tutorial: a private practice copy of the portal for the signed-in person (App\Tutorial). Starting and
-    // starting over build a fresh copy, so they share the audited-writes limit. These three run outside the sandbox.
-    Route::post('/tutorial', [TutorialController::class, 'store'])->middleware('throttle:audited-writes')->name('tutorial.store');
-    Route::post('/tutorial/restart', [TutorialController::class, 'restart'])->middleware('throttle:audited-writes')->name('tutorial.restart');
+    // starting over build a fresh copy, so they share a small limit of their own (tutorial-starts). These three run
+    // outside the sandbox.
+    Route::post('/tutorial', [TutorialController::class, 'store'])->middleware('throttle:tutorial-starts')->name('tutorial.store');
+    Route::post('/tutorial/restart', [TutorialController::class, 'restart'])->middleware('throttle:tutorial-starts')->name('tutorial.restart');
     Route::delete('/tutorial', [TutorialController::class, 'destroy'])->middleware('throttle:audited-writes')->name('tutorial.destroy');
 
     // View-as switcher (Story 1.13, AD-9). The picker reads its options as JSON; entering and

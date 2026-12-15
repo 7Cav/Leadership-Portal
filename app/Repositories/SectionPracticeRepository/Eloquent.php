@@ -5,6 +5,7 @@ namespace App\Repositories\SectionPracticeRepository;
 use App\Models\Attendance;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
+use App\Models\RollcallPostCheck;
 use App\Models\SectionPractice;
 use App\Models\SectionPracticeSlot;
 use App\Models\TrooperStatus;
@@ -23,6 +24,9 @@ use InvalidArgumentException;
 
 class Eloquent implements SectionPracticeRepository
 {
+    /** A post check cleared: not read yet for the thread the practice links now. */
+    private const NO_POST_CHECK = ['rollcall_post_check' => null, 'rollcall_post_check_detail' => null, 'rollcall_post_checked_at' => null];
+
     public function findOrCreate(int $sectionId, CarbonInterface $weekStart, bool $keepDemo = false, ?int $flowVersion = null): SectionPractice
     {
         $weekStart = WeekOf::requireStart($weekStart);
@@ -165,6 +169,8 @@ class Eloquent implements SectionPracticeRepository
             'rollcall_posted_at' => now(),
             'rollcall_posted_by' => $userId,
             'rollcall_thread_url' => $threadUrl ?? $practice->rollcall_thread_url,
+            // A new link is a new thread to check; the same one keeps what was found in it.
+            ...(($threadUrl ?? $practice->rollcall_thread_url) === $practice->rollcall_thread_url ? [] : self::NO_POST_CHECK),
         ])->save();
 
         return $practice->load('rollcallPostedBy');
@@ -184,6 +190,7 @@ class Eloquent implements SectionPracticeRepository
             'rollcall_posted_by' => $undo['by'] ?? null,
             'rollcall_thread_url' => $undo['threadUrl'] ?? null,
             'rollcall_post_undo' => null,
+            ...self::NO_POST_CHECK,
         ])->save();
 
         return $practice->load('rollcallPostedBy');
@@ -196,6 +203,36 @@ class Eloquent implements SectionPracticeRepository
             ->whereNotNull('rollcall_thread_url')
             ->where('is_demo', false)
             ->where('week_start', '>=', WeekOf::requireStart($firstWeek))
+            ->orderBy('id')
+            ->get()
+            ->toBase();
+    }
+
+    public function recordPostCheck(SectionPractice $practice, string $threadUrl, RollcallPostCheck $check, ?string $detail = null): bool
+    {
+        return SectionPractice::query()
+            ->whereKey($practice->id)
+            ->where('rollcall_thread_url', $threadUrl)
+            ->whereNotNull('rollcall_posted_at')
+            ->update([
+                'rollcall_post_check' => $check->value,
+                'rollcall_post_check_detail' => $detail === null ? null : mb_substr($detail, 0, 255),
+                'rollcall_post_checked_at' => now(),
+            ]) > 0;
+    }
+
+    public function postedLinkingThread(int $threadId, int $exceptId): Collection
+    {
+        // `/threads/{slug}.{id}/` or `/threads/{id}/`: the id follows a dot or the path segment.
+        return SectionPractice::query()
+            ->with('section')
+            ->whereKeyNot($exceptId)
+            ->whereNotNull('rollcall_posted_at')
+            ->where('is_demo', false)
+            ->where(fn ($query) => $query
+                ->where('rollcall_thread_url', 'like', "%.{$threadId}%")
+                ->orWhere('rollcall_thread_url', 'like', "%/threads/{$threadId}%"))
+            ->orderBy('week_start')
             ->orderBy('id')
             ->get()
             ->toBase();

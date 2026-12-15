@@ -284,7 +284,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                     </NoticeStack>
                 </div>
 
-                <main id="main" ref="mainEl" class="w-full flex-1 px-4 pt-2 pb-6 outline-none sm:px-6 lg:px-8">
+                <!-- In the tutorial a phone keeps room at the bottom for the coach card, so the page's last lines can scroll out
+                     from under it (13DEC26). -->
+                <main id="main" ref="mainEl" class="w-full flex-1 px-4 pt-2 pb-6 outline-none sm:px-6 lg:px-8" :class="inTutorial && 'max-sm:pb-36'">
                     <slot />
                 </main>
             </SidebarInset>
