@@ -309,4 +309,32 @@ return [
         'contact_billets' => ['S6 1IC', 'S6 2IC'],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Retention of departed troopers' data (#1089)
+    |--------------------------------------------------------------------------
+    |
+    | How many days after a trooper left every serving roster (`troopers.departed_at`) the daily `portal:purge-departed`
+    | removes each kind of their data. Every period is null until S1 agrees it, and null means never: with nothing set
+    | the command removes nothing. A value that is not a whole number of days, 1 or more, counts as null.
+    |
+    | `game_identities_days`: game IDs linked to the trooper, and the IDs a leader rejected for them. Deleted.
+    | `loa_details_days`: the forum text an LOA was read from (excerpt, username, dates as written). The LOA's dates stay:
+    |     past weeks' KPIs read them.
+    | `identity_days`: the trooper's name, forum account, rank, billet and MOS. The row and its milpac id stay, with the
+    |     attendance, placements and staff reports the past weeks' totals count, under `#<milpac id>`.
+    | Keep `loa_details_days` and `identity_days` above 365: the daily full LOA sync re-reads a year of leave threads, and
+    |     would write the forum text of a newer thread back, or lose its link to a trooper whose name was cleared.
+    | `unadmitted_users_days`: portal accounts with no Cav profile linked and no Admin flag, whose last sign-in (or
+    |     refusal) is older than this. Deleted.
+    |
+    */
+
+    'retention' => [
+        'game_identities_days' => filter_var(env('RETENTION_GAME_IDENTITIES_DAYS'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1], 'flags' => FILTER_NULL_ON_FAILURE]),
+        'loa_details_days' => filter_var(env('RETENTION_LOA_DETAILS_DAYS'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1], 'flags' => FILTER_NULL_ON_FAILURE]),
+        'identity_days' => filter_var(env('RETENTION_IDENTITY_DAYS'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1], 'flags' => FILTER_NULL_ON_FAILURE]),
+        'unadmitted_users_days' => filter_var(env('RETENTION_UNADMITTED_USERS_DAYS'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1], 'flags' => FILTER_NULL_ON_FAILURE]),
+    ],
+
 ];
