@@ -21,6 +21,9 @@ test('a section leader opens next week and can post its roll call, with signatur
     await page.getByTestId('rollcall-more').click();
     await page.getByTestId('next-week').click();
     await expect(page).toHaveURL(/week=\d{4}-\d{2}-\d{2}/);
+    // The seed sets no game on any unit, so the section's setup notice (RC-101) comes first and this one folds under it.
+    await expect(page.getByTestId('setup-gap')).toHaveAttribute('data-code', 'RC-101');
+    await page.getByTestId('notice-stack-more').click();
     await expect(page.getByTestId('upcoming-week-notice')).toContainText('post its roll call now');
 
     // The browser tests run the three-step flow: next week opens on Review and post, the other two wait for the week.

@@ -19,7 +19,8 @@ defineProps({
 <template>
     <div role="alert" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-destructive/35 bg-destructive/7 px-3.5 py-2 text-[13px]" data-testid="owed-week">
         <PhWarning class="size-4 shrink-0 text-destructive" aria-hidden="true" />
-        <p class="min-w-0 flex-1">
+        <!-- basis: on a phone the link wraps under the words instead of squeezing them into a column (13DEC26). -->
+        <p class="min-w-0 flex-1 basis-[14rem]">
             <span class="font-semibold text-destructive">{{ title ?? `The report for ${weekLabel(owed)} is not sent.` }}</span>
             <span v-if="$slots.default" class="text-muted-foreground">{{ ' ' }}<slot /></span>
         </p>

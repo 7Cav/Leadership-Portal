@@ -334,7 +334,7 @@ const inEvents = computed(() => cursorContext.value.inEvents);
 const cursorWhere = computed(() => {
     if (isIcs.value) return 'Each code is filled in for the trooper the message goes to.';
     if (inRow.value) return "The cursor is inside the trooper loop: a trooper's own codes can go here.";
-    if (inEvents.value) return "The cursor is inside the events loop: an event's own codes can go here.";
+    if (inEvents.value) return "The cursor is inside an events or classes loop: an event's own codes can go here.";
 
     return 'The cursor is outside the trooper loop.';
 });

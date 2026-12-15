@@ -3,7 +3,6 @@
 use App\Commands\Attendance\MarkAttendanceHandler;
 use App\Commands\GameIdentities\LinkUnmatchedPlayer;
 use App\Commands\GameIdentities\LinkUnmatchedPlayerHandler;
-use App\Commands\GameIdentities\UnmatchedPlayerResolutionException;
 use App\Commands\Guests\GuestAttendanceRefusedException;
 use App\Commands\Guests\RecordGuestAttendance;
 use App\Commands\Guests\RecordGuestAttendanceHandler;
@@ -125,13 +124,18 @@ it('refuses the host\'s own trooper of the closing week as a guest, and takes th
         ->and(pastMakeupsMark($this->b, $this->running, $this->hostOwn)?->status)->toBe(AttendanceStatus::Makeup);
 });
 
-it('links an unmatched player on the closing week only to a trooper on that week\'s rollcall, and on the running week to who is placed now', function () {
+it('links an unmatched player on the closing week to a trooper on that week\'s rollcall, anyone else as a guest, and on the running week to who is placed now', function () {
     pastMakeupsPlayer($this->a, $this->week, $this->guest);
     pastMakeupsPlayer($this->b, $this->week, $this->guest);
     pastMakeupsPlayer($this->b, $this->running, $this->guest);
 
-    expect(fn () => pastMakeupsLink($this, $this->b, $this->week, $this->guest))
-        ->toThrow(UnmatchedPlayerResolutionException::class, 'Choose a trooper from this section');
+    // On A's rollcall that week, not B's: at B they are a guest, with the make-up on A, where they ended the week.
+    $asGuest = pastMakeupsLink($this, $this->b, $this->week, $this->guest);
+    expect($asGuest->outside)->toBeTrue()
+        ->and($asGuest->marked)->toBe(0)
+        ->and($asGuest->guest?->makeup)->toBe('marked')
+        ->and(pastMakeupsMark($this->a, $this->week, $this->guest)?->status)->toBe(AttendanceStatus::Makeup)
+        ->and(pastMakeupsMark($this->b, $this->week, $this->guest))->toBeNull();
 
     expect(pastMakeupsLink($this, $this->a, $this->week, $this->guest)->marked)->toBe(1)
         ->and(pastMakeupsMark($this->a, $this->week, $this->guest)?->status)->toBe(AttendanceStatus::Present)

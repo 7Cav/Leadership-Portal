@@ -17,6 +17,7 @@ import { postJson } from '@/lib/postJson';
 import { fullName } from '@/lib/rollcall';
 import { suggestTroopers } from '@/lib/unmatched';
 import SearchSelect from '@/components/SearchSelect.vue';
+import OutsideTrooperSearch from '@/components/rollcall/OutsideTrooperSearch.vue';
 
 // The "Not matched to a trooper" drawer (Story 7.7), binding design mockups/v2/capture-review.html
 // variant C: every player the capture saw but no trooper is linked to, each with a trooper picker
@@ -24,6 +25,8 @@ import SearchSelect from '@/components/SearchSelect.vue';
 // leader, and "Link and mark attended" stays disabled until they choose (AD-19). The server does the
 // work (an audited link, then the manual-wins pre-mark) and scope-gates both actions (AD-8). A trooper who already
 // holds another ID on the game is never overwritten silently: the leader is asked to replace or cancel (#176).
+// A player may also be linked to anyone in the regiment from outside the section (0.9.0): the server lists them as a
+// guest at this practice, a staff guest when it is under their own HQ, with the make-up their own roll call takes.
 const props = defineProps({
     sectionId: { type: Number, required: true },
     // The practice's week (`YYYY-MM-DD`).
@@ -73,7 +76,23 @@ function trooperRows(player) {
     return [...suggested.map(row('Closest by name')), ...rest.map(row('Everyone in this section'))];
 }
 
-const of = (player) => (state[keyOf(player)] ??= { trooperId: '', busy: false, error: null, confirming: false });
+// `outside` is the trooper from outside the section the leader picked (`{ id, name, rank, section }`), else null;
+// `searching` shows the regiment-wide search in place of the section's picker.
+const of = (player) => (state[keyOf(player)] ??= { trooperId: '', outside: null, searching: false, busy: false, error: null, confirming: false });
+const chosen = (s) => (s.outside ? s.outside.id : s.trooperId === '' ? null : Number(s.trooperId));
+
+function pickOutside(player, trooper) {
+    const s = of(player);
+    Object.assign(s, { outside: trooper, trooperId: '', searching: false, error: null });
+}
+
+function startSearch(player) {
+    Object.assign(of(player), { searching: true, trooperId: '', error: null });
+}
+
+function clearOutside(player) {
+    Object.assign(of(player), { outside: null, searching: false, error: null });
+}
 
 const options = computed(() =>
     Object.fromEntries(
@@ -95,10 +114,10 @@ const body = (player) => ({ week: props.week, platform: player.platform, platfor
 // meantime the server refuses the replace with the new `current`, and the dialog asks again with it.
 // `{ player, trooperId, current: { platformId } }` while the question is open, else null.
 const replacing = ref(null);
-const trooperName = (id) => {
+const trooperName = (id, outside = null) => {
     const trooper = props.troopers.find((t) => t.id === id);
 
-    return trooper ? fullName(trooper) : `trooper ${id}`;
+    return trooper ? fullName(trooper) : (outside?.name ?? `trooper ${id}`);
 };
 
 // `replace`: the platform ID the leader agreed to replace, or null for a plain link.
@@ -115,12 +134,13 @@ const linkBlocked = (player) => {
 
 async function link(player, replace = null) {
     const s = of(player);
-    if (!props.editable || s.busy || s.trooperId === '' || linkBlocked(player)) return;
+    if (!props.editable || s.busy || chosen(s) === null || linkBlocked(player)) return;
 
     s.busy = true;
     s.error = null;
+    const outside = s.outside;
     try {
-        const trooperId = Number(s.trooperId);
+        const trooperId = chosen(s);
         if (props.beforeLink && !(await props.beforeLink(trooperId))) {
             s.error = 'Your marks are not saved yet, so the player was not linked. Retry saving them, then link again.';
 
@@ -132,10 +152,13 @@ async function link(player, replace = null) {
             ...(replace !== null ? { replace: true, replacing: replace } : {}),
         }).catch(unreachable);
         const current = result.data?.reason === 'has_other_identity' ? result.data.current : null;
-        if (result.ok) emit('linked', { player, replaced: replace, ...result.data });
+        if (result.ok) {
+            if (outside) s.outside = null;
+            emit('linked', { player, replaced: replace, ...result.data, ...(outside ? { trooperName: result.data?.trooperName ?? outside.name } : {}) });
+        }
         // Asked for the first time, or asked again because the ID changed since the leader answered. The same ID
         // refused twice would only loop the question, so it shows inline instead.
-        else if (current && current.platformId !== replace) replacing.value = { player, trooperId, current };
+        else if (current && current.platformId !== replace) replacing.value = { player, trooperId, outside, current };
         else s.error = messageFor(result);
     } finally {
         s.busy = false;
@@ -180,7 +203,8 @@ async function confirmReplace() {
     const ask = replacing.value;
     replacing.value = null;
     if (!ask) return;
-    of(ask.player).trooperId = String(ask.trooperId);
+    if (ask.outside) Object.assign(of(ask.player), { outside: ask.outside, trooperId: '' });
+    else Object.assign(of(ask.player), { outside: null, trooperId: String(ask.trooperId) });
     await link(ask.player, ask.current.platformId);
 }
 
@@ -234,17 +258,49 @@ async function dismiss(player) {
 
                 <p v-if="linkBlocked(player)" class="text-xs text-muted-foreground" data-testid="unmatched-blocked">{{ linkBlocked(player) }}</p>
 
-                <SearchSelect
-                    v-else
-                    v-model="of(player).trooperId"
-                    :options="trooperRows(player)"
-                    placeholder="Choose a trooper"
-                    search-placeholder="Search troopers"
-                    empty-text="No trooper matches that search."
-                    :aria-label="`Trooper for ${player.playerName}`"
-                    testid="unmatched-trooper"
-                    :disabled="!editable || of(player).busy"
-                />
+                <template v-else>
+                    <OutsideTrooperSearch
+                        v-if="of(player).searching"
+                        :section-id="sectionId"
+                        :player-name="player.playerName"
+                        :disabled="!editable || of(player).busy"
+                        @pick="(trooper) => pickOutside(player, trooper)"
+                        @close="clearOutside(player)"
+                    />
+                    <div
+                        v-else-if="of(player).outside"
+                        class="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5"
+                        data-testid="unmatched-outside-chosen"
+                    >
+                        <span class="min-w-0 flex-1 truncate">
+                            <b class="font-medium">{{ of(player).outside.name }}</b>
+                            <span class="ml-1.5 font-mono text-xs text-muted-foreground">{{ of(player).outside.section ?? 'No section' }}</span>
+                        </span>
+                        <Badge variant="neutral" class="shrink-0">Guest</Badge>
+                        <Button variant="ghost" size="xs" :disabled="of(player).busy" data-testid="unmatched-outside-change" @click="clearOutside(player)">Change</Button>
+                    </div>
+                    <template v-else>
+                        <SearchSelect
+                            v-model="of(player).trooperId"
+                            :options="trooperRows(player)"
+                            placeholder="Choose a trooper"
+                            search-placeholder="Search troopers"
+                            empty-text="No trooper matches that search."
+                            :aria-label="`Trooper for ${player.playerName}`"
+                            testid="unmatched-trooper"
+                            :disabled="!editable || of(player).busy"
+                        />
+                        <button
+                            type="button"
+                            class="justify-self-start rounded-sm text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60"
+                            :disabled="!editable || of(player).busy"
+                            data-testid="unmatched-outside"
+                            @click="startSearch(player)"
+                        >
+                            Not in this section? Find anyone in the regiment
+                        </button>
+                    </template>
+                </template>
 
                 <p
                     v-if="of(player).error"
@@ -265,11 +321,11 @@ async function dismiss(player) {
                         v-if="!linkBlocked(player)"
                         size="sm"
                         data-testid="unmatched-link"
-                        :disabled="!editable || of(player).busy || of(player).trooperId === ''"
+                        :disabled="!editable || of(player).busy || chosen(of(player)) === null"
                         :title="disabledReason ?? undefined"
                         @click="link(player)"
                     >
-                        <PhCircleNotch v-if="of(player).busy" class="animate-spin" aria-hidden="true" />Link and mark attended
+                        <PhCircleNotch v-if="of(player).busy" class="animate-spin" aria-hidden="true" />{{ of(player).outside ? 'Link and add as guest' : 'Link and mark attended' }}
                     </Button>
                     <Button
                         variant="secondary"
@@ -361,12 +417,12 @@ async function dismiss(player) {
         <AlertDialog :open="replacing !== null" @update:open="(open) => !open && cancelReplace()">
             <AlertDialogContent class="sm:max-w-md" data-testid="replace-dialog">
                 <AlertDialogTitle class="text-base leading-snug font-semibold">
-                    Replace <bdi>{{ replacing ? trooperName(replacing.trooperId) : '' }}</bdi>'s {{ replacing?.player.platformLabel }} ID?
+                    Replace <bdi>{{ replacing ? trooperName(replacing.trooperId, replacing.outside) : '' }}</bdi>'s {{ replacing?.player.platformLabel }} ID?
                 </AlertDialogTitle>
                 <!-- Each name and ID is isolated with <bdi>, so a direction override in a player's name cannot reorder
                      the ID shown next to it: the ID the leader reads is the one that gets linked. -->
                 <AlertDialogDescription v-if="replacing" class="text-[13px] text-muted-foreground" data-testid="replace-question">
-                    <bdi data-testid="replace-trooper">{{ trooperName(replacing.trooperId) }}</bdi> is linked to
+                    <bdi data-testid="replace-trooper">{{ trooperName(replacing.trooperId, replacing.outside) }}</bdi> is linked to
                     <bdi data-testid="replace-current-id">{{ replacing.current.platformId }}</bdi> on {{ replacing.player.platformLabel }}. Replace it with
                     <bdi data-testid="replace-new-name">{{ replacing.player.playerName }}</bdi> (<bdi data-testid="replace-new-id">{{
                         replacing.player.platformId

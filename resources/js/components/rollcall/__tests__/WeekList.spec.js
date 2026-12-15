@@ -24,7 +24,7 @@ describe('WeekList (Story 10.12)', () => {
         const wrapper = factory();
 
         // By name with the callsign beside it; a platoon with no name keeps its callsign.
-        expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['1st Platoon 1/A/1-7', '2/A/1-7']);
+        expect(wrapper.findAll('[data-testid="platoon-heading"]').map((h) => h.text())).toEqual(['1st Platoon 1/A/1-7', '2/A/1-7']);
         const open = wrapper.get('[data-section="12"]');
         expect(open.attributes('href')).toBe('/rollcall/12');
         expect(open.get('[data-testid="list-leader"]').text()).toBe('SGT Okafor.B');
@@ -36,6 +36,20 @@ describe('WeekList (Story 10.12)', () => {
         expect(wrapper.get('[data-section="13"] [data-stage]').text()).toBe('Not created');
         expect(wrapper.get('[data-section="13"] [data-testid="list-signed"]').text()).toBe('–');
         expect(wrapper.get('[data-section="14"] [data-stage]').text()).toBe('Closed · sent');
+    });
+
+    it('flags a section whose roll call post the reply reader found wanting, until the week is closed', () => {
+        const wrapper = factory({
+            sections: [
+                row({ id: 12, name: '2nd Section', progress: { posted: true, postFlagged: true }, stage: 'open' }),
+                row({ id: 13, name: '3rd Section', progress: { posted: true, postFlagged: false }, stage: 'open' }),
+                row({ id: 14, name: '1st Section', progress: { posted: true, postFlagged: true }, stage: 'closed' }),
+            ],
+        });
+
+        expect(wrapper.get('[data-section="12"] [data-testid="post-flagged"]').text()).toBe('Check the thread');
+        expect(wrapper.find('[data-section="13"] [data-testid="post-flagged"]').exists()).toBe(false);
+        expect(wrapper.find('[data-section="14"] [data-testid="post-flagged"]').exists()).toBe(false);
     });
 
     it('notes on each week of the rail what is left to do, and links it to the list for that week', () => {
@@ -100,6 +114,9 @@ describe('WeekList (Story 10.12)', () => {
 
         expect(wrapper.findAll('[data-section]').map((link) => link.attributes('data-section'))).toEqual(['1', '3']);
         expect(wrapper.findAll('[data-testid="company-heading"]').map((h) => h.text())).toEqual(['Alpha Company A/1-7', 'Bravo Company B/1-7']);
+        // Under the page's h1: companies are h2, their platoons h3.
+        expect(wrapper.findAll('[data-testid="company-heading"]').map((h) => h.element.tagName)).toEqual(['H2', 'H2']);
+        expect(new Set(wrapper.findAll('[data-testid="platoon-heading"]').map((h) => h.element.tagName))).toEqual(new Set(['H3']));
         expect(wrapper.get('[data-testid="toggle-empty"]').text()).toBe('Show 1 empty section');
 
         await wrapper.get('[data-testid="toggle-empty"]').trigger('click');
@@ -112,5 +129,14 @@ describe('WeekList (Story 10.12)', () => {
         const sections = [row({ id: 1, company: 'A/1-7', companyName: 'Alpha Company' }), row({ id: 2, platoon: '2/A/1-7', company: 'A/1-7', companyName: 'Alpha Company' })];
 
         expect(factory({ sections }).find('[data-testid="company-heading"]').exists()).toBe(false);
+    });
+
+    it('names each figure on a phone, where the header row is hidden (13DEC26)', () => {
+        const open = factory().get('[data-section="12"]');
+
+        // The label comes from a data attribute drawn before the figure, so the figure's own text stays the figure alone.
+        expect(open.get('[data-testid="list-signed"]').attributes('data-label')).toBe('Signed');
+        expect(open.get('[data-testid="list-marked"]').attributes('data-label')).toBe('SP');
+        expect(open.get('[data-testid="list-signed"]').classes()).toContain('max-md:before:content-[attr(data-label)]');
     });
 });

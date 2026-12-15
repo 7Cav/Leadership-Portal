@@ -23,6 +23,11 @@ function eventStart(value) {
     return `${forumDate(at)} ${clock}Z (${WEEKDAYS[at.getUTCDay()].toUpperCase()})`;
 }
 
+// The calendar items whose kind (`operation`, `class`, `ftx` or null, `WeekEvents`) `keep` accepts, as a template prints them.
+function calendarItems(events, keep) {
+    return (events ?? []).filter((event) => keep(event.kind ?? null)).map((event) => ({ event_name: event.name ?? '', event_start: eventStart(event.start), event_url: event.url ?? '' }));
+}
+
 // When the week's practice starts, as the post writes a moment (`Wed 07Oct26 2300Z`, #703): empty with no practice.
 function postDateTime(value) {
     if (!value) return '';
@@ -126,7 +131,10 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         coc: chainOfCommand ?? [],
         // The week's events on the 7Cav calendar for the section's game (#751, `WeekEvents`), printed by `{{events}}`
         // or laid out one by one in `{{#events}}`: none when the section has no game or the calendar could not be read.
-        events: (events ?? []).map((event) => ({ event_name: event.name ?? '', event_start: eventStart(event.start), event_url: event.url ?? '' })),
+        // Classes (filed in the game's Classes calendar) are printed apart by `{{classes}}` (14DEC26), so a post can list
+        // the week's events and its classes under their own headings.
+        events: calendarItems(events, (kind) => kind !== 'class'),
+        classes: calendarItems(events, (kind) => kind === 'class'),
         count: String(rows.length),
         signed: String(rows.filter((row) => row.rc_yes).length),
         attended: String(rows.filter((row) => row.sp_present || row.sp_makeup).length),

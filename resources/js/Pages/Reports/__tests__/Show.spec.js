@@ -116,6 +116,21 @@ describe('Reports/Show', () => {
         expect(highlights).toContain('Roll call signed by 1 of 1, 1 on LOA');
     });
 
+    it('marks a signature given after the week ended Late beside it, still read as signed (0.9.0)', () => {
+        const wrapper = mountShow({
+            troopers: [
+                { id: 1, name: 'SGT Vasquez.R', rollcall: 'will_attend', status: 'present', source: 'manual', atRisk: false, missed: 0, onLoa: false, lateSignedAt: '2026-10-11T03:12:00+00:00' },
+                { id: 2, name: 'PFC Okafor.T', rollcall: 'will_attend', status: 'present', source: 'manual', atRisk: false, missed: 0, onLoa: false, lateSignedAt: null },
+            ],
+        });
+        const [late, inTime] = wrapper.get('[data-testid="trooper-table"]').findAll('tbody tr');
+
+        expect(late.get('[data-testid="late-badge"]').text()).toBe('Late');
+        expect(late.get('[data-testid="late-details"]').text()).toBe('Signed 11OCT26 03\u200A12Z, after the week ended');
+        expect(late.text()).toContain('Will attend');
+        expect(inTime.find('[data-testid="late-badge"]').exists()).toBe(false);
+    });
+
     it("names the leave source and last sync under a live draft's KPIs, and nothing when the server sends none (4.3, AD-20)", () => {
         expect(mountShow().get('[data-testid="loa-sync"]').text()).toBe('Leave from Forum thread, synced 08OCT26 09\u200A14Z');
 
@@ -913,6 +928,15 @@ describe('Reports/Show deadline banner', () => {
         expect(wrapper.find('[data-testid="report-deadline"]').text()).toContain('Report overdue by 24 h');
         // The deadline notice says it; the header does not say "Deadline passed" as well.
         expect(wrapper.find('[data-testid="countdown"]').exists()).toBe(false);
+    });
+
+    it('says nothing is due for a week before the portal was in use, even on its deadline day', () => {
+        vi.useFakeTimers({ now: new Date('2026-10-10T23:00:00Z') });
+        const wrapper = mountShow({ week: { ...props().week, notDue: true } });
+
+        expect(wrapper.find('[data-testid="report-deadline"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="countdown"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="not-due-line"]').text()).toBe('not due, before the portal was in use');
     });
 
     it('says "Deadline passed" once the week has left the overdue window and the banner is gone', () => {

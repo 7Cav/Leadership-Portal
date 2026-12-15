@@ -10,6 +10,7 @@ import {
     points,
     progress,
     reminderText,
+    unitLabel,
     visibleRows,
 } from '../reportRollup';
 
@@ -135,5 +136,13 @@ describe('outlineLine (Story 10.16)', () => {
         expect(outlineLine(leaf(1, 'A', 'sent', { sentAt: '2026-12-07T09:12:00Z' }), new Map())).toBe('Sent Mon 07DEC26 09 12Z · 9 troopers · RC 75% · SP n/a · 2 at risk');
         expect(outlineLine({ ...leaf(1, 'A', 'draft'), leader: 'SGT Miller.J' }, new Map())).toBe('SGT Miller.J · not sent yet');
         expect(outlineLine(leaf(1, 'A', 'not_started', { kpis: null }), new Map())).toBe('Leader vacant · not started');
+    });
+});
+
+describe('unitLabel', () => {
+    it('writes the regiment as 7Cav and every other callsign as stored', () => {
+        expect(unitLabel({ callsign: '7CAV', name: '7th Cavalry Regiment' })).toBe('7Cav');
+        expect(unitLabel({ callsign: 'A/1-7', name: 'Alpha Company' })).toBe('A/1-7');
+        expect(unitLabel({ callsign: null, name: 'Alpha Company' })).toBe('Alpha Company');
     });
 });
