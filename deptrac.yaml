@@ -15,7 +15,7 @@
 #   Kpi            → Repository, Model, Support\Time, Loa  # the one shared KPI service (AD-21)
 #   Milpac         → Repository, Model                     # what the Epic 6 pages show: the milpac and the readiness matrix
 #   Loa            → Repository, Model, Support\Time       # LOA source/staleness reader and week coverage (Epic 4)
-#   Rollcall       → Repository, Model                     # the template a unit resolves to (Epic 3)
+#   Rollcall       → Repository, Model, Support\Time       # the template a unit resolves to (Epic 3)
 #   Docs           → Authorization, Model                  # the in-portal guides, read from resources/docs (#408); Controller reaches it (#409)
 #   Bookmarks      → Authorization, Repository, Model, Docs  # the sidebar's bookmarks: which pages may be bookmarked and still opened
 #   Notification   → (nothing)                             # the bell's notification classes, sent from CommandHandler
@@ -229,9 +229,11 @@ deptrac:
       - Support\Time
     # What the rollcall screen shows and renders from (Epic 3): the template a unit resolves to, and later the
     # roster pre-filled for a week and the BBCode. Read-only. Controller reaches it from the rollcall page (Story 3.11).
+    # Support\Time because a late signature is one given after its Cav week ended (`LateSignature`, `WeekOf`, AD-11).
     Rollcall:
       - Repository
       - Model
+      - Support\Time
     # The in-portal guides (#408): markdown files in resources/docs, not database rows, so not a Repository. Reads only
     # those files and public/guide-img; never the DB or an external system. Authorization because which guides a
     # viewer may read follows their real authority (AD-8) and view-as (AD-9), through the ScopeResolver only.

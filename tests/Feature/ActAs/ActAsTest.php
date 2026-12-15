@@ -242,17 +242,16 @@ it('shows on the audit log who acted for whom', function () {
 it('counts rate limits against the Admin really signed in, not the person acted as: switching people opens no new bucket', function () {
     $secondTrooper = Trooper::factory()->create(['cav_id' => 902, 'status' => TrooperStatus::Combat]);
     $second = User::factory()->create(['cav_id' => 902, 'forum_user_id' => $secondTrooper->forum_user_id]);
-    $trooper = Trooper::factory()->create(['primary_section_id' => $this->section->id, 'status' => TrooperStatus::Combat]);
-    $upload = fn () => $this->actingAs($this->admin)->post("/troopers/{$trooper->id}/counseling", []);
+    $send = fn () => $this->actingAs($this->admin)->postJson("/reports/{$this->section->id}/2026-10-03/send", []);
 
-    // The counseling upload limit is 10 a minute. Every attempt counts, refused or not.
+    // The report send limit is 10 a minute. Every attempt counts, refused or not.
     startActing($this);
     foreach (range(1, 10) as $attempt) {
-        expect($upload()->status())->not->toBe(429);
+        expect($send()->status())->not->toBe(429);
     }
 
     $this->actingAs($this->admin)->delete('/act-as');
     startActing($this, $second);
 
-    $upload()->assertTooManyRequests();
+    $send()->assertTooManyRequests();
 });

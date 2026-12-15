@@ -11,6 +11,8 @@ import {
     readinessChecks,
     sentenceDiff,
 } from '../report';
+import { percent as rollupPercent } from '../reportRollup';
+import { percent as rosterPercent } from '../roster';
 
 const kpi = (key) => KPIS.find((k) => k.key === key);
 const trooper = (id, overrides = {}) => ({ id, name: `PFC T${id}`, rollcall: 'will_attend', status: 'present', atRisk: false, missed: 0, onLoa: false, ...overrides });
@@ -39,6 +41,19 @@ describe('KPI formatting', () => {
         expect(percent({ numerator: 1, denominator: 8 })).toBe(13);
         expect(percent({ numerator: 1, denominator: 3 })).toBe(33);
         expect(percent({ numerator: 0, denominator: 0 })).toBeNull();
+    });
+
+    // Floats land 23/40 * 100 just under 57.5, so Math.round once read 57 on the roster and the roll-up (#1025).
+    it.each([
+        { numerator: 23, denominator: 40, expected: 58 },
+        { numerator: 46, denominator: 80, expected: 58 },
+        { numerator: 69, denominator: 120, expected: 58 },
+        { numerator: 29, denominator: 200, expected: 15 },
+        { numerator: 113, denominator: 200, expected: 57 },
+    ])('rounds $numerator/$denominator to $expected percent in every helper', ({ numerator, denominator, expected }) => {
+        expect(percent({ numerator, denominator })).toBe(expected);
+        expect(rollupPercent({ numerator, denominator })).toBe(expected);
+        expect(rosterPercent([numerator, denominator])).toBe(expected);
     });
 
     it('shows no change when there is no delta or the rate had nothing eligible', () => {

@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\RollcallPostCheck;
 use App\Models\SectionPractice;
 use App\Models\Unit;
 use Carbon\CarbonInterface;
@@ -98,15 +99,33 @@ interface SectionPracticeRepository
     public function weekStatuses(int $sectionId, CarbonInterface $firstWeek, CarbonInterface $lastWeek, array $excused = []): Collection;
 
     /**
-     * `$threadUrl` is the forum thread it was posted in (#703); null keeps the one recorded before.
+     * `$threadUrl` is the forum thread it was posted in (#703); null keeps the one recorded before. A link that differs
+     * from the one recorded clears the post check ({@see recordPostCheck()}): it was about the other thread.
      */
     public function markRollcallPosted(SectionPractice $practice, int $userId, ?string $threadUrl = null): SectionPractice;
 
     /**
      * Puts back the posted stamp the last {@see markRollcallPosted()} replaced, once: the undo is used up. Null when
-     * there is nothing to undo: none was replaced (the first stamp is the post itself), or it was undone already.
+     * there is nothing to undo: none was replaced (the first stamp is the post itself), or it was undone already. The
+     * post check is cleared with it, to be read again for the stamp put back.
      */
     public function undoRollcallPosted(SectionPractice $practice): ?SectionPractice;
+
+    /**
+     * Record what the reply reader found about the roll call post in `$threadUrl` ({@see RollcallPostCheck}), stamped
+     * now. Written only while the practice still links that very thread, so a read that started before the leader
+     * changed the link does not stamp the new one with the old thread's result. Returns whether it was written.
+     */
+    public function recordPostCheck(SectionPractice $practice, string $threadUrl, RollcallPostCheck $check, ?string $detail = null): bool;
+
+    /**
+     * The other practices marked posted whose thread link may point at thread `$threadId`, with their section loaded:
+     * a cheap match on the id in the link, so a caller that needs the exact answer reads each link again
+     * (the forum seam's `threadIdFromUrl()`). Generated demo practices and `$exceptId` are left out.
+     *
+     * @return Collection<int, SectionPractice>
+     */
+    public function postedLinkingThread(int $threadId, int $exceptId): Collection;
 
     /**
      * The practices from `$firstWeek` on whose roll call was marked posted with a thread link (#703), for the reader of

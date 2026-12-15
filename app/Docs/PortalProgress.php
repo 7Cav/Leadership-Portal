@@ -5,17 +5,16 @@ namespace App\Docs;
 /**
  * Which getting started tutorial steps the portal can tick off by itself, from what it knows the reader has already
  * done (the facts come from `DocsProgressRepository`, read by the controller). A step listed here shows as "Done in
- * the portal" and cannot be unticked; every other step keeps the reader's own tick. "Where to get help" has nothing to
- * check, so it stays a manual tick.
+ * the portal" and cannot be unticked; every other step keeps the reader's own tick.
  */
 final class PortalProgress
 {
-    /** Always true: a reader on a docs page is signed in. */
+    /** Always true: a reader on a docs page is signed in, so has seen Home. */
     public const SIGNED_IN = 'signed_in';
 
     /** fact => the tutorial step it ticks */
     private const MAP = [
-        self::SIGNED_IN => 'sign-in-and-find-your-unit',
+        self::SIGNED_IN => 'your-week-on-home',
         'roster' => 'read-your-roster',
         'rollcall' => 'run-roll-call',
         'practice_slot' => 'set-your-practice-slot',

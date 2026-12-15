@@ -1,51 +1,35 @@
 ---
 title: Practice in the tutorial
-summary: Run roll call, send a report and read the roster on practice data, where nothing you do counts.
+summary: Run roll call, send a report and read the roster on a made-up section, where nothing you do counts.
 section: basics
 order: 9
-updated: 2026-11-13
+updated: 2026-12-13
 audience: everyone
 minutes: 15
 ---
 
-> [!why] The tutorial is the portal itself with a made-up unit in it. You can click everything, send everything and make mistakes, and none of it reaches real troopers, the forum, Discord, the staff Sheet or the audit log.
+> [!why] The tutorial is the real portal with a made-up unit in it. You can click everything, send everything and make mistakes. None of it reaches real troopers, the forum, the staff sheet or the real audit log.
 
 ## Start the tutorial
 
-1. Open **Docs** in the sidebar.
-2. Under Getting started tutorial, choose **Start the tutorial**.
-3. The portal gets a blue frame and a blue bar at the top. That is how you know you are in the tutorial.
+Open **Docs** in the sidebar and choose **Practise on made-up data** in the Getting started box. A blue bar appears at the top of every page while you are in the tutorial, so you always know you are on practice data.
 
-## Follow the steps
+## Follow the card
 
-1. A card at the bottom right says what to do on this step, with a short checklist.
-2. The checklist ticks itself as you do each thing on the page.
-3. **Next step** opens once every item on the checklist is ticked. Choose **Skip** to move on without them, or **Back** to return to a step. The dots in the blue bar show where you are.
-4. The steps follow your billet. A Section Leader runs roll call and sends the section report. HQ staff also send a staff report. Everyone reads the roster, and Admins also look at the Admin pages.
+A card at the bottom right says what to do, with a short checklist. The next thing to click has a blue outline on the page, and the checklist ticks itself as you go. When every item is ticked, choose **Next step**. **Skip** moves on without them and **Back** returns to the step before.
+
+The steps follow your billet. A section leader runs roll call and sends the section report. HQ staff also send a staff report. Everyone reads the roster, and Admins also look at the Admin pages.
 
 ## The practice unit
 
-1. Your practice unit is 9-7, a made-up battalion with Alpha Company, 1st Platoon and two sections.
-2. You are in it at your own level: a Section Leader leads 1st Section, a Platoon Leader leads 1st Platoon.
-3. Every other trooper is made up, apart from two of the people who build the portal.
-4. The practice data is yours alone. Nobody else sees what you do in it.
+Your practice unit is 9-7, a made-up battalion with Alpha Company, 1st Platoon and two sections. You are in it at your own level: a section leader leads 1st Section, a platoon leader leads 1st Platoon. Every other trooper is made up, and the practice data is yours alone.
 
-> [!good-to-know] The practice troopers are made up, so **View on 7cav.us** on their milpac opens the milpac of one of the portal's maintainers instead. When the last step is done, the card says **Finished**.
-
-> [!good-to-know] When you finish a step, the same step of the Getting started tutorial is ticked too.
+> [!good-to-know] **View on 7cav.us** on a practice trooper's page opens the milpac of one of the portal's maintainers, as the practice troopers have none. When you finish a step, the same step of the Getting started guides is ticked too.
 
 ## Fixing problems tutorial
 
-If you lead a unit, a second tutorial practises what to do when a roll call or a report does not go smoothly.
-
-1. On the guides home, under Fixing problems tutorial, choose **Start**.
-2. Mark a trooper who made up the practice elsewhere **Make-up complete**.
-3. Add a trooper from 2nd Section who played at your practice but was not seen by the game server as a guest. They get a make-up on their own section's roll call.
-4. Get 1st Section's report sent: confirm the practice, give a missed trooper a reason, and say whether they made up the practice.
-5. A Platoon Leader and above also chase 2nd Section's report: select it on the roll-up, choose **Copy reminder** for its leader, then **Open roll call**.
+If you lead a unit, a second tutorial, under Fixing problems tutorial on the guides home, practises what to do when the week does not go smoothly. You mark a trooper who made up practice elsewhere **Make-up complete**, add a trooper from 2nd Section who played at your practice as a guest, and get 1st Section's report sent by fixing what blocks it. A platoon leader and above also chase 2nd Section's missing report.
 
 ## Start over or leave
 
-1. Choose **Start over** in the blue bar to get fresh practice data and begin again.
-2. Choose **Exit tutorial** to go back to the guides home. Your practice data is removed.
-3. View as and Act as are not available in the tutorial. Stop them before you start it.
+**Start over** in the blue bar gives you fresh practice data. **Exit tutorial** takes you back to the guides home and removes your practice data. View as and Act as are not available in the tutorial: stop them before you start it.

@@ -48,9 +48,13 @@ class UnmatchedPlayerResolutionException extends RuntimeException
         return new self("That trooper's ID on this game has changed since the link, so it was not undone. Check it on Game identities.");
     }
 
-    public static function notInSection(): self
+    /**
+     * A guest link to a trooper outside the leader's scope who already holds another ID on the game: only their own
+     * leader may change it, so no replace is offered.
+     */
+    public static function guestHasIdentity(string $name, string $gameLabel): self
     {
-        return new self("Choose a trooper from this section: a pre-mark counts only in a trooper's own section.");
+        return new self("{$name} already has a {$gameLabel} ID. Only their own leader can change it, on Game identities. Add them as a guest instead.");
     }
 
     public static function alreadyHasIdentity(string $platformId, string $gameLabel): self

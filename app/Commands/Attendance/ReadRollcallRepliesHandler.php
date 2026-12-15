@@ -7,11 +7,14 @@ use App\Integration\Forum\Data\ForumPost;
 use App\Integration\Forum\ForumApi;
 use App\Integration\Forum\ForumRequestException;
 use App\Models\Attendance;
+use App\Models\RollcallPostCheck;
+use App\Models\RollcallReply;
 use App\Models\RollcallSignature;
 use App\Models\RollcallSource;
 use App\Models\SectionPractice;
 use App\Models\SyncRun;
 use App\Models\Trooper;
+use App\Models\Unit;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\RollcallReplyRepository;
 use App\Repositories\RollcallReplyWrite;
@@ -19,10 +22,14 @@ use App\Repositories\SectionPracticeRepository;
 use App\Repositories\SyncRunRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
+use App\Repositories\UserRepository;
 use App\Repositories\WeeklyReportRepository;
+use App\Rollcall\ChainOfCommand;
 use App\Rollcall\ReplyAnswer;
+use App\Support\Time\WeekLabel;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -61,9 +68,21 @@ use Throwable;
  * system pre-mark ({@see MarkAttendanceHandler::preMark()}), the writes are not one transaction with that check, so a
  * report sent in the moment between the two can still see this week's last signatures land.
  *
+ * The same read checks the roll call post itself, with no extra call to the forum: the thread's opening post must be
+ * visible and written by a leader of the section or of a unit above it ({@see ChainOfCommand::leaders()}, matched by
+ * forum user id, or by whole username for a leader with no forum id cached, as replies are), or by the user who marked
+ * the roll call posted. Otherwise the week is flagged: no opening post, one deleted or awaiting moderation, one by
+ * someone else, or a thread also linked as another section's or another week's roll call. A link that is not a thread,
+ * a thread too long to read and a thread the forum refuses for good are recorded as a flag too; a forum that does not
+ * answer, or fails for the moment, says nothing about the post, so the last result stands. What was found is kept on the
+ * practice ({@see RollcallPostCheck}, {@see SectionPracticeRepository::recordPostCheck()}) with when it was read, and is
+ * cleared when the leader links another thread or undoes the posted mark.
+ *
  * One week can also be read on demand ({@see readOne()}): a leader's "Read replies now" on a posted roll call. Both
  * paths share one cache lock ({@see LOCK}), so an on-demand read never runs beside the hourly one; the hourly run waits
- * for it, the on-demand read is refused while the hourly one runs. An Admin may stand in for a trooper on one roll call
+ * for it, the on-demand read is refused while the hourly one runs. Once the lock is let go, the section's leaders are
+ * told about each reply that newly says the trooper cannot attend or asks for a make-up ({@see RollcallReplyAlerts}),
+ * never for a demo practice; a failure there never fails the read. An Admin may stand in for a trooper on one roll call
  * for testing ({@see RollcallTestSigner}): their own replies on that thread are read as that trooper's.
  */
 class ReadRollcallRepliesHandler
@@ -73,6 +92,9 @@ class ReadRollcallRepliesHandler
 
     /** The most pages of one thread a run reads; a roll call thread is a page or two. */
     private const MAX_PAGES = 20;
+
+    /** The answers a section's leaders are told about when a reply first gives them. */
+    private const ALERTED = [RollcallSignature::CannotAttend, RollcallSignature::MakeupRequested];
 
     /** The lock every read of the replies holds, so the hourly run and an on-demand read never write at once. */
     public const LOCK = 'rollcall-replies:read';
@@ -94,6 +116,9 @@ class ReadRollcallRepliesHandler
         private readonly SyncRunRepository $syncRuns,
         private readonly RollcallTestSigner $testSigners,
         private readonly DemoMode $demoMode,
+        private readonly RollcallReplyAlerts $alerts,
+        private readonly ChainOfCommand $chain,
+        private readonly UserRepository $users,
     ) {}
 
     /**
@@ -110,7 +135,10 @@ class ReadRollcallRepliesHandler
      */
     public function handle(int|string $triggeredBy = 'system'): RollcallRepliesRead
     {
-        return Cache::lock(self::LOCK, self::LOCK_SECONDS)->block(self::LOCK_WAIT_SECONDS, fn () => $this->readAll($triggeredBy));
+        $read = Cache::lock(self::LOCK, self::LOCK_SECONDS)->block(self::LOCK_WAIT_SECONDS, fn () => $this->readAll($triggeredBy));
+        $this->alerts->send($read->alerts);
+
+        return $read;
     }
 
     /**
@@ -132,6 +160,19 @@ class ReadRollcallRepliesHandler
             throw RollcallWeekLockedException::for($practice->section_id, $practice->week_start);
         }
 
+        $read = $this->readOneLocked($practice, $triggeredBy, $quiet);
+        $this->alerts->send($read->alerts);
+
+        return $read;
+    }
+
+    /**
+     * {@see readOne()} under the lock, which is let go before the leaders are told.
+     *
+     * @throws RepliesReadBusyException|UnreadableThreadException|ForumRequestException
+     */
+    private function readOneLocked(SectionPractice $practice, int|string $triggeredBy, bool $quiet): RollcallRepliesRead
+    {
         $lock = Cache::lock(self::LOCK, self::LOCK_SECONDS);
 
         if (! $lock->get()) {
@@ -230,24 +271,42 @@ class ReadRollcallRepliesHandler
      */
     private function readWeek(SectionPractice $practice): RollcallRepliesRead
     {
-        $threadId = $this->forum->threadIdFromUrl((string) $practice->rollcall_thread_url)
-            ?? throw UnreadableThreadException::notAThread();
+        $threadUrl = (string) $practice->rollcall_thread_url;
 
-        $section = $this->units->find($practice->section_id);
+        try {
+            $threadId = $this->forum->threadIdFromUrl($threadUrl) ?? throw UnreadableThreadException::notAThread();
 
-        if ($section === null) {
-            return new RollcallRepliesRead;
+            $section = $this->units->find($practice->section_id);
+
+            if ($section === null) {
+                return new RollcallRepliesRead;
+            }
+
+            $roster = $this->troopers->onRollcall($section, $practice->week_start)->troopers;
+            [$latest, $opening] = $this->readThread($threadId, $roster->all(), $this->standIn($practice, $roster->pluck('id')->map(fn ($id) => (int) $id)->all()));
+        } catch (UnreadableThreadException $e) {
+            $this->practices->recordPostCheck($practice, $threadUrl, RollcallPostCheck::Unreadable, $e->getMessage());
+
+            throw $e;
+        } catch (ForumRequestException $e) {
+            // Only a refusal for good says something about the link; a forum that is down leaves the last result.
+            if ($e->isPermanent()) {
+                $this->practices->recordPostCheck($practice, $threadUrl, RollcallPostCheck::Unreadable, 'the forum refused it, so it is gone or hidden from the portal');
+            }
+
+            throw $e;
         }
-
-        $roster = $this->troopers->onRollcall($section, $practice->week_start)->troopers;
-        $latest = $this->latestReplies($threadId, $roster->all(), $this->standIn($practice, $roster->pluck('id')->map(fn ($id) => (int) $id)->all()));
 
         // The report may have been sent while the thread was read.
         if ($this->reports->isSentFor($practice->section_id, $practice->week_start)) {
             return new RollcallRepliesRead;
         }
 
+        [$check, $detail] = $this->checkPost($practice, $section, $threadId, $opening);
+        $this->practices->recordPostCheck($practice, $threadUrl, $check, $detail);
+
         $answers = array_map(fn (ForumPost $post) => ReplyAnswer::read($post->message), $latest);
+        $before = $this->replies->forPractice($practice);
 
         $this->replies->replace($practice, array_values(array_map(
             fn (int $trooperId) => new RollcallReplyWrite(
@@ -287,20 +346,61 @@ class ReadRollcallRepliesHandler
             signed: $signed,
             cleared: $cleared,
             unrecognised: count(array_filter($answers, fn (?RollcallSignature $answer) => $answer === null)),
+            alerts: $practice->is_demo ? [] : $this->newAlerts($practice, $section, $roster->keyBy('id')->all(), $latest, $answers, $before),
         );
     }
 
     /**
-     * Each roll call trooper's latest visible reply on the thread, keyed by trooper id. Every page is read; a thread
-     * longer than {@see MAX_PAGES} is refused rather than read in part.
+     * The replies the section's leaders are told about ({@see RollcallReplyAlerts}): a trooper's latest reply that says
+     * they cannot attend or asks for a make-up, when the stored reply before this read was another post or said
+     * something else. A reply already read is never told twice, and a trooper who changes their answer is told again.
+     *
+     * @param  array<int, Trooper>  $roster  keyed by trooper id
+     * @param  array<int, ForumPost>  $latest
+     * @param  array<int, RollcallSignature|null>  $answers
+     * @param  Collection<int, RollcallReply>  $before  the practice's replies before this read, keyed by trooper id
+     * @return list<RollcallReplyAlert>
+     */
+    private function newAlerts(SectionPractice $practice, Unit $section, array $roster, array $latest, array $answers, Collection $before): array
+    {
+        $alerts = [];
+
+        foreach ($latest as $trooperId => $post) {
+            $answer = $answers[$trooperId] ?? null;
+            $stored = $before->get($trooperId);
+            $trooper = $roster[$trooperId] ?? null;
+
+            if (! in_array($answer, self::ALERTED, true) || $trooper === null
+                || ($stored !== null && (int) $stored->forum_post_id === $post->postId && $stored->answer === $answer)) {
+                continue;
+            }
+
+            $alerts[] = new RollcallReplyAlert(
+                sectionId: $section->id,
+                section: (string) ($section->callsign ?? $section->name),
+                weekStart: CarbonImmutable::instance($practice->week_start),
+                trooperId: $trooperId,
+                trooperCavId: $trooper->cav_id === null ? null : (int) $trooper->cav_id,
+                trooper: $trooper->display_name,
+                answer: $answer,
+            );
+        }
+
+        return $alerts;
+    }
+
+    /**
+     * Each roll call trooper's latest visible reply on the thread, keyed by trooper id, and the thread's opening post
+     * whatever its state (null when the forum sent none). Every page is read; a thread longer than {@see MAX_PAGES} is
+     * refused rather than read in part.
      *
      * @param  list<Trooper>  $roster
      * @param  array<int, int>  $standIn  an Admin's forum user id => the roll call trooper their replies count for
-     * @return array<int, ForumPost>
+     * @return array{0: array<int, ForumPost>, 1: ?ForumPost}
      *
      * @throws UnreadableThreadException
      */
-    private function latestReplies(int $threadId, array $roster, array $standIn = []): array
+    private function readThread(int $threadId, array $roster, array $standIn = []): array
     {
         $byForumId = [];
         $byName = [];
@@ -316,13 +416,20 @@ class ReadRollcallRepliesHandler
         }
 
         $latest = [];
+        $opening = null;
         $page = 1;
 
         do {
             $posts = $this->forum->fetchThreadPosts($threadId, $page);
 
             foreach ($posts->posts as $post) {
-                if ($post->isFirstPost || ! $post->isVisible() || $post->userId <= 0) {
+                if ($post->isFirstPost) {
+                    $opening ??= $post;
+
+                    continue;
+                }
+
+                if (! $post->isVisible() || $post->userId <= 0) {
                     continue;
                 }
 
@@ -349,7 +456,66 @@ class ReadRollcallRepliesHandler
 
         ksort($latest);
 
-        return $latest;
+        return [$latest, $opening];
+    }
+
+    /**
+     * What the thread's opening post says about the roll call post: found, or the first flag that applies, with its
+     * detail ({@see RollcallPostCheck}).
+     *
+     * @return array{0: RollcallPostCheck, 1: ?string}
+     */
+    private function checkPost(SectionPractice $practice, Unit $section, int $threadId, ?ForumPost $opening): array
+    {
+        if ($opening === null) {
+            return [RollcallPostCheck::Missing, null];
+        }
+
+        if (! $opening->isVisible()) {
+            return [RollcallPostCheck::Hidden, $opening->messageState];
+        }
+
+        if (! $this->byLeader($practice, $section, $opening)) {
+            return [RollcallPostCheck::NotLeader, $opening->userId > 0 && filled($opening->username) ? $opening->username : 'a guest'];
+        }
+
+        // The same thread can be one roll call only: another week's or another section's link to it is a copy-paste slip.
+        $others = $this->practices->postedLinkingThread($threadId, $practice->id)
+            ->filter(fn (SectionPractice $other) => $this->forum->threadIdFromUrl((string) $other->rollcall_thread_url) === $threadId)
+            ->values();
+
+        if ($others->isNotEmpty()) {
+            $first = $others->first();
+            $whose = $first->section_id === $practice->section_id ? "this section's roll call" : 'the roll call of '.($first->section?->callsign ?? $first->section?->name ?? 'another section');
+            $more = $others->count() > 1 ? ' and '.($others->count() - 1).' more' : '';
+
+            return [RollcallPostCheck::Shared, "{$whose} for the week ending ".WeekLabel::ending($first->week_start).$more];
+        }
+
+        return [RollcallPostCheck::Found, null];
+    }
+
+    /**
+     * Whether the opening post's author leads the section or a unit above it, or marked the roll call posted. Matched by
+     * forum user id, and for a leader with no forum id cached yet by whole username, ignoring case, as replies are.
+     */
+    private function byLeader(SectionPractice $practice, Unit $section, ForumPost $post): bool
+    {
+        if ($post->userId <= 0) {
+            return false;
+        }
+
+        $marker = $practice->rollcall_posted_by === null ? null : $this->users->find((int) $practice->rollcall_posted_by);
+
+        if ($marker?->forum_user_id !== null && (int) $marker->forum_user_id === $post->userId) {
+            return true;
+        }
+
+        $name = mb_strtolower(trim($post->username));
+
+        return $this->chain->leaders($section)->contains(fn (Trooper $leader) => $leader->forum_user_id !== null
+            ? (int) $leader->forum_user_id === $post->userId
+            : filled($leader->username) && mb_strtolower(trim((string) $leader->username)) === $name);
     }
 
     /**

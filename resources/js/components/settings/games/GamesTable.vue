@@ -1,5 +1,5 @@
 <script setup>
-import { PhGameController } from '@phosphor-icons/vue';
+import { PhGameController, PhWarningCircle } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -39,6 +39,14 @@ function calendarsLine(game) {
     const parts = CALENDAR_KINDS.filter((kind) => game.eventCalendars?.[kind.value]?.length).map((kind) => `${kind.label} ${game.eventCalendars[kind.value].join(', ')}`);
     return parts.length ? parts.join(' · ') : null;
 }
+// "Forum calendar 19 not read at the last sync", for an Admin, when a calendar the game names could not be read.
+function unreadLine(game) {
+    const ids = (game.unreadCalendars ?? []).map((calendar) => calendar.id);
+    if (!ids.length) return null;
+
+    return `${ids.length === 1 ? 'Forum calendar' : 'Forum calendars'} ${ids.join(', ')} not read at the last sync`;
+}
+const unreadReasons = (game) => (game.unreadCalendars ?? []).map((calendar) => `${calendar.id}: ${calendar.reason}`).join('\n');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const zulu = (at) => `${forumDateTime(at)}Z`;
 // The calendar tags and forum calendars, kept out of the row's two lines: a tooltip on the usage line.
@@ -74,12 +82,18 @@ function serverNote(game) {
 
     return null;
 }
+// The phone card (see the template): the game and its actions on top, each other value on a line of its own under them.
+const PHONE_ROW = 'max-sm:grid max-sm:h-auto max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start max-sm:gap-y-1 max-sm:py-3';
+const PHONE_CELL =
+    'max-sm:order-3 max-sm:col-span-2 max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-2 max-sm:px-4 max-sm:py-0 max-sm:before:text-[12px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]';
 </script>
 
 <template>
     <section class="overflow-clip rounded-md border border-border bg-card" aria-label="Games">
         <Table v-if="games.length" class="text-[14px]">
-            <TableHeader>
+            <!-- On a phone each game is a small card (the header row hidden, each value naming itself): as a table the words
+                 wrapped one per line and Edit sat past the right edge (13DEC26). -->
+            <TableHeader class="max-sm:hidden">
                 <TableRow class="hover:bg-transparent">
                     <TableHead class="h-10 px-4 text-[12px] font-semibold text-muted-foreground">Game</TableHead>
                     <TableHead class="h-10 text-[12px] font-semibold text-muted-foreground">Player IDs</TableHead>
@@ -93,9 +107,9 @@ function serverNote(game) {
                     v-for="game in games"
                     :key="game.id"
                     :data-testid="`game-row-${game.slug}`"
-                    :class="[game.retired ? 'text-muted-foreground' : '', game.id === selectedId || readings?.[game.id]?.state === 'failing' ? 'bg-muted/60' : '']"
+                    :class="[PHONE_ROW, game.retired ? 'text-muted-foreground' : '', game.id === selectedId || readings?.[game.id]?.state === 'failing' ? 'bg-muted/60' : '']"
                 >
-                    <TableCell class="px-4 py-2.5 whitespace-normal">
+                    <TableCell class="px-4 py-2.5 whitespace-normal max-sm:order-1 max-sm:py-0">
                         <p class="flex flex-wrap items-center gap-2 font-semibold">
                             {{ game.name }}
                             <span v-if="game.abbreviation" :data-testid="`abbreviation-${game.slug}`" class="font-mono text-[11px] font-semibold text-muted-foreground">{{ game.abbreviation }}</span>
@@ -108,8 +122,13 @@ function serverNote(game) {
                                 · <span :data-testid="`event-calendars-${game.slug}`">{{ calendarsLine(game) ? `Forum calendars: ${calendarsLine(game)}` : 'No forum calendars' }}</span>
                             </span>
                         </p>
+                        <p v-if="unreadLine(game)" class="flex items-center gap-1 text-[12px] text-warning" :title="unreadReasons(game)" :data-testid="`unread-calendars-${game.slug}`">
+                            <PhWarningCircle class="size-3.5 shrink-0" aria-hidden="true" />
+                            {{ unreadLine(game) }}
+                            <span class="sr-only">: {{ unreadReasons(game) }}</span>
+                        </p>
                     </TableCell>
-                    <TableCell class="py-2.5 whitespace-normal" :title="[game.idKinds.join(', '), game.checkedKinds?.length ? `Shape checked: ${game.checkedKinds.join(', ')}` : null].filter(Boolean).join('. ')">
+                    <TableCell :class="['py-2.5 whitespace-normal', PHONE_CELL]" data-label="Player IDs" :title="[game.idKinds.join(', '), game.checkedKinds?.length ? `Shape checked: ${game.checkedKinds.join(', ')}` : null].filter(Boolean).join('. ')">
                         <span :data-testid="`kinds-${game.slug}`">{{ game.idKinds[0] }}<span v-if="game.idKinds.length > 1" class="text-muted-foreground"> +{{ game.idKinds.length - 1 }}<span class="sr-only">: {{ game.idKinds.slice(1).join(', ') }}</span></span></span>
                         <span v-if="game.checkedKinds?.length" class="sr-only" :data-testid="`checked-kinds-${game.slug}`">Shape checked: {{ game.checkedKinds.join(', ') }}</span>
                         <button
@@ -122,8 +141,8 @@ function serverNote(game) {
                             {{ accountLabel(game) }}
                         </button>
                     </TableCell>
-                    <TableCell class="py-2.5 whitespace-normal" :data-testid="`interface-${game.slug}`">{{ interfaceLabel(game.interface) }}</TableCell>
-                    <TableCell v-if="readings" class="py-2.5 whitespace-normal">
+                    <TableCell :class="['py-2.5 whitespace-normal', PHONE_CELL]" data-label="Attendance read by" :data-testid="`interface-${game.slug}`">{{ interfaceLabel(game.interface) }}</TableCell>
+                    <TableCell v-if="readings" :class="['py-2.5 whitespace-normal', PHONE_CELL]" data-label="Reading">
                         <button v-if="opensConnections(game)" type="button" class="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" :aria-label="`${game.name} connections: ${READING[readings[game.id].state].label}`" :title="serverNote(game) ?? undefined" :data-testid="`reading-${game.slug}`" @click="emit('connections', game)">
                             <StatusLabel :tone="READING[readings[game.id].state].tone" :dashed="!!READING[readings[game.id].state].dashed" class="cursor-pointer">{{ READING[readings[game.id].state].label }}</StatusLabel>
                         </button>
@@ -131,7 +150,7 @@ function serverNote(game) {
                         <p v-if="readingLine(game)" class="mt-0.5 text-[12px] whitespace-nowrap text-muted-foreground" :data-testid="`reading-line-${game.slug}`">{{ readingLine(game) }}</p>
                         <span v-if="serverNote(game)" class="sr-only" :data-testid="`env-${game.id}`">{{ serverNote(game) }}</span>
                     </TableCell>
-                    <TableCell v-if="isAdmin" class="px-4 py-2 text-right">
+                    <TableCell v-if="isAdmin" class="px-4 py-2 text-right max-sm:order-2 max-sm:row-span-1 max-sm:py-0">
                         <span class="inline-flex items-center gap-1">
                             <Button variant="ghost" size="sm" :data-testid="`edit-${game.slug}`" @click="emit('edit', game)">Edit</Button>
                             <RowMenu :label="`More for ${game.name}`">

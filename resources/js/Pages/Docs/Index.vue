@@ -118,12 +118,12 @@ function moveRole(event, index) {
                     <div class="min-w-0 flex-1 basis-[18rem]">
                         <h2 id="docs-tutorial-title" class="text-[16px] leading-6 font-semibold">Getting started tutorial</h2>
                         <p class="mt-1 text-muted-foreground">
-                            {{ tutorial.steps.length }} short steps, from signing in to sending your weekly report. Each one has a page to try it on, or try them all in the tutorial, on practice data.
+                            {{ tutorial.steps.length }} short steps, from Home to sending your weekly report. Read them below, or practise the weekly loop on a made-up section where nothing you do counts.
                         </p>
                     </div>
                     <div class="flex shrink-0 flex-col items-stretch gap-2">
                         <Button variant="primary" v-if="!inTutorial" :disabled="starting" data-testid="docs-tutorial-practice" @click="startTutorial()">
-                            <PhGraduationCap weight="bold" />Start the tutorial
+                            <PhGraduationCap weight="bold" />Practise on made-up data
                         </Button>
                         <Button as-child :variant="inTutorial ? 'primary' : 'secondary'">
                             <Link :href="resume.url" data-testid="docs-tutorial-start">{{ tutorialAction }}</Link>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Authorization\ActAs;
+use App\Authorization\PortalRole;
 use App\Authorization\ServingSession;
 use App\Commands\ActAs\StopActingAs;
 use App\Commands\Auth\Admission;
@@ -34,6 +35,9 @@ class ForumAuthController extends Controller
 {
     /** The session key holding the single-use OAuth CSRF `state` nonce. */
     private const STATE_KEY = 'forum_oauth_state';
+
+    /** The session key holding the single-use PKCE code verifier, when PKCE is on. */
+    private const VERIFIER_KEY = 'forum_oauth_verifier';
 
     /** The session key holding the address the sign-in was started from, for its audit entry. */
     private const VIA_KEY = 'forum_oauth_via';
@@ -78,6 +82,10 @@ class ForumAuthController extends Controller
         $result = $command->handle();
 
         $request->session()->put(self::STATE_KEY, $result->state);
+        // Forget, not leave, when PKCE is off: a verifier from an earlier attempt must not outlive it.
+        $result->codeVerifier !== null
+            ? $request->session()->put(self::VERIFIER_KEY, $result->codeVerifier)
+            : $request->session()->forget(self::VERIFIER_KEY);
         $request->session()->put(self::VIA_KEY, $request->getSchemeAndHttpHost());
 
         return redirect()->away($result->authorizeUrl);
@@ -92,9 +100,11 @@ class ForumAuthController extends Controller
      * session starts only for an Admin or a user linked to a serving trooper
      * ({@see AdmitServingMember}); everyone else goes back to the login screen with the reason.
      */
-    public function callback(Request $request, CompleteForumLogin $command, EnrichCavProfile $enrich, AdmitServingMember $admit, ServingSession $serving, RecordSignIn $record): RedirectResponse
+    public function callback(Request $request, CompleteForumLogin $command, EnrichCavProfile $enrich, AdmitServingMember $admit, ServingSession $serving, RecordSignIn $record, PortalRole $role): RedirectResponse
     {
         $expectedState = $request->session()->pull(self::STATE_KEY);
+        $codeVerifier = $request->session()->pull(self::VERIFIER_KEY);
+        $codeVerifier = is_string($codeVerifier) ? $codeVerifier : null;
         // Where the sign-in started, for the audit entry: the callback's own address when the session lost it.
         $via = $request->session()->pull(self::VIA_KEY);
         $via = is_string($via) ? $via : $request->getSchemeAndHttpHost();
@@ -103,9 +113,12 @@ class ForumAuthController extends Controller
         $headedTo = is_string($headedTo) ? mb_strimwidth($headedTo, 0, self::HEADED_TO_LIMIT, '...') : null;
         $providedState = $request->query('state');
 
+        // With PKCE on, a session that lost its verifier fails like a lost state: the code
+        // could not be redeemed anyway, and it is the same expired-session or forged-callback signal.
         $stateOk = is_string($expectedState)
             && is_string($providedState)
-            && hash_equals($expectedState, $providedState);
+            && hash_equals($expectedState, $providedState)
+            && ($codeVerifier !== null || ! $command->requiresVerifier());
 
         // A cancelled consent is benign; a state mismatch (CSRF / expired session) and a
         // code-less, error-less callback (OAuth protocol violation) are not — log those
@@ -115,7 +128,7 @@ class ForumAuthController extends Controller
         }
 
         if (! $stateOk) {
-            Log::warning('Forum OAuth callback rejected: state missing or mismatched (possible CSRF or expired session).');
+            Log::warning('Forum OAuth callback rejected: state or PKCE verifier missing or mismatched (possible CSRF or expired session).');
 
             return $this->backToLogin('Sign-in was cancelled or could not be verified. Try again.');
         }
@@ -128,7 +141,7 @@ class ForumAuthController extends Controller
         }
 
         try {
-            $user = $command->handle((string) $request->query('code'));
+            $user = $command->handle((string) $request->query('code'), $codeVerifier);
         } catch (ForumLoginException $e) {
             // Generic message to the user; the cause chain (HTTP status / stage) is
             // reported so a wrong secret or a changed forum payload is debuggable.
@@ -158,6 +171,14 @@ class ForumAuthController extends Controller
             return $this->backToLogin($admission === Admission::Unverifiable
                 ? 'Could not reach the Cav roster to confirm your membership. Try again in a few minutes.'
                 : 'Your forum account is not linked to a serving 7Cav milpac.');
+        }
+
+        // A serving trooper with no role in the portal gets no session either (13DEC26): the portal is for leadership.
+        if ($role->refuses($user)) {
+            Log::info('Sign-in refused: the trooper holds no role in the portal.', ['user_id' => $user->getKey(), 'forum_user_id' => $user->forum_user_id]);
+            $record->refused($user, 'Refused: no leadership role in the portal', $via, $headedTo);
+
+            return $this->backToLogin(PortalRole::MESSAGE);
         }
 
         Auth::login($user);

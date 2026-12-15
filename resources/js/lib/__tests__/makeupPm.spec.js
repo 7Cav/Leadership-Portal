@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeupPmTitle, makeupPmUrl } from '../makeupPm';
+import { makeupPmTitle, makeupPmUrl, practiceWhen } from '../makeupPm';
 
 // The makeup PM is only a link to the forum's own "Start conversation" form (XenForo `conversations/add`),
 // pre-filled with the recipient and a title. The portal never sends anything to the forum.
@@ -13,6 +13,13 @@ describe('makeupPmTitle', () => {
 
     it('lists several missed weeks oldest first, without repeats', () => {
         expect(makeupPmTitle(['2026-10-03', '2026-09-26', '2026-10-03'])).toBe('Section practice makeup: weeks 26SEP26 to 02OCT26, 03OCT26 to 09OCT26');
+    });
+
+    it('names the practice picked in the make-up finder at the end', () => {
+        const practice = { designation: '2/1/A/1-7', start: '2026-12-17T02:00:00Z' };
+
+        expect(makeupPmTitle(['2026-12-12'], practice)).toBe('Section practice makeup: week 12DEC26 to 18DEC26, at 2/1/A/1-7 Thu 17DEC26 0200Z');
+        expect(makeupPmTitle([], practice)).toBe('Section practice makeup, at 2/1/A/1-7 Thu 17DEC26 0200Z');
     });
 
     it('falls back to a plain title when no week is known or a value is not a date', () => {
@@ -54,5 +61,12 @@ describe('makeupPmUrl', () => {
         expect(makeupPmUrl('', 'A.B', [])).toBeNull();
         expect(makeupPmUrl('javascript:alert(1)', 'A.B', [])).toBeNull();
         expect(makeupPmUrl('7cav.us', 'A.B', [])).toBeNull();
+    });
+});
+
+describe('practiceWhen', () => {
+    it('writes the day, the date and the Zulu time, plain for text that leaves the portal', () => {
+        expect(practiceWhen('2026-12-17T02:00:00Z', { plain: true })).toBe('Thu 17DEC26 0200Z');
+        expect(practiceWhen('2026-12-17T02:00:00Z')).toBe('Thu 17DEC26 02\u200A00Z');
     });
 });

@@ -26,6 +26,7 @@ import {
     aggregateWeek,
     attendanceStatus,
     displayName,
+    excusedWeekRow,
     FILTERS,
     matchesQuery,
     percentLabel,
@@ -250,6 +251,8 @@ function resolveTip(key) {
             rows: [
                 ['Roll call', RC_STATES[c.rc], c.rc === 'open' ? 'Roll call still open' : null],
                 ['SP', SP_STATES[c.sp], c.pending ?? sourceLabel(mark)],
+                // Why the week is excused automatically, or that a leader counted it (13DEC26).
+                ...[excusedWeekRow(trooper, week, c)].filter(Boolean),
             ],
         };
     }
