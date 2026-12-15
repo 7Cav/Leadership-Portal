@@ -16,7 +16,9 @@ export function useBookmarks() {
     const items = computed(() => bookmarks.value?.items ?? []);
     const limit = computed(() => bookmarks.value?.limit ?? 10);
     const current = computed(() => bookmarks.value?.current ?? null);
-    const full = computed(() => items.value.length >= limit.value);
+    // Bookmarks to a page switched off for now (the docs, a guide's feature): not listed, but each holds a slot.
+    const hidden = computed(() => bookmarks.value?.hidden ?? 0);
+    const full = computed(() => items.value.length + hidden.value >= limit.value);
 
     const options = (failed) => ({
         preserveScroll: true,
@@ -38,5 +40,5 @@ export function useBookmarks() {
         router.patch(`/bookmarks/${id}`, { direction }, options('The bookmark was not moved'));
     }
 
-    return { bookmarks, items, limit, current, full, landing, add, remove, move };
+    return { bookmarks, items, limit, hidden, current, full, landing, add, remove, move };
 }

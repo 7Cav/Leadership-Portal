@@ -169,7 +169,7 @@ it('maps every section-level billet to its section by cav_position_id (AC #3)', 
         ->and($mappings)->not->toHaveKey(199); // Platoon Leader 1/A/1-7
 
     // The section mappings among them, unchanged.
-    expect(app(UnitBilletMappingRepository::class)->sectionIdsByPositionId())->toHaveCount(29);
+    expect(UnitBilletMapping::query()->whereHas('unit', fn ($unit) => $unit->where('type', UnitType::Section->value))->count())->toBe(29);
 });
 
 it('creates no line node for non-line groups (AC #4), only the staff and holding groups (2026-10-24)', function () {
@@ -314,11 +314,6 @@ it('rolls every write back when the import fails part-way (single transaction)',
     // The tree writes succeed, then the first mapping write blows up.
     app()->instance(UnitBilletMappingRepository::class, new class implements UnitBilletMappingRepository
     {
-        public function sectionIdsByPositionId(): Collection
-        {
-            return collect();
-        }
-
         public function unitIdsByPositionId(): Collection
         {
             return collect();
@@ -503,7 +498,7 @@ it('maps every leadership billet to the unit it commands (1.16)', function () {
     // Command groups still create no nodes, and the section mapping (2.5's input) is untouched.
     expect(Unit::count())->toBe(57)
         ->and(UnitBilletMapping::count())->toBe(37)
-        ->and(app(UnitBilletMappingRepository::class)->sectionIdsByPositionId())->toHaveCount(29);
+        ->and(UnitBilletMapping::query()->whereHas('unit', fn ($unit) => $unit->where('type', UnitType::Section->value))->count())->toBe(29);
 });
 
 it('maps no command for a battalion command group whose battalion has no line company (1.16)', function () {
