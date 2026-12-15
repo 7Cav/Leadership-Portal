@@ -565,3 +565,22 @@ describe('header counts and quiet figures', () => {
         expect(factory().findAll('colgroup col').length).toBe(factory().findAll('thead th').length);
     });
 });
+
+describe('Order of battle on a phone', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('puts the billet and MOS under the name in place of their own columns', () => {
+        vi.stubGlobal('matchMedia', (query) => ({ matches: query.includes('max-width: 639px'), media: query, addEventListener() {}, removeEventListener() {} }));
+        const wrapper = factory();
+        const headers = wrapper.findAll('thead th').map((th) => th.text());
+
+        expect(headers).not.toContain('Billet');
+        expect(headers).not.toContain('MOS');
+        expect(wrapper.find('[data-testid="trooper-10"] [data-testid="billet"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="trooper-10"] [data-testid="under-name"]').text()).toMatch(/^SL/);
+    });
+
+    it('shows no line under the name on a wider screen', () => {
+        expect(factory().find('[data-testid="under-name"]').exists()).toBe(false);
+    });
+});

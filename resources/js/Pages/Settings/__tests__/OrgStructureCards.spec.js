@@ -1,6 +1,13 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import OrgStructure from '../OrgStructure.vue';
+import { DEBOUNCE_MS } from '@/composables/useTrooperSearch';
+
+// The trooper pickers wait for a pause in typing before they search.
+const afterPause = async () => {
+    await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS));
+    await flushPromises();
+};
 
 // The org page after the 2026-10-29 changes: the line and the staff in two cards, empty line units hidden until asked
 // for, ACD and
@@ -220,7 +227,7 @@ describe('Settings/OrgStructure cards', () => {
 
         await panel.find('[data-testid="oversight-search"]').setValue('LaC');
         await panel.find('[data-testid="oversight-search"]').trigger('input');
-        await flushPromises();
+        await afterPause();
         await wrapper.find('[data-testid="oversight-result"]').trigger('click');
         await wrapper.find('[data-testid="oversight-reason"]').setValue('Named by Regiment.');
         await wrapper.find('[data-testid="oversight-set"]').trigger('click');
@@ -236,7 +243,7 @@ describe('Settings/OrgStructure cards', () => {
         const search = wrapper.find('[data-testid="oversight-search"]');
         await search.setValue('lac');
         await search.trigger('input');
-        await flushPromises();
+        await afterPause();
         await wrapper.find('[data-testid="oversight-result"]').trigger('click');
         await wrapper.find('[data-testid="oversight-reason"]').setValue('Named by Regiment.');
 
@@ -247,6 +254,75 @@ describe('Settings/OrgStructure cards', () => {
         await search.setValue('');
         await search.trigger('input');
         expect(wrapper.find('[data-testid="oversight-set"]').attributes('disabled')).toBeDefined();
+    });
+
+    it('waits for a pause in typing, and offers only the newest answer when an older one arrives late', async () => {
+        const answers = {};
+        const fetchMock = vi.fn((url) => new Promise((resolve) => (answers[url] = resolve)));
+        vi.stubGlobal('fetch', fetchMock);
+        const answer = (troopers) => ({ ok: true, status: 200, json: async () => ({ troopers, more: false }) });
+        const wrapper = mountPage({ isAdmin: true });
+
+        await wrapper.find('[data-testid="unit-row-3"]').trigger('click');
+        const search = wrapper.find('[data-testid="oversight-search"]');
+        await search.setValue('s');
+        await search.setValue('sm');
+        await afterPause();
+        await search.setValue('smi');
+        await search.setValue('smith');
+        await afterPause();
+        // One search per pause, not one per key.
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+
+        answers['/troopers/search?q=smith'](answer([{ id: 72, displayName: 'MG Smith.J', departed: false }]));
+        await flushPromises();
+        answers['/troopers/search?q=sm'](answer([{ id: 71, displayName: 'PVT Smalls.B', departed: false }]));
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-testid="oversight-result"]').map((result) => result.text())).toEqual(['MG Smith.J']);
+    });
+
+    it('says the search limit was hit instead of showing no match', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 429, json: async () => ({ message: 'Too Many Attempts.' }) })));
+        const wrapper = mountPage({ isAdmin: true });
+
+        await wrapper.find('[data-testid="unit-row-3"]').trigger('click');
+        await wrapper.find('[data-testid="oversight-search"]').setValue('smith');
+        await afterPause();
+
+        expect(wrapper.find('[data-testid="oversight-search-throttled"]').text()).toContain('Too many searches');
+        expect(wrapper.find('[data-testid="oversight-search-empty"]').exists()).toBe(false);
+    });
+
+    it('says when the search failed, and tries again on request', async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
+            .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ troopers: [{ id: 72, displayName: 'MG LaCombe.M', departed: false }], more: false }) });
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mountPage({ isAdmin: true });
+
+        await wrapper.find('[data-testid="unit-row-3"]').trigger('click');
+        await wrapper.find('[data-testid="oversight-search"]').setValue('lac');
+        await afterPause();
+        expect(wrapper.find('[data-testid="oversight-search-error"]').exists()).toBe(true);
+
+        await wrapper.find('[data-testid="oversight-search-retry"]').trigger('click');
+        await flushPromises();
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(wrapper.findAll('[data-testid="oversight-result"]').map((result) => result.text())).toEqual(['MG LaCombe.M']);
+    });
+
+    it('says when no serving trooper matches', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ troopers: [{ id: 9, displayName: 'PVT Gone.X', departed: true }], more: false }) })));
+        const wrapper = mountPage({ isAdmin: true });
+
+        await wrapper.find('[data-testid="unit-row-3"]').trigger('click');
+        await wrapper.find('[data-testid="oversight-search"]').setValue('gone');
+        await afterPause();
+
+        expect(wrapper.find('[data-testid="oversight-search-empty"]').text()).toBe('No serving trooper matches "gone".');
     });
 
     it('lets an Admin clear an overseer only with a reason', async () => {
@@ -270,7 +346,7 @@ describe('Settings/OrgStructure cards', () => {
         await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
         await wrapper.find('[data-testid="oversight-search"]').setValue('Rob');
         await wrapper.find('[data-testid="oversight-search"]').trigger('input');
-        await flushPromises();
+        await afterPause();
         await wrapper.find('[data-testid="oversight-result"]').trigger('click');
         await wrapper.find('[data-testid="oversight-reason"]').setValue('Again.');
         await wrapper.find('[data-testid="oversight-set"]').trigger('click');

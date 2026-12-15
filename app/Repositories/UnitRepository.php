@@ -215,8 +215,6 @@ interface UnitRepository
      */
     public function lineChildren(Unit $unit): Collection;
 
-    public function hasLineChildren(Unit $unit): bool;
-
     /**
      * The sections among `$unitIds` — e.g. a user's resolved scope — each with its `parent`
      * loaded (the platoon a picker groups them under), in the same depth-first path order as

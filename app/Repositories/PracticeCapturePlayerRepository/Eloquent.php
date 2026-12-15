@@ -101,18 +101,27 @@ class Eloquent implements PracticeCapturePlayerRepository
             ->first();
     }
 
-    public function seenTrooper(int $trooperId): Collection
+    public function seenTrooper(int $trooperId, ?CarbonInterface $weekStart = null): Collection
     {
-        return PracticeCapturePlayer::query()
-            ->with('practice.section')
-            ->join('section_practices', 'section_practices.id', '=', 'practice_capture_players.section_practice_id')
-            // Through the row's trooper (matched at capture), or an ID linked since (an unmatched player linked from the
-            // roll call, a guest from outside the section included), as {@see seenInWeek()} reads it.
-            ->leftJoin('trooper_game_identities', fn ($join) => $join
+        // Through the row's trooper (matched at capture), or an ID linked since (an unmatched player linked from the
+        // roll call, a guest from outside the section included), as {@see seenInWeek()} reads it. Two lookups joined
+        // by a UNION, so each walks its own index (`trooper_id`, then the identity's `(game_id, platform_id)`) where
+        // an OR across the join would scan every capture row.
+        $matched = DB::table('practice_capture_players')
+            ->where('practice_capture_players.trooper_id', $trooperId)
+            ->select('practice_capture_players.*');
+        $linked = DB::table('practice_capture_players')
+            ->join('trooper_game_identities', fn ($join) => $join
                 ->on('trooper_game_identities.game_id', '=', 'practice_capture_players.game_id')
                 ->on('trooper_game_identities.platform_id', '=', 'practice_capture_players.platform_id'))
-            ->where(fn ($query) => $query->where('practice_capture_players.trooper_id', $trooperId)
-                ->orWhere('trooper_game_identities.trooper_id', $trooperId))
+            ->where('trooper_game_identities.trooper_id', $trooperId)
+            ->select('practice_capture_players.*');
+
+        return PracticeCapturePlayer::query()
+            ->with('practice.section')
+            ->fromSub($matched->union($linked), 'practice_capture_players')
+            ->join('section_practices', 'section_practices.id', '=', 'practice_capture_players.section_practice_id')
+            ->when($weekStart, fn ($query, CarbonInterface $week) => $query->where('section_practices.week_start', WeekOf::requireStart($week)))
             ->orderByDesc('section_practices.week_start')
             ->orderBy('practice_capture_players.id')
             ->select('practice_capture_players.*')

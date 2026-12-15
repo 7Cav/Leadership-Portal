@@ -2,6 +2,7 @@
 
 use App\Commands\StaffReports\SendStaffReport;
 use App\Commands\StaffReports\SendStaffReportHandler;
+use App\Kpi\KpiService;
 use App\Kpi\StaffHqHealth;
 use App\Models\Trooper;
 use App\Models\UnitType;
@@ -127,6 +128,16 @@ it('reads the health in the same number of queries however big the unit is', fun
 
     expect($count())->toBe($small)
         ->and($small)->toBeLessThanOrEqual(StaffHqHealth::TREND_WEEKS * 12 + 3);
+});
+
+it('sends SP and roll call as their parts, so the page rounds them as the report does', function () {
+    $platoon = $this->tree['units']['platoon'];
+    $health = app(StaffHqHealth::class)->forUnit($platoon, $this->week);
+    $kpis = app(KpiService::class)->forUnit($platoon, $this->week);
+
+    expect($health['sp'])->toBe(['numerator' => $kpis->sp30d->numerator, 'denominator' => $kpis->sp30d->denominator])
+        ->and($health['rc'])->toBe(['numerator' => $kpis->rc30d->numerator, 'denominator' => $kpis->rc30d->denominator])
+        ->and($health['trend'][StaffHqHealth::TREND_WEEKS - 1]['sp'])->toBe($health['sp']);
 });
 
 it('leaves the roll call and at risk trend empty for weeks with no placement history, keeping the headline', function () {

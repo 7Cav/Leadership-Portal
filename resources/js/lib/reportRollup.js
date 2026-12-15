@@ -1,6 +1,7 @@
 import { PhCheck, PhCircleDashed, PhHourglassMedium, PhPencilSimple } from '@phosphor-icons/vue';
 import { shownCallsign } from './callsign';
 import { forumDate, weekPhrase, zuluTime } from './forumDate';
+import { percent } from './report';
 
 // Pure helpers behind the report roll-up workspace (Story 5.8). The server sends the chain as a
 // tree of nodes (ReportRollupController::present); everything here only reads it — no KPI is
@@ -45,10 +46,9 @@ export function displayStatus(node) {
     return node.status;
 }
 
-// A KPI ratio as a whole percentage, or null when nothing was eligible (rendered "n/a", never 0%).
-export function percent(ratio) {
-    return ratio && ratio.denominator > 0 ? Math.round((ratio.numerator / ratio.denominator) * 100) : null;
-}
+// A KPI ratio as a whole percentage, or null when nothing was eligible (rendered "n/a", never 0%). Rounded as the
+// report rounds it.
+export { percent };
 
 // Basis points to signed percentage points, one decimal only when it is not whole.
 export function points(bp) {
@@ -107,17 +107,6 @@ export function visibleRows(roots, { expanded, filter }) {
     roots.forEach((root) => walk(root, 1, null));
 
     return rows;
-}
-
-export function countNodes(roots, predicate = () => true) {
-    let count = 0;
-    const walk = (node) => {
-        if (predicate(node)) count += 1;
-        node.children.forEach(walk);
-    };
-    roots.forEach(walk);
-
-    return count;
 }
 
 // "Sections sent 5 of 8": the leaves under the scope, plus each echelon between the leaves and

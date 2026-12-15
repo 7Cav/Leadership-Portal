@@ -137,6 +137,26 @@ describe('RollcallClose (#703)', () => {
         expect(wrapper.get('[data-testid="close-sent"] a').attributes('href')).toBe('/reports/7/2026-11-14');
     });
 
+    it('shows the notes and reasons read-only on a reopened report, pointing to the report page to change them (#1021)', async () => {
+        const draft = { notes: 'Sent notes', unaccounted: [], reasons: [{ value: 'no_notice', label: 'No notice' }] };
+        const troopers = [{ id: 3, display_name: 'Missed.M', status: 'missed', rollcall: 'signed' }];
+        const wrapper = factory({ report: { ...REPORT, editing: true }, draft, troopers });
+
+        expect(wrapper.get('[data-testid="close-notes"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('#close-reason-3').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[data-testid="close-editing"]').text()).toContain('Change its notes and reasons on the report page');
+        expect(wrapper.get('[data-testid="close-editing"] a').attributes('href')).toBe('/reports/7/2026-11-14');
+        // The re-send stays reachable: it opens the report page's send dialog.
+        expect(wrapper.get('[data-testid="close-send"]').attributes('disabled')).toBeUndefined();
+        await wrapper.get('[data-testid="close-notes"]').setValue('Changed');
+        expect(wrapper.emitted('update:draft')).toBeUndefined();
+
+        const open = factory({ draft, troopers });
+        expect(open.get('[data-testid="close-notes"]').attributes('disabled')).toBeUndefined();
+        expect(open.get('#close-reason-3').attributes('disabled')).toBeUndefined();
+        expect(open.find('[data-testid="close-editing"]').exists()).toBe(false);
+    });
+
     it('draws the ringed check when the report is sent on this visit, not when the week opens closed', async () => {
         const opened = factory({ report: { ...REPORT, sent: true } });
         expect(opened.find('[data-testid="close-sent-check"]').exists()).toBe(false);
