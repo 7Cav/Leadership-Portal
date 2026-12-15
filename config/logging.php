@@ -134,6 +134,15 @@ return [
             'handler' => NullHandler::class,
         ],
 
+        // Refused access (#1081). A stack over the app's default channel, so it lands wherever the rest of the log
+        // does (stderr in the container) with no new setting. It is written while an error page renders, so a failing
+        // write is ignored rather than turning a 403 into a 500.
+        'security' => [
+            'driver' => 'stack',
+            'channels' => [env('LOG_CHANNEL', 'stack')],
+            'ignore_exceptions' => true,
+        ],
+
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],

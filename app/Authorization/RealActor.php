@@ -8,8 +8,7 @@ use Illuminate\Container\Attributes\Scoped;
 /**
  * Who is really signed in on this request while they act as someone ({@see ActAs}): the Admin, or the leader (#432),
  * behind the person or billet the request runs as. Set by the `ActAsUser` middleware, beside {@see ActingBillet}, so a
- * check that must answer for the real person and not only the identity taken on can ask here: counseling refuses to
- * let anyone file on, read the DCSs of, or change the records of the person really acting ({@see CounselingAccess}).
+ * check that must answer for the real person and not only the identity taken on can ask here.
  * Scoped: it never outlives the request it was set on.
  */
 #[Scoped]

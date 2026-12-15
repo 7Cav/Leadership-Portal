@@ -234,8 +234,7 @@ final class GuideLibrary
     {
         return array_values(array_filter(
             $this->guides(),
-            // A guide for a switched-off feature (`feature:`) is hidden from everyone, Admins included.
-            fn (Guide $guide) => $reader->reads($guide->audience) && $guide->switchedOn(),
+            fn (Guide $guide) => $reader->reads($guide->audience),
         ));
     }
 
