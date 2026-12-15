@@ -67,8 +67,12 @@ const regiment = units[0];
             <ul class="divide-y divide-border border-y border-border">
                 <li v-for="unit in units.slice(3, 5)" :key="unit.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 hover:bg-muted/40">
                     <span class="flex min-w-0 items-center gap-3 sm:w-[220px]">
-                        <Guidon v-if="unit.guidon" :design="unit.guidon" :height="18" class="shrink-0" />
-                        <span class="min-w-0"><a href="#" class="font-medium underline-offset-2 hover:underline">{{ unit.name }}</a></span>
+                        <!-- Home shows the unit's own guidon or its nearest ancestor's (HomeController, inherit). -->
+                        <Guidon v-if="unit.guidon ?? company.guidon" :design="unit.guidon ?? company.guidon" :height="18" class="shrink-0" />
+                        <span class="min-w-0"
+                            ><a href="#" class="font-medium underline-offset-2 hover:underline">{{ unit.name }}</a
+                            ><span class="ml-1.5 font-mono text-caption text-muted-foreground">{{ unit.designation }}</span></span
+                        >
                     </span>
                 </li>
             </ul>
