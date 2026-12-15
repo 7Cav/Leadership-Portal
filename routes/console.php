@@ -3,6 +3,8 @@
 use App\Authorization\ScopeResolver;
 use App\Commands\Attendance\ReadRollcallRepliesHandler;
 use App\Commands\Capture\BackfillPracticeCaptures;
+use App\Commands\Capture\CaptureEventHandler;
+use App\Commands\Capture\CaptureEventsDue;
 use App\Commands\Capture\CapturePracticesDue;
 use App\Commands\Capture\CaptureSectionPracticeHandler;
 use App\Commands\Demo\GenerateDemoHistory;
@@ -16,6 +18,7 @@ use App\Commands\Retention\PurgeDepartedData;
 use App\Commands\Retention\PurgeDepartedDataHandler;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
+use App\Jobs\CaptureEventJob;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Jobs\LinkMissingIdentitiesJob;
 use App\Jobs\ReadRollcallRepliesJob;
@@ -107,6 +110,47 @@ Artisan::command('portal:guest-makeups', function (ApplyGuestMakeupsDue $due) {
 })->purpose('Record the make-ups of guests added before their host practice was over');
 
 Schedule::command('portal:guest-makeups')->everyTenMinutes()->withoutOverlapping(10);
+
+// Operations, FTXs and S7 classes read from the game servers (#891): each calendar event that ended in the last eight
+// days and was not read cleanly yet, once for each game that files it as one of those, over the event's own length on
+// the calendar. Queued as triggered by `system`; `--now` reads in the foreground, `--dry-run` lists what would be read
+// and why the others are skipped.
+Artisan::command('portal:capture-events {--dry-run : List what would be read and why events are skipped, and read nothing}
+    {--now : Read in the foreground instead of queueing}', function (CaptureEventsDue $due, CaptureEventHandler $handler) {
+    $dryRun = (bool) $this->option('dry-run');
+    $answer = $due->at(CarbonImmutable::now());
+
+    foreach ($answer['due'] as $row) {
+        if ($dryRun) {
+            $this->line("Would read {$row['event']}");
+
+            continue;
+        }
+
+        if ($this->option('now')) {
+            $result = $handler->handle($row['capture']);
+            $this->line(sprintf('Read %s: %s', $row['event'], $result->captured
+                ? "{$result->seen} seen, {$result->madeUp} make-ups"
+                : 'not read, '.implode('; ', $result->reasons)));
+
+            continue;
+        }
+
+        CaptureEventJob::dispatch($row['capture']);
+        $due->markQueued($row['capture']);
+        $this->line("Queued {$row['event']}");
+    }
+
+    foreach ($answer['skipped'] as $row) {
+        $this->line("Skipped {$row['event']}: {$row['reason']}");
+    }
+
+    $this->info(sprintf('%d %s, %d skipped.', count($answer['due']), $dryRun ? 'would be read' : ($this->option('now') ? 'read' : 'queued'), count($answer['skipped'])));
+
+    return 0;
+})->purpose('Read ended operations, FTXs and S7 classes from the game servers as make-up data');
+
+Schedule::command('portal:capture-events')->hourlyAt(20)->withoutOverlapping(30);
 
 // Capture past practices again over their slot's hour (#558), so a section that set its slot after practising gets
 // the present marks and make-ups a live run would have given. Every unlocked week from the week floor, run here in the

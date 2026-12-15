@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
-import { PhPencilSimple } from '@phosphor-icons/vue';
+import { PhArrowSquareOut, PhPencilSimple } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -9,7 +9,7 @@ import ZuluTimeInput from '@/components/ZuluTimeInput.vue';
 import { NativeSelect } from '@/components/ui/native-select';
 import { messageFor, unreachable } from '@/composables/useRollcallAutosave';
 import { postJson } from '@/lib/postJson';
-import { forumDate, weekLabel } from '@/lib/forumDate';
+import { forumDate, weekLabel, zuluTime } from '@/lib/forumDate';
 import { localLabel, minuteToTime, nextStart, slotLabel, startInWeek, startLabel, timeToMinute, WEEKDAY_NAMES } from '@/lib/practiceSlot';
 
 // The section's weekly practice slot on its roll call (#392): "Practice Thu 02 00Z" with the viewer's local time as a
@@ -44,7 +44,15 @@ const moveDay = ref('4');
 const moveTime = ref('02:00');
 
 const thisWeek = computed(() => props.slot?.week ?? null);
-const label = computed(() => (props.slot ? slotLabel(props.slot) : null));
+// A section with no slot still gets `slot` for a week a platoon FTX stands in for (13DEC26), with no weekday.
+const hasSlot = computed(() => Boolean(props.slot) && props.slot.weekday !== null && props.slot.weekday !== undefined);
+const label = computed(() => (hasSlot.value ? slotLabel(props.slot) : null));
+// The platoon FTX standing in for this week's practice: "Platoon FTX in place of SP: Night raid, Sat 19 00Z to 21 00Z".
+const ftxNote = computed(() => {
+    const ftx = thisWeek.value?.ftx;
+
+    return ftx ? `Platoon FTX in place of SP: ${ftx.title}, ${startLabel(ftx.start)} to ${zuluTime(ftx.end)}` : null;
+});
 // A slot that starts in a later week than this roll call's: "from 07NOV26", and "Starts next week" when it is the next.
 const startsFrom = computed(() => props.slot?.effectiveFrom ?? null);
 const startsNextWeek = computed(() => {
@@ -61,10 +69,10 @@ const changeNotice = computed(() => {
 
     return `Takes effect from ${from}.`;
 });
-const localHint = computed(() => (props.slot ? localLabel(nextStart(props.slot)) : null));
+const localHint = computed(() => (hasSlot.value ? localLabel(nextStart(props.slot)) : null));
 // This week's practice when it differs from the slot: moved, or cancelled.
 const weekNote = computed(() => {
-    if (!thisWeek.value) return null;
+    if (!thisWeek.value || thisWeek.value.ftx) return null;
     if (thisWeek.value.cancelled) return 'Cancelled this week';
     if ((thisWeek.value.moved || startsFrom.value) && thisWeek.value.start) return `This week ${startLabel(thisWeek.value.start)}`;
 
@@ -72,7 +80,12 @@ const weekNote = computed(() => {
 });
 // Only a week that has a practice to move: not captured, not sent, and not before a slot that starts later.
 const weekEditable = computed(
-    () => Boolean(props.slot) && !thisWeek.value?.captured && !props.weekLockedReason && Boolean(thisWeek.value?.start || thisWeek.value?.cancelled),
+    () =>
+        hasSlot.value &&
+        !thisWeek.value?.ftx &&
+        !thisWeek.value?.captured &&
+        !props.weekLockedReason &&
+        Boolean(thisWeek.value?.start || thisWeek.value?.cancelled),
 );
 
 function startEditing() {
@@ -136,13 +149,25 @@ function restoreWeek() {
 
 <template>
     <span class="inline-flex flex-wrap items-center gap-x-1.5" data-testid="practice-slot">
-        <template v-if="slot">
+        <template v-if="hasSlot">
             <span>Practice {{ label }}<template v-if="startsFrom"> from {{ forumDate(startsFrom) }}</template></span>
             <span v-if="startsNextWeek" class="text-muted-foreground" data-testid="practice-slot-starts">Starts next week</span>
             <span class="text-muted-foreground/80" data-testid="practice-slot-local">({{ localHint }} your time)</span>
             <span v-if="weekNote" class="text-warning" data-testid="practice-slot-week">{{ weekNote }}</span>
         </template>
-        <span v-else data-testid="practice-slot-none">No practice slot</span>
+        <span v-else-if="!ftxNote" data-testid="practice-slot-none">No practice slot</span>
+        <span v-if="ftxNote" class="inline-flex items-center gap-1 font-medium text-foreground" data-testid="practice-slot-ftx">
+            {{ ftxNote }}
+            <a
+                v-if="thisWeek.ftx.threadUrl"
+                :href="thisWeek.ftx.threadUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-muted-foreground hover:text-foreground"
+                :aria-label="`Open ${thisWeek.ftx.title} on the forum`"
+                ><PhArrowSquareOut class="size-3.5" aria-hidden="true"
+            /></a>
+        </span>
         <Button
             v-if="canEdit"
             variant="ghost"
