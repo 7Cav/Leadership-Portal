@@ -55,6 +55,7 @@ it('lists every game with its id label, interface and state, and the interfaces 
             ['value' => 'crcon', 'label' => 'CRCON'],
             ['value' => 'battlemetrics', 'label' => 'BattleMetrics'],
             ['value' => 'nightwatch', 'label' => 'Nightwatch'],
+            ['value' => 'dragnet', 'label' => 'DCS Dragnet'],
             ['value' => 'none', 'label' => 'None'],
             ['value' => 'impossible', 'label' => 'None (impossible)'],
         ])

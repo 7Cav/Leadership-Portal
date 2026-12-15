@@ -8,6 +8,7 @@ use App\Integration\BattleMetrics\BattleMetricsApi;
 use App\Integration\Cav\CavApi;
 use App\Integration\Cavbot\CavbotApi;
 use App\Integration\Crcon\CrconApi;
+use App\Integration\Dragnet\DragnetApi;
 use App\Integration\Forum\ForumApi;
 use App\Integration\GoogleDrive\GoogleDriveApi;
 use App\Integration\GoogleSheets\GoogleSheetsApi;
@@ -67,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
             TelemetryInterface::Crcon->value => config('services.crcon'),
             TelemetryInterface::BattleMetrics->value => config('services.battlemetrics'),
             TelemetryInterface::Nightwatch->value => config('services.nightwatch'),
+            TelemetryInterface::Dragnet->value => config('services.dragnet'),
         ]));
 
         // Which servers a practice capture reads (Story 7.5, #388, #389): a game's selected training servers, each by
@@ -82,7 +84,11 @@ class AppServiceProvider extends ServiceProvider
             config('services.nightwatch'),
             $app->make(GameServerRepository::class),
             $app->make(TelemetryCredentials::class),
+            $app->make(DragnetApi::class),
         ));
+
+        // The DCS Dragnet presence seam (AD-3, #155). Key and URL come from config (env only, AD-23).
+        $this->app->singleton(DragnetApi::class, fn () => new DragnetApi(config('services.dragnet')));
 
         // The Nightwatch WARDOGS presence seam (AD-3, Story 7.10). Key and server ids come from config (env only, AD-23).
         $this->app->singleton(NightwatchApi::class, fn () => new NightwatchApi(config('services.nightwatch')));

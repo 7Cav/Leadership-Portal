@@ -58,6 +58,7 @@ const CODE_WORDS = {
     unreachable: 'Could not connect to the service.',
     malformed: 'The service answered with something the portal could not use.',
     truncated: 'The match list was cut short, so it may be incomplete.',
+    behind: 'The service has not caught up with this window yet. Try again later.',
 };
 export function failureText(reason) {
     if (!reason) return { words: null, raw: null };
