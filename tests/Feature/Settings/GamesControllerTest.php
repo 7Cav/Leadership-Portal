@@ -139,7 +139,7 @@ it('keeps slugs unique when two names make the same one', function () {
 });
 
 it('validates the name, the id label and the interface', function () {
-    $this->actingAs($this->admin)->post('/settings/games', ['name' => '', 'id_kinds' => [], 'interface' => 'dragnet'])
+    $this->actingAs($this->admin)->post('/settings/games', ['name' => '', 'id_kinds' => [], 'interface' => 'telepathy'])
         ->assertSessionHasErrors(['name', 'id_kinds', 'interface']);
     $this->actingAs($this->admin)->post('/settings/games', addGame(['name' => 'Hell Let Loose (WW2)']))
         ->assertSessionHasErrors('name');
