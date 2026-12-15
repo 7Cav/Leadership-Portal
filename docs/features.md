@@ -971,6 +971,18 @@ Tests in `tests/Feature/Tutorial/TutorialSandboxTest.php` prove the real tables 
 throws, jobs and connector calls go nowhere, one person cannot see another's copy, exit restores the real portal, and
 the step list per echelon.
 
+### Video walkthrough
+
+Docs home shows leaders (not readers who lead nothing) a two minute video of one section leader's week, from Home to
+the sent weekly report: **Watch a leader's week**, with its chapters to jump to and every caption written out under
+**What the video says**. It has no sound; the captions are in the picture. Each tutorial step links it from beside the
+step list (**Watch it as a video**, to `/docs#walkthrough`).
+
+It is filmed by a script, not by hand: `tests/walkthrough` drives the hands-on tutorial as SGT Narrator.S, a made-up
+leader, so every trooper on screen is a practice one. Film it again when a screen it shows changes (see
+`tests/walkthrough/README.md`). The video, its poster and its chapter list are `public/guide-img/walkthrough/` and
+`resources/js/lib/walkthrough.json`.
+
 ## Changelog
 
 - `/changelog`, under Help in the sidebar, for everyone signed in: what changed in the portal, written by hand, never
