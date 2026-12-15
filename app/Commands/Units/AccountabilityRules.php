@@ -3,6 +3,7 @@
 namespace App\Commands\Units;
 
 use App\Authorization\ScopeResolver;
+use App\Models\MakeupKind;
 use App\Models\Unit;
 use App\Models\UnitAccountabilitySetting;
 use App\Models\UnitType;
@@ -26,8 +27,9 @@ use Illuminate\Support\Collection;
  * Where each option is read: the staff report offers SP (either SP option), FTX, operation, class and event, and its
  * section picker follows the SP options and "another game". A section's makeups (another section's practice) follow
  * the SP options and "another game". Every option may be ticked: one with no automatic effect (the server hour on the
- * staff report; the FTX, operation, class, event and server hour on a section) is stored and shown like the others, and
- * the staff member or leader records it by hand (a makeup marked by hand on the roll call).
+ * staff report) is stored and shown like the others. On a section every option is a kind of make-up (#661): a make-up
+ * marked by hand names what it stands for and is refused when its option is not ticked ({@see makeupRefusal()}); an
+ * operation can also be given automatically from the game servers (#891).
  */
 class AccountabilityRules
 {
@@ -66,7 +68,7 @@ class AccountabilityRules
     /**
      * Today's rules, per echelon: a battalion HQ counts a section practice in the battalion, an operation, a class or
      * another event; a company or platoon HQ a section practice in its own unit or an FTX; a section takes a makeup at
-     * any other section's practice.
+     * any other section's practice, an operation or an S7 class.
      *
      * @return list<string>
      */
@@ -75,7 +77,8 @@ class AccountabilityRules
         return match ($type) {
             UnitType::Battalion => [self::SP_OWN_UNIT, self::SP_BATTALION, self::OPERATION, self::CLASS_TYPE, self::EVENT],
             UnitType::Company, UnitType::Platoon => [self::SP_OWN_UNIT, self::FTX],
-            default => [self::SP_OWN_UNIT, self::SP_BATTALION, self::SP_OTHER_GAME],
+            // Operations and S7 classes count as a section's make-up from 0.10.0 (#661, #891); a battalion may untick them.
+            default => [self::SP_OWN_UNIT, self::SP_BATTALION, self::OPERATION, self::CLASS_TYPE, self::SP_OTHER_GAME],
         };
     }
 
@@ -145,6 +148,98 @@ class AccountabilityRules
         }
 
         return self::sectionCounts($rules['options'], $company ?? $section, $battalion, $host, UnitGame::resolve($tree));
+    }
+
+    /**
+     * Why a make-up of `$kind` does not count for a trooper of section `$ownSectionId` (#661), or null when it does: the
+     * one check a make-up marked by hand goes through, whatever it stands for. Another section's practice
+     * (`$hostSectionId`) is checked as {@see makeupCounts()} checks an automatic one, and never the trooper's own
+     * section; any other kind needs its option ticked. With nothing set anywhere, or a section on the default under a
+     * battalion with nothing set, every kind counts, as before.
+     */
+    public function makeupRefusal(int $ownSectionId, MakeupKind $kind, ?int $hostSectionId = null): ?string
+    {
+        $tree = $this->units->tree();
+        $byId = $tree->keyBy('id');
+        $section = $byId->get($ownSectionId);
+        $name = $section === null ? 'This section' : ($section->callsign ?? $section->name);
+
+        if ($kind === MakeupKind::Practice) {
+            $host = $hostSectionId === null ? null : $byId->get($hostSectionId);
+
+            if ($host === null || $host->type !== UnitType::Section) {
+                return 'That practice is not a section practice the portal knows. Pick it again.';
+            }
+
+            if ($host->id === $ownSectionId) {
+                return "A practice at {$name} itself is attendance, not a make-up.";
+            }
+
+            return $this->makeupCounts($ownSectionId, $host->id)
+                ? null
+                : "{$name}'s accountability options don't count a practice at ".($host->callsign ?? $host->name).' as a make-up.';
+        }
+
+        $options = $this->makeupOptions($ownSectionId);
+
+        return $options === null || in_array($kind->value, $options, true)
+            ? null
+            : "{$name}'s accountability options don't count {$kind->plural()} as make-ups.";
+    }
+
+    /**
+     * The sections whose practice counts as a make-up for a trooper of section `$sectionId`, in tree order: every other
+     * section where {@see makeupCounts()} says yes. Read once, for the roll call's make-up picker (#661).
+     *
+     * @return Collection<int, Unit>
+     */
+    public function makeupHosts(int $sectionId): Collection
+    {
+        $tree = $this->units->tree();
+        $byId = $tree->keyBy('id');
+        $section = $byId->get($sectionId);
+        $sections = $tree->filter(fn (Unit $unit) => $unit->type === UnitType::Section && $unit->id !== $sectionId)->values();
+        $options = $this->makeupOptions($sectionId);
+
+        if ($section === null || $options === null) {
+            return $sections;
+        }
+
+        $battalion = self::battalionOf($section, $byId);
+        $company = $section;
+        for ($guard = 0; $company !== null && $company->type !== UnitType::Company && $guard < 10; $guard++) {
+            $company = $company->parent_id === null ? null : $byId->get($company->parent_id);
+        }
+        $games = UnitGame::resolve($tree);
+
+        return $sections->filter(fn (Unit $host) => self::sectionCounts($options, $company ?? $section, $battalion, $host, $games))->values();
+    }
+
+    /**
+     * The options a section's make-ups follow, or null when every make-up counts (nothing set anywhere, or the section
+     * on the default under a battalion with nothing set), as {@see makeupCounts()} reads them.
+     *
+     * @return list<string>|null
+     */
+    public function makeupOptions(int $sectionId): ?array
+    {
+        $own = $this->settings->all();
+
+        if ($own === []) {
+            return null;
+        }
+
+        $tree = $this->units->tree();
+        $section = $tree->keyBy('id')->get($sectionId);
+
+        if ($section === null) {
+            return null;
+        }
+
+        $rules = $this->effective($section, $tree, $own);
+        $battalion = self::battalionOf($section, $tree->keyBy('id'));
+
+        return $rules['source'] === 'default' && ($battalion === null || ! isset($own[$battalion->id])) ? null : $rules['options'];
     }
 
     /**

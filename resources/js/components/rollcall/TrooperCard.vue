@@ -6,6 +6,8 @@ import MissingIdentityIcon from '@/components/MissingIdentityIcon.vue';
 import RankAvatar from '@/components/RankAvatar.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import AttendanceStrip from '@/components/rollcall/AttendanceStrip.vue';
+import ClassSeenHint from '@/components/rollcall/ClassSeenHint.vue';
+import MakeupSourceLine from '@/components/rollcall/MakeupSourceLine.vue';
 import { Badge } from '@/components/ui/badge';
 import { forumDate } from '@/lib/forumDate';
 import { loaStatus } from '@/lib/loaStatus';
@@ -51,7 +53,7 @@ const props = defineProps({
 });
 
 // `set(value)` for a choice; `count(true)` for Count this week, `count(false)` for Excuse again (13DEC26).
-const emit = defineEmits(['set', 'count']);
+const emit = defineEmits(['set', 'count', 'accept-class']);
 
 const locked = computed(() => isLocked(props.trooper));
 // The trooper's leave this week as the server sent it (covered, or needs review: then the row stays markable and
@@ -221,6 +223,14 @@ const TONE = {
                                 {{ excusedLine.counted ? 'Excuse again' : 'Count this week' }}
                             </button>
                             <Badge v-if="makeupFrom" variant="neutral" data-testid="makeup-from">{{ makeupFrom }}</Badge>
+                            <MakeupSourceLine v-if="kind === 'practice' && value === 'makeup' && trooper.makeupSource" :source="trooper.makeupSource" />
+                            <ClassSeenHint
+                                v-if="kind === 'practice' && trooper.classesSeen?.length && value !== 'makeup' && value !== 'present'"
+                                :classes="trooper.classesSeen"
+                                :editable="editable"
+                                :name="name"
+                                @accept="(eventId) => emit('accept-class', eventId)"
+                            />
                             <Badge v-if="owes" variant="neutral" title="Make-up requested on the roll call, none recorded yet" data-testid="owes-makeup">Owes a make-up</Badge>
                             <Badge v-if="leaveFrom" variant="neutral" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</Badge>
                             <template v-if="locked">

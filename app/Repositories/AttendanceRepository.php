@@ -37,12 +37,16 @@ interface AttendanceRepository
     /**
      * Record the trooper's Section Practice mark and its source (manual or auto). Leaves `rollcall` as it was
      * (`unsigned` on a new row).
+     *
+     * `$makeup` is what a make-up stands for (#661): the `makeup_*` columns (`Commands\Attendance\MakeupBasis::columns()`),
+     * written with a `makeup` mark. Any other mark clears them.
      */
     public function markPractice(
         SectionPractice $practice,
         int $trooperId,
         AttendanceStatus $status,
         AttendanceSource $source,
+        ?array $makeup = null,
     ): Attendance;
 
     /**
@@ -68,7 +72,7 @@ interface AttendanceRepository
      * the trooper's own practice is captured and sees them. Returns the row written or kept as the
      * auto makeup, or null when it was left alone.
      */
-    public function markMakeupAuto(SectionPractice $practice, int $trooperId): ?Attendance;
+    public function markMakeupAuto(SectionPractice $practice, int $trooperId, ?array $makeup = null): ?Attendance;
 
     /**
      * Take back an automatic makeup (decided 2026-10-23): when the host leader removes the guest entry that alone

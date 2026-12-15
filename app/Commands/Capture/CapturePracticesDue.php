@@ -5,6 +5,7 @@ namespace App\Commands\Capture;
 use App\Commands\Practices\PracticeSchedule;
 use App\Models\SectionPracticeSlot;
 use App\Repositories\GameRepository;
+use App\Repositories\PlatoonFtxRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\SectionPracticeSlotRepository;
 use App\Repositories\SyncRunRepository;
@@ -45,6 +46,7 @@ class CapturePracticesDue
         private readonly UnitRepository $units,
         private readonly GameRepository $games,
         private readonly CaptureSources $sources,
+        private readonly PlatoonFtxRepository $ftxes,
     ) {}
 
     /**
@@ -61,14 +63,36 @@ class CapturePracticesDue
         $due = [];
         $skipped = [];
 
+        $slotted = [];
+
         foreach ($this->slots->all() as $slot) {
+            $slotted[$slot->section_id] = true;
             $name = $slot->section?->callsign ?? $slot->section?->name ?? "section {$slot->section_id}";
-            $verdict = $this->verdict($slot, $now, $thisWeek, $dryRun);
+            $verdict = $this->verdict($slot->section_id, $slot, $now, $thisWeek, $dryRun);
 
             if (is_string($verdict)) {
                 $skipped[] = ['section' => $name, 'reason' => $verdict];
             } else {
                 $due[] = ['section' => $name, 'capture' => $verdict];
+            }
+        }
+
+        // A section with no slot whose practice a platoon FTX stands in for (13DEC26) is read over the FTX all the same.
+        foreach ($this->ftxes->startingBetween(WeekOf::previous($thisWeek), $thisWeek->addWeek()) as $ftx) {
+            foreach ($ftx->replacedPractices as $practice) {
+                if (isset($slotted[$practice->section_id])) {
+                    continue;
+                }
+
+                $slotted[$practice->section_id] = true;
+                $name = $this->units->find($practice->section_id)?->callsign ?? "section {$practice->section_id}";
+                $verdict = $this->verdict($practice->section_id, null, $now, $thisWeek, $dryRun);
+
+                if (is_string($verdict)) {
+                    $skipped[] = ['section' => $name, 'reason' => $verdict];
+                } else {
+                    $due[] = ['section' => $name, 'capture' => $verdict];
+                }
             }
         }
 
@@ -90,19 +114,19 @@ class CapturePracticesDue
      * The capture to queue, or why the section is skipped. Two practices can end in this week: last week's, when it
      * started before the week turned and ended after, and this week's. The first one over and not yet done wins.
      */
-    private function verdict(SectionPracticeSlot $slot, CarbonImmutable $now, CarbonImmutable $thisWeek, bool $dryRun): CaptureSectionPractice|string
+    private function verdict(int $sectionId, ?SectionPracticeSlot $slot, CarbonImmutable $now, CarbonImmutable $thisWeek, bool $dryRun): CaptureSectionPractice|string
     {
         $reason = 'practice cancelled this week';
 
         foreach ([WeekOf::previous($thisWeek), $thisWeek] as $weekStart) {
-            $window = $this->schedule->windowFor($slot->section_id, $weekStart, slot: $slot);
+            $window = $this->schedule->windowFor($sectionId, $weekStart, slot: $slot);
 
             // Only a window that ends in this week: last week's ordinary practice was due last week.
             if ($window === null || $window->end <= $thisWeek) {
                 continue;
             }
 
-            $verdict = $this->verdictFor($slot, $weekStart, $window, $now, $dryRun);
+            $verdict = $this->verdictFor($sectionId, $weekStart, $window, $now, $dryRun);
 
             if ($verdict instanceof CaptureSectionPractice) {
                 return $verdict;
@@ -114,13 +138,13 @@ class CapturePracticesDue
         return $reason;
     }
 
-    private function verdictFor(SectionPracticeSlot $slot, CarbonImmutable $weekStart, PracticeWindow $window, CarbonImmutable $now, bool $dryRun): CaptureSectionPractice|string
+    private function verdictFor(int $sectionId, CarbonImmutable $weekStart, PracticeWindow $window, CarbonImmutable $now, bool $dryRun): CaptureSectionPractice|string
     {
         if (! $window->hasEnded($now)) {
             return 'practice not over yet, it ends '.$window->end->format('D Hi').'Z';
         }
 
-        $practice = $this->practices->find($slot->section_id, $weekStart);
+        $practice = $this->practices->find($sectionId, $weekStart);
 
         if ($practice?->captured_at !== null) {
             return 'already captured';
@@ -130,11 +154,11 @@ class CapturePracticesDue
             return 'already attempted';
         }
 
-        if ($this->reports->isSentFor($slot->section_id, $weekStart)) {
+        if ($this->reports->isSentFor($sectionId, $weekStart)) {
             return 'week locked, its report was sent';
         }
 
-        $played = $this->units->gameOf($slot->section_id);
+        $played = $this->units->gameOf($sectionId);
         $game = $played === null ? null : $this->games->find($played->gameId);
 
         if ($game === null) {
@@ -145,7 +169,7 @@ class CapturePracticesDue
             return "no training server with credentials for {$game->name}";
         }
 
-        $practiceId = $practice?->id ?? ($dryRun ? 0 : $this->practices->findOrCreate($slot->section_id, $weekStart)->id);
+        $practiceId = $practice?->id ?? ($dryRun ? 0 : $this->practices->findOrCreate($sectionId, $weekStart)->id);
 
         return new CaptureSectionPractice($practiceId, $game->id, $window->start->toDateTimeImmutable(), $window->end->toDateTimeImmutable(), 'system');
     }

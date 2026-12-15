@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import PracticeSlot from '../PracticeSlot.vue';
+import { HAIR_SPACE } from '@/lib/forumDate';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 
@@ -99,5 +100,27 @@ describe('PracticeSlot', () => {
         expect(wrapper.text()).toContain('Practice Wed');
         expect(wrapper.text()).toContain('Z from 31OCT26');
         expect(wrapper.find('[data-testid="practice-slot-starts"]').text()).toBe('Starts next week');
+    });
+});
+
+// 13DEC26: a platoon FTX standing in for this week's practice.
+describe('PracticeSlot with a platoon FTX in place of the practice', () => {
+    const FTX = { id: 9, title: 'Night raid', start: '2026-10-25T19:00:00Z', end: '2026-10-25T21:30:00Z', threadUrl: 'https://7cav.us/threads/1/' };
+
+    it('names the FTX instead of a move, and offers no one-off move', async () => {
+        const wrapper = factory({ canEdit: true, slot: { ...SLOT, week: { ...SLOT.week, start: FTX.start, end: FTX.end, ftx: FTX } } });
+
+        expect(wrapper.get('[data-testid="practice-slot-ftx"]').text()).toContain(`Platoon FTX in place of SP: Night raid, Sun 19${HAIR_SPACE}00Z to 21${HAIR_SPACE}30Z`);
+        expect(wrapper.find('[data-testid="practice-slot-week"]').exists()).toBe(false);
+        wrapper.vm.startEditing();
+        await flushPromises();
+        expect(document.body.querySelector('[data-testid="practice-week"]')).toBeNull();
+    });
+
+    it('shows the FTX for a section with no slot of its own', () => {
+        const wrapper = factory({ slot: { weekday: null, startMinute: null, effectiveFrom: null, week: { start: FTX.start, end: FTX.end, cancelled: false, moved: false, captured: false, ftx: FTX } } });
+
+        expect(wrapper.find('[data-testid="practice-slot-none"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="practice-slot-ftx"]').text()).toContain('Night raid');
     });
 });
