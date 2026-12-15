@@ -299,6 +299,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Feed failure alerts
+    |--------------------------------------------------------------------------
+    |
+    | When an attendance feed (a CRCON, BattleMetrics or Nightwatch source of a game) fails this many reads in a row, the
+    | holders of `billets` (S6 1IC, S6 2IC, by exact Cav billet title, compared without case) are told in the bell, once
+    | for that run of failures, and again when it answers. Every read counts: a capture after a practice and an Admin's
+    | Test connection. 0 turns the alert off.
+    |
+    */
+
+    'feed_alerts' => [
+        'after_failures' => (int) env('FEED_ALERT_AFTER_FAILURES', 3),
+        'billets' => ['S6 1IC', 'S6 2IC'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Sensitive bug reports
     |--------------------------------------------------------------------------
     |
