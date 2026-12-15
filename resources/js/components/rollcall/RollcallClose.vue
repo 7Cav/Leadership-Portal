@@ -41,7 +41,8 @@ const props = defineProps({
     topic: { type: String, default: null },
     // The section's platoon, for who the report goes to.
     platoon: { type: String, default: null },
-    // The section's report for the week: `{ sent, href }`.
+    // The section's report for the week: `{ sent, editing, href }`. `editing`: sent and reopened with Edit report, so the
+    // notes and reasons are the report page's to change, with its re-send (#1021).
     report: { type: Object, required: true },
     // Why nothing here can be changed, or null.
     disabledReason: { type: String, default: null },
@@ -67,6 +68,8 @@ const moreOpen = ref(false);
 
 // Who missed practice with no make-up (mockup 703-4): each is reported with a reason, as on the weekly report.
 const missed = computed(() => unaccountedTroopers(props.troopers));
+// Why the notes and reasons cannot be changed here, or null: read-only, or the reopened report takes them on its own page.
+const draftLocked = computed(() => props.disabledReason ?? (props.report.editing ? 'This report is being edited. Change the notes and reasons on the report page.' : null));
 const reasonOf = (id) => (props.draft.unaccounted ?? []).find((row) => row.trooper_id === id)?.reason ?? '';
 function setNotes(value) {
     emit('update:draft', { ...props.draft, notes: value });
@@ -152,6 +155,10 @@ function onEdited(value) {
                         <h3 class="font-semibold">Why did they miss practice?</h3>
                         <p class="text-[12px] text-muted-foreground">Goes in the weekly report.</p>
                     </div>
+                    <p v-if="report.editing" class="text-[13px] text-muted-foreground" data-testid="close-editing">
+                        This report is being edited. Change its notes and reasons on the report page, then send it again there.
+                        <Link :href="report.href" class="text-foreground underline underline-offset-2">Open the weekly report</Link>
+                    </p>
                     <p v-if="!missed.length" class="text-[13px] text-muted-foreground" data-testid="close-no-reasons">Nobody missed practice without a make-up.</p>
                     <div v-for="trooper in missed" :key="trooper.id" class="grid gap-1.5" :data-reason-trooper="trooper.id">
                         <Label :for="`close-reason-${trooper.id}`">
@@ -160,7 +167,8 @@ function onEdited(value) {
                         <NativeSelect
                             :id="`close-reason-${trooper.id}`"
                             :model-value="reasonOf(trooper.id)"
-                            :disabled="Boolean(disabledReason)"
+                            :disabled="Boolean(draftLocked)"
+                            :title="draftLocked ?? undefined"
                             :aria-invalid="!reasonOf(trooper.id)"
                             @update:model-value="(value) => setReason(trooper.id, value)"
                         >
@@ -196,11 +204,13 @@ function onEdited(value) {
                     :model-value="draft.notes ?? ''"
                     rows="3"
                     maxlength="5000"
-                    :disabled="Boolean(disabledReason)"
+                    :disabled="Boolean(draftLocked)"
+                    :title="draftLocked ?? undefined"
                     data-testid="close-notes"
                     @update:model-value="setNotes"
                 />
-                <p class="text-xs text-muted-foreground">
+                <p v-if="report.editing" class="text-xs text-muted-foreground">Read-only while the report is being edited: change them on the report page.</p>
+                <p v-else class="text-xs text-muted-foreground">
                     The notes and reasons save as you go and are the report's own. When you close, the report opens to send, where you answer any make-up still owed.
                 </p>
             </div>
