@@ -33,6 +33,11 @@ class Eloquent implements NotificationRepository
         return $this->of($userId)->whereNull('read_at')->count();
     }
 
+    public function hasKeyed(int $userId, string $kind, string $key): bool
+    {
+        return $this->of($userId)->where('data->kind', $kind)->where('data->key', $key)->exists();
+    }
+
     public function markRead(int $userId, string $id): bool
     {
         $row = $this->of($userId)->whereKey($id)->first();
