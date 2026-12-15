@@ -100,6 +100,18 @@ it('refuses a trooper with no forum account, or one known to have no Discord lin
     $mock->assertNothingSent();
 });
 
+it('lists the roll call\'s troopers with no Discord linked as a list, whichever of them it is', function () {
+    pingCavbot();
+    postedRollcall($this->section);
+    $last = Trooper::factory()->create(['username' => 'Zulu.Z', 'forum_user_id' => 103]);
+    $last->forceFill(['primary_section_id' => $this->section->id])->save();
+    DiscordLink::query()->create(['forum_user_id' => 103, 'linked' => false, 'checked_at' => now()]);
+
+    // Not the first trooper on the roll call: the page reads `unlinked` as an array, never an object keyed by position.
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
+        ->assertInertia(fn ($page) => $page->where('discordPings.unlinked', [$last->id]));
+});
+
 it('asks to confirm a second ping within the hour, and stops at the daily limit', function () {
     pingCavbot();
     postedRollcall($this->section);

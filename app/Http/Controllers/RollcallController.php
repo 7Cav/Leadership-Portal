@@ -1512,8 +1512,9 @@ class RollcallController extends Controller
             'last' => $discord->latestTo($troopers->modelKeys(), PingOnDiscord::SIGN, PingOnDiscord::subject($section->id, $weekStart))
                 ->map(fn (DiscordMessage $message) => DiscordPingController::last($message))
                 ->all(),
-            'unlinked' => $troopers->filter(fn (Trooper $trooper) => $trooper->forum_user_id !== null && isset($unlinked[(int) $trooper->forum_user_id]))
-                ->modelKeys(),
+            // A list, not the filtered collection's keys: a gap in them would reach the page as an object (`includes` fails).
+            'unlinked' => array_values($troopers->filter(fn (Trooper $trooper) => $trooper->forum_user_id !== null && isset($unlinked[(int) $trooper->forum_user_id]))
+                ->modelKeys()),
         ];
     }
 }
