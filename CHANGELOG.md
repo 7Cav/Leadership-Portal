@@ -3,6 +3,12 @@
 Every release of the portal, newest first. The release script adds each one when it publishes it
 ([docs/versioning.md](docs/versioning.md)). The same notes are on the GitHub release of each tag.
 
+## 0.9.2 (15DEC26)
+
+### Fixed
+
+- Show text in backticks as code on the changelog (0.9.2) (#1109).
+
 ## 0.9.1 (15DEC26)
 
 ### New
