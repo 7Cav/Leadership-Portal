@@ -49,7 +49,8 @@ interface TrooperRepository
      * goes for the forum identity and short rank (`username`, `forum_user_id`, `rank_short`,
      * 2.10), so a forum rename follows, the billet title (`billet`, 2.8) and the rank insignia (`rank_image_url`, 3.10).
      * A row without one of these optional keys writes null. A status that leaves the serving ones stamps
-     * `departed_at` (when it is not already set), and one that returns to them clears it and stamps `returned_at`.
+     * `departed_at` (when it is not already set), and one that returns to them clears it and stamps `returned_at` —
+     * unless it left less than a day ago, which is a roster blip rather than a re-enlistment (#1020).
      *
      * @param  list<array{cav_id: int, rank: ?string, rank_short?: ?string, rank_image_url?: ?string, username?: ?string, forum_user_id?: ?int, billet?: ?string, mos: ?string, tis: mixed, tig: mixed, status: string, cav_position_id?: ?int}>  $rows
      * @return array{inserted: int, updated: int}
@@ -427,4 +428,13 @@ interface TrooperRepository
      * @param  list<int>  $activeCavIds
      */
     public function countDepartingWithStatus(TrooperStatus $status, array $activeCavIds): int;
+
+    /**
+     * How many serving cached troopers are missing from `$activeCavIds`, i.e. how many {@see markDepartedExcept()}
+     * would take off active duty. The sync handler weighs this against {@see servingCount()} before believing a
+     * roster answer: one that would depart an unusual share of the regiment reads as a partial response (#1020).
+     *
+     * @param  list<int>  $activeCavIds
+     */
+    public function countServingDeparting(array $activeCavIds): int;
 }
