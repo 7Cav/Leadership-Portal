@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import StrengthChart from '../StrengthChart.vue';
 
@@ -65,5 +65,19 @@ describe('StrengthChart', () => {
 
         expect(wrapper.find('[data-testid="strength-table"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="strength-line-strength"]').exists()).toBe(false);
+    });
+
+    describe('on a phone', () => {
+        afterEach(() => vi.unstubAllGlobals());
+
+        it('names each week by its end and leaves out the source column', () => {
+            vi.stubGlobal('matchMedia', (query) => ({ matches: query.includes('max-width: 639px'), media: query, addEventListener() {}, removeEventListener() {} }));
+            const wrapper = mount(StrengthChart, { props: { points } });
+            const row = wrapper.find('[data-testid="strength-table"] tr[data-week="2026-10-31"]');
+
+            expect(wrapper.find('[data-testid="strength-table"] thead').text()).toContain('Week ending');
+            expect(row.find('th').text()).toBe('06NOV26');
+            expect(row.find('th').attributes('title')).toBe('31OCT26 to 06NOV26, Not known');
+        });
     });
 });

@@ -126,17 +126,24 @@ that single edge in the same PR, with a one-line reason. That deliberate, review
 composer test                 # Pest (config:clear + artisan test)
 vendor/bin/pint --dirty       # format only changed files (run before committing)
 npm audit --audit-level=high  # supply-chain gate — must report no high/critical
+docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/php --config r/php.laravel \
+  --config p/javascript --config .semgrep/ --error --metrics=off   # SAST gate — must report 0 findings
 ```
 
 - Test stack: **Pest 4** (PHP), Vitest 4 / Playwright (front end).
 - Keep the build green: `pint --dirty`, `composer test`, and `composer deptrac` should all
   pass locally before you open a PR. CI enforces the same gates.
+- Fixtures never copy a live roster or forum record: invent the names, usernames, ids and dates (the repo is public).
 - **Storybook** shows the components on their own, with the portal's CSS, in light and dark:
   `npm run storybook` (http://localhost:6006), or `npm run build-storybook` for a static build. A story sits beside
   its component (`ui/button/Button.stories.js`); the design tokens are on the Foundations page
   (`resources/js/stories/`). A new `ui/` component gets a story, or `npm run test:unit` fails. Stories render against
   a stand-in for Inertia (`.storybook/mocks/inertia.js`); set the shared page with `parameters: { inertia: { url,
   props } }`. Their classes stay out of the portal's CSS (`app.css` leaves `*.stories.js` out).
+- CI's `sast` job runs **Semgrep** (the PHP, Laravel and JavaScript registry packs plus the project rules in
+  `.semgrep/`) and fails on any finding. The project rule follows request input within one function only, so it
+  does not replace review of a raw query in `Repositories/`. A false positive gets `// nosemgrep: <rule-id> -- <one-line reason>` on the flagged line or the line above
+  it; never a blanket `nosemgrep` without the rule id. Paths that are never scanned are in `.semgrepignore`.
 - CI also fails on any **high or critical** npm advisory. That gate can go red on a PR that
   changed no dependencies, because advisories are published against packages we already
   had — it isn't your PR's fault, but it does block it. Fix it in its own dependency PR

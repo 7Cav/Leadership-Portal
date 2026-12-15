@@ -144,13 +144,13 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
 </script>
 
 <template>
-    <section class="rounded-md border border-border bg-card px-6 py-5 outline-none" aria-labelledby="preview-title" tabindex="-1" id="preview">
+    <section class="rounded-md border border-border bg-card px-6 py-5 outline-none max-sm:px-4" aria-labelledby="preview-title" tabindex="-1" id="preview">
         <div class="mb-3 flex items-center gap-2">
             <p v-if="!sent" class="text-[12px] font-semibold text-muted-foreground">Preview, as {{ audience }} will see it</p>
         </div>
 
         <article class="text-[14px]">
-            <header class="flex items-baseline justify-between gap-3 border-b border-border pb-3">
+            <header class="flex items-baseline justify-between gap-3 border-b border-border pb-3 max-sm:flex-col max-sm:gap-1">
                 <div id="preview-title" class="min-w-0">
                     <p class="text-[12px] text-muted-foreground">Weekly report · {{ weekPhrase(week.start) }}</p>
                     <h3 class="text-[18px] font-semibold">
@@ -158,7 +158,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                         <span v-if="unit.callsign && unit.callsign !== unit.name" class="font-mono text-[13px] font-normal text-muted-foreground">{{ shownCallsign(unit.callsign) }}</span>
                     </h3>
                 </div>
-                <p v-if="unit.leader || (sent && sentBy)" class="text-right text-[12px] text-muted-foreground" data-testid="preview-leader">{{ unit.leader ?? sentBy }}</p>
+                <p v-if="unit.leader || (sent && sentBy)" class="text-right text-[12px] text-muted-foreground max-sm:text-left" data-testid="preview-leader">{{ unit.leader ?? sentBy }}</p>
             </header>
 
             <div v-if="kpiError" role="alert" class="flex items-start gap-2.5 border-b border-border py-4">

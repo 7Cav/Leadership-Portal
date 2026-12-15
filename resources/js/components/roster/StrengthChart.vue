@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, useTemplateRef } from 'vue';
-import { useElementSize } from '@vueuse/core';
-import { weekLabel, weekTick } from '@/lib/forumDate';
+import { useElementSize, useMediaQuery } from '@vueuse/core';
+import { weekEnding, weekEndTick, weekLabel, weekTick } from '@/lib/forumDate';
 
 // A unit's headcount and in roll call per Cav week, drawn like the report's TrendChart: one count axis from 0, two
 // lines whose markers differ in shape so identity never rests on color, a gap wherever a week is unknown (never a
@@ -83,7 +83,10 @@ function path(key) {
 }
 
 // Week labels thinned to fit, the last always shown.
-const labelEvery = computed(() => Math.max(1, Math.ceil(props.points.length / Math.max(2, Math.floor(W.value / 70)))));
+// On a phone a week is named by its end alone (`18DEC`), on the axis and in the table, so ranges never run together.
+const phone = useMediaQuery('(max-width: 639px)');
+const tick = (week) => (phone.value ? weekEndTick(week) : weekTick(week));
+const labelEvery = computed(() => Math.max(1, Math.ceil(props.points.length / Math.max(2, Math.floor(W.value / (phone.value ? 52 : 70))))));
 const showLabel = (i) => i === props.points.length - 1 || (props.points.length - 1 - i) % labelEvery.value === 0;
 
 const hover = ref(null);
@@ -141,7 +144,7 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
                         :text-anchor="i === points.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'"
                         class="fill-muted-foreground text-[10px]"
                     >
-                        {{ weekTick(p.week) }}
+                        {{ tick(p.week) }}
                     </text>
                 </template>
                 <line v-if="hover !== null" :x1="x(hover)" :x2="x(hover)" :y1="PAD.top" :y2="H - PAD.bottom" class="stroke-muted-foreground/50" />
@@ -172,24 +175,24 @@ const hoverLabel = (p) => `${weekLabel(p.week)}`;
                 <caption class="sr-only">{{ label }}</caption>
                 <thead class="text-left text-xs text-muted-foreground">
                     <tr>
-                        <th scope="col" class="py-1.5 pr-3 font-medium">Week</th>
+                        <th scope="col" class="py-1.5 pr-3 font-medium">{{ phone ? 'Week ending' : 'Week' }}</th>
                         <th scope="col" class="py-1.5 pr-3 text-right font-medium">Headcount</th>
                         <th scope="col" class="py-1.5 pr-3 text-right font-medium">Change</th>
                         <th scope="col" class="py-1.5 pr-3 text-right font-medium">In roll call</th>
                         <th scope="col" class="py-1.5 pr-3 text-right font-medium">Joined</th>
                         <th scope="col" class="py-1.5 pr-3 text-right font-medium">Left</th>
-                        <th scope="col" class="py-1.5 pl-4 font-medium">From</th>
+                        <th scope="col" class="py-1.5 pl-4 font-medium max-sm:hidden">From</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr v-for="p in rows" :key="p.week" class="border-t border-border" :data-week="p.week">
-                        <th scope="row" class="py-1.5 pr-3 text-left font-normal">{{ weekLabel(p.week) }}</th>
+                        <th scope="row" class="py-1.5 pr-3 text-left font-normal" :title="phone ? `${weekLabel(p.week)}, ${source(p)}` : undefined">{{ phone ? weekEnding(p.week) : weekLabel(p.week) }}</th>
                         <td class="py-1.5 pr-3 text-right">{{ fmt(p.headcount) }}</td>
                         <td class="py-1.5 pr-3 text-right" :class="changeClass(p.change)" data-testid="strength-change">{{ changeText(p.change) }}</td>
                         <td class="py-1.5 pr-3 text-right">{{ fmt(p.strength) }}</td>
                         <td class="py-1.5 pr-3 text-right">{{ p.in ?? '' }}</td>
                         <td class="py-1.5 pr-3 text-right">{{ p.out ?? '' }}</td>
-                        <td class="py-1.5 pl-4 text-muted-foreground">{{ source(p) }}</td>
+                        <td class="py-1.5 pl-4 text-muted-foreground max-sm:hidden">{{ source(p) }}</td>
                     </tr>
                 </tbody>
             </table>
