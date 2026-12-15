@@ -129,7 +129,7 @@ class ServerStatsController extends Controller
 
         foreach ($byHour as $hour => $players) {
             $at = CarbonImmutable::parse($hour, 'UTC');
-            $day = $at->dayOfWeekIso - 1;
+            $day = (int) $at->format('N') - 1; // ISO day number, Monday 1
             $sum[$day][$at->hour] += $players;
             $count[$day][$at->hour]++;
         }
