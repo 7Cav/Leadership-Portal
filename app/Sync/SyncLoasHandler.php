@@ -36,7 +36,9 @@ use Throwable;
  * whole year (a full one, or the first) and read everything cleanly, a stored LOA the list left out is deleted (see
  * {@see LoaRepository::deleteUnlisted()}). A record the API sent that cannot be used, a state or dates it contradicts
  * itself on among them, makes the run `partial` and stops it deleting anything; so does an empty list when that would
- * delete stored leave. A failed call fails the run, but only after the ELOA half has had its turn.
+ * delete stored leave, and a list that would delete more than a few withdrawn LOAs (see {@see self::DELETE_ALWAYS}):
+ * the API can answer with one forum's leave missing when its read of that forum failed (#1027). A failed call fails
+ * the run, but only after the ELOA half has had its turn.
  *
  * ELOA, from the forum (below): open-ended leave is not in the roster API's list, so it is still read from the forum,
  * through {@see ForumApi} and {@see LoaPostParser}, a section (or, going back through history, a page) at a time.
@@ -96,6 +98,20 @@ class SyncLoasHandler
      * UTC date, and a day short of it keeps a run started at midnight from asking for a day too many.
      */
     private const API_HISTORY_DAYS = 364;
+
+    /**
+     * How many stored LOAs a full run may delete (#1027). The API reads each LOA forum live, and an answer missing one
+     * forum's leave because that read failed still comes back whole; deleting on it would take a year of that forum's
+     * leave out of the coverage until the next full run. A day's genuinely withdrawn LOAs are a handful, so a run
+     * deletes up to `DELETE_ALWAYS` whatever the total, up to one in `DELETE_ONE_IN` of the year's LOAs (the listed and
+     * the unlisted), and never more than `DELETE_MOST`. Past that it deletes nothing and says so, as it does for an empty
+     * list.
+     */
+    private const DELETE_ALWAYS = 3;
+
+    private const DELETE_ONE_IN = 10;
+
+    private const DELETE_MOST = 25;
 
     /**
      * Added back onto the start of the run that last read a section's new posts, so a thread posted while it
@@ -306,6 +322,15 @@ class SyncLoasHandler
         // or a broken answer, than every trooper's leave being cancelled at once, and a delete cannot be undone.
         if ($listed === [] && ($stale = $this->loas->unlistedThreadIds([], $since)) !== []) {
             $problems[] = 'The roster API listed no leave for the year, but '.count($stale).' stored LOA(s) would be deleted; nothing was deleted. Check the CAV_API_KEY (read:loas scope).';
+
+            return 0;
+        }
+
+        $stale = $this->loas->unlistedThreadIds($listed, $since);
+        $limit = min(self::DELETE_MOST, max(self::DELETE_ALWAYS, intdiv(count($listed) + count($stale), self::DELETE_ONE_IN)));
+
+        if (count($stale) > $limit) {
+            $problems[] = 'The roster API\'s list for the year leaves out '.count($stale).' stored LOA(s), more than the '.$limit.' a run deletes at once; nothing was deleted. Its read of an LOA forum may have failed.';
 
             return 0;
         }
