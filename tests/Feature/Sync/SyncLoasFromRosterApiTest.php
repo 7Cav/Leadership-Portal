@@ -3,6 +3,7 @@
 use App\Integration\Cav\CavApi;
 use App\Loa\LoaCoverage;
 use App\Loa\LoaCoverageState;
+use App\Loa\LoaSyncProblems;
 use App\Models\Loa;
 use App\Models\LoaParseStatus;
 use App\Models\LoaType;
@@ -638,6 +639,11 @@ describe('a list that leaves out more than a few withdrawn LOAs', function () {
         afterFullRunMissing(stored: 5, gone: 4);
 
         expect(latestRosterLoaRun()->error)->toContain('portal:sync-loas --full --now --accept-deletes');
+
+        // The sync page splits a run's problems on "; ": this one reads as one problem, the command whole.
+        $problems = (new LoaSyncProblems)->of(latestRosterLoaRun())['problems'];
+        expect($problems)->toHaveCount(1)
+            ->and($problems[0]['text'])->toStartWith('The roster API\'s list')->toEndWith('--accept-deletes once.');
     });
 
     it('deletes them all when the run is told the threads really are gone', function () {

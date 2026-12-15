@@ -323,7 +323,7 @@ class SyncLoasHandler
         // A list with nothing in it that would have the portal delete leave is far more likely a key that sees nothing,
         // or a broken answer, than every trooper's leave being cancelled at once, and a delete cannot be undone.
         if ($listed === [] && ($stale = $this->loas->unlistedThreadIds([], $since)) !== []) {
-            $problems[] = 'The roster API listed no leave for the year, but '.count($stale).' stored LOA(s) would be deleted; nothing was deleted. Check the CAV_API_KEY (read:loas scope).';
+            $problems[] = 'The roster API listed no leave for the year, but '.count($stale).' stored LOA(s) would be deleted, so nothing was deleted. Check the CAV_API_KEY (read:loas scope).';
 
             return 0;
         }
@@ -332,7 +332,7 @@ class SyncLoasHandler
         $limit = min(self::DELETE_MOST, max(self::DELETE_ALWAYS, intdiv(count($listed) + count($stale), self::DELETE_ONE_IN)));
 
         if (! $acceptDeletes && count($stale) > $limit) {
-            $problems[] = 'The roster API\'s list for the year leaves out '.count($stale).' stored LOA(s), more than the '.$limit.' a run deletes at once; nothing was deleted. Its read of an LOA forum may have failed. If those threads really are gone, run php artisan portal:sync-loas --full --now --accept-deletes once.';
+            $problems[] = 'The roster API\'s list for the year leaves out '.count($stale).' stored LOA(s), more than the '.$limit.' a run deletes at once, so nothing was deleted. Its read of an LOA forum may have failed. If those threads really are gone, run php artisan portal:sync-loas --full --now --accept-deletes once.';
 
             return 0;
         }
