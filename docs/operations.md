@@ -10,7 +10,7 @@ settings, the queue and the schedule, the first install, the env keys and the op
 
 With Docker Compose (see [docker/README.md](../docker/README.md)):
 
-Publish a GitHub release with a bare semver tag. The workflow builds the image, pushes it to Docker Hub and deploys
+Publish a GitHub release with a bare semver tag ([versioning.md](versioning.md) says which number). The workflow builds the image, pushes it to Docker Hub and deploys
 it. The `portal-app` container runs the migrations and re-caches the config on start, and `queue` and `scheduler` restart on
 the new image. After changing only `.env`, run `docker compose up -d`.
 
@@ -117,7 +117,10 @@ scheduler in the foreground; `composer dev` starts a queue listener but not the 
 
 ## After deploy
 
-1. Check the containers are up: `docker compose ps`.
+`scripts/release.ps1` waits for the deploy and checks the live site's `/version` for you (see
+[versioning.md](versioning.md#cutting-a-release)). By hand:
+
+1. Check the containers are up: `docker compose ps`, and that `/version` on the live site answers the new release.
 2. Check the schedule is loaded: `php artisan schedule:list` should list the commands in the table above.
 3. If this deploy changes the org import or billet rules (as the HQ staff placement, staff portfolios and acting leads
    change did), run the import step below.

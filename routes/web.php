@@ -54,6 +54,7 @@ use App\Http\Controllers\TutorialController;
 use App\Http\Controllers\UnitGuidonController;
 use App\Http\Controllers\UnitPatchController;
 use App\Http\Controllers\UnitRosterSyncController;
+use App\Http\Controllers\VersionController;
 use App\Http\Controllers\ViewAsController;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
@@ -146,6 +147,25 @@ Route::get('/security/report', SecurityReportController::class)
         PreventCachingAuthenticatedResponses::class,
     ])
     ->name('security.report');
+
+// The release this copy runs, as `{"version": "0.9.1"}` (`portal.version`), for the release script's check after a
+// deploy. Public and outside the session and cookie middleware like the security report link above.
+Route::get('/version', VersionController::class)
+    ->middleware('throttle:public-pages')
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        ActAsUser::class,
+        HandleInertiaRequests::class,
+        BlockedWhilePreviewing::class,
+        ReadOnlyWhileViewingAs::class,
+        RecordPageVisit::class,
+        PreventCachingAuthenticatedResponses::class,
+    ])
+    ->name('version');
 
 // 7Cav SSO (Story 1.4). `login` is the name Laravel's auth middleware redirects to.
 // Login screen + starting the handshake are guest-only; the callback stays public so
