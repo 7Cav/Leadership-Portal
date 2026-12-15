@@ -6,6 +6,7 @@ use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\CounselingController;
 use App\Http\Controllers\DemoRecordsController;
+use App\Http\Controllers\DiscordPingController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\GameIdentityController;
 use App\Http\Controllers\HomeController;
@@ -282,6 +283,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // "Message on Discord" on the signatures step (0.9.0): one DM per unsigned trooper, or per trooper owing a make-up,
     // through cavbot2 (MessageOnDiscordHandler, audited, once an hour per kind). 404 while cavbot2 is not configured.
     Route::post('/rollcall/{unit}/discord/{kind}', RollcallDiscordController::class)->whereIn('kind', ['unsigned', 'makeup'])->middleware('throttle:audited-writes')->name('rollcall.discord');
+    // Ping one person on Discord through cavbot2 (Epic 9, 9.1): an unsigned trooper to sign, a section leader to post.
+    Route::post('/discord/ping', DiscordPingController::class)->middleware('throttle:audited-writes')->name('discord.ping');
     // Fireteams on the rollcall (the owner's order, 2026-10-16): each write is an audited Command whose handler checks
     // the actor commands the section (or, for the policy, its company); a staff grant reads, it does not write. These,
     // the unmatched dismiss and restore, the topic and the guest add and remove share one per-user throttle, since each
