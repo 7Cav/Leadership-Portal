@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Settings;
 
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
+use App\Commands\Capture\CaptureEvent;
+use App\Commands\Capture\CaptureEventsDue;
 use App\Commands\Capture\CaptureServer;
 use App\Commands\Capture\CaptureSource;
 use App\Commands\Capture\CaptureSources;
@@ -13,14 +15,18 @@ use App\Commands\Servers\FetchGameServers;
 use App\Commands\Servers\InvalidGameServerException;
 use App\Commands\Servers\UpdateGameServer;
 use App\Http\Controllers\Controller;
+use App\Jobs\CaptureEventJob;
+use App\Models\EventCapture;
 use App\Models\Game;
 use App\Models\GameServer;
 use App\Models\GameServerType;
 use App\Models\TelemetryConnection;
 use App\Models\TelemetryInterface;
+use App\Repositories\EventCaptureRepository;
 use App\Repositories\GameRepository;
 use App\Repositories\GameServerRepository;
 use App\Repositories\TelemetryConnectionRepository;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -50,6 +56,7 @@ class ServersController extends Controller
         private readonly TelemetryCredentials $credentials,
         private readonly ScopeResolver $scope,
         private readonly PageAccess $pages,
+        private readonly EventCaptureRepository $eventCaptures,
     ) {}
 
     /**
@@ -119,6 +126,17 @@ class ServersController extends Controller
                 'credentialsSet' => $this->credentials->areSet($interface),
             ], array_filter(TelemetryInterface::cases(), fn (TelemetryInterface $interface) => $interface->reads()))),
             'types' => array_map(fn (GameServerType $type) => ['value' => $type->value, 'label' => $type->label()], GameServerType::cases()),
+            // Operations, FTXs and classes whose servers could not be read lately (#891), each with Retry.
+            'eventReads' => $this->eventCaptures->failedSince(CarbonImmutable::now()->subDays(CaptureEventsDue::LOOKBACK_DAYS))
+                ->map(fn (EventCapture $capture) => [
+                    'id' => $capture->id,
+                    'game' => $capture->game?->name,
+                    'event' => $capture->event?->title ?? ($capture->ftx === null ? null : ($capture->ftx->platoon?->callsign ?? 'Platoon').': '.$capture->ftx->title),
+                    'kind' => $capture->kind,
+                    'start' => $capture->window_start->toIso8601ZuluString(),
+                    'error' => $capture->error,
+                ])->values()->all(),
+            'eventRetry' => $request->session()->get('event_retry'),
             'fetchResult' => $request->session()->get('servers_fetch'),
             'testResult' => $request->session()->get('connection_test'),
         ];
@@ -155,6 +173,24 @@ class ServersController extends Controller
         }
 
         return redirect()->route('settings.games', ['tab' => 'servers']);
+    }
+
+    /**
+     * Read an operation, FTX or class again whose servers could not be read (#891): queued like the scheduled run, as
+     * triggered by the Admin, so the request does not wait on the servers.
+     */
+    public function retryEvent(Request $request, int $capture): RedirectResponse
+    {
+        $this->authorizeAdmin($request);
+        $row = $this->eventCaptures->findById($capture) ?? abort(404);
+        $command = $row->platoon_ftx_id !== null
+            ? CaptureEvent::forFtx($row->platoon_ftx_id, $row->game_id, $request->user()->id)
+            : new CaptureEvent($row->calendar_event_id, $row->game_id, $request->user()->id);
+
+        CaptureEventJob::dispatch($command);
+        app(CaptureEventsDue::class)->markQueued($command);
+
+        return redirect()->route('settings.games', ['tab' => 'servers'])->with('event_retry', ['id' => $row->id, 'event' => $row->event?->title ?? $row->ftx?->title]);
     }
 
     /** Reads each source of the game once, read-only, and records the outcome like a capture run would (#183). */

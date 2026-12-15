@@ -3,7 +3,7 @@ title: Plan a month of training
 summary: Give each week of a month a training subject, have your company approve it, and let it fill in the section reports.
 section: weekly-report
 order: 3
-updated: 2026-10-31
+updated: 2026-12-13
 audience: leader
 page: /reports/{unit}/plans/{month?}
 ---
@@ -49,3 +49,22 @@ page: /reports/{unit}/plans/{month?}
 3. When you approve a revision that leaves a week blank, the topic an earlier approval of the same plan wrote for that week is cleared. A topic someone set by hand stays.
 
 > [!good-to-know] A week whose platoon report is already sent, or that is before the week floor, keeps its subject. The plan cannot change it, and approval leaves it as it is. A section report that is already sent keeps the subject it was sent with.
+
+## Schedule a platoon FTX
+
+A platoon FTX is posted in the platoon's forum, not on the 7Cav calendar, so the portal only knows about it once it is scheduled here. A company or battalion FTX is a calendar operation and needs nothing here.
+
+1. On the platoon's training plan, under **Platoon FTXs**, choose **Schedule FTX**. The Platoon Leader and Platoon Sergeant, anyone above them in the company, and Admins can schedule one.
+2. Give it a **Name**, the day, **Start (Z)** and **End (Z)**. An end at or before the start runs into the next day. It must last at least 30 minutes and at most 12 hours.
+3. Paste the platoon forum post under **Forum thread (optional)** so leaders can find it.
+4. Under **In place of section practice that week**, tick each section whose practice the FTX replaces. Nothing is ticked to start with. A section whose report is sent, whose practice was already read, or that another FTX replaces cannot be ticked, and says why.
+5. Choose **Schedule FTX**. An FTX can also be entered after it happened, as long as the week's reports are not sent.
+
+## What the FTX does
+
+1. A ticked section's practice that week is the FTX: the portal reads it over the FTX's start and end, not the usual slot hour, and its roll call says "Platoon FTX in place of SP". Present is the battalion's presence minimum, as for any practice.
+2. After the FTX ends, the portal reads the game's training and public servers over it. A platoon member whose section practice was not replaced, and who was on a server for at least an hour, gets **Make-up complete** for the week, for example "Make-up: FTX: 1/A/1-7, Night raid".
+3. A trooper from outside the platoon gets no automatic make-up. Their own roll call says "Seen at platoon FTX" and their section leader can choose **Accept make-up**, under the battalion's rules on another platoon's FTX.
+4. The list shows each FTX's server read: **Scheduled**, **Read** with how many were seen, or **Read failed, retrying**. Admins can also retry a failed read on Games and servers.
+
+> [!good-to-know] Change or delete an FTX with the pencil and bin buttons on its row until its server read has run. Unticking a section, or deleting the FTX, puts that section's practice back on its usual slot.

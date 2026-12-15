@@ -105,6 +105,10 @@ Under the intro of **Sign and mark** (on a week from before the new roll call, *
 ## Mark section practice
 
 1. In step 2, **Section practice** (on the new roll call, **Attendance (SP)** in **Sign and mark**), mark each trooper **Attended**, **Not attended**, **Excused** or **Make-up complete**. A trooper who trained at another section's practice is **Make-up complete**.
+
+> [!good-to-know] When you mark **Make-up complete** yourself, the portal asks what the make-up was: another section's practice, an operation, an S7 class, an FTX from your game's calendar that week, another official event, or a server hour with a leader present. Only what your section counts is offered; the rest is greyed out with the reason. An S7 class also asks how you confirmed it: with S7, or from the graduation post, with its link.
+
+> [!good-to-know] The make-up then shows under the trooper's name, for example "Make-up: Operation: Paper Trail". When the portal read the game servers for it, it adds **Seen on the game server** or **Not seen on the game server**. A make-up the servers did not show still counts.
 2. **Mark all attended** and **Mark the rest not attended** (on **Sign and mark**, **Mark the rest attended at SP**) fill many rows at once, and leave an automatically excused trooper alone. **Use last week's marks** fills in last week's. On **Sign and mark**, **Mark the rest not attended** and **Use last week's marks** are in the **More** (⋯) menu beside **Mark the rest attended at SP**, which can also show each trooper's recent weeks. Choose **Undo** on the notice to take it back. On **Sign and mark**, the troopers still needing a choice are listed first and **Both chosen** opens the rest.
 3. With the keyboard, J and K or the arrow keys move between troopers (on **Sign and mark**, between the choices). The number keys set the mark: 1 to 5 for signatures, 1 to 4 for practice. On **Sign and mark** they set the choice that has focus. On a phone, swipe a trooper right for attended and left for not attended. Press `?` for **All keyboard shortcuts**. On **Sign and mark** the keys are listed under **Counts and keys** below the list.
 
@@ -128,6 +132,8 @@ Under the intro of **Sign and mark** (on a week from before the new roll call, *
 5. A guest added before the practice is over gets their make-up once the practice hour ends.
 6. If a guest's make-up did not reach their own roll call, choose **Retry make-up**.
 7. Once the practice is confirmed, its guests can no longer change.
+8. After an operation or FTX on your game's calendar ends, the portal reads the game servers (training and public) over the event's length on the calendar. A trooper on a server for at least an hour gets **Make-up complete**, for example "Make-up: Operation: Paper Trail", seen on the game server, when your section counts operations (or FTXs). A mark you set yourself stays as it is.
+9. An S7 class is never marked by the portal. When the servers saw a trooper during one, their row says "Seen during S7 class: ..." until you mark them. Confirm with S7 or check the graduation post, then choose **Accept make-up** and say how you confirmed it.
 
 ## Close for review
 

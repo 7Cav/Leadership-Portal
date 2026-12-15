@@ -3,6 +3,8 @@
 use App\Authorization\ScopeResolver;
 use App\Commands\Attendance\ReadRollcallRepliesHandler;
 use App\Commands\Capture\BackfillPracticeCaptures;
+use App\Commands\Capture\CaptureEventHandler;
+use App\Commands\Capture\CaptureEventsDue;
 use App\Commands\Capture\CapturePracticesDue;
 use App\Commands\Capture\CaptureSectionPracticeHandler;
 use App\Commands\Demo\GenerateDemoHistory;
@@ -17,6 +19,7 @@ use App\Commands\Retention\PurgeDepartedData;
 use App\Commands\Retention\PurgeDepartedDataHandler;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
+use App\Jobs\CaptureEventJob;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Jobs\LinkMissingIdentitiesJob;
 use App\Jobs\ReadRollcallRepliesJob;
@@ -42,8 +45,12 @@ use Illuminate\Support\Facades\Schedule;
 // The syncs (Stories 2.4, 4.2), as commands so the scheduler and an operator start them the same way. Each queues
 // its job stamped as triggered by `system` (the manual-trigger controllers dispatch the same jobs with a user id);
 // `--now` runs it in the foreground instead, for a first sync or a check without a queue worker.
-Artisan::command('portal:sync-roster {--now : Run the sync in the foreground instead of queueing it}', function () {
-    $this->option('now') ? SyncRosterJob::dispatchSync() : SyncRosterJob::dispatch();
+// `--accept-departures` lets one run through that departs more troopers than the partial-answer guard allows (#1020):
+// only for a real mass departure, after checking Cav's rosters by hand.
+Artisan::command('portal:sync-roster {--now : Run the sync in the foreground instead of queueing it}
+    {--accept-departures : Let this one run depart more troopers than the partial-answer guard allows}', function () {
+    $job = new SyncRosterJob(acceptDepartures: (bool) $this->option('accept-departures'));
+    $this->option('now') ? dispatch_sync($job) : dispatch($job);
 
     $this->info($this->option('now') ? 'Roster sync finished.' : 'Roster sync queued.');
 
@@ -53,7 +60,8 @@ Artisan::command('portal:sync-roster {--now : Run the sync in the foreground ins
 // Refuses on an install with neither the roster API key (LOA) nor a forum key and ELOA section (ELOA), instead of
 // recording a failed run.
 Artisan::command('portal:sync-loas {--full : Read the whole year of leave and remove what the forum no longer has, not just the last two weeks and new ELOA threads}
-    {--now : Run the sync in the foreground instead of queueing it}', function () {
+    {--now : Run the sync in the foreground instead of queueing it}
+    {--accept-deletes : With --full, let this one run delete more stored LOAs than the short-list guard allows}', function () {
     if (! SyncLoasJob::isConfigured()) {
         $this->error('The LOA sync is not configured. Set CAV_API_KEY in .env (a key with the read:loas scope), or a forum key and an ELOA section for ELOA alone.');
 
@@ -61,7 +69,11 @@ Artisan::command('portal:sync-loas {--full : Read the whole year of leave and re
     }
 
     $full = (bool) $this->option('full');
-    $this->option('now') ? SyncLoasJob::dispatchSync('system', $full) : SyncLoasJob::dispatch('system', $full);
+    // Only a full run deletes anything, so the flag means nothing without --full (#1027).
+    $acceptDeletes = $full && (bool) $this->option('accept-deletes');
+    $this->option('now')
+        ? SyncLoasJob::dispatchSync('system', $full, acceptDeletes: $acceptDeletes)
+        : SyncLoasJob::dispatch('system', $full, acceptDeletes: $acceptDeletes);
 
     $this->info(($full ? 'Full LOA sync' : 'LOA sync').($this->option('now') ? ' finished.' : ' queued.'));
 
@@ -108,6 +120,47 @@ Artisan::command('portal:guest-makeups', function (ApplyGuestMakeupsDue $due) {
 })->purpose('Record the make-ups of guests added before their host practice was over');
 
 Schedule::command('portal:guest-makeups')->everyTenMinutes()->withoutOverlapping(10);
+
+// Operations, FTXs and S7 classes read from the game servers (#891): each calendar event that ended in the last eight
+// days and was not read cleanly yet, once for each game that files it as one of those, over the event's own length on
+// the calendar. Queued as triggered by `system`; `--now` reads in the foreground, `--dry-run` lists what would be read
+// and why the others are skipped.
+Artisan::command('portal:capture-events {--dry-run : List what would be read and why events are skipped, and read nothing}
+    {--now : Read in the foreground instead of queueing}', function (CaptureEventsDue $due, CaptureEventHandler $handler) {
+    $dryRun = (bool) $this->option('dry-run');
+    $answer = $due->at(CarbonImmutable::now());
+
+    foreach ($answer['due'] as $row) {
+        if ($dryRun) {
+            $this->line("Would read {$row['event']}");
+
+            continue;
+        }
+
+        if ($this->option('now')) {
+            $result = $handler->handle($row['capture']);
+            $this->line(sprintf('Read %s: %s', $row['event'], $result->captured
+                ? "{$result->seen} seen, {$result->madeUp} make-ups"
+                : 'not read, '.implode('; ', $result->reasons)));
+
+            continue;
+        }
+
+        CaptureEventJob::dispatch($row['capture']);
+        $due->markQueued($row['capture']);
+        $this->line("Queued {$row['event']}");
+    }
+
+    foreach ($answer['skipped'] as $row) {
+        $this->line("Skipped {$row['event']}: {$row['reason']}");
+    }
+
+    $this->info(sprintf('%d %s, %d skipped.', count($answer['due']), $dryRun ? 'would be read' : ($this->option('now') ? 'read' : 'queued'), count($answer['skipped'])));
+
+    return 0;
+})->purpose('Read ended operations, FTXs and S7 classes from the game servers as make-up data');
+
+Schedule::command('portal:capture-events')->hourlyAt(20)->withoutOverlapping(30);
 
 // Capture past practices again over their slot's hour (#558), so a section that set its slot after practising gets
 // the present marks and make-ups a live run would have given. Every unlocked week from the week floor, run here in the
