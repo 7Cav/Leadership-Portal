@@ -55,6 +55,9 @@ jobs:
           context: .
           push: true
           tags: 7cav/leadership-portal:${{ env.TAG }}
+          # Baked into the image as PORTAL_VERSION, so /version on the live site reports the release it runs.
+          build-args: |
+            PORTAL_VERSION=${{ env.TAG }}
 
   deploy:
     needs: build
@@ -84,10 +87,11 @@ jobs:
             exit 1
           fi
 
-      # The command string is the bare tag and nothing else. The host's forced command reads it, writes
-      # IMAGE_TAG to the stack .env, pulls, and runs `docker compose up -d --wait`, so the ssh exit code says
-      # whether the new containers came up healthy. Migrations run when the app container starts, which is why
-      # the step gets fifteen minutes.
+      # The command string is the bare tag and nothing else. The host's forced command (docker/deploy/deploy.sh)
+      # reads it, dumps the database, writes IMAGE_TAG to the stack .env, pulls, runs the one-off `migrate`
+      # service and then `docker compose up -d --wait`, so the ssh exit code says whether the dump, the migrations
+      # and the new containers came up healthy. On a server where the app still migrates on start, the `migrate`
+      # step finds nothing new for it. Migrations can be slow, which is why the step gets fifteen minutes.
       #
       # The host and its key are secrets, not variables: this repo is public, and a step log prints variables.
       - name: Deploy the tag over SSH

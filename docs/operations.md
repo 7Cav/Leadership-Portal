@@ -10,9 +10,11 @@ settings, the queue and the schedule, the first install, the env keys and the op
 
 With Docker Compose (see [docker/README.md](../docker/README.md)):
 
-Publish a GitHub release with a bare semver tag. The workflow builds the image, pushes it to Docker Hub and deploys
+Publish a GitHub release with a bare semver tag ([versioning.md](versioning.md) says which number). The workflow builds the image, pushes it to Docker Hub and deploys
 it. The `portal-app` container runs the migrations and re-caches the config on start, and `queue` and `scheduler` restart on
-the new image. After changing only `.env`, run `docker compose up -d`.
+the new image. After changing only `.env`, run `docker compose up -d`. With a separate migration account the migrations run
+as a one-off before the containers start instead: see
+[docker/README.md](../docker/README.md#database-accounts).
 
 Without Docker:
 
@@ -124,7 +126,10 @@ scheduler in the foreground; `composer dev` starts a queue listener but not the 
 
 ## After deploy
 
-1. Check the containers are up: `docker compose ps`.
+`scripts/release.ps1` waits for the deploy and checks the live site's `/version` for you (see
+[versioning.md](versioning.md#cutting-a-release)). By hand:
+
+1. Check the containers are up: `docker compose ps`, and that `/version` on the live site answers the new release.
 2. Check the schedule is loaded: `php artisan schedule:list` should list the commands in the table above.
 3. If this deploy changes the org import or billet rules (as the HQ staff placement, staff portfolios and acting leads
    change did), run the import step below.
@@ -204,7 +209,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | --- | --- |
 | App | `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `TRUSTED_PROXIES`, `IMAGE_TAG` (Docker only) |
 | Security headers | `CSP_REPORT_ONLY` (false: the content security policy is enforced; see below) |
-| Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` (Docker only) |
+| Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `DB_MIGRATE_USERNAME`, `DB_MIGRATE_PASSWORD`, `AUTORUN_LARAVEL_MIGRATION` (Docker only) |
 | Queue and sessions | `QUEUE_CONNECTION`, `DB_QUEUE_RETRY_AFTER` (must be above 900), `SESSION_LIFETIME`, `SESSION_SECURE_COOKIE` (leave unset) |
 | Sign-in (7cav.us OAuth) | `SEVENCAV_OAUTH_CLIENT_ID`, `SEVENCAV_OAUTH_CLIENT_SECRET`, `SEVENCAV_OAUTH_REDIRECT_URI`, `SEVENCAV_FORUM_BASE_URL`, `SEVENCAV_OAUTH_AUTHORIZE_URL`, `SEVENCAV_OAUTH_SCOPES` |
 | Cav roster API | `CAV_API_KEY` (also reads LOA: it needs the `read:loas` scope), `CAV_API_BASE_URL`, `CAV_API_SWEEP_BUDGET_SECONDS` |
