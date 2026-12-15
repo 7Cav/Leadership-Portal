@@ -7,7 +7,6 @@ use App\Models\AttendanceStatus;
 use App\Models\AuditLogEntry;
 use App\Models\BattalionSetting;
 use App\Models\ChangelogEntry;
-use App\Models\CounselingRecord;
 use App\Models\SectionPractice;
 use App\Models\SectionPracticeSlot;
 use App\Models\StaffReport;
@@ -80,19 +79,34 @@ describe('subjects of entries written before details were stored', function () {
             ->and($rows[$mark->id]['subject'])->toBe('Practice mark for PVT Novak.E, 1/1/F/1-7, week 24OCT26 to 30OCT26');
     });
 
-    it('names a counseling record, a changelog entry, a practice slot and a presence minimum', function () {
-        $dcs = oldEntryAbout($this->actor, CounselingRecord::factory()->create(['trooper_id' => $this->trooper->id, 'counseled_on' => '2026-10-10']), 'counseling.filed');
+    it('names a changelog entry, a practice slot and a presence minimum', function () {
         $changelog = oldEntryAbout($this->actor, ChangelogEntry::query()->create(['date' => '2026-10-30', 'body' => 'Added: practice slots', 'created_by' => $this->actor->id]), 'changelog.created');
         $slot = oldEntryAbout($this->actor, SectionPracticeSlot::query()->create(['section_id' => $this->section->id, 'weekday' => 3, 'start_minute' => 1439]), 'practice_slot.set');
         $minimum = oldEntryAbout($this->actor, BattalionSetting::query()->create(['unit_id' => $this->section->id, 'presence_minimum_minutes' => 60]), 'presence_minimum.set');
 
         $rows = auditRowsOn($this);
 
-        expect($rows[$dcs->id]['subject'])->toBe('DCS for PVT Novak.E dated 10OCT26')
-            ->and($rows[$changelog->id]['subject'])->toBe('Changelog entry 30OCT26 "Added: practice slots"')
+        expect($rows[$changelog->id]['subject'])->toBe('Changelog entry 30OCT26 "Added: practice slots"')
             ->and($rows[$slot->id]['subject'])->toBe('Practice slot 1/1/F/1-7')
             ->and($rows[$minimum->id]['subject'])->toBe('Presence minimum 1/1/F/1-7')
             ->and($rows[$slot->id]['changes'])->toBe([]);
+    });
+
+    it('still lists the counseling entries written before counseling was removed (#1091)', function () {
+        $entry = fn (?array $details = null) => AuditLogEntry::factory()->create([
+            'actor_id' => $this->actor->id,
+            'action' => 'counseling.filed',
+            'target_type' => 'CounselingRecord',
+            'target_id' => '7',
+            'details' => $details,
+        ]);
+        $described = $entry(['subject' => 'DCS for PVT Novak.E dated 10OCT26', 'changes' => []]);
+        $bare = $entry();
+
+        $rows = auditRowsOn($this);
+
+        expect($rows[$described->id])->toMatchArray(['action' => 'counseling.filed', 'subject' => 'DCS for PVT Novak.E dated 10OCT26', 'link' => null])
+            ->and($rows[$bare->id])->toMatchArray(['action' => 'counseling.filed', 'subject' => null, 'link' => null]);
     });
 
     it('reads the subjects once per type for the page, not once per entry', function () {
@@ -104,7 +118,6 @@ describe('subjects of entries written before details were stored', function () {
                 $practice = SectionPractice::factory()->create(['section_id' => $section->id]);
                 oldEntryAbout($this->actor, StaffReport::query()->create(['trooper_id' => $trooper->id, 'unit_id' => $section->id, 'week_start' => $this->week, 'attended' => true, 'practices' => [], 'sent_at' => now()]), 'staff_report.sent');
                 oldEntryAbout($this->actor, Attendance::query()->create(['trooper_id' => $trooper->id, 'section_practice_id' => $practice->id, 'status' => AttendanceStatus::Missed, 'source' => AttendanceSource::Manual]), 'attendance.marked');
-                oldEntryAbout($this->actor, CounselingRecord::factory()->create(['trooper_id' => $trooper->id]), 'counseling.filed');
                 oldEntryAbout($this->actor, SectionPracticeSlot::query()->create(['section_id' => $section->id, 'weekday' => 1, 'start_minute' => 60]), 'practice_slot.set');
             }
 
@@ -167,18 +180,6 @@ describe('details written with new entries', function () {
             'subject' => 'Changelog entry 30OCT26 "Added: practice slots"',
             'changes' => [['field' => 'Text', 'from' => 'Added: slots', 'to' => 'Added: practice slots']],
         ]);
-    });
-
-    it('never stores free text such as a counseling reason', function () {
-        $record = CounselingRecord::factory()->create(['trooper_id' => $this->trooper->id, 'counseled_on' => '2026-10-10']);
-
-        app(AuditLogRepository::class)->recordWithMutation($this->actor->id, 'counseling.corrected', 'typo', fn () => tap($record, fn ($record) => $record->forceFill(['reason' => 'A private reason', 'counseled_on' => '2026-10-11'])->save()));
-
-        $details = AuditLogEntry::query()->sole()->details;
-
-        expect($details['subject'])->toBe('DCS for PVT Novak.E dated 11OCT26')
-            ->and($details['changes'])->toBe([['field' => 'Dated', 'from' => '10OCT26', 'to' => '11OCT26']])
-            ->and(json_encode($details))->not->toContain('private');
     });
 });
 

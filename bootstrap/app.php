@@ -1,5 +1,6 @@
 <?php
 
+use App\Authorization\ActAs;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -8,6 +9,7 @@ use App\Http\Middleware\ReadOnlyWhileViewingAs;
 use App\Http\Middleware\RecordPageVisit;
 use App\Http\Middleware\RunInTutorial;
 use App\Http\Middleware\SetSecurityHeaders;
+use App\Http\Middleware\ThrottlePublicPages;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
 use Illuminate\Foundation\Application;
@@ -17,6 +19,9 @@ use Illuminate\Foundation\Http\Middleware\TrimStrings as BaseTrimStrings;
 use Illuminate\Http\Middleware\TrustProxies as BaseTrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -84,6 +89,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // The tutorial must switch databases before route model binding reads a model, and after the session and the
         // signed-in user are known: right before SubstituteBindings, which the priority list puts after both.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: RunInTutorial::class);
+
+        // The limit on the pages anyone may open without signing in runs before the session starts, so a request over
+        // it is refused without a session write.
+        $middleware->prependToPriorityList(before: StartSession::class, prepend: ThrottlePublicPages::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A background `fetch` (the rollcall autosave, the capture retry, the trooper Sheet) asks for
@@ -94,4 +103,25 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*')
                 || ($request->expectsJson() && ! $request->header('X-Inertia')),
         );
+
+        // A refused request (a 403, or a scope check's 404) is never reported: the handler ignores HTTP exceptions
+        // before any report callback runs. So it is logged here, on the way to rendering, after policy denials and
+        // missing bound models have become 403/404. Only for a signed-in person on a named route, so a guest or a
+        // missing asset stays quiet. Returning null leaves the response exactly as before (#1081).
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            $user = $request->attributes->get(ActAs::ADMIN_ATTRIBUTE) ?? $request->user();
+            $route = $request->route()?->getName();
+
+            if (in_array($e->getStatusCode(), [403, 404], true) && $user !== null && $route !== null) {
+                Log::channel('security')->warning('Access refused', [
+                    'status' => $e->getStatusCode(),
+                    'user_id' => $user->getAuthIdentifier(),
+                    'route' => $route,
+                    'path' => $request->path(),
+                    'ip' => $request->ip(),
+                ]);
+            }
+
+            return null;
+        });
     })->create();

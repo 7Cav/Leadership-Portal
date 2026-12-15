@@ -12,6 +12,8 @@ use App\Commands\Demo\PurgeDemoHistoryHandler;
 use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
+use App\Commands\Retention\PurgeDepartedData;
+use App\Commands\Retention\PurgeDepartedDataHandler;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
 use App\Jobs\CaptureSectionPracticeJob;
@@ -39,8 +41,12 @@ use Illuminate\Support\Facades\Schedule;
 // The syncs (Stories 2.4, 4.2), as commands so the scheduler and an operator start them the same way. Each queues
 // its job stamped as triggered by `system` (the manual-trigger controllers dispatch the same jobs with a user id);
 // `--now` runs it in the foreground instead, for a first sync or a check without a queue worker.
-Artisan::command('portal:sync-roster {--now : Run the sync in the foreground instead of queueing it}', function () {
-    $this->option('now') ? SyncRosterJob::dispatchSync() : SyncRosterJob::dispatch();
+// `--accept-departures` lets one run through that departs more troopers than the partial-answer guard allows (#1020):
+// only for a real mass departure, after checking Cav's rosters by hand.
+Artisan::command('portal:sync-roster {--now : Run the sync in the foreground instead of queueing it}
+    {--accept-departures : Let this one run depart more troopers than the partial-answer guard allows}', function () {
+    $job = new SyncRosterJob(acceptDepartures: (bool) $this->option('accept-departures'));
+    $this->option('now') ? dispatch_sync($job) : dispatch($job);
 
     $this->info($this->option('now') ? 'Roster sync finished.' : 'Roster sync queued.');
 
@@ -50,7 +56,8 @@ Artisan::command('portal:sync-roster {--now : Run the sync in the foreground ins
 // Refuses on an install with neither the roster API key (LOA) nor a forum key and ELOA section (ELOA), instead of
 // recording a failed run.
 Artisan::command('portal:sync-loas {--full : Read the whole year of leave and remove what the forum no longer has, not just the last two weeks and new ELOA threads}
-    {--now : Run the sync in the foreground instead of queueing it}', function () {
+    {--now : Run the sync in the foreground instead of queueing it}
+    {--accept-deletes : With --full, let this one run delete more stored LOAs than the short-list guard allows}', function () {
     if (! SyncLoasJob::isConfigured()) {
         $this->error('The LOA sync is not configured. Set CAV_API_KEY in .env (a key with the read:loas scope), or a forum key and an ELOA section for ELOA alone.');
 
@@ -58,7 +65,11 @@ Artisan::command('portal:sync-loas {--full : Read the whole year of leave and re
     }
 
     $full = (bool) $this->option('full');
-    $this->option('now') ? SyncLoasJob::dispatchSync('system', $full) : SyncLoasJob::dispatch('system', $full);
+    // Only a full run deletes anything, so the flag means nothing without --full (#1027).
+    $acceptDeletes = $full && (bool) $this->option('accept-deletes');
+    $this->option('now')
+        ? SyncLoasJob::dispatchSync('system', $full, acceptDeletes: $acceptDeletes)
+        : SyncLoasJob::dispatch('system', $full, acceptDeletes: $acceptDeletes);
 
     $this->info(($full ? 'Full LOA sync' : 'LOA sync').($this->option('now') ? ' finished.' : ' queued.'));
 
@@ -254,6 +265,43 @@ Artisan::command('portal:prune-notifications', function (NotificationRepository 
 })->purpose('Delete notifications read more than 14 days ago');
 
 Schedule::command('portal:prune-notifications')->dailyAt('04:30');
+
+// Departed troopers' data past its retention period, and portal accounts never admitted (#1089): see
+// `config('portal.retention')` for what each period removes or anonymises. Every period is unset until S1 agrees it,
+// and an unset one removes nothing, so until then a run does nothing. `--dry-run` counts what would go and writes
+// nothing. Daily, after the notification prune and before the failed-job prune.
+Artisan::command('portal:purge-departed {--dry-run : Count what would be removed, and write nothing}', function (PurgeDepartedDataHandler $handler) {
+    $result = $handler->handle(new PurgeDepartedData(CarbonImmutable::now(), (bool) $this->option('dry-run')));
+
+    // A period set to something it cannot read is never applied, and fails the run so the scheduler's log shows it.
+    $refused = $result->invalid === [] ? null
+        : 'Refused retention periods, never applied: '.implode(', ', $result->invalid).'. Each must be a whole number of days, at least '
+            .implode(', ', array_map(fn ($key) => "{$key} ".PurgeDepartedDataHandler::MINIMUM_DAYS[$key], $result->invalid)).'.';
+
+    if ($result->isOff()) {
+        $refused === null
+            ? $this->info('No retention period is set (portal.retention), so nothing was removed.')
+            : $this->error($refused);
+
+        return $refused === null ? 0 : 1;
+    }
+
+    foreach ($result->lines() as $line) {
+        $this->line($line);
+    }
+
+    $this->info($result->dryRun ? 'Dry run: nothing was written.' : 'Done.');
+
+    if ($refused !== null) {
+        $this->error($refused);
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Remove or anonymise departed troopers\' data past its retention period, and accounts never admitted');
+
+Schedule::command('portal:purge-departed')->dailyAt('04:32')->withoutOverlapping(60);
 
 // Failed queue jobs are kept a week to look into, then pruned, so the table does not grow for ever.
 Schedule::command('queue:prune-failed', ['--hours' => 168])->dailyAt('04:35');

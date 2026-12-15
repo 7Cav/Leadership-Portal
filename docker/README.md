@@ -28,7 +28,7 @@ cd /path/to/stack
 mkdir -p data/storage && sudo chown 33:33 data/storage
 ```
 
-`data/storage` holds the uploads (counseling PDFs, unit patches) and the tutorial copies. The containers run as
+`data/storage` holds the uploads (unit patches) and the tutorial copies. The containers run as
 `www-data`, uid 33. Skip the `chown` and the stack still starts healthy, but every upload fails.
 
 Fill in `.env`:
@@ -66,7 +66,8 @@ If they start with `http://`, `TRUSTED_PROXIES` does not cover the proxy.
 
 Publish a GitHub release whose tag is a bare semver version (`1.4.0`, no leading `v`). The workflow builds and
 pushes the image, then connects to the server over SSH with the tag. The server writes `IMAGE_TAG` to `.env`,
-pulls, and recreates the containers. A prerelease is built and pushed but not deployed.
+pulls, and recreates the containers. A prerelease is built and pushed but not deployed. The image carries its tag as
+`PORTAL_VERSION`, and `/version` on the site answers it, so you can see which release is live.
 
 To redeploy or roll back, run the workflow by hand with a tag Docker Hub already holds. A rollback does not undo
 migrations the newer release ran, so back up the database before a release that has migrations.
@@ -142,9 +143,34 @@ docker compose logs -f portal-app queue             # Laravel logs go to stderr
 docker compose exec portal-app php artisan schedule:list
 ```
 
+## Resource limits
+
+The app containers run with no Linux capabilities and `no-new-privileges`; MySQL runs with `no-new-privileges`.
+Each app container also has a memory, CPU and process limit, and MySQL a memory and process limit, so a runaway job
+or request can't starve the host:
+
+| Setting | Applies to | Default |
+| --- | --- | --- |
+| `APP_MEM_LIMIT` | `portal-app`, `queue`, `scheduler`, each | `1g` |
+| `APP_CPUS` | `portal-app`, `queue`, `scheduler`, each | `1` |
+| `APP_PIDS_LIMIT` | `portal-app`, `queue`, `scheduler`, each | `512` |
+| `MYSQL_MEM_LIMIT` | `mysql` | `1g` |
+| `MYSQL_PIDS_LIMIT` | `mysql` | `512` |
+
+The defaults are a starting point, not a measurement. Watch real usage over a busy period (a roll call, a sync run):
+
+```bash
+docker stats --no-stream portal-app portal-queue portal-scheduler portal-db
+```
+
+Set each limit in `.env` to about twice the peak `MEM USAGE` and `PIDS`. The `APP_` limits cover three containers, so
+size them from the largest of the three, usually `portal-app`. Then run `docker compose up -d`. `APP_CPUS`
+can't be more than the host's CPU count (`nproc`), or the containers fail to start. A container that hits its memory
+limit has a process killed: the kernel log (`sudo dmesg | grep -i oom`) names it. Raise that limit.
+
 ## Backups
 
-A backup is the database dump plus `data/storage`. A counseling record without its file downloads as not found.
+A backup is the database dump plus `data/storage`.
 
 ```bash
 mkdir -p ../portal-backups && chmod 700 ../portal-backups

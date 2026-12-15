@@ -11,7 +11,7 @@ require_once __DIR__.'/../StaffPractices/fixture.php';
 
 // The sidebar's bookmarks: a person keeps up to ten pages they may open, each a route on the allowlist with its
 // parameters. A page they can no longer open is dropped the next time their bookmarks are read; a page that is only
-// switched off (the docs, or a guide's feature) is hidden and comes back when it is switched on. Bookmarks belong to
+// switched off (the docs) is hidden and comes back when it is switched on. Bookmarks belong to
 // the person signed in as themselves, so view as and act as hide them and refuse every write.
 
 beforeEach(function () {
@@ -212,20 +212,6 @@ it('keeps docs bookmarks while the docs are switched off, and shows them again o
         ->where('bookmarks.items.1.href', '/docs'));
 });
 
-it('keeps a guide bookmark while the guide\'s feature is switched off', function () {
-    config(['portal.docs' => true, 'portal.counseling' => false]);
-    $sl = $this->users['sl'];
-    $row = bookmarkRow($sl, 'docs.show', ['section' => 'your-troopers', 'slug' => 'counseling']);
-
-    $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page->has('bookmarks.items', 0));
-    expect(Bookmark::query()->pluck('id')->all())->toBe([$row->id]);
-
-    config(['portal.counseling' => true]);
-    $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page
-        ->has('bookmarks.items', 1)
-        ->where('bookmarks.items.0.label', 'File a DCS or LOR'));
-});
-
 it('refuses an add once bookmarks to switched-off pages fill the remaining slots', function () {
     config(['portal.docs' => true]);
     $admin = $this->users['admin'];
@@ -262,10 +248,12 @@ it('moves a bookmark past one to a switched-off page, so the sidebar order chang
 });
 
 it('drops a guide bookmark once the docs are on and the guide still cannot be read', function () {
-    config(['portal.docs' => true, 'portal.counseling' => true]);
+    config(['portal.docs' => true]);
     $sl = $this->users['sl'];
     bookmarkRow($sl, 'docs.show', ['section' => 'basics', 'slug' => 'not-a-guide'], 1);
     bookmarkRow($sl, 'docs.show', ['section' => 'admin', 'slug' => 'org-structure'], 2);
+    // The counseling guide is gone with counseling (#1091).
+    bookmarkRow($sl, 'docs.show', ['section' => 'your-troopers', 'slug' => 'counseling'], 3);
 
     $this->actingAs($sl)->get('/home')->assertInertia(fn (Assert $page) => $page->has('bookmarks.items', 0));
     expect(Bookmark::query()->count())->toBe(0);

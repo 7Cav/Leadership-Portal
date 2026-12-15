@@ -24,10 +24,19 @@ class CompleteForumLogin
         private readonly UserRepository $users,
     ) {}
 
-    public function handle(#[\SensitiveParameter] string $code): User
+    /**
+     * Whether the callback must hold a PKCE verifier: with PKCE on, a callback whose session
+     * lost it is refused before any token work, like a state mismatch.
+     */
+    public function requiresVerifier(): bool
+    {
+        return $this->forum->usesPkce();
+    }
+
+    public function handle(#[\SensitiveParameter] string $code, #[\SensitiveParameter] ?string $codeVerifier = null): User
     {
         try {
-            $token = $this->forum->exchangeCode($code);
+            $token = $this->forum->exchangeCode($code, $codeVerifier);
             $profile = $this->forum->fetchProfile($token);
         } catch (ForumRequestException $e) {
             throw new ForumLoginException('Could not complete sign-in with the 7Cav forum.', previous: $e);

@@ -54,9 +54,9 @@ function srEmptyRoster(): MockResponse
 function srRosterRow(string $roster = 'ROSTER_TYPE_COMBAT', array $overrides = []): array
 {
     return [...[
-        'user' => ['userId' => '3', 'username' => 'Jarvis.A'],
+        'user' => ['userId' => '3', 'username' => 'Joyner.P'],
         'rank' => ['rankShort' => 'SGT', 'rankFull' => 'Sergeant', 'rankImageUrl' => '', 'rankId' => '4'],
-        'realName' => 'Adam Jarvis',
+        'realName' => 'Paul Joyner',
         'uniformUrl' => '',
         'roster' => $roster,
         'primary' => ['positionTitle' => 'Rifleman', 'positionId' => '773'],
@@ -140,7 +140,7 @@ it('caches each trooper\'s forum identity and short rank, but never their real n
         ->and($trooper->forum_user_id)->toBe(1204)
         ->and($trooper->rank_short)->toBe('SGT')
         ->and($trooper->display_name)->toBe('SGT Okafor.T')
-        ->and(json_encode(Trooper::query()->toBase()->get()))->not->toContain('Adam Jarvis');
+        ->and(json_encode(Trooper::query()->toBase()->get()))->not->toContain('Paul Joyner');
 });
 
 it('stores the rank insignia URL from the roster, and clears it when Cav stops sending a usable one', function () {
@@ -366,11 +366,37 @@ it('refuses a roster answer missing most troopers, changing nobody\'s status, ov
         ->and(UnitOversight::query()->sole()->trooper_id)->toBe($serving[20]->id)
         ->and(AuditLogEntry::count())->toBe(0);
 
+    // In plain words, so the sync settings page shows it as the run's problem, not as an internal error.
     $run = SyncRun::query()->sole();
     expect($run->status)->toBe(SyncRunStatus::Failure)
-        ->and($run->error)->toContain('would mark 35 of 40 serving troopers departed');
+        ->and($run->error)->toStartWith('Cav\'s roster would mark 35 of 40 serving troopers departed')
+        ->and($run->error)->toContain('--accept-departures');
 
     CarbonImmutable::setTestNow();
+});
+
+it('lets a real mass departure through when the run is told to accept it (#1020)', function () {
+    Trooper::factory()->count(12)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Combat]);
+
+    srCombatOnly([1]);
+
+    syncRosterHandler()->handle('system', null, acceptDepartures: true);
+
+    expect(Trooper::query()->where('status', TrooperStatus::Inactive->value)->count())->toBe(11)
+        ->and(SyncRun::query()->sole()->status)->toBe(SyncRunStatus::Success)
+        ->and(SyncRun::query()->sole()->inactivated)->toBe(11);
+});
+
+it('still refuses an empty roster when the run is told to accept departures (#1020)', function () {
+    Trooper::factory()->count(5)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Reserve]);
+    Trooper::factory()->create(['cav_id' => 99, 'status' => TrooperStatus::Combat]);
+
+    srCombatOnly([99]);
+
+    expect(fn () => syncRosterHandler()->handle('system', null, acceptDepartures: true))->toThrow(EmptyRosterException::class);
+    expect(SyncRun::query()->sole()->error)->toStartWith('Cav returned an empty Reserve roster');
 });
 
 it('lets a normal departure of a few troopers through (#1020)', function () {
@@ -910,7 +936,7 @@ it('stores the username and the billet title Cav reports, for the unplaced-troop
     syncRosterHandler()->handle();
 
     $trooper = Trooper::where('cav_id', 1)->sole();
-    expect($trooper->username)->toBe('Jarvis.A')
+    expect($trooper->username)->toBe('Joyner.P')
         ->and($trooper->billet)->toBe('Rifleman');
 });
 
@@ -1102,8 +1128,8 @@ it('puts an approved Admin billet back to pending when the roster shows it renam
 });
 
 it('moves an identity kept on file for a Cav name onto the trooper of that name once the sync brings them in', function () {
-    $kept = KeptGameIdentity::query()->create(['cav_name' => 'Jarvis.A', 'cav_name_key' => 'jarvis.a', 'game_id' => game('hll')->id, 'id_kind' => 'Steam ID', 'platform_id' => '76561198000000021']);
-    KeptGameIdentity::query()->create(['cav_name' => 'Jarvis.AB', 'cav_name_key' => 'jarvis.ab', 'game_id' => game('hll')->id, 'id_kind' => 'Steam ID', 'platform_id' => '76561198000000022']);
+    $kept = KeptGameIdentity::query()->create(['cav_name' => 'Joyner.P', 'cav_name_key' => 'joyner.p', 'game_id' => game('hll')->id, 'id_kind' => 'Steam ID', 'platform_id' => '76561198000000021']);
+    KeptGameIdentity::query()->create(['cav_name' => 'Joyner.PB', 'cav_name_key' => 'joyner.pb', 'game_id' => game('hll')->id, 'id_kind' => 'Steam ID', 'platform_id' => '76561198000000022']);
     MockClient::global([
         SR_COMBAT_URL => MockResponse::make(['profiles' => ['1' => srRosterRow('ROSTER_TYPE_COMBAT')]]),
         SR_RESERVE_URL => srEmptyRoster(),
@@ -1116,7 +1142,7 @@ it('moves an identity kept on file for a Cav name onto the trooper of that name 
     expect($identity->trooper_id)->toBe(Trooper::query()->sole()->id)
         ->and($identity->platform_id)->toBe('76561198000000021')
         ->and($kept->fresh())->toBeNull()
-        ->and(KeptGameIdentity::query()->sole()->cav_name)->toBe('Jarvis.AB');
+        ->and(KeptGameIdentity::query()->sole()->cav_name)->toBe('Joyner.PB');
 });
 
 it('flags a placed billet the roster shows under a new name, and keeps its placement (2026-11-13)', function () {
