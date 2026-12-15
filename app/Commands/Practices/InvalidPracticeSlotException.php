@@ -37,4 +37,9 @@ class InvalidPracticeSlotException extends InvalidArgumentException
     {
         return new self('A practice can only move to another time in the same Cav week, Saturday 0000Z to Friday 2359Z.');
     }
+
+    public static function replacedByFtx(): self
+    {
+        return new self("A platoon FTX stands in for this week's practice. Change or untick it on the platoon's training plan.");
+    }
 }

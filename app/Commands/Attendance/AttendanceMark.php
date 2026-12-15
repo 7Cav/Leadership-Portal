@@ -27,6 +27,8 @@ final readonly class AttendanceMark
         public int $trooperId,
         public ?AttendanceStatus $status = null,
         public ?RollcallSignature $rollcall = null,
+        // What a make-up marked by hand stands for (#661). Required with `makeup`, ignored with any other status.
+        public ?MakeupBasis $makeup = null,
     ) {
         if ($status === null && $rollcall === null) {
             throw InvalidAttendanceMarkException::nothingToRecord($trooperId);

@@ -10,14 +10,14 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
  */
 it('delegates straight to SyncRosterHandler with the given triggeredBy', function () {
     $handler = Mockery::mock(SyncRosterHandler::class);
-    $handler->shouldReceive('handle')->once()->with(42, null);
+    $handler->shouldReceive('handle')->once()->with(42, null, false);
 
     (new SyncRosterJob(42))->handle($handler);
 });
 
 it('defaults triggeredBy to system for the scheduler path', function () {
     $handler = Mockery::mock(SyncRosterHandler::class);
-    $handler->shouldReceive('handle')->once()->with('system', null);
+    $handler->shouldReceive('handle')->once()->with('system', null, false);
 
     (new SyncRosterJob)->handle($handler);
 });
@@ -35,7 +35,7 @@ it('carries a WithoutOverlapping lock keyed on the roster source', function () {
 
 it('hands an echelon sync\'s unit id to the handler and keeps its uniqueness apart from the whole roster', function () {
     $handler = Mockery::mock(SyncRosterHandler::class);
-    $handler->shouldReceive('handle')->once()->with(42, 7);
+    $handler->shouldReceive('handle')->once()->with(42, 7, false);
 
     $job = new SyncRosterJob(42, 7);
     $job->handle($handler);

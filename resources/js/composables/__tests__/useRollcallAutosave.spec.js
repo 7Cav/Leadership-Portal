@@ -11,7 +11,7 @@ vi.mock('@inertiajs/vue3', () => ({ router: { on: (event, callback) => ((visitGu
 // The autosave, plus `unmount` for the screen going away.
 function setup(post) {
     let api;
-    const wrapper = mount(defineComponent({ setup: () => ((api = useRollcallAutosave({ url: '/rollcall/12', week: '2026-10-03', post, onSaved, onLeave, onLocked, nameOf: (id) => `Trooper${id}.A` })), () => h('div')) }));
+    const wrapper = mount(defineComponent({ setup: () => ((api = useRollcallAutosave({ url: '/rollcall/12', week: '2026-10-03', post, onSaved, onLeave, onLocked, onMakeupRefused, nameOf: (id) => `Trooper${id}.A` })), () => h('div')) }));
 
     return Object.assign(api, { unmount: () => wrapper.unmount() });
 }
@@ -21,6 +21,7 @@ enableAutoUnmount(afterEach);
 const onSaved = vi.fn();
 const onLeave = vi.fn();
 const onLocked = vi.fn();
+const onMakeupRefused = vi.fn();
 const ok = (data = {}) => Promise.resolve({ ok: true, status: 200, data: { savedAt: '2026-10-08T16:20:00+00:00', atRisk: [], ...data } });
 
 describe('rollcall autosave', () => {
@@ -545,5 +546,32 @@ describe('rollcall autosave', () => {
         expect(messageFor({ status: 401, data: { message: 'Unauthenticated.' } })).toBe('You were signed out. Sign in again, then retry.');
         expect(messageFor({ status: 419, data: { message: 'CSRF token mismatch.' } })).toBe('Your session expired; reload the page and try again.');
         expect(messageFor({ status: 422, data: { message: 'Nope.' } })).toBe('Nope.');
+    });
+
+    it('sends what a make-up stands for with it, and drops only that mark when the server refuses it (#661)', async () => {
+        const basis = { kind: 'operation', event_id: 7 };
+        const post = vi
+            .fn()
+            .mockResolvedValueOnce({ ok: false, status: 422, data: { message: "1/1/A/1-7's accountability options don't count operations as make-ups.", rejected: [3], reason: 'makeup_refused' } })
+            .mockImplementation(() => ok());
+        const autosave = setup(post);
+
+        autosave.queue(3, 'status', 'makeup', { makeup: basis });
+        autosave.queue(3, 'rollcall', 'will_attend');
+        autosave.queue(4, 'status', 'present');
+        await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+
+        expect(post.mock.calls[0][1].marks).toEqual([
+            { trooper_id: 3, status: 'makeup', makeup: basis, rollcall: 'will_attend' },
+            { trooper_id: 4, status: 'present' },
+        ]);
+        expect(onMakeupRefused).toHaveBeenCalledWith({ ids: [3], message: "1/1/A/1-7's accountability options don't count operations as make-ups." });
+
+        await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+        // The refused trooper's signature and everyone else's marks go again; the make-up does not.
+        expect(post.mock.calls[1][1].marks).toEqual([
+            { trooper_id: 3, rollcall: 'will_attend' },
+            { trooper_id: 4, status: 'present' },
+        ]);
     });
 });

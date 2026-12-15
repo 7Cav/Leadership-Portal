@@ -11,6 +11,9 @@
 # Do not bake a database dump into either build stage or the runtime image.
 backup*.sql
 backups/
+# Nor a local SQLite database (the e2e one, a developer's own).
+database/*.sqlite
+database/*.sqlite-*
 .deptrac.cache
 .phpunit.result.cache
 node_modules
