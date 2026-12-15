@@ -692,7 +692,18 @@ above pick any section in their scope, and a section outside it answers 404.
   row has Copy message (the filled-in text), Open forum PM (a new conversation to the trooper with the title "ICS:
   {section}") and Mark sent. A mark is per trooper and section, so a trooper who moves to another section shows as not
   sent there. Marked as `ics.marked_sent`, taken back as `ics.unmarked`.
-- The portal sends nothing itself: the leader sends the forum PM.
+- The portal sends nothing itself unless IMO.Bot is switched on: the leader sends the forum PM.
+- IMO.Bot (Epic 11): off unless `IMOBOT_ENABLED` is true and `IMOBOT_FORUM_API_KEY` holds IMO.Bot's own forum user key
+  (conversation scopes; never a super user key). Then *Send via IMO.Bot* above the list lets a leader with the section in
+  their write scope pick troopers, preview each message and, when sending one, edit it, then press Send. A queued job
+  (`SendIcsViaBotJob`) has IMO.Bot start a forum conversation titled "ICS: {section}" with the trooper, the section's SL
+  and ASL, the sender, and every platoon or company leader who turned on *Auto-add me to new ICS PMs* and still commands
+  the section. Invites are closed. On success the trooper is marked sent "by IMO.Bot for" the sender, with *Open
+  conversation*; leaders not on it get *Join the PM*. One IMO.Bot ICS per trooper and section unless the first failed;
+  a trooper marked sent by hand is not sent one. Only a request that never reached the forum is retried (up to 4 tries),
+  so a trooper is never sent it twice; anything else fails with the reason on the row. A trooper with no forum account
+  shows "No forum account". A leader may queue 60 an hour. Audited: `ics.bot_queued`, `ics.bot_sent`, `ics.bot_failed`,
+  `ics.bot_joined`, `ics.auto_add_on`, `ics.auto_add_off`.
 
 ### Counseling (DCS and LOR)
 

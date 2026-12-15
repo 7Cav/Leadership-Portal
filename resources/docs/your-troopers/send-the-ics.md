@@ -3,7 +3,7 @@ title: Send the ICS to new troopers
 summary: Send each new, returning or transferring trooper the right welcome message, filled in for them, and track who has had it.
 section: your-troopers
 order: 8
-updated: 2026-12-11
+updated: 2026-12-15
 audience: leader
 page: /ics
 ---
@@ -43,7 +43,21 @@ The list keeps itself up to date while the page is open, so you see another lead
 - When a leader copies a trooper's message or opens their PM, the row shows **SGT Doe.J started it 2 min ago** to everyone else. Check with them before you send a second one. The note goes away after 30 minutes, or once the trooper is marked sent.
 - If another leader marked the trooper sent before you, **Mark sent** says who did and when instead.
 
-> [!good-to-know] The portal never sends anything itself. The message goes out only when you send the forum PM. **Send via IMO.Bot**, above the list, is greyed out: it is planned, and will let IMO.Bot send the message and add the section's leaders to the PM.
+## Send it with IMO.Bot
+
+Once S6 switches IMO.Bot on, it can send the ICS for you. Until then **Send via IMO.Bot** is greyed out.
+
+1. Choose **Send via IMO.Bot** above the list. New troopers who still need it are ticked.
+2. Tick the troopers to send it to. With one ticked, the message shows and you can change it before it goes. With several, each gets the message on their row.
+3. Choose **Send**. The row shows **Sending via IMO.Bot…**, then **Sent** by IMO.Bot for you.
+
+IMO.Bot starts a forum PM with the trooper, the section's SL and ASL and you. **Open conversation** opens it on the forum. A leader who is not on it can choose **Join the PM**.
+
+- A trooper with **No forum account** can't be sent one by IMO.Bot. Send the forum PM yourself.
+- If it could not be sent, the row says why. Send it again with IMO.Bot, or by forum PM.
+- Platoon and company leaders can tick **Auto-add me to new ICS PMs** above the list, to be added to every new one in their platoon or company.
+
+> [!good-to-know] Nothing goes out until you choose **Send**. Each trooper gets one IMO.Bot ICS per section.
 
 ## Choose the messages
 

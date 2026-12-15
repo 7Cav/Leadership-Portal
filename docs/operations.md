@@ -71,6 +71,7 @@ Each job sets its own timeout and retry limit, which take precedence over the wo
 | `SyncQualificationsJob` | 330 s (it reads the full rosters, awards included) | 3 tries, a minute apart |
 | `UploadCounselingDocumentJob` | 120 s | 5 tries, with growing pauses |
 | `PushStaffReportToSheetJob` | 60 s | 5 tries, with growing pauses |
+| `SendIcsViaBotJob` (an ICS IMO.Bot sends, only with `IMOBOT_ENABLED`) | 60 s | 1 try; a send that never reached the forum is queued again after 1, 5 and 15 minutes, up to 4 tries |
 | `SendRollcallReplyDirectMessage` (a leader's Discord message about new roll call replies, only with CavBot set up) | 30 s | 1 try; a failure is logged, the bell still has it |
 
 The queue's `retry_after` (`DB_QUEUE_RETRY_AFTER` for the database queue, 960 by default) must be longer than the
