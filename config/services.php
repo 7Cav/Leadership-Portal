@@ -56,6 +56,9 @@ return [
             'trim',
             explode(',', (string) env('SEVENCAV_OAUTH_SCOPES', 'user:read')),
         ))),
+        // PKCE (S256) on the sign-in: binds the code to the browser that started the flow. Off until
+        // the forum is confirmed to accept `code_challenge_method=S256`, so a deploy cannot break sign-in.
+        'pkce' => filter_var(env('SEVENCAV_OAUTH_PKCE', false), FILTER_VALIDATE_BOOL),
         // Reading ELOA threads (Story 4.1) uses a forum API key, a machine credential created in the
         // forum's admin panel, not a user's OAuth token. Env only (AD-23); empty means the forum
         // cannot be read for leave, and ELOA is skipped. LOA does not need it: it comes from the roster API.
@@ -104,6 +107,12 @@ return [
     | Machine credential read from env only (AD-23). No default base URL: it is the unit's own
     | server, so an unset value is a misconfiguration the seam reports as such.
     */
+    // cavbot2, the regiment's Discord bot (Epic 9). Optional: without both, every Discord option stays hidden.
+    'cavbot' => [
+        'base_url' => env('CAVBOT_BASE_URL'),
+        'api_key' => env('CAVBOT_API_KEY'),
+    ],
+
     'crcon' => [
         // One CRCON per game server. CRCON_SERVERS lists their base URLs, comma separated; an entry may carry its own
         // key after a `|`. Without it, CRCON_BASE_URL is the one instance. `base_url` stays filled either way, so
@@ -146,10 +155,10 @@ return [
     ],
 
     /*
-    | Google Drive — where a copy of every counseling document (DCS, LOR) goes (#381, AD-3). A service
-    | account's machine credential, read from env only (AD-23): its email and private key from the
-    | account's JSON key file, and the id of the folder (in a shared drive) it uploads into. Any of the
-    | three unset means documents stay in the portal only and the upload is skipped.
+    | The Google service account the Sheets staff report push signs in as (AD-3). Its machine
+    | credential, read from env only (AD-23): its email and private key from the account's JSON key
+    | file. `folder_id` was the Drive folder counseling documents were copied to; counseling is gone
+    | (#1091) and nothing uploads there now.
     */
     'google_drive' => [
         'service_account_email' => env('GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL'),

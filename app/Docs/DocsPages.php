@@ -2,6 +2,8 @@
 
 namespace App\Docs;
 
+use Inertia\Inertia;
+
 /**
  * The props of the two docs pages (#409, #410), for one reader. Every list is already filtered to the reader's
  * audience by the {@see GuideLibrary}, so a page never holds a guide it should not show.
@@ -31,8 +33,6 @@ final class DocsPages
      */
     public function home(Audience $reader, array $facts = []): array
     {
-        $guides = array_filter($this->library->guides(), fn (Guide $guide) => $reader->reads($guide->audience) && $guide->section !== GuideLibrary::TUTORIAL);
-
         return [
             ...$this->shared($reader, $facts),
             // The role paths (Section Leader, HQ staff...) this reader can follow, each with the guides on it.
@@ -118,14 +118,16 @@ final class DocsPages
                 'steps' => array_map(fn (Guide $step) => ['id' => $step->slug, 'title' => $step->title, 'url' => $step->url()], $steps),
             ],
             // The search (#413) runs in the page, over only the guides this reader may read: no request per keystroke.
-            'search' => collect($this->library->contents($reader))->flatMap(fn (array $group) => array_map(fn (Guide $guide) => [
+            // It is most of a docs page's weight, so it is sent once and the browser keeps it while the reader moves
+            // between docs pages (a once prop, keyed by audience so a view as gets its own). A new build reloads it.
+            'search' => Inertia::once(fn () => collect($this->library->contents($reader))->flatMap(fn (array $group) => array_map(fn (Guide $guide) => [
                 'title' => $guide->title,
                 'summary' => $guide->summary,
                 'url' => $guide->url(),
                 'section' => $group['section']->title,
                 'headings' => array_column($guide->headings, 'text'),
                 'text' => self::plainText($guide->html),
-            ], $group['guides']))->values()->all(),
+            ], $group['guides']))->values()->all())->as('docs-search-'.$reader->value),
         ];
     }
 

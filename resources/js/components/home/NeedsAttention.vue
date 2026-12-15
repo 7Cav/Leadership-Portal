@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { PhArrowSquareOut, PhCalendarX, PhCaretRight, PhCheckCircle, PhClockClockwise, PhClockCounterClockwise, PhEnvelopeSimple, PhFileText, PhUserMinus } from '@phosphor-icons/vue';
+import { PhArrowSquareOut, PhCalendarX, PhCaretRight, PhCheckCircle, PhClockClockwise, PhClockCounterClockwise, PhEnvelopeSimple, PhFileText, PhUserMinus, PhWrench } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,15 +32,18 @@ const loaReview = computed(() => props.attention.items.filter((item) => item.kin
 const makeupOwed = computed(() => props.attention.items.filter((item) => item.kind === 'makeup_owed'));
 // A clock change the platoon leader keeps or moves a section's slot for (16NOV26); the report waits for it.
 const clockChange = computed(() => props.attention.items.filter((item) => item.kind === 'clock_change'));
+// Setup a section's roll call needs and does not have (milestone 0.9.0), one row per code with the sections it hits.
+const setupGap = computed(() => props.attention.items.filter((item) => item.kind === 'setup_gap'));
 
-const ICONS = { holding: PhFileText, at_risk: PhUserMinus, loa_review: PhCalendarX, makeup_owed: PhClockCounterClockwise, clock_change: PhClockClockwise };
-const TONES = { holding: 'text-warning', at_risk: 'text-destructive', loa_review: 'text-warning', makeup_owed: 'text-info', clock_change: 'text-warning' };
+const ICONS = { holding: PhFileText, at_risk: PhUserMinus, loa_review: PhCalendarX, makeup_owed: PhClockCounterClockwise, clock_change: PhClockClockwise, setup_gap: PhWrench };
+const TONES = { holding: 'text-warning', at_risk: 'text-destructive', loa_review: 'text-warning', makeup_owed: 'text-info', clock_change: 'text-warning', setup_gap: 'text-warning' };
 
 const weeksText = (weeks) => `${weeks.length === 1 ? 'the week' : 'the weeks'} ${weeks.map(weekLabel).join(', ')}`;
 
 function rowTitle(item) {
     if (item.kind === 'holding') return `Open the ${item.unit.designation} report for this week`;
     if (item.kind === 'clock_change') return `Open the ${item.unit.designation} roll call to confirm its practice slot`;
+    if (item.kind === 'setup_gap') return `Open the ${item.sections[0].designation} roll call`;
     if ((item.kind === 'loa_review' || item.kind === 'makeup_owed') && item.section) return `Open ${item.trooper.displayName} on the ${item.section.designation} roll call`;
 
     return `Open ${item.trooper.displayName} on the roster`;
@@ -53,6 +56,7 @@ const groups = computed(() =>
         { key: 'at_risk', title: 'At-risk troopers', items: atRisk.value, total: props.attention.totals.atRisk, all: '/roster', allLabel: 'Open the roster' },
         { key: 'loa_review', title: 'LOA posts that need review', items: loaReview.value, total: props.attention.totals.loaReview ?? 0, all: '/roster', allLabel: 'Open the roster' },
         { key: 'makeup_owed', title: 'Owe a make-up', items: makeupOwed.value, total: props.attention.totals.makeupOwed ?? 0, all: '/rollcall', allLabel: 'Open the roll call' },
+        { key: 'setup_gap', title: 'Roll call setup to report to S6', items: setupGap.value, total: props.attention.totals.setupGap ?? 0, all: '/rollcall', allLabel: 'Open the roll call' },
     ].filter((group) => group.items.length),
 );
 </script>
@@ -86,13 +90,16 @@ const groups = computed(() =>
                                 <component :is="ICONS[item.kind]" />
                             </span>
                             <span class="min-w-0">
-                                <span class="block truncate text-[13px] font-medium">{{ item.kind === 'holding' || item.kind === 'clock_change' ? item.unit.designation : item.trooper.displayName }}</span>
+                                <span class="block truncate text-[13px] font-medium">{{ item.kind === 'setup_gap' ? item.short : item.kind === 'holding' || item.kind === 'clock_change' ? item.unit.designation : item.trooper.displayName }}</span>
                                 <span class="block text-xs text-muted-foreground">
                                     <template v-if="item.kind === 'holding'">
                                         {{ item.status === 'draft' ? 'Draft report' : 'Report not started' }}, holding up {{ item.holds.designation }}
                                     </template>
                                     <template v-else-if="item.kind === 'clock_change'">
                                         Clocks {{ item.phase === 'before' ? 'change' : 'changed' }} on {{ forumDate(item.at) }}: keep or move the practice slot
+                                    </template>
+                                    <template v-else-if="item.kind === 'setup_gap'">
+                                        {{ item.sections.map((section) => section.designation).join(', ') }}: contact S6 with code {{ item.code }}
                                     </template>
                                     <template v-else-if="item.kind === 'makeup_owed'">
                                         Make-up requested for {{ weeksText(item.weeks) }}<template v-if="item.section"> in {{ item.section.designation }}</template>
@@ -117,6 +124,7 @@ const groups = computed(() =>
                                 <Badge v-else-if="item.kind === 'loa_review'" variant="warn">{{ item.wrongForum ? 'Wrong forum' : 'Needs review' }}</Badge>
                                 <Badge v-else-if="item.kind === 'makeup_owed'" variant="info">Owes a make-up</Badge>
                                 <Badge v-else-if="item.kind === 'clock_change'" variant="warn">Confirm slot</Badge>
+                                <Badge v-else-if="item.kind === 'setup_gap'" variant="warn">{{ item.code }}</Badge>
                                 <Badge v-else variant="bad" class="tabular-nums">{{ item.missed }} missed</Badge>
                                 <PhCaretRight class="size-3.5 text-muted-foreground" aria-hidden="true" />
                             </span>

@@ -122,7 +122,7 @@ const withParent = (unit) => (unit.parent ? `${named(unit)}, ${unit.parent}` : n
 const withCode = (unit) => (unit.name && unit.designation && unit.designation !== unit.name ? `${unit.name} ${unit.designation}` : named(unit));
 
 // One "Needs you" line on Home (Story 10.15): what the item is, the detail under it and the action its link takes, in
-// words as the picked briefing says them ("3rd Section report not started", "PFC L. Brandt is at risk"). The same five
+// words as the picked briefing says them ("3rd Section report not started", "PFC L. Brandt is at risk"). The same
 // kinds and links as the grouped Needs attention list, said as a sentence for the numbered briefing list.
 export function attentionLine(item) {
     const where = item.section ? ` in ${withParent(item.section)}` : '';
@@ -156,6 +156,15 @@ export function attentionLine(item) {
                 label: `${item.trooper.displayName}: ${type} post needs review`,
                 detail: [`The LOA sync could not read it${where}`, item.reviewReason].filter(Boolean).join('. '),
                 action: item.section ? 'Open roll call' : 'Open trooper',
+            };
+        }
+        // Setup a section's roll call needs (milestone 0.9.0): one line per code, with the code to give S6.
+        case 'setup_gap': {
+            const what = `${item.short.charAt(0).toLowerCase()}${item.short.slice(1)}`;
+            return {
+                label: item.sections.length === 1 ? `${withParent(item.sections[0])}: ${what}` : `${item.short} in ${item.sections.length} sections`,
+                detail: `Contact S6 with code ${item.code}`,
+                action: 'Open roll call',
             };
         }
         case 'makeup_owed':

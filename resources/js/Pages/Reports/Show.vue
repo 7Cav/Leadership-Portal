@@ -113,7 +113,7 @@ const page = usePage();
 // but nothing is saved until it is sent again: its sent version stays the record until then.
 const editing = computed(() => !!props.report.editing);
 const sent = computed(() => props.report.status === 'sent' && !editing.value);
-const deadline = useReportDeadline(() => props.week.due, { sent, overdueUntil: () => props.week.overdueUntil ?? null });
+const deadline = useReportDeadline(() => (props.week.notDue ? null : props.week.due), { sent, overdueUntil: () => props.week.overdueUntil ?? null });
 // View-as (1.13) and a staff grant are read-only: every write is refused server-side, so say so
 // here rather than let a save fail.
 const viewAs = computed(() => page.props.viewAs ?? null);
@@ -202,6 +202,23 @@ const notStarted = computed(() => props.report.status === 'none' && !save.at);
 let timer = null;
 // Bumped on every edit, so a save that lands can tell whether it carried the latest content.
 let revision = 0;
+// Bumped on every save, so an interrupted save can tell whether a newer one replaced it.
+let saves = 0;
+let stopWaiting = null;
+
+// The first sync visit to finish without being interrupted itself is the one that interrupted the save (an async
+// one, like the tutorial's reload, never interrupts); the edits are re-armed after it (a failed send has already
+// re-armed them, a sent one has nothing left to save).
+function retryAfterVisit() {
+    stopWaiting?.();
+    stopWaiting = router.on('finish', (event) => {
+        const visit = event.detail.visit;
+        if (visit.async || visit.prefetch || visit.interrupted || visit.cancelled) return;
+        stopWaiting();
+        stopWaiting = null;
+        rearm();
+    });
+}
 
 function payload() {
     return { notes: content.notes, training_subject: content.trainingSubject, unaccounted: chosen.value.unaccounted };
@@ -213,6 +230,7 @@ function saveDraft() {
     if (readOnly.value || editing.value) return;
 
     const sentRevision = revision;
+    const sentSave = ++saves;
     save.state = 'saving';
     router.put(baseUrl.value, payload(), {
         preserveState: true,
@@ -228,6 +246,13 @@ function saveDraft() {
                 save.state = 'pending';
                 rearm();
             }
+        },
+        // Another visit (the send, a platoon topic, leaving) interrupted this one, which never landed: the edits are
+        // unsaved again, and are saved once that visit is done, so the retry never interrupts it in turn.
+        onCancel: () => {
+            if (sentSave !== saves) return; // A newer save replaced this one and carries its edits.
+            if (save.state === 'saving') save.state = 'pending';
+            retryAfterVisit();
         },
         onError: (errors) => saveFailed(Object.values(errors)[0]),
         onHttpException: (response) => {
@@ -278,7 +303,10 @@ watch(
 // closing the tab) while a save is pending or failed asks first.
 const unsaved = () => !readOnly.value && ['pending', 'saving', 'error'].includes(save.state);
 useUnsavedChanges(unsaved, { message: 'Your latest changes to this report are not saved yet. Leave anyway?' });
-onBeforeUnmount(() => clearTimeout(timer));
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    stopWaiting?.();
+});
 
 // ---- Readiness and highlights ----
 const checks = computed(() =>
@@ -459,6 +487,7 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(clock));
 
 const countdown = computed(() => {
+    if (props.week.notDue) return null;
     let seconds = Math.floor((new Date(props.week.due).getTime() - now.value) / 1000);
     // Past the deadline the report-deadline notice below says it ("Report overdue by 20 h"): the header says nothing more while
     // it shows, and "Deadline passed" once the week has left the overdue window.
@@ -544,22 +573,26 @@ function useSuggestion() {
                 <Guidon v-if="unit.guidon" :design="unit.guidon" :height="28" class="ml-3 inline-block align-[-6px]" />
             </template>
             <template #meta>
-                <span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    <StatusLabel :tone="statusLabel.tone" :icon="statusLabel.icon" :dashed="statusLabel.dashed" data-testid="status-badge">{{ statusLabel.text }}</StatusLabel>
-                    <span class="inline-flex items-center gap-0.5" aria-label="Choose week" role="navigation">
-                        <Link :href="weekUrl(week.previous)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft class="size-3.5" /></Link>
-                        <WeekHeading :week="week.start" />
-                        <Link v-if="week.next" :href="weekUrl(week.next)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight class="size-3.5" /></Link>
-                        <span v-else class="grid size-6 place-items-center opacity-40" aria-label="Next week, not open yet" role="img"><PhCaretRight class="size-3.5" /></span>
+                <!-- The "·" before the sent or due line is clipped whenever that line wraps to the start of a row, so a
+                     wrapped row never starts with a lone dot (13DEC26): the row is shifted left by 12px (-ml-3), the badge
+                     and the sent or due line step back in by it (ml-3), and the dot sits in that line's margin, which the
+                     clip-path cuts off at the left edge only. The week stays beside the badge, so it keeps the usual gap. -->
+                <span class="block [clip-path:inset(-0.5rem_-0.5rem_-0.5rem_0)]">
+                    <span class="-ml-3 flex flex-wrap items-center gap-y-1">
+                        <StatusLabel class="ml-3" :tone="statusLabel.tone" :icon="statusLabel.icon" :dashed="statusLabel.dashed" data-testid="status-badge">{{ statusLabel.text }}</StatusLabel>
+                        <span class="ml-1.5 inline-flex items-center gap-0.5" aria-label="Choose week" role="navigation">
+                            <Link :href="weekUrl(week.previous)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Previous week, ${weekLabel(week.previous)}`"><PhCaretLeft class="size-3.5" /></Link>
+                            <WeekHeading :week="week.start" />
+                            <Link v-if="week.next" :href="weekUrl(week.next)" class="grid size-6 place-items-center rounded hover:bg-muted hover:text-foreground" :aria-label="`Next week, ${weekLabel(week.next)}`"><PhCaretRight class="size-3.5" /></Link>
+                            <span v-else class="grid size-6 place-items-center opacity-40" aria-label="Next week, not open yet" role="img"><PhCaretRight class="size-3.5" /></span>
+                        </span>
+                        <span class="relative ml-3 before:absolute before:-left-2 before:content-['·']" :class="!sent && 'whitespace-nowrap'">
+                            <span v-if="sent" data-testid="sent-line">Sent <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template></span>
+                            <span v-else-if="week.notDue" data-testid="not-due-line">not due, before the portal was in use</span>
+                            <template v-else>due {{ stamp(week.due) }}</template>
+                        </span>
+                        <span v-if="!sent && countdown" class="sr-only" data-testid="countdown">{{ countdown }}</span>
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <template v-if="sent">
-                        <span data-testid="sent-line">Sent <TimeAgo :at="report.sentAt">{{ stamp(report.sentAt) }}</TimeAgo><template v-if="report.sentBy"> by {{ report.sentBy }}</template></span>
-                    </template>
-                    <template v-else>
-                        <span>due {{ stamp(week.due) }}</span>
-                        <span v-if="countdown" class="sr-only" data-testid="countdown">{{ countdown }}</span>
-                    </template>
                 </span>
             </template>
             <template #actions>
@@ -650,7 +683,7 @@ function useSuggestion() {
 
                     <!-- Where the send stands: the meter, and what blocks it or comes next. -->
                     <div v-if="!week.beforeFloor" class="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-1" data-testid="send-bar">
-                        <div class="min-w-0 flex-1">
+                        <div class="min-w-0 flex-1 basis-[14rem]">
                             <p class="text-[13px] font-medium" id="send-bar-title">
                                 {{ openChecks.length ? `${openChecks.length} ${openChecks.length === 1 ? 'check' : 'checks'} left before you can send` : 'Ready to freeze and send' }}
                             </p>
@@ -720,7 +753,7 @@ function useSuggestion() {
                                 <button v-if="save.state === 'error'" type="button" class="underline underline-offset-2 hover:text-foreground" @click="saveDraft">Retry</button>
                             </template>
                             </span>
-                            <span v-if="!readOnlyNote && !editing">· frozen with the report when you send</span>
+                            <span v-if="!readOnlyNote && !editing" class="max-sm:basis-full max-sm:first-letter:uppercase"><span class="max-sm:hidden">· </span>frozen with the report when you send</span>
                         </p>
                     </div>
 

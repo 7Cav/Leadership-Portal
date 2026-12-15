@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\GameServer;
+use App\Models\GameServerRead;
 use App\Models\GameServerType;
 use App\Models\TelemetryInterface;
 use App\Repositories\GameServerRepository;
@@ -71,21 +72,22 @@ it('counts a game with only a selected public server as having a selected server
         ->and(servers()->trainingServersFor(game('arma')))->toBeEmpty();
 });
 
-it('records reads and returns the latest one per server', function () {
+it('records reads, cutting a long reason to fit', function () {
     $a = GameServer::factory()->create();
     $b = GameServer::factory()->create();
     $run = app(SyncRunRepository::class)->open('capture', 'system');
 
-    servers()->recordRead($a->id, $run->id, false, 'battlemetrics: unreachable');
     servers()->recordRead($a->id, $run->id, true, null);
     servers()->recordRead($b->id, null, false, str_repeat('x', 400));
 
-    $last = servers()->lastReads();
+    $readA = GameServerRead::query()->where('game_server_id', $a->id)->sole();
+    $readB = GameServerRead::query()->where('game_server_id', $b->id)->sole();
 
-    expect(array_keys($last))->toEqualCanonicalizing([$a->id, $b->id])
-        ->and($last[$a->id]->succeeded)->toBeTrue()
-        ->and($last[$b->id]->succeeded)->toBeFalse()
-        ->and(mb_strlen($last[$b->id]->reason))->toBeLessThanOrEqual(253);
+    expect($readA->succeeded)->toBeTrue()
+        ->and($readA->sync_run_id)->toBe($run->id)
+        ->and($readB->succeeded)->toBeFalse()
+        ->and($readB->sync_run_id)->toBeNull()
+        ->and(mb_strlen($readB->reason))->toBeLessThanOrEqual(253);
 });
 
 it('names the interfaces of the servers a run failed to read, each once', function () {

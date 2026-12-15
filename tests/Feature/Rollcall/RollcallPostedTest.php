@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\AuditLogEntry;
+use App\Models\RollcallPostCheck;
 use App\Models\SectionPractice;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Models\WeeklyReport;
+use App\Repositories\SectionPracticeRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -21,12 +23,12 @@ beforeEach(function () {
 it('records when and by whom the rollcall was posted, and shows it on the page', function () {
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03'])
         ->assertOk()
-        ->assertJsonPath('posted', ['at' => '2026-10-08T16:20:00+00:00', 'by' => 'Vasquez.R', 'threadUrl' => null, 'canUndo' => false]);
+        ->assertJsonPath('posted', ['at' => '2026-10-08T16:20:00+00:00', 'by' => 'Vasquez.R', 'threadUrl' => null, 'canUndo' => false, 'check' => null]);
 
     expect(AuditLogEntry::query()->where('action', 'rollcall.posted')->count())->toBe(1);
 
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
-        ->assertInertia(fn ($page) => $page->where('practice.posted', ['at' => '2026-10-08T16:20:00+00:00', 'by' => 'Vasquez.R', 'threadUrl' => null, 'canUndo' => false]));
+        ->assertInertia(fn ($page) => $page->where('practice.posted', ['at' => '2026-10-08T16:20:00+00:00', 'by' => 'Vasquez.R', 'threadUrl' => null, 'canUndo' => false, 'check' => null]));
 });
 
 it('shows a week never marked posted as not posted', function () {
@@ -112,7 +114,7 @@ it('puts back the stamp a mark posted replaced, once, audited', function () {
 
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted/undo", ['week' => '2026-10-03'])
         ->assertOk()
-        ->assertJsonPath('posted', ['at' => '2026-10-08T16:20:00+00:00', 'by' => 'Vasquez.R', 'threadUrl' => null, 'canUndo' => false]);
+        ->assertJsonPath('posted', ['at' => '2026-10-08T16:20:00+00:00', 'by' => 'Vasquez.R', 'threadUrl' => null, 'canUndo' => false, 'check' => null]);
 
     expect(AuditLogEntry::query()->where('action', 'rollcall.post_undone')->count())->toBe(1);
 
@@ -147,4 +149,71 @@ it('refuses an undo with nothing marked, outside scope, or once the report is se
         ->assertStatus(409)->assertJson(['locked' => true]);
 
     expect(SectionPractice::query()->sole()->rollcall_posted_at)->not->toBeNull();
+});
+
+// The post check: what the reply reader found about the post in the linked thread, cleared when it stops applying.
+function postedWithCheck(Unit $section, string $url): SectionPractice
+{
+    $practice = SectionPractice::query()->where('section_id', $section->id)->sole();
+    app(SectionPracticeRepository::class)->recordPostCheck($practice, $url, RollcallPostCheck::NotLeader, 'Someone.S');
+
+    return $practice->refresh();
+}
+
+it('clears the post check when the leader links another thread, and keeps it for the same one', function () {
+    config(['services.sevencav.base_url' => 'https://7cav.us']);
+    $url = 'https://7cav.us/threads/roll-call.123/';
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => $url])->assertOk();
+    expect(postedWithCheck($this->section, $url)->rollcall_post_check)->toBe(RollcallPostCheck::NotLeader);
+
+    // Marked again after an edit, same thread: what was found in it still holds.
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => $url])
+        ->assertOk()->assertJsonPath('posted.check.status', 'not_leader');
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03'])
+        ->assertOk()->assertJsonPath('posted.check.status', 'not_leader');
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => 'https://7cav.us/threads/roll-call.124/'])
+        ->assertOk()->assertJsonPath('posted.check', ['status' => null, 'detail' => null, 'at' => null]);
+
+    $practice = SectionPractice::query()->sole();
+    expect($practice->rollcall_post_check)->toBeNull()
+        ->and($practice->rollcall_post_check_detail)->toBeNull()
+        ->and($practice->rollcall_post_checked_at)->toBeNull();
+});
+
+it('clears the post check when the posted mark is undone', function () {
+    config(['services.sevencav.base_url' => 'https://7cav.us']);
+    $url = 'https://7cav.us/threads/roll-call.123/';
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => $url])->assertOk();
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03'])->assertOk();
+    postedWithCheck($this->section, $url);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted/undo", ['week' => '2026-10-03'])
+        ->assertOk()->assertJsonPath('posted.check.status', null);
+
+    expect(SectionPractice::query()->sole()->rollcall_post_check)->toBeNull();
+});
+
+it('shows the post check with the posted stamp, and flags the section in the switcher', function () {
+    config(['services.sevencav.base_url' => 'https://7cav.us']);
+    $url = 'https://7cav.us/threads/roll-call.123/';
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => $url])->assertOk();
+
+    // Not read yet.
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
+        ->assertInertia(fn ($page) => $page
+            ->where('practice.posted.check', ['status' => null, 'detail' => null, 'at' => null])
+            ->where('sections.0.progress.postFlagged', false));
+
+    postedWithCheck($this->section, $url);
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
+        ->assertInertia(fn ($page) => $page
+            ->where('practice.posted.check', ['status' => 'not_leader', 'detail' => 'Someone.S', 'at' => '2026-10-08T16:20:00+00:00'])
+            ->where('sections.0.progress.postFlagged', true));
+
+    app(SectionPracticeRepository::class)->recordPostCheck(SectionPractice::query()->sole(), $url, RollcallPostCheck::Found);
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
+        ->assertInertia(fn ($page) => $page
+            ->where('practice.posted.check.status', 'found')
+            ->where('sections.0.progress.postFlagged', false));
 });

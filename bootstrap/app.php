@@ -1,5 +1,6 @@
 <?php
 
+use App\Authorization\ActAs;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -17,6 +18,8 @@ use Illuminate\Foundation\Http\Middleware\TrimStrings as BaseTrimStrings;
 use Illuminate\Http\Middleware\TrustProxies as BaseTrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -94,4 +97,25 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*')
                 || ($request->expectsJson() && ! $request->header('X-Inertia')),
         );
+
+        // A refused request (a 403, or a scope check's 404) is never reported: the handler ignores HTTP exceptions
+        // before any report callback runs. So it is logged here, on the way to rendering, after policy denials and
+        // missing bound models have become 403/404. Only for a signed-in person on a named route, so a guest or a
+        // missing asset stays quiet. Returning null leaves the response exactly as before (#1081).
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            $user = $request->attributes->get(ActAs::ADMIN_ATTRIBUTE) ?? $request->user();
+            $route = $request->route()?->getName();
+
+            if (in_array($e->getStatusCode(), [403, 404], true) && $user !== null && $route !== null) {
+                Log::channel('security')->warning('Access refused', [
+                    'status' => $e->getStatusCode(),
+                    'user_id' => $user->getAuthIdentifier(),
+                    'route' => $route,
+                    'path' => $request->path(),
+                    'ip' => $request->ip(),
+                ]);
+            }
+
+            return null;
+        });
     })->create();

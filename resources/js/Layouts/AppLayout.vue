@@ -299,7 +299,9 @@ onBeforeUnmount(() => {
                     </NoticeStack>
                 </div>
 
-                <main id="main" ref="mainEl" class="w-full flex-1 px-4 pt-2 pb-6 outline-none sm:px-6 lg:px-8">
+                <!-- In the tutorial a phone keeps room at the bottom for the coach card, so the page's last lines can scroll out
+                     from under it (13DEC26). -->
+                <main id="main" ref="mainEl" class="w-full flex-1 px-4 pt-2 pb-6 outline-none sm:px-6 lg:px-8" :class="inTutorial && 'max-sm:pb-36'">
                     <p class="mb-3 hidden border-b border-border pb-2 text-[11px] text-muted-foreground print:block" data-testid="print-line">7Cav Leadership Portal · {{ printLine }}</p>
                     <slot />
                 </main>

@@ -41,8 +41,8 @@ defineProps({
 
         <nav class="mt-6 flex max-w-[400px] flex-col items-center gap-1.5 text-center text-[12px] text-muted-foreground" aria-label="Help with signing in">
             <a href="https://7cav.us/help/" class="underline underline-offset-2 hover:text-foreground">Trouble signing in?</a>
-            <p>New to the regiment? Visit <a href="https://7cav.us/recruitment/" class="underline underline-offset-2 hover:text-foreground">recruitment</a> first.</p>
-            <p>Still stuck? Ask S6 in <a href="https://7cav.us/" class="underline underline-offset-2 hover:text-foreground">#tech-support</a> on Discord.</p>
+            <p>New to the regiment? Visit <a href="https://7cav.us/enlist" class="underline underline-offset-2 hover:text-foreground">recruitment</a> first.</p>
+            <p>Still stuck? <a href="https://7cav.us/tickets/categories/31/create" class="underline underline-offset-2 hover:text-foreground">Open a ticket for S6</a>.</p>
             <p>Found a bug or a security issue? See <a href="/.well-known/security.txt" class="underline underline-offset-2 hover:text-foreground">how to report it</a>.</p>
         </nav>
     </main>

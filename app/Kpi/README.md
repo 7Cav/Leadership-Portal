@@ -55,7 +55,9 @@ Excused leaves a rate like leave, one rate at a time: a signature of `excused` l
 leaves SP, and neither holds a practice. `AutoExcused` is the one definition of the automatic Excused: the Cav week a
 trooper was placed into a section (a placement row with a known `placed_from` in a section) or joined the Cav (`tis`).
 It is never stored; it applies to whichever half nobody recorded (an unsigned signature, an empty practice mark or an
-automatic one that is not attended), so a leader's choice always wins. `TrooperAttendance::$makeupOwedWeeks` lists the
+automatic one that is not attended), so a leader's choice always wins. A leader may also count such a week like any
+other ("Count this week", 13DEC26): that choice is stored (`excused_week_overrides`) and `AutoExcused` honours it, in
+one more query per call, so every reader follows. `TrooperAttendance::$makeupOwedWeeks` lists the
 window weeks signed `makeup_requested` with no make-up, attendance, Excused or LOA since (`KpiService::owesMakeup()`),
 read by the roll call's "Owes a make-up" list and Home's Needs attention.
 
