@@ -84,4 +84,19 @@ interface StaffReportRepository
      * null), so an edit overwrites that row. Returns the row, or null when it is gone.
      */
     public function markPushed(int $id, ?string $range = null): ?StaffReport;
+
+    /**
+     * Note that the report went to the Master report sheet now (#185): `sheet_pushed_at` (the page's "Sent to the
+     * sheet") and the digest of the record that went, so the same record is not sent again. Returns the row, or null
+     * when it is gone.
+     */
+    public function markSentToMasterSheet(int $id, string $digest): ?StaffReport;
+
+    /**
+     * The ids of the reports sent for the Cav weeks `$firstWeek` to `$lastWeek`, oldest week first: what a resend to
+     * the Master report sheet goes through. With `$neverSent`, only those that never went there.
+     *
+     * @return list<int>
+     */
+    public function idsBetween(CarbonInterface $firstWeek, CarbonInterface $lastWeek, bool $neverSent = false): array;
 }
