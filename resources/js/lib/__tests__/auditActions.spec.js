@@ -29,11 +29,6 @@ const WRITTEN = [
         'changelog.restored',
         'changelog.technical_setting_changed',
         'changelog.updated',
-        'counseling.appealed',
-        'counseling.corrected',
-        'counseling.deleted',
-        'counseling.filed',
-        'counseling.overturned',
         'course.created',
         'demo_history.generated',
         'demo_history.purged',
@@ -155,6 +150,14 @@ describe('auditActions', () => {
 
         expect(missing).toEqual([]);
         for (const key of WRITTEN) expect(actionLabel(key)).not.toBe(key);
+    });
+
+    it('still reads the counseling entries written before counseling was removed (#1091)', () => {
+        for (const key of ['counseling.appealed', 'counseling.corrected', 'counseling.deleted', 'counseling.filed', 'counseling.overturned']) {
+            expect(actionLabel(key)).not.toBe(key);
+        }
+        expect(actionLabel('counseling.filed')).toBe('Filed a counseling record');
+        expect(actionPhrase('counseling.overturned')).toBe('overturned a counseling record');
     });
 
     it('labels no key twice the same way, so the Action filter never lists two alike', () => {

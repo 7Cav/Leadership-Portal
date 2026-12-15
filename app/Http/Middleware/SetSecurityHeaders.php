@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  * - `Referrer-Policy: strict-origin-when-cross-origin` keeps paths and query strings (unit ids,
  *   `?week=`) out of the Referer sent to other sites.
  * - `Cross-Origin-Resource-Policy: same-origin` stops another site loading a portal response (a
- *   counseling PDF, a JSON endpoint) as an image, script or other subresource.
+ *   unit patch, a JSON endpoint) as an image, script or other subresource.
  * - `Strict-Transport-Security` only in production and only on a request that arrived over
  *   HTTPS. Sent over plain HTTP the header is ignored anyway, and sent from a dev box on
  *   localhost it would pin that host to HTTPS in the developer's browser for a year. Behind a

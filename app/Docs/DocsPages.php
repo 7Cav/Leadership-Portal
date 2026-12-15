@@ -28,25 +28,6 @@ final class DocsPages
     }
 
     /**
-     * Whether the guide at `/docs/{section}/{slug}` is only switched off for now, for every reader: the docs are off, or
-     * the guide hangs on a portal switch (`feature:`) that is off. False for a guide that does not exist.
-     */
-    public function switchedOff(string $section, string $slug): bool
-    {
-        if (! self::enabled()) {
-            return true;
-        }
-
-        foreach ($this->library->guides() as $guide) {
-            if ($guide->section === $section && $guide->slug === $slug) {
-                return ! $guide->switchedOn();
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * @param  list<string>  $facts  what the portal knows the reader has done ({@see PortalProgress})
      * @return array<string, mixed>
      */
