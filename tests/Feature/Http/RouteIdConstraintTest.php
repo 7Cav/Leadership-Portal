@@ -122,3 +122,19 @@ it('keeps the 18-digit cap on every route, so no route-level where() replaces it
 
     expect($loosened->all())->toBe([]);
 });
+
+it('caps every route parameter a controller takes as an int, whatever its name', function () {
+    // The name-based checks above only see a parameter that is in the global list or looks like an
+    // id. What actually turns a 20-digit id into a 500 is an `int` controller argument, so check
+    // those directly: each must match at most 18 digits, globally or on its route.
+    $uncapped = collect(Route::getRoutes()->getRoutes())
+        ->flatMap(fn ($route) => collect($route->signatureParameters())
+            ->filter(fn (ReflectionParameter $parameter) => $parameter->getType() instanceof ReflectionNamedType
+                && $parameter->getType()->getName() === 'int'
+                && in_array($parameter->getName(), $route->parameterNames(), true))
+            ->reject(fn (ReflectionParameter $parameter) => ($route->wheres[$parameter->getName()] ?? null) === '[0-9]{1,18}')
+            ->map(fn (ReflectionParameter $parameter) => $route->uri().' {'.$parameter->getName().'} '.($route->wheres[$parameter->getName()] ?? '(none)')))
+        ->values();
+
+    expect($uncapped->all())->toBe([]);
+});
