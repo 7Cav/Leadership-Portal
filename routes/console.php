@@ -13,6 +13,8 @@ use App\Commands\Demo\PurgeDemoHistory;
 use App\Commands\Demo\PurgeDemoHistoryHandler;
 use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
+use App\Commands\MasterReportSheet\SendToMasterReportSheet;
+use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
 use App\Commands\Reminders\SendReminders;
 use App\Commands\ServerStats\CollectServerStats;
@@ -24,21 +26,29 @@ use App\Jobs\CaptureEventJob;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Jobs\LinkMissingIdentitiesJob;
 use App\Jobs\ReadRollcallRepliesJob;
+use App\Jobs\SendToMasterReportSheetJob;
 use App\Jobs\SyncCalendarJob;
+use App\Jobs\SyncDiscordLinksJob;
 use App\Jobs\SyncLoasJob;
 use App\Jobs\SyncQualificationsJob;
 use App\Jobs\SyncRosterJob;
 use App\Models\ChangelogEntry;
 use App\Models\PageVisit;
 use App\Models\Trooper;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\ChangelogRepository;
 use App\Repositories\NotificationRepository;
 use App\Repositories\PageVisitRepository;
 use App\Repositories\ServerStatsRepository;
+use App\Repositories\StaffReportRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
+use App\Repositories\WeeklyReportRepository;
+use App\Support\Time\WeekLabel;
+use App\Support\Time\WeekOf;
+use App\Sync\SyncDiscordLinksHandler;
 use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
@@ -47,8 +57,12 @@ use Illuminate\Support\Facades\Schedule;
 // The syncs (Stories 2.4, 4.2), as commands so the scheduler and an operator start them the same way. Each queues
 // its job stamped as triggered by `system` (the manual-trigger controllers dispatch the same jobs with a user id);
 // `--now` runs it in the foreground instead, for a first sync or a check without a queue worker.
-Artisan::command('portal:sync-roster {--now : Run the sync in the foreground instead of queueing it}', function () {
-    $this->option('now') ? SyncRosterJob::dispatchSync() : SyncRosterJob::dispatch();
+// `--accept-departures` lets one run through that departs more troopers than the partial-answer guard allows (#1020):
+// only for a real mass departure, after checking Cav's rosters by hand.
+Artisan::command('portal:sync-roster {--now : Run the sync in the foreground instead of queueing it}
+    {--accept-departures : Let this one run depart more troopers than the partial-answer guard allows}', function () {
+    $job = new SyncRosterJob(acceptDepartures: (bool) $this->option('accept-departures'));
+    $this->option('now') ? dispatch_sync($job) : dispatch($job);
 
     $this->info($this->option('now') ? 'Roster sync finished.' : 'Roster sync queued.');
 
@@ -58,7 +72,8 @@ Artisan::command('portal:sync-roster {--now : Run the sync in the foreground ins
 // Refuses on an install with neither the roster API key (LOA) nor a forum key and ELOA section (ELOA), instead of
 // recording a failed run.
 Artisan::command('portal:sync-loas {--full : Read the whole year of leave and remove what the forum no longer has, not just the last two weeks and new ELOA threads}
-    {--now : Run the sync in the foreground instead of queueing it}', function () {
+    {--now : Run the sync in the foreground instead of queueing it}
+    {--accept-deletes : With --full, let this one run delete more stored LOAs than the short-list guard allows}', function () {
     if (! SyncLoasJob::isConfigured()) {
         $this->error('The LOA sync is not configured. Set CAV_API_KEY in .env (a key with the read:loas scope), or a forum key and an ELOA section for ELOA alone.');
 
@@ -66,7 +81,11 @@ Artisan::command('portal:sync-loas {--full : Read the whole year of leave and re
     }
 
     $full = (bool) $this->option('full');
-    $this->option('now') ? SyncLoasJob::dispatchSync('system', $full) : SyncLoasJob::dispatch('system', $full);
+    // Only a full run deletes anything, so the flag means nothing without --full (#1027).
+    $acceptDeletes = $full && (bool) $this->option('accept-deletes');
+    $this->option('now')
+        ? SyncLoasJob::dispatchSync('system', $full, acceptDeletes: $acceptDeletes)
+        : SyncLoasJob::dispatch('system', $full, acceptDeletes: $acceptDeletes);
 
     $this->info(($full ? 'Full LOA sync' : 'LOA sync').($this->option('now') ? ' finished.' : ' queued.'));
 
@@ -225,6 +244,30 @@ Artisan::command('portal:read-rollcall-replies {--now : Run the read in the fore
 
 Schedule::command('portal:read-rollcall-replies')->hourlyAt(45)->when(fn () => ReadRollcallRepliesHandler::isConfigured());
 
+// Which troopers have a Discord account linked in CavBot (Epic 9): asked daily so a ping button can say "no Discord
+// account" before anyone presses it. Only with a CavBot key. `--now` runs it in the foreground.
+Artisan::command('portal:sync-discord-links {--now : Run the check in the foreground instead of queueing it}', function (SyncDiscordLinksHandler $handler) {
+    if (! SyncDiscordLinksHandler::isConfigured()) {
+        $this->error('The Discord link check is not configured: set CAVBOT_BASE_URL and CAVBOT_API_KEY in .env.');
+
+        return 1;
+    }
+
+    if ($this->option('now')) {
+        $handler->handle();
+        $this->info('Discord links checked.');
+
+        return 0;
+    }
+
+    SyncDiscordLinksJob::dispatch();
+    $this->info('Discord link check queued.');
+
+    return 0;
+})->purpose('Ask CavBot which serving troopers have a Discord account linked (queued unless --now)');
+
+Schedule::command('portal:sync-discord-links')->dailyAt('04:20')->when(fn () => SyncDiscordLinksHandler::isConfigured());
+
 // The 7Cav calendar (#751): read from the forum's public export and cached, so the roll call lists the week's events
 // without waiting on the forum. Hourly, at ten to the hour, away from the roster and leave syncs; `--now` runs it in the
 // foreground, for a first read or a check without a queue worker.
@@ -280,6 +323,52 @@ Artisan::command('portal:link-game-identities {--now : Run it in the foreground 
 })->purpose('Link troopers to the game IDs their training server sessions name beyond doubt (queued unless --now or --dry-run)');
 
 Schedule::command('portal:link-game-identities')->dailyAt('04:45');
+
+// Send the reports to S6 HQ's Master report sheet (#185) that never went there: those sent before the endpoint was set
+// up, or whose every retry failed. Each is queued as at a send. `--weeks` is how many Cav weeks back, this one
+// included; `--all` queues every sent report in them, and only those changed since they went are sent again.
+// `--dry-run` lists the counts and queues nothing. Run by hand, never scheduled.
+Artisan::command('portal:send-to-master-sheet {--weeks=4 : How many Cav weeks back, this one included}
+    {--all : Queue every sent report in those weeks, not only those that never went; unchanged ones are not sent again}
+    {--dry-run : Count what would be queued and queue nothing}', function (SendToMasterReportSheetHandler $handler, StaffReportRepository $staffReports, WeeklyReportRepository $weeklyReports, UnitRepository $units) {
+    if (! $handler->isConfigured()) {
+        $this->error('The Master report sheet is not configured: set MASTER_REPORT_SHEET_URL (https) and MASTER_REPORT_SHEET_API_KEY.');
+
+        return 1;
+    }
+
+    $weeks = max(1, (int) $this->option('weeks'));
+    $last = WeekOf::start(CarbonImmutable::now());
+    $first = $last->subWeeks($weeks - 1);
+    $neverSent = ! $this->option('all');
+    $sections = $units->tree()->filter(fn ($unit) => $unit->type === UnitType::Section)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+
+    $staff = $staffReports->idsBetween($first, $last, $neverSent);
+    $weekly = $weeklyReports->sentWithin($sections, $first, $last)
+        ->filter(fn ($report) => ! $report->is_demo && (! $neverSent || $report->master_sheet_digest === null))
+        ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+
+    $what = count($staff).' staff '.(count($staff) === 1 ? 'report' : 'reports').' and '.count($weekly).' section '.(count($weekly) === 1 ? 'report' : 'reports')
+        .' from '.WeekLabel::date($first).' to '.WeekLabel::date($last->addDays(6));
+
+    if ($this->option('dry-run')) {
+        $this->info("Would queue {$what}.");
+
+        return 0;
+    }
+
+    foreach ($staff as $id) {
+        SendToMasterReportSheetJob::dispatch(new SendToMasterReportSheet(SendToMasterReportSheet::STAFF_REPORT, $id));
+    }
+
+    foreach ($weekly as $id) {
+        SendToMasterReportSheetJob::dispatch(new SendToMasterReportSheet(SendToMasterReportSheet::WEEKLY_REPORT, $id));
+    }
+
+    $this->info("Queued {$what}.");
+
+    return 0;
+})->purpose('Send the reports that never went to the Master report sheet (--all: every sent report; --dry-run: count only)');
 
 // The activity log keeps 30 days (#382). Deleted in chunks so the prune never holds a long lock on a table every page
 // view writes to. Daily, at a quiet hour away from the 03:30 leave sync.

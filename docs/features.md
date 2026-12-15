@@ -343,6 +343,12 @@ On the same page:
   BattleMetrics while CRCON could not be read, for whom BattleMetrics had only its own player number, says so and has
   no Link either: that number is not their game ID. Linking never swaps a trooper's Steam or Epic ID for an ID of
   another kind; change that on the Game identities page if they really changed platform.
+- Squad (#178): read through BattleMetrics from its selected training servers, by each player's EOS ID. When Squad also
+  asks for a Steam ID, a player BattleMetrics knows only by a Steam ID is read by it, so a trooper who linked that Steam
+  ID is found; a player with neither keeps the BattleMetrics number and is listed as unmatched. Hell Let Loose: Vietnam
+  on a BattleMetrics server of its own reads the same way; a CRCON server's BattleMetrics twin keeps the EOS ID alone.
+- DCS Dragnet (#155): DCS practices are read from a selected Dragnet server by UCID, with minutes. A pilot Dragnet already ties to a forum name or milpac is shown with that hint. A window Dragnet has not caught up with fails as `behind` instead of reading empty.
+- Likely troopers (#177): the unmatched drawer suggests up to three troopers, each with why: the game server ties the player to their milpac or forum name (DCS Dragnet), or the name is close. The leader still picks; nothing links on its own.
 - Telemetry banner: says when the section's game (the game it plays, else the one most of it has linked) has no capture source set up (or no training server selected), or
   when the last capture failed, naming the feeds tried. A capture that broke on an error inside the portal says so
   instead of blaming a feed. "Try again" queues a new capture of the practice's hour when the section has a practice
@@ -847,6 +853,12 @@ not a line in the unit's report. It replaces the regiment's Weekly Staff Report 
   the battalion tab. The push never blocks or fails the send. The report page and the overview say "Sent to the sheet"
   once it is there, or "Not sent to the sheet yet" while the sheet is set up and the row is pending. Without the env
   key nothing is pushed and no marker shows. See [operations.md](operations.md#weekly-staff-reports-and-google-sheets).
+- Master report sheet (#185): when the env names S6 HQ's endpoint (`MASTER_REPORT_SHEET_URL` and
+  `MASTER_REPORT_SHEET_API_KEY`), each sent staff report, and each sent section report, is posted to it as one record
+  (`battalion`, `staff` or `section`) by a queued job (`SendToMasterReportSheetJob`, up to 5 tries), and the Google
+  Sheets copy above sends nothing. The markers read the same. A report sent again unchanged is not posted twice; an
+  edited one is posted as its new version. `portal:send-to-master-sheet` sends those that never went. See
+  [operations.md](operations.md#reports-to-the-master-report-sheet-s6-hq-endpoint).
 
 ## Tutorial
 
@@ -1124,6 +1136,7 @@ the sum of its direct children's sent reports.
 | Roster sync and placement | `app/Sync/SyncRosterHandler.php`, `RosterSyncScope*`, `app/Jobs/SyncRosterJob.php` |
 | Capture | `app/Commands/Capture/` (`CaptureSources` maps each telemetry interface to its sources), `app/Commands/Games/`, `app/Jobs/CaptureSectionPracticeJob.php`, `app/Integration/` |
 | Reports | `app/Commands/WeeklyReports/`, `app/Kpi/RollupKpis.php`, `ReportChain.php`, `resources/js/lib/report.js` |
+| Master report sheet | `app/Commands/MasterReportSheet/`, `app/Integration/MasterReportSheet/`, `app/Jobs/SendToMasterReportSheetJob.php` |
 | Training plans | `app/Commands/TrainingPlans/`, `TrainingPlanController`, `resources/js/Pages/Reports/TrainingPlan.vue`, `resources/js/lib/trainingPlan.js` |
 | Staff practices | `app/Commands/StaffPractices/`, `app/Authorization/StaffPracticeAccess.php`, `app/Milpac/StaffPracticeHistory.php`, `resources/js/components/milpac/StaffPracticesPanel.vue` (stored in `cross_section_sightings` with source `staff`) |
 | Accountability options | `app/Commands/Units/AccountabilityRules.php`, `SetAccountabilityOptions`, `AccountabilityChangeNotifier`, `RosterAccountabilityController`, `NotificationController`, `resources/js/components/roster/AccountabilityPanel.vue`, `resources/js/Layouts/partials/NotificationBell.vue` |

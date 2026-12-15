@@ -228,6 +228,14 @@ interface TrooperRepository
     public function servingCount(): int;
 
     /**
+     * The forum user id of every serving trooper who has one, once each, in id order: whom the Discord link check asks
+     * cavbot2 about (Epic 9).
+     *
+     * @return list<int>
+     */
+    public function servingForumUserIds(): array;
+
+    /**
      * The cached troopers with these `cav_id`s, keyed by `cav_id` — how a portal user is shown by
      * their roster name (e.g. a report's sender). Unknown ids are simply absent.
      *
