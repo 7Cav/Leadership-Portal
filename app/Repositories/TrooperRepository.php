@@ -353,6 +353,23 @@ interface TrooperRepository
      */
     public function servingUsernamesByBillet(array $titles): array;
 
+    /**
+     * Every serving trooper (`TrooperStatus::serving()`), placed or not, by username: the people Administration > Who can
+     * sign in checks against the sign-in rule. One query.
+     *
+     * @return EloquentCollection<int, Trooper>
+     */
+    public function serving(): EloquentCollection;
+
+    /**
+     * The `cav_id`s of the serving troopers whose synced billet title is one of `$titles`, compared trimmed and ignoring
+     * case, ascending: who holds S6 1IC and S6 2IC now, for the feed failure alert. One query, none for an empty list.
+     *
+     * @param  list<string>  $titles
+     * @return list<int>
+     */
+    public function servingCavIdsByBillet(array $titles): array;
+
     public function find(int $id): ?Trooper;
 
     /**
