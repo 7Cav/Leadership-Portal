@@ -13,13 +13,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * replaced on every run. `id_source` is set when `platform_id` is not a game ID but a service's own number for the
  * player (`battlemetrics`: a BattleMetrics player number read through CRCON's fallback); such a player is never linked.
  * `minutes` is how long the capture saw them inside the window (#176), null when the source only knows they were seen.
+ * `hint_forum_name` and `hint_milpac_id` are who another system believes the player is (DCS Dragnet, #155): shown or used
+ * to order a suggestion only, never to link or mark anyone (AD-19).
  */
-#[Fillable(['section_practice_id', 'game_id', 'player_name', 'platform_id', 'trooper_id', 'id_source', 'minutes'])]
+#[Fillable(['section_practice_id', 'game_id', 'player_name', 'platform_id', 'trooper_id', 'id_source', 'minutes', 'hint_forum_name', 'hint_milpac_id'])]
 class PracticeCapturePlayer extends Model
 {
     protected function casts(): array
     {
-        return ['minutes' => 'integer'];
+        return ['minutes' => 'integer', 'hint_milpac_id' => 'integer'];
     }
 
     public function game(): BelongsTo

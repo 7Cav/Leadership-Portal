@@ -25,7 +25,9 @@ const latest = (values) => values.filter(Boolean).sort().at(-1) ?? null;
 
 // `game` is the reading row from the servers data: `{ interface, captureConfigured, readsEnvServer, connections }`.
 // Returns `{ state, lastRead, failingSince, reason, fallingBack, missingCredentials? }`. `now` is for tests.
-export function readingOf(game, now = new Date()) {
+// `credentialsSet` is false when the game's interface has no key set: a game with no server to read and no key (DCS
+// Dragnet has no env server, #155) is not set up, not waiting for a server only a key can fetch.
+export function readingOf(game, now = new Date(), credentialsSet = true) {
     const sources = (game?.connections ?? []).flatMap((connection) => connection.sources);
     const lastRead = latest(sources.map((source) => source.lastSucceededAt));
     const base = { lastRead, failingSince: null, reason: null, fallingBack: false };
@@ -42,6 +44,7 @@ export function readingOf(game, now = new Date()) {
         return { ...base, state: 'failing', failingSince: first.lastFailedAt, reason: first.lastFailureReason, fallingBack };
     }
 
+    if (!sources.length && !credentialsSet) return { ...base, state: 'not_set_up', missingCredentials: true };
     if (!sources.length || sources.some((source) => source.noServer)) return { ...base, state: 'no_server' };
     if (!game.captureConfigured || sources.some((source) => !source.configured)) return { ...base, state: 'not_set_up', missingCredentials: true };
 
@@ -58,6 +61,7 @@ const CODE_WORDS = {
     unreachable: 'Could not connect to the service.',
     malformed: 'The service answered with something the portal could not use.',
     truncated: 'The match list was cut short, so it may be incomplete.',
+    behind: 'The service has not caught up with this window yet. Try again later.',
 };
 export function failureText(reason) {
     if (!reason) return { words: null, raw: null };

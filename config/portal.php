@@ -68,6 +68,11 @@ return [
 
     'docs' => (bool) env('DOCS_ENABLED', false),
 
+    // ICS forum PMs (Epic 11): the ICS page's Send PM, Join the PM and Always add me. Off by default. On, it works only
+    // once the PM key is set too (`services.sevencav.pm_api_key`); without it the button stays greyed out. Turning it off
+    // hides every option at once without a deploy; what was sent stays sent.
+    'forum_pm' => (bool) env('FORUM_PM_ENABLED', false),
+
     // Where "Was this helpful? No" sends a reader: a forum thread or a mailto: link. Empty hides the link and the
     // page only thanks them; nothing is stored either way (#410).
     'docs_feedback_url' => env('DOCS_FEEDBACK_URL', ''),
@@ -75,6 +80,11 @@ return [
     // The folder the guides are read from. Empty means resources/docs; the browser tests point it at a fixed set of
     // guides so they do not change whenever a real guide is edited.
     'docs_path' => env('DOCS_PATH', ''),
+
+    // What the wiki shows from the portal (#888): `/guidons/{unit}.png` and a unit's order of battle at
+    // `/orbat/{unit}.json` and `.wiki`. Off by default: every one of those addresses answers 404 until S6 has the wiki
+    // ready to show them. The unit patch (`/patches/{unit}.png`) is not behind this switch.
+    'wiki_feed' => (bool) env('WIKI_FEED_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -307,6 +317,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Feed failure alerts
+    |--------------------------------------------------------------------------
+    |
+    | When an attendance feed (a CRCON, BattleMetrics or Nightwatch source of a game) fails this many reads in a row, the
+    | holders of `billets` (S6 1IC, S6 2IC, by exact Cav billet title, compared without case) are told in the bell, once
+    | for that run of failures, and again when it answers. Every read counts: a capture after a practice and an Admin's
+    | Test connection. 0 turns the alert off.
+    |
+    */
+
+    'feed_alerts' => [
+        'after_failures' => (int) env('FEED_ALERT_AFTER_FAILURES', 3),
+        'billets' => ['S6 1IC', 'S6 2IC'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Sensitive bug reports
     |--------------------------------------------------------------------------
     |
@@ -320,6 +347,24 @@ return [
     'security' => [
         'contacts' => ['Grayson.J', 'Laui.M'],
         'contact_billets' => ['S6 1IC', 'S6 2IC'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Server statistics
+    |--------------------------------------------------------------------------
+    |
+    | `portal:collect-server-stats` reads every selected game server, public and training, once an hour and keeps who
+    | was on it for the Server stats page. `enabled` false stops the hourly read (the page keeps what it has).
+    | `catch_up_hours`: how many past hours a run fills in when a read failed or the scheduler was down (Nightwatch
+    | keeps 48 hours, so more than 47 cannot be read there). `retention_days`: hours older than this are deleted daily.
+    |
+    */
+
+    'server_stats' => [
+        'enabled' => (bool) env('SERVER_STATS_ENABLED', true),
+        'catch_up_hours' => (int) env('SERVER_STATS_CATCH_UP_HOURS', 6),
+        'retention_days' => (int) env('SERVER_STATS_RETENTION_DAYS', 365),
     ],
 
     /*

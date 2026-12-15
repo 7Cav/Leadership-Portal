@@ -33,6 +33,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * `reopened_at`/`reopened_by` are set, `status` stays sent and the frozen snapshot stays the record until it is sent
  * again, which freezes a new snapshot, appends the one it replaces to `revisions` and clears the reopen. Whether a row
  * is open right now depends on the clock, so {@see ReportEditWindow} decides it.
+ *
+ * `master_sheet_sent_at` and `master_sheet_digest` are the Master report sheet send's own bookkeeping (#185): when a
+ * section's report last went to S6 HQ's endpoint and a digest of the record that went. Set only by that send.
  */
 #[Fillable(['unit_id', 'week_start', 'kpis', 'notes'])]
 class WeeklyReport extends Model
@@ -60,6 +63,8 @@ class WeeklyReport extends Model
             // Set by an approved request to edit it after its deadline ({@see ReportEditRequest}): editable until then.
             'unlocked_until' => 'immutable_datetime',
             'revisions' => 'array',
+            // When the report last went to the Master report sheet (#185); `master_sheet_digest` says what went.
+            'master_sheet_sent_at' => 'immutable_datetime',
             // Demo history (#115): set only by the demo writer, never mass-assigned.
             'is_demo' => 'boolean',
         ];

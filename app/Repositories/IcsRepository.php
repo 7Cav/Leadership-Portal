@@ -3,6 +3,8 @@
 namespace App\Repositories;
 
 use App\Models\ArtifactType;
+use App\Models\IcsAutoAdd;
+use App\Models\IcsBotSend;
 use App\Models\IcsKindOverride;
 use App\Models\IcsRecord;
 use App\Models\IcsStart;
@@ -12,6 +14,7 @@ use Illuminate\Support\Collection;
 /**
  * Sole DB access for `ics_records`, `ics_starts` and `ics_kind_overrides` (AD-2, AD-22): which troopers were sent their section's ICS (B/2-7
  * feedback), who last started on one, and the kind a leader picked for a trooper (07DEC26). The message itself is a template ({@see TemplateVersionRepository}). Written by the audited ICS Commands only.
+ * Also the portal's (Epic 11): its sends (`ics_bot_sends`) and the leaders added to every new ICS conversation (`ics_auto_adds`).
  */
 interface IcsRepository
 {
@@ -58,4 +61,60 @@ interface IcsRepository
 
     /** Go back to the kind the portal read. Returns the removed row, or null when there was none. */
     public function clearKind(int $trooperId, int $unitId): ?IcsKindOverride;
+
+    /**
+     * The portal's sends for `$trooperIds` in `$unitId`, keyed by trooper id, each with who asked for it.
+     *
+     * @param  list<int>  $trooperIds
+     * @return Collection<int, IcsBotSend>
+     */
+    public function botSendsIn(int $unitId, array $trooperIds): Collection;
+
+    public function findBotSend(int $id): ?IcsBotSend;
+
+    public function findBotSendFor(int $trooperId, int $unitId): ?IcsBotSend;
+
+    /**
+     * Queue the portal's send of the trooper's ICS: a new row, or a failed one made new again. Null, writing nothing, when the
+     * trooper already has one that is not failed (queued, sending or sent), also when another leader queued it a moment
+     * before: the unique row is the lock.
+     *
+     * @param  list<int>  $recipientIds
+     * @param  ?array<string, int|null>  $acting
+     */
+    public function queueBotSend(int $trooperId, int $unitId, ?int $by, string $title, string $message, array $recipientIds, ?array $acting): ?IcsBotSend;
+
+    /** Move a queued send to sending and count the attempt. Null, changing nothing, when it is not queued. */
+    public function startBotSend(int $id): ?IcsBotSend;
+
+    /**
+     * The forum took it: the send is sent, with its conversation, and the trooper is marked sent by the portal for the leader
+     * who asked, unless a leader marked them sent meanwhile. Returns the trooper's mark.
+     */
+    public function finishBotSend(int $id, int $conversationId, CarbonInterface $at): IcsRecord;
+
+    /** It did not go: back to queued for another try, or failed with `$error` when `$final`. */
+    public function failBotSend(int $id, string $error, bool $final): IcsBotSend;
+
+    /**
+     * People added to a sent conversation since it started.
+     *
+     * @param  list<int>  $forumUserIds
+     */
+    public function addBotRecipients(int $id, array $forumUserIds): IcsBotSend;
+
+    /**
+     * The auto-add rows on `$unitIds`, each with its user.
+     *
+     * @param  list<int>  $unitIds
+     * @return Collection<int, IcsAutoAdd>
+     */
+    public function autoAddsOn(array $unitIds): Collection;
+
+    public function findAutoAdd(int $userId, int $unitId): ?IcsAutoAdd;
+
+    public function setAutoAdd(int $userId, int $unitId): IcsAutoAdd;
+
+    /** Returns the removed row, or null when there was none. */
+    public function clearAutoAdd(int $userId, int $unitId): ?IcsAutoAdd;
 }

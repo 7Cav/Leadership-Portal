@@ -7,39 +7,54 @@ use App\Commands\Capture\CaptureEventHandler;
 use App\Commands\Capture\CaptureEventsDue;
 use App\Commands\Capture\CapturePracticesDue;
 use App\Commands\Capture\CaptureSectionPracticeHandler;
+use App\Commands\Courses\CourseCensus;
 use App\Commands\Demo\GenerateDemoHistory;
 use App\Commands\Demo\GenerateDemoHistoryHandler;
 use App\Commands\Demo\PurgeDemoHistory;
 use App\Commands\Demo\PurgeDemoHistoryHandler;
 use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
+use App\Commands\MasterReportSheet\SendToMasterReportSheet;
+use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
+use App\Commands\Reminders\SendReminders;
 use App\Commands\Retention\PurgeDepartedData;
 use App\Commands\Retention\PurgeDepartedDataHandler;
+use App\Commands\ServerStats\CollectServerStats;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
 use App\Jobs\CaptureEventJob;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Jobs\LinkMissingIdentitiesJob;
 use App\Jobs\ReadRollcallRepliesJob;
+use App\Jobs\SendToMasterReportSheetJob;
 use App\Jobs\SyncCalendarJob;
+use App\Jobs\SyncDiscordLinksJob;
 use App\Jobs\SyncLoasJob;
 use App\Jobs\SyncQualificationsJob;
 use App\Jobs\SyncRosterJob;
 use App\Models\ChangelogEntry;
 use App\Models\PageVisit;
 use App\Models\Trooper;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\ChangelogRepository;
 use App\Repositories\NotificationRepository;
 use App\Repositories\PageVisitRepository;
+use App\Repositories\ServerStatsRepository;
+use App\Repositories\StaffReportRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
+use App\Repositories\WeeklyReportRepository;
+use App\Support\Time\WeekLabel;
+use App\Support\Time\WeekOf;
+use App\Sync\SyncDiscordLinksHandler;
 use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 
 // The syncs (Stories 2.4, 4.2), as commands so the scheduler and an operator start them the same way. Each queues
 // its job stamped as triggered by `system` (the manual-trigger controllers dispatch the same jobs with a user id);
@@ -231,6 +246,30 @@ Artisan::command('portal:read-rollcall-replies {--now : Run the read in the fore
 
 Schedule::command('portal:read-rollcall-replies')->hourlyAt(45)->when(fn () => ReadRollcallRepliesHandler::isConfigured());
 
+// Which troopers have a Discord account linked in CavBot (Epic 9): asked daily so a ping button can say "no Discord
+// account" before anyone presses it. Only with a CavBot key. `--now` runs it in the foreground.
+Artisan::command('portal:sync-discord-links {--now : Run the check in the foreground instead of queueing it}', function (SyncDiscordLinksHandler $handler) {
+    if (! SyncDiscordLinksHandler::isConfigured()) {
+        $this->error('The Discord link check is not configured: set CAVBOT_BASE_URL and CAVBOT_API_KEY in .env.');
+
+        return 1;
+    }
+
+    if ($this->option('now')) {
+        $handler->handle();
+        $this->info('Discord links checked.');
+
+        return 0;
+    }
+
+    SyncDiscordLinksJob::dispatch();
+    $this->info('Discord link check queued.');
+
+    return 0;
+})->purpose('Ask CavBot which serving troopers have a Discord account linked (queued unless --now)');
+
+Schedule::command('portal:sync-discord-links')->dailyAt('04:20')->when(fn () => SyncDiscordLinksHandler::isConfigured());
+
 // The 7Cav calendar (#751): read from the forum's public export and cached, so the roll call lists the week's events
 // without waiting on the forum. Hourly, at ten to the hour, away from the roster and leave syncs; `--now` runs it in the
 // foreground, for a first read or a check without a queue worker.
@@ -287,6 +326,52 @@ Artisan::command('portal:link-game-identities {--now : Run it in the foreground 
 
 Schedule::command('portal:link-game-identities')->dailyAt('04:45');
 
+// Send the reports to S6 HQ's Master report sheet (#185) that never went there: those sent before the endpoint was set
+// up, or whose every retry failed. Each is queued as at a send. `--weeks` is how many Cav weeks back, this one
+// included; `--all` queues every sent report in them, and only those changed since they went are sent again.
+// `--dry-run` lists the counts and queues nothing. Run by hand, never scheduled.
+Artisan::command('portal:send-to-master-sheet {--weeks=4 : How many Cav weeks back, this one included}
+    {--all : Queue every sent report in those weeks, not only those that never went; unchanged ones are not sent again}
+    {--dry-run : Count what would be queued and queue nothing}', function (SendToMasterReportSheetHandler $handler, StaffReportRepository $staffReports, WeeklyReportRepository $weeklyReports, UnitRepository $units) {
+    if (! $handler->isConfigured()) {
+        $this->error('The Master report sheet is not configured: set MASTER_REPORT_SHEET_URL (https) and MASTER_REPORT_SHEET_API_KEY.');
+
+        return 1;
+    }
+
+    $weeks = max(1, (int) $this->option('weeks'));
+    $last = WeekOf::start(CarbonImmutable::now());
+    $first = $last->subWeeks($weeks - 1);
+    $neverSent = ! $this->option('all');
+    $sections = $units->tree()->filter(fn ($unit) => $unit->type === UnitType::Section)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+
+    $staff = $staffReports->idsBetween($first, $last, $neverSent);
+    $weekly = $weeklyReports->sentWithin($sections, $first, $last)
+        ->filter(fn ($report) => ! $report->is_demo && (! $neverSent || $report->master_sheet_digest === null))
+        ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+
+    $what = count($staff).' staff '.(count($staff) === 1 ? 'report' : 'reports').' and '.count($weekly).' section '.(count($weekly) === 1 ? 'report' : 'reports')
+        .' from '.WeekLabel::date($first).' to '.WeekLabel::date($last->addDays(6));
+
+    if ($this->option('dry-run')) {
+        $this->info("Would queue {$what}.");
+
+        return 0;
+    }
+
+    foreach ($staff as $id) {
+        SendToMasterReportSheetJob::dispatch(new SendToMasterReportSheet(SendToMasterReportSheet::STAFF_REPORT, $id));
+    }
+
+    foreach ($weekly as $id) {
+        SendToMasterReportSheetJob::dispatch(new SendToMasterReportSheet(SendToMasterReportSheet::WEEKLY_REPORT, $id));
+    }
+
+    $this->info("Queued {$what}.");
+
+    return 0;
+})->purpose('Send the reports that never went to the Master report sheet (--all: every sent report; --dry-run: count only)');
+
 // The activity log keeps 30 days (#382). Deleted in chunks so the prune never holds a long lock on a table every page
 // view writes to. Daily, at a quiet hour away from the 03:30 leave sync.
 Artisan::command('portal:prune-page-visits', function (PageVisitRepository $visits) {
@@ -298,6 +383,18 @@ Artisan::command('portal:prune-page-visits', function (PageVisitRepository $visi
 })->purpose('Delete activity-log page visits older than '.PageVisit::RETENTION_DAYS.' days');
 
 Schedule::command('portal:prune-page-visits')->dailyAt('04:15');
+
+// Bell reminders before something is late (SendReminders): reports due on the deadline day, a roll call not posted the
+// day before practice. Each person gets each one once a week, so running hourly only picks up what newly fell due.
+Artisan::command('portal:send-reminders', function (SendReminders $reminders) {
+    $sent = $reminders->handle(CarbonImmutable::now());
+
+    $this->info("Sent {$sent} ".($sent === 1 ? 'reminder' : 'reminders').'.');
+
+    return 0;
+})->purpose('Send the bell reminders for reports due today and roll calls not posted before practice');
+
+Schedule::command('portal:send-reminders')->hourlyAt(5)->withoutOverlapping(10);
 
 // A notification in the bell is deleted 14 days after it was read; unread ones stay. Daily, after the page-visit prune.
 Artisan::command('portal:prune-notifications', function (NotificationRepository $notifications) {
@@ -374,6 +471,35 @@ Artisan::command('portal:expire-staff-grants', function (ExpireEndedStaffGrants 
 })->purpose('Revoke staff grants whose end date has passed');
 
 Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOverlapping(5);
+
+// Server statistics: who was on every selected game server, public and training, each hour. Five past the hour, after
+// the hour has ended; a failed or missed hour is caught up by a later run (`portal.server_stats.catch_up_hours`).
+// SERVER_STATS_ENABLED=false stops the read; the page keeps what was stored.
+Artisan::command('portal:collect-server-stats', function (CollectServerStats $collect) {
+    $result = $collect->at(CarbonImmutable::now());
+
+    foreach ($result['skipped'] as $skipped) {
+        $this->line("Skipped {$skipped}");
+    }
+
+    $this->info(sprintf('%d server %s read, %d failed.', $result['read'], $result['read'] === 1 ? 'hour' : 'hours', $result['failed']));
+
+    return 0;
+})->purpose('Read who was on each selected game server in the past hours, for the server stats');
+
+Schedule::command('portal:collect-server-stats')->hourlyAt(5)->withoutOverlapping(60)->when(fn () => (bool) config('portal.server_stats.enabled'));
+
+// Server statistics are kept `portal.server_stats.retention_days` (365 by default), then deleted. Daily, at a quiet hour.
+Artisan::command('portal:prune-server-stats', function (ServerStatsRepository $stats) {
+    $days = max(1, (int) config('portal.server_stats.retention_days', 365));
+    $deleted = $stats->pruneBefore(CarbonImmutable::now('UTC')->subDays($days));
+
+    $this->info("Deleted {$deleted} server player ".($deleted === 1 ? 'hour' : 'hours')." older than {$days} days.");
+
+    return 0;
+})->purpose('Delete server statistics older than the retention');
+
+Schedule::command('portal:prune-server-stats')->dailyAt('04:20');
 
 // Bootstrap or remove an Admin without SQL (story 2.9). The user must already exist — i.e. have
 // signed in once via 7Cav SSO. Audited through `SetAdminFlag` (AD-16); see its docblock for why
@@ -566,3 +692,34 @@ Artisan::command('portal:import-wiki-patches {admin : The portal username of the
 
     return 0;
 })->purpose('Import the unit patches the wiki order of battle shows (Admins, once)');
+
+// The course census (#136): every graduation line in the milpac history, grouped for a person to review into the course
+// catalogue. Run by hand; writes two CSVs to the private disk (course-census/), never to the repository.
+Artisan::command('portal:course-census', function (CourseCensus $census) {
+    $result = $census->run();
+    $csv = function (array $rows): string {
+        $handle = fopen('php://temp', 'r+');
+        foreach ($rows as $row) {
+            fputcsv($handle, $row, escape: '');
+        }
+        rewind($handle);
+
+        return (string) stream_get_contents($handle);
+    };
+
+    $courses = [['key', 'name', 'graduates', 'first', 'last', 'spellings']];
+    foreach ($result['courses'] as $course) {
+        $courses[] = [$course['key'], $course['name'], $course['graduates'], $course['first'], $course['last'],
+            implode(' | ', array_map(fn ($spelling, $count) => "{$spelling} ({$count})", array_keys($course['spellings']), $course['spellings']))];
+    }
+
+    $repeats = [['milpac_id', 'username', 'course', 'dates']];
+    foreach ($result['repeats'] as $repeat) {
+        $repeats[] = [$repeat['cavId'], $repeat['username'], $repeat['course'], implode(' ', array_map(fn ($d) => $d ?? '?', $repeat['dates']))];
+    }
+
+    Storage::disk('local')->put('course-census/courses.csv', $csv($courses));
+    Storage::disk('local')->put('course-census/repeats.csv', $csv($repeats));
+
+    $this->info(count($result['courses']).' courses, '.count($result['repeats']).' repeated graduations. Written to storage/app/private/course-census/.');
+})->purpose('List every course in the milpac history for review (#136)');
