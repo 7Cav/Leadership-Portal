@@ -8,6 +8,9 @@ const del = vi.fn();
 let pageProps = {};
 // The page's Inertia `before` listener (its leave guard).
 let visitGuard = null;
+// The page's Inertia `finish` listeners, and a visit finishing (an interrupted one carries `interrupted: true`).
+const finishListeners = new Set();
+const finishVisit = (visit = {}) => [...finishListeners].forEach((listener) => listener({ detail: { visit } }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
@@ -18,7 +21,16 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
         put: (...args) => put(...args),
         post: (...args) => post(...args),
         delete: (...args) => del(...args),
-        on: (event, callback) => ((visitGuard = callback), () => (visitGuard = null)),
+        on: (event, callback) => {
+            if (event === 'finish') {
+                finishListeners.add(callback);
+
+                return () => finishListeners.delete(callback);
+            }
+            visitGuard = callback;
+
+            return () => (visitGuard = null);
+        },
     },
 }));
 
@@ -78,6 +90,7 @@ beforeEach(() => {
     put.mockReset();
     post.mockReset();
     del.mockReset();
+    finishListeners.clear();
 });
 
 afterEach(() => {
@@ -245,10 +258,16 @@ describe('Reports/Show', () => {
 
         // Inertia 3: a new non-async visit interrupts this one, which then only fires onCancel and onFinish.
         put.mock.calls[0][2].onCancel();
+        finishVisit({ interrupted: true });
         await flushPromises();
         expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Unsaved changes');
         expect(closeAsks()).toBe(true);
 
+        // No retry while the interrupting visit is still out, so it is never interrupted in turn.
+        vi.advanceTimersByTime(2000);
+        expect(put).toHaveBeenCalledTimes(1);
+
+        finishVisit();
         vi.advanceTimersByTime(900);
         expect(put).toHaveBeenCalledTimes(2);
         expect(put.mock.calls[1][1].notes).toBe('Comms tighter.');
@@ -285,6 +304,63 @@ describe('Reports/Show', () => {
         await flushPromises();
         expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Draft saved');
         expect(closeAsks()).toBe(false);
+    });
+
+    it('leaves the save to the newer one when its own next save interrupts it (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        await wrapper.get('#report-notes').setValue('Comms tighter. Breaching drills next week.');
+        put.mockImplementationOnce(() => put.mock.calls[0][2].onCancel());
+        vi.advanceTimersByTime(900);
+        expect(put).toHaveBeenCalledTimes(2);
+        expect(finishListeners.size).toBe(0);
+
+        put.mock.calls[1][2].onSuccess();
+        await flushPromises();
+        finishVisit();
+        vi.advanceTimersByTime(2000);
+        expect(put).toHaveBeenCalledTimes(2);
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Draft saved');
+    });
+
+    it('saves nothing more when a send interrupts the save and goes through (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        post.mockImplementation((url, data, options) => {
+            put.mock.calls[0][2].onCancel();
+            options.onSuccess();
+            options.onFinish();
+            finishVisit();
+        });
+
+        await wrapper.get('[data-testid="send-anyway"]').trigger('click');
+        await flushPromises();
+        document.querySelector('[data-testid="send-confirm"]').click();
+        await flushPromises();
+        vi.advanceTimersByTime(2000);
+
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(closeAsks()).toBe(false);
+    });
+
+    it('stops waiting to retry once the page is left (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        put.mock.calls[0][2].onCancel();
+        expect(finishListeners.size).toBe(1);
+
+        wrapper.unmount();
+        mounted.splice(mounted.indexOf(wrapper), 1);
+        expect(finishListeners.size).toBe(0);
     });
 
     it('does not start a draft save while a send that interrupted the last one is still out (#1023)', async () => {

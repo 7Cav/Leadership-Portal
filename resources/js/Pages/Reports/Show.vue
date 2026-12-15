@@ -202,6 +202,21 @@ const notStarted = computed(() => props.report.status === 'none' && !save.at);
 let timer = null;
 // Bumped on every edit, so a save that lands can tell whether it carried the latest content.
 let revision = 0;
+// Bumped on every save, so an interrupted save can tell whether a newer one replaced it.
+let saves = 0;
+let stopWaiting = null;
+
+// The first visit to finish without being interrupted itself is the one that interrupted the save; the edits are
+// re-armed after it (a failed send has already re-armed them, a sent one has nothing left to save).
+function retryAfterVisit() {
+    stopWaiting?.();
+    stopWaiting = router.on('finish', (event) => {
+        if (event.detail.visit.interrupted || event.detail.visit.cancelled) return;
+        stopWaiting();
+        stopWaiting = null;
+        rearm();
+    });
+}
 
 function payload() {
     return { notes: content.notes, training_subject: content.trainingSubject, unaccounted: chosen.value.unaccounted };
@@ -213,6 +228,7 @@ function saveDraft() {
     if (readOnly.value || editing.value) return;
 
     const sentRevision = revision;
+    const sentSave = ++saves;
     save.state = 'saving';
     router.put(baseUrl.value, payload(), {
         preserveState: true,
@@ -229,11 +245,12 @@ function saveDraft() {
                 rearm();
             }
         },
-        // Another visit (the send, a platoon topic) interrupted this one, which never landed: the edits are unsaved
-        // again and are saved once more. A send in flight re-arms itself if it fails, so no save goes out under it.
+        // Another visit (the send, a platoon topic, leaving) interrupted this one, which never landed: the edits are
+        // unsaved again, and are saved once that visit is done, so the retry never interrupts it in turn.
         onCancel: () => {
+            if (sentSave !== saves) return; // A newer save replaced this one and carries its edits.
             if (save.state === 'saving') save.state = 'pending';
-            if (!sending.value) rearm();
+            retryAfterVisit();
         },
         onError: (errors) => saveFailed(Object.values(errors)[0]),
         onHttpException: (response) => {
@@ -284,7 +301,10 @@ watch(
 // closing the tab) while a save is pending or failed asks first.
 const unsaved = () => !readOnly.value && ['pending', 'saving', 'error'].includes(save.state);
 useUnsavedChanges(unsaved, { message: 'Your latest changes to this report are not saved yet. Leave anyway?' });
-onBeforeUnmount(() => clearTimeout(timer));
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    stopWaiting?.();
+});
 
 // ---- Readiness and highlights ----
 const checks = computed(() =>
