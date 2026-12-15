@@ -39,7 +39,9 @@ Start from `.env.example` (or `.env.production.example` with Docker); every key 
   key signs everyone out.
 - Serve over HTTPS. Leave `SESSION_SECURE_COOKIE` unset: it defaults to true when `APP_ENV=production`
   (`config/session.php`), so the session cookie is only sent over HTTPS. `Strict-Transport-Security` is sent only in
-  production and only on a request the app sees as HTTPS (`SetSecurityHeaders`).
+  production and only on a request the app sees as HTTPS (`SetSecurityHeaders`). It carries `includeSubDomains`, so
+  a browser that has seen it refuses plain HTTP to every name below the portal host for a year: give any such
+  subdomain TLS before it goes live.
 - Behind a load balancer or TLS-terminating proxy, set `TRUSTED_PROXIES` to the proxy's IPs or CIDRs
   (comma-separated, never `*`). Without it the app sees every request as coming from the proxy (one sign-in throttle
   bucket for everyone) and, when the proxy terminates TLS, as plain HTTP (no HSTS). It is read from config
