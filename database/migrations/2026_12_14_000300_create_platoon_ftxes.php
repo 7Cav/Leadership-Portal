@@ -75,8 +75,10 @@ return new class extends Migration
         });
 
         Schema::table('event_captures', function (Blueprint $table) {
+            // MySQL backs the foreign key with the unique index, so the key comes off before the index.
+            $table->dropForeign(['platoon_ftx_id']);
             $table->dropUnique(['platoon_ftx_id', 'game_id']);
-            $table->dropConstrainedForeignId('platoon_ftx_id');
+            $table->dropColumn('platoon_ftx_id');
         });
 
         Schema::table('section_practices', function (Blueprint $table) {

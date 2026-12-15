@@ -100,7 +100,8 @@ it('tells them when the feed answers again, and a new run alerts again', functio
         ->and($connection->failing_since)->toBeNull()
         ->and($connection->alerted_at)->toBeNull();
 
-    // Another answer says nothing; a new run of three alerts again.
+    // Another answer says nothing; a new run of three alerts again. An hour on, so its bell sorts after the others.
+    Carbon::setTestNow(now()->addHour());
     ($this->test)();
     $this->up = false;
     foreach (range(1, 3) as $read) {
