@@ -53,12 +53,17 @@ final class PracticeTiming
 
         $placing = $slot?->placingFor($weekStart);
 
+        // A platoon FTX standing in for the week (13DEC26) ends when the FTX does, with or without a slot.
+        if ($practice?->replaced_by_ftx_id !== null && PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until) !== null) {
+            return PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until)->end;
+        }
+
         if ($practice?->slot_cancelled === true || $placing === null) {
             return null;
         }
 
         return $practice?->slot_moved_to !== null
-            ? PracticeWindow::startingAt($practice->slot_moved_to)->end
+            ? PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until)->end
             : PracticeWindow::inWeek($weekStart, $placing[0], $placing[1])->end;
     }
 
