@@ -133,6 +133,7 @@ docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/php --con
 - Test stack: **Pest 4** (PHP), Vitest 4 / Playwright (front end).
 - Keep the build green: `pint --dirty`, `composer test`, and `composer deptrac` should all
   pass locally before you open a PR. CI enforces the same gates.
+- Fixtures never copy a live roster or forum record: invent the names, usernames, ids and dates (the repo is public).
 - **Storybook** shows the components on their own, with the portal's CSS, in light and dark:
   `npm run storybook` (http://localhost:6006), or `npm run build-storybook` for a static build. A story sits beside
   its component (`ui/button/Button.stories.js`); the design tokens are on the Foundations page
