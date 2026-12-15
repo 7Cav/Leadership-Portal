@@ -13,6 +13,8 @@ use App\Commands\Demo\PurgeDemoHistory;
 use App\Commands\Demo\PurgeDemoHistoryHandler;
 use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
+use App\Commands\MasterReportSheet\SendToMasterReportSheet;
+use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
 use App\Commands\Reminders\SendReminders;
 use App\Commands\Retention\PurgeDepartedData;
@@ -24,6 +26,7 @@ use App\Jobs\CaptureEventJob;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Jobs\LinkMissingIdentitiesJob;
 use App\Jobs\ReadRollcallRepliesJob;
+use App\Jobs\SendToMasterReportSheetJob;
 use App\Jobs\SyncCalendarJob;
 use App\Jobs\SyncLoasJob;
 use App\Jobs\SyncQualificationsJob;
@@ -31,14 +34,19 @@ use App\Jobs\SyncRosterJob;
 use App\Models\ChangelogEntry;
 use App\Models\PageVisit;
 use App\Models\Trooper;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\ChangelogRepository;
 use App\Repositories\NotificationRepository;
 use App\Repositories\PageVisitRepository;
 use App\Repositories\ServerStatsRepository;
+use App\Repositories\StaffReportRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
+use App\Repositories\WeeklyReportRepository;
+use App\Support\Time\WeekLabel;
+use App\Support\Time\WeekOf;
 use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
@@ -289,6 +297,52 @@ Artisan::command('portal:link-game-identities {--now : Run it in the foreground 
 })->purpose('Link troopers to the game IDs their training server sessions name beyond doubt (queued unless --now or --dry-run)');
 
 Schedule::command('portal:link-game-identities')->dailyAt('04:45');
+
+// Send the reports to S6 HQ's Master report sheet (#185) that never went there: those sent before the endpoint was set
+// up, or whose every retry failed. Each is queued as at a send. `--weeks` is how many Cav weeks back, this one
+// included; `--all` queues every sent report in them, and only those changed since they went are sent again.
+// `--dry-run` lists the counts and queues nothing. Run by hand, never scheduled.
+Artisan::command('portal:send-to-master-sheet {--weeks=4 : How many Cav weeks back, this one included}
+    {--all : Queue every sent report in those weeks, not only those that never went; unchanged ones are not sent again}
+    {--dry-run : Count what would be queued and queue nothing}', function (SendToMasterReportSheetHandler $handler, StaffReportRepository $staffReports, WeeklyReportRepository $weeklyReports, UnitRepository $units) {
+    if (! $handler->isConfigured()) {
+        $this->error('The Master report sheet is not configured: set MASTER_REPORT_SHEET_URL (https) and MASTER_REPORT_SHEET_API_KEY.');
+
+        return 1;
+    }
+
+    $weeks = max(1, (int) $this->option('weeks'));
+    $last = WeekOf::start(CarbonImmutable::now());
+    $first = $last->subWeeks($weeks - 1);
+    $neverSent = ! $this->option('all');
+    $sections = $units->tree()->filter(fn ($unit) => $unit->type === UnitType::Section)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+
+    $staff = $staffReports->idsBetween($first, $last, $neverSent);
+    $weekly = $weeklyReports->sentWithin($sections, $first, $last)
+        ->filter(fn ($report) => ! $report->is_demo && (! $neverSent || $report->master_sheet_digest === null))
+        ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+
+    $what = count($staff).' staff '.(count($staff) === 1 ? 'report' : 'reports').' and '.count($weekly).' section '.(count($weekly) === 1 ? 'report' : 'reports')
+        .' from '.WeekLabel::date($first).' to '.WeekLabel::date($last->addDays(6));
+
+    if ($this->option('dry-run')) {
+        $this->info("Would queue {$what}.");
+
+        return 0;
+    }
+
+    foreach ($staff as $id) {
+        SendToMasterReportSheetJob::dispatch(new SendToMasterReportSheet(SendToMasterReportSheet::STAFF_REPORT, $id));
+    }
+
+    foreach ($weekly as $id) {
+        SendToMasterReportSheetJob::dispatch(new SendToMasterReportSheet(SendToMasterReportSheet::WEEKLY_REPORT, $id));
+    }
+
+    $this->info("Queued {$what}.");
+
+    return 0;
+})->purpose('Send the reports that never went to the Master report sheet (--all: every sent report; --dry-run: count only)');
 
 // The activity log keeps 30 days (#382). Deleted in chunks so the prune never holds a long lock on a table every page
 // view writes to. Daily, at a quiet hour away from the 03:30 leave sync.

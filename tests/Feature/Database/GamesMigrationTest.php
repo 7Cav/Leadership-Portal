@@ -67,6 +67,11 @@ function platoonFtxesMigration(): object
     return require database_path('migrations/2026_12_14_000300_create_platoon_ftxes.php');
 }
 
+function failureStreakMigration(): object
+{
+    return require database_path('migrations/2026_12_15_000100_add_failure_streak_to_telemetry_connections.php');
+}
+
 function unitGameMigration(): object
 {
     return require database_path('migrations/2026_11_02_100000_add_game_id_to_units_table.php');
@@ -82,6 +87,7 @@ function unitGameMigration(): object
 // On MySQL so do the make-up event captures and the
 // platoon FTXs, which point at `games`; the FTX migration also takes its columns off other tables, which SQLite would
 // rebuild, so like `units.game_id` they stay there on SQLite.
+// The telemetry connections table comes back with its failure streak columns.
 function rollBackToPlatformEnum(): void
 {
     if (DB::getDriverName() === 'mysql') {
@@ -114,6 +120,7 @@ function restoreGames(): void
         eventCapturesMigration()->up();
         platoonFtxesMigration()->up();
     }
+    failureStreakMigration()->up();
     growingTableIndexesMigration()->up();
     if (DB::getDriverName() === 'mysql') {
         unitGameMigration()->up();

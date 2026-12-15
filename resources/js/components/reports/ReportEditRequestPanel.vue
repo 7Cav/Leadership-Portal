@@ -51,7 +51,7 @@ const decide = (approve) => post(`/report-edit-requests/${latest.value.id}/${app
 </script>
 
 <template>
-    <div v-if="shown" class="mt-4 rounded-lg border border-border px-3.5 py-3 text-[13px]" data-testid="edit-request">
+    <div v-if="shown" class="mt-4 rounded-lg border border-border px-3.5 py-3 text-[13px]" data-testid="edit-request" data-print-hide>
         <p v-if="approvedOpen" class="text-muted-foreground" data-testid="edit-request-status">
             {{ latest.decidedBy }} approved the edit request. Open until {{ stamp(editRequest.editableUntil) }}.
         </p>

@@ -16,6 +16,7 @@ import {
     PhKey,
     PhListMagnifyingGlass,
     PhSealQuestion,
+    PhSignIn,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -72,6 +73,8 @@ export const NAV_GROUPS = [
             // `count` names a shared prop whose number the sidebar shows beside the item while it is above zero: here the
             // Regimental HQ billets waiting for an Admin to confirm them.
             { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },
+            // Every serving trooper checked against the sign-in rule, and why each passes.
+            { label: 'Who can sign in', href: '/settings/who-can-sign-in', icon: PhSignIn, sensitive: true },
             // Games and servers (Story 10.19): the servers are its second tab; /settings/servers redirects there.
             { label: 'Games and servers', href: '/settings/games', icon: PhJoystick, sensitive: true },
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },

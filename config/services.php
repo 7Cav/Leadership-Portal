@@ -184,4 +184,12 @@ return [
         'battalion_tab' => env('GOOGLE_SHEETS_BATTALION_TAB', 'Weekly Battalion Report 2O26'),
     ],
 
+    // S6 HQ's web endpoint for the Master report sheet (#185): every sent staff report and section report is posted to
+    // it as a record. Both must be set; with either empty nothing is sent. When set, it takes the staff reports and the
+    // direct Google Sheets copy above is not used.
+    'master_report_sheet' => [
+        'url' => env('MASTER_REPORT_SHEET_URL'),
+        'api_key' => env('MASTER_REPORT_SHEET_API_KEY'),
+    ],
+
 ];
