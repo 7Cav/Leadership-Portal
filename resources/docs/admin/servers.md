@@ -3,7 +3,7 @@ title: Servers
 summary: Choose which game servers the portal reads attendance from, which game each one is for, and check that the portal can read them.
 section: admin
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 audience: admin
 page: /settings/games?tab=servers
 ---
@@ -38,6 +38,15 @@ The unit runs a CRCON for each Hell Let Loose server, both WW2 and Vietnam. Once
 1. For each training server, check the **Game**, set **Type** to training and choose **Save as (game) training server**.
 2. Leave the public servers unselected, or select them as public: a public server is never read for attendance.
 3. A CRCON server from before this list existed shows as **No longer listed**. It keeps reading the same CRCON it always did; once the new rows are set up, choose **Change** on it, untick **Selected** and save.
+
+## Add the Squad servers
+
+Squad is read through BattleMetrics, by each player's EOS ID.
+
+1. On the **Games** tab, edit Squad: set **Attendance read by** to **BattleMetrics** and keep **EOS ID** among its **Player ID kinds**. Add **Steam ID** too if troopers link their Steam ID for Squad: a player BattleMetrics knows only by a Steam ID is then read by it.
+2. **Fetch servers** lists the servers the BattleMetrics key has RCON access to. The Squad servers only show once the Squad staff have given that key access to them.
+3. For each Squad training server, set **Game** to Squad, set **Type** to training and choose **Save as Squad training server**.
+4. Open Squad's **Reading** status and choose **Test again** to check the portal can read them.
 
 ## Check what each game reads
 
