@@ -299,6 +299,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Feed failure alerts
+    |--------------------------------------------------------------------------
+    |
+    | When an attendance feed (a CRCON, BattleMetrics or Nightwatch source of a game) fails this many reads in a row, the
+    | holders of `billets` (S6 1IC, S6 2IC, by exact Cav billet title, compared without case) are told in the bell, once
+    | for that run of failures, and again when it answers. Every read counts: a capture after a practice and an Admin's
+    | Test connection. 0 turns the alert off.
+    |
+    */
+
+    'feed_alerts' => [
+        'after_failures' => (int) env('FEED_ALERT_AFTER_FAILURES', 3),
+        'billets' => ['S6 1IC', 'S6 2IC'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Sensitive bug reports
     |--------------------------------------------------------------------------
     |
@@ -312,6 +329,24 @@ return [
     'security' => [
         'contacts' => ['Grayson.J', 'Laui.M'],
         'contact_billets' => ['S6 1IC', 'S6 2IC'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Server statistics
+    |--------------------------------------------------------------------------
+    |
+    | `portal:collect-server-stats` reads every selected game server, public and training, once an hour and keeps who
+    | was on it for the Server stats page. `enabled` false stops the hourly read (the page keeps what it has).
+    | `catch_up_hours`: how many past hours a run fills in when a read failed or the scheduler was down (Nightwatch
+    | keeps 48 hours, so more than 47 cannot be read there). `retention_days`: hours older than this are deleted daily.
+    |
+    */
+
+    'server_stats' => [
+        'enabled' => (bool) env('SERVER_STATS_ENABLED', true),
+        'catch_up_hours' => (int) env('SERVER_STATS_CATCH_UP_HOURS', 6),
+        'retention_days' => (int) env('SERVER_STATS_RETENTION_DAYS', 365),
     ],
 
     /*
