@@ -147,4 +147,26 @@ class Eloquent implements StaffReportRepository
 
         return $row;
     }
+
+    public function markSentToMasterSheet(int $id, string $digest): ?StaffReport
+    {
+        $row = StaffReport::query()->find($id);
+
+        // Not mass-assignable: only this bookkeeping writes it.
+        $row?->forceFill(['sheet_pushed_at' => CarbonImmutable::now('UTC'), 'master_sheet_digest' => $digest])->save();
+
+        return $row;
+    }
+
+    public function idsBetween(CarbonInterface $firstWeek, CarbonInterface $lastWeek, bool $neverSent = false): array
+    {
+        return StaffReport::query()
+            ->whereBetween('week_start', [WeekOf::requireStart($firstWeek), WeekOf::requireStart($lastWeek)])
+            ->when($neverSent, fn ($query) => $query->whereNull('master_sheet_digest'))
+            ->orderBy('week_start')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
 }

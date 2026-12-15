@@ -324,6 +324,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Server statistics
+    |--------------------------------------------------------------------------
+    |
+    | `portal:collect-server-stats` reads every selected game server, public and training, once an hour and keeps who
+    | was on it for the Server stats page. `enabled` false stops the hourly read (the page keeps what it has).
+    | `catch_up_hours`: how many past hours a run fills in when a read failed or the scheduler was down (Nightwatch
+    | keeps 48 hours, so more than 47 cannot be read there). `retention_days`: hours older than this are deleted daily.
+    |
+    */
+
+    'server_stats' => [
+        'enabled' => (bool) env('SERVER_STATS_ENABLED', true),
+        'catch_up_hours' => (int) env('SERVER_STATS_CATCH_UP_HOURS', 6),
+        'retention_days' => (int) env('SERVER_STATS_RETENTION_DAYS', 365),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Retention of departed troopers' data (#1089)
     |--------------------------------------------------------------------------
     |

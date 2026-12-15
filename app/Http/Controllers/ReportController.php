@@ -7,6 +7,8 @@ use App\Authorization\StaffReportAccess;
 use App\Commands\Attendance\InvalidAttendanceMarkException;
 use App\Commands\Attendance\MakeupBasis;
 use App\Commands\Attendance\MakeupSources;
+use App\Commands\MasterReportSheet\SendToMasterReportSheet;
+use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\Practices\ConfirmClockChange;
 use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Practices\SectionsWithoutSlot;
@@ -26,6 +28,7 @@ use App\Commands\WeeklyReports\SetPlatoonTrainingTopic;
 use App\Commands\WeeklyReports\SetPlatoonTrainingTopicHandler;
 use App\Commands\WeeklyReports\TrainingSubjectEnforcedException;
 use App\Commands\WeeklyReports\WeeklyReportLockedException;
+use App\Jobs\SendToMasterReportSheetJob;
 use App\Kpi\AutoExcused;
 use App\Kpi\ChildReport;
 use App\Kpi\ChildReportStatus;
@@ -74,6 +77,7 @@ use App\Rollcall\RollcallRoster;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use ErrorException;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -362,7 +366,7 @@ class ReportController extends Controller
         return redirect()->route('reports.show', ['unit' => $unit->id, 'week' => $weekStart->toDateString()]);
     }
 
-    public function send(Request $request, SendWeeklyReportHandler $handler, int $unit, string $week): RedirectResponse
+    public function send(Request $request, SendWeeklyReportHandler $handler, SendToMasterReportSheetHandler $masterSheet, Dispatcher $bus, int $unit, string $week): RedirectResponse
     {
         $unit = $this->unitInScope($request, $unit);
         $weekStart = $this->writableWeekStart($week);
@@ -407,6 +411,12 @@ class ReportController extends Controller
         // leader learns that what they just confirmed was not what got frozen.
         if ($result->alreadySent) {
             throw ValidationException::withMessages(['report' => 'This report was already sent. It is shown as it was frozen; your latest changes were not saved.']);
+        }
+
+        // A section's report also goes to S6 HQ's Master report sheet (#185), queued and never part of the send: if it
+        // cannot even be queued, the report stands. A roll-up has no record there.
+        if ($unit->type === UnitType::Section && $masterSheet->isConfigured()) {
+            rescue(fn () => $bus->dispatch(new SendToMasterReportSheetJob(new SendToMasterReportSheet(SendToMasterReportSheet::WEEKLY_REPORT, $result->report->id))));
         }
 
         return redirect()->route('reports.show', ['unit' => $unit->id, 'week' => $weekStart->toDateString()]);
