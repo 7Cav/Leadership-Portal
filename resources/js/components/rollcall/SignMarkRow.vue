@@ -5,6 +5,8 @@ import MissingIdentityIcon from '@/components/MissingIdentityIcon.vue';
 import Choice from '@/components/patterns/Choice.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import AttendanceStrip from '@/components/rollcall/AttendanceStrip.vue';
+import ClassSeenHint from '@/components/rollcall/ClassSeenHint.vue';
+import MakeupSourceLine from '@/components/rollcall/MakeupSourceLine.vue';
 import { forumDate } from '@/lib/forumDate';
 import { loaStatus } from '@/lib/loaStatus';
 import { cn } from '@/lib/utils';
@@ -50,7 +52,7 @@ const props = defineProps({
 });
 
 // `set(kind, value)` for a choice; `count(true)` for Count this week, `count(false)` for Excuse again (13DEC26).
-const emit = defineEmits(['set', 'count']);
+const emit = defineEmits(['set', 'count', 'accept-class']);
 
 // The two make-up options read "Make-up" in the controls, with the full label as their tooltip, so both controls fit
 // the step's column as the story draws them (Story 10.12 review findings).
@@ -183,6 +185,8 @@ function onPointerUp() {
                     </button>
                 </span>
                 <span v-if="makeupFrom" data-testid="makeup-from">{{ makeupFrom }}</span>
+                <MakeupSourceLine v-if="practice === 'makeup' && trooper.makeupSource" :source="trooper.makeupSource" />
+                <ClassSeenHint v-if="trooper.classesSeen?.length && practice !== 'makeup' && practice !== 'present'" :classes="trooper.classesSeen" :editable="editable" :name="name" @accept="(eventId) => emit('accept-class', eventId)" />
                 <span v-if="leaveFrom" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</span>
                 <span v-if="suggestion" class="inline-flex items-center gap-1" data-testid="prior-mark">
                     <PhClockCounterClockwise class="size-3.5" aria-hidden="true" />Last week: {{ suggestion }}

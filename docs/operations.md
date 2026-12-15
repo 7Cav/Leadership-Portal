@@ -101,10 +101,14 @@ change its schedule there. All times are UTC.
 | `portal:link-game-identities` | daily, at 04:45 | queues `LinkMissingIdentitiesJob` (links troopers to the game IDs their training server sessions name beyond doubt) | always |
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
+| `portal:capture-events` | hourly, at :20 | queues a read of each operation, FTX and S7 class (and each platoon FTX scheduled on a training plan) that ended in the last 8 days and was not read cleanly yet (`--dry-run` lists what would be read and why the others are skipped, `--now` reads in the foreground) | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
+| `portal:collect-server-stats` | hourly, at :05 | reads who was on each selected game server (public and training) in the past hours, for Server stats | `SERVER_STATS_ENABLED` is not false |
+| `portal:send-reminders` | hourly, at :05 | puts a reminder in the bell: reports still owed, from 12 hours before the 2359Z Saturday deadline, and a roll call not marked posted, from 24 hours before the section's practice. Once a week per person and thing | always |
 | `portal:purge-changelog` | hourly, at :40 | removes changelog entries deleted more than 72 hours ago | always |
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
+| `portal:prune-server-stats` | daily, at 04:20 | deletes server stats older than `SERVER_STATS_RETENTION_DAYS` (365) | always |
 | `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
 | `queue:prune-failed --hours=168` | daily, at 04:35 | deletes failed queue jobs older than 7 days | always |
 
@@ -201,6 +205,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Cav roster API | `CAV_API_KEY` (also reads LOA: it needs the `read:loas` scope), `CAV_API_BASE_URL`, `CAV_API_SWEEP_BUDGET_SECONDS` |
 | Leave (LOA) sync, ELOA half | `SEVENCAV_FORUM_API_KEY`, `SEVENCAV_FORUM_LOA_NODES` (`341:eloa`), `SEVENCAV_FORUM_PAF_NODE`, `LOA_SYNC_REQUEST_DELAY_MS`. Optional: without them ELOA is skipped, LOA is not affected |
 | Practice capture | `CRCON_SERVERS`, `CRCON_BASE_URL`, `CRCON_API_KEY`, `BATTLEMETRICS_BASE_URL`, `BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`, `NIGHTWATCH_BASE_URL`, `NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS`, `DRAGNET_BASE_URL`, `DRAGNET_API_KEY`, `DRAGNET_MIN_SECONDS` |
+| Server stats | `SERVER_STATS_ENABLED` (default true), `SERVER_STATS_CATCH_UP_HOURS` (6, at most 47), `SERVER_STATS_RETENTION_DAYS` (365). Reads the servers selected on Games and servers with the practice capture keys above |
 | Steam ID check on save | `STEAM_WEB_API_KEY` (optional; empty saves Steam IDs unchecked) |
 | CavBot (Discord messages) | `CAVBOT_BASE_URL`, `CAVBOT_API_KEY` (optional; with either unset every Discord option is hidden; see below) |
 | Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the service account's `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_DRIVE_PRIVATE_KEY` |

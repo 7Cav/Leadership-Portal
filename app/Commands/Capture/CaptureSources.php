@@ -38,6 +38,8 @@ use DateTimeImmutable;
  *
  * - A staff member's public server hour reads the game's **selected public servers** ({@see publicFor()}), the same
  *   way, and never the training ones or the env server: it is not a practice capture.
+ * - The server statistics read **every selected server of the game, training and public** ({@see statsFor()}), one
+ *   hour at a time. Never the env server: the stats are kept per stored server.
  *
  * Adding a source (DCS 7.11) is one more interface, one more seam call here, and one more legacy entry — the handler
  * does not change.
@@ -59,12 +61,14 @@ final class CaptureSources
      * @param  (Closure(Game): (list<CaptureServer>|null))|null  $selected  a game's selected training servers, or null when it has no selected server
      * @param  array<string, string>|null  $legacyGames  which game reads each interface's env server (interface value => slug); null lets any game read it
      * @param  (Closure(Game): list<CaptureServer>)|null  $public  a game's selected public servers
+     * @param  (Closure(Game): list<CaptureServer>)|null  $stats  a game's selected servers of both types, for the server statistics
      */
     public function __construct(
         private readonly array $byInterface,
         private readonly ?Closure $selected = null,
         private readonly ?array $legacyGames = null,
         private readonly ?Closure $public = null,
+        private readonly ?Closure $stats = null,
     ) {}
 
     /**
@@ -193,7 +197,24 @@ final class CaptureSources
             }
 
             return $servers->trainingServersFor($game)->map(fn (GameServer $server) => $captureServer($server, $game))->values()->all();
-        }, self::LEGACY_GAMES, fn (Game $game): array => $servers->publicServersFor($game)->map(fn (GameServer $server) => $captureServer($server, $game, true))->values()->all());
+        }, self::LEGACY_GAMES, fn (Game $game): array => $servers->publicServersFor($game)->map(fn (GameServer $server) => $captureServer($server, $game, true))->values()->all(),
+            // The server statistics only count who was on, so like a public hour they never ask for an ID record.
+            fn (Game $game): array => $servers->trainingServersFor($game)->concat($servers->publicServersFor($game))->map(fn (GameServer $server) => $captureServer($server, $game, true))->values()->all());
+    }
+
+    /**
+     * Every selected server of the game, training first, then public, each with its sources in order: what the
+     * server statistics read each hour. Empty for a game read by no interface, or with no server selected.
+     *
+     * @return list<CaptureServer>
+     */
+    public function statsFor(Game $game): array
+    {
+        if (! $game->interface->reads() || $this->stats === null) {
+            return [];
+        }
+
+        return ($this->stats)($game);
     }
 
     /**

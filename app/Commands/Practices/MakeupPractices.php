@@ -137,12 +137,17 @@ class MakeupPractices
     /** Where the week holds the section's practice: the one-off move, else the slot in effect; null when cancelled or none. */
     private function window(SectionPracticeSlot $slot, ?SectionPractice $practice, CarbonImmutable $week): ?PracticeWindow
     {
+        // A platoon FTX standing in for the week (13DEC26) places it over the FTX, cancelled or not.
+        if ($practice?->replaced_by_ftx_id !== null && PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until) !== null) {
+            return PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until);
+        }
+
         if ($practice?->slot_cancelled === true) {
             return null;
         }
 
         if ($practice?->slot_moved_to !== null) {
-            return PracticeWindow::startingAt($practice->slot_moved_to);
+            return PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until);
         }
 
         $placing = $slot->placingFor($week);

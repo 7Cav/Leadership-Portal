@@ -207,6 +207,11 @@ class CaptureSectionPracticeHandler
         $weekEnd = $practice->week_start->addWeek();
         $latestEnd = $weekEnd->max(CarbonImmutable::instance($command->windowStart)->addMinutes(PracticeWindow::MINUTES));
 
+        // A platoon FTX standing in for the week (13DEC26) is read to its end, which may run past the week's.
+        if ($practice->replaced_by_ftx_id !== null && $practice->slot_moved_until !== null) {
+            $latestEnd = $latestEnd->max(CarbonImmutable::instance($practice->slot_moved_until));
+        }
+
         if ($command->windowStart < $practice->week_start || $command->windowStart > $weekEnd
             || $command->windowEnd > $latestEnd || $command->windowEnd < $command->windowStart) {
             throw new InvalidArgumentException("The capture window is not within the week of section practice {$practice->id}.");
@@ -293,7 +298,11 @@ class CaptureSectionPracticeHandler
                 return $this->weekLocked($run, $practice);
             }
 
-            $makeups = $slotted ? $this->giveMakeups($practice, $command, $result->otherSection, $minimum) : new MakeupMarkResult;
+            // A platoon FTX standing in for the practice (13DEC26) gives no practice make-ups: the FTX's own read gives
+            // the platoon's other troopers an FTX make-up, and shows anyone else seen there to their leader.
+            $makeups = $slotted && $practice->replaced_by_ftx_id === null
+                ? $this->giveMakeups($practice, $command, $result->otherSection, $minimum)
+                : new MakeupMarkResult;
 
             $stamp = fn () => $this->practices->stampCapture($practice, $serverRef, $presence->fetchedAt, $sourceName, $command->windowStart, $command->windowEnd);
             is_int($command->triggeredBy)
