@@ -27,7 +27,7 @@ beforeEach(function () {
     $this->group = $units->create(UnitType::Group, 'ELOA', null, $this->regiment->id);
 });
 
-function placedTrooper(int $unitId, array $attributes = []): Trooper
+function wikiPlacedTrooper(int $unitId, array $attributes = []): Trooper
 {
     $trooper = Trooper::factory()->create($attributes);
     $trooper->forceFill(['primary_section_id' => $unitId])->save();
@@ -35,7 +35,7 @@ function placedTrooper(int $unitId, array $attributes = []): Trooper
     return $trooper;
 }
 
-function saveGuidon(int $unitId): void
+function wikiSaveGuidon(int $unitId): void
 {
     app(UnitGuidonRepository::class)->save($unitId, [
         'format' => 'diagonal', 'primary' => '#1f2a44', 'secondary' => '#ffffff', 'topLeft' => '2/7', 'bottomRight' => 'C',
@@ -45,7 +45,7 @@ function saveGuidon(int $unitId): void
 
 it('answers 404 everywhere while the feed is off, and leaves the patch address alone', function () {
     config(['portal.wiki_feed' => false]);
-    saveGuidon($this->company->id);
+    wikiSaveGuidon($this->company->id);
 
     $this->get("/guidons/{$this->company->id}.png")->assertNotFound();
     $this->get("/orbat/{$this->company->id}.json")->assertNotFound();
@@ -62,7 +62,7 @@ it('serves every address on its own public bucket, outside the session', functio
 
 describe('the guidon', function () {
     it('serves the unit\'s guidon, or the nearest one above it, as a cacheable PNG that sets no cookie', function () {
-        saveGuidon($this->company->id);
+        wikiSaveGuidon($this->company->id);
 
         $response = $this->get("/guidons/{$this->section->id}.png")->assertOk();
 
@@ -86,10 +86,10 @@ describe('the guidon', function () {
 describe('the order of battle', function () {
     beforeEach(function () {
         $mapping = UnitCommandMapping::factory()->create(['unit_id' => $this->section->id]);
-        $this->sl = placedTrooper($this->section->id, ['username' => 'Lead.S', 'rank' => 'Sergeant', 'rank_short' => 'SGT', 'billet' => 'Section Leader 1/1/C/2-7', 'cav_position_id' => $mapping->cav_position_id]);
-        $this->rifleman = placedTrooper($this->section->id, ['username' => 'Able.R', 'rank' => 'Private First Class', 'rank_short' => 'PFC', 'billet' => 'Rifleman']);
-        $this->gone = placedTrooper($this->section->id, ['username' => 'Gone.D', 'status' => TrooperStatus::Inactive]);
-        $this->eloa = placedTrooper($this->group->id, ['username' => 'Away.E']);
+        $this->sl = wikiPlacedTrooper($this->section->id, ['username' => 'Lead.S', 'rank' => 'Sergeant', 'rank_short' => 'SGT', 'billet' => 'Section Leader 1/1/C/2-7', 'cav_position_id' => $mapping->cav_position_id]);
+        $this->rifleman = wikiPlacedTrooper($this->section->id, ['username' => 'Able.R', 'rank' => 'Private First Class', 'rank_short' => 'PFC', 'billet' => 'Rifleman']);
+        $this->gone = wikiPlacedTrooper($this->section->id, ['username' => 'Gone.D', 'status' => TrooperStatus::Inactive]);
+        $this->eloa = wikiPlacedTrooper($this->group->id, ['username' => 'Away.E']);
     });
 
     it('lists each unit under the company in reading order with its lead and serving troopers, and nothing else', function () {
