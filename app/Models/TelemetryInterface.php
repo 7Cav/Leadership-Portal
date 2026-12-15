@@ -20,6 +20,7 @@ enum TelemetryInterface: string
     case Crcon = 'crcon';
     case BattleMetrics = 'battlemetrics';
     case Nightwatch = 'nightwatch';
+    case Dragnet = 'dragnet';
     case None = 'none';
     case Impossible = 'impossible';
 
@@ -30,6 +31,7 @@ enum TelemetryInterface: string
             self::Crcon => 'CRCON',
             self::BattleMetrics => 'BattleMetrics',
             self::Nightwatch => 'Nightwatch',
+            self::Dragnet => 'DCS Dragnet',
             self::None => 'None',
             self::Impossible => 'None (impossible)',
         };

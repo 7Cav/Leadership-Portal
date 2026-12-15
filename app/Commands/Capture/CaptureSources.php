@@ -6,6 +6,10 @@ use App\Integration\BattleMetrics\BattleMetricsApi;
 use App\Integration\BattleMetrics\BattleMetricsUnavailable;
 use App\Integration\Crcon\CrconApi;
 use App\Integration\Crcon\CrconUnavailable;
+use App\Integration\Dragnet\DragnetApi;
+use App\Integration\Dragnet\DragnetFailureReason;
+use App\Integration\Dragnet\DragnetRequestRefused;
+use App\Integration\Dragnet\DragnetUnavailable;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Nightwatch\NightwatchFailureReason;
 use App\Integration\Nightwatch\NightwatchRequestRefused;
@@ -74,9 +78,9 @@ final class CaptureSources
      * @param  array<string, mixed>|null  $battleMetricsConfig
      * @param  array<string, mixed>|null  $nightwatchConfig
      */
-    public static function default(CrconApi $crcon, BattleMetricsApi $battleMetrics, ?array $crconConfig, ?array $battleMetricsConfig, NightwatchApi $nightwatch, ?array $nightwatchConfig, GameServerRepository $servers, TelemetryCredentials $credentials): self
+    public static function default(CrconApi $crcon, BattleMetricsApi $battleMetrics, ?array $crconConfig, ?array $battleMetricsConfig, NightwatchApi $nightwatch, ?array $nightwatchConfig, GameServerRepository $servers, TelemetryCredentials $credentials, ?DragnetApi $dragnet = null): self
     {
-        $source = function (TelemetryInterface $interface, ?string $serverId, ?int $gameServerId, bool $configured, bool $noServer = false, ?array $idTypes = null, bool $lookUp = true) use ($crcon, $battleMetrics, $nightwatch, $crconConfig, $battleMetricsConfig, $nightwatchConfig): CaptureSource {
+        $source = function (TelemetryInterface $interface, ?string $serverId, ?int $gameServerId, bool $configured, bool $noServer = false, ?array $idTypes = null, bool $lookUp = true) use ($crcon, $battleMetrics, $nightwatch, $dragnet, $crconConfig, $battleMetricsConfig, $nightwatchConfig): CaptureSource {
             return match ($interface) {
                 TelemetryInterface::Crcon => new CaptureSource(
                     'crcon',
@@ -127,6 +131,28 @@ final class CaptureSources
                     $gameServerId,
                     $noServer,
                 ),
+                // DCS Dragnet (#155) has no env server: only a selected server is read. Dragnet not yet caught up with the
+                // window is as unanswerable as an outage, so a capture never stores a false empty.
+                TelemetryInterface::Dragnet => new CaptureSource(
+                    'dragnet',
+                    'dragnet:'.($serverId ?? ''),
+                    function (DateTimeImmutable $start, DateTimeImmutable $end) use ($dragnet, $serverId) {
+                        if ($dragnet === null || $serverId === null) {
+                            throw new CaptureSourceUnavailable('dragnet: '.DragnetFailureReason::Misconfigured->value);
+                        }
+
+                        try {
+                            return $dragnet->fetchPresence($start, $end, $serverId);
+                        } catch (DragnetUnavailable $e) {
+                            throw new CaptureSourceUnavailable(self::reason('dragnet', $e->reason->value, $e->status), previous: $e);
+                        } catch (DragnetRequestRefused $e) {
+                            throw new CaptureSourceUnavailable('dragnet: '.DragnetFailureReason::Misconfigured->value, previous: $e);
+                        }
+                    },
+                    $configured && $dragnet !== null,
+                    $gameServerId,
+                    $noServer,
+                ),
                 TelemetryInterface::None, TelemetryInterface::Impossible => throw new \LogicException("No source reads the `{$interface->value}` interface."),
             };
         };
@@ -149,7 +175,7 @@ final class CaptureSources
                 TelemetryInterface::Crcon => [$crconSource, $battleMetricsTwin],
                 TelemetryInterface::BattleMetrics => [$battleMetricsSource],
                 TelemetryInterface::Nightwatch => [$nightwatchSource],
-                TelemetryInterface::None, TelemetryInterface::Impossible => [],
+                TelemetryInterface::Dragnet, TelemetryInterface::None, TelemetryInterface::Impossible => [],
             };
         }
 
@@ -195,7 +221,10 @@ final class CaptureSources
      * The BattleMetrics identifier types a read for `$game` takes, in order (#1004): only IDs the game can hold, so none
      * is ever stored as a kind it is not.
      *
-     * - A game read by its EOS ID ({@see Game::requiredIdKind()}: Squad, Hell Let Loose: Vietnam): the EOS ID alone.
+     * - A game read by its EOS ID ({@see Game::requiredIdKind()}: Squad, Hell Let Loose: Vietnam): the EOS ID first. On a
+     *   BattleMetrics server of its own (Squad, #178), a game that also asks for a Steam ID takes it second: BattleMetrics
+     *   may know a player only by their Steam ID, and that player is then found by the Steam ID a trooper linked, not
+     *   given a BattleMetrics number nobody can link. A CRCON server's twin keeps the EOS ID alone, as CRCON does.
      * - A CRCON server's BattleMetrics twin: the Steam ID alone, the ID CRCON itself reports for a Steam player.
      * - A game whose every kind is free-form ({@see IdKindFormat} knows no shape for it) and none a console's, such as
      *   Arma Reforger's "Player ID": the Steam, Reforger, BattlEye and PlayFab IDs.
@@ -206,7 +235,7 @@ final class CaptureSources
     public static function battleMetricsIdTypes(Game $game, bool $twin): array
     {
         if ($game->requiredIdKind() === Game::LOGGED_ID_KIND) {
-            return ['eosID'];
+            return ! $twin && self::asksForSteamId($game) ? ['eosID', 'steamID'] : ['eosID'];
         }
 
         if ($twin) {
@@ -214,7 +243,7 @@ final class CaptureSources
         }
 
         $kinds = $game->id_kinds ?? [];
-        $name = fn (string $kind) => strtolower(preg_replace('/\s+/', '', $kind) ?? '');
+        $name = self::kindName(...);
 
         // Only a game whose every kind is free-form, and none a console's, holds any of them (Arma Reforger's "Player
         // ID"): next to a shaped kind, a BattlEye GUID would pass for an Epic ID, a PlayFab ID be stored as the default.
@@ -225,10 +254,18 @@ final class CaptureSources
             return BattleMetricsApi::DEFAULT_ID_TYPES;
         }
 
-        // A Steam ID kind, named as IdKindFormat names it: case and spaces ignored, "Steam ID" or "SteamID64".
-        $steam = array_filter($kinds, fn (string $kind) => in_array($name($kind), ['steamid', 'steamid64'], true)) !== [];
+        return self::asksForSteamId($game) ? ['steamID'] : [];
+    }
 
-        return $steam ? ['steamID'] : [];
+    /** Whether one of the game's kinds is a Steam ID, named as IdKindFormat names it: case and spaces ignored, "Steam ID" or "SteamID64". */
+    private static function asksForSteamId(Game $game): bool
+    {
+        return array_filter($game->id_kinds ?? [], fn (string $kind) => in_array(self::kindName($kind), ['steamid', 'steamid64'], true)) !== [];
+    }
+
+    private static function kindName(string $kind): string
+    {
+        return strtolower(preg_replace('/\s+/', '', $kind) ?? '');
     }
 
     /**

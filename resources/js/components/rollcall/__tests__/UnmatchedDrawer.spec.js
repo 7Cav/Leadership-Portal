@@ -82,9 +82,10 @@ describe('UnmatchedDrawer', () => {
         const wrapper = factory();
         const first = card(wrapper, '7656119000000001');
 
-        expect(searchSelect(first, 'unmatched-trooper').props('options').filter((o) => o.group === 'Closest by name').map((o) => o.label)).toContain('PFC Dube.R');
+        expect(searchSelect(first, 'unmatched-trooper').props('options').filter((o) => o.group === 'Likely troopers').map((o) => o.label)).toContain('PFC Dube.R');
+        expect(searchSelect(first, 'unmatched-trooper').props('options').find((o) => o.label === 'PFC Dube.R').description).toBe('Close to their name');
         expect(searchValue(first, 'unmatched-trooper')).toBe('');
-        expect(searchSelect(card(wrapper, '7656119000000002'), 'unmatched-trooper').props('options').some((o) => o.group === 'Closest by name')).toBe(false);
+        expect(searchSelect(card(wrapper, '7656119000000002'), 'unmatched-trooper').props('options').some((o) => o.group === 'Likely troopers')).toBe(false);
     });
 
     it('enables Link only once a trooper is chosen, then posts the choice and emits the answer', async () => {

@@ -146,6 +146,16 @@ return [
     ],
 
     /*
+    | DCS Dragnet: the read-only DCS presence seam (#155, AD-3). Machine credential read from env only (AD-23). No
+    | legacy server: only a DCS server selected on the Servers page is read. `min_seconds` drops a pilot seen shorter.
+    */
+    'dragnet' => [
+        'base_url' => env('DRAGNET_BASE_URL'),
+        'api_key' => env('DRAGNET_API_KEY'),
+        'min_seconds' => (int) env('DRAGNET_MIN_SECONDS', 1),
+    ],
+
+    /*
     | Steam Web API: a Steam ID is checked against Steam when a leader links one (#174, AD-3). Read-only (one GET of
     | ISteamUser/GetPlayerSummaries). Machine credential, env only (AD-23). Without a key, IDs are saved unchecked.
     */

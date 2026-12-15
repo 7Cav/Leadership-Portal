@@ -208,7 +208,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Sign-in (7cav.us OAuth) | `SEVENCAV_OAUTH_CLIENT_ID`, `SEVENCAV_OAUTH_CLIENT_SECRET`, `SEVENCAV_OAUTH_REDIRECT_URI`, `SEVENCAV_FORUM_BASE_URL`, `SEVENCAV_OAUTH_AUTHORIZE_URL`, `SEVENCAV_OAUTH_SCOPES` |
 | Cav roster API | `CAV_API_KEY` (also reads LOA: it needs the `read:loas` scope), `CAV_API_BASE_URL`, `CAV_API_SWEEP_BUDGET_SECONDS` |
 | Leave (LOA) sync, ELOA half | `SEVENCAV_FORUM_API_KEY`, `SEVENCAV_FORUM_LOA_NODES` (`341:eloa`), `SEVENCAV_FORUM_PAF_NODE`, `LOA_SYNC_REQUEST_DELAY_MS`. Optional: without them ELOA is skipped, LOA is not affected |
-| Practice capture | `CRCON_SERVERS`, `CRCON_BASE_URL`, `CRCON_API_KEY`, `BATTLEMETRICS_BASE_URL`, `BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`, `NIGHTWATCH_BASE_URL`, `NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS` |
+| Practice capture | `CRCON_SERVERS`, `CRCON_BASE_URL`, `CRCON_API_KEY`, `BATTLEMETRICS_BASE_URL`, `BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`, `NIGHTWATCH_BASE_URL`, `NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS`, `DRAGNET_BASE_URL`, `DRAGNET_API_KEY`, `DRAGNET_MIN_SECONDS` |
 | Server stats | `SERVER_STATS_ENABLED` (default true), `SERVER_STATS_CATCH_UP_HOURS` (6, at most 47), `SERVER_STATS_RETENTION_DAYS` (365). Reads the servers selected on Games and servers with the practice capture keys above |
 | Steam ID check on save | `STEAM_WEB_API_KEY` (optional; empty saves Steam IDs unchecked) |
 | CavBot (Discord messages) | `CAVBOT_BASE_URL`, `CAVBOT_API_KEY` (optional; with either unset every Discord option is hidden; see below) |
@@ -389,6 +389,25 @@ Authorization: Bearer {CAVBOT_API_KEY}
 
 at most 200 ids a call. Answer `200` with `{ "linked": [1234], "unlinked": [5678] }`. An id in neither list is left as
 it was. A send whose answer put the trooper in `unknown` counts as unlinked too, until a later check says otherwise.
+
+## DCS Dragnet
+
+DCS attendance is read from DCS Dragnet (#155), set as the "DCS Dragnet" interface on the DCS game. There is no env
+server: an Admin fetches the servers on the Servers page and selects the training one. Until `DRAGNET_BASE_URL` and
+`DRAGNET_API_KEY` are set, the game shows as not set up and nothing is called.
+
+### Endpoint contract, for the Dragnet maintainers
+
+Both calls are GET with `Authorization: Bearer <key>`. The portal never writes.
+
+- `GET /servers` answers `{"servers": [{"id": "...", "name": "..."}]}`. The id is what `/presence` takes.
+- `GET /presence?server=<id>&start=<ISO 8601 Z>&end=<ISO 8601 Z>` answers
+  `{"server": "<id>", "ingested_until": "<ISO 8601 Z>", "players": [{"ucid": "...", "name": "...", "seconds": 3600,
+  "forum_name": "...", "milpac_id": 123}]}`. `seconds` is the time on the server inside the window. `forum_name` and
+  `milpac_id` are optional and only shown to the leader as a hint; nothing is linked by them.
+- `ingested_until` says how far Dragnet has read its logs. When it is before the window's end the capture is recorded
+  as failed with `dragnet: behind`, and the leader presses Try again later, so an unread practice is never stored as
+  empty. How soon Dragnet catches up after a practice is still an open question.
 
 ## Content security policy
 

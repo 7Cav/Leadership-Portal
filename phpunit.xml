@@ -64,6 +64,8 @@
         <env name="BATTLEMETRICS_API_KEY" value=""/>
         <env name="BATTLEMETRICS_SERVER_ID" value=""/>
         <!-- WARDOGS presence (Story 7.10). Not the Laravel Nightwatch package flag pinned below. -->
+        <env name="DRAGNET_BASE_URL" value=""/>
+        <env name="DRAGNET_API_KEY" value=""/>
         <env name="NIGHTWATCH_BASE_URL" value="https://nightwatch.to/api/public/stats"/>
         <env name="NIGHTWATCH_API_KEY" value=""/>
         <env name="NIGHTWATCH_SERVER_IDS" value=""/>
