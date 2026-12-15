@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Authorization\ActAs;
 use App\Authorization\ScopeResolver;
 use App\Bookmarks\BookmarkablePages;
+use App\Bookmarks\SidebarBookmarks;
 use App\Models\Bookmark;
 use App\Models\User;
 use App\Repositories\BookmarkRepository;
@@ -28,6 +29,7 @@ class BookmarkController extends Controller
         private readonly BookmarkablePages $pages,
         private readonly ScopeResolver $scope,
         private readonly TutorialSandbox $sandbox,
+        private readonly SidebarBookmarks $sidebar,
     ) {}
 
     public function store(Request $request): RedirectResponse
@@ -73,7 +75,8 @@ class BookmarkController extends Controller
         $user = $this->owner($request);
         $direction = $request->validate(['direction' => ['required', 'in:up,down']])['direction'];
 
-        abort_unless($this->bookmarks->move($user->id, $bookmark, $direction === 'up'), 404);
+        // Steps over bookmarks the sidebar does not show (a page switched off for now), so the move is the one on screen.
+        abort_unless($this->bookmarks->move($user->id, $bookmark, $direction === 'up', $this->sidebar->unlisted($user)), 404);
 
         return back();
     }

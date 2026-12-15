@@ -127,11 +127,4 @@ class Eloquent implements GameServerRepository
             ->values()
             ->all();
     }
-
-    public function lastReads(): array
-    {
-        $latest = GameServerRead::query()->selectRaw('max(id)')->groupBy('game_server_id');
-
-        return GameServerRead::query()->whereIn('id', $latest)->get()->keyBy('game_server_id')->all();
-    }
 }

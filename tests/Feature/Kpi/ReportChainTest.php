@@ -9,6 +9,7 @@ use App\Kpi\ReportChain;
 use App\Kpi\ReportKpisUnavailableException;
 use App\Kpi\ReportSnapshot;
 use App\Kpi\UnitKpis;
+use App\Kpi\WeeklyReportKpis;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
 use App\Models\RollcallSignature;
@@ -267,10 +268,48 @@ it('gives an unsent non-leaf the delta of its roll-up against its own last sent 
     $prior = chainKpis(4, [10, 16], [2, 4]);
     ($this->send)($this->p1, $prior, weeksBack: 1);
     ($this->send)($this->s11, chainKpis(6, [20, 24], [10, 12]));
+    ($this->send)($this->s21, chainKpis(1, [1, 4], [0, 1]));
 
     $platoon = chainIndex($this->chain->build($this->company, chainWeek()))[$this->p1->id];
 
     expect($platoon->live)->toBeTrue()
+        ->and($platoon->rollup->isComplete())->toBeTrue()
         ->and($platoon->delta)->toEqual(KpiDelta::between($platoon->rollup->kpis, $prior))
-        ->and($platoon->delta->strength)->toBe(2);
+        ->and($platoon->delta->strength)->toBe(3);
+});
+
+it('gives an unsent non-leaf no delta while its roll-up is still waiting on a child, as the report page does (#625, #1024)', function () {
+    ($this->send)($this->p1, chainKpis(4, [10, 16], [2, 4]), weeksBack: 1);
+    ($this->send)($this->s11, chainKpis(6, [20, 24], [10, 12]));
+
+    $platoon = chainIndex($this->chain->build($this->company, chainWeek()))[$this->p1->id];
+
+    // 2/1/A has not sent: the sum is short of it, so a change would only be its share.
+    expect($platoon->live)->toBeTrue()
+        ->and($platoon->kpis)->toEqual(chainKpis(6, [20, 24], [10, 12]))
+        ->and($platoon->delta)->toBeNull()
+        ->and($platoon->delta)->toEqual(app(WeeklyReportKpis::class)->snapshot($this->p1, chainWeek())->delta);
+});
+
+it('gives an unsent non-leaf no delta when last week was sent without one of its children (#625, #1024)', function () {
+    $this->reports->send($this->p1->id, chainWeek(1), (new ReportSnapshot(chainKpis(4, [10, 16], [2, 4]), null, [$this->s21->id]))->toArray(), 'sent notes', $this->sender->id, 'digest', null);
+    ($this->send)($this->s11, chainKpis(6, [20, 24], [10, 12]));
+    ($this->send)($this->s21, chainKpis(1, [1, 4], [0, 1]));
+
+    $platoon = chainIndex($this->chain->build($this->company, chainWeek()))[$this->p1->id];
+
+    expect($platoon->rollup->isComplete())->toBeTrue()
+        ->and($platoon->delta)->toBeNull()
+        ->and($platoon->delta)->toEqual(app(WeeklyReportKpis::class)->snapshot($this->p1, chainWeek())->delta);
+});
+
+it('gives an unsent non-leaf the same delta the report page computes for the same unit and week (#1024)', function () {
+    ($this->send)($this->p1, chainKpis(4, [10, 16], [2, 4]), weeksBack: 1);
+    ($this->send)($this->s11, chainKpis(6, [20, 24], [10, 12]));
+    ($this->send)($this->s21, chainKpis(1, [1, 4], [0, 1]));
+
+    $platoon = chainIndex($this->chain->build($this->company, chainWeek()))[$this->p1->id];
+
+    expect($platoon->delta)->not->toBeNull()
+        ->and($platoon->delta)->toEqual(app(WeeklyReportKpis::class)->snapshot($this->p1, chainWeek())->delta);
 });
