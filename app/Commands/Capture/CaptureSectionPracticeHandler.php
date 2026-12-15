@@ -22,7 +22,6 @@ use App\Repositories\GameServerRepository;
 use App\Repositories\PracticeCapturePlayerRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\SyncRunRepository;
-use App\Repositories\TelemetryConnectionRepository;
 use App\Repositories\TrooperGameIdentityRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
@@ -109,7 +108,7 @@ class CaptureSectionPracticeHandler
         private readonly PresenceMinimum $minimum,
         private readonly CrossSectionSightingRepository $sightings,
         private readonly UnitRepository $units,
-        private readonly TelemetryConnectionRepository $connections,
+        private readonly FeedFailureAlerts $feeds,
         private readonly CrconApi $crcon,
         private readonly DemoPresence $demoPresence,
     ) {}
@@ -363,7 +362,7 @@ class CaptureSectionPracticeHandler
             }
 
             if ($runId !== null && ($first = $server->sources[0] ?? null) !== null) {
-                $this->recordOutcome($gameId, $first, false, 'credentials not set');
+                $this->recordOutcome($gameId, $server, $first, false, 'credentials not set');
             }
 
             return null;
@@ -383,7 +382,7 @@ class CaptureSectionPracticeHandler
                 }
 
                 if ($runId !== null) {
-                    $this->recordOutcome($gameId, $source, false, $e->getMessage());
+                    $this->recordOutcome($gameId, $server, $source, false, $e->getMessage());
                 }
 
                 continue;
@@ -394,7 +393,7 @@ class CaptureSectionPracticeHandler
             }
 
             if ($runId !== null) {
-                $this->recordOutcome($gameId, $source, true, null);
+                $this->recordOutcome($gameId, $server, $source, true, null);
             }
 
             // A service's own player number is the ID every capture of the server reads when that service is the
@@ -415,12 +414,13 @@ class CaptureSectionPracticeHandler
         return null;
     }
 
-    /** A source's name is its interface's value; a source named otherwise (a test double) has no row to keep. */
-    private function recordOutcome(int $gameId, CaptureSource $source, bool $succeeded, ?string $reason): void
+    /**
+     * A source's name is its interface's value; a source named otherwise (a test double) has no row to keep. Recorded
+     * through the feed failure alert, which tells S6 when a source keeps failing.
+     */
+    private function recordOutcome(int $gameId, CaptureServer $server, CaptureSource $source, bool $succeeded, ?string $reason): void
     {
-        if (($interface = TelemetryInterface::tryFrom($source->name)) !== null) {
-            $this->connections->record($gameId, $source->gameServerId, $interface, $succeeded, $reason);
-        }
+        $this->feeds->record($gameId, $server->label, $source, $succeeded, $reason);
     }
 
     /**
@@ -470,7 +470,7 @@ class CaptureSectionPracticeHandler
                 $minutes = self::addMinutes($seen->minutes, $player->minutes, $cap);
 
                 if ($minutes !== $seen->minutes) {
-                    $byPlatformId[$key] = new CrconPlayer($seen->playerName, $seen->platformId, $seen->idSource, $minutes);
+                    $byPlatformId[$key] = $seen->withMinutes($minutes);
                 }
             }
         }
@@ -497,7 +497,8 @@ class CaptureSectionPracticeHandler
     private function persistUnresolved(int $practiceId, Game $game, CaptureResult $result): void
     {
         $this->capturePlayers->replaceForPractice($practiceId, $game, [
-            ...array_map(fn (CrconPlayer $p) => ['platform_id' => $p->platformId, 'player_name' => $p->playerName, 'trooper_id' => null, 'id_source' => $p->idSource, 'minutes' => $p->minutes],
+            ...array_map(fn (CrconPlayer $p) => ['platform_id' => $p->platformId, 'player_name' => $p->playerName, 'trooper_id' => null, 'id_source' => $p->idSource, 'minutes' => $p->minutes,
+                'hint_forum_name' => $p->hintForumName, 'hint_milpac_id' => $p->hintMilpacId],
                 $result->unmatched),
             ...array_map(fn (array $row) => ['platform_id' => $row['player']->platformId, 'player_name' => $row['player']->playerName, 'trooper_id' => $row['trooperId'], 'id_source' => $row['player']->idSource, 'minutes' => $row['player']->minutes],
                 [...$result->otherSection, ...$result->departed]),

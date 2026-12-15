@@ -51,7 +51,8 @@ const views = computed(() => [
 
 // Each game's reading, by game id, from the servers data (Admin only).
 const readingRows = computed(() => Object.fromEntries((props.telemetry?.games ?? []).map((game) => [game.id, game])));
-const readings = computed(() => Object.fromEntries(props.games.map((game) => [game.id, readingOf(readingRows.value[game.id])])));
+const credentialsSet = (value) => (props.telemetry?.interfaces ?? []).find((option) => option.value === value)?.credentialsSet !== false;
+const readings = computed(() => Object.fromEntries(props.games.map((game) => [game.id, readingOf(readingRows.value[game.id], undefined, credentialsSet(game.interface))])));
 const live = computed(() => props.games.filter((game) => !game.retired));
 // What a failing game is read from meanwhile, if anything.
 const standIn = (game) => fallbackInterface(readingRows.value[game.id]);

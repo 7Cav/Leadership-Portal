@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Authorization\DemoModeState;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
+use App\Commands\MasterReportSheet\SendToMasterReportSheet;
+use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\StaffReports\PushStaffReportToSheet;
 use App\Commands\StaffReports\PushStaffReportToSheetHandler;
 use App\Commands\StaffReports\SendStaffReport;
@@ -13,6 +15,7 @@ use App\Commands\StaffReports\StaffReportForbiddenException;
 use App\Commands\StaffReports\StaffReportRefusedException;
 use App\Commands\Units\AccountabilityRules;
 use App\Jobs\PushStaffReportToSheetJob;
+use App\Jobs\SendToMasterReportSheetJob;
 use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
@@ -177,7 +180,7 @@ class StaffReportController extends Controller
         ]);
     }
 
-    public function send(Request $request, SendStaffReportHandler $handler, Dispatcher $bus, int $trooper, string $week): RedirectResponse
+    public function send(Request $request, SendStaffReportHandler $handler, SendToMasterReportSheetHandler $masterSheet, Dispatcher $bus, int $trooper, string $week): RedirectResponse
     {
         $found = $this->troopers->find($trooper);
         abort_unless($found !== null && ($this->scope->isOwnTrooper($request->user(), $found) || $this->scope->canSee($request->user(), $found)), 404);
@@ -232,9 +235,12 @@ class StaffReportController extends Controller
             throw ValidationException::withMessages([$e->field => $e->getMessage()]);
         }
 
-        // The copy to the reports Google Sheet is queued and never part of the send: if it cannot even be queued, the
-        // report stands and reads "Not sent to the sheet yet".
-        if ($this->sheet->sheetConfigured()) {
+        // The copy to the reports sheet is queued and never part of the send: if it cannot even be queued, the report
+        // stands and reads "Not sent to the sheet yet". S6 HQ's Master report sheet endpoint (#185) takes it when set
+        // up, else the Google Sheets copy does.
+        if ($masterSheet->isConfigured()) {
+            rescue(fn () => $bus->dispatch(new SendToMasterReportSheetJob(new SendToMasterReportSheet(SendToMasterReportSheet::STAFF_REPORT, $report->id))));
+        } elseif ($this->sheet->copies()) {
             rescue(fn () => $bus->dispatch(new PushStaffReportToSheetJob(new PushStaffReportToSheet($report->id))));
         }
 

@@ -146,6 +146,16 @@ return [
     ],
 
     /*
+    | DCS Dragnet: the read-only DCS presence seam (#155, AD-3). Machine credential read from env only (AD-23). No
+    | legacy server: only a DCS server selected on the Servers page is read. `min_seconds` drops a pilot seen shorter.
+    */
+    'dragnet' => [
+        'base_url' => env('DRAGNET_BASE_URL'),
+        'api_key' => env('DRAGNET_API_KEY'),
+        'min_seconds' => (int) env('DRAGNET_MIN_SECONDS', 1),
+    ],
+
+    /*
     | Steam Web API: a Steam ID is checked against Steam when a leader links one (#174, AD-3). Read-only (one GET of
     | ISteamUser/GetPlayerSummaries). Machine credential, env only (AD-23). Without a key, IDs are saved unchecked.
     */
@@ -172,6 +182,14 @@ return [
         'spreadsheet_id' => env('GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID'),
         'staff_tab' => env('GOOGLE_SHEETS_STAFF_TAB', 'Weekly Staff Report 2O26'),
         'battalion_tab' => env('GOOGLE_SHEETS_BATTALION_TAB', 'Weekly Battalion Report 2O26'),
+    ],
+
+    // S6 HQ's web endpoint for the Master report sheet (#185): every sent staff report and section report is posted to
+    // it as a record. Both must be set; with either empty nothing is sent. When set, it takes the staff reports and the
+    // direct Google Sheets copy above is not used.
+    'master_report_sheet' => [
+        'url' => env('MASTER_REPORT_SHEET_URL'),
+        'api_key' => env('MASTER_REPORT_SHEET_API_KEY'),
     ],
 
 ];

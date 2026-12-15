@@ -52,6 +52,7 @@ it('shows each game\'s selected servers with their type, interface, credentials 
             ['value' => 'crcon', 'label' => 'CRCON', 'credentialsSet' => true],
             ['value' => 'battlemetrics', 'label' => 'BattleMetrics', 'credentialsSet' => true],
             ['value' => 'nightwatch', 'label' => 'Nightwatch', 'credentialsSet' => false],
+            ['value' => 'dragnet', 'label' => 'DCS Dragnet', 'credentialsSet' => false],
         ])
         // HLL has no server selected: it reads its env server, which here has CRCON credentials.
         ->where('telemetry.games.0', fn ($game) => collect($game)->except('connections')->all() === ['id' => game('hll')->id, 'name' => 'Hell Let Loose (WW2)', 'retired' => false, 'interface' => 'crcon', 'readsEnvServer' => true, 'captureConfigured' => true])
@@ -92,6 +93,7 @@ it('fetches every interface with credentials, stores what each listed, and repor
             ['interface' => 'crcon', 'status' => 'listed', 'listed' => 1, 'added' => 1, 'missing' => 0],
             ['interface' => 'battlemetrics', 'status' => 'listed', 'listed' => 1, 'added' => 1, 'missing' => 1],
             ['interface' => 'nightwatch', 'status' => 'not_configured'],
+            ['interface' => 'dragnet', 'status' => 'not_configured'],
         ]);
 
     expect(GameServer::query()->where('interface', 'crcon')->sole())->name->toBe('7Cav HLL')->external_id->toBe('crcon:2')->game_id->toBe(game('hll')->id)

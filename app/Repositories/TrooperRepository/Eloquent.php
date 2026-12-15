@@ -588,6 +588,36 @@ class Eloquent implements TrooperRepository
         return $found;
     }
 
+    public function serving(): EloquentCollection
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->orderByRaw('username is null')
+            ->orderBy('username')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function servingCavIdsByBillet(array $titles): array
+    {
+        $wanted = array_values(array_unique(array_filter(array_map(fn ($title) => mb_strtolower(trim((string) $title)), $titles), fn (string $title) => $title !== '')));
+
+        if ($wanted === []) {
+            return [];
+        }
+
+        return Trooper::query()
+            ->whereIn(DB::raw('LOWER(TRIM(billet))'), $wanted)
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->whereNotNull('cav_id')
+            ->orderBy('cav_id')
+            ->pluck('cav_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function servingWithoutAccount(): EloquentCollection
     {
         return Trooper::query()
