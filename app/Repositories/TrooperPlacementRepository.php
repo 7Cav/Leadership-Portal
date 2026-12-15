@@ -107,18 +107,10 @@ interface TrooperPlacementRepository
     public function unitsOfTroopersAtWeekEnd(Collection $troopers, CarbonInterface $weekStart): array;
 
     /**
-     * The troopers placed in `$unitId` when the Cav week starting `$weekStart` ended, by {@see unitOfTrooperAtWeekEnd()}:
-     * a past week's HQ staff as they stood then, not as they stand now. Ordered by trooper id.
-     *
-     * @return list<int>
-     *
-     * @throws InvalidArgumentException when `$weekStart` is not a Saturday 00:00 UTC.
-     */
-    public function trooperIdsInUnitAtWeekEnd(int $unitId, CarbonInterface $weekStart): array;
-
-    /**
-     * {@see trooperIdsInUnitAtWeekEnd()} for many units at once, in a fixed number of queries: unit id => trooper ids,
-     * for every unit given (an empty list for one nobody stood in then).
+     * The troopers placed in each of `$unitIds` when the Cav week starting `$weekStart` ended, by
+     * {@see unitOfTrooperAtWeekEnd()}: a past week's HQ staff as they stood then, not as they stand now. In a fixed number
+     * of queries: unit id => trooper ids ordered by trooper id, for every unit given (an empty list for one nobody stood
+     * in then).
      *
      * @param  list<int>  $unitIds
      * @return array<int, list<int>>

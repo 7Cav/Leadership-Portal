@@ -52,8 +52,6 @@ final class DocsPages
      */
     public function home(Audience $reader, array $facts = []): array
     {
-        $guides = array_filter($this->library->guides(), fn (Guide $guide) => $reader->reads($guide->audience) && $guide->section !== GuideLibrary::TUTORIAL);
-
         return [
             ...$this->shared($reader, $facts),
             // The role paths (Section Leader, HQ staff...) this reader can follow, each with the guides on it.

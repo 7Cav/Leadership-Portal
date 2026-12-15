@@ -16,11 +16,6 @@ class Eloquent implements BookmarkRepository
         return $this->of($userId)->orderBy('position')->orderBy('id')->get();
     }
 
-    public function countFor(int $userId): int
-    {
-        return $this->of($userId)->count();
-    }
-
     public function add(int $userId, string $route, string $params, string $label, int $limit): ?Bookmark
     {
         try {

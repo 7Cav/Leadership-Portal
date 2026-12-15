@@ -19,8 +19,6 @@ interface BookmarkRepository
      */
     public function forUser(int $userId): Collection;
 
-    public function countFor(int $userId): int;
-
     /**
      * Add a bookmark at the end of the user's list. Null when the user already has this page (`params` is the canonical
      * text, {@see Bookmark::encodeParams()}), or when the list already holds `$limit`.

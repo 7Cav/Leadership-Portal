@@ -182,11 +182,6 @@ class Eloquent implements TrooperPlacementRepository
         return $this->unitsAtWeekEnd($troopers->unique('id')->values(), $weekStart);
     }
 
-    public function trooperIdsInUnitAtWeekEnd(int $unitId, CarbonInterface $weekStart): array
-    {
-        return $this->trooperIdsInUnitsAtWeekEnd([$unitId], $weekStart)[$unitId];
-    }
-
     public function trooperIdsInUnitsAtWeekEnd(array $unitIds, CarbonInterface $weekStart): array
     {
         $byUnit = array_fill_keys($unitIds, []);

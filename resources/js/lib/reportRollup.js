@@ -109,17 +109,6 @@ export function visibleRows(roots, { expanded, filter }) {
     return rows;
 }
 
-export function countNodes(roots, predicate = () => true) {
-    let count = 0;
-    const walk = (node) => {
-        if (predicate(node)) count += 1;
-        node.children.forEach(walk);
-    };
-    roots.forEach(walk);
-
-    return count;
-}
-
 // "Sections sent 5 of 8": the leaves under the scope, plus each echelon between the leaves and
 // the top ("Platoons sent 0 of 2"), and where the top unit's own report stands.
 export function progress(roots) {
