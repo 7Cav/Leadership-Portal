@@ -4,7 +4,6 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { PhArrowLeft, PhArrowSquareOut, PhEnvelopeSimple, PhSignOut } from '@phosphor-icons/vue';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
-import CounselingPanel from '@/components/milpac/CounselingPanel.vue';
 import MilpacPanel from '@/components/milpac/MilpacPanel.vue';
 import ReadinessMark from '@/components/milpac/ReadinessMark.vue';
 import StaffPracticesPanel from '@/components/milpac/StaffPracticesPanel.vue';
@@ -49,8 +48,6 @@ const props = defineProps({
     kpis: { type: Object, default: null },
     // The first day of a leave starting next Cav week, `Y-m-d`; null with none.
     leaveFrom: { type: String, default: null },
-    // `Milpac/CounselingHistory`: null while counseling is switched off (`portal.counseling`), and then no panel shows.
-    counseling: { type: Object, default: null },
     // The section practices a staff member attended (#448), with what this viewer may do; null for someone not on a staff.
     staffPractices: { type: Object, default: null },
     // A line HQ staff member's staff report weeks (`{ weeks, reports }`, the weeks oldest first over the same 20 weeks)
@@ -355,8 +352,6 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                 </MilpacPanel>
 
                 <StaffPracticesPanel v-if="staffPractices" :trooper-id="trooper.id" :staff-practices="staffPractices" />
-
-                <CounselingPanel v-if="counseling" :trooper-id="trooper.id" :counseling="counseling" />
 
                 <MilpacPanel title="Service record" data-testid="timeline-panel">
                     <template v-if="legend.length" #count>
