@@ -4,14 +4,13 @@ namespace App\Commands\Capture;
 
 use App\Models\Game;
 use App\Models\TelemetryInterface;
-use App\Repositories\TelemetryConnectionRepository;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Log;
 
 /**
  * "Test connection" on the Game server connections page (#183): read each source a capture of the game reads, the way
  * the capture does, over the last ten minutes, and record each outcome as that source's last read. Admin-only, gated by
- * the controller (AD-6).
+ * the controller (AD-6). Each outcome counts towards the feed failure alert ({@see FeedFailureAlerts}) like a capture's.
  *
  * The read goes through the same sources as a capture ({@see CaptureSources}), so the same seams and the same typed
  * failures answer: no new HTTP client, and nothing is ever sent to a game server but a read. Who was present is thrown
@@ -25,7 +24,7 @@ class TestTelemetryConnection
 
     public function __construct(
         private readonly CaptureSources $sources,
-        private readonly TelemetryConnectionRepository $connections,
+        private readonly FeedFailureAlerts $feeds,
     ) {}
 
     /**
@@ -57,13 +56,13 @@ class TestTelemetryConnection
                     ($source->fetch)($start, $end);
                 } catch (CaptureSourceUnavailable $e) {
                     Log::warning('Telemetry connection test failed.', ['gameId' => $game->id, 'server' => $server->label, 'reason' => $e->getMessage()]);
-                    $this->connections->record($game->id, $source->gameServerId, $interface, false, $e->getMessage());
+                    $this->feeds->record($game->id, $server->label, $source, false, $e->getMessage());
                     $outcomes[] = [...$row, 'status' => 'failed', 'reason' => $e->getMessage()];
 
                     continue;
                 }
 
-                $this->connections->record($game->id, $source->gameServerId, $interface, true, null);
+                $this->feeds->record($game->id, $server->label, $source, true, null);
                 $outcomes[] = [...$row, 'status' => 'ok'];
             }
         }

@@ -353,6 +353,15 @@ interface TrooperRepository
      */
     public function serving(): EloquentCollection;
 
+    /**
+     * The `cav_id`s of the serving troopers whose synced billet title is one of `$titles`, compared trimmed and ignoring
+     * case, ascending: who holds S6 1IC and S6 2IC now, for the feed failure alert. One query, none for an empty list.
+     *
+     * @param  list<string>  $titles
+     * @return list<int>
+     */
+    public function servingCavIdsByBillet(array $titles): array;
+
     public function find(int $id): ?Trooper;
 
     /**
