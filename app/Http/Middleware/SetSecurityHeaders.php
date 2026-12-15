@@ -22,6 +22,8 @@ use Symfony\Component\HttpFoundation\Response;
  *   HTTPS. Sent over plain HTTP the header is ignored anyway, and sent from a dev box on
  *   localhost it would pin that host to HTTPS in the developer's browser for a year. Behind a
  *   TLS-terminating proxy, `secure()` is only true once the proxy is trusted (TrustProxies).
+ *   `includeSubDomains` extends the pin to every name below the portal host, so none of them
+ *   may serve plain HTTP only.
  *
  * The content security policy (#485) lists what a page may load, from config/csp.php, so a script
  * someone managed to inject would not run. Scripts come from this host or carry the request's
@@ -76,7 +78,7 @@ class SetSecurityHeaders
         }
 
         if (app()->isProduction() && $request->secure()) {
-            $headers['Strict-Transport-Security'] = 'max-age='.self::HSTS_MAX_AGE;
+            $headers['Strict-Transport-Security'] = 'max-age='.self::HSTS_MAX_AGE.'; includeSubDomains';
         }
 
         foreach ($headers as $name => $value) {
