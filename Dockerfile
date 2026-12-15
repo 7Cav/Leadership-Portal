@@ -36,3 +36,7 @@ RUN composer dump-autoload --no-dev --optimize --classmap-authoritative \
 ENV PHP_OPCACHE_ENABLE=1 \
     HEALTHCHECK_PATH=/up \
     LOG_CHANNEL=stderr
+
+# The release this image is built from (the release tag), reported at /version. The release build passes it.
+ARG PORTAL_VERSION=
+ENV PORTAL_VERSION=${PORTAL_VERSION}

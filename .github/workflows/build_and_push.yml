@@ -55,6 +55,9 @@ jobs:
           context: .
           push: true
           tags: 7cav/leadership-portal:${{ env.TAG }}
+          # Baked into the image as PORTAL_VERSION, so /version on the live site reports the release it runs.
+          build-args: |
+            PORTAL_VERSION=${{ env.TAG }}
 
   deploy:
     needs: build
