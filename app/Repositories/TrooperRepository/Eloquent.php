@@ -66,10 +66,12 @@ class Eloquent implements TrooperRepository
             // When they left every serving roster, for a past week's rollcall (2026-10-29): set as the status leaves
             // the serving ones, cleared when it returns. A trooper first seen already departed has no known date.
             // A trooper whose status comes back to a serving one from one that is not re-enlisted (06DEC26): when, for the
-            // ICS page to send them the re-enlistment message.
+            // ICS page to send them the re-enlistment message. Back within a day of leaving is a roster blip, not a return
+            // (#1020): the departure is cleared and nothing is stamped. Without a departure date it is a return.
             if (! $trooper->wasRecentlyCreated && $trooper->wasChanged('status')) {
                 $before = TrooperStatus::tryFrom((string) ($trooper->getPrevious()['status'] ?? ''));
-                $returned = $trooper->status->isServing() && $before !== null && ! $before->isServing();
+                $returned = $trooper->status->isServing() && $before !== null && ! $before->isServing()
+                    && ($trooper->departed_at === null || $trooper->departed_at->lessThanOrEqualTo(CarbonImmutable::now()->subDay()));
                 $trooper->forceFill([
                     'departed_at' => $trooper->status->isServing() ? null : ($trooper->departed_at ?? CarbonImmutable::now()),
                     ...($returned ? ['returned_at' => CarbonImmutable::now()] : []),
@@ -102,6 +104,14 @@ class Eloquent implements TrooperRepository
     {
         return Trooper::query()
             ->where('status', $status->value)
+            ->whereNotIn('cav_id', $activeCavIds)
+            ->count();
+    }
+
+    public function countServingDeparting(array $activeCavIds): int
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
             ->whereNotIn('cav_id', $activeCavIds)
             ->count();
     }
