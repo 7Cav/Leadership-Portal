@@ -239,7 +239,8 @@ class AppServiceProvider extends ServiceProvider
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // The pages anyone may open without signing in (`/`, the login screen, the security report link), keyed by
-        // address like the sign-in handshake next to them. A person opens each a few times a visit.
+        // address like the sign-in handshake next to them. A person opens each a few times a visit. Applied by
+        // ThrottlePublicPages, which runs before the session starts.
         RateLimiter::for('public-pages', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
 
         // Starting the tutorial, or starting it over, builds a fresh practice copy each time, so the two share a small
