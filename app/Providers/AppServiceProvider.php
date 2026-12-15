@@ -87,8 +87,8 @@ class AppServiceProvider extends ServiceProvider
         // The Nightwatch WARDOGS presence seam (AD-3, Story 7.10). Key and server ids come from config (env only, AD-23).
         $this->app->singleton(NightwatchApi::class, fn () => new NightwatchApi(config('services.nightwatch')));
 
-        // The Google Drive seam for counseling documents (AD-3, #381). The service account's email, key and the folder
-        // id come from config (env only, AD-23).
+        // The Google service account seam (AD-3) the Sheets push below signs in through. Its email and key come from
+        // config (env only, AD-23).
         $this->app->singleton(GoogleDriveApi::class, fn () => new GoogleDriveApi(config('services.google_drive')));
 
         // The reports Google Sheet the weekly staff reports are copied to, signed in as the same service account. The
@@ -159,7 +159,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Every audited write without a bucket of its own below (#453): rollcall fireteams, unmatched players, confirming
         // and marking posted, guests, the platoon topic, training plans, game identities, templates, view as and act as,
-        // counseling corrections, and the Admin settings writes. Each request writes an audit row, so one account
+        // and the Admin settings writes. Each request writes an audit row, so one account
         // looping them could flood the log. One bucket per user across all of them; a leader working through a rollcall
         // or an Admin through the settings stays far below this. AuditedWriteThrottleTest fails on a write route
         // without a throttle.
@@ -184,12 +184,6 @@ class AppServiceProvider extends ServiceProvider
         // Sending a weekly report (5.5) freezes it, so a leader sends a handful a week. 10 a minute per user covers a
         // platoon leader sending several sections' reports back to back.
         RateLimiter::for('report-sends', fn (Request $request) => Limit::perMinute(10)
-            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
-
-        // Filing a DCS or LOR (#381) stores a PDF of up to 10 MB on the server's own disk, so it has a bucket of its own,
-        // far below the shared one: 10 a minute per user still covers a leader filing a stack of old paperwork, and keeps
-        // one account from filling the disk at 600 MB a minute.
-        RateLimiter::for('counseling-uploads', fn (Request $request) => Limit::perMinute(10)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // Fetching the game servers (#389) asks every telemetry interface over HTTP on the request, so it is capped

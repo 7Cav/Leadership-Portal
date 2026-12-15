@@ -556,8 +556,8 @@ describe('reach and boundary cases', function () {
 });
 
 // A trooper made acting lead of the platoon their own section sits in commands their Section Leader by the tree, but
-// that SL commands them. Acting as the SL would let every rule keyed on "the person themselves" (nobody counsels
-// themselves) be asked about the SL instead, so nobody may act as someone whose command covers their own placement.
+// that SL commands them. Acting as the SL would let every rule keyed on "the person themselves" be asked about the SL
+// instead, so nobody may act as someone whose command covers their own placement.
 describe('never as someone who commands the leader', function () {
     beforeEach(function () {
         $this->member = leaderPerson(970, 'Member.M', null);
