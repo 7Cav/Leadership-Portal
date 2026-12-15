@@ -1,5 +1,6 @@
 <?php
 
+use App\Authorization\PortalRole;
 use App\Commands\StaffReports\PublicServerHour;
 use App\Commands\StaffReports\PushStaffReportToSheet;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -459,6 +460,18 @@ it('returns to the guides home and the real portal on exit', function () {
     $this->get('/home')->assertOk()->assertInertia(fn ($page) => $page->where('tutorialMode', null)->where('scopeTop.0.id', $this->section->id));
 });
 
+it('ends the tutorial and the session once the person holds no role in the portal', function () {
+    config()->set('portal.sign_in_requires_role', true);
+    $leader = User::factory()->commanding($this->section)->create();
+    $this->actingAs($leader)->post('/tutorial')->assertRedirect();
+    $this->get('/home')->assertOk();
+
+    Trooper::query()->where('cav_id', $leader->cav_id)->update(['cav_position_id' => null]);
+
+    $this->get('/home')->assertRedirect(route('login'))->assertSessionHas('error', PortalRole::MESSAGE);
+    $this->assertGuest();
+});
+
 it('cannot be combined with view as', function () {
     $leader = User::factory()->commanding($this->section)->create();
     $this->actingAs($leader)->post('/tutorial');
@@ -591,7 +604,7 @@ it('walks a platoon leader through a make-up, a guest, a blocked report and a mi
         ->and($steps()['makeup']['highlight'])->toContain('[data-trooper="'.$ids['madeUp'].'"]');
 
     // The make-up.
-    $this->postJson("/rollcall/{$section}", ['week' => $week, 'marks' => [['trooper_id' => $ids['madeUp'], 'status' => 'makeup']]])->assertOk();
+    $this->postJson("/rollcall/{$section}", ['week' => $week, 'marks' => [['trooper_id' => $ids['madeUp'], 'status' => 'makeup', 'makeup' => ['kind' => 'server_hour', 'note' => 'Training server, SSG Smith present']]]])->assertOk();
     expect($steps()['makeup']['done'])->toBeTrue();
 
     // The guest, who gets a make-up on 2nd Section's roll call.

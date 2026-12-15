@@ -4,6 +4,7 @@ namespace App\Commands\Practices;
 
 use App\Models\SectionPractice;
 use App\Models\SectionPracticeSlot;
+use App\Repositories\PlatoonFtxRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\SectionPracticeSlotRepository;
 use App\Support\Time\PracticeWindow;
@@ -20,6 +21,7 @@ class PracticeSchedule
     public function __construct(
         private readonly SectionPracticeSlotRepository $slots,
         private readonly SectionPracticeRepository $practices,
+        private readonly PlatoonFtxRepository $ftxes,
     ) {}
 
     public function slotOf(int $sectionId): ?SectionPracticeSlot
@@ -53,12 +55,17 @@ class PracticeSchedule
         // The slot in effect that week, from the change history (#630): a later change or removal never rewrites it.
         $placing = $this->slots->placingFor($sectionId, $weekStart);
 
+        // A platoon FTX standing in for the week (13DEC26) is the week's practice, with or without a slot.
+        if ($practice?->replaced_by_ftx_id !== null && PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until) !== null) {
+            return PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until);
+        }
+
         if ($placing === null || $practice?->slot_cancelled === true) {
             return null;
         }
 
         return $practice?->slot_moved_to !== null
-            ? PracticeWindow::startingAt($practice->slot_moved_to)
+            ? PracticeWindow::moved($practice->slot_moved_to, $practice->slot_moved_until)
             : PracticeWindow::inWeek($weekStart, $placing[0], $placing[1]);
     }
 
@@ -67,32 +74,50 @@ class PracticeSchedule
      * `effectiveFrom` is the Cav week (`Y-m-d`) the slot starts with when that is after `$weekStart`, else null; the
      * week's `start` is then the slot it had before, or null when it had none.
      *
-     * @return array{weekday: int, startMinute: int, effectiveFrom: string|null, week: array{start: string|null, end: string|null, cancelled: bool, moved: bool, captured: bool}}|null
+     * A week a platoon FTX stands in for has `week.ftx` (`{id, title, start, end, threadUrl}`), and is shown even for a
+     * section with no slot, whose weekday and start minute are then null.
+     *
+     * @return array{weekday: int|null, startMinute: int|null, effectiveFrom: string|null, week: array{start: string|null, end: string|null, cancelled: bool, moved: bool, captured: bool, ftx: array<string, mixed>|null}}|null
      */
     public function props(int $sectionId, CarbonImmutable $weekStart, ?SectionPractice $practice): ?array
     {
         $slot = $this->slots->forSection($sectionId);
         // A past week keeps the slot it had, even one removed since (#630).
         $placing = $slot === null ? $this->slots->placingFor($sectionId, $weekStart) : null;
+        $practice ??= $this->practices->find($sectionId, $weekStart);
 
-        if ($slot === null && $placing === null) {
+        if ($slot === null && $placing === null && $practice?->replaced_by_ftx_id === null) {
             return null;
         }
-
-        $practice ??= $this->practices->find($sectionId, $weekStart);
         $window = $this->windowFor($sectionId, $weekStart, $practice, $slot);
 
         return [
-            'weekday' => $slot?->weekday ?? $placing[0],
-            'startMinute' => $slot?->start_minute ?? $placing[1],
+            'weekday' => $slot?->weekday ?? $placing[0] ?? null,
+            'startMinute' => $slot?->start_minute ?? $placing[1] ?? null,
             'effectiveFrom' => $slot?->startsLater($weekStart) ? $slot->effective_from?->toDateString() : null,
             'week' => [
                 'start' => $window?->start->toIso8601ZuluString(),
                 'end' => $window?->end->toIso8601ZuluString(),
                 'cancelled' => $practice?->slot_cancelled === true,
-                'moved' => $practice?->slot_moved_to !== null,
+                'moved' => $practice?->slot_moved_to !== null && $practice->replaced_by_ftx_id === null,
                 'captured' => $practice?->captured_at !== null,
+                // The platoon FTX standing in for this week's practice (13DEC26), or null.
+                'ftx' => $practice?->replaced_by_ftx_id === null ? null : $this->ftxProps($practice),
             ],
+        ];
+    }
+
+    /** @return array{id: int, title: string, start: string, end: string, threadUrl: ?string}|null */
+    private function ftxProps(SectionPractice $practice): ?array
+    {
+        $ftx = $this->ftxes->find((int) $practice->replaced_by_ftx_id);
+
+        return $ftx === null ? null : [
+            'id' => $ftx->id,
+            'title' => $ftx->title,
+            'start' => $ftx->starts_at->utc()->toIso8601ZuluString(),
+            'end' => $ftx->ends_at->utc()->toIso8601ZuluString(),
+            'threadUrl' => $ftx->thread_url,
         ];
     }
 
