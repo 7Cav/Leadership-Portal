@@ -31,6 +31,7 @@
 #   Provider       → Controller, CommandHandler, Repository, Model, Integration, Authorization, DB, Kpi  # DI composition root
 #   Tutorial       → Repository, Model, CommandHandler, Authorization, Support\Time, DB, External  # the hands-on tutorial's sandbox: switches the database and fakes the way out
 #   Middleware     → Authorization, Support\Audit, Support\Text, Repository, Bookmarks  # shares + guards the view-as preview (Story 1.13); runs a request as the person an Admin acts as (#379); logs page visits (#382)
+#   ErrorPage      → (nothing)                             # the portal's own error page, from the exception handler
 # Integration is reached from CommandHandler and Sync (and wired by Provider), nothing else.
 # Everything else is forbidden: Controller → Integration (external calls stay out of
 # controllers), Controller → DB, and any reverse edge all fail the build.
@@ -160,6 +161,12 @@ deptrac:
       collectors:
         - type: directory
           value: app/Http/Middleware/.*
+    # The portal's own error page (App\Http\ErrorPage): picked by the exception handler in bootstrap/app.php for a page
+    # opened directly that ends in an error. It reads nothing of the app's own, only the request and Inertia.
+    - name: ErrorPage
+      collectors:
+        - type: classNameRegex
+          value: '#^App\\Http\\ErrorPage$#'
 
   ruleset:
     # The graph, encoded exactly.
@@ -335,3 +342,5 @@ deptrac:
       - Support\Time
       # The sidebar's bookmarks, shared with every page.
       - Bookmarks
+    # The error page reaches no other layer.
+    ErrorPage: ~
