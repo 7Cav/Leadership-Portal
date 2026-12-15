@@ -136,6 +136,19 @@ class ScopeResolver
     }
 
     /**
+     * The cav ids of the troopers among `$troopers` who are Admins by billet ({@see isAdminByBillet()} for each, as they
+     * would be signed in as themselves): for a list that names them, such as Administration > Who can sign in. At most
+     * one query.
+     *
+     * @param  Collection<int, Trooper>  $troopers
+     * @return Collection<int, int>
+     */
+    public function adminByBilletAmong(Collection $troopers): Collection
+    {
+        return $this->billetAdminCavIds($troopers->values());
+    }
+
+    /**
      * The cav ids of the troopers among `$troopers` who are Admins by billet: serving, and holding a position whose
      * `admin_billets` row confirms them ({@see AdminBillet::confirmsHolder()}), wherever they are placed. One query for
      * those rows, none when nobody serves on a billet. The one place the billet rule is applied.

@@ -578,6 +578,16 @@ class Eloquent implements TrooperRepository
         return $found;
     }
 
+    public function serving(): EloquentCollection
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->orderByRaw('username is null')
+            ->orderBy('username')
+            ->orderBy('id')
+            ->get();
+    }
+
     public function servingWithoutAccount(): EloquentCollection
     {
         return Trooper::query()

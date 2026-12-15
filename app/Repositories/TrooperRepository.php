@@ -342,6 +342,14 @@ interface TrooperRepository
      */
     public function servingUsernamesByBillet(array $titles): array;
 
+    /**
+     * Every serving trooper (`TrooperStatus::serving()`), placed or not, by username: the people Administration > Who can
+     * sign in checks against the sign-in rule. One query.
+     *
+     * @return EloquentCollection<int, Trooper>
+     */
+    public function serving(): EloquentCollection;
+
     public function find(int $id): ?Trooper;
 
     /**
