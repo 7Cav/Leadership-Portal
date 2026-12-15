@@ -2,6 +2,7 @@
 
 use App\Commands\Attendance\AttendanceMark;
 use App\Commands\Attendance\InvalidAttendanceMarkException;
+use App\Commands\Attendance\MakeupBasis;
 use App\Commands\Attendance\MarkAttendance;
 use App\Commands\Attendance\MarkAttendanceHandler;
 use App\Loa\LoaCoverage;
@@ -11,6 +12,7 @@ use App\Models\AttendanceStatus;
 use App\Models\AuditLogEntry;
 use App\Models\Loa;
 use App\Models\LoaType;
+use App\Models\MakeupKind;
 use App\Models\RollcallSignature;
 use App\Models\SectionPractice;
 use App\Models\Trooper;
@@ -159,7 +161,7 @@ describe('a trooper whose leave does not cover the week', function () {
 
         markLoa($this->leader, $this->section->id, $this->moment, [
             new AttendanceMark($this->troopers[0]->id, AttendanceStatus::Present),
-            new AttendanceMark($this->troopers[1]->id, AttendanceStatus::Makeup),
+            new AttendanceMark($this->troopers[1]->id, AttendanceStatus::Makeup, makeup: new MakeupBasis(MakeupKind::ServerHour, note: 'Training server, SSG Smith present')),
         ]);
 
         expect(Attendance::query()->count())->toBe(2);

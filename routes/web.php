@@ -10,6 +10,7 @@ use App\Http\Controllers\GameIdentityController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IcsController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PlatoonFtxController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportEditRequestController;
 use App\Http\Controllers\ReportRollupController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\Settings\AuditLogController;
 use App\Http\Controllers\Settings\DemoDataController;
 use App\Http\Controllers\Settings\GamesController;
 use App\Http\Controllers\Settings\LoaSyncController;
+use App\Http\Controllers\Settings\MakeupChecksController;
 use App\Http\Controllers\Settings\OrgBilletsController;
 use App\Http\Controllers\Settings\OrgStructureController;
 use App\Http\Controllers\Settings\PlacementChangesController;
@@ -206,6 +208,13 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
         ->where('month', '\d{4}-\d{2}')->middleware('throttle:audited-writes')->name('training-plans.approve');
     Route::post('/reports/{unit}/plans/{month}/return', [TrainingPlanController::class, 'sendBack'])
         ->where('month', '\d{4}-\d{2}')->middleware('throttle:audited-writes')->name('training-plans.return');
+    // Platoon FTXs (13DEC26), scheduled from the platoon's training plan page. {unit} is capped globally.
+    Route::post('/reports/{unit}/ftxes', [PlatoonFtxController::class, 'store'])
+        ->middleware('throttle:audited-writes')->name('platoon-ftxes.store');
+    Route::put('/reports/{unit}/ftxes/{ftx}', [PlatoonFtxController::class, 'update'])
+        ->where('ftx', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('platoon-ftxes.update');
+    Route::delete('/reports/{unit}/ftxes/{ftx}', [PlatoonFtxController::class, 'destroy'])
+        ->where('ftx', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('platoon-ftxes.destroy');
 
     // The roster (Stories 2.8, 4.6, 4.7, 4.9): the selected unit's subtree, `?view=orbat|matrix`.
     // Scope-gated in the controller through the ScopeResolver (AD-8). A trooper opens on their own page
@@ -490,6 +499,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/settings/servers', [ServersController::class, 'index'])->name('settings.servers');
     Route::post('/settings/servers/fetch', [ServersController::class, 'fetch'])->middleware('throttle:server-fetch')->name('settings.servers.fetch');
     Route::patch('/settings/servers/{server}', [ServersController::class, 'update'])->middleware('throttle:audited-writes')->name('settings.servers.update');
+    // Read an operation, FTX or class again whose servers could not be read (#891): queued, capped like a fetch.
+    Route::post('/settings/servers/event-captures/{capture}/retry', [ServersController::class, 'retryEvent'])->where('capture', '[0-9]{1,18}')->middleware('throttle:server-fetch')->name('settings.servers.event-retry');
     // A connection test (#183) reads every source of the game over HTTP on the request, like fetching the servers, so
     // it shares that per-Admin cap.
     Route::post('/settings/servers/games/{game}/test', [ServersController::class, 'test'])->middleware('throttle:server-fetch')->name('settings.servers.test');
@@ -501,6 +512,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // The activity log (#382): the pages each person opened, for retracing a bug report. Admin-only, gated in the
     // controller like the audit log. Read-only, so no throttle.
     Route::get('/settings/activity-log', [ActivityLogController::class, 'index'])->name('settings.activity-log');
+
+    // Make-up checks (#661): hand-marked make-ups against what the game servers saw, per trooper and per leader.
+    // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.
+    Route::get('/settings/makeup-checks', [MakeupChecksController::class, 'index'])->name('settings.makeup-checks');
 
     // Placement changes: the moves the roster sync and Admins wrote, to catch a wrong milpac edit the day it happens.
     // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.

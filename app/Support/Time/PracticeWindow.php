@@ -37,6 +37,19 @@ final readonly class PracticeWindow
     }
 
     /**
+     * A week's one-off window (#392, 13DEC26): the hour from `$movedTo`, or up to `$movedUntil` when a platoon FTX stands
+     * in for the practice. Null when the week is not moved.
+     */
+    public static function moved(?DateTimeInterface $movedTo, ?DateTimeInterface $movedUntil = null): ?self
+    {
+        if ($movedTo === null) {
+            return null;
+        }
+
+        return $movedUntil !== null && $movedUntil > $movedTo ? self::between($movedTo, $movedUntil) : self::startingAt($movedTo);
+    }
+
+    /**
      * The slot's window in the week starting `$weekStart`: `$weekday` 0 Sunday to 6 Saturday (Carbon's day numbering) and
      * `$startMinute` minutes after 00:00Z.
      *

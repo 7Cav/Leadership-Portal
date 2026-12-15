@@ -15,6 +15,7 @@ import {
     PhKanban,
     PhKey,
     PhListMagnifyingGlass,
+    PhSealQuestion,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -76,6 +77,8 @@ export const NAV_GROUPS = [
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
             { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass, sensitive: true },
             { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints, sensitive: true },
+            // Hand-marked make-ups against what the game servers saw, per trooper and per leader (#661).
+            { label: 'Make-up checks', href: '/settings/makeup-checks', icon: PhSealQuestion, sensitive: true },
         ],
     },
     {
