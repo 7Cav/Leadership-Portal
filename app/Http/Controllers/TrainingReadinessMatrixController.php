@@ -8,9 +8,13 @@ use App\Kpi\Headcount;
 use App\Milpac\ReadinessMatrix;
 use App\Models\Unit;
 use App\Repositories\UnitRepository;
+use App\Support\Time\WeekLabel;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The training-readiness matrix for one unit (Story 6.9): who holds which course across it. It orchestrates only;
@@ -49,5 +53,37 @@ class TrainingReadinessMatrixController extends Controller
                 ->values()
                 ->all(),
         ]);
+    }
+
+    /** A course status as the matrix's legend names it, so the file reads as the page does. */
+    private const STATUS_LABELS = [
+        'qualified' => 'Qualified',
+        'in_progress' => 'In progress',
+        'required' => 'Required, not held',
+        'none' => 'Not held',
+    ];
+
+    /**
+     * The matrix as a CSV (`/readiness/{unit}/export`), under the same gate: one row per trooper with their section,
+     * rank and billet, then one column per course (by its code) holding their status on it.
+     */
+    public function export(Request $request, int $unit): StreamedResponse
+    {
+        $found = $this->pages->readiness($request->user(), $unit)->orAbort();
+        $matrix = $this->matrix->for($found);
+        $sections = collect($matrix['sections'])->keyBy('id');
+
+        return CsvDownload::make(
+            CsvDownload::filename('readiness', $found->callsign ?? $found->name, WeekLabel::date(CarbonImmutable::now())),
+            ['Section', 'Rank', 'Name', 'Billet', 'Role', ...array_column($matrix['courses'], 'code')],
+            array_map(fn (array $t) => [
+                ($section = $sections->get($t['sectionId'])) === null ? null : ($section['callsign'] ?? $section['name']),
+                $t['rankShort'],
+                $t['displayName'],
+                $t['billet'],
+                $t['role'],
+                ...array_map(fn (array $course) => self::STATUS_LABELS[$status = $t['statuses'][$course['id']] ?? 'none'] ?? Str::ucfirst(str_replace('_', ' ', $status)), $matrix['courses']),
+            ], $matrix['troopers']),
+        );
     }
 }

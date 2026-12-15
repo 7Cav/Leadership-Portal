@@ -1,0 +1,116 @@
+/* Printing a page, or saving it as a PDF (a weekly report, the readiness matrix, anything else).
+
+   The shell's chrome (the top bar, the trail and its notices) is marked `print:hidden` where it is drawn; the sidebar,
+   the tutorial frame and toasts are hidden here, with what every page shares. The page prints light whatever the
+   theme: lib/printTheme.js drops the dark class for the print and puts it back after. A table's header repeats on
+   every sheet and a row is never cut in two. Anything that scrolls on screen prints whole, and nothing sticks. */
+
+@media print {
+    @page {
+        margin: 12mm;
+    }
+
+    html,
+    body {
+        background: #fff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    /* Scrolling boxes print whole, sticky bars print in place. */
+    .overflow-auto,
+    .overflow-x-auto,
+    .overflow-y-auto {
+        overflow: visible !important;
+        max-height: none !important;
+    }
+
+    .sticky {
+        position: static !important;
+    }
+
+    thead {
+        display: table-header-group;
+    }
+
+    tr,
+    [role='row'],
+    figure {
+        break-inside: avoid;
+    }
+
+    h1,
+    h2,
+    h3 {
+        break-after: avoid;
+    }
+
+    /* The page's own buttons and toasts mean nothing on paper. A button that opens or closes a part of the page stays,
+       as the label of what it shows. */
+    main button:not([aria-expanded]),
+    [data-slot='page-actions'],
+    [data-slot='sidebar'],
+    [data-testid='tutorial-frame'],
+    [data-sonner-toaster],
+    [data-print-hide] {
+        display: none !important;
+    }
+
+    /* The page takes the whole sheet: no sidebar gap, no shell padding. */
+    [data-slot='sidebar-wrapper'],
+    [data-slot='sidebar-inset'] {
+        min-height: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: 0 !important;
+    }
+
+    main {
+        padding: 0 !important;
+    }
+
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    /* A wide table (the readiness matrix, `data-print-wide`) prints on landscape sheets, small, its column headings
+       turned on their side, so every course fits across the sheet. */
+    @page wide {
+        size: landscape;
+        margin: 8mm;
+    }
+
+    main:has([data-print-wide]) {
+        page: wide;
+    }
+
+    [data-print-wide] {
+        overflow: visible !important;
+    }
+
+    [data-print-wide] table {
+        width: auto !important;
+        font-size: 9px !important;
+    }
+
+    [data-print-wide] th,
+    [data-print-wide] td {
+        height: auto !important;
+        min-width: 0 !important;
+        padding: 2px 3px !important;
+        font-size: 9px !important;
+    }
+
+    /* A cell's own lines (a trooper's billet, a course's coverage) print as small as the cell, not at their screen size. */
+    [data-print-wide] th *,
+    [data-print-wide] td * {
+        font-size: inherit !important;
+        line-height: 1.25 !important;
+    }
+
+    [data-print-wide] thead th + th span {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+    }
+}

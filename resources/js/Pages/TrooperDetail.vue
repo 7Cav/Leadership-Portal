@@ -4,6 +4,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { PhArrowLeft, PhArrowSquareOut, PhEnvelopeSimple, PhSignOut } from '@phosphor-icons/vue';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
+import GameConnectionsPanel from '@/components/milpac/GameConnectionsPanel.vue';
 import MilpacPanel from '@/components/milpac/MilpacPanel.vue';
 import ReadinessMark from '@/components/milpac/ReadinessMark.vue';
 import StaffPracticesPanel from '@/components/milpac/StaffPracticesPanel.vue';
@@ -56,6 +57,8 @@ const props = defineProps({
     // True when the viewer opened their own page and their scope does not reach it (2026-10-28): it is theirs to read,
     // but their unit's roster is not, so the way back to it is left out.
     ownPage: { type: Boolean, default: false },
+    // `Milpac/GameConnections` (#175): every game with the ID they are linked by and when a capture last saw them.
+    gameConnections: { type: Object, default: null },
 });
 
 const status = computed(() => trooperStatusOf(props.trooper.status));
@@ -351,6 +354,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                     </template>
                 </MilpacPanel>
 
+                <GameConnectionsPanel v-if="gameConnections" :trooper-id="trooper.id" :connections="gameConnections" />
                 <StaffPracticesPanel v-if="staffPractices" :trooper-id="trooper.id" :staff-practices="staffPractices" />
 
                 <MilpacPanel title="Service record" data-testid="timeline-panel">
