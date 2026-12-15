@@ -70,6 +70,7 @@ import MotionCheck from '@/components/motion/MotionCheck.vue';
 import MotionSparks from '@/components/motion/MotionSparks.vue';
 import { useMotion } from '@/composables/useMotion';
 import CaptureStatus from '@/components/rollcall/CaptureStatus.vue';
+import DiscordPing from '@/components/rollcall/DiscordPing.vue';
 import IdentityLinkPopover from '@/components/rollcall/IdentityLinkPopover.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 import ClockChangeCard from '@/components/rollcall/ClockChangeCard.vue';
@@ -98,6 +99,7 @@ import {
     practiceLabel,
     practiceOf,
     signatureGroups,
+    signatureOf,
     signatureLabel,
     stepsOf,
     unlinkedLabel,
@@ -209,6 +211,8 @@ const props = defineProps({
     demoHistory: { type: Boolean, default: false },
     // cavbot2 is configured (0.9.0): the signatures step offers "Message on Discord" beside the forum PM links.
     discord: { type: Boolean, default: false },
+    // Epic 9.1: the last ping to sign per trooper and the troopers with no Discord linked, or null without CavBot.
+    discordPings: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -2086,6 +2090,17 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                 :disabled-reason="readOnlyReason"
                                 :before-link="beforeLink"
                                 @linked="onLinked"
+                            />
+                            <DiscordPing
+                                v-if="discordPings && week.isCurrent && signatureOf(trooper) === 'unsigned'"
+                                :section-id="section.id"
+                                :trooper-id="trooper.id"
+                                reason="rollcall-sign"
+                                :week="week.date"
+                                :name="displayName(trooper)"
+                                :last="discordPings.last?.[trooper.id] ?? null"
+                                :unlinked="(discordPings.unlinked ?? []).includes(trooper.id)"
+                                :disabled-reason="readOnlyReason"
                             />
                         </template>
                         <template #after>
