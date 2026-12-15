@@ -599,7 +599,7 @@ function runImport() {
                             <li v-for="entry in day.entries" :key="entry.line" class="flex items-baseline gap-2" :data-testid="`preview-entry-${entry.line}`">
                                 <span class="size-1.5 shrink-0 translate-y-[-2px] rounded-full bg-muted-foreground/60" aria-hidden="true" />
                                 <span class="min-w-0 flex-1" :class="{ 'text-muted-foreground line-through': skipped(entry), 'text-muted-foreground': entry.status === 'unchanged' }">
-                                    <span class="[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em]" v-html="emphasisHtml(entry.body)" />
+                                    <span class="[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-caption" v-html="emphasisHtml(entry.body)" />
                                     <span v-if="entry.details" class="text-muted-foreground" :data-testid="`preview-details-${entry.line}`">(with additional information)</span>
                                 </span>
                                 <Badge v-if="entry.major" variant="neutral" :data-testid="`preview-major-${entry.line}`">Major</Badge>
@@ -695,7 +695,7 @@ function runImport() {
                                     <span v-else class="mt-1 flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
                                         <span class="size-1.5 rounded-full bg-muted-foreground/60" />
                                     </span>
-                                    <span class="min-w-0 flex-1 break-words [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em]" data-testid="changelog-entry-body" v-html="emphasisHtml(entry.body)" />
+                                    <span class="min-w-0 flex-1 break-words [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-compact" data-testid="changelog-entry-body" v-html="emphasisHtml(entry.body)" />
                                     <Badge v-if="column.key === 'full' && entry.major" variant="gold" class="mt-px" :data-testid="`changelog-major-${entry.id}`">Major</Badge>
                                     <Badge v-if="kindOf(entry) === 'Security'" variant="neutral" class="mt-px" :data-testid="`${column.prefix}changelog-security-${entry.id}`">Security</Badge>
                                     <Badge
