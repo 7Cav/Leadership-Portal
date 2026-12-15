@@ -102,6 +102,13 @@
         font-size: 9px !important;
     }
 
+    /* A cell's own lines (a trooper's billet, a course's coverage) print as small as the cell, not at their screen size. */
+    [data-print-wide] th *,
+    [data-print-wide] td * {
+        font-size: inherit !important;
+        line-height: 1.25 !important;
+    }
+
     [data-print-wide] thead th + th span {
         writing-mode: vertical-rl;
         transform: rotate(180deg);
