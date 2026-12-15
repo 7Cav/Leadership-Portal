@@ -50,10 +50,10 @@ use TypeError;
  * And it is the read path to the forum calendar (#751): {@see exportCalendar()} reads the calendar's public iCalendar
  * export, with no credential, and only that.
  *
- * Its one write path is IMO.Bot (Epic 11): {@see startBotConversation()}, {@see inviteToBotConversation()} and
- * {@see replyInBotConversation()}, with the IMO.Bot account's own key (`imobot_api_key`, env only, AD-23). That key is a
- * user key, sent alone as `XF-Api-Key` and never with an `XF-Api-User` header, so the forum runs every call as IMO.Bot and
- * the portal cannot post as anyone else through this seam.
+ * Its one write path is the ICS forum PM (Epic 11): {@see startConversationAs()}, {@see inviteToConversationAs()} and
+ * {@see replyInConversationAs()}. They use a super user key (`pm_api_key`, env only, AD-23) with `XF-Api-User` set to
+ * the forum account of the leader who pressed Send, so the PM comes from that leader's own account (15DEC26). Every
+ * call names that account; the seam has no way to post without one.
  */
 class ForumApi
 {
@@ -263,26 +263,26 @@ class ForumApi
         return rtrim($this->config['base_url'], '/')."/threads/{$threadId}/";
     }
 
-    /** Whether IMO.Bot has its forum key on this install (Epic 11). Whether the feature is on is `portal.imobot`'s. */
-    public function botConfigured(): bool
+    /** Whether the portal may send ICS PMs (Epic 11): `portal.forum_pm` is on and the PM key is set. */
+    public function pmConfigured(): bool
     {
-        $key = $this->config['imobot_api_key'] ?? null;
+        $key = $this->config['pm_api_key'] ?? null;
 
-        return (bool) config('portal.imobot') && is_string($key) && trim($key) !== '';
+        return (bool) config('portal.forum_pm') && is_string($key) && trim($key) !== '';
     }
 
     /**
-     * Starts a forum conversation from IMO.Bot with `$recipientIds` (forum user ids), titled `$title`, with `$message`
+     * Starts a forum conversation from forum user `$asUserId` with `$recipientIds` (forum user ids), titled `$title`, with `$message`
      * (BBCode) as its first post: open for replies, closed to invites. Returns the conversation id.
      *
      * @param  list<int>  $recipientIds
      *
-     * @throws ForumRequestException when no IMO.Bot key is set, or the forum refuses, fails or answers with no conversation
+     * @throws ForumRequestException when no PM key is set, or the forum refuses, fails or answers with no conversation
      */
-    public function startBotConversation(array $recipientIds, string $title, string $message): int
+    public function startConversationAs(int $asUserId, array $recipientIds, string $title, string $message): int
     {
         $data = $this->sendForJson(
-            $this->withBotKey(new StartConversationRequest(array_values(array_unique(array_map('intval', $recipientIds))), $title, $message)),
+            $this->asUser($asUserId, new StartConversationRequest(array_values(array_unique(array_map('intval', $recipientIds))), $title, $message)),
             ForumRequestException::conversationFailed(...),
         );
 
@@ -296,28 +296,28 @@ class ForumApi
     }
 
     /**
-     * Has IMO.Bot invite `$recipientIds` (forum user ids) into a conversation it started.
+     * Has forum user `$asUserId` (the conversation's starter) invite `$recipientIds` (forum user ids) into it.
      *
      * @param  list<int>  $recipientIds
      *
-     * @throws ForumRequestException when no IMO.Bot key is set, or the forum refuses or fails
+     * @throws ForumRequestException when no PM key is set, or the forum refuses or fails
      */
-    public function inviteToBotConversation(int $conversationId, array $recipientIds): void
+    public function inviteToConversationAs(int $asUserId, int $conversationId, array $recipientIds): void
     {
         $this->sendForJson(
-            $this->withBotKey(new InviteToConversationRequest($conversationId, array_values(array_unique(array_map('intval', $recipientIds))))),
+            $this->asUser($asUserId, new InviteToConversationRequest($conversationId, array_values(array_unique(array_map('intval', $recipientIds))))),
             ForumRequestException::conversationFailed(...),
         );
     }
 
     /**
-     * Posts `$message` (BBCode) from IMO.Bot in a conversation it is in.
+     * Posts `$message` (BBCode) from forum user `$asUserId` in a conversation they are in.
      *
-     * @throws ForumRequestException when no IMO.Bot key is set, or the forum refuses or fails
+     * @throws ForumRequestException when no PM key is set, or the forum refuses or fails
      */
-    public function replyInBotConversation(int $conversationId, string $message): void
+    public function replyInConversationAs(int $asUserId, int $conversationId, string $message): void
     {
-        $this->sendForJson($this->withBotKey(new ReplyToConversationRequest($conversationId, $message)), ForumRequestException::conversationFailed(...));
+        $this->sendForJson($this->asUser($asUserId, new ReplyToConversationRequest($conversationId, $message)), ForumRequestException::conversationFailed(...));
     }
 
     /** The forum's address of a conversation, for Open the PM. */
@@ -327,18 +327,19 @@ class ForumApi
     }
 
     /**
-     * Applies IMO.Bot's own key, and only that: no `XF-Api-User`, so the forum runs the call as IMO.Bot. Checked before
+     * Applies the PM key with `XF-Api-User` set to `$asUserId`, so the forum runs the call as that person. Checked before
      * sending, so a missing key fails here.
      */
-    private function withBotKey(Request $request): Request
+    private function asUser(int $asUserId, Request $request): Request
     {
-        $key = $this->config['imobot_api_key'] ?? null;
+        $key = $this->config['pm_api_key'] ?? null;
 
         if (! is_string($key) || trim($key) === '') {
-            throw ForumRequestException::botKeyMissing();
+            throw ForumRequestException::pmKeyMissing();
         }
 
         $request->headers()->add('XF-Api-Key', $key);
+        $request->headers()->add('XF-Api-User', (string) $asUserId);
 
         return $request;
     }

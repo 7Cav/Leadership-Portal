@@ -149,9 +149,15 @@ class ForumRequestException extends RuntimeException
     }
 
     /** No IMO.Bot key on this install (Epic 11). */
-    public static function botKeyMissing(): self
+    /** The leader who pressed Send no longer has a forum account linked: the PM cannot come from them. */
+    public static function noSender(): self
     {
-        $exception = new self('IMO.Bot has no forum key, so it cannot send anything. Set IMOBOT_FORUM_API_KEY.');
+        return new self('The leader who sent it has no forum account linked any more, so it cannot come from them.');
+    }
+
+    public static function pmKeyMissing(): self
+    {
+        $exception = new self('The portal has no forum PM key, so it cannot send the PM. Set FORUM_PM_API_KEY.');
         $exception->notDelivered = true;
 
         return $exception;

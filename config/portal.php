@@ -55,10 +55,10 @@ return [
 
     'docs' => (bool) env('DOCS_ENABLED', false),
 
-    // IMO.Bot (Epic 11): the ICS page's Send via IMO.Bot, Join the PM and Auto-add. Off by default. On, it works only once
-    // the bot's forum key is set too (`services.sevencav.imobot_api_key`); without it the button stays greyed out. Turning
-    // it off hides every IMO.Bot option at once without a deploy; what was sent stays sent.
-    'imobot' => (bool) env('IMOBOT_ENABLED', false),
+    // ICS forum PMs (Epic 11): the ICS page's Send PM, Join the PM and Always add me. Off by default. On, it works only
+    // once the PM key is set too (`services.sevencav.pm_api_key`); without it the button stays greyed out. Turning it off
+    // hides every option at once without a deploy; what was sent stays sent.
+    'forum_pm' => (bool) env('FORUM_PM_ENABLED', false),
 
     // Where "Was this helpful? No" sends a reader: a forum thread or a mailto: link. Empty hides the link and the
     // page only thanks them; nothing is stored either way (#410).
