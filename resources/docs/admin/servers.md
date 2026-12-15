@@ -3,7 +3,7 @@ title: Servers
 summary: Choose which game servers the portal reads attendance from, which game each one is for, and check that the portal can read them.
 section: admin
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 audience: admin
 page: /settings/games?tab=servers
 ---
@@ -51,5 +51,11 @@ The unit runs a CRCON for each Hell Let Loose server, both WW2 and Vietnam. Once
 1. Open a game's connections from its **Reading** status and choose **Test again**.
 2. The portal reads each of its servers over the last ten minutes, the same way a capture does, and lists what each one answered. It only reads: nothing is sent to the game server and no attendance is marked.
 3. The outcome is kept as that server's last read or last failure.
+
+## When a feed keeps failing
+
+1. When a server's feed fails 3 reads in a row, the holders of S6 1IC and S6 2IC are told in the bell, with the game, the server, since when and the last reason. Every capture and every test counts as a read.
+2. They are told once for that run of failures, and again when the feed answers. One read that answers ends the run, so a feed that fails now and then does not alert.
+3. Choosing the notification opens this tab. The number of failed reads is `FEED_ALERT_AFTER_FAILURES` in the portal's settings; 0 turns the alert off.
 
 > [!good-to-know] What this changes, and how to undo it: once a game has a selected server, only its selected training servers are read for attendance; a public one never is. Untick **Selected** and save to stop reading a server. A server the services no longer list is marked **No longer listed** and is kept, so its past captures still show.
