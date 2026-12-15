@@ -725,7 +725,7 @@ function useSuggestion() {
                                 <button v-if="save.state === 'error'" type="button" class="underline underline-offset-2 hover:text-foreground" @click="saveDraft">Retry</button>
                             </template>
                             </span>
-                            <span v-if="!readOnlyNote && !editing"><span class="max-sm:hidden">· </span>frozen with the report when you send</span>
+                            <span v-if="!readOnlyNote && !editing" class="max-sm:basis-full max-sm:first-letter:uppercase"><span class="max-sm:hidden">· </span>frozen with the report when you send</span>
                         </p>
                     </div>
 
