@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
+import { useMediaQuery } from '@vueuse/core';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     PhArrowsClockwise,
@@ -1541,19 +1542,40 @@ const hasNotice = computed(() =>
 );
 
 const pickerOpen = ref(false);
+// A phone held upright, and a phone either way up: the head folds down there so the steps start on the first
+// screen. Upright, the actions share the week's line and take short labels; either way up, the training card waits for
+// Review and post, where the post uses it (the head's line already names the practice day). Desktop is unchanged.
+const phone = useMediaQuery('(max-width: 639px)');
+const compact = useMediaQuery('(max-width: 639px), (max-height: 500px) and (max-width: 1023px)');
 // The head keeps one meta line, as the story does (Story 10.12 review findings): the close time, the roster sync, the
 // practice slot and the practice confirmation fold under Details, opened from the More menu. On the three-step flow
 // the fold opens on its own when it holds something to do: no practice slot, or a practice that is over and not
 // confirmed yet. The guided flow asks for the confirmation on its Close step instead (Story 10.12 story match). It
 // never closes on its own.
 const detailsOpen = ref(false);
+// Opened by the page rather than by the reader: on a phone the fold then shows only what is asked of them.
+const detailsAuto = ref(false);
 // The slot editor lives in the fold, so anything that opens it opens the fold first.
 function editSlot() {
     detailsOpen.value = true;
     nextTick(() => slotEditor.value?.startEditing());
 }
-const detailsWanted = computed(() => !cycle.value && Boolean(slotMissing.value || (rows.value.length && !upcoming.value && !confirmation.value && practiceOver.value && editable.value)));
-watch(detailsWanted, (wanted) => wanted && (detailsOpen.value = true), { immediate: true });
+function toggleDetails() {
+    detailsOpen.value = !detailsOpen.value;
+    detailsAuto.value = false;
+}
+// On a phone a missing slot does not open the fold: the critical notice above it already asks for the slot.
+const confirmWanted = computed(() => Boolean(rows.value.length && !upcoming.value && !confirmation.value && practiceOver.value && editable.value));
+const detailsWanted = computed(() => !cycle.value && Boolean((slotMissing.value && !compact.value) || confirmWanted.value));
+watch(
+    detailsWanted,
+    (wanted) => {
+        if (!wanted || detailsOpen.value) return;
+        detailsOpen.value = true;
+        detailsAuto.value = true;
+    },
+    { immediate: true },
+);
 const practiceFilter = ref('all');
 // The Sign and mark step's folds and its More menu's toggle (Story 10.12 story match): the unmatched players' panel,
 // the guests, the counts and keys, and each row's recent weeks.
@@ -1654,7 +1676,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
         <!-- Page head (Story 10.12, story match): the section in words, its callsign as a small tag, the week and its practice
              in one line, and Switch section. The week arrows, the stage, the slot, the confirmation and the week's details
              sit in the More menu and the Details fold under the head. -->
-        <PageHeader :title="sectionTitle">
+        <PageHeader :title="sectionTitle" meta-actions>
             <template #title-suffix>
                 <span class="ml-2 align-middle font-mono text-[13px] font-normal text-muted-foreground" data-testid="section-designation">{{ section.designation }}</span>
             </template>
@@ -1667,14 +1689,14 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         <PhCircleNotch v-if="autosave.state.value === 'saving'" class="size-4 animate-spin" aria-hidden="true" />
                         <PhCloudSlash v-else-if="autosave.state.value === 'error'" class="size-4 text-destructive" aria-hidden="true" />
                         <PhCloudCheck v-else-if="autosave.state.value === 'saved'" class="size-4 text-success" aria-hidden="true" />
-                        <span>
+                        <span :class="phone && 'sr-only'">
                             <template v-if="savedClock">Saved <TimeAgo :at="autosave.savedAt.value" quiet>{{ savedClock }}</TimeAgo></template>
                             <template v-else>{{ saveLabel }}</template>
                         </span>
                     </template>
                 </span>
-                <Button variant="ghost" size="sm" data-testid="switch-section" @click="pickerOpen = true">
-                    Switch section<PhCaretDown class="text-muted-foreground" />
+                <Button variant="ghost" size="sm" :aria-label="phone ? 'Switch section' : undefined" data-testid="switch-section" @click="pickerOpen = true">
+                    {{ phone ? 'Switch' : 'Switch section' }}<PhCaretDown class="text-muted-foreground" />
                 </Button>
                 <MoreMenu label="More for this roll call" testid="rollcall-more">
                     <template #default="{ item }">
@@ -1715,7 +1737,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         <button v-if="canWrite" type="button" :class="item" :disabled="Boolean(slotDisabled)" :title="slotDisabled ?? undefined" data-testid="menu-edit-slot" @click="editSlot()">
                             <PhClock class="size-4 text-muted-foreground" aria-hidden="true" />Practice slot
                         </button>
-                        <button type="button" :class="item" :aria-expanded="detailsOpen" aria-controls="week-details" data-testid="week-details-toggle" @click="detailsOpen = !detailsOpen">
+                        <button type="button" :class="item" :aria-expanded="detailsOpen" aria-controls="week-details" data-testid="week-details-toggle" @click="toggleDetails()">
                             <PhCaretDown :class="['size-4 text-muted-foreground transition-transform', detailsOpen && 'rotate-180']" aria-hidden="true" />{{ detailsOpen ? 'Hide week details' : 'Week details' }}
                         </button>
                         <Link :href="listHref" :class="item" data-testid="choose-section">All sections</Link>
@@ -1740,10 +1762,10 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
             </template>
             <template #details>
                 <div v-show="detailsOpen" id="week-details" class="contents" data-testid="week-details">
-                    <span class="inline-flex items-center gap-1.5">
+                    <span v-if="!(compact && detailsAuto)" class="inline-flex items-center gap-1.5" data-testid="signatures-close">
                         <PhClock class="size-4" aria-hidden="true" />Signatures close {{ closesLabel }}
                     </span>
-                    <span class="inline-flex items-center gap-1.5" data-testid="roster-provenance">
+                    <span v-if="!(compact && detailsAuto)" class="inline-flex items-center gap-1.5" data-testid="roster-provenance">
                         <PhArrowsClockwise class="size-4" aria-hidden="true" />
                         <template v-if="syncedLabel">Roster from {{ roster.source }}, synced <TimeAgo :at="roster.syncedAt">{{ syncedLabel }}</TimeAgo></template>
                         <template v-else>Roster from {{ roster?.source ?? 'milpac' }}, not synced yet</template>
@@ -1762,7 +1784,8 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                     />
                     <!-- Next week has had no practice yet, so there is nothing to confirm. -->
                     <span v-if="rows.length && !upcoming" class="inline-flex flex-wrap items-center gap-2" data-testid="confirm-cluster">
-                        <Badge variant="neutral" :class="cn('font-normal', confirmation && 'border-success/35 bg-success/8 text-success')" data-testid="confirm-badge">
+                        <!-- On a phone the two buttons say it without the badge until it is confirmed, so they fit one line. -->
+                        <Badge v-if="confirmation || !phone" variant="neutral" :class="cn('font-normal', confirmation && 'border-success/35 bg-success/8 text-success')" data-testid="confirm-badge">
                             <PhCheckCircle v-if="confirmation" aria-hidden="true" />{{
                                 confirmation ? (confirmedHeld ? 'Practice took place' : 'Practice did not take place') : 'Not confirmed'
                             }}
@@ -1774,10 +1797,11 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                             :variant="confirmation ? 'ghost' : 'secondary'"
                             :disabled="!editable || confirming || !practiceOver"
                             :title="readOnlyReason ?? notOverReason ?? confirmationLabel ?? undefined"
+                            :aria-label="phone && confirmation ? 'Change to: took place' : undefined"
                             data-testid="confirm-practice"
                             @click="confirmPractice(true)"
                         >
-                            <PhCheck v-if="!confirmation" />{{ confirmation ? 'Change to: took place' : 'Confirm practice took place' }}
+                            <PhCheck v-if="!confirmation" />{{ confirmation ? (phone ? 'Change' : 'Change to: took place') : phone ? 'Practice took place' : 'Confirm practice took place' }}
                         </Button>
                         <Button
                             v-if="!confirmation || confirmedHeld"
@@ -1785,10 +1809,11 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                             variant="ghost"
                             :disabled="!editable || confirming || !practiceOver"
                             :title="readOnlyReason ?? notOverReason ?? confirmationLabel ?? undefined"
+                            :aria-label="phone && confirmation ? 'Change to: did not take place' : undefined"
                             data-testid="confirm-not-held"
                             @click="confirmPractice(false)"
                         >
-                            {{ confirmation ? 'Change to: did not take place' : 'Practice did not take place' }}
+                            {{ confirmation ? (phone ? 'Change' : 'Change to: did not take place') : phone ? 'Did not take place' : 'Practice did not take place' }}
                         </Button>
                     </span>
                 </div>
@@ -1862,9 +1887,10 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
             </template>
         </PageHeader>
 
-        <!-- The week's training (#703): on the three-step flow above the steps; on the cycle it sits on the Create step. -->
+        <!-- The week's training (#703): on the three-step flow above the steps; on the cycle it sits on the Create step. On a
+             phone it waits for Review and post, under the steps (below). -->
         <TrainingCard
-            v-if="training && !cycle"
+            v-if="training && !cycle && !compact"
             class="mb-6"
             :section-id="section.id"
             :week="week.date"
@@ -1927,6 +1953,21 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
             </nav>
 
             <div class="min-w-0">
+        <TrainingCard
+            v-if="training && !cycle && compact && panel === 'review'"
+            class="mb-6"
+            :section-id="section.id"
+            :week="week.date"
+            :training="training"
+            :start="trainingStart"
+            :editable="editable"
+            :disabled-reason="readOnlyReason"
+            :can-change-date="canWrite && Boolean(currentSlot)"
+            @updated="onTraining"
+            @dirty="(value) => (trainingDirty = value)"
+            @locked="router.reload()"
+            @change-date="editSlot()"
+        />
         <!-- The new flow's create step (#703): the form until the roll call is created, then what was created. -->
         <template v-if="panel === 'create'">
             <RollcallCreate
