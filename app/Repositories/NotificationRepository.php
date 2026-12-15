@@ -20,6 +20,12 @@ interface NotificationRepository
 
     public function unreadCountFor(int $userId): int;
 
+    /**
+     * Whether the user already has a notification of `$kind` carrying `$key` in its data, read or not: how a reminder
+     * is sent once per week per person. One that was read and later pruned no longer counts.
+     */
+    public function hasKeyed(int $userId, string $kind, string $key): bool;
+
     /** Mark one of the user's notifications read. False when the user has none with that id. */
     public function markRead(int $userId, string $id): bool;
 

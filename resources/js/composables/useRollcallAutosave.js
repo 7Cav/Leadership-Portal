@@ -60,7 +60,9 @@ export const whenLeft = () => leaving;
 // turns a trooper id into a name for messages. `onLeave` hears the troopers the server says are on
 // leave this week (a leave synced after the page loaded), so the page can lock their rows. `onRejected`
 // hears the troopers whose marks were refused for good, so the page can stop showing marks that never saved.
-// `onLocked` runs once, when a save finds the week locked.
+// `onLocked` runs once, when a save finds the week locked. `onMakeupRefused` hears a make-up the server would not take
+// (#661: the section does not count it, or the practice or event is not one of the week), with the reason; that
+// trooper's practice mark is dropped and everything else saves again at once.
 export function useRollcallAutosave({
     url,
     week,
@@ -68,11 +70,12 @@ export function useRollcallAutosave({
     onLeave = () => {},
     onRejected = () => {},
     onLocked = () => {},
+    onMakeupRefused = () => {},
     nameOf = (id) => `#${id}`,
     post = postJson,
     now = () => Date.now(),
 }) {
-    // trooperId → { status?, rollcall?, notBefore }
+    // trooperId → { status?, makeup?, rollcall?, notBefore }; `makeup` is what a make-up stands for (#661).
     const pending = new Map();
     const state = ref('idle'); // idle | saving | saved | error | locked
     const savedAt = ref(null);
@@ -112,6 +115,7 @@ export function useRollcallAutosave({
         entries.map(([trooperId, entry]) => ({
             trooper_id: trooperId,
             ...(entry.status !== undefined && { status: entry.status }),
+            ...(entry.status === 'makeup' && entry.makeup && { makeup: entry.makeup }),
             ...(entry.rollcall !== undefined && { rollcall: entry.rollcall }),
         }));
 
@@ -124,11 +128,12 @@ export function useRollcallAutosave({
         timer = setTimeout(() => flush(), delay);
     }
 
-    function queue(trooperId, field, value, { holdMs = 0 } = {}) {
+    function queue(trooperId, field, value, { holdMs = 0, makeup = null } = {}) {
         if (locked.value || rejected.value.includes(trooperId)) return;
         if (field === 'status' && onLeaveIds.value.includes(trooperId)) return;
         const entry = pending.get(trooperId) ?? { notBefore: 0 };
         entry[field] = value;
+        if (field === 'status') entry.makeup = value === 'makeup' ? makeup : undefined;
         // A fresh change by hand releases any hold: the leader has decided.
         entry.notBefore = holdMs ? Math.max(entry.notBefore, now() + holdMs) : 0;
         pending.set(trooperId, entry);
@@ -184,6 +189,7 @@ export function useRollcallAutosave({
             .then((result) => {
                 const refused = result.status === 422 && Array.isArray(result.data?.rejected) ? new Set(result.data.rejected) : null;
                 const leaveCovered = refused && result.data.reason === 'loa_covered';
+                const makeupRefused = refused && result.data.reason === 'makeup_refused';
 
                 if (result.ok && result.data?.savedAt) {
                     state.value = 'saved';
@@ -211,6 +217,20 @@ export function useRollcallAutosave({
                     sync();
                     state.value = 'idle';
                     notify(onLeave, [...refused], 'onLeave');
+                } else if (makeupRefused && refused.size) {
+                    // A make-up the server would not take (#661): drop just those practice marks, send the rest again.
+                    for (const [id, entry] of ready) {
+                        const merged = { ...entry, notBefore: 0, ...(pending.get(id) ?? {}) };
+                        if (refused.has(id) && merged.status === entry.status) {
+                            delete merged.status;
+                            delete merged.makeup;
+                        }
+                        if (merged.status === undefined && merged.rollcall === undefined) pending.delete(id);
+                        else pending.set(id, merged);
+                    }
+                    sync();
+                    state.value = 'idle';
+                    notify(onMakeupRefused, { ids: [...refused], message: result.data.message }, 'onMakeupRefused');
                 } else if (refused?.size) {
                     // Drop the refused troopers for good and send everyone else again at once.
                     rejected.value = [...new Set([...rejected.value, ...refused])];

@@ -2,6 +2,7 @@
 
 use App\Commands\Attendance\AttendanceMark;
 use App\Commands\Attendance\InvalidAttendanceMarkException;
+use App\Commands\Attendance\MakeupBasis;
 use App\Commands\Attendance\MarkAttendance;
 use App\Commands\Attendance\MarkAttendanceForbiddenException;
 use App\Commands\Attendance\MarkAttendanceHandler;
@@ -10,6 +11,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
 use App\Models\AuditLogEntry;
+use App\Models\MakeupKind;
 use App\Models\RollcallSignature;
 use App\Models\SectionPractice;
 use App\Models\Trooper;
@@ -85,7 +87,7 @@ it('updates a repeated mark for the same trooper and week rather than duplicatin
         new AttendanceMark($this->troopers[0]->id, AttendanceStatus::Missed),
     ]);
     mark($this->leader, $this->section->id, $this->moment, [
-        new AttendanceMark($this->troopers[0]->id, AttendanceStatus::Makeup),
+        new AttendanceMark($this->troopers[0]->id, AttendanceStatus::Makeup, makeup: new MakeupBasis(MakeupKind::ServerHour, note: 'Training server, SSG Smith present')),
     ]);
 
     $row = Attendance::query()->sole();
@@ -228,13 +230,13 @@ it('rolls the whole batch back — practice, marks and audit — when a write fa
 
         public function __construct(private readonly AttendanceRepository $inner) {}
 
-        public function markPractice(SectionPractice $practice, int $trooperId, AttendanceStatus $status, AttendanceSource $source): Attendance
+        public function markPractice(SectionPractice $practice, int $trooperId, AttendanceStatus $status, AttendanceSource $source, ?array $makeup = null): Attendance
         {
             if (++$this->calls === 2) {
                 throw new RuntimeException('write failed mid-batch');
             }
 
-            return $this->inner->markPractice($practice, $trooperId, $status, $source);
+            return $this->inner->markPractice($practice, $trooperId, $status, $source, $makeup);
         }
 
         public function markPracticeAuto(SectionPractice $practice, int $trooperId): ?Attendance
@@ -242,9 +244,9 @@ it('rolls the whole batch back — practice, marks and audit — when a write fa
             return $this->inner->markPracticeAuto($practice, $trooperId);
         }
 
-        public function markMakeupAuto(SectionPractice $practice, int $trooperId): ?Attendance
+        public function markMakeupAuto(SectionPractice $practice, int $trooperId, ?array $makeup = null): ?Attendance
         {
-            return $this->inner->markMakeupAuto($practice, $trooperId);
+            return $this->inner->markMakeupAuto($practice, $trooperId, $makeup);
         }
 
         public function clearMakeupAuto(SectionPractice $practice, int $trooperId): ?Attendance
