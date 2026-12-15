@@ -96,7 +96,7 @@ class RollcallGuests
         return $unit instanceof Unit && $unit->type !== UnitType::Section && $unit->type !== UnitType::Group ? $unit : null;
     }
 
-    /** Who entered a staff entry, as the milpac words it ("Hale.S for Vasquez.R" for an Admin acting as them). */
+    /** Who entered a hand-added guest or staff entry, as the milpac words it ("Hale.S for Vasquez.R" for an Admin acting as them). */
     private static function enteredBy(CrossSectionSighting $row): ?string
     {
         return match (true) {
@@ -126,11 +126,7 @@ class RollcallGuests
             'source' => $row->source,
             // "Hale.S for Vasquez.R" when an Admin acting as the leader added them, "Hale.S acting as Section Leader
             // 2/1/A/1-7" when an Admin holding the billet did (#379).
-            'recordedBy' => ! $row->isManual() ? null : match (true) {
-                $row->recordedByAdmin !== null => "{$row->recordedByAdmin->username} for {$row->recordedBy?->username}",
-                $row->recordedAsUnit !== null => "{$row->recordedBy?->username} acting as {$row->recordedAsUnit->billet()}",
-                default => $row->recordedBy?->username,
-            },
+            'recordedBy' => $row->isManual() ? self::enteredBy($row) : null,
             'makeupMissing' => $makeupMissing && $row->isManual(),
             'staffGuest' => false,
         ];

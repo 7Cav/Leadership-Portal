@@ -1,5 +1,6 @@
 <script setup>
 import { shownCallsign } from '@/lib/callsign';
+import { useMediaQuery } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import {
@@ -140,7 +141,12 @@ function storedHidden() {
     }
 }
 const hidden = ref(storedHidden());
-const shows = (key) => !hidden.value.includes(key);
+// On a phone the billet and MOS go on a line under the trooper's name instead of their own columns, so the name and
+// billet read together without scrolling the grid sideways (the other columns still scroll).
+const phone = useMediaQuery('(max-width: 639px)');
+const PHONE_UNDER_NAME = ['billet', 'mos'];
+const shows = (key) => !hidden.value.includes(key) && !(phone.value && PHONE_UNDER_NAME.includes(key));
+const underName = (row) => (phone.value ? [!hidden.value.includes('billet') && billetText(row), !hidden.value.includes('mos') && row.trooper.mos && mosLabel(row.trooper.mos)].filter(Boolean).join(' · ') : '');
 // The shown columns between Trooper and the strip, which a section header row leaves blank.
 const middleSpan = computed(() => ['billet', 'mos', 'status', 'tis', 'tig'].filter(shows).length);
 // Trooper and the "⋯" column, plus whatever is shown.
@@ -656,6 +662,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                                     </Link>
                                     <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" quiet />
                                 </div>
+                                <p v-if="underName(row)" class="mt-0.5 text-[12px] leading-snug text-muted-foreground" :class="root.type !== 'section' ? 'pl-[3.125rem]' : 'pl-[1.625rem]'" data-testid="under-name">{{ underName(row) }}</p>
                             </td>
                             <td v-if="shows('billet')">
                                 <span class="inline-flex items-center gap-1.5">

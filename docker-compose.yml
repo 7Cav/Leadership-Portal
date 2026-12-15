@@ -19,6 +19,14 @@ x-app: &app
     # A folder next to this file, not a named volume, so a backup of the stack directory holds the uploads.
     - ./data/storage:/var/www/html/storage/app
   networks: [internal]
+  # The image runs as www-data (uid 33) and nginx listens on 8080, so no process needs a capability or a setuid
+  # binary. s6-overlay starts without either.
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  # Per container, so a runaway job or request can't starve the host. Size them from `docker stats` (docker/README.md).
+  mem_limit: ${APP_MEM_LIMIT:-1g}
+  cpus: ${APP_CPUS:-1}
+  pids_limit: ${APP_PIDS_LIMIT:-512}
   depends_on:
     mysql:
       condition: service_healthy
@@ -74,7 +82,7 @@ services:
         condition: service_healthy
 
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
     container_name: portal-db
     restart: unless-stopped
     environment:
@@ -85,6 +93,10 @@ services:
     volumes:
       - mysql:/var/lib/mysql
     networks: [internal]
+    # The entrypoint starts as root and drops to the mysql user with gosu, so the default capabilities stay.
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${MYSQL_MEM_LIMIT:-1g}
+    pids_limit: ${MYSQL_PIDS_LIMIT:-512}
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s

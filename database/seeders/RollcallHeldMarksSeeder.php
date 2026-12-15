@@ -20,8 +20,8 @@ use Illuminate\Database\Seeder;
  * page. Seeded by the e2e setup beside the other seeders under its own company and usernames. A held
  * mark can only be checked once (a saved practice mark cannot be cleared), so each way of leaving
  * gets its own section and leader: `Quinn.A` (next step, then browser Back), `Novak.B` (next step),
- * `Ortiz.C` (a link to another week) and `Patel.D` (closing the tab). Refuses to run outside local,
- * testing and e2e: its users lead real units by billet.
+ * `Ortiz.C` (a link to another week), `Patel.D` (closing the tab) and `Rossi.E` (the Reports link).
+ * Refuses to run outside local, testing and e2e: its users lead real units by billet.
  */
 class RollcallHeldMarksSeeder extends Seeder
 {
@@ -33,6 +33,7 @@ class RollcallHeldMarksSeeder extends Seeder
         '2/1/E/1-7' => ['Novak.B', ['Castro.L', 'Dahl.S']],
         '3/1/E/1-7' => ['Ortiz.C', ['Egan.P', 'Frey.M']],
         '4/1/E/1-7' => ['Patel.D', ['Gallo.R', 'Holm.K']],
+        '5/1/E/1-7' => ['Rossi.E', ['Ilic.J', 'Jansen.V']],
     ];
 
     public function run(): void

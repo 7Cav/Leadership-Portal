@@ -42,9 +42,3 @@ audience: everyone
 - Unit game: the game a unit plays, set on Org structure. Every unit under it plays the same game unless it has its own.
 - Unmatched player: someone the game server saw at a practice who is not linked to any trooper yet.
 - JSAM: Joint Service Achievement Medal. A guest who keeps attending another unit's practices may be a candidate.
-
-## Counseling
-
-- DCS: Developmental Counseling Statement, a non-punitive written counseling of a trooper, filed with its signed document.
-- LOR: Letter of Reprimand, a punitive written reprimand, filed with its signed document.
-- No favorable action: the 30 days after an LOR. The counseling panel shows the date it ends.

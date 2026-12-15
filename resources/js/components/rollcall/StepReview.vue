@@ -74,14 +74,14 @@ const weeksText = (weeks) => `${weeks.length === 1 ? 'the week' : 'the weeks'} $
 <template>
     <div
         v-if="blockers.length && !upcoming"
-        class="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/7 px-3.5 py-3 text-[13px]"
+        class="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 max-sm:flex-wrap bg-warning/7 px-3.5 py-3 text-[13px]"
         data-testid="review-blockers"
     >
         <PhWarning class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-        <div class="flex-1 space-y-1">
+        <div class="flex-1 space-y-1 max-sm:basis-[calc(100%-1.625rem)] max-sm:[overflow-wrap:anywhere]">
             <p v-for="blocker in blockers" :key="blocker">{{ blocker }}</p>
         </div>
-        <Button v-if="counts.unmarked" variant="secondary" size="sm" @click="emit('go', fixStep)">Fix in step {{ fixStep }}</Button>
+        <Button v-if="counts.unmarked" variant="secondary" size="sm" class="max-sm:ml-[1.625rem]" @click="emit('go', fixStep)">Fix in step {{ fixStep }}</Button>
     </div>
 
     <div class="mt-4 grid gap-4 xl:grid-cols-2">

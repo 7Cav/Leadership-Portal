@@ -77,19 +77,3 @@ The controller gates the unit with the ScopeResolver (AD-8): a unit outside the 
 whatever link led there, and view-as narrows it (AD-9). The milpac's quick action (6.7) links to the trooper's
 platoon; that link is convenience, this gate is the boundary. Reads are constant in the number of troopers and
 courses.
-
-## Counseling (#381)
-
-`CounselingHistory::for($trooper, $seesDcs, $seesLor, $changes, $files)` returns the milpac's `counseling` prop: the
-DCSs and LORs the viewer may see, newest first (`{id, type, typeLabel, kind, kindLabel, kindAssumed, date, reason,
-issuer, document: {name, size}, driveStatus, flags, canChange}`), the `warnings` banner (no favorable action, for 30
-days after the latest LOR) and, for each type in `$files` and each kind, the `forecast` the filing form reads.
-
-`CounselingStanding` holds the rules (2026-10-28, after the 7Cav wiki), pure and unit-tested: each record is weighed
-against the records dated before it, on the ladder it is for (`CounselingKind`: a missed section practice or rollcall,
-or other conduct; no kind is ruled as other conduct), so a flag stays with a record whatever today is. The forecast is
-a list of date ranges, each with the flags a new record dated in it would earn, so the form never works the rules out
-itself. Who sees which type and who may change a record come in from the controller
-(`Authorization\CounselingAccess`), and a type the viewer may not see is never read into the result, so neither the
-records nor the flags can give it away. The controller adds `sees`, `canFile` and `departed` (the trooper has left the
-Cav: read-only for everyone).

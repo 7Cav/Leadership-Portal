@@ -82,13 +82,13 @@ const BATTALION = { id: 2, label: '1-7', type: 'battalion' };
 const HEALTH = {
     unit: { id: 3, label: '1/A/1-7' },
     week: '2026-10-03',
-    sp: 0.75,
-    rc: 0.9,
+    sp: { numerator: 3, denominator: 4 },
+    rc: { numerator: 9, denominator: 10 },
     headcount: 14,
     inRollcall: 12,
     atRisk: 1,
     staff: { met: 1, total: 2 },
-    trend: [{ week: '2026-10-03', sp: 0.75, rc: 0.9, headcount: 14, inRollcall: 12, atRisk: 1 }],
+    trend: [{ week: '2026-10-03', sp: { numerator: 3, denominator: 4 }, rc: { numerator: 9, denominator: 10 }, headcount: 14, inRollcall: 12, atRisk: 1 }],
 };
 
 const page = (props = {}) =>
