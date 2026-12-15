@@ -416,7 +416,7 @@ describe("Ics page", () => {
         expect(groups[0].findAll("option")).toHaveLength(2);
     });
 
-    it("shows Send via IMO.Bot greyed out once above the list until it is switched on, and only to a leader who may mark", () => {
+    it("shows Send PM greyed out once above the list until it is switched on, and only to a leader who may mark", () => {
         const wrapper = factory();
         const bot = wrapper.get('[data-testid="ics-bot"]');
 
@@ -488,7 +488,7 @@ describe("Ics page", () => {
         ).toBe(false);
     });
 
-    describe("IMO.Bot switched on", () => {
+    describe("Send PM switched on", () => {
         const on = { available: true, autoAdd: [{ unitId: 9, name: "1/B", on: false }] };
 
         it("previews one trooper's message, lets the leader edit it, and sends what they wrote", async () => {
@@ -511,7 +511,7 @@ describe("Ics page", () => {
             );
         });
 
-        it("says Sending while IMO.Bot has it, names a trooper with no forum account, and offers Join on a bot PM", () => {
+        it("says Sending while the PM goes out, names a trooper with no forum account, and offers Join on a bot PM", () => {
             const wrapper = factory({
                 bot: on,
                 troopers: [
@@ -528,7 +528,7 @@ describe("Ics page", () => {
             expect(wrapper.find('[data-testid="ics-row-1"] [data-testid="ics-bot-sending"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="ics-row-2"] [data-testid="ics-no-forum"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="ics-row-3"] [data-testid="ics-join"]').exists()).toBe(true);
-            expect(wrapper.get('[data-testid="ics-row-3"] [data-testid="ics-sent"]').text()).toContain("by IMO.Bot");
+            expect(wrapper.get('[data-testid="ics-row-3"] [data-testid="ics-sent"]').text()).toContain("by SGT A");
             expect(wrapper.find('[data-testid="ics-auto-add-9"]').exists()).toBe(true);
         });
     });

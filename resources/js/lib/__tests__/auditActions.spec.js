@@ -58,6 +58,7 @@ const WRITTEN = [
         'game_server.updated',
         'guest.recorded',
         'guest.removed',
+        'ics.auto_add_ended',
         'ics.auto_add_off',
         'ics.auto_add_on',
         'ics.bot_failed',
