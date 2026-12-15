@@ -31,8 +31,8 @@ function mountLayout({ url = '/home', bookmarks = null } = {}) {
     return mount(AppLayout, { slots: { default: '<p>Page body</p>' }, attachTo: document.body });
 }
 
-function shared({ items = [], current = null, limit = 10 } = {}) {
-    return { limit, items, current };
+function shared({ items = [], current = null, limit = 10, hidden = 0 } = {}) {
+    return { limit, hidden, items, current };
 }
 
 const rosterPage = (bookmarkId = null) => ({ route: 'roster.index', params: { unit: 41 }, label: 'Roster 2/B/2-7', bookmarkId });
@@ -164,6 +164,20 @@ describe('bookmarks', () => {
 
             const button = wrapper.get('[data-testid="bookmark-toggle"]');
             expect(button.attributes('aria-label')).toBe('All 10 bookmark slots are in use. Remove one to add this page.');
+            expect(button.attributes('aria-disabled')).toBe('true');
+
+            await button.trigger('click');
+            expect(mockRouter.post).not.toHaveBeenCalled();
+        });
+
+        it('counts bookmarks to switched-off pages against the limit and says so', async () => {
+            const items = Array.from({ length: 8 }, (_, i) => ({ id: 100 + i, label: `Roster ${i}`, href: `/roster/${200 + i}` }));
+            wrapper = mountLayout({ url: '/roster/41', bookmarks: shared({ items, hidden: 2, current: rosterPage() }) });
+
+            const button = wrapper.get('[data-testid="bookmark-toggle"]');
+            expect(button.attributes('aria-label')).toBe(
+                'All 10 bookmark slots are in use, 2 by pages switched off for now. Remove one to add this page.',
+            );
             expect(button.attributes('aria-disabled')).toBe('true');
 
             await button.trigger('click');

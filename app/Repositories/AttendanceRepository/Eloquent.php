@@ -249,11 +249,19 @@ class Eloquent implements AttendanceRepository
 
     public function countingWindow(Unit $unit, CarbonInterface $firstWeek, CarbonInterface $lastWeek, bool $includeDeparted = false): CountingWindow
     {
-        $population = $includeDeparted
-            ? Trooper::query()->whereIn('troopers.primary_section_id', Unit::query()->active()->select('id')->where('path', 'like', "{$unit->path}%"))
-            : Trooper::query()->assignedWithin($unit);
+        if (! $includeDeparted) {
+            return $this->countingMarksFor(Trooper::query()->assignedWithin($unit), $firstWeek, $lastWeek);
+        }
 
-        return $this->countingMarksFor($population, $firstWeek, $lastWeek);
+        $population = Trooper::query()->onRosterWithin($unit, WeekOf::requireStart($firstWeek));
+        // The week each departed trooper of the population left in (#1026): no mark is built for a week after it.
+        $leftIn = (clone $population)
+            ->whereNotIn('troopers.status', TrooperStatus::servingValues())
+            ->pluck('troopers.departed_at', 'troopers.id')
+            ->map(fn ($at) => WeekOf::start(CarbonImmutable::parse($at, 'UTC'))->toDateString())
+            ->all();
+
+        return $this->countingMarksFor($population, $firstWeek, $lastWeek, $leftIn);
     }
 
     public function countingWindowAsPlaced(Unit $unit, CarbonInterface $firstWeek, CarbonInterface $lastWeek): CountingWindow
@@ -301,22 +309,24 @@ class Eloquent implements AttendanceRepository
      * either section counts as signed.
      *
      * @param  Builder<Trooper>  $population
+     * @param  array<int, string>  $leftIn  trooper id => the week start (`Y-m-d`) a departed trooper left in: no mark after it
      */
-    private function countingMarksFor(Builder $population, CarbonInterface $firstWeek, CarbonInterface $lastWeek): CountingWindow
+    private function countingMarksFor(Builder $population, CarbonInterface $firstWeek, CarbonInterface $lastWeek, array $leftIn = []): CountingWindow
     {
         $from = WeekOf::requireStart($firstWeek);
         $to = WeekOf::requireStart($lastWeek);
         $placements = $this->placements->sectionsByWeek($population, $from, $to);
 
-        return $this->countingMarksFrom($placements, $from, $to, $placements->current);
+        return $this->countingMarksFrom($placements, $from, $to, $placements->current, $leftIn);
     }
 
     /**
      * The marks half of {@see countingMarksFor()}, for placements already read.
      *
      * @param  array<int, int>  $countIn  trooper id => the section they count in, for the window's `sections`
+     * @param  array<int, string>  $leftIn  trooper id => the week start (`Y-m-d`) a departed trooper left in: no mark after it
      */
-    private function countingMarksFrom(PlacementWeeks $placements, CarbonImmutable $from, CarbonImmutable $to, array $countIn): CountingWindow
+    private function countingMarksFrom(PlacementWeeks $placements, CarbonImmutable $from, CarbonImmutable $to, array $countIn, array $leftIn = []): CountingWindow
     {
         $sectionIds = $placements->sectionIds();
 
@@ -391,6 +401,11 @@ class Eloquent implements AttendanceRepository
             ksort($weeks);
 
             foreach ($weeks as $week => $sections) {
+                // A week that opened after the one they left in has no mark, nor does any later one (sorted above).
+                if (isset($leftIn[$trooperId]) && $week > $leftIn[$trooperId]) {
+                    break;
+                }
+
                 // Plain arrays, not collections: this runs once per trooper-week.
                 $options = [];
                 foreach ($sections as $sectionId) {

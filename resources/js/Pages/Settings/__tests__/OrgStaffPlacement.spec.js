@@ -1,6 +1,13 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import OrgStructure from '../OrgStructure.vue';
+import { DEBOUNCE_MS } from '@/composables/useTrooperSearch';
+
+// The trooper pickers wait for a pause in typing before they search.
+const afterPause = async () => {
+    await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS));
+    await flushPromises();
+};
 import { searchLabels } from '@/testing/searchSelect';
 
 // Staff, ELOA and New Recruit placement on the org page (decided 2026-10-24): HQ staff counted in their unit, New
@@ -165,7 +172,7 @@ describe('Settings/OrgStructure placement', () => {
 
             await panel.find('[data-testid="acting-search"]').setValue('Tay');
             await panel.find('[data-testid="acting-search"]').trigger('input');
-            await flushPromises();
+            await afterPause();
             const results = wrapper.findAll('[data-testid="acting-result"]');
             // A departed trooper cannot lead, so is not offered.
             expect(results.map((result) => result.text())).toEqual(['SGT Taylor.C']);
@@ -177,6 +184,51 @@ describe('Settings/OrgStructure placement', () => {
             await wrapper.find('[data-testid="acting-assign"]').trigger('click');
 
             expect(routerPost).toHaveBeenCalledWith('/settings/org-structure/2/acting-lead', { trooper_id: 7, reason: 'Runs the 1st starter platoon.' }, expect.any(Object));
+        });
+
+        it('hides an earlier list and says the search limit was hit, so nobody picks from a stale answer', async () => {
+            vi.stubGlobal(
+                'fetch',
+                vi
+                    .fn()
+                    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ troopers: [{ id: 71, displayName: 'PVT Smalls.B', departed: false }], more: false }) })
+                    .mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({ message: 'Too Many Attempts.' }) }),
+            );
+            const units = UNITS.map((unit) => (unit.id === 2 ? { ...unit, acting_lead_allowed: true } : unit));
+            const wrapper = mountPage({ isAdmin: true, units });
+
+            await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+            const search = wrapper.find('[data-testid="acting-search"]');
+            await search.setValue('sm');
+            await afterPause();
+            expect(wrapper.findAll('[data-testid="acting-result"]')).toHaveLength(1);
+            await search.setValue('smith');
+            await afterPause();
+
+            expect(wrapper.find('[data-testid="acting-search-throttled"]').text()).toContain('Too many searches');
+            expect(wrapper.find('[data-testid="acting-result"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="acting-search-empty"]').exists()).toBe(false);
+        });
+
+        it('says when the acting lead search failed, and tries again on request', async () => {
+            const fetchMock = vi
+                .fn()
+                .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+                .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ troopers: [{ id: 7, displayName: 'SGT Taylor.C', departed: false }], more: false }) });
+            vi.stubGlobal('fetch', fetchMock);
+            const units = UNITS.map((unit) => (unit.id === 2 ? { ...unit, acting_lead_allowed: true } : unit));
+            const wrapper = mountPage({ isAdmin: true, units });
+
+            await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+            await wrapper.find('[data-testid="acting-search"]').setValue('Tay');
+            await afterPause();
+            expect(wrapper.find('[data-testid="acting-search-error"]').exists()).toBe(true);
+
+            await wrapper.find('[data-testid="acting-search-retry"]').trigger('click');
+            await flushPromises();
+
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(wrapper.findAll('[data-testid="acting-result"]').map((result) => result.text())).toEqual(['SGT Taylor.C']);
         });
 
         it('lets an Admin remove an acting lead only with a reason', async () => {

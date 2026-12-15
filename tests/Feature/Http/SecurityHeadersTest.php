@@ -134,7 +134,7 @@ it('sends HSTS in production over HTTPS', function () {
 
     $response = $this->get('https://localhost/login')->assertOk();
 
-    expect($response->headers->get('Strict-Transport-Security'))->toBe('max-age=31536000');
+    expect($response->headers->get('Strict-Transport-Security'))->toBe('max-age=31536000; includeSubDomains');
 });
 
 it('withholds HSTS in production over plain HTTP, where browsers ignore it anyway', function () {

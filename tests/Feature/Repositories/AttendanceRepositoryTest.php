@@ -210,10 +210,34 @@ it('reads a departed trooper\'s marks only when asked to include them (2.8)', fu
     $week = CarbonImmutable::parse('2026-06-27 00:00:00', 'UTC');
     $practice = SectionPractice::factory()->create(['section_id' => $section->id, 'week_start' => $week]);
     $this->repo->markPractice($practice, $trooper->id, AttendanceStatus::Present, AttendanceSource::Manual);
-    $trooper->update(['status' => 'inactive']);
+    $trooper->forceFill(['status' => 'inactive', 'departed_at' => $week->addDays(2)])->save();
 
     expect($this->repo->countingMarks($section, $week, $week))->toBeEmpty()
         ->and($this->repo->countingMarks($section, $week, $week, includeDeparted: true)->sole()->status)->toBe(AttendanceStatus::Present);
+});
+
+// #1026: the departed population is who left inside the window, and their marks stop after the week they left in.
+it('includes only the departed troopers who left inside the window, with no mark after the week they left in', function () {
+    [$section, $trooper] = countingFixture();
+    $before = Trooper::factory()->create();
+    $unknown = Trooper::factory()->create();
+    $first = CarbonImmutable::parse('2026-06-13 00:00:00', 'UTC');
+    $practices = collect(range(0, 2))->map(fn (int $i) => SectionPractice::factory()->create(['section_id' => $section->id, 'week_start' => $first->addWeeks($i)]));
+
+    foreach ([$trooper, $before, $unknown] as $t) {
+        $t->forceFill(['primary_section_id' => $section->id])->save();
+        $practices->each(fn (SectionPractice $p) => $this->repo->markPractice($p, $t->id, AttendanceStatus::Present, AttendanceSource::Manual));
+    }
+
+    // Left on the Tuesday of the window's second week; one left the second before it opened; one when, unknown.
+    $trooper->forceFill(['status' => 'inactive', 'departed_at' => $first->addWeek()->addDays(3)])->save();
+    $before->forceFill(['status' => 'inactive', 'departed_at' => $first->subSecond()])->save();
+    $unknown->forceFill(['status' => 'inactive', 'departed_at' => null])->save();
+
+    $marks = $this->repo->countingMarks($section, $first, $first->addWeeks(2), includeDeparted: true);
+
+    expect($marks->pluck('trooperId')->unique()->values()->all())->toBe([$trooper->id])
+        ->and($marks->map(fn (CountingMark $m) => $m->weekStart->toDateString())->all())->toBe(['2026-06-13', '2026-06-20']);
 });
 
 it('refuses a counting-mark span that does not start and end on week boundaries', function () {
