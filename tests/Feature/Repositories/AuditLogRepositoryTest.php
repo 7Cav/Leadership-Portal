@@ -334,8 +334,9 @@ it('refuses to log a batch mutation that does not return an AuditedBatch', funct
 
 it('reads the newest entry of an action with its actor, or null when there is none (#1032)', function () {
     $actor = User::factory()->create();
-    AuditLogEntry::factory()->create(['actor_id' => $actor->id, 'action' => 'org_structure.imported', 'created_at' => '2026-12-01 10:00:00']);
+    // Written before the older one, so the newest by time is not the newest by id.
     $newest = AuditLogEntry::factory()->create(['actor_id' => $actor->id, 'action' => 'org_structure.imported', 'created_at' => '2026-12-06 10:00:00']);
+    AuditLogEntry::factory()->create(['actor_id' => $actor->id, 'action' => 'org_structure.imported', 'created_at' => '2026-12-01 10:00:00']);
     AuditLogEntry::factory()->create(['actor_id' => $actor->id, 'action' => 'unit.created', 'created_at' => '2026-12-07 10:00:00']);
 
     $latest = app(AuditLogRepository::class)->latestOf('org_structure.imported');
