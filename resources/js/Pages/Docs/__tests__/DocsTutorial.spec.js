@@ -130,6 +130,13 @@ describe('Tutorial step', () => {
         expect(wrapper.get('[data-testid="tutorial-back"]').attributes('href')).toBe('/docs/tutorial/first');
     });
 
+    it('links the video walkthrough on docs home beside the steps', () => {
+        const wrapper = step(0);
+
+        expect(wrapper.get('[data-testid="tutorial-walkthrough"]').attributes('href')).toBe('/docs#walkthrough');
+        expect(wrapper.get('[data-testid="tutorial-walkthrough"]').text()).toMatch(/^Watch it as a video, \d+ minutes?$/);
+    });
+
     it('marks the step done on Next, remembers it in this browser, and moves on', async () => {
         const wrapper = step(0);
         await wrapper.get('[data-testid="tutorial-next"]').trigger('click');

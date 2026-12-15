@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhCheck, PhCheckCircle, PhClock } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhCheck, PhCheckCircle, PhClock, PhPlayCircle } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import DocsLayout from '@/components/docs/DocsLayout.vue';
 import GuideFeedback from '@/components/docs/GuideFeedback.vue';
@@ -9,6 +9,10 @@ import { usePageTrail } from '@/composables/usePageTrail';
 import { useTutorialProgress } from '@/composables/useTutorialProgress';
 import { openablePage } from '@/lib/docs';
 import { Checkbox } from '@/components/ui/checkbox';
+import film from '@/lib/walkthrough.json';
+
+// The video walkthrough on docs home (#890), linked beside the steps: the same week, to watch instead of read.
+const filmMinutes = Math.max(1, Math.round(film.seconds / 60));
 
 // One step of the getting started tutorial: "Step 3 of 8" with a bar of every step, the step's text (the same
 // renderer as a guide), "Try it" into the real portal page, and Back and Next. Moving on with Next marks the step
@@ -157,6 +161,14 @@ function advance() {
                         </Link>
                     </li>
                 </ol>
+                <Link
+                    href="/docs#walkthrough"
+                    class="mt-2 flex items-center gap-2.5 rounded-md border-t border-border px-1.5 pt-3 pb-1 hover:underline"
+                    data-testid="tutorial-walkthrough"
+                >
+                    <PhPlayCircle class="size-4 shrink-0 text-[var(--nav-active-icon)]" aria-hidden="true" />
+                    <span>Watch it as a video, {{ filmMinutes }} {{ filmMinutes === 1 ? 'minute' : 'minutes' }}</span>
+                </Link>
             </nav>
         </template>
     </DocsLayout>
