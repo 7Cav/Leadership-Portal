@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\AuditedBatch;
 use App\Repositories\CrossSectionSightingRepository;
+use App\Repositories\EventCaptureRepository;
 use App\Repositories\MakeupCheckRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperRepository;
@@ -82,6 +83,7 @@ class MarkAttendanceHandler
         private readonly MakeupCheckRepository $makeupChecks,
         private readonly UserRepository $users,
         private readonly ActingFor $acting,
+        private readonly EventCaptureRepository $eventCaptures,
     ) {}
 
     /**
@@ -435,6 +437,57 @@ class MarkAttendanceHandler
     }
 
     /**
+     * The automatic make-up of an operation or FTX the game servers saw a trooper at (#891): written on each trooper's
+     * own section's practice for the event's Cav week, standing for the event (`makeup_kind`, `makeup_event_id`), under
+     * every guard {@see preMarkMakeups()} keeps: no week before the floor, a sent report or a confirmed practice, no
+     * leave that covers the week, and never over a leader's mark, `present` or `loa`. A trooper whose section's
+     * accountability options do not count the kind ({@see AccountabilityRules::makeupRefusal()}) is skipped, and so is
+     * one the event's sightings no longer show for {@see CaptureEventHandler::OPERATION_MINUTES}. An S7 class is never
+     * given one here: the leader confirms it with S7 first.
+     *
+     * @param  list<int>  $trooperIds
+     */
+    public function preMarkEventMakeups(int $eventId, MakeupKind $kind, CarbonImmutable $weekStart, array $trooperIds, int $minimum, int|string $triggeredBy = 'system'): MakeupMarkResult
+    {
+        $trooperIds = array_values(array_unique($trooperIds));
+        sort($trooperIds);
+
+        if ($trooperIds === [] || ! in_array($kind, [MakeupKind::Operation, MakeupKind::Ftx], true)) {
+            return new MakeupMarkResult(kept: count($trooperIds));
+        }
+
+        if (WeekOf::isBeforeFloor($weekStart)) {
+            return new MakeupMarkResult(locked: count($trooperIds));
+        }
+
+        $own = $this->troopers->ownSectionsInWeek($trooperIds, $weekStart);
+        $result = new MakeupMarkResult;
+        $bySection = [];
+
+        foreach ($trooperIds as $trooperId) {
+            $sectionId = $own[$trooperId] ?? null;
+
+            if ($sectionId === null || $this->accountability->makeupRefusal($sectionId, $kind) !== null) {
+                $result = $result->plus(new MakeupMarkResult(kept: 1));
+
+                continue;
+            }
+
+            $bySection[$sectionId][] = $trooperId;
+        }
+
+        ksort($bySection);
+        $basis = ['makeup_kind' => $kind->value, 'makeup_event_id' => $eventId];
+        $supportedBy = fn (array $ids) => $this->eventCaptures->trooperIdsSeenAt($eventId, $ids, $minimum);
+
+        foreach ($bySection as $sectionId => $ids) {
+            $result = $result->plus($this->makeupIn($sectionId, $weekStart, $ids, $triggeredBy, $supportedBy, $basis));
+        }
+
+        return $result;
+    }
+
+    /**
      * Which of `$trooperIds`, guests at `$host`, still lack the automatic makeup {@see preMarkMakeups()} would write for
      * them now (the guest list's "Retry makeup", after a makeup step that failed). Read only, under the same guards
      * without the locks: none in a week before the floor; none placed nowhere, in the host itself, or in a unit that
@@ -503,9 +556,11 @@ class MarkAttendanceHandler
      *
      * @param  list<int>  $trooperIds  in id order
      */
-    private function makeupIn(int $sectionId, CarbonImmutable $weekStart, array $trooperIds, int|string $triggeredBy): MakeupMarkResult
+    private function makeupIn(int $sectionId, CarbonImmutable $weekStart, array $trooperIds, int|string $triggeredBy, ?Closure $supportedBy = null, ?array $basis = null): MakeupMarkResult
     {
         $all = count($trooperIds);
+        // Another section's practice stands on a guest sighting in the week; an operation on its own event sighting.
+        $supportedBy ??= fn (array $ids) => $this->sightings->trooperIdsSeenInWeek($ids, $weekStart);
 
         // A primary section that is not a section unit has no practice to hold the makeup.
         if ($this->units->find($sectionId)?->type !== UnitType::Section) {
@@ -518,19 +573,19 @@ class MarkAttendanceHandler
 
         // Nobody here could take a makeup (or nothing supports one any more): leave the section's week
         // without a practice row rather than create an empty one.
-        if ($this->sightings->trooperIdsSeenInWeek($trooperIds, $weekStart) === [] || $this->makeupCandidates($sectionId, $weekStart, $trooperIds) === []) {
+        if ($supportedBy($trooperIds) === [] || $this->makeupCandidates($sectionId, $weekStart, $trooperIds) === []) {
             return new MakeupMarkResult(kept: $all);
         }
 
         $written = [];
-        $mutation = function () use ($sectionId, $weekStart, $trooperIds, &$written) {
+        $mutation = function () use ($sectionId, $weekStart, $trooperIds, $supportedBy, $basis, &$written) {
             if ($this->reports->isSentFor($sectionId, $weekStart)) {
                 throw RollcallWeekLockedException::for($sectionId, $weekStart);
             }
 
             // Before the practice's lock (the order an Undo takes them in reverse would deadlock): the sightings that
             // still support a makeup, held until this commits. An Undo that removed the last one meanwhile leaves none.
-            $supported = $this->sightings->trooperIdsSeenInWeek($trooperIds, $weekStart);
+            $supported = $supportedBy($trooperIds);
 
             if ($supported === []) {
                 throw new NoAutoMakeupException;
@@ -545,7 +600,7 @@ class MarkAttendanceHandler
             $written = [];
 
             foreach (array_intersect($this->makeupCandidates($sectionId, $weekStart, $trooperIds), $supported) as $trooperId) {
-                $row = $this->attendance->markMakeupAuto($practice, $trooperId);
+                $row = $this->attendance->markMakeupAuto($practice, $trooperId, $basis);
 
                 if ($row !== null) {
                     $written[] = $row;

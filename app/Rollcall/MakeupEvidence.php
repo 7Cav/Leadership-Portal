@@ -10,6 +10,7 @@ use App\Models\CrossSectionSighting;
 use App\Models\MakeupKind;
 use App\Repositories\CalendarEventRepository;
 use App\Repositories\CrossSectionSightingRepository;
+use App\Repositories\EventCaptureRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\UnitRepository;
 use Carbon\CarbonImmutable;
@@ -20,10 +21,11 @@ use Carbon\CarbonImmutable;
  * enough, decided 13DEC26), it only shows what the portal saw.
  *
  * The evidence, for a trooper in a Cav week:
- * - `seen`: the game server saw them there (a capture of the host practice's slot hour).
+ * - `seen`: the game server saw them there (a capture of the host practice's slot hour, or of the event, #891).
  * - `listed`: not read from a server, but the host section's leader listed them as a guest.
  * - `not_seen`: the portal read the servers for it and they were not there.
- * - `unknown`: the portal has nothing to compare (the host practice was never read, or the kind is not read at all).
+ * - `unknown`: the portal has nothing to compare (the host practice or event was never read, or the kind is not read
+ *   at all: a server hour, an event off the calendar).
  */
 final class MakeupEvidence
 {
@@ -43,6 +45,7 @@ final class MakeupEvidence
         private readonly CrossSectionSightingRepository $sightings,
         private readonly CalendarEventRepository $events,
         private readonly UnitRepository $units,
+        private readonly EventCaptureRepository $eventCaptures,
     ) {}
 
     /**
@@ -88,7 +91,49 @@ final class MakeupEvidence
             return $hostSectionId === null ? self::UNKNOWN : $this->practiceEvidence($trooperId, $weekStart, $hostSectionId);
         }
 
+        // An operation, FTX, class or other event on the calendar, once the event capture has read it (#891): seen on
+        // any game's read of it, else not seen. Never read (no end time, no server, a server down): nothing to say.
+        if ($eventId !== null && $kind !== MakeupKind::ServerHour) {
+            $reads = $this->eventCaptures->sightingOf($eventId, $trooperId);
+
+            return match (true) {
+                $reads === [] => self::UNKNOWN,
+                in_array(true, array_column($reads, 'seen'), true) => self::SEEN,
+                default => self::NOT_SEEN,
+            };
+        }
+
         return self::UNKNOWN;
+    }
+
+    /**
+     * The S7 classes the game servers saw each of `$trooperIds` at in the Cav week of `$weekStart` (#891), earliest
+     * first: the roll call's hint to confirm with S7 or the graduation post before marking the make-up (decided 13DEC26:
+     * a class is never a make-up on the servers' word alone).
+     *
+     * @param  list<int>  $trooperIds
+     * @return array<int, list<array{eventId: int, name: string, url: ?string, minutes: ?int}>>
+     */
+    public function classesSeen(array $trooperIds, CarbonImmutable $weekStart): array
+    {
+        $start = $weekStart->utc()->startOfDay();
+        $seen = [];
+
+        foreach ($this->eventCaptures->seenBetween($trooperIds, $start, $start->addDays(7)) as $row) {
+            if ($row['kind'] !== 'class' || isset($seen[$row['trooperId']][$row['eventId']])) {
+                continue;
+            }
+
+            $event = $this->event($row['eventId']);
+            $seen[$row['trooperId']][$row['eventId']] = [
+                'eventId' => $row['eventId'],
+                'name' => $event?->title ?? 'S7 class',
+                'url' => $event?->url,
+                'minutes' => $row['minutes'],
+            ];
+        }
+
+        return array_map(array_values(...), $seen);
     }
 
     /** "Make-up at 2-1's practice", "Operation: Op Thunder", "S7 class: Basic Rifleman", "Server hour: …". */

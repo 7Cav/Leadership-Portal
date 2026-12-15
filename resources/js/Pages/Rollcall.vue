@@ -231,8 +231,11 @@ watch(
     () => props.troopers,
     (troopers) => {
         const shown = new Map(rows.value.map((trooper) => [trooper.id, trooper]));
+        // A class or FTX the servers saw is only offered as a make-up of a kind the section counts: the save refuses any other.
+        const counted = props.makeupChoices ? new Set((props.makeupChoices.kinds ?? []).filter((item) => item.allowed).map((item) => item.kind)) : null;
         rows.value = troopers.map((trooper) => {
             const row = { ...trooper };
+            if (counted && row.classesSeen?.length) row.classesSeen = row.classesSeen.filter((item) => counted.has(item.kind ?? 'class'));
             const mine = shown.get(trooper.id);
             if (mine && autosave?.isPending(trooper.id, 'status')) Object.assign(row, { status: mine.status, source: mine.source, makeupSource: mine.makeupSource ?? null });
             if (mine && autosave?.isPending(trooper.id, 'rollcall')) row.rollcall = mine.rollcall;
@@ -401,6 +404,13 @@ const makeupAsk = ref({ open: false, trooper: null, options: {}, preset: null })
 
 function askMakeup(trooper, options = {}, preset = null) {
     makeupAsk.value = { open: true, trooper, options, preset };
+}
+
+// "Accept make-up" on an S7 class the servers saw them at (#891): the dialog opens on that class, and still asks how
+// the leader confirmed it with S7.
+function acceptClass(trooper, eventId) {
+    if (!editable.value || isLocked(trooper)) return;
+    askMakeup(trooper, {}, { kind: 'class', event_id: eventId });
 }
 
 function confirmMakeup(basis) {
@@ -2151,6 +2161,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         :excusing="excusing"
                         @set="(trooper, kind, value) => set(trooper, kind, value)"
                         @count="countWeek"
+                        @accept-class="acceptClass"
                     >
                         <template #capture>
                             <CaptureStatus
@@ -2485,6 +2496,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                     :excusing="excusing.has(trooper.id)"
                                     @set="(value) => set(trooper, 'practice', value)"
                                     @count="(count) => countWeek(trooper, count)"
+                                    @accept-class="(eventId) => acceptClass(trooper, eventId)"
                                 />
                             </div>
                         </div>

@@ -103,4 +103,15 @@ class Eloquent implements CalendarEventRepository
     {
         return CalendarEvent::query()->find($id);
     }
+
+    public function endingBetween(CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        return CalendarEvent::query()
+            ->whereNotNull('ends_at')
+            ->where('ends_at', '>=', $from->utc())
+            ->where('ends_at', '<', $to->utc())
+            ->orderBy('ends_at')
+            ->orderBy('id')
+            ->get();
+    }
 }

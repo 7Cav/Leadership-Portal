@@ -507,6 +507,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/settings/servers', [ServersController::class, 'index'])->name('settings.servers');
     Route::post('/settings/servers/fetch', [ServersController::class, 'fetch'])->middleware('throttle:server-fetch')->name('settings.servers.fetch');
     Route::patch('/settings/servers/{server}', [ServersController::class, 'update'])->middleware('throttle:audited-writes')->name('settings.servers.update');
+    // Read an operation, FTX or class again whose servers could not be read (#891): queued, capped like a fetch.
+    Route::post('/settings/servers/event-captures/{capture}/retry', [ServersController::class, 'retryEvent'])->where('capture', '[0-9]{1,18}')->middleware('throttle:server-fetch')->name('settings.servers.event-retry');
     // A connection test (#183) reads every source of the game over HTTP on the request, like fetching the servers, so
     // it shares that per-Admin cap.
     Route::post('/settings/servers/games/{game}/test', [ServersController::class, 'test'])->middleware('throttle:server-fetch')->name('settings.servers.test');

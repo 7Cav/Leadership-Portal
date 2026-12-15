@@ -120,6 +120,7 @@ final class RollcallRoster
         $roles = $this->fireteams->roles($section, $placed);
         $guests = $this->sightings->firstGuestInWeek($placed->pluck('id')->all(), $weekStart);
         $badges = $this->qualifications->forSection($section, $placed);
+        $classes = $this->makeupEvidence->classesSeen($placed->pluck('id')->map(fn ($id) => (int) $id)->all(), $weekStart);
 
         $troopers = $placed->map(fn (Trooper $trooper) => [
             'id' => $trooper->id,
@@ -152,6 +153,9 @@ final class RollcallRoster
             // What a make-up stands for (#661), as marked by hand or given for an operation, and whether the game servers
             // back it; "No source recorded" on a hand-marked one from before 0.10.0. Null for any other mark.
             'makeupSource' => $this->makeupEvidence->forMark($marks->get($trooper->id), $weekStart),
+            // The S7 classes the game servers saw them at this week (#891), while their mark is still open (none, or
+            // missed): the leader confirms with S7 or the graduation post, then marks the make-up. Empty otherwise.
+            'classesSeen' => in_array($marks->get($trooper->id)?->status, [null, AttendanceStatus::Missed], true) ? ($classes[$trooper->id] ?? []) : [],
             'priorStatus' => $prior->get($trooper->id)?->status->value,
             // The Cav join date, so a week before it reads "not in the unit yet" as on the roster matrix.
             'joined' => $trooper->tis?->toDateString(),
