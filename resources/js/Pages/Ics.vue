@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
     NativeSelect,
     NativeSelectOption,
@@ -57,6 +58,8 @@ const props = defineProps({
         type: Object,
         default: () => ({ total: 0, sent: 0, newWaiting: 0 }),
     },
+    // IMO.Bot (Epic 11): `{ available, autoAdd: [{ unitId, name, on }] }`. `available` is false until S6 switches it on.
+    bot: { type: Object, default: () => ({ available: false, autoAdd: [] }) },
     // A trooper who arrived this many days ago or less is new.
     newDays: { type: Number, default: 30 },
     // How long a leader's "started" note shows, in minutes.
@@ -149,6 +152,19 @@ function startedText(trooper) {
     return `${note.byName ?? "Another leader"} started it ${minutes < 1 ? "just now" : `${minutes} min ago`}`;
 }
 const sentBy = (trooper) => trooper.sent?.byName ?? trooper.sent?.by;
+// "Sent 07DEC26 07 40Z by SSG Leader.A", or "... by IMO.Bot for SSG Leader.A" (Epic 11).
+const sentText = (trooper) => {
+    const by = sentBy(trooper);
+    const bot = trooper.sent.via === "bot";
+
+    return [
+        `Sent ${forumZulu(trooper.sent.at)}`,
+        bot ? "by IMO.Bot" : null,
+        by ? `${bot ? "for" : "by"} ${by}` : null,
+    ]
+        .filter(Boolean)
+        .join(" ");
+};
 
 function mark(trooper, sent) {
     busy.value = trooper.id;
@@ -281,6 +297,104 @@ function setFrom(trooper, event) {
     if (value === (trooper.from ?? "")) return;
     setKind(trooper, trooper.type, value === "" ? null : value);
 }
+
+// IMO.Bot (Epic 11): the leader picks troopers, previews each message (and may edit it when sending one), and presses
+// Send. The bot starts a forum conversation with the trooper, the section's SL and ASL and the leader; the row shows
+// Sending until it went. Nothing is sent without the leader pressing Send.
+const botOpen = ref(false);
+const botPicked = ref([]);
+const botText = ref("");
+const botBusy = ref(false);
+const botReady = (trooper) =>
+    !trooper.sent &&
+    trooper.hasForum &&
+    !["queued", "sending"].includes(trooper.bot?.status);
+const botCandidates = computed(() => props.troopers.filter(botReady));
+function openBot() {
+    botPicked.value = botCandidates.value
+        .filter((trooper) => trooper.isNew)
+        .map((trooper) => trooper.id);
+    if (botPicked.value.length === 0 && botCandidates.value.length === 1)
+        botPicked.value = [botCandidates.value[0].id];
+    syncBotText();
+    botOpen.value = true;
+}
+function syncBotText() {
+    const one =
+        botPicked.value.length === 1
+            ? props.troopers.find((trooper) => trooper.id === botPicked.value[0])
+            : null;
+    botText.value = one?.message ?? "";
+}
+function toggleBot(trooper, on) {
+    botPicked.value = on
+        ? [...botPicked.value, trooper.id]
+        : botPicked.value.filter((id) => id !== trooper.id);
+    syncBotText();
+}
+function sendBot() {
+    const messages = {};
+    for (const id of botPicked.value) {
+        const trooper = props.troopers.find((row) => row.id === id);
+        if (trooper)
+            messages[id] =
+                botPicked.value.length === 1 ? botText.value : trooper.message;
+    }
+    botBusy.value = true;
+    error.value = null;
+    router.post(
+        `/ics/${props.section.id}/bot`,
+        { messages },
+        {
+            preserveScroll: true,
+            only: LIVE,
+            onSuccess: () => (botOpen.value = false),
+            onError: (errors) =>
+                (error.value = errors.ics ?? Object.values(errors)[0] ?? null),
+            onHttpException: onHttpException(
+                "IMO.Bot did not take the ICS",
+                (text) => (error.value = text),
+            ),
+            onFinish: () => (botBusy.value = false),
+        },
+    );
+}
+function join(trooper) {
+    busy.value = trooper.id;
+    error.value = null;
+    router.post(
+        `/ics/${props.section.id}/troopers/${trooper.id}/join`,
+        {},
+        {
+            preserveScroll: true,
+            only: LIVE,
+            onError: (errors) =>
+                (error.value = errors.ics ?? Object.values(errors)[0] ?? null),
+            onHttpException: onHttpException(
+                "You were not added to the conversation",
+                (text) => (error.value = text),
+            ),
+            onFinish: () => (busy.value = null),
+        },
+    );
+}
+function setAutoAdd(unit, on) {
+    error.value = null;
+    router.post(
+        `/ics/units/${unit.unitId}/auto-add`,
+        { on },
+        {
+            preserveScroll: true,
+            only: ["bot"],
+            onError: (errors) =>
+                (error.value = errors.ics ?? Object.values(errors)[0] ?? null),
+            onHttpException: onHttpException(
+                "Auto-add was not changed",
+                (text) => (error.value = text),
+            ),
+        },
+    );
+}
 </script>
 
 <template>
@@ -328,8 +442,8 @@ function setFrom(trooper, event) {
         </div>
 
         <span id="ics-bot-later" class="sr-only"
-            >Coming later: IMO.Bot sends the ICS for you and adds the section's
-            leaders to the PM.</span
+            >IMO.Bot is not switched on yet. S6 turns it on once it has its
+            forum key.</span
         >
         <EmptyState
             v-if="!section"
@@ -468,13 +582,12 @@ function setFrom(trooper, event) {
                     <h2 class="text-sm font-semibold">
                         {{ section.designation }} troopers
                     </h2>
-                    <!-- Planned, not built (07DEC26): IMO.Bot sends the PM and adds the leaders to it. Shown greyed
-                         out once for the list, so leaders know it is coming (live feedback 11DEC26: not on every row). -->
+                    <!-- IMO.Bot (Epic 11): once above the list. Greyed out until S6 switches it on. -->
                     <span
-                        v-if="canMark"
+                        v-if="canMark && !bot.available"
                         tabindex="0"
                         class="ml-auto"
-                        title="Coming later: IMO.Bot sends the ICS for you and adds the section's leaders to the PM."
+                        title="Not switched on yet. S6 turns IMO.Bot on once it has its forum key."
                         data-testid="ics-bot"
                     >
                         <Button
@@ -482,6 +595,18 @@ function setFrom(trooper, event) {
                             variant="secondary"
                             disabled
                             aria-describedby="ics-bot-later"
+                            ><PhRobot aria-hidden="true" />Send via
+                            IMO.Bot</Button
+                        >
+                    </span>
+                    <span v-else-if="canMark" class="ml-auto" data-testid="ics-bot">
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            :disabled="previewing || botCandidates.length === 0"
+                            :title="previewing ? READ_ONLY : botCandidates.length === 0 ? 'Nobody here is waiting for an ICS IMO.Bot can send.' : undefined"
+                            data-testid="ics-bot-open"
+                            @click="openBot"
                             ><PhRobot aria-hidden="true" />Send via
                             IMO.Bot</Button
                         >
@@ -501,6 +626,77 @@ function setFrom(trooper, event) {
                             }}</template
                         >
                     </p>
+                </div>
+                <div
+                    v-if="botOpen"
+                    class="space-y-3 border-b px-4 py-3"
+                    data-testid="ics-bot-panel"
+                >
+                    <p class="text-sm">
+                        IMO.Bot starts a forum PM with each trooper, the
+                        section's SL and ASL and you.
+                    </p>
+                    <ul class="space-y-1">
+                        <li v-for="trooper in botCandidates" :key="trooper.id">
+                            <label class="flex items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    :checked="botPicked.includes(trooper.id)"
+                                    :data-testid="`ics-bot-pick-${trooper.id}`"
+                                    @change="toggleBot(trooper, $event.target.checked)"
+                                />{{ trooper.displayName }}
+                            </label>
+                        </li>
+                    </ul>
+                    <div v-if="botPicked.length === 1" class="space-y-1">
+                        <Label for="ics-bot-text">Message</Label>
+                        <Textarea
+                            id="ics-bot-text"
+                            v-model="botText"
+                            rows="8"
+                            data-testid="ics-bot-text"
+                        />
+                    </div>
+                    <p
+                        v-else-if="botPicked.length > 1"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Each trooper gets the message shown on their row. To
+                        change one, send it on its own.
+                    </p>
+                    <div class="flex gap-2">
+                        <Button
+                            size="sm"
+                            variant="primary"
+                            :disabled="botBusy || botPicked.length === 0 || (botPicked.length === 1 && !botText.trim())"
+                            data-testid="ics-bot-send"
+                            @click="sendBot"
+                            ><PhRobot aria-hidden="true" />Send
+                            {{ botPicked.length === 1 ? "1 ICS" : `${botPicked.length} ICS messages` }}</Button
+                        >
+                        <Button size="sm" variant="ghost" @click="botOpen = false"
+                            >Cancel</Button
+                        >
+                    </div>
+                </div>
+                <div
+                    v-if="canMark && bot.available && bot.autoAdd.length"
+                    class="flex flex-wrap gap-4 border-b px-4 py-2 text-sm"
+                    data-testid="ics-auto-add"
+                >
+                    <label
+                        v-for="unit in bot.autoAdd"
+                        :key="unit.unitId"
+                        class="flex items-center gap-2"
+                    >
+                        <input
+                            type="checkbox"
+                            :checked="unit.on"
+                            :disabled="previewing"
+                            :data-testid="`ics-auto-add-${unit.unitId}`"
+                            @change="setAutoAdd(unit, $event.target.checked)"
+                        />Auto-add me to new ICS PMs in {{ unit.name }}
+                    </label>
                 </div>
                 <p
                     v-if="error"
@@ -608,12 +804,21 @@ function setFrom(trooper, event) {
                             variant="good"
                             data-testid="ics-sent"
                         >
-                            <PhCheck aria-hidden="true" />Sent
-                            {{ forumZulu(trooper.sent.at)
-                            }}<template v-if="sentBy(trooper)">
-                                by {{ sentBy(trooper) }}</template
-                            >
+                            <PhCheck aria-hidden="true" />{{ sentText(trooper) }}
                         </Badge>
+                        <Badge
+                            v-else-if="['queued', 'sending'].includes(trooper.bot?.status)"
+                            variant="neutral"
+                            data-testid="ics-bot-sending"
+                            >Sending via IMO.Bot…</Badge
+                        >
+                        <Badge
+                            v-else-if="trooper.bot?.status === 'failed'"
+                            variant="bad"
+                            :title="trooper.bot.error"
+                            data-testid="ics-bot-failed"
+                            >IMO.Bot could not send it: {{ trooper.bot.error }}</Badge
+                        >
                         <Badge
                             v-else-if="trooper.started"
                             :variant="
@@ -654,6 +859,37 @@ function setFrom(trooper, event) {
                                     forum PM</a
                                 >
                             </Button>
+                            <Button
+                                v-if="trooper.sent?.conversationUrl"
+                                as-child
+                                size="sm"
+                                variant="secondary"
+                            >
+                                <a
+                                    :href="trooper.sent.conversationUrl"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    data-testid="ics-conversation"
+                                    ><PhArrowSquareOut aria-hidden="true" />Open
+                                    conversation</a
+                                >
+                            </Button>
+                            <Button
+                                v-if="canMark && bot.available && trooper.sent?.via === 'bot' && trooper.bot && !trooper.bot.joined"
+                                size="sm"
+                                variant="secondary"
+                                :disabled="busy === trooper.id || previewing"
+                                :title="previewing ? READ_ONLY : undefined"
+                                data-testid="ics-join"
+                                @click="join(trooper)"
+                                >Join the PM</Button
+                            >
+                            <span
+                                v-if="canMark && bot.available && !trooper.sent && !trooper.hasForum"
+                                class="self-center text-xs text-muted-foreground"
+                                data-testid="ics-no-forum"
+                                >No forum account</span
+                            >
                             <template v-if="canMark">
                                 <Button variant="primary"
                                     v-if="!trooper.sent"

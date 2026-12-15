@@ -416,12 +416,12 @@ describe("Ics page", () => {
         expect(groups[0].findAll("option")).toHaveLength(2);
     });
 
-    it("shows Send via IMO.Bot greyed out once above the list, as it is not built yet, and only to a leader who may mark", () => {
+    it("shows Send via IMO.Bot greyed out once above the list until it is switched on, and only to a leader who may mark", () => {
         const wrapper = factory();
         const bot = wrapper.get('[data-testid="ics-bot"]');
 
         expect(bot.get("button").attributes("disabled")).toBeDefined();
-        expect(bot.attributes("title")).toContain("Coming later");
+        expect(bot.attributes("title")).toContain("Not switched on yet");
         expect(wrapper.findAll('[data-testid="ics-bot"]')).toHaveLength(1);
         expect(
             wrapper
@@ -486,5 +486,50 @@ describe("Ics page", () => {
                 .find('[data-testid^="ics-kind-"]')
                 .exists(),
         ).toBe(false);
+    });
+
+    describe("IMO.Bot switched on", () => {
+        const on = { available: true, autoAdd: [{ unitId: 9, name: "1/B", on: false }] };
+
+        it("previews one trooper's message, lets the leader edit it, and sends what they wrote", async () => {
+            post.mockClear();
+            const wrapper = factory({
+                bot: on,
+                troopers: [trooper(1, { hasForum: true, isNew: true, message: "Welcome" })],
+            });
+
+            await wrapper.get('[data-testid="ics-bot-open"]').trigger("click");
+            const text = wrapper.get('[data-testid="ics-bot-text"]');
+            expect(text.element.value).toBe("Welcome");
+            await text.setValue("Welcome aboard");
+            await wrapper.get('[data-testid="ics-bot-send"]').trigger("click");
+
+            expect(post).toHaveBeenCalledWith(
+                expect.stringMatching(/\/bot$/),
+                { messages: { 1: "Welcome aboard" } },
+                expect.any(Object),
+            );
+        });
+
+        it("says Sending while IMO.Bot has it, names a trooper with no forum account, and offers Join on a bot PM", () => {
+            const wrapper = factory({
+                bot: on,
+                troopers: [
+                    trooper(1, { hasForum: true, bot: { status: "sending", error: null, joined: false } }),
+                    trooper(2, { hasForum: false }),
+                    trooper(3, {
+                        hasForum: true,
+                        sent: { at: "2026-12-15T10:00:00Z", by: "a", byName: "SGT A", via: "bot", conversationUrl: "https://forum.test/conversations/5/" },
+                        bot: { status: "sent", error: null, joined: false },
+                    }),
+                ],
+            });
+
+            expect(wrapper.find('[data-testid="ics-row-1"] [data-testid="ics-bot-sending"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="ics-row-2"] [data-testid="ics-no-forum"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="ics-row-3"] [data-testid="ics-join"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="ics-row-3"] [data-testid="ics-sent"]').text()).toContain("by IMO.Bot");
+            expect(wrapper.find('[data-testid="ics-auto-add-9"]').exists()).toBe(true);
+        });
     });
 });
