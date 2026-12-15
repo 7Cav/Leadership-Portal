@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Support\Time\WeekOf;
+use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -56,6 +57,7 @@ class TrooperDetailController extends Controller
         private readonly UpcomingLeave $upcomingLeave,
         private readonly RosterController $roster,
         private readonly GameConnections $gameConnections,
+        private readonly TutorialSandbox $sandbox,
     ) {}
 
     /**
