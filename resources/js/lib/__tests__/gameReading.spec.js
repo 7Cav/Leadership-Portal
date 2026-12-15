@@ -21,7 +21,7 @@ describe('readingOf', () => {
     });
 
     it('is ok with the latest good read across its sources', () => {
-        const reading = readingOf(game([source({ lastSucceededAt: '2026-12-07T19:30:00Z' }), source({ interface: 'battlemetrics', lastSucceededAt: '2026-12-07T19:00:00Z' })]));
+        const reading = readingOf(game([source({ lastSucceededAt: '2026-12-07T19:30:00Z' }), source({ interface: 'battlemetrics', lastSucceededAt: '2026-12-07T19:00:00Z' })]), new Date('2026-12-08T12:00:00Z'));
 
         expect(reading.state).toBe('ok');
         expect(reading.lastRead).toBe('2026-12-07T19:30:00Z');
