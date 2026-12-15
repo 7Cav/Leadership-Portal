@@ -1,5 +1,6 @@
 <?php
 
+use App\Authorization\PortalRole;
 use App\Commands\StaffReports\PublicServerHour;
 use App\Commands\StaffReports\PushStaffReportToSheet;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -15,7 +16,6 @@ use App\Models\TrooperGameIdentity;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
-use App\Repositories\CounselingDocuments;
 use App\Repositories\PracticeCapturePlayerRepository;
 use App\Repositories\TutorialPracticeRepository;
 use App\Repositories\UnitPatchFiles;
@@ -460,6 +460,18 @@ it('returns to the guides home and the real portal on exit', function () {
     $this->get('/home')->assertOk()->assertInertia(fn ($page) => $page->where('tutorialMode', null)->where('scopeTop.0.id', $this->section->id));
 });
 
+it('ends the tutorial and the session once the person holds no role in the portal', function () {
+    config()->set('portal.sign_in_requires_role', true);
+    $leader = User::factory()->commanding($this->section)->create();
+    $this->actingAs($leader)->post('/tutorial')->assertRedirect();
+    $this->get('/home')->assertOk();
+
+    Trooper::query()->where('cav_id', $leader->cav_id)->update(['cav_position_id' => null]);
+
+    $this->get('/home')->assertRedirect(route('login'))->assertSessionHas('error', PortalRole::MESSAGE);
+    $this->assertGuest();
+});
+
 it('cannot be combined with view as', function () {
     $leader = User::factory()->commanding($this->section)->create();
     $this->actingAs($leader)->post('/tutorial');
@@ -644,28 +656,16 @@ it('ignores a track that is not a single word, starting the basics tutorial', fu
     expect(session('tutorial')['track'] ?? null)->toBe('basics');
 });
 
-it('lets nobody save or remove a patch or file a record in the tutorial, whose practice copy holds no files', function () {
+it('lets nobody save or remove a patch in the tutorial, whose practice copy holds no files', function () {
     Storage::fake(UnitPatchFiles::DISK);
-    Storage::fake(CounselingDocuments::DISK);
-    config(['portal.counseling' => true]);
     $leader = User::factory()->commanding($this->section)->create();
 
     $this->actingAs($leader)->post('/tutorial')->assertRedirect();
     $section = practiceSectionId($leader->id);
-    $demo = inTutorial($leader->id, fn () => app(TutorialPracticeRepository::class)->trooperByUsername(PracticeWorld::DEMO)->id);
 
     $this->post("/units/{$section}/patch", ['patch' => UploadedFile::fake()->createWithContent('patch.png', PatchFixtures::png(16, 16))])->assertForbidden();
     $this->delete("/units/{$section}/patch")->assertForbidden();
-    $this->post("/troopers/{$demo}/counseling", [
-        'type' => 'dcs',
-        'kind' => 'negative',
-        'counseled_on' => CarbonImmutable::now()->toDateString(),
-        'reason' => 'Practice',
-        'document' => UploadedFile::fake()->createWithContent('dcs.pdf', "%PDF-1.4\n%%EOF"),
-    ])->assertForbidden();
-
-    expect(Storage::disk(UnitPatchFiles::DISK)->allFiles())->toBe([])
-        ->and(Storage::disk(CounselingDocuments::DISK)->allFiles())->toBe([]);
+    expect(Storage::disk(UnitPatchFiles::DISK)->allFiles())->toBe([]);
 
     // The roster offers no patch upload there either.
     $this->get("/roster/{$section}")->assertInertia(fn ($page) => $page->where('can.editPatch', false));

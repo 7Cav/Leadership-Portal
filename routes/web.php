@@ -4,7 +4,6 @@ use App\Http\Controllers\ActAsController;
 use App\Http\Controllers\Auth\ForumAuthController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\ChangelogController;
-use App\Http\Controllers\CounselingController;
 use App\Http\Controllers\DemoRecordsController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\GameIdentityController;
@@ -55,6 +54,7 @@ use App\Http\Controllers\TutorialController;
 use App\Http\Controllers\UnitGuidonController;
 use App\Http\Controllers\UnitPatchController;
 use App\Http\Controllers\UnitRosterSyncController;
+use App\Http\Controllers\VersionController;
 use App\Http\Controllers\ViewAsController;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
@@ -64,6 +64,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreventCachingAuthenticatedResponses;
 use App\Http\Middleware\ReadOnlyWhileViewingAs;
 use App\Http\Middleware\RecordPageVisit;
+use App\Http\Middleware\ThrottlePublicPages;
 use App\Repositories\UserRepository;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -79,13 +80,13 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 // route taking one of these ids cannot forget the constraint (RouteIdConstraintTest walks the
 // routes and fails on an id-like parameter missing from this list). Don't add `whereNumber()` or
 // `where()` for these on a route: it replaces the global pattern rather than adding to it.
-foreach (['unit', 'grant', 'trooper', 'version', 'game', 'server', 'counseling', 'template', 'billet', 'entry', 'editRequest', 'bookmark', 'position', 'kept'] as $id) {
+foreach (['unit', 'grant', 'trooper', 'version', 'game', 'server', 'template', 'billet', 'entry', 'editRequest', 'bookmark', 'position', 'kept'] as $id) {
     Route::pattern($id, '[0-9]{1,18}');
 }
 
 // `/` is only a doorway (Story 1.15 retired the Story 1.1 sample page): signed-in users land on
 // home, everyone else on the login screen, in one hop either way.
-Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'))->middleware('throttle:public-pages');
+Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'))->middleware(ThrottlePublicPages::class);
 
 // The roll call result images the forum post embeds in each trooper's row (#641): one trooper's mark. Public: the unit's
 // secret token in the URL is the key. Outside the session and cookie middleware so the response carries no cookie and a
@@ -131,7 +132,7 @@ Route::get('/patches/{unit}.png', [UnitPatchController::class, 'show'])
 // maintainers and the current S6 1IC and 2IC (`SecurityReportController`). Public; the file itself is static. Outside
 // the session and cookie middleware like the public images above: it reads no session and sets no cookie.
 Route::get('/security/report', SecurityReportController::class)
-    ->middleware('throttle:public-pages')
+    ->middleware(ThrottlePublicPages::class)
     ->withoutMiddleware([
         EncryptCookies::class,
         AddQueuedCookiesToResponse::class,
@@ -147,12 +148,31 @@ Route::get('/security/report', SecurityReportController::class)
     ])
     ->name('security.report');
 
+// The release this copy runs, as `{"version": "0.9.1"}` (`portal.version`), for the release script's check after a
+// deploy. Public and outside the session and cookie middleware like the security report link above.
+Route::get('/version', VersionController::class)
+    ->middleware('throttle:public-pages')
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        ActAsUser::class,
+        HandleInertiaRequests::class,
+        BlockedWhilePreviewing::class,
+        ReadOnlyWhileViewingAs::class,
+        RecordPageVisit::class,
+        PreventCachingAuthenticatedResponses::class,
+    ])
+    ->name('version');
+
 // 7Cav SSO (Story 1.4). `login` is the name Laravel's auth middleware redirects to.
 // Login screen + starting the handshake are guest-only; the callback stays public so
 // it can always complete the OAuth2 round-trip. Both handshake routes run under the `login`
 // rate limiter (AppServiceProvider): each hit costs a session write or a forum token exchange.
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [ForumAuthController::class, 'show'])->middleware('throttle:public-pages')->name('login');
+    Route::get('/login', [ForumAuthController::class, 'show'])->middleware(ThrottlePublicPages::class)->name('login');
     Route::get('/auth/redirect', [ForumAuthController::class, 'redirect'])->middleware('throttle:login')->name('auth.redirect');
 });
 // Path matches the redirect URI registered for the forum OAuth client (`{APP_URL}/auth/callback`).
@@ -223,17 +243,6 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // One trooper's milpac (Story 6.3): the page every entry point to a trooper opens. Scope-gated
     // in the controller through the ScopeResolver (AD-8).
     Route::get('/troopers/{trooper}', [TrooperDetailController::class, 'show'])->name('troopers.show');
-    // Developmental Counseling Statements and Letters of Reprimand (#381). Each write is an audited Command whose handler
-    // decides who may file which type and who may change a record (Authorization\CounselingAccess); a trooper or record
-    // the viewer cannot see is a 404, the document download included. Filing stores a PDF of up to 10 MB, so it has its
-    // own, tighter throttle (counseling-uploads); corrections, deletes, overturns and appeals share the audited-writes one.
-    Route::post('/troopers/{trooper}/counseling', [CounselingController::class, 'store'])->middleware('throttle:counseling-uploads')->name('counseling.store');
-    Route::post('/troopers/{trooper}/counseling/preview', [CounselingController::class, 'preview'])->middleware('throttle:audited-writes')->name('counseling.preview');
-    Route::patch('/counseling/{counseling}', [CounselingController::class, 'update'])->middleware('throttle:audited-writes')->name('counseling.update');
-    Route::delete('/counseling/{counseling}', [CounselingController::class, 'destroy'])->middleware('throttle:audited-writes')->name('counseling.destroy');
-    Route::post('/counseling/{counseling}/overturn', [CounselingController::class, 'overturn'])->middleware('throttle:audited-writes')->name('counseling.overturn');
-    Route::post('/counseling/{counseling}/appeal', [CounselingController::class, 'appeal'])->middleware('throttle:audited-writes')->name('counseling.appeal');
-    Route::get('/counseling/{counseling}/document', [CounselingController::class, 'document'])->name('counseling.document');
     // The section practices a staff member attended (#448): staff are on no section's rollcall, so the staff member, their
     // staff leader or an Admin enters one on the milpac. Each write is an audited Command whose handler decides who may
     // (Authorization\StaffPracticeAccess); a trooper the viewer cannot see is a 404. On the shared audited-writes throttle.
