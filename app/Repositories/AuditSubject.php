@@ -17,6 +17,8 @@ use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
 use App\Models\Game;
 use App\Models\GameServer;
+use App\Models\IcsAutoAdd;
+use App\Models\IcsBotSend;
 use App\Models\IcsKindOverride;
 use App\Models\IcsRecord;
 use App\Models\IdentitySource;
@@ -79,6 +81,8 @@ final class AuditSubject
         UnitPatch::class => ['unit'],
         IcsRecord::class => ['trooper', 'unit'],
         IcsKindOverride::class => ['trooper', 'unit'],
+        IcsBotSend::class => ['trooper', 'unit'],
+        IcsAutoAdd::class => ['unit'],
         ExcusedWeekOverride::class => ['trooper', 'section'],
         Template::class => ['company', 'section'],
         TemplateVersion::class => ['template.company', 'template.section'],
@@ -113,6 +117,7 @@ final class AuditSubject
         UnitGuidon::class => ['format' => 'Format', 'primary_color' => 'Primary color', 'secondary_color' => 'Secondary color', 'top_left_text' => 'Top text', 'bottom_right_text' => 'Bottom text', 'large_text' => 'Large text'],
         UnitPatch::class => ['width' => 'Width', 'height' => 'Height', 'source' => 'Source', 'source_url' => 'From'],
         IcsKindOverride::class => ['type' => 'ICS', 'from_unit' => 'From'],
+        IcsBotSend::class => ['status' => 'IMO.Bot', 'error' => 'Why not sent'],
         Template::class => ['name' => 'Name', 'enabled' => 'Switched on'],
         TrainingPlan::class => ['status' => 'Status'],
         ReportEditRequest::class => ['status' => 'Edit request'],
@@ -215,6 +220,8 @@ final class AuditSubject
             $target instanceof UnitGuidon => 'Guidon of '.$unit($rel($target, 'unit')),
             $target instanceof UnitPatch => 'Patch of '.$unit($rel($target, 'unit')),
             $target instanceof IcsRecord => 'ICS for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
+            $target instanceof IcsBotSend => 'IMO.Bot ICS for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
+            $target instanceof IcsAutoAdd => 'Auto-add to new ICS PMs, '.$unit($rel($target, 'unit')),
             $target instanceof IcsKindOverride => 'ICS kind for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
             $target instanceof ExcusedWeekOverride => 'Counted week of '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'section')).$week($target->week_start),
             $target instanceof TemplateVersion => self::template($rel($target, 'template'), $unit).', version '.$target->version,

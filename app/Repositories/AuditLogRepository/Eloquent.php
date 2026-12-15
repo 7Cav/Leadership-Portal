@@ -14,6 +14,8 @@ use App\Models\FireteamSetting;
 use App\Models\Game;
 use App\Models\GamePlayerDismissal;
 use App\Models\GameServer;
+use App\Models\IcsAutoAdd;
+use App\Models\IcsBotSend;
 use App\Models\IcsKindOverride;
 use App\Models\IcsRecord;
 use App\Models\PlatoonTrainingTopic;
@@ -81,6 +83,8 @@ class Eloquent implements AuditLogRepository
         'UnitPatch' => [UnitPatch::class, ['unit']],
         'IcsRecord' => [IcsRecord::class, ['trooper', 'unit']],
         'IcsKindOverride' => [IcsKindOverride::class, ['trooper', 'unit']],
+        'IcsBotSend' => [IcsBotSend::class, ['trooper', 'unit']],
+        'IcsAutoAdd' => [IcsAutoAdd::class, ['unit']],
         'ExcusedWeekOverride' => [ExcusedWeekOverride::class, ['trooper', 'section']],
         // A user is linked through their trooper, matched on `cav_id` (see {@see withTroopers()}).
         'User' => [User::class, []],
@@ -349,6 +353,8 @@ class Eloquent implements AuditLogRepository
             ->orWhere($about('UnitPatch', UnitPatch::query()->whereIn('unit_id', $units())))
             ->orWhere($about('IcsRecord', IcsRecord::query()->whereIn('unit_id', $units())))
             ->orWhere($about('IcsKindOverride', IcsKindOverride::query()->whereIn('unit_id', $units())))
+            ->orWhere($about('IcsBotSend', IcsBotSend::query()->whereIn('unit_id', $units())))
+            ->orWhere($about('IcsAutoAdd', IcsAutoAdd::query()->whereIn('unit_id', $units())))
             ->orWhere($about('ExcusedWeekOverride', ExcusedWeekOverride::query()->whereIn('section_id', $units())))
             // A user (a view-as target, a changed Admin flag) is about the unit their trooper is placed in.
             ->orWhere($about('User', User::query()->whereIn('cav_id', Trooper::query()->select('cav_id')->whereNotNull('cav_id')->whereIn('primary_section_id', $units()))))
