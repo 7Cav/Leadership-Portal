@@ -709,7 +709,21 @@ above pick any section in their scope, and a section outside it answers 404.
   row has Copy message (the filled-in text), Open forum PM (a new conversation to the trooper with the title "ICS:
   {section}") and Mark sent. A mark is per trooper and section, so a trooper who moves to another section shows as not
   sent there. Marked as `ics.marked_sent`, taken back as `ics.unmarked`.
-- The portal sends nothing itself: the leader sends the forum PM.
+- The portal sends nothing itself unless Send PM is switched on: the leader sends the forum PM.
+- Send PM (Epic 11, sent as the leader since 15DEC26): off unless `FORUM_PM_ENABLED` is true and `FORUM_PM_API_KEY`
+  holds a forum super user key with the conversation scopes. Each call sends `XF-Api-User` with the forum account of the
+  leader who pressed Send, so the PM comes from their own account. *Send PM* above the list lets a leader with the
+  section in their write scope pick troopers, preview each message and, when sending one, edit it, then press Send. Not
+  while acting as someone. A queued job (`SendIcsViaBotJob`) starts a forum conversation titled "ICS: {section}" with
+  the trooper and whoever holds the section's SL and ASL billets at that moment. A PSG, PL or anyone above can turn on
+  *Always add me to new ICS PMs* for a unit they command; it is kept per person and ends when they no longer command
+  that unit (reassigned or discharged), audited `ics.auto_add_ended`. Invites are closed; the sender can invite, and
+  leaders not on it get *Join the PM*. On success the trooper is marked sent by the sender, with *Open conversation*.
+  One portal PM per trooper and section unless the first failed; a trooper marked sent by hand is not sent one. Only a
+  request that never reached the forum is retried (up to 4 tries), so a trooper is never sent it twice; anything else
+  fails with the reason on the row. A trooper with no forum account shows "No forum account". A leader may send 60 an
+  hour. Audited: `ics.bot_queued`, `ics.bot_sent`, `ics.bot_failed`, `ics.bot_joined`, `ics.auto_add_on`,
+  `ics.auto_add_off`, `ics.auto_add_ended`.
 
 ### Staff practices
 
