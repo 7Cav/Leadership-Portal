@@ -532,6 +532,43 @@ describe('Rollcall page', () => {
             expect(post).not.toHaveBeenCalled();
         });
 
+        it('names a platoon FTX picked as the make-up on the row before the page reloads', async () => {
+            page.url = '/rollcall/12?step=2';
+            const makeupChoices = {
+                kinds: [{ kind: 'ftx', label: 'FTX', allowed: true, reason: null }],
+                practices: [],
+                events: [{ id: 'ftx:4', ftxId: 4, name: '1/A/1-7, Night raid', start: '2026-10-04T19:00:00Z', url: null, kind: 'ftx' }],
+                game: null,
+            };
+            const wrapper = factory({ makeupChoices });
+
+            await button(wrapper, 3, 'makeup').trigger('click');
+            await answerMakeup(wrapper, { kind: 'ftx', ftx_id: 4 });
+
+            expect(wrapper.get('[data-trooper="3"] [data-testid="makeup-source-label"]').text()).toBe('Make-up: FTX: 1/A/1-7, Night raid');
+        });
+
+        it('offers no seen FTX or class as a make-up when the section does not count that kind', async () => {
+            page.url = '/rollcall/12?step=2';
+            const classesSeen = [
+                { eventId: 'ftx:4', kind: 'ftx', name: '1/A/1-7, Night raid', url: null, minutes: 95 },
+                { eventId: 2, kind: 'class', name: 'Basic Rifleman', url: null, minutes: 90 },
+            ];
+            const makeupChoices = {
+                kinds: [
+                    { kind: 'class', label: 'S7 class', allowed: true, reason: null },
+                    { kind: 'ftx', label: 'FTX', allowed: false, reason: "2/1/A/1-7's accountability options don't count FTXs as make-ups." },
+                ],
+                practices: [],
+                events: [],
+                game: null,
+            };
+            const wrapper = factory({ makeupChoices, troopers: [trooper(1, 'will_attend', 'present'), trooper(3, 'unsigned', null, { classesSeen })] });
+
+            expect(wrapper.find('[data-trooper="3"] [data-testid="ftx-seen"]').exists()).toBe(false);
+            expect(wrapper.find('[data-trooper="3"] [data-testid="class-seen"]').exists()).toBe(true);
+        });
+
         it('offers will attend, will not attend, make-up requested, excused and unsigned on the signature step', async () => {
             const wrapper = factory();
 

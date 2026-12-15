@@ -230,8 +230,11 @@ watch(
     () => props.troopers,
     (troopers) => {
         const shown = new Map(rows.value.map((trooper) => [trooper.id, trooper]));
+        // A class or FTX the servers saw is only offered as a make-up of a kind the section counts: the save refuses any other.
+        const counted = props.makeupChoices ? new Set((props.makeupChoices.kinds ?? []).filter((item) => item.allowed).map((item) => item.kind)) : null;
         rows.value = troopers.map((trooper) => {
             const row = { ...trooper };
+            if (counted && row.classesSeen?.length) row.classesSeen = row.classesSeen.filter((item) => counted.has(item.kind ?? 'class'));
             const mine = shown.get(trooper.id);
             if (mine && autosave?.isPending(trooper.id, 'status')) Object.assign(row, { status: mine.status, source: mine.source, makeupSource: mine.makeupSource ?? null });
             if (mine && autosave?.isPending(trooper.id, 'rollcall')) row.rollcall = mine.rollcall;
@@ -386,7 +389,9 @@ const readOnlyReason = computed(() => previewReason.value ?? lockedReason.value)
 // The row's `makeupSource` for a make-up just picked, until the page next reads it from the server.
 function pendingSource(basis) {
     const choices = props.makeupChoices ?? {};
-    const event = (choices.events ?? []).find((item) => item.id === basis.event_id);
+    // A platoon FTX is sent as `ftx_id` and listed as `ftx:{id}`.
+    const eventId = basis.ftx_id ? `ftx:${basis.ftx_id}` : basis.event_id;
+    const event = (choices.events ?? []).find((item) => item.id === eventId);
     const section = (choices.practices ?? []).find((item) => item.sectionId === basis.section_id);
     const kindLabel = (choices.kinds ?? []).find((item) => item.kind === basis.kind)?.label ?? 'Make-up';
     const label = basis.kind === 'sp' ? `Practice at ${section?.designation ?? 'another section'}` : basis.kind === 'server_hour' ? `Server hour: ${basis.note}` : `${kindLabel}: ${event?.name ?? basis.note ?? ''}`;
