@@ -1,0 +1,119 @@
+# Changelog
+
+Every release of the portal, newest first. The release script adds each one when it publishes it
+([docs/versioning.md](docs/versioning.md)). The same notes are on the GitHub release of each tag.
+
+## 0.9.0 (14DEC26)
+
+### Roll call
+
+- Setup gaps say what is missing, with an error code to give S6 (#971).
+- Reach everyone still unsigned or owing a make-up in one action: a forum PM, or Discord where CavBot is set up (#972).
+- Section leaders get a bell when a trooper replies they cannot attend or asks for a make-up (#973).
+- The roll call post is checked in its linked thread (#974).
+- Leaders see which signatures came in after the Cav week ended (#975).
+- Find a make-up practice in another section for a trooper who owes one (#976).
+- See why a week was excused automatically, and count it with one click (#977).
+- Last week's training topic is offered on the Create step (#978).
+- Link an unmatched player to a trooper from outside the section as a guest (#979).
+
+### Fixes
+
+- The portal fits a phone screen (#970).
+- The regiment reads 7Cav in roster and roll-up titles (#980).
+- Roster, Home and Reports are quicker at regiment scope (#981).
+- A report link with any day of the week opens that week (#982).
+- Game identities draws a hundred rows at a time (#983).
+- The docs search index is sent once per visit (#984).
+- Admins get a 404 for missing units, roll call heading levels are fixed, and failed jobs are pruned (#985).
+
+## 0.8.3 (13DEC26)
+
+### Removed
+
+- The temporary Data transfer option under Developer, and its stored files (#1015).
+
+## 0.8.2 (13DEC26)
+
+### Fixed
+
+- Data transfer: an export from a portal that still holds the reverted developer console imports (#1011).
+
+## 0.8.1 (13DEC26)
+
+### Access
+
+- Sign-in now needs a role in the portal: a leader's billet, Admin, Regimental or battalion HQ staff, S6 HQ, a command team billet, a staff grant, or HQ staff who send their own staff report. Anyone else is turned back at the sign-in screen with the reason and a link to open a ticket for S6. A role that ends signs its holder out on their next click.
+- Tightened up who can see the roadmap.
+- Tightened up the tutorial and the pages that open without sign-in.
+
+### Moving to the live portal
+
+- Settings > Data transfer (Admins, under Developer) exports this portal's data to one encrypted file and imports it into another, with a backup made first. An Admin or S6 HQ turns it on in the portal, and it turns itself off after 2 hours. It is temporary.
+- On a new install, nothing before the first week the portal was in use is due or owed.
+- On a new install, the first roster sync starts the placement history, so nobody reads as transferred in that week.
+- On a new install, every roll call week uses the new flow.
+
+### Game identities
+
+- Troopers are linked to their game IDs each night when the match is certain: the forum name is in the in-game name and the same ID shows in at least two of their last five training server sessions. The nightly run looks back 45 days, and for BattleMetrics servers it also reads the game ID from the player's own record when a session leaves it out. Troopers whose captured practices only gave a BattleMetrics number, or who were seen in one practice, are now checked against the servers too. Leaders can run it from Game identities with Find missing IDs, get a notification when links are made, and undo an automatic link.
+
+### Roll call
+
+- The standard reply ("I will be able to attend" / "I will not be able to attend") is read as a signature.
+- Roll call live images show each trooper's own mark in their row ({{rc_image}} and {{sp_image}} go inside the trooper row).
+- A template image with no address no longer prints an empty image in the post.
+- An assistant section leader shows as ASL only on the roll call of the section their billet names.
+
+### Fixes
+
+- Calendar sync keeps running when a game calendar is empty or can't be read, and Games and servers names the calendar it skipped.
+- The sign-in help lines point to the enlist page and the S6 ticket form.
+- A status label's details open under the label.
+- Page header buttons wrap on a phone instead of widening the page.
+- The skill badge image in the template guide is sized in px.
+
+### Host settings (.env)
+
+- `SIGN_IN_REQUIRES_ROLE` is on by default. `SIGN_IN_REQUIRES_ROLE=false` turns the sign-in role rule off, should it keep someone out who needs in.
+
+## 0.8.0 (12DEC26)
+
+The first release of the Leadership Portal. Everything it does as of the CSC.
+
+### The weekly cycle
+
+- Roll call posts generated using templates customizable on all levels
+- Automatic roll call signatures using forum thread replies
+- Read replies now on Sign and mark, to sign troopers from the thread straight away
+- Automatic practice attendance using CRCON, BattleMetrics and Nightwatch
+- Ability to send section weekly reports
+- Automatic command roll-up from section to regiment
+- Ability to send staff reports
+- Home briefing showing what needs each leader this week
+
+### Troopers and units
+
+- Roster synced hourly using the Cav roster
+- Trooper records with attendance, service record, transfers and courses
+- KPIs and at-risk detection
+- Make-up and JSAM guest tracking
+- Automatic LOA and ELOA sync, with error and wrong-board flagging
+- Game identity linking per trooper
+- Unit patches and guidons
+
+### Administration
+
+- Audit and activity logs
+- Game and server feed management with health monitoring
+- Roster sync history with LOA review
+- Org structure and placement management
+- Staff grants for temporary unit access
+- View as and Act as
+- Demo mode for showing the portal live: a test signer, made-up server reads and delete buttons for Admins
+- Read skill badges now on Roster sync, for Admins
+
+### Help
+
+- Built-in guides and a hands-on tutorial
+- Changelog, Roadmap and bug report policy
