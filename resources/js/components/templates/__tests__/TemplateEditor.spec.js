@@ -271,7 +271,7 @@ describe('the code picker', () => {
         expect(picker.querySelector('[data-testid="code-pick-event_start"]')).not.toBeNull();
         expect(picker.querySelector('[data-testid="code-pick-name"]')).toBeNull();
         expect(picker.querySelector('[data-testid="code-pick-troopers"]')).toBeNull();
-        expect(picker.querySelector('[data-testid="code-picker-where"]').textContent).toContain('inside the events loop');
+        expect(picker.querySelector('[data-testid="code-picker-where"]').textContent).toContain('inside an events or classes loop');
     });
 
     it('offers the events code and loop outside every loop, and no event codes', async () => {

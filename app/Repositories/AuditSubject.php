@@ -9,7 +9,6 @@ use App\Models\CavBillet;
 use App\Models\CavBilletAcknowledgement;
 use App\Models\ChangelogEntry;
 use App\Models\ChangelogState;
-use App\Models\CounselingRecord;
 use App\Models\Course;
 use App\Models\CrossSectionSighting;
 use App\Models\ExcusedWeekOverride;
@@ -62,7 +61,7 @@ use Illuminate\Support\Str;
  * and worked out again from the stored target for an older entry that has none.
  *
  * Reads only relations already loaded (see {@see RELATIONS}), so it never queries on its own. Only the fields listed in
- * {@see FIELDS} are ever shown as changes: free text such as a counseling reason or a report's notes stays out.
+ * {@see FIELDS} are ever shown as changes: free text such as a report's notes stays out.
  */
 final class AuditSubject
 {
@@ -75,7 +74,6 @@ final class AuditSubject
         SectionPracticeSlot::class => ['section'],
         BattalionSetting::class => ['unit'],
         UnitAccountabilitySetting::class => ['unit'],
-        CounselingRecord::class => ['trooper'],
         UnitGuidon::class => ['unit'],
         UnitPatch::class => ['unit'],
         IcsRecord::class => ['trooper', 'unit'],
@@ -107,7 +105,6 @@ final class AuditSubject
         WeeklyReport::class => ['status' => 'Status', 'unlocked_until' => 'Unlocked until'],
         StaffReport::class => ['attended' => 'Attended', 'practice_type' => 'Practice type', 'ftx_date' => 'FTX date', 'presence_type' => 'Presence', 'office_hour_date' => 'Office hour', 'public_server_check' => 'Public server check', 'public_server_minutes' => 'Public server minutes', 'public_server_reason' => 'Public server reason', 'unlocked_until' => 'Unlocked until'],
         BattalionSetting::class => ['presence_minimum_minutes' => 'Presence minimum'],
-        CounselingRecord::class => ['type' => 'Type', 'kind' => 'For', 'counseled_on' => 'Dated'],
         ChangelogEntry::class => ['date' => 'Date', 'body' => 'Text', 'major' => 'Major', 'technical' => 'Technical'],
         ChangelogState::class => ['technical_enabled' => 'Technical entries'],
         RoadmapItem::class => ['title' => 'Title', 'month' => 'Month', 'status' => 'Status', 'epic_id' => 'Epic', 'issue_number' => 'Issue'],
@@ -208,8 +205,6 @@ final class AuditSubject
             $target instanceof SectionPracticeSlot => 'Practice slot '.$unit($rel($target, 'section')),
             $target instanceof BattalionSetting => 'Presence minimum '.$unit($rel($target, 'unit')),
             $target instanceof UnitAccountabilitySetting => 'Accountability options '.$unit($rel($target, 'unit')),
-            $target instanceof CounselingRecord => ($target->type?->short() ?? 'Counseling record').' for '.$trooper($rel($target, 'trooper'))
-                .($target->counseled_on !== null ? ' dated '.WeekLabel::date($target->counseled_on) : ''),
             $target instanceof ChangelogEntry => 'Changelog entry '.($target->date !== null ? WeekLabel::date($target->date).' ' : '')
                 .'"'.Str::limit(ChangelogEntry::plainText((string) $target->body), 60).'"',
             $target instanceof ChangelogState => 'Changelog settings',

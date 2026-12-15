@@ -231,6 +231,16 @@ describe('Games and servers, the Games tab', () => {
         expect(wrapper.get('[data-testid="event-calendars-squad"]').text()).toBe('No forum calendars');
     });
 
+    it('marks a game whose forum calendar the last calendar sync could not read, with why', () => {
+        const games = [{ ...GAMES[0], unreadCalendars: [{ id: 20, reason: 'the forum answered HTTP 500' }] }, GAMES[1]];
+        const wrapper = factory({ games });
+
+        const line = wrapper.get('[data-testid="unread-calendars-hll"]');
+        expect(line.text()).toContain('Forum calendar 20 not read at the last sync');
+        expect(line.attributes('title')).toBe('20: the forum answered HTTP 500');
+        expect(wrapper.find(`[data-testid="unread-calendars-${GAMES[1].slug}"]`).exists()).toBe(false);
+    });
+
     it('shows how each game\'s reading stands, with its last read or since when it fails', () => {
         vi.useFakeTimers({ now: new Date('2026-10-28T10:00:00Z'), toFake: ['Date'] });
         const wrapper = factory();

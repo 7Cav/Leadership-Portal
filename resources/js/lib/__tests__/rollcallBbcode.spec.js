@@ -414,6 +414,23 @@ describe("the week's calendar events in the post (#751)", () => {
         );
         expect(rollcallPost(resolved('{{#events}}[*]{{event_name}} at {{event_start}}{{/events}}{{^events}}None{{/events}}'), { ...input(), events: [] }).text).toBe('None');
     });
+
+    it('prints classes apart: {{classes}} has those filed as classes, {{events}} the rest, FTXs and untyped ones included (14DEC26)', () => {
+        const week = [
+            { name: '[HLLV] Operation Tunnel Trap Tuesday', start: '2026-12-15T23:00:00Z', url: 'https://7cav.us/events/1/', kind: 'operation' },
+            { name: 'VCTS | Basic Leadership Course [BLC]', start: '2026-12-16T02:00:00Z', url: 'https://7cav.us/events/2/', kind: 'class' },
+            { name: '2-7 Battalion FTX', start: '2026-12-18T02:00:00Z', url: 'https://7cav.us/events/3/', kind: 'ftx' },
+            { name: '[HLLV] Tagged only', start: '2026-12-18T20:00:00Z', url: null, kind: null },
+        ];
+        const context = rollcallContext({ ...input(), events: week });
+
+        expect(context.events.map((event) => event.event_name)).toEqual(['[HLLV] Operation Tunnel Trap Tuesday', '2-7 Battalion FTX', '[HLLV] Tagged only']);
+        expect(context.classes).toEqual([{ event_name: 'VCTS | Basic Leadership Course [BLC]', event_start: '16DEC26 0200Z (WED)', event_url: 'https://7cav.us/events/2/' }]);
+        expect(rollcallPost(resolved('Classes this week\n{{classes}}'), { ...input(), events: week }).text).toBe(
+            'Classes this week\n16DEC26 0200Z (WED): [url=https://7cav.us/events/2/]VCTS | Basic Leadership Course [\u200BBLC\uFF3D[/url]',
+        );
+        expect(rollcallContext(input()).classes).toEqual([]);
+    });
 });
 
 describe('late signatures stay out of the post (0.9.0)', () => {

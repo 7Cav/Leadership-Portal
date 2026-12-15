@@ -120,9 +120,6 @@ it('puts the writes the 2026-10-28 review found unlimited on the right buckets',
         'roadmap.epics.destroy' => 'audited-writes',
         // The import reads Cav on the request, so it shares the roster sync's tight bucket.
         'settings.org-structure.import' => 'roster-sync',
-        'counseling.store' => 'counseling-uploads',
-        'counseling.overturn' => 'audited-writes',
-        'counseling.preview' => 'audited-writes',
     ];
 
     foreach ($expected as $name => $limiter) {
@@ -217,24 +214,6 @@ it('gives report drafts and sends their own buckets: 120 drafts and 10 sends a m
 
     $this->actingAs($other);
     expect($this->postJson('/reports/999999/2026-10-03/send', [])->status())->not->toBe(429);
-});
-
-it('gives filing a DCS or LOR its own, tighter bucket: 10 uploads a minute per user', function () {
-    $user = User::factory()->serving()->create();
-    $other = User::factory()->serving()->create();
-
-    // No such trooper: each request is refused with a 404, and still spends a slot.
-    $this->actingAs($user);
-    foreach (range(1, 10) as $i) {
-        expect($this->post('/troopers/999999/counseling', [])->status())->toBe(404);
-    }
-    $this->post('/troopers/999999/counseling', [])->assertTooManyRequests();
-
-    // A separate bucket: the shared audited writes are untouched by it.
-    expect($this->deleteJson('/reports/999999/2026-10-03/topic')->status())->not->toBe(429);
-
-    $this->actingAs($other);
-    expect($this->post('/troopers/999999/counseling', [])->status())->toBe(404);
 });
 
 it('caps loading the act as list, a heavy read, at 20 a minute per user', function () {

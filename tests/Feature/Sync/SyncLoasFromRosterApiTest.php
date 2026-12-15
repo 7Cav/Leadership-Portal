@@ -11,6 +11,7 @@ use App\Models\SyncRunStatus;
 use App\Models\Trooper;
 use App\Models\UnitKind;
 use App\Models\UnitType;
+use App\Repositories\LoaRepository;
 use App\Repositories\UnitRepository;
 use App\Sync\SyncLoasHandler;
 use Carbon\CarbonImmutable;
@@ -548,15 +549,116 @@ describe('the exact edge of what a full run may delete', function () {
     });
 
     it('deletes every stored row that is gone, past one chunk of 500', function () {
-        $now = CarbonImmutable::parse('2026-11-01 08:00', 'UTC');
-        Loa::query()->insert(array_map(fn (int $n) => [
-            'forum_thread_id' => 500000 + $n, 'forum' => '1-7', 'type' => 'loa', 'starts_at' => '2026-11-02', 'ends_at' => '2026-11-04', 'parse_status' => 'ok',
-            'source_thread' => 'https://7cav.us/threads/x/', 'posted_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ], range(1, 620)));
-        rosterApiReturns([otherApiLoa()]);
+        // Straight to the repository: the sync itself refuses to delete this many at once (#1027).
+        storedRosterLoas(range(500001, 500620));
+
+        $deleted = app(LoaRepository::class)->deleteUnlisted([109999], CarbonImmutable::parse('2025-11-11', 'UTC'));
+
+        expect($deleted)->toBe(620)->and(Loa::query()->where('forum_thread_id', '>=', 500000)->count())->toBe(0);
+    });
+});
+
+/**
+ * Stored LOAs, one per thread, posted and running inside the whole-year window, in the given forum: what earlier runs
+ * left in the portal.
+ *
+ * @param  list<int>  $threadIds
+ */
+function storedRosterLoas(array $threadIds, string $forum = '1-7'): void
+{
+    $now = CarbonImmutable::parse('2026-11-01 08:00', 'UTC');
+    Loa::query()->insert(array_map(fn (int $threadId) => [
+        'forum_thread_id' => $threadId, 'forum' => $forum, 'type' => 'loa', 'starts_at' => '2026-11-02', 'ends_at' => '2026-11-04', 'parse_status' => 'ok',
+        'source_thread' => "https://7cav.us/threads/{$threadId}/", 'posted_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+    ], $threadIds));
+}
+
+/**
+ * The roster API's answer listing these threads, in the given forum.
+ *
+ * @param  list<int>  $threadIds
+ */
+function rosterApiListing(array $threadIds, string $forum = 'LOA_FORUM_1_7'): array
+{
+    return array_map(fn (int $threadId) => rosterApiLoa(['threadId' => (string) $threadId, 'forumUrl' => "https://7cav.us/threads/{$threadId}/", 'forum' => $forum]), $threadIds);
+}
+
+/**
+ * #1027: the API reads several LOA forums live, and can answer 200 with one forum's leave missing when its read of that
+ * forum failed. A full run that would delete an unusual number of stored LOAs is refused and reported, as an empty
+ * answer is; a few withdrawn LOAs are still deleted.
+ */
+describe('a list that leaves out more than a few withdrawn LOAs', function () {
+    /** `$stored` LOAs stored, the API lists all but the last `$gone`, a full run; how many of them are left. */
+    function afterFullRunMissing(int $stored, int $gone): int
+    {
+        $threads = range(500001, 500000 + $stored);
+        storedRosterLoas($threads);
+        rosterApiReturns(rosterApiListing(array_slice($threads, 0, $stored - $gone)));
 
         rosterSyncRun(full: true);
 
-        expect(Loa::query()->where('forum_thread_id', '>=', 500000)->count())->toBe(0)->and(latestRosterLoaRun()->inactivated)->toBe(620);
+        return Loa::query()->whereIn('forum_thread_id', $threads)->count();
+    }
+
+    it('deletes nothing, and says so, when the answer is missing one forum\'s LOAs', function () {
+        storedRosterLoas(range(500001, 500020), '1-7');
+        storedRosterLoas(range(600001, 600020), '2-7');
+        rosterApiReturns(rosterApiListing(range(600001, 600020), 'LOA_FORUM_2_7'));
+
+        rosterSyncRun(full: true);
+
+        expect(Loa::count())->toBe(40)
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial)
+            ->and(latestRosterLoaRun()->error)->toContain('20 stored LOA(s)')->toContain('nothing was deleted')
+            ->and(latestRosterLoaRun()->inactivated)->toBe(0);
+    });
+
+    it('still stores what the short answer does list', function () {
+        storedRosterLoas(range(500001, 500020));
+        rosterApiReturns([...rosterApiListing(range(500001, 500005)), otherApiLoa()]);
+
+        rosterSyncRun(full: true);
+
+        expect(Loa::query()->where('forum_thread_id', 109999)->exists())->toBeTrue()
+            ->and(Loa::query()->whereBetween('forum_thread_id', [500001, 500020])->count())->toBe(20);
+    });
+
+    it('still deletes a few withdrawn LOAs, and the run succeeds', function () {
+        expect(afterFullRunMissing(stored: 40, gone: 3))->toBe(37)
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Success)
+            ->and(latestRosterLoaRun()->inactivated)->toBe(3);
+    });
+
+    it('deletes up to three whatever the share', function () {
+        expect(afterFullRunMissing(stored: 4, gone: 3))->toBe(1);
+    });
+
+    it('refuses four out of five', function () {
+        expect(afterFullRunMissing(stored: 5, gone: 4))->toBe(5)
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial)
+            ->and(latestRosterLoaRun()->error)->toContain('more than the 3 a run deletes');
+    });
+
+    it('deletes a tenth of the year\'s LOAs', function () {
+        expect(afterFullRunMissing(stored: 60, gone: 6))->toBe(54)
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Success)
+            ->and(latestRosterLoaRun()->inactivated)->toBe(6);
+    });
+
+    it('refuses more than a tenth of them', function () {
+        expect(afterFullRunMissing(stored: 60, gone: 7))->toBe(60)
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial)
+            ->and(latestRosterLoaRun()->error)->toContain('more than the 6 a run deletes');
+    });
+
+    it('deletes 25 at most, however many LOAs the year holds', function () {
+        expect(afterFullRunMissing(stored: 400, gone: 25))->toBe(375);
+    });
+
+    it('refuses 26, though they are well under a tenth', function () {
+        expect(afterFullRunMissing(stored: 400, gone: 26))->toBe(400)
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial)
+            ->and(latestRosterLoaRun()->error)->toContain('more than the 25 a run deletes');
     });
 });

@@ -202,7 +202,7 @@ describe('the grammar, against the cases shared with the server', () => {
         const valid = cases.valid.map((c) => c.template).join('\n');
 
         for (const name of [...TOP_STRINGS, ...TOP_FLAGS, ...ROW_STRINGS, ...ROW_FLAGS, ...EVENT_STRINGS]) expect(valid).toContain(name);
-        expect(LISTS).toEqual(['troopers', 'events']);
+        expect(LISTS).toEqual(['troopers', 'events', 'classes']);
         expect(FILTERS).toEqual(['upper', 'lower']);
     });
 });
@@ -467,10 +467,22 @@ describe("the week's calendar events (#751)", () => {
         const group = (key) => legend.find((entry) => entry.key === key).entries.map((entry) => entry.code);
 
         expect(group('values')).toContain('{{events}}');
-        expect(group('lists')).toEqual(['{{#troopers}}...{{/troopers}}', '{{#events}}...{{/events}}']);
+        expect(group('lists')).toEqual(['{{#troopers}}...{{/troopers}}', '{{#events}}...{{/events}}', '{{#classes}}...{{/classes}}']);
         expect(group('eventValues')).toEqual(['{{event_name}}', '{{event_start}}', '{{event_url}}']);
         expect(codeLabel('events')).toBe('Events');
         expect(codeLabel('event_start')).toBe('Event start');
+    });
+
+    it('prints the classes apart as {{classes}}, and repeats {{#classes}} with the event values (14DEC26)', () => {
+        const classes = [{ event_name: 'VCTS | Basic Leadership Course [BLC]', event_start: '16DEC26 0200Z (WED)', event_url: 'https://7cav.us/events/5001/' }];
+
+        expect(render('Events this week\n{{events}}\n\nClasses this week\n{{classes}}', context({ events: events.slice(0, 1), classes })).text).toBe(
+            'Events this week\n16MAY26 1900Z (SAT): [url=https://7cav.us/events/1064/]SQUAD | Squad Saturday @1900Z[/url]\n\nClasses this week\n16DEC26 0200Z (WED): [url=https://7cav.us/events/5001/]VCTS | Basic Leadership Course [\u200BBLC\uFF3D[/url]',
+        );
+        expect(render('{{#classes}}[*]{{event_name}}{{/classes}}{{^classes}}No classes.{{/classes}}', context({ classes: [] })).text).toBe('No classes.');
+        expect(parse('{{#classes}}{{event_start}}{{/classes}}')).toMatchObject({ ok: true });
+        expect(codeLabel('classes')).toBe('Classes');
+        expect(render('{{classes}}', sampleContext()).text).toContain('Basic Leadership Course');
     });
 
     it('fills the template preview with sample events', () => {

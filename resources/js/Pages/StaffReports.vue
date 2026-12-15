@@ -48,7 +48,7 @@ const props = defineProps({
 
 // Counts down to the due time, except once the viewer's own report is sent: "in 4 days", "in 6 hours", "in 40 min".
 // Past it, says overdue only to a viewer whose own report is still unsent.
-const countdown = useDueCountdown(() => props.week.due, { sent: () => props.own?.status === 'sent', showOverdue: () => !!props.own });
+const countdown = useDueCountdown(() => props.week.due, { sent: () => props.own?.status === 'sent', showOverdue: () => !!props.own && props.own.status !== 'before' });
 const dueNote = computed(() => countdownWords(countdown.value));
 
 // The due time in the house style, with its weekday: `Sat 12DEC26 23 59Z`.
@@ -73,6 +73,8 @@ const STATUS = {
     sent: { label: 'Sent', tone: 'good' },
     notSent: { label: 'Not sent', tone: 'warn' },
     notDue: { label: 'Not due yet', tone: 'neutral' },
+    // A week before the portal was in use: nothing was ever due for it.
+    before: { label: 'Not due', tone: 'neutral' },
 };
 
 const FILTERS = [
@@ -126,7 +128,7 @@ function openRow(event, row) {
 
         <!-- Your own report in one card, with your own owed week in it. -->
         <Card v-if="own" class="flex flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-[14px]" data-testid="own-staff-report">
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 basis-[14rem]">
                 <p class="font-semibold">Your staff report, {{ own.hq }} HQ</p>
                 <p class="text-[12px] text-muted-foreground">
                     <template v-if="own.status === 'sent'">Sent · attended: {{ attendedText(own) }}</template>
@@ -210,7 +212,7 @@ function openRow(event, row) {
                         </td>
                         <td class="justify-self-end sm:px-4 sm:py-2.5">
                             <span class="flex flex-col items-end gap-1 sm:items-start">
-                                <StatusLabel :tone="STATUS[row.status].tone" :dashed="row.status === 'notDue'" data-testid="row-status">{{ STATUS[row.status].label }}</StatusLabel>
+                                <StatusLabel :tone="STATUS[row.status].tone" :dashed="row.status === 'notDue' || row.status === 'before'" data-testid="row-status">{{ STATUS[row.status].label }}</StatusLabel>
                                 <StatusLabel v-if="row.owesPrevious && !demoMode" tone="warn" :hint="`The report for ${weekLabel(week.previous)} is not sent.`" data-testid="row-owes-previous">Last week not sent</StatusLabel>
                                 <StaffReportConflict :name="row.name" :sections="row.conflict" compact />
                             </span>

@@ -158,6 +158,8 @@ class TrainingPlanController extends Controller
         $unit = $this->scope->resolve($request->user())->contains($unitId) ? $this->units->find($unitId) : null;
 
         if ($unit === null) {
+            // Every unit is in an Admin's scope: to them a missing unit is a 404, not "outside your scope".
+            abort_if($this->scope->isAdmin($request->user()) && $this->units->find($unitId) === null, 404);
             abort(403, 'That unit is outside your scope.');
         }
 

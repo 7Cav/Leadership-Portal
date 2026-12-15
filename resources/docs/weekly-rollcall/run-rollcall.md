@@ -16,7 +16,7 @@ minutes: 10
 >
 > 1. Choose **Roll call** in the sidebar. It opens on your section and this week.
 > 2. **Create**: check the practice day, time and topic, then choose **Create roll call**.
-> 3. **Post**: choose **Copy the post** and paste it in the forum's roll call thread. Paste the thread's link under **Posted it?** and choose **Mark as posted**.
+> 3. **Post**: choose **Copy the post**, start this week's thread in the section's roll call forum and paste it there. Paste the thread's link under **Posted it?** and choose **Mark as posted**.
 > 4. **Sign and mark**: replies in the thread sign troopers every hour, and the game server fills in practice marks. Fill any empty choice, then confirm the practice.
 > 5. **Close for review**: update the forum post, give a reason for each trooper who missed, then choose **Close and send report**.
 >
@@ -56,7 +56,7 @@ On the new roll call, nothing else opens until the week's roll call is created.
 
 1. In step 3, **Review and post**, check the changes you made on this visit. On the new roll call this is step 2, **Post**, right after you create the roll call: the marks fill in as the week goes on.
 2. Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Administration**, then **Templates**, in the sidebar; [Roll call templates](/docs/admin/rollcall-templates) says who can edit which and how. The regiment default is only a starting point: while your post uses it, the page says so and, if you can edit templates, links to where you make your own.
-3. Choose **Copy BBCode** (on the new roll call, **Copy the post**) and paste it in the forum's roll call thread yourself. The portal never posts to the forum. **Show BBCode** swaps the preview for the text that is copied.
+3. Choose **Copy BBCode** (on the new roll call, **Copy the post**) start this week's thread in the section's roll call forum and paste it there yourself. The portal never posts to the forum. **Show BBCode** swaps the preview for the text that is copied.
 4. With no roll call template for your section, the post step says **There is no post to copy yet**. You can still mark the section meanwhile.
 
 ## Mark it posted
@@ -169,7 +169,7 @@ On the new roll call, the training card is on **Create** once the roll call is c
 
 The events on the 7Cav calendar for your section's game that start this week are listed on [Home](/docs/basics/home), with the start in Zulu and the name. A weekly event shows once for each time it falls in the week.
 
-1. Your template prints them where it has `{{events}}`. See [Roll call templates](/docs/admin/rollcall-templates).
+1. Your template prints them where it has `{{events}}`, and the week's classes apart where it has `{{classes}}`. See [Roll call templates](/docs/admin/rollcall-templates).
 2. If your section plays no game, none are listed. An Admin sets a unit's game on Org structure, and which events belong to a game on Games.
 3. Once your section's report is sent, the post keeps the events it had, even if the calendar changes.
 
