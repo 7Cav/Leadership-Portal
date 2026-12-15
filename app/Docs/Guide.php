@@ -30,14 +30,7 @@ final readonly class Guide
         public array $headings,
         public ?string $updated = null,
         public ?string $try = null,
-        public ?string $feature = null,
     ) {}
-
-    /** Whether the portal switch the guide hangs on (`feature:`) is on, or it hangs on none. */
-    public function switchedOn(): bool
-    {
-        return $this->feature === null || (bool) config("portal.{$this->feature}");
-    }
 
     public function url(): string
     {

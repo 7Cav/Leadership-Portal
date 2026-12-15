@@ -44,10 +44,13 @@ class AuditEnvelope
      * {@see record()} for a change the portal makes itself, with nobody behind it (the nightly game identity link,
      * #1002): recorded with no actor, which the audit log shows as System, and never as on behalf of anyone. Only a
      * job that no person started may call this; a run someone started is recorded as theirs through {@see record()}.
+     * `$notes` are shown under the entry's subject, as {@see recordEvent()}'s are (the retention purge's counts, #1089).
+     *
+     * @param  list<string>  $notes
      */
-    public function recordAsSystem(string $action, Closure $mutation): mixed
+    public function recordAsSystem(string $action, Closure $mutation, array $notes = []): mixed
     {
-        return $this->auditLog->recordWithMutation(null, $action, null, $mutation, page: AuditPage::current());
+        return $this->auditLog->recordWithMutation(null, $action, null, $mutation, notes: $notes, page: AuditPage::current());
     }
 
     /**
