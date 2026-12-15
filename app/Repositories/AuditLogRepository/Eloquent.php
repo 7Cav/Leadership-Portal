@@ -386,4 +386,14 @@ class Eloquent implements AuditLogRepository
     {
         return AuditLogEntry::query()->select('action')->distinct()->orderBy('action')->pluck('action');
     }
+
+    public function latestOf(string $action): ?AuditLogEntry
+    {
+        return AuditLogEntry::query()
+            ->with('actor')
+            ->where('action', $action)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
+    }
 }
