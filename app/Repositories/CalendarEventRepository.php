@@ -35,4 +35,7 @@ interface CalendarEventRepository
      * @return Collection<int, CalendarEvent>
      */
     public function startingBetween(CarbonImmutable $from, CarbonImmutable $to): Collection;
+
+    /** One occurrence by its id, or null when the calendar sync has removed it since. */
+    public function find(int $id): ?CalendarEvent;
 }

@@ -1054,6 +1054,14 @@ cannot add one of its own troopers of that week as a guest.
   own section does not practise in the same window on that server. The host practice lists them as a guest seen on the game server,
   which no leader can remove. Their own roll call row says which practice the makeup came from and whether the server
   saw them or a host leader added them.
+- A makeup marked by hand says what it was (#661): another section's practice, an operation, an S7 class or an FTX from
+  the section's game calendar that week, another official event (calendar or note), or a server hour with a leader
+  present (note). Only what the section's accountability options count is offered; the rest is shown with the reason,
+  and the server refuses it too. A class also records how the leader confirmed it (with S7, or the graduation post and
+  its link). The row then names the source and, where the portal read the servers for it, whether they saw the trooper
+  there. The leader's word stands either way. A makeup marked before 0.10.0 reads "No source recorded".
+- Every hand-marked makeup is also kept in `makeup_checks`, as entered, for Administration > Make-up checks (Admins
+  only): per trooper and per leader who marked it, how many the servers did not back over the last 4, 12 or 26 weeks.
 - A makeup counts for the trooper's SP. An automatic makeup alone does not make their own section's practice "held".
 
 ## KPIs

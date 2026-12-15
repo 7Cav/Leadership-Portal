@@ -98,4 +98,9 @@ class Eloquent implements CalendarEventRepository
             ->orderBy('id')
             ->get();
     }
+
+    public function find(int $id): ?CalendarEvent
+    {
+        return CalendarEvent::query()->find($id);
+    }
 }

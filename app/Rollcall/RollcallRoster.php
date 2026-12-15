@@ -36,6 +36,7 @@ final class RollcallRoster
         private readonly CrossSectionSightingRepository $sightings,
         private readonly RollcallReplyRepository $replies,
         private readonly SectionQualifications $qualifications,
+        private readonly MakeupEvidence $makeupEvidence,
     ) {}
 
     /**
@@ -148,6 +149,9 @@ final class RollcallRoster
             'source' => $marks->get($trooper->id)?->source?->value,
             // An automatic make-up names the practice that earned it, and whether the game server saw them there (#558).
             'makeupFrom' => $this->makeupFrom($marks->get($trooper->id), $guests),
+            // What a make-up stands for (#661), as marked by hand or given for an operation, and whether the game servers
+            // back it; "No source recorded" on a hand-marked one from before 0.10.0. Null for any other mark.
+            'makeupSource' => $this->makeupEvidence->forMark($marks->get($trooper->id), $weekStart),
             'priorStatus' => $prior->get($trooper->id)?->status->value,
             // The Cav join date, so a week before it reads "not in the unit yet" as on the roster matrix.
             'joined' => $trooper->tis?->toDateString(),
@@ -186,7 +190,8 @@ final class RollcallRoster
      */
     private function makeupFrom(?Attendance $mark, Collection $guests): ?array
     {
-        if ($mark?->status !== AttendanceStatus::Makeup || $mark->source !== AttendanceSource::Auto) {
+        // An automatic make-up for an operation (#891) names its event in `makeupSource` instead.
+        if ($mark?->status !== AttendanceStatus::Makeup || $mark->source !== AttendanceSource::Auto || $mark->makeup_kind !== null) {
             return null;
         }
 

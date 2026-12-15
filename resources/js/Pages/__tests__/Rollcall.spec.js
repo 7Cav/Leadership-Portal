@@ -3,6 +3,7 @@ import { reactive } from 'vue';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import Rollcall from '../Rollcall.vue';
 import UnmatchedDrawer from '@/components/rollcall/UnmatchedDrawer.vue';
+import MakeupSourceDialog from '@/components/rollcall/MakeupSourceDialog.vue';
 import { chooseSearch, searchLabels } from '@/testing/searchSelect';
 
 const page = reactive({ url: '/rollcall/12', props: { auth: { user: { username: 'Vasquez.R', is_admin: false } }, viewAs: null } });
@@ -88,6 +89,16 @@ function factory(props = {}) {
         attachTo: document.body,
         global: { stubs: { Dialog: true, DialogContent: true, SectionPicker: { props: ['sections'], template: '<div data-picker>{{ sections.length }}</div>' } } },
     });
+}
+
+// Marking Make-up complete asks what it was (#661): answer the dialog as the leader would.
+const SERVER_HOUR = { kind: 'server_hour', note: 'Training server, SSG Smith present' };
+async function answerMakeup(wrapper, basis = SERVER_HOUR) {
+    const dialog = wrapper.findComponent(MakeupSourceDialog);
+    expect(dialog.props('open')).toBe(true);
+    dialog.vm.$emit('confirm', basis);
+    dialog.vm.$emit('update:open', false);
+    await flushPromises();
 }
 
 // A setup gap as the server sends it (RollcallSetupGaps, milestone 0.9.0).
@@ -496,9 +507,13 @@ describe('Rollcall page', () => {
                 'Attended', 'Not attended', 'Excused', 'Make-up complete',
             ]);
             await button(wrapper, 3, 'makeup').trigger('click');
+            // Nothing is saved until the leader says what the make-up was (#661).
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(post).not.toHaveBeenCalled();
+            await answerMakeup(wrapper);
             await vi.advanceTimersByTimeAsync(1000);
 
-            expect(post).toHaveBeenCalledWith('/rollcall/12', { week: '2026-10-03', marks: [{ trooper_id: 3, status: 'makeup' }] });
+            expect(post).toHaveBeenCalledWith('/rollcall/12', { week: '2026-10-03', marks: [{ trooper_id: 3, status: 'makeup', makeup: SERVER_HOUR }] });
         });
 
         it('offers will attend, will not attend, make-up requested, excused and unsigned on the signature step', async () => {
@@ -545,6 +560,7 @@ describe('Rollcall page', () => {
             await wrapper.vm.$nextTick();
             expect(wrapper.find('[data-trooper="3"] [data-testid="owes-makeup"]').exists()).toBe(true);
             await button(wrapper, 3, 'makeup').trigger('click');
+            await answerMakeup(wrapper);
             expect(wrapper.find('[data-trooper="3"] [data-testid="owes-makeup"]').exists()).toBe(false);
         });
 
@@ -838,6 +854,7 @@ describe('Rollcall page', () => {
 
             const id = faces()[0].element.closest('[data-trooper]').dataset.trooper;
             await faces()[0].trigger('keydown', { key: '4' });
+            await answerMakeup(wrapper);
             expect(button(wrapper, id, 'makeup').attributes('aria-pressed')).toBe('true');
             await faces()[0].trigger('keydown', { key: '3' });
             expect(button(wrapper, id, 'excused').attributes('aria-pressed')).toBe('true');
@@ -1717,6 +1734,7 @@ describe('Rollcall page', () => {
             await wrapper.find('[data-testid="unmatched-link"]').trigger('click');
             await flushPromises();
             await wrapper.find('[data-trooper="3"] button[data-value="makeup"]').trigger('click');
+            await answerMakeup(wrapper);
             answer(LINKED);
             await flushPromises();
 

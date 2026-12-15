@@ -5,6 +5,7 @@ import MissingIdentityIcon from '@/components/MissingIdentityIcon.vue';
 import Choice from '@/components/patterns/Choice.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import AttendanceStrip from '@/components/rollcall/AttendanceStrip.vue';
+import MakeupSourceLine from '@/components/rollcall/MakeupSourceLine.vue';
 import { forumDate } from '@/lib/forumDate';
 import { loaStatus } from '@/lib/loaStatus';
 import { cn } from '@/lib/utils';
@@ -183,6 +184,7 @@ function onPointerUp() {
                     </button>
                 </span>
                 <span v-if="makeupFrom" data-testid="makeup-from">{{ makeupFrom }}</span>
+                <MakeupSourceLine v-if="practice === 'makeup' && trooper.makeupSource" :source="trooper.makeupSource" />
                 <span v-if="leaveFrom" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</span>
                 <span v-if="suggestion" class="inline-flex items-center gap-1" data-testid="prior-mark">
                     <PhClockCounterClockwise class="size-3.5" aria-hidden="true" />Last week: {{ suggestion }}
