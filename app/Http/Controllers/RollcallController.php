@@ -906,10 +906,15 @@ class RollcallController extends Controller
      */
     private function reportProps(Unit $section, CarbonImmutable $weekStart): array
     {
+        $report = $this->reports->find($section->id, $weekStart);
+
         return [
             'due' => WeekOf::reportDue($weekStart)->toIso8601String(),
             'overdueUntil' => WeekOf::next($weekStart, KpiService::WINDOW_WEEKS)->toIso8601String(),
-            'sent' => $this->reports->find($section->id, $weekStart)?->status === WeeklyReportStatus::Sent,
+            'sent' => $report?->status === WeeklyReportStatus::Sent,
+            // Sent and reopened with Edit report (#1021): the roll call is open again, but the report's notes and reasons
+            // are changed on the report page and go with its re-send, so the close step shows them read-only.
+            'editing' => ReportEditWindow::isEditing($report),
             // Before the portal was in use ({@see FirstWeek}): never due, so no deadline notice.
             'notDue' => $this->firstWeek->isBefore($weekStart),
             'href' => route('reports.show', ['unit' => $section->id, 'week' => $weekStart->toDateString()]),

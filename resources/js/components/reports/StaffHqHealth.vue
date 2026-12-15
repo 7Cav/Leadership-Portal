@@ -6,13 +6,15 @@ import Figure from '@/components/patterns/Figure.vue';
 import FiguresRow from '@/components/patterns/FiguresRow.vue';
 import Sparkline from '@/components/patterns/Sparkline.vue';
 import { weekEnding, weekLabel } from '@/lib/forumDate';
+import { percent } from '@/lib/report';
 
 // How an HQ's unit stood in one Cav week, beside its staff reports: SP and roll call over the KPI window (the numbers
 // Home and the roster show), headcount against how many are in roll call, at risk, and how many of the HQ's staff kept
 // to the one practice rule, each with the last 8 weeks as a sparkline. The server computes all of it.
 const props = defineProps({
     // `{ unit: { id, label }, week, sp, rc, headcount, inRollcall, atRisk, staff: { met, total },
-    // trend: [{ week, sp, rc, headcount, inRollcall, atRisk }], hqs?: [{ id, label }] }`. `sp` and `rc` are 0 to 1 or null.
+    // trend: [{ week, sp, rc, headcount, inRollcall, atRisk }], hqs?: [{ id, label }] }`. `sp` and `rc` are
+    // `{ numerator, denominator }`, rounded as the report rounds them; a trend week's `rc` is null when not known.
     health: { type: Object, required: true },
     // On the overview: the link to show another HQ's health, given its id. Absent on a single report.
     hqHref: { type: Function, default: null },
@@ -26,7 +28,6 @@ const MAX_CHIPS = 8;
 const picker = computed(() => (props.health.hqs?.length ?? 0) > MAX_CHIPS);
 const pickHq = (id) => router.visit(props.hqHref(Number(id)), { preserveScroll: true });
 
-const pct = (v) => (v === null || v === undefined ? null : Math.round(v * 100));
 const trend = computed(() => props.health.trend ?? []);
 // The weeks the sparklines cover, in the house date style: `Last 8 weeks, 12SEP26 to 13NOV26`.
 const span = computed(() => {
@@ -44,18 +45,18 @@ const tiles = computed(() => [
     {
         key: 'sp',
         label: 'SP attendance',
-        value: pct(props.health.sp),
+        value: percent(props.health.sp),
         unit: '%',
-        series: trend.value.map((p) => pct(p.sp)),
+        series: trend.value.map((p) => percent(p.sp)),
         domain: [0, 100],
         color: 'var(--muted-foreground)',
     },
     {
         key: 'rc',
         label: 'Roll call',
-        value: pct(props.health.rc),
+        value: percent(props.health.rc),
         unit: '%',
-        series: trend.value.map((p) => pct(p.rc)),
+        series: trend.value.map((p) => percent(p.rc)),
         domain: [0, 100],
         color: 'var(--muted-foreground)',
     },

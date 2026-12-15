@@ -66,7 +66,7 @@ it('sends HSTS in production when TLS ends at a trusted proxy', function () {
         ->get('http://localhost/login')
         ->assertOk();
 
-    expect($response->headers->get('Strict-Transport-Security'))->toBe('max-age=31536000');
+    expect($response->headers->get('Strict-Transport-Security'))->toBe('max-age=31536000; includeSubDomains');
 });
 
 it('ignores a forwarded host and port, even from a trusted proxy', function () {

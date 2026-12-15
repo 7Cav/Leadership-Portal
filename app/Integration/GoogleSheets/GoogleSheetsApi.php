@@ -11,8 +11,8 @@ use Throwable;
 
 /**
  * The single door out to the reports Google Sheet (AD-3): it appends a weekly staff report's row to one tab of the
- * spreadsheet the env names, or overwrites that row when the report is edited, and does nothing else. It signs in as the same service account as the counseling Drive
- * copy ({@see GoogleDriveApi}, which asks for the Sheets scope too), so the sheet must be shared with that account's
+ * spreadsheet the env names, or overwrites that row when the report is edited, and does nothing else. It signs in as the Google service account
+ * ({@see GoogleDriveApi}, which asks for the Sheets scope too), so the sheet must be shared with that account's
  * email as an editor.
  *
  * AD-23: the spreadsheet id and tab names come from env through config, injected by the composition root.

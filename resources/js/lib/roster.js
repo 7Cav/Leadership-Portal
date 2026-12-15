@@ -4,6 +4,7 @@
 // marks render as a cell, how rows sort, and how a search matches.
 
 import { forumDate, zuluTime } from './forumDate';
+import { percent as ratioPercent } from './report';
 
 // Junior to senior; anything unknown sorts below the known ranks.
 export const RANK_ORDER = [
@@ -125,11 +126,12 @@ export function compareBillet(a, b) {
     );
 }
 
-/** A KPI ratio `[numerator, denominator]` as a whole percentage, or null when nothing was eligible. */
+/**
+ * A KPI ratio `[numerator, denominator]` as a whole percentage, or null when nothing was eligible. Rounded as the report
+ * rounds it.
+ */
 export function percent(ratio) {
-    if (!ratio || !ratio[1]) return null;
-
-    return Math.round((ratio[0] / ratio[1]) * 100);
+    return ratio ? ratioPercent({ numerator: ratio[0], denominator: ratio[1] }) : null;
 }
 
 export function percentLabel(ratio) {
