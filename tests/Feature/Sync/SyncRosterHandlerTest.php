@@ -374,7 +374,7 @@ it('refuses a roster answer missing most troopers, changing nobody\'s status, ov
 });
 
 it('lets a normal departure of a few troopers through (#1020)', function () {
-    $serving = Trooper::factory()->count(30)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+    Trooper::factory()->count(30)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
         ->create(['status' => TrooperStatus::Combat]);
 
     srCombatOnly(range(1, 27));
@@ -383,8 +383,27 @@ it('lets a normal departure of a few troopers through (#1020)', function () {
 
     expect(Trooper::query()->where('status', TrooperStatus::Inactive->value)->pluck('cav_id')->sort()->values()->all())->toBe([28, 29, 30])
         ->and(SyncRun::query()->sole()->status)->toBe(SyncRunStatus::Success)
-        ->and(SyncRun::query()->sole()->inactivated)->toBe(3)
-        ->and($serving)->toHaveCount(30);
+        ->and(SyncRun::query()->sole()->inactivated)->toBe(3);
+});
+
+it('counts a trooper whose row failed to parse as present, not departing, against the limit (#1020)', function () {
+    Trooper::factory()->count(20)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Combat]);
+
+    $profiles = [];
+    foreach (range(1, 20) as $cavId) {
+        $profiles[(string) $cavId] = $cavId <= 5 ? srRosterRow('ROSTER_TYPE_COMBAT') : ['code' => 1, 'message' => 'unavailable'];
+    }
+    MockClient::global([
+        SR_COMBAT_URL => MockResponse::make(['profiles' => $profiles]),
+        SR_RESERVE_URL => srEmptyRoster(),
+        SR_ELOA_URL => srEmptyRoster(),
+    ]);
+
+    syncRosterHandler()->handle();
+
+    expect(SyncRun::query()->sole()->status)->toBe(SyncRunStatus::Partial)
+        ->and(Trooper::query()->where('status', TrooperStatus::Combat->value)->count())->toBe(20);
 });
 
 it('lets ten troopers depart however small the cache, and refuses the eleventh (#1020)', function (int $departing, bool $refused) {
