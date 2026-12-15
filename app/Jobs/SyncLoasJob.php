@@ -54,6 +54,8 @@ class SyncLoasJob implements ShouldBeUnique, ShouldQueue
         public readonly int|string $triggeredBy = 'system',
         public readonly bool $full = false,
         public readonly bool $followUp = false,
+        // Lets one full run delete more stored LOAs than the short-list guard allows, when the threads really are gone (#1027).
+        public readonly bool $acceptDeletes = false,
     ) {}
 
     /**
@@ -94,7 +96,7 @@ class SyncLoasJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(SyncLoasHandler $handler): void
     {
-        $handler->handle($this->triggeredBy, $this->full);
+        $handler->handle($this->triggeredBy, $this->full, $this->acceptDeletes);
     }
 
     /**

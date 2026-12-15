@@ -43,8 +43,12 @@ use Illuminate\Support\Facades\Schedule;
 // The syncs (Stories 2.4, 4.2), as commands so the scheduler and an operator start them the same way. Each queues
 // its job stamped as triggered by `system` (the manual-trigger controllers dispatch the same jobs with a user id);
 // `--now` runs it in the foreground instead, for a first sync or a check without a queue worker.
-Artisan::command('portal:sync-roster {--now : Run the sync in the foreground instead of queueing it}', function () {
-    $this->option('now') ? SyncRosterJob::dispatchSync() : SyncRosterJob::dispatch();
+// `--accept-departures` lets one run through that departs more troopers than the partial-answer guard allows (#1020):
+// only for a real mass departure, after checking Cav's rosters by hand.
+Artisan::command('portal:sync-roster {--now : Run the sync in the foreground instead of queueing it}
+    {--accept-departures : Let this one run depart more troopers than the partial-answer guard allows}', function () {
+    $job = new SyncRosterJob(acceptDepartures: (bool) $this->option('accept-departures'));
+    $this->option('now') ? dispatch_sync($job) : dispatch($job);
 
     $this->info($this->option('now') ? 'Roster sync finished.' : 'Roster sync queued.');
 
@@ -54,7 +58,8 @@ Artisan::command('portal:sync-roster {--now : Run the sync in the foreground ins
 // Refuses on an install with neither the roster API key (LOA) nor a forum key and ELOA section (ELOA), instead of
 // recording a failed run.
 Artisan::command('portal:sync-loas {--full : Read the whole year of leave and remove what the forum no longer has, not just the last two weeks and new ELOA threads}
-    {--now : Run the sync in the foreground instead of queueing it}', function () {
+    {--now : Run the sync in the foreground instead of queueing it}
+    {--accept-deletes : With --full, let this one run delete more stored LOAs than the short-list guard allows}', function () {
     if (! SyncLoasJob::isConfigured()) {
         $this->error('The LOA sync is not configured. Set CAV_API_KEY in .env (a key with the read:loas scope), or a forum key and an ELOA section for ELOA alone.');
 
@@ -62,7 +67,11 @@ Artisan::command('portal:sync-loas {--full : Read the whole year of leave and re
     }
 
     $full = (bool) $this->option('full');
-    $this->option('now') ? SyncLoasJob::dispatchSync('system', $full) : SyncLoasJob::dispatch('system', $full);
+    // Only a full run deletes anything, so the flag means nothing without --full (#1027).
+    $acceptDeletes = $full && (bool) $this->option('accept-deletes');
+    $this->option('now')
+        ? SyncLoasJob::dispatchSync('system', $full, acceptDeletes: $acceptDeletes)
+        : SyncLoasJob::dispatch('system', $full, acceptDeletes: $acceptDeletes);
 
     $this->info(($full ? 'Full LOA sync' : 'LOA sync').($this->option('now') ? ' finished.' : ' queued.'));
 
