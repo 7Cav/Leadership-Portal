@@ -268,11 +268,6 @@ class Eloquent implements UnitRepository
         return Unit::query()->active()->where('parent_id', $unit->id)->where('kind', UnitKind::Line->value)->orderBy('id')->get();
     }
 
-    public function hasLineChildren(Unit $unit): bool
-    {
-        return Unit::query()->active()->where('parent_id', $unit->id)->where('kind', UnitKind::Line->value)->exists();
-    }
-
     public function sectionsAmong(iterable $unitIds): Collection
     {
         $ids = collect($unitIds)->values()->all();

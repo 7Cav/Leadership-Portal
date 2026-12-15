@@ -985,8 +985,9 @@ async function sendForReview() {
     }
     sendingForReview.value = true;
     try {
-        // Notes still waiting to save, or on their way, go first: the send dialog shows what the report holds.
-        if (notesBusy() && !(await saveNotes())) return;
+        // Notes still waiting to save, or on their way, go first: the send dialog shows what the report holds. A reopened
+        // report takes its notes on the report page, which the send opens, so there is nothing to save here (#1021).
+        if (!props.report?.editing && notesBusy() && !(await saveNotes())) return;
         if (!(await commitHeld())) {
             toast.error('Changes are not saved yet', { description: autosave.error.value ?? autosave.lockedMessage.value });
 
@@ -1930,7 +1931,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
             :training-start="trainingStart"
             :topic="training?.subject ?? null"
             :platoon="training?.platoon ?? null"
-            :report="{ sent: reportSent, href: report?.href ?? '' }"
+            :report="{ sent: reportSent, editing: Boolean(report?.editing), href: report?.href ?? '' }"
             :disabled-reason="readOnlyReason"
             :posting="posting"
             :sending="sendingForReview"

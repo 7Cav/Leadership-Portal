@@ -268,3 +268,37 @@ it('renders the chain when one sent snapshot is unreadable, showing that unit as
             ->whereNot('roots.0.children.0.children.1.kpis', null)
             ->whereNot('roots.0.children.1.kpis', null));
 });
+
+it('shows the same change for a platoon in the navigator as on its report page, none while a section has not sent (#625, #1024)', function () {
+    $prior = new ReportSnapshot(new UnitKpis(4, new Ratio(10, 16), new Ratio(2, 4), 0, 0, 0), null);
+    $this->reports->send($this->p1->id, $this->week->subWeek(), $prior->toArray(), null, $this->sender->id, 'digest', null);
+    $admin = User::factory()->create(['is_admin' => true]);
+    $navigatorDelta = function () use ($admin) {
+        $delta = null;
+        $this->actingAs($admin)->get("/reports/{$this->p1->id}")
+            ->assertInertia(function (AssertableInertia $page) use (&$delta) {
+                $delta = $page->toArray()['props']['roots'][0]['delta'];
+            });
+
+        return $delta;
+    };
+    $reportDelta = function () use ($admin) {
+        $delta = null;
+        $this->actingAs($admin)->get("/reports/{$this->p1->id}/2026-10-03")
+            ->assertInertia(function (AssertableInertia $page) use (&$delta) {
+                $delta = $page->toArray()['props']['delta'];
+            });
+
+        return $delta;
+    };
+
+    // 2/1/A is still a draft: neither screen shows a change.
+    expect($navigatorDelta())->toBeNull()->and($reportDelta())->toBeNull();
+
+    // Once it sends, both show the same one.
+    $this->reports->send($this->s21->id, $this->week, (new ReportSnapshot(new UnitKpis(2, new Ratio(1, 4), new Ratio(0, 1), 0, 0, 0), null))->toArray(), null, $this->sender->id, 'digest', null);
+
+    expect($navigatorDelta())->not->toBeNull()
+        ->and($navigatorDelta())->toEqual($reportDelta())
+        ->and($navigatorDelta()['strength'])->toBe(4);
+});

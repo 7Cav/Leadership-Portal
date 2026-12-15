@@ -46,6 +46,9 @@ class SyncRun extends Model
     /** The `source` the daily check of which troopers have a Discord account linked records its runs under (Epic 9). */
     public const SOURCE_DISCORD_LINKS = 'discord-links';
 
+    /** The `source` the daily purge of departed troopers' data past its retention period records its runs under (#1089). */
+    public const SOURCE_RETENTION = 'retention';
+
     public $timestamps = false;
 
     protected function casts(): array

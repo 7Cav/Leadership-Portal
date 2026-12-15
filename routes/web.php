@@ -4,7 +4,6 @@ use App\Http\Controllers\ActAsController;
 use App\Http\Controllers\Auth\ForumAuthController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\ChangelogController;
-use App\Http\Controllers\CounselingController;
 use App\Http\Controllers\DemoRecordsController;
 use App\Http\Controllers\DiscordPingController;
 use App\Http\Controllers\DocsController;
@@ -80,7 +79,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 // route taking one of these ids cannot forget the constraint (RouteIdConstraintTest walks the
 // routes and fails on an id-like parameter missing from this list). Don't add `whereNumber()` or
 // `where()` for these on a route: it replaces the global pattern rather than adding to it.
-foreach (['unit', 'grant', 'trooper', 'version', 'game', 'server', 'counseling', 'template', 'billet', 'entry', 'editRequest', 'bookmark', 'position'] as $id) {
+foreach (['unit', 'grant', 'trooper', 'version', 'game', 'server', 'template', 'billet', 'entry', 'editRequest', 'bookmark', 'position', 'kept'] as $id) {
     Route::pattern($id, '[0-9]{1,18}');
 }
 
@@ -224,17 +223,6 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // One trooper's milpac (Story 6.3): the page every entry point to a trooper opens. Scope-gated
     // in the controller through the ScopeResolver (AD-8).
     Route::get('/troopers/{trooper}', [TrooperDetailController::class, 'show'])->name('troopers.show');
-    // Developmental Counseling Statements and Letters of Reprimand (#381). Each write is an audited Command whose handler
-    // decides who may file which type and who may change a record (Authorization\CounselingAccess); a trooper or record
-    // the viewer cannot see is a 404, the document download included. Filing stores a PDF of up to 10 MB, so it has its
-    // own, tighter throttle (counseling-uploads); corrections, deletes, overturns and appeals share the audited-writes one.
-    Route::post('/troopers/{trooper}/counseling', [CounselingController::class, 'store'])->middleware('throttle:counseling-uploads')->name('counseling.store');
-    Route::post('/troopers/{trooper}/counseling/preview', [CounselingController::class, 'preview'])->middleware('throttle:audited-writes')->name('counseling.preview');
-    Route::patch('/counseling/{counseling}', [CounselingController::class, 'update'])->middleware('throttle:audited-writes')->name('counseling.update');
-    Route::delete('/counseling/{counseling}', [CounselingController::class, 'destroy'])->middleware('throttle:audited-writes')->name('counseling.destroy');
-    Route::post('/counseling/{counseling}/overturn', [CounselingController::class, 'overturn'])->middleware('throttle:audited-writes')->name('counseling.overturn');
-    Route::post('/counseling/{counseling}/appeal', [CounselingController::class, 'appeal'])->middleware('throttle:audited-writes')->name('counseling.appeal');
-    Route::get('/counseling/{counseling}/document', [CounselingController::class, 'document'])->name('counseling.document');
     // The section practices a staff member attended (#448): staff are on no section's rollcall, so the staff member, their
     // staff leader or an Admin enters one on the milpac. Each write is an audited Command whose handler decides who may
     // (Authorization\StaffPracticeAccess); a trooper the viewer cannot see is a 404. On the shared audited-writes throttle.
@@ -319,7 +307,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/game-identities', [GameIdentityController::class, 'index'])->name('game-identities.index');
     // An identity kept on file for a Cav name with no trooper: Admins only, checked in the Command. Before the
     // {trooper}/{platform} routes so "kept" is never read as a trooper.
-    Route::delete('/game-identities/kept/{kept}', [GameIdentityController::class, 'destroyKept'])->whereNumber('kept')->middleware('throttle:audited-writes')->name('game-identities.kept.destroy');
+    Route::delete('/game-identities/kept/{kept}', [GameIdentityController::class, 'destroyKept'])->middleware('throttle:audited-writes')->name('game-identities.kept.destroy');
     Route::put('/game-identities/{trooper}/{platform}', [GameIdentityController::class, 'update'])->middleware('throttle:audited-writes')->name('game-identities.update');
     Route::delete('/game-identities/{trooper}/{platform}/auto', [GameIdentityController::class, 'undoAutoLink'])->middleware('throttle:audited-writes')->name('game-identities.auto.destroy');
     Route::delete('/game-identities/{trooper}/{platform}', [GameIdentityController::class, 'destroy'])->middleware('throttle:audited-writes')->name('game-identities.destroy');
@@ -502,7 +490,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::patch('/settings/servers/{server}', [ServersController::class, 'update'])->middleware('throttle:audited-writes')->name('settings.servers.update');
     // A connection test (#183) reads every source of the game over HTTP on the request, like fetching the servers, so
     // it shares that per-Admin cap.
-    Route::post('/settings/servers/games/{game}/test', [ServersController::class, 'test'])->where('game', '\d+')->middleware('throttle:server-fetch')->name('settings.servers.test');
+    Route::post('/settings/servers/games/{game}/test', [ServersController::class, 'test'])->middleware('throttle:server-fetch')->name('settings.servers.test');
 
     // Audit-log review (Story 1.14). The whole screen is Admin-only (AC #4) — the gate is
     // enforced in the controller, not route middleware, matching every other Admin gate here.
