@@ -11,6 +11,7 @@ import {
     PhCaretRight,
     PhCheck,
     PhDotsThree,
+    PhDownloadSimple,
     PhFlag,
     PhLockSimple,
     PhSliders,
@@ -519,7 +520,7 @@ function syncNow() {
 
             <!-- Less used actions, as the picked grid has none beside the picker: the sync, the Admin view, and the
                  order of battle's folding, way up and New Recruits switch. -->
-            <DropdownMenu v-if="unit && (can.sync || can.syncUnit || can.admin || view === 'orbat')">
+            <DropdownMenu v-if="unit">
                 <DropdownMenuTrigger as-child>
                     <Button size="icon" aria-label="More roster actions" data-testid="roster-more"><PhDotsThree weight="bold" /></Button>
                 </DropdownMenuTrigger>
@@ -542,6 +543,10 @@ function syncNow() {
                             <Link :href="unitHref(parentCrumb.id)" data-testid="roster-up"><PhCaretRight class="rotate-180" />Return to {{ parentCrumb.name ?? parentCrumb.callsign }}</Link>
                         </DropdownMenuItem>
                     </template>
+                    <DropdownMenuSeparator v-if="can.sync || can.syncUnit || can.admin || view === 'orbat'" />
+                    <DropdownMenuItem as-child>
+                        <a :href="`/roster/${unit.id}/export`" download data-testid="roster-export"><PhDownloadSimple />Download CSV</a>
+                    </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
         </template>

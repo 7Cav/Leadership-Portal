@@ -50,6 +50,7 @@ final class BookmarkablePages
         'settings.activity-log' => 'Activity log',
         'settings.placement-changes' => 'Placement changes',
         'settings.roster-sync' => 'Roster sync',
+        'settings.who-can-sign-in' => 'Who can sign in',
         'settings.demo-data' => 'Demo data',
     ];
 
@@ -233,6 +234,7 @@ final class BookmarkablePages
             'settings.activity-log' => $fixed('settings.activity-log', fn () => $this->access->adminSetting($user)),
             'settings.placement-changes' => $fixed('settings.placement-changes', fn () => $this->access->adminSetting($user)),
             'settings.roster-sync' => $fixed('settings.roster-sync', fn () => $this->access->adminSetting($user)),
+            'settings.who-can-sign-in' => $fixed('settings.who-can-sign-in', fn () => $this->access->adminSetting($user)),
             'settings.demo-data' => $fixed('settings.demo-data', fn () => $this->access->demoData($user)),
         ];
     }
