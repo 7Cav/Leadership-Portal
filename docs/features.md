@@ -1140,7 +1140,10 @@ cannot add one of its own troopers of that week as a guest.
 One definition, used by Home, the roster, the reports and the roll-ups. The window is the last 4 whole Cav weeks
 including the current one. Only troopers placed in a section are measured: for the running week, those placed now; for
 a week that has ended, those on that week's roll call (placed in the section when the week ended, departed ones
-included).
+included). A deactivated section, or a section under a deactivated unit, counts nowhere for the weeks that had not
+ended when it was deactivated, the running one included, so a week reads the same population while it runs and once it
+has ended. It still counts for the weeks that ended before it was deactivated. Reactivating a unit makes it count for
+every week again. Reports already sent keep what they froze.
 
 | KPI | Definition |
 | --- | --- |
