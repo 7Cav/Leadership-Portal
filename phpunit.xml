@@ -30,6 +30,7 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="DB_QUEUE_RETRY_AFTER" value="960"/>
         <env name="DEMO_TOOLS" value="false"/>
+        <env name="PORTAL_VERSION" value=""/>
         <env name="SIGN_IN_REQUIRES_ROLE" value="false"/>
         <env name="DOCS_ENABLED" value="false"/>
         <env name="COUNSELING_ENABLED" value="true"/>
