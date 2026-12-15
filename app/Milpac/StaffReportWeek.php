@@ -217,8 +217,7 @@ class StaffReportWeek
      */
     public function seenSectionIds(Trooper $trooper, CarbonImmutable $weekStart): array
     {
-        return $this->captures->seenTrooper($trooper->id)
-            ->filter(fn (PracticeCapturePlayer $row) => $row->practice->week_start->equalTo($weekStart))
+        return $this->captures->seenTrooper($trooper->id, $weekStart)
             ->map(fn (PracticeCapturePlayer $row) => (int) $row->practice->section_id)
             ->unique()
             ->values()

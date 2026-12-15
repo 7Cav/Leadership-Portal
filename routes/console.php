@@ -9,12 +9,16 @@ use App\Commands\Demo\GenerateDemoHistory;
 use App\Commands\Demo\GenerateDemoHistoryHandler;
 use App\Commands\Demo\PurgeDemoHistory;
 use App\Commands\Demo\PurgeDemoHistoryHandler;
+use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
 use App\Commands\ServerStats\CollectServerStats;
+use App\Commands\Retention\PurgeDepartedData;
+use App\Commands\Retention\PurgeDepartedDataHandler;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
 use App\Jobs\CaptureSectionPracticeJob;
+use App\Jobs\LinkMissingIdentitiesJob;
 use App\Jobs\ReadRollcallRepliesJob;
 use App\Jobs\SyncCalendarJob;
 use App\Jobs\SyncLoasJob;
@@ -93,7 +97,9 @@ Artisan::command('portal:capture-practices {--dry-run : List what would be queue
     return 0;
 })->purpose('Queue a capture of each section practice that has ended and was not captured yet');
 
-Schedule::command('portal:capture-practices')->everyTenMinutes()->withoutOverlapping();
+// The overlap lock expires with the interval (#1031): left at the 24-hour default, a run killed by a deploy would skip
+// every capture until the next day.
+Schedule::command('portal:capture-practices')->everyTenMinutes()->withoutOverlapping(10);
 
 // The makeups of guests added by hand before their host practice was over (#634): written once its hour has ended.
 Artisan::command('portal:guest-makeups', function (ApplyGuestMakeupsDue $due) {
@@ -102,7 +108,7 @@ Artisan::command('portal:guest-makeups', function (ApplyGuestMakeupsDue $due) {
     return 0;
 })->purpose('Record the make-ups of guests added before their host practice was over');
 
-Schedule::command('portal:guest-makeups')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('portal:guest-makeups')->everyTenMinutes()->withoutOverlapping(10);
 
 // Capture past practices again over their slot's hour (#558), so a section that set its slot after practising gets
 // the present marks and make-ups a live run would have given. Every unlocked week from the week floor, run here in the
@@ -200,6 +206,36 @@ Artisan::command('portal:sync-qualifications {--now : Run the sync in the foregr
 
 Schedule::command('portal:sync-qualifications')->dailyAt('03:50');
 
+// Link each trooper with no game identity to the ID their recent sessions on the training servers name beyond doubt
+// (#1002): the captured practices first, then the servers read live. Nightly at 04:45, after the other daily jobs.
+// `--now` runs it in the foreground; `--dry-run` reads the same, lists what it would link and why the others were left,
+// and writes nothing.
+Artisan::command('portal:link-game-identities {--now : Run it in the foreground instead of queueing it}
+    {--dry-run : List what would be linked and why the others were left, and write nothing}', function (LinkMissingIdentitiesHandler $handler) {
+    if (! $this->option('now') && ! $this->option('dry-run')) {
+        LinkMissingIdentitiesJob::dispatch();
+        $this->info('Game identity link queued.');
+
+        return 0;
+    }
+
+    $result = $handler->handle(dryRun: (bool) $this->option('dry-run'));
+
+    foreach ($result->linked as $row) {
+        $this->line(($result->dryRun ? 'Would link ' : 'Linked ')."{$row['trooper']} on {$row['game']}: {$row['platformId']} ({$row['sessions']} sessions)");
+    }
+
+    foreach ($result->doubtful as $row) {
+        $this->line("Left {$row['trooper']} on {$row['game']}: {$row['reason']}");
+    }
+
+    $this->info($result->summary());
+
+    return 0;
+})->purpose('Link troopers to the game IDs their training server sessions name beyond doubt (queued unless --now or --dry-run)');
+
+Schedule::command('portal:link-game-identities')->dailyAt('04:45');
+
 // The activity log keeps 30 days (#382). Deleted in chunks so the prune never holds a long lock on a table every page
 // view writes to. Daily, at a quiet hour away from the 03:30 leave sync.
 Artisan::command('portal:prune-page-visits', function (PageVisitRepository $visits) {
@@ -222,6 +258,46 @@ Artisan::command('portal:prune-notifications', function (NotificationRepository 
 })->purpose('Delete notifications read more than 14 days ago');
 
 Schedule::command('portal:prune-notifications')->dailyAt('04:30');
+
+// Departed troopers' data past its retention period, and portal accounts never admitted (#1089): see
+// `config('portal.retention')` for what each period removes or anonymises. Every period is unset until S1 agrees it,
+// and an unset one removes nothing, so until then a run does nothing. `--dry-run` counts what would go and writes
+// nothing. Daily, after the notification prune and before the failed-job prune.
+Artisan::command('portal:purge-departed {--dry-run : Count what would be removed, and write nothing}', function (PurgeDepartedDataHandler $handler) {
+    $result = $handler->handle(new PurgeDepartedData(CarbonImmutable::now(), (bool) $this->option('dry-run')));
+
+    // A period set to something it cannot read is never applied, and fails the run so the scheduler's log shows it.
+    $refused = $result->invalid === [] ? null
+        : 'Refused retention periods, never applied: '.implode(', ', $result->invalid).'. Each must be a whole number of days, at least '
+            .implode(', ', array_map(fn ($key) => "{$key} ".PurgeDepartedDataHandler::MINIMUM_DAYS[$key], $result->invalid)).'.';
+
+    if ($result->isOff()) {
+        $refused === null
+            ? $this->info('No retention period is set (portal.retention), so nothing was removed.')
+            : $this->error($refused);
+
+        return $refused === null ? 0 : 1;
+    }
+
+    foreach ($result->lines() as $line) {
+        $this->line($line);
+    }
+
+    $this->info($result->dryRun ? 'Dry run: nothing was written.' : 'Done.');
+
+    if ($refused !== null) {
+        $this->error($refused);
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Remove or anonymise departed troopers\' data past its retention period, and accounts never admitted');
+
+Schedule::command('portal:purge-departed')->dailyAt('04:32')->withoutOverlapping(60);
+
+// Failed queue jobs are kept a week to look into, then pruned, so the table does not grow for ever.
+Schedule::command('queue:prune-failed', ['--hours' => 168])->dailyAt('04:35');
 
 // Changelog entries a delete all removed can be restored for 72 hours. After that the page already treats them as gone;
 // this removes the rows. Hourly, so none stay much past the window.
@@ -246,7 +322,7 @@ Artisan::command('portal:expire-staff-grants', function (ExpireEndedStaffGrants 
     return 0;
 })->purpose('Revoke staff grants whose end date has passed');
 
-Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOverlapping(5);
 
 // Server statistics: who was on every selected game server, public and training, each hour. Five past the hour, after
 // the hour has ended; a failed or missed hour is caught up by a later run (`portal.server_stats.catch_up_hours`).
@@ -263,7 +339,7 @@ Artisan::command('portal:collect-server-stats', function (CollectServerStats $co
     return 0;
 })->purpose('Read who was on each selected game server in the past hours, for the server stats');
 
-Schedule::command('portal:collect-server-stats')->hourlyAt(5)->withoutOverlapping()->when(fn () => (bool) config('portal.server_stats.enabled'));
+Schedule::command('portal:collect-server-stats')->hourlyAt(5)->withoutOverlapping(60)->when(fn () => (bool) config('portal.server_stats.enabled'));
 
 // Server statistics are kept `portal.server_stats.retention_days` (365 by default), then deleted. Daily, at a quiet hour.
 Artisan::command('portal:prune-server-stats', function (ServerStatsRepository $stats) {

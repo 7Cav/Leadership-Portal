@@ -1,9 +1,14 @@
 <?php
 
+use App\Authorization\PortalRole;
+use App\Models\AuditLogEntry;
 use App\Models\SyncRun;
 use App\Models\SyncRunStatus;
 use App\Models\Trooper;
 use App\Models\TrooperStatus;
+use App\Models\Unit;
+use App\Models\UnitCommandMapping;
+use App\Models\UnitType;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Exceptions;
@@ -263,4 +268,36 @@ it('signs in a trooper Cav finds live on a serving roster before the roster cach
 
     $this->assertAuthenticated();
     expect(User::firstWhere('forum_user_id', 4)->cav_id)->toBe(77);
+});
+
+// The portal is for leadership (13DEC26): serving is not enough to sign in, the trooper needs a role in the portal.
+
+it('refuses a serving trooper who holds no role in the portal, says why, and records it', function () {
+    config()->set('portal.sign_in_requires_role', true);
+    Trooper::factory()->create(['cav_id' => 77, 'forum_user_id' => 4, 'status' => TrooperStatus::Combat]);
+
+    gateSignIn([
+        ...gateRosters(MockResponse::make(['profiles' => []])),
+        'api.7cav.us/api/v1/roster/ROSTER_TYPE_COMBAT/lite' => MockResponse::make(['profiles' => ['77' => gateRosterEntry(4)]]),
+    ])->assertRedirect(route('login'))->assertSessionHas('error', PortalRole::MESSAGE);
+
+    $this->assertGuest();
+    expect(AuditLogEntry::query()->where('action', 'auth.refused')->count())->toBe(1)
+        ->and(AuditLogEntry::query()->where('action', 'auth.signed_in')->count())->toBe(0);
+});
+
+it('signs in a serving trooper whose billet commands a unit', function () {
+    config()->set('portal.sign_in_requires_role', true);
+    $section = Unit::factory()->create(['type' => UnitType::Section]);
+    Trooper::factory()->create([
+        'cav_id' => 77, 'forum_user_id' => 4, 'status' => TrooperStatus::Combat,
+        'cav_position_id' => UnitCommandMapping::factory()->create(['unit_id' => $section->id])->cav_position_id,
+    ]);
+
+    gateSignIn([
+        ...gateRosters(MockResponse::make(['profiles' => []])),
+        'api.7cav.us/api/v1/roster/ROSTER_TYPE_COMBAT/lite' => MockResponse::make(['profiles' => ['77' => gateRosterEntry(4)]]),
+    ])->assertRedirect(route('home'));
+
+    $this->assertAuthenticated();
 });

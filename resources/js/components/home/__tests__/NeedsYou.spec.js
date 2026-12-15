@@ -113,4 +113,17 @@ describe('NeedsYou', () => {
     it('offers no "more" when four or fewer need you', () => {
         expect(mountList(FIVE.slice(0, 4)).find('[data-testid="needs-you-more"]').exists()).toBe(false);
     });
+
+    it('lists a setup gap with its code in the grouped list (milestone 0.9.0)', async () => {
+        const gap = { kind: 'setup_gap', id: 'setup-gap-RC-101', code: 'RC-101', short: 'No game set', sections: [section], href: '/rollcall/5' };
+        const wrapper = mountList([...FIVE, gap], { ...totalsOf(FIVE), setupGap: 1 });
+
+        await wrapper.get('[data-testid="needs-you-more"]').trigger('click');
+        const group = wrapper.get('[data-group="setup_gap"]');
+
+        expect(group.text()).toContain('Roll call setup to report to S6');
+        expect(group.text()).toContain('No game set');
+        expect(group.text()).toContain('1/1/A/1-7: contact S6 with code RC-101');
+        expect(group.get('a').attributes('href')).toBe('/rollcall/5');
+    });
 });

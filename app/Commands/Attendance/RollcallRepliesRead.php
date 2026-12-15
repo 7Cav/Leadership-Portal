@@ -4,16 +4,21 @@ namespace App\Commands\Attendance;
 
 /**
  * What one run of {@see ReadRollcallRepliesHandler} did: the weeks whose thread it read, the signatures it set from a
- * reply and took back, the replies whose answer it did not recognise, and the weeks it could not read.
+ * reply and took back, the replies whose answer it did not recognise, the weeks it could not read, and the new
+ * "can't attend" and make-up replies its leaders are told about once the run is done ({@see RollcallReplyAlerts}).
  */
 final readonly class RollcallRepliesRead
 {
+    /**
+     * @param  list<RollcallReplyAlert>  $alerts
+     */
     public function __construct(
         public int $weeks = 0,
         public int $signed = 0,
         public int $cleared = 0,
         public int $unrecognised = 0,
         public int $weeksFailed = 0,
+        public array $alerts = [],
     ) {}
 
     public function plus(self $other): self
@@ -24,6 +29,7 @@ final readonly class RollcallRepliesRead
             $this->cleared + $other->cleared,
             $this->unrecognised + $other->unrecognised,
             $this->weeksFailed + $other->weeksFailed,
+            [...$this->alerts, ...$other->alerts],
         );
     }
 
@@ -35,7 +41,7 @@ final readonly class RollcallRepliesRead
 
     public function withWeeksFailed(int $weeksFailed): self
     {
-        return new self($this->weeks, $this->signed, $this->cleared, $this->unrecognised, $weeksFailed);
+        return new self($this->weeks, $this->signed, $this->cleared, $this->unrecognised, $weeksFailed, $this->alerts);
     }
 
     public function summary(): string

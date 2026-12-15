@@ -105,6 +105,8 @@ final class RollcallRoster
         $marks = $practice ? $this->attendance->forPractice($practice)->keyBy('trooper_id') : collect();
         // Each trooper's latest reply on the week's thread, as the reply reader last found it.
         $replies = $practice?->rollcall_thread_url ? $this->replies->forPractice($practice) : collect();
+        // The signatures a reply gave after the week ended, for leadership only: the post never reads them.
+        $late = LateSignature::forPractice($marks, $replies, $weekStart);
 
         $priorPractice = $this->practices->find($section->id, $weekStart->subWeek());
         $prior = $priorPractice
@@ -139,6 +141,9 @@ final class RollcallRoster
             'rollcallSource' => $marks->get($trooper->id)?->rollcall_source?->value,
             // Their latest reply on the thread, with the answer read from it (null when none was recognised).
             'reply' => $this->reply($replies->get($trooper->id)),
+            // When a late signature was given ({@see LateSignature}), null when in time or set by hand. For the roll call
+            // page only: neither the post (`lib/rollcallBbcode.js`) nor the result images read it.
+            'lateSignedAt' => $late[$trooper->id] ?? null,
             'status' => $marks->get($trooper->id)?->status?->value,
             'source' => $marks->get($trooper->id)?->source?->value,
             // An automatic make-up names the practice that earned it, and whether the game server saw them there (#558).

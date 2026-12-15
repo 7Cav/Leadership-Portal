@@ -160,6 +160,52 @@ describe('RollcallCreate (#703)', () => {
         expect(postJson.mock.calls[0][1]).toMatchObject({ moved_to: null, cancelled: false });
     });
 
+    describe('last week\'s topic (0.9.0)', () => {
+        const LAST = { subject: 'Land navigation', week: '2026-11-07' };
+
+        it('offers last week\'s topic without filling the field, and fills it on click', async () => {
+            const wrapper = factory({ lastTopic: LAST });
+
+            expect(wrapper.get('[data-testid="create-topic"]').element.value).toBe('');
+            expect(wrapper.get('[data-testid="create-last-topic"]').text()).toBe('Last week: Land navigation. Use it again');
+
+            await wrapper.get('[data-testid="create-last-topic"] button').trigger('click');
+            expect(wrapper.get('[data-testid="create-topic"]').element.value).toBe('Land navigation');
+            expect(wrapper.find('[data-testid="create-last-topic"]').exists()).toBe(false);
+
+            await wrapper.get('form').trigger('submit');
+            await flushPromises();
+            expect(postJson.mock.calls[0][1].subject).toBe('Land navigation');
+        });
+
+        it('replaces a typed or platoon topic only on click', async () => {
+            const wrapper = factory({ lastTopic: LAST, training: { ...TRAINING, subject: 'Radio', platoon: '1st Platoon' } });
+
+            expect(wrapper.get('[data-testid="create-topic"]').element.value).toBe('Radio');
+            await wrapper.get('[data-testid="create-topic"]').setValue('Convoy');
+            expect(wrapper.get('[data-testid="create-topic"]').element.value).toBe('Convoy');
+
+            await wrapper.get('[data-testid="create-last-topic"] button').trigger('click');
+            expect(wrapper.get('[data-testid="create-topic"]').element.value).toBe('Land navigation');
+        });
+
+        it('names an older week by its date', () => {
+            const wrapper = factory({ lastTopic: { ...LAST, week: '2026-10-24' } });
+
+            expect(wrapper.get('[data-testid="create-last-topic"]').text()).toBe('Week of 24OCT26: Land navigation. Use it again');
+        });
+
+        it('offers nothing with no earlier topic, a topic the platoon enforces, or one the field already holds', () => {
+            expect(factory().find('[data-testid="create-last-topic"]').exists()).toBe(false);
+            expect(factory({ lastTopic: LAST, training: { subject: 'Radio', enforced: true, platoon: '1st Platoon', canEdit: false } }).find('[data-testid="create-last-topic"]').exists()).toBe(false);
+            expect(factory({ lastTopic: LAST, training: { ...TRAINING, subject: 'Land navigation', platoon: '1st Platoon' } }).find('[data-testid="create-last-topic"]').exists()).toBe(false);
+        });
+
+        it('cannot be picked on a read-only screen', () => {
+            expect(factory({ lastTopic: LAST, editable: false }).get('[data-testid="create-last-topic"] button').attributes('disabled')).toBeDefined();
+        });
+    });
+
     it('creates nothing on a read-only screen', () => {
         expect(factory({ editable: false }).get('[data-testid="create-rollcall"]').attributes('disabled')).toBeDefined();
     });

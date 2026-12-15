@@ -211,8 +211,9 @@ class TemplatesController extends Controller
         // page's do (`LoaCover::toArray()` when it covers them or needs review). The page's attendance strip is not
         // part of the post, so it is left out here.
         $covers = $loa->forTroopers(array_column($troopers, 'id'), $week);
-        // The automatic Excused of a first week, which the post prints like a leader's Excused while nobody overrode it.
-        $excused = $autoExcused->forTroopers(array_column($troopers, 'id'), $week);
+        // The automatic Excused of a first week, which the post prints like a leader's Excused while nobody overrode it,
+        // nor counted the week (13DEC26), with its detail as the rollcall page sends it.
+        $excused = $autoExcused->detailsFor(array_column($troopers, 'id'), $week);
 
         return response()->json([
             'section' => $this->roster->section($section, $sections),
@@ -225,7 +226,8 @@ class TemplatesController extends Controller
             'troopers' => array_map(fn (array $row) => [
                 ...$row,
                 'loa' => $covers[$row['id']]->hasLeave() ? $covers[$row['id']]->toArray() : null,
-                'excused' => $excused[$row['id']] ?? null,
+                'excused' => isset($excused[$row['id']]) && ! $excused[$row['id']]['counted'] ? $excused[$row['id']]['reason'] : null,
+                'autoExcused' => $excused[$row['id']] ?? null,
             ], $troopers),
             'fireteams' => $fireteams->options($section, canEdit: false, canEditPolicy: false),
         ]);

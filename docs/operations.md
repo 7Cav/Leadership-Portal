@@ -26,8 +26,7 @@ php artisan queue:restart    # so running workers pick up the new code
 php artisan portal:tutorial-template
 ```
 
-Without Docker, keep `storage/app` writable by the app, and set the PHP upload limits given under Counseling documents
-below.
+Without Docker, keep `storage/app` writable by the app.
 
 ## Production settings
 
@@ -39,7 +38,9 @@ Start from `.env.example` (or `.env.production.example` with Docker); every key 
   key signs everyone out.
 - Serve over HTTPS. Leave `SESSION_SECURE_COOKIE` unset: it defaults to true when `APP_ENV=production`
   (`config/session.php`), so the session cookie is only sent over HTTPS. `Strict-Transport-Security` is sent only in
-  production and only on a request the app sees as HTTPS (`SetSecurityHeaders`).
+  production and only on a request the app sees as HTTPS (`SetSecurityHeaders`). It carries `includeSubDomains`, so
+  a browser that has seen it refuses plain HTTP to every name below the portal host for a year: give any such
+  subdomain TLS before it goes live.
 - Behind a load balancer or TLS-terminating proxy, set `TRUSTED_PROXIES` to the proxy's IPs or CIDRs
   (comma-separated, never `*`). Without it the app sees every request as coming from the proxy (one sign-in throttle
   bucket for everyone) and, when the proxy terminates TLS, as plain HTTP (no HSTS). It is read from config
@@ -69,8 +70,9 @@ Each job sets its own timeout and retry limit, which take precedence over the wo
 | `ReadRollcallRepliesJob` | 300 s | 3 tries |
 | `SyncCalendarJob` | 120 s | 3 tries, a minute apart |
 | `SyncQualificationsJob` | 330 s (it reads the full rosters, awards included) | 3 tries, a minute apart |
-| `UploadCounselingDocumentJob` | 120 s | 5 tries, with growing pauses |
+| `LinkMissingIdentitiesJob` | 900 s (it reads every training server day by day) | 1 try; waits up to 45 minutes while another run holds the lock |
 | `PushStaffReportToSheetJob` | 60 s | 5 tries, with growing pauses |
+| `SendRollcallReplyDirectMessage` (a leader's Discord message about new roll call replies, only with CavBot set up) | 30 s | 1 try; a failure is logged, the bell still has it |
 
 The queue's `retry_after` (`DB_QUEUE_RETRY_AFTER` for the database queue, 960 by default) must be longer than the
 longest job timeout, so more than 900. If it is shorter, the queue hands a still-running LOA sync to another worker as
@@ -96,6 +98,7 @@ change its schedule there. All times are UTC.
 | `portal:read-rollcall-replies` | hourly, at :45 | queues `ReadRollcallRepliesJob` | `SEVENCAV_FORUM_API_KEY` is set |
 | `portal:sync-calendar` | hourly, at :50 | queues `SyncCalendarJob` | always |
 | `portal:sync-qualifications` | daily, at 03:50 | queues `SyncQualificationsJob` (the skill badges on the milpacs, for `{{qualification}}`) | always |
+| `portal:link-game-identities` | daily, at 04:45 | queues `LinkMissingIdentitiesJob` (links troopers to the game IDs their training server sessions name beyond doubt) | always |
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
@@ -105,6 +108,10 @@ change its schedule there. All times are UTC.
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
 | `portal:prune-server-stats` | daily, at 04:20 | deletes server stats older than `SERVER_STATS_RETENTION_DAYS` (365) | always |
 | `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
+| `queue:prune-failed --hours=168` | daily, at 04:35 | deletes failed queue jobs older than 7 days | always |
+
+The capture, make-up and grant expiry commands skip a tick while their last run is still going. A run killed mid-way
+(a deploy, a crash) holds that lock for at most 10 minutes (5 for grant expiry), so they resume on their own.
 
 The sync commands queue their job, so a queue worker picks it up; add `--now` to run one in the foreground instead,
 e.g. `php artisan portal:sync-roster --now` for the first sync. Locally, `php artisan schedule:work` runs the
@@ -174,6 +181,7 @@ The scheduled commands in the Scheduler table can all be run by hand as well. Th
 | `php artisan portal:sync-loas [--full] [--now]` | Queue (or run now) the LOA sync; refuses until `CAV_API_KEY` (or the forum key and LOA nodes) is set |
 | `php artisan portal:read-rollcall-replies [--now]` | Queue (or run now) the read of the roll call thread replies; refuses without `SEVENCAV_FORUM_API_KEY` |
 | `php artisan portal:sync-calendar [--now]` | Queue (or run now) the 7Cav calendar read |
+| `php artisan portal:link-game-identities [--now] [--dry-run]` | Queue (or run now) the game identity link; `--dry-run` lists what would be linked and why the others were left, and writes nothing |
 | `php artisan portal:capture-practices --dry-run` | List which practice captures would be queued and why the other sections are skipped; queues nothing |
 | `php artisan portal:backfill-practice-captures [--dry-run]` | Capture past practices again over their slot's hour, for sections that set their slot after practising. Writes marks unless `--dry-run` |
 | `php artisan portal:admin <username> [--revoke] [--force]` | Grant or remove the Admin flag (audited) |
@@ -197,46 +205,44 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Practice capture | `CRCON_SERVERS`, `CRCON_BASE_URL`, `CRCON_API_KEY`, `BATTLEMETRICS_BASE_URL`, `BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`, `NIGHTWATCH_BASE_URL`, `NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS` |
 | Server stats | `SERVER_STATS_ENABLED` (default true), `SERVER_STATS_CATCH_UP_HOURS` (6, at most 47), `SERVER_STATS_RETENTION_DAYS` (365). Reads the servers selected on Games and servers with the practice capture keys above |
 | Steam ID check on save | `STEAM_WEB_API_KEY` (optional; empty saves Steam IDs unchecked) |
-| Counseling documents to Google Drive | `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY`, `GOOGLE_DRIVE_FOLDER_ID` (see below) |
-| Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the Drive service account's email and key |
-| Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
+| CavBot (Discord messages) | `CAVBOT_BASE_URL`, `CAVBOT_API_KEY` (optional; with either unset every Discord option is hidden; see below) |
+| Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the service account's `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_DRIVE_PRIVATE_KEY` |
+| Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `PORTAL_FIRST_WEEK` (empty: the week of the first roster sync), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
 | In-portal guides | `DOCS_ENABLED` (off: every /docs route answers 404), `DOCS_FEEDBACK_URL` |
 | Demo | `DEMO_TOOLS` (keep false in production) |
 
 Which of these a game uses is set per game on Administration > Games and servers. A game whose interface has no keys set (or is set to
 none) shows "not configured" on the roll call instead of failing.
 
-## Counseling documents and Google Drive
+## Roll call setup error codes
 
-DCS and LOR documents are PDFs kept on the private `counseling` disk, `storage/app/counseling` (the `data/storage`
-folder of the Docker stack, outside `public/`). Back that folder up with the database: a record without its file downloads as
-not found. The portal never serves the folder directly; a document leaves only through its record's download route. Without Docker,
-set PHP `upload_max_filesize` and `post_max_size` to at least 11M so a 10 MB PDF can be uploaded (the Docker image allows
-100M).
+A section's roll call says when setup it needs is missing and tells the leader to contact S6 with a code. The codes come
+from `App\Commands\Practices\RollcallSetupGaps` and are stable: a code is never renumbered or reused, and a new gap
+takes the next free number. Only line sections with someone serving in them are checked. Admins see the same "Fixed in"
+line on the roll call.
 
-To copy each new document to the 7Cav Google Drive as well:
+| Code | What it means | Where to fix it |
+| --- | --- | --- |
+| RC-101 | No game is set on the section or any unit above it. | Administration > Org structure: set the game on the section, or on its platoon or company. |
+| RC-102 | The game the section plays is retired, so troopers can't link new IDs for it. | Administration > Org structure: set the game it plays now (or reinstate the game under Games and servers). |
+| RC-103 | The game's telemetry interface is `none`: reading attendance is not set up. | Administration > Games and servers, Games tab: pick the interface. |
+| RC-104 | The game reads a server, but no training server is selected and the legacy env server is not its own. | Administration > Games and servers, Servers tab: select a training server for the game. |
+| RC-105 | The game has a server to read, but its interface's env keys are not set. | The practice capture keys in the env (see "Env keys that matter"), then `php artisan config:cache`. |
+| RC-106 | The section has no weekly practice slot. Its SL or ASL can set it. | The section's roll call: **Set the practice slot**. |
+| RC-107 | No roll call template applies, not even the regiment default. | Administration > Templates: give the regiment default (or the company) an active template. |
+| RC-108 | The section sits under no company, so no roll call template can apply. | Administration > Org structure: move the section (or its platoon) under a company. |
 
-1. In Google Cloud, create a service account (no roles needed) and a JSON key for it.
-2. Put the folder in a shared drive and add the service account's email to the shared drive (or the folder) as
-   Content manager. A service account has no storage of its own, so a folder in someone's My Drive does not work.
-3. Set `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` to the key's `client_email`, `GOOGLE_DRIVE_PRIVATE_KEY` to its
-   `private_key` on one line (line breaks written as `\n`, as in the JSON), and `GOOGLE_DRIVE_FOLDER_ID` to the last
-   part of the folder's URL. Then `docker compose up -d` (or `php artisan config:cache`).
-
-The copy runs on the queue (`UploadCounselingDocumentJob`), up to 5 tries. With any of the three keys unset nothing is
-sent and records show "Portal only". A record that shows "Drive copy failed" after the last try needs its document
-uploaded by hand; the queue worker's log names the record id and why, never the key. The portal only uploads: it
-cannot read, share or delete anything on the Drive, so deleting a record in the portal leaves the Drive copy.
+A game whose interface is `impossible` is not a gap: its attendance is marked by hand by design.
 
 ## Weekly staff reports and Google Sheets
 
 Each sent staff report can be appended as one row to the regiment's reports spreadsheet ("2026 Cav Report Master"),
-the sheet the Weekly Staff Report and Weekly Battalion Report forms fed. It uses the same service account as the
-counseling Drive copy.
+the sheet the Weekly Staff Report and Weekly Battalion Report forms fed. It signs in as a Google Cloud service account.
 
-1. Set up the service account as in the Drive section above. `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` and
-   `GOOGLE_DRIVE_PRIVATE_KEY` are needed; the Drive folder is not. The Google Sheets API must be enabled in the
-   service account's Google Cloud project.
+1. In Google Cloud, create a service account (no roles needed) and a JSON key for it, and enable the Google Sheets API
+   in its project. Set `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` to the key's `client_email` and
+   `GOOGLE_DRIVE_PRIVATE_KEY` to its `private_key` on one line (line breaks written as `\n`, as in the JSON).
+   `GOOGLE_DRIVE_FOLDER_ID` is not needed.
 2. Open the spreadsheet, choose Share, and add the service account's email (the key's `client_email`) as an Editor.
 3. Set `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID` to the long id in the sheet's URL, between `/d/` and `/edit`. The tab
    names default to `Weekly Staff Report 2O26` and `Weekly Battalion Report 2O26` (with the letter O, as the tabs are
@@ -255,6 +261,55 @@ The row is appended on the queue (`PushStaffReportToSheetJob`), up to 5 tries, s
 or fails the send. With no spreadsheet id nothing is pushed and nothing errors. A report that still shows "Not sent to
 the sheet yet" after the last try is named in the queue worker's log with why, never the key. The portal only appends
 rows: it cannot read, change or delete anything in the sheet.
+
+## CavBot and Discord messages
+
+CavBot (cavbot2, the regiment's Discord bot) can send troopers Discord direct messages for the portal: on the roll
+call's signatures step a leader can message everyone still unsigned, or everyone who owes a make-up. It is optional.
+Set `CAVBOT_BASE_URL` (the bot's address, no trailing path) and `CAVBOT_API_KEY` (a key the bot's maintainers issue),
+then `docker compose up -d` (or `php artisan config:cache`). With either unset, the portal shows no Discord option and
+the route answers 404. The portal never holds a Discord token or a Discord user id: the bot finds each trooper's
+Discord account from their forum account.
+
+If the bot is down or answers an error, the leader reads "CavBot could not be reached. Nothing was sent." and nothing
+else waits on it (5 s to connect, 10 s for the answer). Each send the bot took is audited on the week's practice as
+`rollcall.discord.unsigned` or `rollcall.discord.makeup`, with the outcome. The same message for the same section and
+week is refused for an hour after it went out.
+
+### Endpoint contract, for the cavbot2 maintainers
+
+The portal makes one call per send:
+
+```
+POST {CAVBOT_BASE_URL}/portal/direct-messages
+Authorization: Bearer {CAVBOT_API_KEY}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "recipients": [{ "forum_user_id": 1234, "username": "Doe.J" }, { "forum_user_id": null, "username": "New.T" }],
+  "message": "Please sign your section's roll call for the week ending 18DEC26.",
+  "url": "https://7cav.us/threads/...",
+  "reason": "rollcall-unsigned"
+}
+```
+
+- `recipients`: each trooper by forum account. `forum_user_id` is null for a trooper whose forum id the portal has not
+  synced yet; match on `username` then. Never empty: the portal does not call with nobody to message.
+- `message`: plain text, one or two sentences. `url`: the link to put with it, the roll call thread on the forum, or
+  the portal's roll call page when the week has no thread yet.
+- `reason`: a short word for the bot's own log: `rollcall-unsigned` or `rollcall-makeup` (more may follow).
+
+Answer `200` with:
+
+```
+{ "sent": [1234], "unknown": ["New.T"] }
+```
+
+each recipient named by `forum_user_id` when the portal sent one, else by `username`. `sent` lists those messaged,
+`unknown` those with no Discord account linked to their forum account. The leader reads how many were in `sent` and
+the name of each in `unknown`; a recipient in neither list is not mentioned. Any non-2xx status (a wrong key included),
+a redirect or a body without a `sent` list reads as "could not be reached". The portal does not retry.
 
 ## Content security policy
 

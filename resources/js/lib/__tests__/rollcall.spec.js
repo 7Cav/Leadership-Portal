@@ -5,11 +5,13 @@ import {
     cycleLandingStep,
     cycleStepsOf,
     displayName,
+    excusedNote,
     feedLabel,
     fullName,
     initials,
     isLocked,
     landingStep,
+    lateNote,
     makeupOwedList,
     optionsFor,
     owesMakeup,
@@ -32,6 +34,31 @@ import {
 } from '../rollcall';
 
 const t = (id, rollcall, status, extra = {}) => ({ id, cavId: 1000 + id, rank: 'PFC', name: `Trooper${id}.A`, rollcall, status, source: null, priorStatus: null, ...extra });
+
+describe('the reason line of an automatic Excused (13DEC26)', () => {
+    const detail = (extra = {}) => ({ reason: 'recruit', on: '2026-10-05', counted: false, countedBy: null, ...extra });
+
+    it('says why and since when, on the half nobody recorded', () => {
+        const trooper = t(1, 'unsigned', 'present', { source: 'manual', excused: 'recruit', autoExcused: detail() });
+
+        expect(excusedNote(trooper)).toEqual({ label: 'Excused: joined this week', title: 'Joined the Cav 05OCT26. The first week is excused automatically.', counted: false });
+        expect(excusedNote(trooper, 'signature')?.label).toBe('Excused: joined this week');
+        expect(excusedNote(trooper, 'practice')).toBeNull();
+    });
+
+    it('reads a counted week as counted, and the facts as recorded', () => {
+        const trooper = t(1, 'unsigned', null, { excused: null, autoExcused: detail({ reason: 'transfer', counted: true, countedBy: null }) });
+
+        expect(excusedNote(trooper)).toEqual({ label: 'Counted: transferred in this week', title: 'Placed in this section 05OCT26. Counts like any other week.', counted: true });
+        expect([signatureOf(trooper), practiceOf(trooper)]).toEqual(['unsigned', null]);
+        expect(countsOf([trooper])).toMatchObject({ unsigned: 1, unmarked: 1, excused: 0 });
+    });
+
+    it('falls back to the reason alone for a row without the detail, and says nothing without either', () => {
+        expect(excusedNote(t(1, 'unsigned', null, { excused: 'transfer' }))?.title).toBe('Placed in this section. The first week is excused automatically.');
+        expect(excusedNote(t(1, 'unsigned', null))).toBeNull();
+    });
+});
 
 describe('rollcall vocabulary', () => {
     it('names a trooper whose username has not synced by milpac id, never an invented name', () => {
@@ -246,6 +273,11 @@ describe('section status for the picker', () => {
         expect(sectionStatus(progress({ posted: true, started: true, unsigned: 1 }))).toEqual({ state: 'done', text: 'Posted' });
     });
 
+    it('keeps a posted roll call to do while the reply reader flags its post in the thread', () => {
+        expect(sectionStatus(progress({ posted: true, postFlagged: true }))).toEqual({ state: 'todo', text: 'Posted · check the thread' });
+        expect(sectionStatus(progress({ posted: true, postFlagged: false }))).toEqual({ state: 'done', text: 'Posted' });
+    });
+
     it('says not started when nobody has signed or been marked', () => {
         expect(sectionStatus(progress())).toEqual({ state: 'todo', text: 'Not started' });
     });
@@ -389,5 +421,24 @@ describe('the Sign and mark step (Story 10.12)', () => {
         expect(choiceNote(row())).toEqual({ kind: 'none', text: 'No reply in the thread yet', url: null });
         expect(choiceNote(row({ rollcall: 'will_attend' }))).toBeNull();
         expect(choiceNote(row({ loa: { state: 'covered' } }))).toBeNull();
+    });
+});
+
+describe('late signatures (0.9.0)', () => {
+    const signed = { rollcall: 'will_attend', rollcallSource: 'reply', status: null, loa: null, lateSignedAt: '2026-12-19T03:12:00+00:00' };
+
+    it('notes a signature a reply gave after the week ended, with when it was given', () => {
+        const when = 'Signed 19DEC26 03\u200A12Z, after the week ended';
+
+        expect(lateNote(signed)).toEqual({ label: 'Late', hint: when, details: [when] });
+        expect(lateNote({ ...signed, rollcall: 'makeup_requested', rollcallSource: undefined })?.label).toBe('Late');
+    });
+
+    it('says nothing for a signature in time, set by hand on the page, taken away, or under a leave', () => {
+        expect(lateNote({ ...signed, lateSignedAt: null })).toBeNull();
+        expect(lateNote({ ...signed, rollcallSource: 'manual' })).toBeNull();
+        expect(lateNote({ ...signed, rollcall: 'unsigned' })).toBeNull();
+        expect(lateNote({ ...signed, rollcall: 'excused' })).toBeNull();
+        expect(lateNote({ ...signed, loa: { state: 'covered' } })).toBeNull();
     });
 });

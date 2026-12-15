@@ -105,6 +105,22 @@ class Game extends Model
         return in_array($kind, $this->id_kinds, true);
     }
 
+    /**
+     * The first of the game's ID kinds whose shape ({@see IdKindFormat}) `$platformId` has as reported, not altered to
+     * fit, or null when none does: an ID a game server reported is stored as that kind (an Epic ID on Hell Let Loose as
+     * an Epic ID, not the game's default Steam ID).
+     */
+    public function idKindOf(string $platformId): ?string
+    {
+        foreach ($this->id_kinds ?? [] as $kind) {
+            if (IdKindFormat::for($kind)?->accepts($platformId) === true) {
+                return $kind;
+            }
+        }
+
+        return null;
+    }
+
     /** The most calendar title tags a game may have, and the longest one. */
     public const MAX_EVENT_TAGS = 20;
 

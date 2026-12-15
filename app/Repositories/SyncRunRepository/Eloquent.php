@@ -115,6 +115,16 @@ class Eloquent implements SyncRunRepository
             ->first();
     }
 
+    public function firstSuccessfulAt(string $source): ?CarbonImmutable
+    {
+        $at = SyncRun::query()
+            ->where('source', $source)
+            ->whereIn('status', [SyncRunStatus::Success, SyncRunStatus::Partial])
+            ->min('started_at');
+
+        return $at === null ? null : CarbonImmutable::parse($at, 'UTC');
+    }
+
     public function latestForPractice(string $source, int $sectionPracticeId): ?SyncRun
     {
         return SyncRun::query()

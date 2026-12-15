@@ -84,11 +84,11 @@ it('leaves cav_id alone when a forum re-login updates the identity row', functio
 });
 
 it('finds every user carrying a username, oldest first (2.9)', function () {
-    $first = User::factory()->create(['username' => 'Jarvis.A']);
-    $second = User::factory()->create(['username' => 'Jarvis.A']);
+    $first = User::factory()->create(['username' => 'Joyner.P']);
+    $second = User::factory()->create(['username' => 'Joyner.P']);
     User::factory()->create(['username' => 'Smith.B']);
 
-    expect(app(UserRepository::class)->withUsername('Jarvis.A')->pluck('id')->all())->toBe([$first->id, $second->id])
+    expect(app(UserRepository::class)->withUsername('Joyner.P')->pluck('id')->all())->toBe([$first->id, $second->id])
         ->and(app(UserRepository::class)->withUsername('nobody'))->toBeEmpty();
 });
 

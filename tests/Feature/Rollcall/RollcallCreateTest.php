@@ -193,3 +193,55 @@ it('creates next week\'s roll call early, so a practice early in the week gets i
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}", ['week' => $this->week, 'marks' => []])->assertStatus(422);
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/confirm", ['week' => $this->week, 'held' => true])->assertStatus(422);
 });
+
+// 0.9.0, topic carry-over: a weekly class keeps its topic, so the Create step offers the last one the section had.
+
+function rcLastTopic()
+{
+    $prop = null;
+    test()->actingAs(test()->leader)->get('/rollcall/'.test()->section->id.'?week='.test()->week)
+        ->assertInertia(function (AssertableInertia $page) use (&$prop) {
+            $prop = $page->toArray()['props']['lastTopic'];
+        });
+
+    return $prop;
+}
+
+it('offers no earlier topic when the section had none', function () {
+    expect(rcLastTopic())->toBeNull();
+});
+
+it('offers last week\'s topic, as its sent report froze it', function () {
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => '2026-11-14', 'training_subject' => 'Land navigation']);
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => '2026-11-07', 'training_subject' => 'Radio procedure']);
+
+    expect(rcLastTopic())->toBe(['subject' => 'Land navigation', 'week' => '2026-11-14']);
+});
+
+it('skips earlier weeks with no topic, takes a platoon\'s topic, and looks back four weeks at most', function () {
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => '2026-11-14', 'training_subject' => null]);
+    app(PlatoonTrainingTopicRepository::class)->set($this->platoon->id, CarbonImmutable::parse('2026-10-31', 'UTC'), 'Convoy operations', false, $this->platoonLeader->id);
+
+    expect(rcLastTopic())->toBe(['subject' => 'Convoy operations', 'week' => '2026-10-31']);
+
+    app(PlatoonTrainingTopicRepository::class)->clear($this->platoon->id, CarbonImmutable::parse('2026-10-31', 'UTC'));
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => '2026-10-17', 'training_subject' => 'Too old']);
+
+    expect(rcLastTopic())->toBeNull();
+});
+
+it('offers only the section\'s own topics, not another section\'s', function () {
+    $other = app(UnitRepository::class)->create(UnitType::Section, '2nd Section', '2/1/A/1-7', $this->platoon->id);
+    WeeklyReport::factory()->sent()->create(['unit_id' => $other->id, 'week_start' => '2026-11-14', 'training_subject' => 'Not ours']);
+
+    expect(rcLastTopic())->toBeNull();
+});
+
+it('offers no earlier topic once this week\'s roll call is created', function () {
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => '2026-11-14', 'training_subject' => 'Land navigation']);
+    expect(rcLastTopic())->not->toBeNull();
+
+    rcCreate()->assertOk();
+
+    expect(rcLastTopic())->toBeNull();
+});

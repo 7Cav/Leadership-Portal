@@ -81,6 +81,9 @@ function pickSpan(value) {
     applyFilters();
 }
 
+// An address broken only after a "/", "?", "&" or "=" (a <wbr> after each), never mid-word as break-all did on a phone
+// ("/settings/audi t-log", 13DEC26). A single part longer than the cell still wraps anywhere, so nothing overflows.
+const segments = (url) => url.split(/(?<=[/?&=])/);
 const groups = computed(() => byDay(props.visits.data, (visit) => visit.visited_at));
 const allUsers = computed(() => !props.filters.user_id);
 
@@ -171,10 +174,10 @@ const emptyTitle = computed(() => {
             <Table class="text-[14px]">
                 <TableHeader>
                     <TableRow class="hover:bg-transparent">
-                        <TableHead class="w-[76px] text-[12px]">Time</TableHead>
+                        <TableHead class="w-[76px] text-[12px] max-sm:w-[60px] max-sm:pr-0">Time</TableHead>
                         <TableHead class="text-[12px]">Page</TableHead>
-                        <TableHead class="text-[12px]"><span class="sr-only">Address</span></TableHead>
-                        <TableHead v-if="allUsers" class="text-[12px]">User</TableHead>
+                        <TableHead class="hidden text-[12px] sm:table-cell"><span class="sr-only">Address</span></TableHead>
+                        <TableHead v-if="allUsers" class="text-[12px] max-sm:hidden">User</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody v-for="group in groups" :key="group.day" :data-testid="`day-${group.day}`">
@@ -182,18 +185,31 @@ const emptyTitle = computed(() => {
                         <th scope="rowgroup" :colspan="allUsers ? 4 : 3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.label }}</th>
                     </TableRow>
                     <TableRow v-for="visit in group.rows" :key="visit.id" :data-testid="`visit-row-${visit.id}`">
-                        <TableCell class="px-4 font-mono text-[12px] text-muted-foreground">{{ zuluTime(visit.visited_at) }}</TableCell>
+                        <TableCell class="px-4 font-mono text-[12px] text-muted-foreground max-sm:pr-0 max-sm:align-top">{{ zuluTime(visit.visited_at) }}</TableCell>
                         <TableCell class="px-4 whitespace-normal">
                             <Link v-if="pageName(visit.url)" :href="visit.url" class="hover:underline" data-testid="visit-page">{{ pageName(visit.url) }}</Link>
-                            <Link v-else-if="local(visit.url)" :href="visit.url" class="font-mono text-[13px] break-all hover:underline" data-testid="visit-page">{{ visit.url }}</Link>
-                            <span v-else class="font-mono text-[13px] break-all" data-testid="visit-page">{{ visit.url }}</span>
+                            <Link v-else-if="local(visit.url)" :href="visit.url" class="font-mono text-[13px] [overflow-wrap:anywhere] hover:underline" data-testid="visit-page"
+                                ><template v-for="(part, i) in segments(visit.url)" :key="i">{{ part }}<wbr /></template
+                            ></Link>
+                            <span v-else class="font-mono text-[13px] [overflow-wrap:anywhere]" data-testid="visit-page"
+                                ><template v-for="(part, i) in segments(visit.url)" :key="i">{{ part }}<wbr /></template
+                            ></span>
+                            <!-- On a phone the address goes under the page's name: a column of its own left both a few
+                                 characters wide. -->
+                            <span v-if="pageName(visit.url)" class="block font-mono text-[12px] [overflow-wrap:anywhere] text-muted-foreground sm:hidden"
+                                ><template v-for="(part, i) in segments(visit.url)" :key="i">{{ part }}<wbr /></template
+                            ></span>
+                            <!-- On a phone the person goes under the page too, in place of the User column. -->
+                            <span v-if="allUsers" class="block text-[12px] font-medium sm:hidden">{{ visit.user }}</span>
                             <span v-if="visit.viewingAs" class="ml-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground" data-testid="viewing-as">
                                 <PhEye class="size-3.5" aria-hidden="true" />Viewing as {{ visit.viewingAs }}
                             </span>
                             <span v-if="visit.actingAs" class="ml-2 text-[12px] text-destructive" data-testid="acting-as">Acting as {{ visit.actingAs }}</span>
                         </TableCell>
-                        <TableCell class="px-4 text-right font-mono text-[12px] break-all whitespace-normal text-muted-foreground" data-testid="visit-url">{{ pageName(visit.url) ? visit.url : '' }}</TableCell>
-                        <TableCell v-if="allUsers" class="px-4 py-2 font-medium" data-testid="visit-user">{{ visit.user }}</TableCell>
+                        <TableCell class="hidden px-4 text-right font-mono text-[12px] [overflow-wrap:anywhere] whitespace-normal text-muted-foreground sm:table-cell" data-testid="visit-url"
+                            ><template v-if="pageName(visit.url)"><template v-for="(part, i) in segments(visit.url)" :key="i">{{ part }}<wbr /></template></template
+                        ></TableCell>
+                        <TableCell v-if="allUsers" class="px-4 py-2 font-medium max-sm:hidden" data-testid="visit-user">{{ visit.user }}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>

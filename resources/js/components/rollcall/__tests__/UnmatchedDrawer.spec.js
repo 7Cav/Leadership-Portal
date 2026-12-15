@@ -5,7 +5,7 @@ import { chooseSearch, hasSearchSelect, searchSelect, searchValue } from '@/test
 
 enableAutoUnmount(afterEach);
 const post = vi.fn();
-vi.mock('@/lib/postJson', () => ({ postJson: (...args) => post(...args) }));
+vi.mock('@/lib/postJson', () => ({ postJson: (...args) => post(...args), sessionEnded: () => false, reloadPage: vi.fn() }));
 
 const PLAYERS = [
     { platform: 'hll', platformLabel: 'Hell Let Loose', playerName: 'Dubes', platformId: '7656119000000001' },
@@ -99,6 +99,80 @@ describe('UnmatchedDrawer', () => {
 
         expect(post).toHaveBeenCalledWith('/rollcall/12/unmatched/link', { week: '2026-10-03', platform: 'hll', platform_id: '7656119000000001', trooper_id: 1 });
         expect(wrapper.emitted('linked')[0][0]).toMatchObject({ player: PLAYERS[0], marked: true, trooper: { id: 1 } });
+    });
+
+    describe('a trooper from outside the section (0.9.0)', () => {
+        const DAMICO = { id: 227, name: 'Damico.J', rank: '1LT', section: 'C/ACD', serving: true };
+        const searchAnswers = (troopers) =>
+            vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ troopers, more: false }) });
+        afterEach(() => vi.restoreAllMocks());
+
+        async function findOutside(first, query = 'dam') {
+            await first.find('[data-testid="unmatched-outside"]').trigger('click');
+            await first.find('[data-testid="outside-search-input"]').setValue(query);
+            await vi.advanceTimersByTimeAsync(300);
+            await flushPromises();
+        }
+
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it('searches the regiment through the guest search, links the pick and emits it with their name', async () => {
+            searchAnswers([DAMICO]);
+            post.mockResolvedValue({ ok: true, status: 200, data: { outside: true, marked: false, trooper: { id: 227 }, trooperName: '1LT Damico.J', guestAdded: true, makeup: 'staff', guest: { trooperId: 227 } } });
+            const wrapper = factory();
+            const first = card(wrapper, '7656119000000001');
+
+            await findOutside(first);
+            expect(globalThis.fetch).toHaveBeenCalledWith('/rollcall/12/guests/search?q=dam', expect.objectContaining({ credentials: 'same-origin' }));
+            await first.find('[data-testid="outside-result-227"]').trigger('click');
+
+            expect(first.find('[data-testid="unmatched-outside-chosen"]').text()).toContain('Damico.J');
+            expect(first.find('[data-testid="unmatched-link"]').text()).toBe('Link and add as guest');
+            await first.find('[data-testid="unmatched-link"]').trigger('click');
+            await flushPromises();
+
+            expect(post).toHaveBeenCalledWith('/rollcall/12/unmatched/link', { week: '2026-10-03', platform: 'hll', platform_id: '7656119000000001', trooper_id: 227 });
+            expect(wrapper.emitted('linked')[0][0]).toMatchObject({ player: PLAYERS[0], outside: true, trooperName: '1LT Damico.J', guestAdded: true });
+        });
+
+        it('cannot pick a trooper who is no longer serving', async () => {
+            searchAnswers([{ ...DAMICO, serving: false }]);
+            const first = card(factory(), '7656119000000001');
+
+            await findOutside(first);
+
+            expect(first.find('[data-testid="outside-result-227"]').attributes('disabled')).toBeDefined();
+            expect(first.find('[data-testid="outside-result-227"]').text()).toContain('not serving');
+        });
+
+        it('goes back to the section picker with Change, and Link waits for a choice again', async () => {
+            searchAnswers([DAMICO]);
+            const first = card(factory(), '7656119000000001');
+
+            await findOutside(first);
+            await first.find('[data-testid="outside-result-227"]').trigger('click');
+            await first.find('[data-testid="unmatched-outside-change"]').trigger('click');
+
+            expect(hasSearchSelect(first, 'unmatched-trooper')).toBe(true);
+            expect(first.find('[data-testid="unmatched-link"]').attributes('disabled')).toBeDefined();
+            expect(first.find('[data-testid="unmatched-link"]').text()).toBe('Link and mark attended');
+        });
+
+        it('shows the refusal for a trooper who already has an ID, with no replace question', async () => {
+            searchAnswers([DAMICO]);
+            post.mockResolvedValue({ ok: false, status: 422, data: { message: '1LT Damico.J already has a Hell Let Loose ID.' } });
+            const wrapper = factory();
+            const first = card(wrapper, '7656119000000001');
+
+            await findOutside(first);
+            await first.find('[data-testid="outside-result-227"]').trigger('click');
+            await first.find('[data-testid="unmatched-link"]').trigger('click');
+            await flushPromises();
+
+            expect(first.find('[data-testid="unmatched-error"]').text()).toContain('already has a Hell Let Loose ID');
+            expect(wrapper.emitted('linked')).toBeUndefined();
+        });
     });
 
     it('runs beforeLink with the chosen trooper first, and holds the link back when it fails', async () => {

@@ -33,19 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
-            'throw' => false,
-            'report' => false,
-        ],
-
-        // Counseling documents (#381): private, never linked from public/ and not served by the framework. A document
-        // leaves only through the download route, which checks who may see the record first.
-        'counseling' => [
-            'driver' => 'local',
-            'root' => storage_path('app/counseling'),
-            'visibility' => 'private',
+            // Not served by the framework: nothing in the portal hands out links to this disk.
             'serve' => false,
-            'throw' => true,
+            'throw' => false,
             'report' => false,
         ],
 

@@ -2,7 +2,6 @@ import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import Notice from '@/components/Notice.vue';
-import BulkBar from './BulkBar.vue';
 import GridToolbar from './GridToolbar.vue';
 import PageHeader from './PageHeader.vue';
 import Pagination from './Pagination.vue';
@@ -55,13 +54,12 @@ export const ToolbarEmpty = {
     }),
 };
 
-export const SelectionAndPaging = {
+export const RowMenuAndPaging = {
     render: () => ({
-        components: { BulkBar, Pagination, Button, RowMenu, DropdownMenuItem },
+        components: { Pagination, RowMenu, DropdownMenuItem },
         setup: () => ({ page: ref(1), perPage: ref(25) }),
         template: `
             <div class="space-y-4">
-                <BulkBar :count="3"><Button variant="secondary" size="sm">Excuse</Button><Button variant="secondary" size="sm">Move</Button></BulkBar>
                 <div class="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm">
                     SGT Vasquez.R
                     <RowMenu label="Actions for SGT Vasquez.R"><DropdownMenuItem>Open</DropdownMenuItem><DropdownMenuItem>Excuse</DropdownMenuItem></RowMenu>

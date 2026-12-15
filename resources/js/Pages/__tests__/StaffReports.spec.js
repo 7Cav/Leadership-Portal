@@ -65,6 +65,14 @@ describe('StaffReports', () => {
         expect(page.find('[data-testid="own-staff-report-send"]').attributes('href')).toBe('/staff-report/7/2026-10-10');
     });
 
+    it('reads an unsent week before the portal was in use as not due, never not sent', () => {
+        const groups = [{ id: 4, label: '1/A/1-7', rows: [row({ status: 'before', attended: null, practices: [], metRule: null })] }];
+        const page = mount(StaffReports, { props: { week: WEEK, own: null, groups } });
+
+        expect(page.get('[data-testid="staff-reports-row-7"]').text()).toContain('Not due');
+        expect(page.get('[data-testid="staff-reports-row-7"]').text()).not.toContain('Not sent');
+    });
+
     it('names nobody who owes a report while demo mode is on', () => {
         const running = { ...WEEK, date: '2026-10-10', start: '2026-10-10T00:00:00+00:00', previous: '2026-10-03', ended: false, next: null };
         const groups = [{ id: 4, label: '1/A/1-7', rows: [row({ status: 'notDue', owesPrevious: true })] }];
@@ -236,15 +244,15 @@ describe('StaffReports', () => {
         const health = {
             unit: { id: 4, label: '1/A/1-7' },
             week: '2026-10-03',
-            sp: 0.5,
+            sp: { numerator: 1, denominator: 2 },
             rc: null,
             headcount: 14,
             inRollcall: 12,
             atRisk: 2,
             staff: { met: 1, total: 3 },
             trend: [
-                { week: '2026-09-26', sp: 0.4, rc: null, headcount: 13, inRollcall: 11, atRisk: 1 },
-                { week: '2026-10-03', sp: 0.5, rc: null, headcount: 14, inRollcall: 12, atRisk: 2 },
+                { week: '2026-09-26', sp: { numerator: 2, denominator: 5 }, rc: null, headcount: 13, inRollcall: 11, atRisk: 1 },
+                { week: '2026-10-03', sp: { numerator: 1, denominator: 2 }, rc: null, headcount: 14, inRollcall: 12, atRisk: 2 },
             ],
             hqs: [{ id: 4, label: '1/A/1-7' }, { id: 5, label: '2/A/1-7' }],
         };
