@@ -1,12 +1,11 @@
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue';
 import { PhCircleNotch, PhX } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { rankStatus } from '@/lib/roster';
-import { DEBOUNCE_MS, MAX_CHARS, MIN_CHARS } from '@/composables/useTrooperSearch';
-import { reloadPage, sessionEnded } from '@/lib/postJson';
+import { MAX_CHARS, MIN_CHARS } from '@/composables/useTrooperSearch';
+import { useRemoteSearch } from '@/composables/useRemoteSearch';
 
 // The unmatched list's search for a trooper from outside the section (0.9.0): anyone in the regiment, found by name
 // through the Guests list's own search (the server says who may ask, and answers name, rank and own unit only). A
@@ -20,73 +19,7 @@ const props = defineProps({
 
 const emit = defineEmits(['pick', 'close']);
 
-const query = ref('');
-// idle | loading | ready | error | tooLong | throttled
-const status = ref('idle');
-const results = ref([]);
-const more = ref(false);
-let timer = null;
-let controller = null;
-let latest = 0;
-
-const charCount = (text) => [...text].length;
-
-function cancel() {
-    clearTimeout(timer);
-    controller?.abort();
-    controller = null;
-}
-onBeforeUnmount(cancel);
-
-async function search(q) {
-    const id = ++latest;
-    controller = new AbortController();
-    try {
-        const response = await fetch(`/rollcall/${props.sectionId}/guests/search?q=${encodeURIComponent(q)}`, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin',
-            signal: controller.signal,
-        });
-        if (id !== latest) return;
-        if (sessionEnded(response.status)) {
-            reloadPage();
-            return;
-        }
-        if (response.status === 429) {
-            status.value = 'throttled';
-            return;
-        }
-        if (response.status === 422) {
-            results.value = [];
-            status.value = charCount(q) < MIN_CHARS ? 'idle' : 'tooLong';
-            return;
-        }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const body = await response.json();
-        if (id !== latest) return;
-        results.value = body.troopers;
-        more.value = body.more;
-        status.value = 'ready';
-    } catch (error) {
-        if (error?.name === 'AbortError' || id !== latest) return;
-        status.value = 'error';
-    }
-}
-
-watch(query, (value) => {
-    cancel();
-    const q = value.trim();
-    const length = charCount(q);
-    if (length < MIN_CHARS || length > MAX_CHARS) {
-        latest++;
-        results.value = [];
-        more.value = false;
-        status.value = length > MAX_CHARS ? 'tooLong' : 'idle';
-        return;
-    }
-    status.value = 'loading';
-    timer = setTimeout(() => search(q), DEBOUNCE_MS);
-});
+const { query, status, results, more } = useRemoteSearch((q) => `/rollcall/${props.sectionId}/guests/search?q=${q}`);
 </script>
 
 <template>

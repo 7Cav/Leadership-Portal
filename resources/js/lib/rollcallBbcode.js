@@ -164,12 +164,14 @@ export function rollcallPost(template, input) {
     }
 
     const context = rollcallContext(input);
+    // nosemgrep: javascript.express.security.audit.res-render-injection.res-render-injection -- `render` is our BBCode renderer (./bbcode), not Express's res.render; it loads no file.
     const out = render(template.body, context);
     const fixer = template.source === 'default' ? 'An Admin' : "The company's command";
 
     // `preview` is the same post for the preview tab only: an empty nickname there is a red note (`BbcodePreview`).
     // `text`, the post that is copied, prints nothing for it.
     return out.ok
+        // nosemgrep: javascript.express.security.audit.res-render-injection.res-render-injection -- the same BBCode render as above.
         ? { state: 'ready', text: out.text, preview: render(template.body, previewContext(context)).text ?? out.text, version: template.version }
         : { state: 'invalid', message: `The template ${template.name ?? ''} (version ${template.version}) does not render: ${out.error} ${fixer} can fix it in Settings, Templates.`.replace('  ', ' ') };
 }

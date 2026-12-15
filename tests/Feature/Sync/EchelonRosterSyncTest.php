@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Repositories\SyncRunRepository;
 use App\Repositories\UnitRepository;
 use App\Sync\EmptyRosterException;
+use App\Sync\RosterExodusException;
 use App\Sync\SyncRosterHandler;
 use App\Sync\UnitNoLongerExistsException;
 use Illuminate\Bus\UniqueLock;
@@ -153,6 +154,22 @@ it('still refuses an empty roster that would depart a crowd, under an echelon sy
 
     expect(fn () => app(SyncRosterHandler::class)->handle(7, $tree['platoon']->id))->toThrow(EmptyRosterException::class)
         ->and(Trooper::where('status', TrooperStatus::Reserve)->count())->toBe(6)
+        ->and(app(SyncRunRepository::class)->latestFinished('roster-unit')->status)->toBe(SyncRunStatus::Failure);
+});
+
+it('refuses a partial answer under an echelon sync too, judging the whole regiment and not the echelon\'s slice (#1020)', function () {
+    $tree = echelonTree();
+    // Two of the platoon's troopers and twenty elsewhere are missing: few for the platoon, too many for one sync.
+    foreach (range(1, 4) as $cavId) {
+        Trooper::factory()->create(['cav_id' => $cavId, 'status' => TrooperStatus::Combat, 'primary_section_id' => $tree['inside']->id]);
+    }
+    foreach (range(31, 50) as $cavId) {
+        Trooper::factory()->create(['cav_id' => $cavId, 'status' => TrooperStatus::Combat, 'primary_section_id' => $tree['outside']->id]);
+    }
+    echelonFakeRoster(['1' => echelonRow('Mine.A', 101), '2' => echelonRow('Mine.B', 101)]);
+
+    expect(fn () => app(SyncRosterHandler::class)->handle(7, $tree['platoon']->id))->toThrow(RosterExodusException::class)
+        ->and(Trooper::where('status', TrooperStatus::Inactive)->count())->toBe(0)
         ->and(app(SyncRunRepository::class)->latestFinished('roster-unit')->status)->toBe(SyncRunStatus::Failure);
 });
 
