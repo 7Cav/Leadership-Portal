@@ -16,13 +16,13 @@ const weeks = ['2026-09-19', '2026-09-26', '2026-10-03', '2026-10-10', '2026-10-
 const health = (over = {}) => ({
     unit: { id: 3, label: '1-7' },
     week: '2026-11-07',
-    sp: 0.6,
-    rc: 0.8,
+    sp: { numerator: 6, denominator: 10 },
+    rc: { numerator: 8, denominator: 10 },
     headcount: 17,
     inRollcall: 10,
     atRisk: 2,
     staff: { met: 3, total: 5 },
-    trend: weeks.map((week) => ({ week, sp: 0.6, rc: 0.8, headcount: 17, inRollcall: 10, atRisk: 2 })),
+    trend: weeks.map((week) => ({ week, sp: { numerator: 6, denominator: 10 }, rc: { numerator: 8, denominator: 10 }, headcount: 17, inRollcall: 10, atRisk: 2 })),
     ...over,
 });
 
@@ -38,6 +38,22 @@ describe('StaffHqHealth', () => {
         const card = mount(StaffHqHealth, { props: { health: health({ trend: [] }) } });
 
         expect(card.text()).not.toContain('Last');
+    });
+
+    it('rounds a rate halves up from its parts, as the report does (#1025)', () => {
+        const half = { numerator: 23, denominator: 40 };
+        const card = mount(StaffHqHealth, { props: { health: health({ sp: half, rc: { numerator: 113, denominator: 200 }, trend: [{ week: weeks[7], sp: half, rc: null, headcount: 17, inRollcall: 10, atRisk: 2 }] }) } });
+
+        expect(card.find('[data-testid="health-sp"] dd > span').text()).toBe('58%');
+        expect(card.find('[data-testid="health-rc"] dd > span').text()).toBe('57%');
+        expect(card.find('[data-testid="health-sp"] [data-testid="sparkline"]').attributes('aria-label')).toContain('58%');
+    });
+
+    it('reads a rate with nothing eligible as not available, never 0%', () => {
+        const card = mount(StaffHqHealth, { props: { health: health({ rc: { numerator: 0, denominator: 0 } }) } });
+
+        expect(card.find('[data-testid="health-rc"]').text()).toContain('Not available');
+        expect(card.find('[data-testid="health-rc"]').text()).not.toContain('0%');
     });
 
     it('keeps each value on one line, over its sparkline', () => {

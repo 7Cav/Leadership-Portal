@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\UnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -105,6 +106,28 @@ class Unit extends Model
     #[Scope]
     protected function active(Builder $query): void
     {
+        self::withoutInactive($query, null);
+    }
+
+    /**
+     * {@see active()} as it stood until `$until`: only the units neither deactivated before then, nor under a unit
+     * deactivated before then. How an ended week reads its sections (#1022): a unit deactivated during the week counts
+     * nowhere in it, as it counted nowhere while the week ran, and one deactivated only after the week ended still
+     * counts for it. Read from `deactivated_at` as it is now, so a unit reactivated since reads as never deactivated.
+     *
+     * @param  Builder<Unit>  $query
+     */
+    #[Scope]
+    protected function activeThrough(Builder $query, CarbonInterface $until): void
+    {
+        self::withoutInactive($query, $until);
+    }
+
+    /**
+     * @param  Builder<Unit>  $query
+     */
+    private static function withoutInactive(Builder $query, ?CarbonInterface $until): void
+    {
         $path = $query->qualifyColumn('path');
         $prefix = in_array($query->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)
             ? "CONCAT(inactive_units.path, '%')"
@@ -114,6 +137,7 @@ class Unit extends Model
             ->selectRaw('1')
             ->from('units as inactive_units')
             ->whereNotNull('inactive_units.deactivated_at')
+            ->when($until !== null, fn ($q) => $q->where('inactive_units.deactivated_at', '<', $until))
             ->whereRaw("{$path} LIKE {$prefix}"));
     }
 

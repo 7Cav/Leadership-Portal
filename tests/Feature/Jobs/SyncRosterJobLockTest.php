@@ -44,12 +44,14 @@ it('waits out a deferral by time rather than by attempt count, so a deferred run
         ->and($job->maxExceptions)->toBeGreaterThan(0);
 });
 
-it('bounds the job to a timeout well under the lock\'s hour-long expiry', function () {
+it('expires its locks shortly after a run could have finished, so a killed worker blocks the next sync for minutes, not an hour (#1031)', function () {
     $job = new SyncRosterJob;
     $lockExpiry = $job->middleware()[0]->expiresAfter;
 
-    expect($job->timeout)->toBeGreaterThan(0);
-    expect($job->timeout)->toBeLessThan($lockExpiry);
+    expect($job->timeout)->toBeGreaterThan(0)
+        ->and($lockExpiry)->toBeGreaterThan($job->timeout)
+        ->and($lockExpiry)->toBeLessThanOrEqual($job->timeout + 600)
+        ->and($job->uniqueFor)->toBe($lockExpiry);
 });
 
 it('logs when the job fails for good, naming its scope, so a failure has a trace beyond sync_runs (Story 2.8 reads that table, nothing does yet)', function () {
