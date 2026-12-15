@@ -343,6 +343,7 @@ On the same page:
   BattleMetrics while CRCON could not be read, for whom BattleMetrics had only its own player number, says so and has
   no Link either: that number is not their game ID. Linking never swaps a trooper's Steam or Epic ID for an ID of
   another kind; change that on the Game identities page if they really changed platform.
+- Likely troopers (#177): the unmatched drawer suggests up to three troopers, each with why: the game server ties the player to their milpac or forum name (DCS Dragnet), or the name is close. The leader still picks; nothing links on its own.
 - DCS Dragnet (#155): DCS practices are read from a selected Dragnet server by UCID, with minutes. A pilot Dragnet already ties to a forum name or milpac is shown with that hint. A window Dragnet has not caught up with fails as `behind` instead of reading empty.
 - Telemetry banner: says when the section's game (the game it plays, else the one most of it has linked) has no capture source set up (or no training server selected), or
   when the last capture failed, naming the feeds tried. A capture that broke on an error inside the portal says so

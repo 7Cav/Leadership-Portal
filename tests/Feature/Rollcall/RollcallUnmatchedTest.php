@@ -68,7 +68,7 @@ it('lists a player linked to a departed trooper as departed, with the trooper na
         ->has('departed', 1)
         // Of the three seen, only the one linked to a serving trooper counts as matched (Story 10.13 review findings).
         ->where('capture.matched', 1)
-        ->where('departed.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'GoneA', 'platformId' => '76561190000000040', 'retired' => false, 'idSource' => null, 'minutes' => null, 'trooperName' => $left->fresh()->display_name]));
+        ->where('departed.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'GoneA', 'platformId' => '76561190000000040', 'retired' => false, 'idSource' => null, 'minutes' => null, 'hintForumName' => null, 'hintMilpacId' => null, 'trooperName' => $left->fresh()->display_name]));
 
     // Not linkable from the drawer: the link exists, and it is not an unmatched player.
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['platform_id' => '76561190000000040']))
@@ -83,7 +83,7 @@ it('lists the unmatched players of a captured practice, with the capture seam fo
         // Two players seen: one linked to a trooper, one waiting for one (Story 10.13's status line).
         ->where('capture', ['source' => 'crcon', 'capturedAt' => '2026-10-08T12:00:00+00:00', 'seen' => 2, 'matched' => 1, 'serverName' => null])
         ->has('unmatched', 1)
-        ->where('unmatched.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null]));
+        ->where('unmatched.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null, 'hintForumName' => null, 'hintMilpacId' => null]));
 });
 
 it('names the section game\'s training server on the capture line, as picked (Story 10.13 story match)', function () {
@@ -565,7 +565,7 @@ it('lists this practice\'s dismissed players for the drawer, and undoing one lis
 
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
         ->where('unmatched', [])
-        ->where('dismissed', [['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null]]));
+        ->where('dismissed', [['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null, 'hintForumName' => null, 'hintMilpacId' => null]]));
 
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/restore", linkBody($this))
         ->assertOk()->assertJsonPath('restored', true);

@@ -1345,6 +1345,10 @@ class RollcallController extends Controller
             'idSource' => $player->id_source,
             // Time on the server inside the practice window (#176), null when the source only knows they were seen.
             'minutes' => $player->minutes,
+            // What the source already knows about who the player is (#155, DCS Dragnet), for the drawer's suggestions
+            // only (#177): never a link on its own (AD-19).
+            'hintForumName' => $player->hint_forum_name,
+            'hintMilpacId' => $player->hint_milpac_id,
         ];
 
         $unmatched = $this->capturePlayers->unmatchedFor($practice->id)->map($shape)->values()->all();
