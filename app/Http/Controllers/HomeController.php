@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Commands\Capture\AutomaticAttendance;
+use App\Commands\Discord\PingOnDiscord;
+use App\Commands\Discord\PingOnDiscordHandler;
 use App\Commands\Practices\ConfirmClockChange;
 use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Practices\RollcallSetupGaps;
@@ -24,16 +26,20 @@ use App\Loa\LoaCoverage;
 use App\Loa\LoaProvenance;
 use App\Loa\LoaReviewQueue;
 use App\Milpac\RosterProvenance;
+use App\Models\DiscordMessage;
 use App\Models\Unit;
 use App\Models\UnitType;
+use App\Models\User;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportStatus;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\DemoHistoryRepository;
+use App\Repositories\DiscordRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\StaffReportRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitGuidonRepository;
+use App\Repositories\UnitLeadRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\WeeklyReportRepository;
 use App\Rollcall\MissingGameIdentities;
@@ -147,6 +153,10 @@ class HomeController extends Controller
             'kpis' => $roots->isEmpty() ? null : $this->kpiProps($attendance, $roots, $scope, $weekStart),
             'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart, $tree, $warns),
             'steps' => $this->stepProps($scope, $weekStart, $reports, $sent),
+            // Pings to post (Epic 9, 9.1), by section id: for each section in the step matrix whose roll call is not posted
+            // and whose platoon the viewer may write, its leader, the last ping to them and whether they can be reached on
+            // Discord. Null unless cavbot2 is configured and the matrix shows the running week.
+            'discordPostPings' => fn () => $this->discordPostPings($request->user(), $scope, $weekStart),
             'staffReport' => $this->staffReportProps($request),
             // Troopers in scope with no identity linked for the game their unit plays, by game (read-only). Leaders only
             // (a synced billet, an acting lead or Admin; a preview shows what its target would see): a staff grant reads
@@ -758,5 +768,53 @@ class HomeController extends Controller
             'onLoa' => $kpis->onLoa,
             'makeups' => $kpis->makeups,
         ];
+    }
+
+    /**
+     * Home's pings to post (Epic 9, 9.1), by section id: `{leader, last, unlinked}` for each section in scope whose roll
+     * call for the running week is not posted, has a leader, and sits under a unit the viewer may write. Null when the page
+     * offers none.
+     *
+     * @param  Collection<int, int>  $scope
+     * @return array<int, array{leader: string, last: array<string, mixed>|null, unlinked: bool}>|null
+     */
+    private function discordPostPings(User $user, Collection $scope, CarbonImmutable $weekStart): ?array
+    {
+        if (! app(PingOnDiscordHandler::class)->available() || ! $weekStart->equalTo(WeekOf::start(CarbonImmutable::now()))) {
+            return null;
+        }
+
+        $write = $this->scope->writeScope($user);
+        $sections = $this->units->sectionsAmong($scope)
+            ->filter(fn (Unit $section) => $section->parent_id !== null && $write->contains($section->parent_id))
+            ->keyBy('id');
+        $posted = $this->practices->forSections($sections->keys()->all(), $weekStart)
+            ->filter(fn ($practice) => $practice->rollcall_posted_at !== null)
+            ->keys()
+            ->all();
+        $sections = $sections->except($posted);
+        $leads = app(UnitLeadRepository::class)->leadsOf($sections->keys()->all());
+        $discord = app(DiscordRepository::class);
+        $latest = $discord->latestFor(PingOnDiscord::POST, $sections->map(fn (Unit $section) => PingOnDiscord::subject($section->id, $weekStart))->values()->all());
+        $unlinked = $discord->unlinked($leads->map(fn ($lead) => $lead->trooper->forum_user_id)->filter()->map(fn ($id) => (int) $id)->values()->all());
+
+        $pings = [];
+
+        foreach ($sections as $section) {
+            $leader = $leads->get($section->id)?->trooper;
+
+            if ($leader === null) {
+                continue;
+            }
+
+            $last = $latest->get(PingOnDiscord::subject($section->id, $weekStart));
+            $pings[$section->id] = [
+                'leader' => $leader->display_name,
+                'last' => $last instanceof DiscordMessage ? DiscordPingController::last($last) : null,
+                'unlinked' => $leader->forum_user_id !== null && isset($unlinked[(int) $leader->forum_user_id]),
+            ];
+        }
+
+        return $pings;
     }
 }

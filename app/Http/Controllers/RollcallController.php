@@ -34,6 +34,8 @@ use App\Commands\Capture\CaptureTelemetry;
 use App\Commands\Capture\PracticeTelemetry;
 use App\Commands\Capture\RequestPracticeCapture;
 use App\Commands\Capture\RequestPracticeCaptureHandler;
+use App\Commands\Discord\PingOnDiscord;
+use App\Commands\Discord\PingOnDiscordHandler;
 use App\Commands\GameIdentities\DismissUnmatchedPlayer;
 use App\Commands\GameIdentities\DismissUnmatchedPlayerHandler;
 use App\Commands\GameIdentities\GameIdentityForbiddenException;
@@ -65,6 +67,7 @@ use App\Milpac\RosterProvenance;
 use App\Models\Attendance;
 use App\Models\AttendanceStatus;
 use App\Models\CrossSectionSighting;
+use App\Models\DiscordMessage;
 use App\Models\Game;
 use App\Models\GameIdentityText;
 use App\Models\MakeupKind;
@@ -80,6 +83,7 @@ use App\Repositories\AttendanceRepository;
 use App\Repositories\CountingMark;
 use App\Repositories\CrossSectionSightingRepository;
 use App\Repositories\DemoHistoryRepository;
+use App\Repositories\DiscordRepository;
 use App\Repositories\GameIdentityLinkException;
 use App\Repositories\GameRepository;
 use App\Repositories\GameServerRepository;
@@ -278,6 +282,10 @@ class RollcallController extends Controller
             // Whether cavbot2 is configured (0.9.0): only then does the signatures step offer "Message on Discord" beside the
             // forum PM links. A leader without write scope never sees it either; the route refuses them the same.
             'discord' => app(MessageOnDiscordHandler::class)->available(),
+            // Pings to sign (Epic 9, 9.1): the last ping to each trooper on this week's roll call, by trooper id, and the
+            // troopers with no Discord account linked to their forum account. Null unless cavbot2 is configured, this is
+            // the running week and the viewer may write here.
+            'discordPings' => fn () => $this->discordPings($user, $section, $weekStart, $currentWeek),
             'clockChange' => ($notice = $this->clockChange->notice($section, $weekStart)) === null ? null : [...$notice, 'canConfirm' => $this->clockChange->mayConfirm($user, $section)],
             // The setup this section's roll call needs and does not have ({@see RollcallSetupGaps}), each with the code the
             // leader gives S6. Where it is fixed (`fix`) is for Admins only; everyone else gets null there.
@@ -1510,5 +1518,31 @@ class RollcallController extends Controller
         $manual = $this->sightings->forHostPractice($practice->id)->filter(fn (CrossSectionSighting $row) => $row->isManual())->pluck('trooper_id')->map(fn ($id) => (int) $id)->values()->all();
 
         return $manual === [] ? [] : $this->makeups->makeupsMissing($practice, $manual);
+    }
+
+    /**
+     * The roll call's pings to sign (Epic 9, 9.1): `{last: {trooperId: {at, by, outcome}}, unlinked: [trooperId]}`, or null
+     * when the page offers none.
+     *
+     * @return array{last: array<int, array<string, mixed>>, unlinked: list<int>}|null
+     */
+    private function discordPings(User $user, Unit $section, CarbonImmutable $weekStart, CarbonImmutable $currentWeek): ?array
+    {
+        if (! app(PingOnDiscordHandler::class)->available() || ! $weekStart->equalTo($currentWeek) || ! $this->scope->writeScope($user)->contains($section->id)) {
+            return null;
+        }
+
+        $discord = app(DiscordRepository::class);
+        $troopers = $this->troopers->onRollcall($section, $weekStart)->troopers;
+        $unlinked = $discord->unlinked($troopers->pluck('forum_user_id')->filter()->map(fn ($id) => (int) $id)->values()->all());
+
+        return [
+            'last' => $discord->latestTo($troopers->modelKeys(), PingOnDiscord::SIGN, PingOnDiscord::subject($section->id, $weekStart))
+                ->map(fn (DiscordMessage $message) => DiscordPingController::last($message))
+                ->all(),
+            // A list, not the filtered collection's keys: a gap in them would reach the page as an object (`includes` fails).
+            'unlinked' => array_values($troopers->filter(fn (Trooper $trooper) => $trooper->forum_user_id !== null && isset($unlinked[(int) $trooper->forum_user_id]))
+                ->modelKeys()),
+        ];
     }
 }

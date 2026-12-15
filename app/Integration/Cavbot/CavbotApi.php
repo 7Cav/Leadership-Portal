@@ -3,8 +3,11 @@
 namespace App\Integration\Cavbot;
 
 use App\Integration\Cavbot\Data\CavbotDelivery;
+use App\Integration\Cavbot\Data\CavbotLinks;
 use App\Integration\Cavbot\Data\CavbotRecipient;
+use App\Integration\Cavbot\Requests\FetchDiscordLinksRequest;
 use App\Integration\Cavbot\Requests\SendDirectMessagesRequest;
+use Saloon\Http\Request;
 use Throwable;
 
 /**
@@ -50,10 +53,63 @@ class CavbotApi
             return new CavbotDelivery([], []);
         }
 
+        $body = $this->call(new SendDirectMessagesRequest(array_values($recipients), $message, $url, $reason));
+
+        $sent = $body['sent'] ?? null;
+        $unknown = $body['unknown'] ?? [];
+
+        if (! is_array($sent) || ! is_array($unknown)) {
+            throw CavbotUnavailable::malformed('no `sent` list');
+        }
+
+        return new CavbotDelivery(
+            array_values(array_map('strval', array_filter($sent, 'is_scalar'))),
+            array_values(array_map('strval', array_filter($unknown, 'is_scalar'))),
+        );
+    }
+
+    /**
+     * Which of these forum accounts have a Discord account linked, as cavbot2 knows it. Asked in one request; the
+     * caller splits a long list.
+     *
+     * @param  list<int>  $forumUserIds
+     *
+     * @throws CavbotUnavailable when cavbot2 is not configured or could not answer
+     */
+    public function discordLinks(array $forumUserIds): CavbotLinks
+    {
+        if (! $this->isConfigured()) {
+            throw CavbotUnavailable::misconfigured();
+        }
+
+        if ($forumUserIds === []) {
+            return new CavbotLinks([], []);
+        }
+
+        $body = $this->call(new FetchDiscordLinksRequest(array_values(array_map('intval', $forumUserIds))));
+        $linked = $body['linked'] ?? null;
+        $unlinked = $body['unlinked'] ?? [];
+
+        if (! is_array($linked) || ! is_array($unlinked)) {
+            throw CavbotUnavailable::malformed('no `linked` list');
+        }
+
+        $ids = fn (array $list) => array_values(array_map('intval', array_filter($list, fn ($id) => is_int($id) || (is_string($id) && ctype_digit($id)))));
+
+        return new CavbotLinks($ids($linked), $ids($unlinked));
+    }
+
+    /**
+     * Send one request and read its JSON answer; every failure leaves as {@see CavbotUnavailable}.
+     *
+     * @return array<mixed>
+     */
+    private function call(Request $request): array
+    {
         $connector = new CavbotConnector(rtrim((string) $this->config['base_url'], '/'), (string) $this->config['api_key']);
 
         try {
-            $response = $connector->send(new SendDirectMessagesRequest(array_values($recipients), $message, $url, $reason));
+            $response = $connector->send($request);
         } catch (Throwable $e) {
             throw CavbotUnavailable::unreachable($e);
         }
@@ -68,16 +124,10 @@ class CavbotApi
             throw CavbotUnavailable::malformed('not JSON');
         }
 
-        $sent = $body['sent'] ?? null;
-        $unknown = $body['unknown'] ?? [];
-
-        if (! is_array($sent) || ! is_array($unknown)) {
-            throw CavbotUnavailable::malformed('no `sent` list');
+        if (! is_array($body)) {
+            throw CavbotUnavailable::malformed('not a JSON object');
         }
 
-        return new CavbotDelivery(
-            array_values(array_map('strval', array_filter($sent, 'is_scalar'))),
-            array_values(array_map('strval', array_filter($unknown, 'is_scalar'))),
-        );
+        return $body;
     }
 }

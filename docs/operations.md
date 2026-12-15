@@ -98,6 +98,7 @@ change its schedule there. All times are UTC.
 | `portal:sync-roster` | hourly, on the hour | queues `SyncRosterJob` | always |
 | `portal:sync-loas` | hourly, at :15 | queues `SyncLoasJob` (the last two weeks of leave, new ELOA threads) | `CAV_API_KEY` is set, or the forum key and `SEVENCAV_FORUM_LOA_NODES` for ELOA alone |
 | `portal:sync-loas --full` | daily, at 03:30 | queues `SyncLoasJob` (the whole year, and removes leave the forum no longer has) | the same |
+| `portal:sync-discord-links` | daily, at 04:20 | queues `SyncDiscordLinksJob` (asks CavBot which serving troopers have Discord linked) | `CAVBOT_BASE_URL` and `CAVBOT_API_KEY` are set |
 | `portal:read-rollcall-replies` | hourly, at :45 | queues `ReadRollcallRepliesJob` | `SEVENCAV_FORUM_API_KEY` is set |
 | `portal:sync-calendar` | hourly, at :50 | queues `SyncCalendarJob` | always |
 | `portal:sync-qualifications` | daily, at 03:50 | queues `SyncQualificationsJob` (the skill badges on the milpacs, for `{{qualification}}`) | always |
@@ -186,6 +187,7 @@ The scheduled commands in the Scheduler table can all be run by hand as well. Th
 | Command | What it does |
 | --- | --- |
 | `php artisan portal:sync-roster [--now] [--accept-departures]` | Queue (or run now) a whole-roster sync. A run that would depart more than 10 troopers or 5% of those serving, whichever is more, is refused as a partial answer from Cav; `--accept-departures` lets one such run through when the departures are real |
+| `php artisan portal:sync-discord-links [--now]` | Queue (or run now) the Discord link check; refuses until CavBot is configured |
 | `php artisan portal:sync-loas [--full] [--now] [--accept-deletes]` | Queue (or run now) the LOA sync; refuses until `CAV_API_KEY` (or the forum key and LOA nodes) is set. A full run that would delete more stored LOAs than a few deletes none; `--full --accept-deletes` lets one run delete them when the threads really are gone |
 | `php artisan portal:read-rollcall-replies [--now]` | Queue (or run now) the read of the roll call thread replies; refuses without `SEVENCAV_FORUM_API_KEY` |
 | `php artisan portal:sync-calendar [--now]` | Queue (or run now) the 7Cav calendar read |
@@ -361,7 +363,8 @@ Content-Type: application/json
   synced yet; match on `username` then. Never empty: the portal does not call with nobody to message.
 - `message`: plain text, one or two sentences. `url`: the link to put with it, the roll call thread on the forum, or
   the portal's roll call page when the week has no thread yet.
-- `reason`: a short word for the bot's own log: `rollcall-unsigned` or `rollcall-makeup` (more may follow).
+- `reason`: a short word for the bot's own log: `rollcall-unsigned`, `rollcall-makeup`, `rollcall-sign` (one
+  trooper pinged to sign) or `rollcall-post` (a section leader pinged to post).
 
 Answer `200` with:
 
@@ -373,6 +376,24 @@ each recipient named by `forum_user_id` when the portal sent one, else by `usern
 `unknown` those with no Discord account linked to their forum account. The leader reads how many were in `sent` and
 the name of each in `unknown`; a recipient in neither list is not mentioned. Any non-2xx status (a wrong key included),
 a redirect or a body without a `sent` list reads as "could not be reached". The portal does not retry.
+
+Pings (Epic 9.1) use the same call with one recipient. A leader can ping one unsigned trooper to sign (roll call
+posted, running week) and a platoon leader and up can ping a section leader to post (Home, Section progress). The same
+ping within the hour asks to confirm, and nobody gets more than 3 pings in 24 hours. Each is audited as
+`discord.ping.sign` or `discord.ping.post` and logged in `discord_messages`.
+
+So the button can say "no Discord account" before anyone presses it, the portal asks daily which forum accounts have
+Discord linked:
+
+```
+POST {CAVBOT_BASE_URL}/portal/discord-links
+Authorization: Bearer {CAVBOT_API_KEY}
+
+{ "forum_user_ids": [1234, 5678] }
+```
+
+at most 200 ids a call. Answer `200` with `{ "linked": [1234], "unlinked": [5678] }`. An id in neither list is left as
+it was. A send whose answer put the trooper in `unknown` counts as unlinked too, until a later check says otherwise.
 
 ## DCS Dragnet
 

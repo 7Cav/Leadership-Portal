@@ -29,6 +29,7 @@ use App\Jobs\LinkMissingIdentitiesJob;
 use App\Jobs\ReadRollcallRepliesJob;
 use App\Jobs\SendToMasterReportSheetJob;
 use App\Jobs\SyncCalendarJob;
+use App\Jobs\SyncDiscordLinksJob;
 use App\Jobs\SyncLoasJob;
 use App\Jobs\SyncQualificationsJob;
 use App\Jobs\SyncRosterJob;
@@ -48,6 +49,7 @@ use App\Repositories\UserRepository;
 use App\Repositories\WeeklyReportRepository;
 use App\Support\Time\WeekLabel;
 use App\Support\Time\WeekOf;
+use App\Sync\SyncDiscordLinksHandler;
 use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
@@ -243,6 +245,30 @@ Artisan::command('portal:read-rollcall-replies {--now : Run the read in the fore
 })->purpose('Read the signatures from the roll call thread replies (queued unless --now)');
 
 Schedule::command('portal:read-rollcall-replies')->hourlyAt(45)->when(fn () => ReadRollcallRepliesHandler::isConfigured());
+
+// Which troopers have a Discord account linked in CavBot (Epic 9): asked daily so a ping button can say "no Discord
+// account" before anyone presses it. Only with a CavBot key. `--now` runs it in the foreground.
+Artisan::command('portal:sync-discord-links {--now : Run the check in the foreground instead of queueing it}', function (SyncDiscordLinksHandler $handler) {
+    if (! SyncDiscordLinksHandler::isConfigured()) {
+        $this->error('The Discord link check is not configured: set CAVBOT_BASE_URL and CAVBOT_API_KEY in .env.');
+
+        return 1;
+    }
+
+    if ($this->option('now')) {
+        $handler->handle();
+        $this->info('Discord links checked.');
+
+        return 0;
+    }
+
+    SyncDiscordLinksJob::dispatch();
+    $this->info('Discord link check queued.');
+
+    return 0;
+})->purpose('Ask CavBot which serving troopers have a Discord account linked (queued unless --now)');
+
+Schedule::command('portal:sync-discord-links')->dailyAt('04:20')->when(fn () => SyncDiscordLinksHandler::isConfigured());
 
 // The 7Cav calendar (#751): read from the forum's public export and cached, so the roll call lists the week's events
 // without waiting on the forum. Hourly, at ten to the hour, away from the roster and leave syncs; `--now` runs it in the

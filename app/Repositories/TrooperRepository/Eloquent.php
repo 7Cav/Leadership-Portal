@@ -408,6 +408,19 @@ class Eloquent implements TrooperRepository
         return Trooper::query()->whereIn('status', TrooperStatus::servingValues())->count();
     }
 
+    public function servingForumUserIds(): array
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->whereNotNull('forum_user_id')
+            ->orderBy('forum_user_id')
+            ->distinct()
+            ->pluck('forum_user_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
     /**
      * @return Builder<Trooper>
      */
