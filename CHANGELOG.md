@@ -3,6 +3,58 @@
 Every release of the portal, newest first. The release script adds each one when it publishes it
 ([docs/versioning.md](docs/versioning.md)). The same notes are on the GitHub release of each tag.
 
+## 0.9.2 (15DEC26)
+
+### Fixed
+
+- Show text in backticks as code on the changelog (0.9.2) (#1109).
+
+## 0.9.1 (15DEC26)
+
+### New
+
+- List classes apart from events on roll call posts and Home (#1037).
+- One trooper search composable, and debounced Org structure pickers (#1030) (#1044).
+- Index the growing tables and read them through the indexes (#1032) (#1049).
+- Roster loads only serving troopers and those who left inside its history window (#1051).
+- Remove dead code found in the repo audit (#1054).
+- Security: Tighten up the public pages and the tutorial (#1057).
+- A release script that picks the version, writes the notes and checks the deploy (#1061).
+- Dump the database before a deploy recreates the containers (#1087) (#1093).
+- No-new-privileges, dropped capabilities and resource limits on the compose services (#1085) (#1094).
+- Operator overrides for the roster and LOA sync guards (#1095).
+- Run Semgrep static analysis on every pull request (#1078) (#1096).
+- Add PKCE to the forum sign-in behind SEVENCAV_OAUTH_PKCE (#1080) (#1098).
+- Log refused access to a security channel (#1081) (#1099).
+- Remove the counseling feature (#1091) (#1100).
+- Bound container logs and send security warnings somewhere they are seen (#1083) (#1101).
+- Use invented profiles in the roster test fixtures (#1102).
+- Scheduled, encrypted, off-host backups with a restore procedure (#1079) (#1103).
+- Run the app with a DML-only database account (#1088) (#1104).
+- Purge or anonymise departed troopers' data after a retention period (#1089) (#1105).
+
+### Fixed
+
+- Second phone pass over roll call, roster, logs and the shell bars (#1039).
+- Refuse a partial roster answer that would depart much of the regiment (#1020) (#1040).
+- Scheduler and sync locks left by a killed run expire within minutes, not a day (#1041).
+- No week-over-week change in the navigator while a roll-up is short of a child report (#1042).
+- Retry a report draft save that another visit interrupts (#1023) (#1043).
+- Keep bookmarks to switched-off docs pages (#1033) (#1045).
+- Leaving the roll call waits for held marks to save before the next page loads (#1046).
+- RC % and SP % round the same on the roster, roll-up and HQ health as on the report (#1047).
+- Reopened report's notes are read-only on the roll call, no reload loop (#1021) (#1048).
+- A 20-digit game or kept identity id gives 404, not 500 (#1050).
+- The full LOA sync refuses to delete more than a few withdrawn LOAs (#1052).
+- Message on Discord can DM every trooper twice (#1053).
+- Ended-week KPIs leave out sections deactivated before the week ended (#1055).
+- Shorter roll call head on a phone (#1059).
+- Add includeSubDomains to the HSTS header (#1092).
+
+### Other
+
+- Pin base images by digest and let Dependabot update them (#1097).
+
 ## 0.9.0 (14DEC26)
 
 ### Roll call
