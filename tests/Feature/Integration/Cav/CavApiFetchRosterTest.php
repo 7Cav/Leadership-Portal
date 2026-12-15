@@ -27,17 +27,17 @@ function frRosterRow(string $roster = 'ROSTER_TYPE_COMBAT', array $overrides = [
 {
     return [...[
         'user' => ['userId' => '3', 'username' => 'Joyner.P'],
-        'rank' => ['rankShort' => 'MG', 'rankFull' => 'Major General', 'rankImageUrl' => '', 'rankId' => '4'],
+        'rank' => ['rankShort' => 'SSG', 'rankFull' => 'Staff Sergeant', 'rankImageUrl' => '', 'rankId' => '4'],
         'realName' => 'Paul Joyner',
         'uniformUrl' => '',
         'roster' => $roster,
-        'primary' => ['positionTitle' => 'Regimental Technical Aide', 'positionId' => '773'],
+        'primary' => ['positionTitle' => 'Squad Leader', 'positionId' => '773'],
         'secondaries' => [],
         'joinDate' => '2014-03-11',
         'promotionDate' => '2025-04-22',
         'discordId' => '',
         'lastForumPostDate' => '',
-        'mos' => '255N',
+        'mos' => '11B',
         'consoleGamertag' => '',
     ], ...$overrides];
 }

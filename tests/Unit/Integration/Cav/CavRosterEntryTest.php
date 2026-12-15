@@ -20,21 +20,21 @@ function rosterEntryPayload(array $overrides = []): array
     return [...[
         'user' => ['userId' => '3', 'username' => 'Joyner.P'],
         'rank' => [
-            'rankShort' => 'MG',
-            'rankFull' => 'Major General',
+            'rankShort' => 'SSG',
+            'rankFull' => 'Staff Sergeant',
             'rankImageUrl' => 'https://7cav.us/data/roster_ranks/0/4.jpg',
             'rankId' => '4',
         ],
         'realName' => 'Paul Joyner',
         'uniformUrl' => 'https://7cav.us/data/roster_uniforms/0/1.jpg',
         'roster' => 'ROSTER_TYPE_COMBAT',
-        'primary' => ['positionTitle' => 'Regimental Technical Aide', 'positionId' => '773'],
+        'primary' => ['positionTitle' => 'Squad Leader', 'positionId' => '773'],
         'secondaries' => [],
         'joinDate' => '2014-03-11',
         'promotionDate' => '2025-04-22',
         'discordId' => '100000000000000001',
         'lastForumPostDate' => '2024-06-14 18:40:12',
-        'mos' => '255N',
+        'mos' => '11B',
         'consoleGamertag' => '',
     ], ...$overrides];
 }
@@ -44,13 +44,13 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(), $fetchedAt);
 
         expect($trooper->cavId)->toBe(1)
-            ->and($trooper->rankShort)->toBe('MG')
-            ->and($trooper->rankFull)->toBe('Major General')
+            ->and($trooper->rankShort)->toBe('SSG')
+            ->and($trooper->rankFull)->toBe('Staff Sergeant')
             ->and($trooper->username)->toBe('Joyner.P')
             ->and($trooper->forumUserId)->toBe(3)
-            ->and($trooper->billet)->toBe('Regimental Technical Aide')
+            ->and($trooper->billet)->toBe('Squad Leader')
             ->and($trooper->positionId)->toBe(773)
-            ->and($trooper->mos)->toBe('255N')
+            ->and($trooper->mos)->toBe('11B')
             ->and($trooper->tis)->toEqual(new CarbonImmutable('2014-03-11'))
             ->and($trooper->tig)->toEqual(new CarbonImmutable('2025-04-22'))
             ->and($trooper->status)->toBe(RosterType::Combat)
@@ -71,7 +71,7 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
     });
 
     it('keeps only an https rank image on 7cav.us with a plain path, since it is written into an [IMG] tag', function (mixed $url) use ($fetchedAt) {
-        $rank = ['rankShort' => 'MG', 'rankFull' => 'Major General', 'rankImageUrl' => $url, 'rankId' => '4'];
+        $rank = ['rankShort' => 'SSG', 'rankFull' => 'Staff Sergeant', 'rankImageUrl' => $url, 'rankId' => '4'];
 
         expect(CavRosterEntry::fromPayload(1, rosterEntryPayload(['rank' => $rank]), $fetchedAt)->rankImageUrl)->toBeNull();
     })->with([
@@ -212,12 +212,12 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
 
     it('trims the text it reads, and reads text that is only spaces as missing', function () use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload([
-            'primary' => ['positionTitle' => '  Regimental Technical Aide 	', 'positionId' => '773'],
+            'primary' => ['positionTitle' => '  Squad Leader 	', 'positionId' => '773'],
             'user' => ['userId' => '3', 'username' => ' Joyner.P '],
             'mos' => '   ',
         ]), $fetchedAt);
 
-        expect($trooper->billet)->toBe('Regimental Technical Aide')
+        expect($trooper->billet)->toBe('Squad Leader')
             ->and($trooper->username)->toBe('Joyner.P')
             ->and($trooper->mos)->toBeNull();
     });

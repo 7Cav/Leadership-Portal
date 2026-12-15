@@ -22,21 +22,21 @@ function cavProfilePayload(array $overrides = []): array
     return [...[
         'user' => ['userId' => '3', 'username' => 'Joyner.P'],
         'rank' => [
-            'rankShort' => 'MG',
-            'rankFull' => 'Major General',
+            'rankShort' => 'SSG',
+            'rankFull' => 'Staff Sergeant',
             'rankImageUrl' => 'https://7cav.us/data/roster_ranks/0/4.jpg',
             'rankId' => '4',
         ],
         'realName' => 'Paul Joyner',
         'uniformUrl' => 'https://7cav.us/data/roster_uniforms/0/1.jpg',
         'roster' => 'ROSTER_TYPE_COMBAT',
-        'primary' => ['positionTitle' => 'Regimental Technical Aide', 'positionId' => '773'],
+        'primary' => ['positionTitle' => 'Squad Leader', 'positionId' => '773'],
         'secondaries' => [],
         'joinDate' => '2014-03-11',
         'promotionDate' => '2025-04-22',
         'discordId' => '100000000000000001',
         'lastForumPostDate' => '2024-06-14 18:40:12',
-        'mos' => '255N',
+        'mos' => '11B',
         'consoleGamertag' => '',
     ], ...$overrides];
 }
@@ -49,10 +49,10 @@ describe('CavRosterProfile::fromPayload', function () use ($fetchedAt) {
         expect($profile->cavId)->toBe(1)
             ->and($profile->forumUserId)->toBe(3)
             ->and($profile->username)->toBe('Joyner.P')
-            ->and($profile->rankShort)->toBe('MG')
-            ->and($profile->rankFull)->toBe('Major General')
-            ->and($profile->billet)->toBe('Regimental Technical Aide')
-            ->and($profile->mos)->toBe('255N')
+            ->and($profile->rankShort)->toBe('SSG')
+            ->and($profile->rankFull)->toBe('Staff Sergeant')
+            ->and($profile->billet)->toBe('Squad Leader')
+            ->and($profile->mos)->toBe('11B')
             ->and($profile->roster)->toBe(RosterType::Combat)
             ->and($profile->fetchedAt)->toEqual($fetchedAt);
     });
