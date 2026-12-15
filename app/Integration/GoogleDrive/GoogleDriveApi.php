@@ -5,6 +5,7 @@ namespace App\Integration\GoogleDrive;
 use App\Integration\GoogleDrive\Requests\RequestAccessTokenRequest;
 use App\Integration\GoogleDrive\Requests\StartUploadRequest;
 use App\Integration\GoogleDrive\Requests\UploadContentRequest;
+use App\Integration\GoogleSheets\GoogleSheetsApi;
 use Saloon\Http\Connector;
 use Saloon\Http\Request;
 use Saloon\Http\Response;
@@ -24,6 +25,9 @@ use Throwable;
  * made and shared, so Drive would refuse the parent.
  *
  * Every failure leaves as {@see GoogleDriveUnavailable}, whose messages never carry the key, the token or the file.
+ *
+ * Counseling is gone (#1091), so nothing calls {@see upload()} now;
+ * {@see GoogleSheetsApi} still signs in through {@see accessToken()}.
  */
 class GoogleDriveApi
 {

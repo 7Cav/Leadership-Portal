@@ -404,8 +404,8 @@ class ActAs
      *
      * Nor anyone whose command covers the leader's own placement (`$placement`, the leader's trooper's primary unit):
      * an acting lead of the platoon their own section sits in is above their Section Leader by command, but that SL
-     * commands them, and every rule keyed on the person themselves ("nobody counsels themselves") would then be asked
-     * about the SL instead of the leader.
+     * commands them, and every rule keyed on the person themselves would then be asked about the SL instead of the
+     * leader.
      *
      * @param  Collection<int, Unit>  $commanded
      */

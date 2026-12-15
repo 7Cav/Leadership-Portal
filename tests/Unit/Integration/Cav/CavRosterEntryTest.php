@@ -18,23 +18,23 @@ $fetchedAt = new CarbonImmutable('2026-08-03 09:14:00');
 function rosterEntryPayload(array $overrides = []): array
 {
     return [...[
-        'user' => ['userId' => '3', 'username' => 'Jarvis.A'],
+        'user' => ['userId' => '3', 'username' => 'Joyner.P'],
         'rank' => [
-            'rankShort' => 'MG',
-            'rankFull' => 'Major General',
+            'rankShort' => 'SSG',
+            'rankFull' => 'Staff Sergeant',
             'rankImageUrl' => 'https://7cav.us/data/roster_ranks/0/4.jpg',
             'rankId' => '4',
         ],
-        'realName' => 'Adam Jarvis',
+        'realName' => 'Paul Joyner',
         'uniformUrl' => 'https://7cav.us/data/roster_uniforms/0/1.jpg',
         'roster' => 'ROSTER_TYPE_COMBAT',
-        'primary' => ['positionTitle' => 'Regimental Technical Aide', 'positionId' => '773'],
+        'primary' => ['positionTitle' => 'Squad Leader', 'positionId' => '773'],
         'secondaries' => [],
-        'joinDate' => '2012-05-18',
-        'promotionDate' => '2025-05-16',
+        'joinDate' => '2014-03-11',
+        'promotionDate' => '2025-04-22',
         'discordId' => '100000000000000001',
-        'lastForumPostDate' => '2024-07-05 06:27:07',
-        'mos' => '255N',
+        'lastForumPostDate' => '2024-06-14 18:40:12',
+        'mos' => '11B',
         'consoleGamertag' => '',
     ], ...$overrides];
 }
@@ -44,15 +44,15 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(), $fetchedAt);
 
         expect($trooper->cavId)->toBe(1)
-            ->and($trooper->rankShort)->toBe('MG')
-            ->and($trooper->rankFull)->toBe('Major General')
-            ->and($trooper->username)->toBe('Jarvis.A')
+            ->and($trooper->rankShort)->toBe('SSG')
+            ->and($trooper->rankFull)->toBe('Staff Sergeant')
+            ->and($trooper->username)->toBe('Joyner.P')
             ->and($trooper->forumUserId)->toBe(3)
-            ->and($trooper->billet)->toBe('Regimental Technical Aide')
+            ->and($trooper->billet)->toBe('Squad Leader')
             ->and($trooper->positionId)->toBe(773)
-            ->and($trooper->mos)->toBe('255N')
-            ->and($trooper->tis)->toEqual(new CarbonImmutable('2012-05-18'))
-            ->and($trooper->tig)->toEqual(new CarbonImmutable('2025-05-16'))
+            ->and($trooper->mos)->toBe('11B')
+            ->and($trooper->tis)->toEqual(new CarbonImmutable('2014-03-11'))
+            ->and($trooper->tig)->toEqual(new CarbonImmutable('2025-04-22'))
             ->and($trooper->status)->toBe(RosterType::Combat)
             ->and($trooper->fetchedAt)->toEqual($fetchedAt);
     });
@@ -71,7 +71,7 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
     });
 
     it('keeps only an https rank image on 7cav.us with a plain path, since it is written into an [IMG] tag', function (mixed $url) use ($fetchedAt) {
-        $rank = ['rankShort' => 'MG', 'rankFull' => 'Major General', 'rankImageUrl' => $url, 'rankId' => '4'];
+        $rank = ['rankShort' => 'SSG', 'rankFull' => 'Staff Sergeant', 'rankImageUrl' => $url, 'rankId' => '4'];
 
         expect(CavRosterEntry::fromPayload(1, rosterEntryPayload(['rank' => $rank]), $fetchedAt)->rankImageUrl)->toBeNull();
     })->with([
@@ -104,31 +104,31 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(), $fetchedAt);
 
         expect($trooper->forumUserId)->toBe(3)
-            ->and($trooper->username)->toBe('Jarvis.A');
+            ->and($trooper->username)->toBe('Joyner.P');
     });
 
     it('keeps the username when the user id is missing, and vice versa', function () use ($fetchedAt) {
-        $noId = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['username' => 'Jarvis.A']]), $fetchedAt);
+        $noId = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['username' => 'Joyner.P']]), $fetchedAt);
         $noName = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['userId' => '3', 'username' => '']]), $fetchedAt);
 
-        expect($noId->username)->toBe('Jarvis.A')
+        expect($noId->username)->toBe('Joyner.P')
             ->and($noId->forumUserId)->toBeNull()
             ->and($noName->username)->toBeNull()
             ->and($noName->forumUserId)->toBe(3);
     });
 
     it('reads the user id when the API sends it as a bare int rather than a numeric string', function () use ($fetchedAt) {
-        $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['userId' => 3, 'username' => 'Jarvis.A']]), $fetchedAt);
+        $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['userId' => 3, 'username' => 'Joyner.P']]), $fetchedAt);
 
         expect($trooper->forumUserId)->toBe(3);
     });
 
     it('leaves forumUserId null on a non-numeric or non-positive user id rather than throwing', function () use ($fetchedAt) {
-        $garbage = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['userId' => 'abc', 'username' => 'Jarvis.A']]), $fetchedAt);
-        $zero = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['userId' => '0', 'username' => 'Jarvis.A']]), $fetchedAt);
+        $garbage = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['userId' => 'abc', 'username' => 'Joyner.P']]), $fetchedAt);
+        $zero = CavRosterEntry::fromPayload(1, rosterEntryPayload(['user' => ['userId' => '0', 'username' => 'Joyner.P']]), $fetchedAt);
 
         expect($garbage->forumUserId)->toBeNull()
-            ->and($garbage->username)->toBe('Jarvis.A')
+            ->and($garbage->username)->toBe('Joyner.P')
             ->and($zero->forumUserId)->toBeNull();
     });
 
@@ -138,7 +138,7 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(), $fetchedAt);
 
         expect(get_object_vars($trooper))->not->toHaveKey('realName')
-            ->and(serialize($trooper))->not->toContain('Adam Jarvis');
+            ->and(serialize($trooper))->not->toContain('Paul Joyner');
     });
 
     it('normalizes the API\'s "unset object is null" convention to null fields', function () use ($fetchedAt) {
@@ -166,7 +166,7 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
 
     it('reads a positionId or userId only when it is all digits, as MilpacId does, so "1e3" is not position 1000', function (string $id) use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload([
-            'user' => ['userId' => $id, 'username' => 'Jarvis.A'],
+            'user' => ['userId' => $id, 'username' => 'Joyner.P'],
             'primary' => ['positionTitle' => 'Rifleman', 'positionId' => $id],
         ]), $fetchedAt);
 
@@ -212,13 +212,13 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
 
     it('trims the text it reads, and reads text that is only spaces as missing', function () use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload([
-            'primary' => ['positionTitle' => '  Regimental Technical Aide 	', 'positionId' => '773'],
-            'user' => ['userId' => '3', 'username' => ' Jarvis.A '],
+            'primary' => ['positionTitle' => '  Squad Leader 	', 'positionId' => '773'],
+            'user' => ['userId' => '3', 'username' => ' Joyner.P '],
             'mos' => '   ',
         ]), $fetchedAt);
 
-        expect($trooper->billet)->toBe('Regimental Technical Aide')
-            ->and($trooper->username)->toBe('Jarvis.A')
+        expect($trooper->billet)->toBe('Squad Leader')
+            ->and($trooper->username)->toBe('Joyner.P')
             ->and($trooper->mos)->toBeNull();
     });
 

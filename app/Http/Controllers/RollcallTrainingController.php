@@ -17,8 +17,10 @@ use App\Commands\WeeklyReports\SendWeeklyReportForbiddenException;
 use App\Commands\WeeklyReports\SetSectionTrainingSubject;
 use App\Commands\WeeklyReports\SetSectionTrainingSubjectHandler;
 use App\Commands\WeeklyReports\TrainingSubjectEnforcedException;
+use App\Repositories\ReportEditWindow;
 use App\Repositories\UnitRepository;
 use App\Repositories\WeeklyReportAlreadySentException;
+use App\Repositories\WeeklyReportRepository;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +33,7 @@ use Throwable;
  * its own, which is the weekly report's training subject. Each write is an audited Command gated by the section's
  * write scope (AD-8); a view-as preview is refused before it gets here (`ReadOnlyWhileViewingAs`). Answers JSON with
  * the props it changed as they now stand, so the page takes the server's word: 403 outside scope, 422 for a value that
- * cannot be saved, 409 with `locked` for a sent week (AD-12).
+ * cannot be saved, 409 with `locked` for a sent week (AD-12), and for the notes of a reopened one, 409 with `editing`.
  */
 class RollcallTrainingController extends Controller
 {
@@ -39,6 +41,7 @@ class RollcallTrainingController extends Controller
         private readonly RollcallCycleProps $cycle,
         private readonly UnitRepository $units,
         private readonly PracticeSchedule $schedule,
+        private readonly WeeklyReportRepository $reports,
     ) {}
 
     /**
@@ -136,6 +139,12 @@ class RollcallTrainingController extends Controller
         } catch (TrainingSubjectEnforcedException) {
             return response()->json(['message' => "Your platoon changed this week's training topic. Reload the page to see it."], 422);
         } catch (WeeklyReportAlreadySentException) {
+            // A report reopened with Edit report (#1021) takes its notes on the report page, with the re-send: refused
+            // without `locked`, since the roll call itself is open and reloading would not change the answer.
+            if (ReportEditWindow::isEditing($this->reports->find($unit, $weekStart))) {
+                return response()->json(['message' => 'This report is being edited. Change its notes and reasons on the report page, then send it again there.', 'editing' => true], 409);
+            }
+
             return response()->json(['message' => 'The report for this week has been sent, so its roll call is locked.', 'locked' => true], 409);
         } catch (Throwable $e) {
             report($e);

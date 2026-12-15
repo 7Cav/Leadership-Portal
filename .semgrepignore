@@ -1,0 +1,20 @@
+# Paths Semgrep never scans (the `sast` job in .github/workflows/ci.yml).
+# A .semgrepignore replaces Semgrep's built-in defaults, so the usual ones are repeated here.
+
+# Third-party code and build output
+/vendor/
+/node_modules/
+/public/build/
+/public/hot
+/storybook-static/
+/storage/
+/bootstrap/cache/
+
+# Test artifacts and local tooling
+/test-results/
+/playwright-report/
+/blob-report/
+/.claude/
+/_bmad/
+/_bmad-output/
+/CLAUDE.md

@@ -6,16 +6,6 @@ use App\Repositories\LoaRepository;
 
 // 4.1: the read path the badge and resolver will use. The sync (4.2) adds the only write.
 
-it('finds the row for a forum thread', function () {
-    $loa = Loa::factory()->create(['forum_thread_id' => 7001]);
-
-    expect(app(LoaRepository::class)->findByForumThreadId(7001)?->id)->toBe($loa->id);
-});
-
-it('returns null for a thread it has never seen', function () {
-    expect(app(LoaRepository::class)->findByForumThreadId(1))->toBeNull();
-});
-
 it('lists a trooper\'s leave newest first, unreadable rows last, then by id', function () {
     $trooper = Trooper::factory()->create();
     $old = Loa::factory()->create(['trooper_id' => $trooper->id, 'starts_at' => '2026-01-05', 'ends_at' => '2026-01-10']);

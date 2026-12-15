@@ -1,7 +1,11 @@
 <?php
 
+use App\Commands\Attendance\DiscordMessageRefusedException;
+use App\Commands\Attendance\MessageOnDiscord;
+use App\Commands\Attendance\MessageOnDiscordHandler;
 use App\Integration\Cavbot\CavbotApi;
 use App\Integration\Cavbot\Requests\SendDirectMessagesRequest;
+use App\Models\Attendance;
 use App\Models\AuditLogEntry;
 use App\Models\Loa;
 use App\Models\SectionPractice;
@@ -132,6 +136,51 @@ it('says nothing was sent when cavbot2 cannot be reached, and leaves no audit en
 
     expect(AuditLogEntry::query()->where('action', 'rollcall.discord.unsigned')->count())->toBe(0);
 });
+
+it('lets the leader send again straight after cavbot2 could not be reached', function () {
+    configureCavbot();
+    $mock = MockClient::global([SendDirectMessagesRequest::class => MockResponse::make(['message' => 'down'], 503)]);
+
+    messageOnDiscord($this->leader, $this->section->id)->assertStatus(503);
+
+    $mock->addResponse(MockResponse::make(['sent' => [101, 102], 'unknown' => []]), SendDirectMessagesRequest::class);
+    messageOnDiscord($this->leader, $this->section->id)->assertOk();
+    expect(AuditLogEntry::query()->where('action', 'rollcall.discord.unsigned')->count())->toBe(1);
+});
+
+it('refuses a second leader while the first message is still sending', function (bool $practiceRow) {
+    configureCavbot();
+    if (! $practiceRow) {
+        Attendance::query()->delete();
+        SectionPractice::query()->delete();
+    }
+    $second = User::factory()->commanding($this->section)->create(['username' => 'Hicks.D']);
+    $refused = null;
+    $asked = false;
+    $mock = MockClient::global([SendDirectMessagesRequest::class => function () use ($second, &$refused, &$asked) {
+        // The second leader asks once, while cavbot2 is still working through the first leader's message.
+        if ($asked) {
+            return MockResponse::make(['sent' => [101, 102], 'unknown' => []]);
+        }
+        $asked = true;
+
+        try {
+            app(MessageOnDiscordHandler::class)->handle($second, new MessageOnDiscord($this->section->id, new DateTimeImmutable('2026-10-03'), MessageOnDiscord::UNSIGNED));
+        } catch (DiscordMessageRefusedException $e) {
+            $refused = $e;
+        }
+
+        return MockResponse::make(['sent' => [101, 102], 'unknown' => []]);
+    }]);
+
+    messageOnDiscord($this->leader, $this->section->id)->assertOk();
+
+    $mock->assertSentCount(1);
+    expect($refused)->not->toBeNull()
+        ->and($refused->reason)->toBe('recent')
+        ->and($refused->getMessage())->toBe("The unsigned were messaged on Discord at 16\u{200A}20Z by Vasquez.R. Nothing was sent: wait an hour between messages.");
+    expect(AuditLogEntry::query()->where('action', 'rollcall.discord.unsigned')->count())->toBe(1);
+})->with(['with a practice row' => true, 'with no practice row yet' => false]);
 
 it('refuses the same message within the hour, and sends it again after', function () {
     configureCavbot();

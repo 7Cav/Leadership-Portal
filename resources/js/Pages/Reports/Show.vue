@@ -202,6 +202,23 @@ const notStarted = computed(() => props.report.status === 'none' && !save.at);
 let timer = null;
 // Bumped on every edit, so a save that lands can tell whether it carried the latest content.
 let revision = 0;
+// Bumped on every save, so an interrupted save can tell whether a newer one replaced it.
+let saves = 0;
+let stopWaiting = null;
+
+// The first sync visit to finish without being interrupted itself is the one that interrupted the save (an async
+// one, like the tutorial's reload, never interrupts); the edits are re-armed after it (a failed send has already
+// re-armed them, a sent one has nothing left to save).
+function retryAfterVisit() {
+    stopWaiting?.();
+    stopWaiting = router.on('finish', (event) => {
+        const visit = event.detail.visit;
+        if (visit.async || visit.prefetch || visit.interrupted || visit.cancelled) return;
+        stopWaiting();
+        stopWaiting = null;
+        rearm();
+    });
+}
 
 function payload() {
     return { notes: content.notes, training_subject: content.trainingSubject, unaccounted: chosen.value.unaccounted };
@@ -213,6 +230,7 @@ function saveDraft() {
     if (readOnly.value || editing.value) return;
 
     const sentRevision = revision;
+    const sentSave = ++saves;
     save.state = 'saving';
     router.put(baseUrl.value, payload(), {
         preserveState: true,
@@ -228,6 +246,13 @@ function saveDraft() {
                 save.state = 'pending';
                 rearm();
             }
+        },
+        // Another visit (the send, a platoon topic, leaving) interrupted this one, which never landed: the edits are
+        // unsaved again, and are saved once that visit is done, so the retry never interrupts it in turn.
+        onCancel: () => {
+            if (sentSave !== saves) return; // A newer save replaced this one and carries its edits.
+            if (save.state === 'saving') save.state = 'pending';
+            retryAfterVisit();
         },
         onError: (errors) => saveFailed(Object.values(errors)[0]),
         onHttpException: (response) => {
@@ -278,7 +303,10 @@ watch(
 // closing the tab) while a save is pending or failed asks first.
 const unsaved = () => !readOnly.value && ['pending', 'saving', 'error'].includes(save.state);
 useUnsavedChanges(unsaved, { message: 'Your latest changes to this report are not saved yet. Leave anyway?' });
-onBeforeUnmount(() => clearTimeout(timer));
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    stopWaiting?.();
+});
 
 // ---- Readiness and highlights ----
 const checks = computed(() =>
@@ -725,7 +753,7 @@ function useSuggestion() {
                                 <button v-if="save.state === 'error'" type="button" class="underline underline-offset-2 hover:text-foreground" @click="saveDraft">Retry</button>
                             </template>
                             </span>
-                            <span v-if="!readOnlyNote && !editing"><span class="max-sm:hidden">· </span>frozen with the report when you send</span>
+                            <span v-if="!readOnlyNote && !editing" class="max-sm:basis-full max-sm:first-letter:uppercase"><span class="max-sm:hidden">· </span>frozen with the report when you send</span>
                         </p>
                     </div>
 
