@@ -46,6 +46,10 @@ it('sends warnings and worse to Slack by default, not the info lines stderr keep
     expect(loggingConfigWithWebhook('https://hooks.slack.test/services/x')['channels']['slack']['level'])->toBe('warning');
 });
 
+it('posts the message without its context, which holds user ids and exception details', function () {
+    expect(loggingConfigWithWebhook('https://hooks.slack.test/services/x')['channels']['slack']['context'])->toBeFalse();
+});
+
 it('does not fail the request when Slack cannot be reached', function () {
     $config = loggingConfigWithWebhook('http://127.0.0.1:1/unreachable');
     config([

@@ -101,9 +101,16 @@ The logs hold portal and forum user ids and the web server's request lines, so t
 
 **Alerts:** set `LOG_SLACK_WEBHOOK_URL` in `.env` to a Slack incoming webhook (or a Discord webhook URL with
 `/slack` appended), then `docker compose up -d`. Every warning and error, among them rejected OAuth callbacks, failed
-syncs and jobs that ran out of retries, is then also posted there. `LOG_SLACK_LEVEL` raises the bar, for example to
-`error`. Without a webhook the stack logs to stderr only. A webhook that cannot be reached never fails a request,
-but each post waits for Slack, so leave the level at `warning` or higher.
+syncs and jobs that ran out of retries, is then also posted there. Only the message is posted: its context (user ids,
+exception details) stays in the container logs, so look there for the rest. Without a webhook the stack logs to
+stderr only.
+
+`LOG_SLACK_LEVEL` raises the bar, for example to `error`. Do that if the channel gets noisy: a roster sync that meets
+many unreadable entries posts one warning each, and Slack drops posts beyond about one a second.
+
+Each post is sent while the request or job waits. A webhook that refuses or errors never fails the request, but one
+that does not answer at all holds it until curl gives up, which can take minutes. If the webhook host goes down
+that way, empty `LOG_SLACK_WEBHOOK_URL` and run `docker compose up -d`.
 
 ## Backups
 

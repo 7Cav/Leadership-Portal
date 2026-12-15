@@ -88,6 +88,8 @@ return [
             'emoji' => env('LOG_SLACK_EMOJI', ':boom:'),
             // Its own level: LOG_LEVEL is info in production, which would post every routine line.
             'level' => env('LOG_SLACK_LEVEL', 'warning'),
+            // The message only: the context carries user ids and exception details, which stay in the host logs.
+            'context' => false,
             'replace_placeholders' => true,
         ],
 
