@@ -52,6 +52,11 @@ function growingTableIndexesMigration(): object
     return require database_path('migrations/2026_12_15_001032_add_indexes_on_growing_tables.php');
 }
 
+function serverStatsMigration(): object
+{
+    return require database_path('migrations/2026_12_13_100000_create_server_stats_tables.php');
+}
+
 function unitGameMigration(): object
 {
     return require database_path('migrations/2026_11_02_100000_add_game_id_to_units_table.php');
@@ -62,13 +67,15 @@ function unitGameMigration(): object
 // 3730). `units.game_id` only comes off on MySQL: SQLite drops a column by rebuilding the table, which its foreign
 // key check refuses inside the test's transaction while other tables point at units. The #428 columns come off
 // before the games table too, and so do the #183 connections table, the kept identities table, the #1002 rejections and
-// the #1032 index on a capture player's `(game_id, platform_id)`.
+// the #1032 index on a capture player's `(game_id, platform_id)`. So do the server stats tables, which point at
+// `game_servers`.
 function rollBackToPlatformEnum(): void
 {
     if (DB::getDriverName() === 'mysql') {
         unitGameMigration()->down();
     }
     growingTableIndexesMigration()->down();
+    serverStatsMigration()->down();
     identityRejectionsMigration()->down();
     keptIdentitiesMigration()->down();
     telemetryConnectionsMigration()->down();
@@ -85,6 +92,7 @@ function restoreGames(): void
     telemetryConnectionsMigration()->up();
     keptIdentitiesMigration()->up();
     identityRejectionsMigration()->up();
+    serverStatsMigration()->up();
     growingTableIndexesMigration()->up();
     if (DB::getDriverName() === 'mysql') {
         unitGameMigration()->up();
