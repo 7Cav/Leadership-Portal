@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Course;
 use App\Models\Trooper;
+use App\Models\TrooperCourse;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 
@@ -63,10 +65,17 @@ it('writes a cell a spreadsheet would run as a formula as plain text', function 
 });
 
 it('downloads the readiness matrix with a column per course', function () {
-    $rows = csvRows($this->actingAs($this->tree['users']['pl'])->get("/readiness/{$this->tree['units']['platoon']->id}/export")->assertOk()->streamedContent());
+    $held = Course::factory()->create(['code' => 'BC', 'sort_order' => 1]);
+    Course::factory()->create(['code' => 'NCOA-1', 'sort_order' => 2]);
+    TrooperCourse::factory()->qualified()->create(['trooper_id' => $this->tree['troopers']['rifleman']->id, 'course_id' => $held->id]);
 
-    expect(array_slice($rows[0], 0, 5))->toBe(['Section', 'Rank', 'Name', 'Billet', 'Role'])
-        ->and(collect($rows)->pluck(2)->filter(fn ($name) => str_contains((string) $name, 'Okafor.B')))->not->toBeEmpty();
+    $rows = csvRows($this->actingAs($this->tree['users']['pl'])->get("/readiness/{$this->tree['units']['platoon']->id}/export")->assertOk()->streamedContent());
+    $okafor = collect($rows)->first(fn ($row) => str_contains((string) $row[2], 'Okafor.B'));
+
+    expect($rows[0])->toBe(['Section', 'Rank', 'Name', 'Billet', 'Role', 'BC', 'NCOA-1'])
+        ->and($okafor)->not->toBeNull()
+        // The legend's words, as the page names each status.
+        ->and(array_slice($okafor, 5))->toBe(['Qualified', 'Not held']);
 });
 
 it('downloads a week\'s roll-up with the unit and each unit under it, and refuses a week the page refuses', function () {

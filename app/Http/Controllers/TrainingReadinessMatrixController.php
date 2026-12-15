@@ -55,6 +55,14 @@ class TrainingReadinessMatrixController extends Controller
         ]);
     }
 
+    /** A course status as the matrix's legend names it, so the file reads as the page does. */
+    private const STATUS_LABELS = [
+        'qualified' => 'Qualified',
+        'in_progress' => 'In progress',
+        'required' => 'Required, not held',
+        'none' => 'Not held',
+    ];
+
     /**
      * The matrix as a CSV (`/readiness/{unit}/export`), under the same gate: one row per trooper with their section,
      * rank and billet, then one column per course (by its code) holding their status on it.
@@ -74,7 +82,7 @@ class TrainingReadinessMatrixController extends Controller
                 $t['displayName'],
                 $t['billet'],
                 $t['role'],
-                ...array_map(fn (array $course) => Str::ucfirst(str_replace('_', ' ', $t['statuses'][$course['id']] ?? 'none')), $matrix['courses']),
+                ...array_map(fn (array $course) => self::STATUS_LABELS[$status = $t['statuses'][$course['id']] ?? 'none'] ?? Str::ucfirst(str_replace('_', ' ', $status)), $matrix['courses']),
             ], $matrix['troopers']),
         );
     }
