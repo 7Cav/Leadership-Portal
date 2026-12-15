@@ -159,6 +159,10 @@ class AppServiceProvider extends ServiceProvider
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // The shell's trooper search: the client waits for a pause in typing, so a person searching stays far below this.
+        // CSV exports (roster, readiness matrix, roll-up): each builds a whole page's table, so a user gets a few a minute.
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         RateLimiter::for('trooper-search', fn (Request $request) => Limit::perMinute(60)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
