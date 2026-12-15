@@ -532,6 +532,20 @@ describe('Rollcall page', () => {
             expect(post).not.toHaveBeenCalled();
         });
 
+        it('offers no seen class as a make-up when the section does not count classes', async () => {
+            page.url = '/rollcall/12?step=2';
+            const classesSeen = [{ eventId: 2, kind: 'class', name: 'Basic Rifleman', url: null, minutes: 90 }];
+            const makeupChoices = {
+                kinds: [{ kind: 'class', label: 'S7 class', allowed: false, reason: "2/1/A/1-7's accountability options don't count S7 classes as make-ups." }],
+                practices: [],
+                events: [],
+                game: null,
+            };
+            const wrapper = factory({ makeupChoices, troopers: [trooper(1, 'will_attend', 'present'), trooper(3, 'unsigned', null, { classesSeen })] });
+
+            expect(wrapper.find('[data-trooper="3"] [data-testid="class-seen"]').exists()).toBe(false);
+        });
+
         it('offers will attend, will not attend, make-up requested, excused and unsigned on the signature step', async () => {
             const wrapper = factory();
 
