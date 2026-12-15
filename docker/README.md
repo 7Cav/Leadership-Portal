@@ -65,24 +65,49 @@ If they start with `http://`, `TRUSTED_PROXIES` does not cover the proxy.
 ## Updating
 
 Publish a GitHub release whose tag is a bare semver version (`1.4.0`, no leading `v`). The workflow builds and
-pushes the image, then connects to the server over SSH with the tag. The server writes `IMAGE_TAG` to `.env`,
-pulls, and recreates the containers. A prerelease is built and pushed but not deployed. The image carries its tag as
-`PORTAL_VERSION`, and `/version` on the site answers it, so you can see which release is live.
+pushes the image, then connects to the server over SSH with the tag. On the server, `docker/deploy/deploy.sh` dumps
+the database, writes `IMAGE_TAG` to `.env`, pulls, runs the migrations and recreates the containers. A prerelease is built and pushed
+but not deployed. The image carries its tag as `PORTAL_VERSION`, and `/version` on the site answers it, so you can
+see which release is live.
 
-To redeploy or roll back, run the workflow by hand with a tag Docker Hub already holds. A rollback does not undo
-migrations the newer release ran, so back up the database before a release that has migrations.
+Before it touches anything, the script writes `../portal-backups/pre-deploy-<tag>-<timestamp>.sql` (next to the
+stack directory, mode 600) and logs its name in the workflow run. If the dump fails, the deploy stops there and the
+running release stays up. It keeps the newest 10 pre-deploy dumps (`KEEP_DUMPS`, counted across all tags) and deletes older ones. The image
+is pulled before `.env` changes, so a failed pull leaves `.env` on the running release.
+
+To redeploy, run the workflow by hand with a tag Docker Hub already holds. To roll back, do the same with the last
+good tag. A rollback does not undo migrations the newer release ran: if the newer release changed the schema,
+restore the dump taken before its first deploy first. That is the **oldest** `pre-deploy-<newer tag>-*.sql`: a
+retry or redeploy of the same tag dumps again, after its migrations have run. From the stack directory:
+
+```bash
+f=../portal-backups/pre-deploy-<newer tag>-<timestamp>.sql
+tail -n 1 "$f" | grep -q '^-- Dump completed' || echo "not a complete dump, stop here"
+docker compose stop portal-app queue scheduler
+docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE $MYSQL_DATABASE; CREATE DATABASE $MYSQL_DATABASE"'
+docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < "$f"
+```
+
+The drop clears the tables the newer release added, which the dump does not know about. Then run the workflow with
+the last good tag. Anything written between that dump and the restore is lost.
 
 The deploy job needs, in this repository:
 
 - secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD`, for the push
 - a `production` environment
 - secrets `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_SSH_KEY`, and the variable `DEPLOY_USER`
-- on the server, a deploy key whose forced command accepts the tag for this stack and starts `portal-app`, `queue`
-  and `scheduler`
+- on the server, `docker/deploy/deploy.sh` copied into the stack directory, and a deploy key whose forced command
+  is that script. In the deploy user's `~/.ssh/authorized_keys`:
 
-Without the workflow, set `IMAGE_TAG` in `.env` and run `docker compose pull && docker compose up -d --wait`.
-With `AUTORUN_LARAVEL_MIGRATION=false`, run `docker compose run --rm migrate` between the two. After editing only
-`.env`, run `docker compose up -d`.
+  ```
+  command="/path/to/stack/deploy.sh",restrict ssh-ed25519 AAAA... portal-deploy
+  ```
+
+  The deploy user needs to run `docker` and write the stack directory and `../portal-backups`. The script runs
+  `docker compose` with the stack directory's `docker-compose.yml` and `.env`.
+
+Without the workflow, run `./deploy.sh 1.4.0` in the stack directory. It takes the same dump first and runs
+the `migrate` service before `up`. After editing only `.env`, run `docker compose up -d`.
 
 ## Database accounts
 
@@ -94,18 +119,12 @@ Splitting it in two limits the app to `SELECT`, `INSERT`, `UPDATE` and `DELETE`.
 migration account, used only by the one-off `migrate` service. The app needs nothing more: it never creates a table,
 locks one with `LOCK TABLES` or makes a temporary one at run time, and the tutorial's practice copies are SQLite files.
 
-1. Make every deploy migrate before it starts the new containers. Change the server's deploy command to:
-
-   ```bash
-   docker compose pull
-   docker compose run --rm migrate
-   docker compose up -d --wait
-   ```
-
-   Do this first. It is safe on its own: while `DB_MIGRATE_USERNAME` is unset, `migrate` uses `DB_USERNAME`, the
-   full-rights account, and the start-up migrate that follows finds nothing to do. The other way round, a release
-   published after step 4 but before this change starts new code on the old schema, and its health check can still
-   pass.
+1. Make sure the server runs the current `docker/deploy/deploy.sh` as the deploy key's forced command (see
+   [Updating](#updating)). It runs `docker compose run --rm migrate` after the pull and before `up`, so every deploy
+   migrates before it starts the new containers. While `DB_MIGRATE_USERNAME` is unset, `migrate` uses `DB_USERNAME`,
+   the full-rights account, and the start-up migrate that follows finds nothing to do. Do this first: a release
+   published after step 4 on a server that does not migrate before `up` starts new code on the old schema, and its
+   health check can still pass.
 2. Back up the database (see [Backups](#backups)).
 3. Create the DML-only account, with a new password (`openssl rand -hex 24`). Pick a name the database does not have
    yet, `portal_app` below. Copy `docker/mysql/create-app-user.sql` from this repo into the stack directory first, then
