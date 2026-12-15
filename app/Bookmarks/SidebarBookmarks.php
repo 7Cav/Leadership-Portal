@@ -22,11 +22,11 @@ final class SidebarBookmarks
     ) {}
 
     /**
-     * `items` in the person's order (`id`, `label`, `href`), `limit` (the slots open to shown bookmarks), and `current`:
-     * the page on screen when it can be bookmarked (`route`, `params`, `label`, and `bookmarkId` when it already is),
-     * else null.
+     * `items` in the person's order (`id`, `label`, `href`), `limit`, `hidden` (switched-off bookmarks, which still hold
+     * a slot), and `current`: the page on screen when it can be bookmarked (`route`, `params`, `label`, and
+     * `bookmarkId` when it already is), else null.
      *
-     * @return array{limit: int, items: list<array{id: int, label: string, href: string}>, current: ?array{route: string, params: array<string, int|string>, label: string, bookmarkId: ?int}}
+     * @return array{limit: int, hidden: int, items: list<array{id: int, label: string, href: string}>, current: ?array{route: string, params: array<string, int|string>, label: string, bookmarkId: ?int}}
      */
     public function for(User $user, Request $request): array
     {
@@ -54,8 +54,9 @@ final class SidebarBookmarks
         );
 
         return [
-            // A switched-off bookmark still holds its slot (the add refuses past the limit), so the button counts it.
-            'limit' => Bookmark::LIMIT - $hidden->count(),
+            'limit' => Bookmark::LIMIT,
+            // Switched-off bookmarks: not in `items`, but each still holds one of the `limit` slots.
+            'hidden' => $hidden->count(),
             'items' => $items,
             'current' => $current === null || $open['current'] === null ? null : [
                 ...$current,
@@ -63,5 +64,19 @@ final class SidebarBookmarks
                 'bookmarkId' => $currentRow?->id,
             ],
         ];
+    }
+
+    /**
+     * The ids of `$user`'s bookmarks the sidebar does not list right now: ones to a page they cannot open, or one
+     * switched off for now.
+     *
+     * @return list<int>
+     */
+    public function unlisted(User $user): array
+    {
+        $rows = $this->bookmarks->forUser($user->id)->values();
+        $open = $this->pages->openable($user, $rows->map(fn (Bookmark $row) => ['route' => $row->route, 'params' => $row->parameters()])->all());
+
+        return $rows->filter(fn (Bookmark $row, int $index) => $open[$index] === null)->pluck('id')->values()->all();
     }
 }
