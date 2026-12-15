@@ -95,7 +95,11 @@ it('schedules portal:purge-departed daily beside the other prunes', function () 
 });
 
 it('removes nothing while no period is set, which is the default', function () {
-    expect(config('portal.retention'))->each->toBeNull();
+    // Unset or empty (the `.env.example` default, which CI copies) both mean never.
+    expect(PurgeDepartedDataHandler::periods())->toBe([
+        'periods' => array_fill_keys(array_keys(PurgeDepartedDataHandler::MINIMUM_DAYS), null),
+        'invalid' => [],
+    ]);
 
     $gone = trooperWithHistory(departedDaysAgo(5000));
     $old = User::factory()->create(['updated_at' => now()->subYears(5)]);
