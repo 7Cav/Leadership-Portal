@@ -175,8 +175,8 @@ The scheduled commands in the Scheduler table can all be run by hand as well. Th
 
 | Command | What it does |
 | --- | --- |
-| `php artisan portal:sync-roster [--now]` | Queue (or run now) a whole-roster sync |
-| `php artisan portal:sync-loas [--full] [--now]` | Queue (or run now) the LOA sync; refuses until `CAV_API_KEY` (or the forum key and LOA nodes) is set |
+| `php artisan portal:sync-roster [--now] [--accept-departures]` | Queue (or run now) a whole-roster sync. A run that would depart more than 10 troopers or 5% of those serving, whichever is more, is refused as a partial answer from Cav; `--accept-departures` lets one such run through when the departures are real |
+| `php artisan portal:sync-loas [--full] [--now] [--accept-deletes]` | Queue (or run now) the LOA sync; refuses until `CAV_API_KEY` (or the forum key and LOA nodes) is set. A full run that would delete more stored LOAs than a few deletes none; `--full --accept-deletes` lets one run delete them when the threads really are gone |
 | `php artisan portal:read-rollcall-replies [--now]` | Queue (or run now) the read of the roll call thread replies; refuses without `SEVENCAV_FORUM_API_KEY` |
 | `php artisan portal:sync-calendar [--now]` | Queue (or run now) the 7Cav calendar read |
 | `php artisan portal:link-game-identities [--now] [--dry-run]` | Queue (or run now) the game identity link; `--dry-run` lists what would be linked and why the others were left, and writes nothing |
