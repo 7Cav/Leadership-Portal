@@ -60,9 +60,10 @@ class Eloquent implements NotificationRepository
     {
         $deleted = 0;
 
-        // Ids first, then a delete by id: portable (SQLite has no DELETE ... LIMIT) and each delete is short.
+        // Ids first, then a delete by id: portable (SQLite has no DELETE ... LIMIT) and each delete is short. Oldest read
+        // first, so each batch is a range read off the `read_at` index rather than a scan of the table in id order.
         do {
-            $ids = DatabaseNotification::query()->whereNotNull('read_at')->where('read_at', '<', $cutoff)->orderBy('id')->limit($chunk)->pluck('id');
+            $ids = DatabaseNotification::query()->whereNotNull('read_at')->where('read_at', '<', $cutoff)->orderBy('read_at')->limit($chunk)->pluck('id');
             $deleted += $ids->isEmpty() ? 0 : DatabaseNotification::query()->whereIn('id', $ids)->delete();
         } while ($ids->count() === $chunk);
 

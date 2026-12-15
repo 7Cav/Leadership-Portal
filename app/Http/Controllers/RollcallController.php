@@ -9,6 +9,9 @@ use App\Commands\Attendance\ConfirmPracticeRefusedException;
 use App\Commands\Attendance\ConfirmSectionPractice;
 use App\Commands\Attendance\ConfirmSectionPracticeForbiddenException;
 use App\Commands\Attendance\ConfirmSectionPracticeHandler;
+use App\Commands\Attendance\CountExcusedWeek;
+use App\Commands\Attendance\CountExcusedWeekForbiddenException;
+use App\Commands\Attendance\CountExcusedWeekHandler;
 use App\Commands\Attendance\InvalidAttendanceMarkException;
 use App\Commands\Attendance\MarkAttendance;
 use App\Commands\Attendance\MarkAttendanceForbiddenException;
@@ -16,6 +19,7 @@ use App\Commands\Attendance\MarkAttendanceHandler;
 use App\Commands\Attendance\MarkRollcallPosted;
 use App\Commands\Attendance\MarkRollcallPostedForbiddenException;
 use App\Commands\Attendance\MarkRollcallPostedHandler;
+use App\Commands\Attendance\MessageOnDiscordHandler;
 use App\Commands\Attendance\RollcallReplyReads;
 use App\Commands\Attendance\RollcallWeekLockedException;
 use App\Commands\Attendance\UndoRollcallPosted;
@@ -41,11 +45,14 @@ use App\Commands\GameIdentities\UndoUnmatchedLink;
 use App\Commands\GameIdentities\UndoUnmatchedLinkHandler;
 use App\Commands\GameIdentities\UnmatchedPlayerResolutionException;
 use App\Commands\Practices\ConfirmClockChange;
+use App\Commands\Practices\MakeupPractices;
 use App\Commands\Practices\PracticeSchedule;
+use App\Commands\Practices\RollcallSetupGaps;
 use App\Commands\Practices\SectionsWithoutSlot;
 use App\Commands\Practices\SetPracticeSlot;
 use App\Jobs\CaptureSectionPracticeJob;
 use App\Kpi\AutoExcused;
+use App\Kpi\FirstWeek;
 use App\Kpi\KpiService;
 use App\Kpi\TrooperAttendance;
 use App\Loa\LoaCover;
@@ -59,6 +66,7 @@ use App\Models\CrossSectionSighting;
 use App\Models\Game;
 use App\Models\GameIdentityText;
 use App\Models\PracticeCapturePlayer;
+use App\Models\RollcallPostCheck;
 use App\Models\RollcallSignature;
 use App\Models\SectionPractice;
 use App\Models\Trooper;
@@ -167,6 +175,9 @@ class RollcallController extends Controller
         private readonly PageAccess $pages,
         private readonly ChainOfCommand $chainOfCommand,
         private readonly WeekEvents $weekEvents,
+        private readonly RollcallSetupGaps $setupGaps,
+        private readonly MakeupPractices $makeupPractices,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -211,7 +222,7 @@ class RollcallController extends Controller
         // Scope first, so a unit outside it is a 403 whether or not it exists (AD-8).
         $section = $this->pages->rollcall($user, $unit, $scope)->orAbort();
 
-        $reportingWeek = WeekOf::reporting(CarbonImmutable::now());
+        $reportingWeek = $this->firstWeek->clamp(WeekOf::reporting(CarbonImmutable::now()));
 
         if ($request->query('week') === null && config('portal.rollcall_opens_reporting_week') && $reportingWeek->lessThan($currentWeek) && ! $this->reports->isSentFor($section->id, $reportingWeek)) {
             return redirect()->route('rollcall.show', [...$request->query(), 'unit' => $section->id, 'week' => $reportingWeek->toDateString()]);
@@ -241,6 +252,9 @@ class RollcallController extends Controller
             // The week's events on the 7Cav calendar for the section's game (#751), read from the cache, which the post
             // prints as `{{events}}`: as the report froze them once it is sent.
             'events' => $this->eventsProps($section, $weekStart),
+            // The make-up finder (0.9.0): the other sections' practices this Cav week that play the section's game, for a
+            // trooper who owes a make-up. Once per page, the same for every trooper on it, and not read on a partial reload that leaves it out.
+            'makeupPractices' => fn () => $this->makeupPractices->forSection($section),
             'report' => $this->reportProps($section, $weekStart),
             // Which roll call flow the week follows and whether its roll call was created (#703).
             'flow' => $this->cycle->flow($section, $weekStart),
@@ -248,11 +262,20 @@ class RollcallController extends Controller
             'reportDraft' => $this->cycle->draft($section, $weekStart),
             // The week's training topic (#703): the weekly report's training subject, which the post prints.
             'training' => $this->cycle->training($section, $weekStart, $this->scope->writeScope($user)->contains($section->id)),
+            // The topic of the section's last week that had one, which the Create step offers to reuse (0.9.0). Null once
+            // this week's roll call is created.
+            'lastTopic' => $this->cycle->lastTopic($section, $weekStart),
             ...$this->rosterProps($section, $weekStart, $currentWeek),
             'fireteams' => $this->fireteamProps($user, $section),
             // A clock change where the platoon leader lives, this week or next (16NOV26): the slot to keep or move, and
             // whether this viewer may answer. Null when there is none.
+            // Whether cavbot2 is configured (0.9.0): only then does the signatures step offer "Message on Discord" beside the
+            // forum PM links. A leader without write scope never sees it either; the route refuses them the same.
+            'discord' => app(MessageOnDiscordHandler::class)->available(),
             'clockChange' => ($notice = $this->clockChange->notice($section, $weekStart)) === null ? null : [...$notice, 'canConfirm' => $this->clockChange->mayConfirm($user, $section)],
+            // The setup this section's roll call needs and does not have ({@see RollcallSetupGaps}), each with the code the
+            // leader gives S6. Where it is fixed (`fix`) is for Admins only; everyone else gets null there.
+            'setupGaps' => $this->setupGapProps($user, $section),
         ]);
     }
 
@@ -421,6 +444,50 @@ class RollcallController extends Controller
     }
 
     /**
+     * "Count this week" and "Excuse again" on a trooper's automatically excused week (13DEC26), through the audited
+     * `CountExcusedWeek` Command: `count` true counts the week like any other, false excuses it again. Answers the
+     * trooper's `excused` and `autoExcused` as the page reads them, a 403 outside the section's write scope or while
+     * viewing as someone, a 422 for a trooper not on the roll call or a week not excused automatically, and a 409 with
+     * `locked` once the week's report is sent (AD-12).
+     */
+    public function excused(Request $request, int $unit, CountExcusedWeekHandler $handler): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'week' => ['required', 'date_format:Y-m-d'],
+            'trooper_id' => ['required', 'integer'],
+            'count' => ['required', 'boolean'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        $weekStart = $this->requestedWeek($request->input('week'), WeekOf::start(CarbonImmutable::now()));
+        $trooperId = (int) $request->input('trooper_id');
+
+        try {
+            $handler->handle($request->user(), new CountExcusedWeek($unit, $trooperId, $weekStart, $request->boolean('count')));
+        } catch (CountExcusedWeekForbiddenException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (InvalidAttendanceMarkException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (RollcallWeekLockedException $e) {
+            return response()->json(['message' => $e->getMessage(), 'locked' => true], 409);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'The portal hit an error changing the excused week. Reload to see whether it changed.'], 500);
+        }
+
+        $detail = $this->autoExcused->detailsFor([$trooperId], $weekStart)[$trooperId] ?? null;
+
+        return response()->json([
+            'excused' => $detail !== null && ! $detail['counted'] ? $detail['reason'] : null,
+            'autoExcused' => $detail,
+        ]);
+    }
+
+    /**
      * The leader confirms the practice's marks as reviewed (Story 7.8): one audited Command,
      * scope-gated (AD-8). Marking it again re-stamps. Answers the confirmation for the badge, or a
      * 409 with `locked` once the section's report for the week has been sent (AD-12).
@@ -536,8 +603,13 @@ class RollcallController extends Controller
      * same request again with `replace: true` and `replacing`, the platform id it was shown (#176).
      * If the trooper's identity changed since, the answer is the same 422 with the new `current`,
      * and the drawer asks again; `replace` without `replacing` is refused by validation.
+     *
+     * A trooper from outside the section (0.9.0) is listed as a guest at the practice: the answer then carries `outside`,
+     * their name, the guest row in the Guests list's shape with what became of their make-up, `guestAdded` (whether
+     * this link made the entry, so its Undo removes only that) or `notGuest`, the sentence that says why they were
+     * linked but not listed.
      */
-    public function linkUnmatched(Request $request, int $unit, LinkUnmatchedPlayerHandler $handler): JsonResponse
+    public function linkUnmatched(Request $request, int $unit, LinkUnmatchedPlayerHandler $handler, RollcallGuests $guestRows): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'week' => ['required', 'date_format:Y-m-d'],
@@ -610,12 +682,32 @@ class RollcallController extends Controller
             $atRisk = null;
         }
 
+        $outside = [];
+
+        if ($result->outside) {
+            try {
+                $guestTrooper = $this->troopers->find($trooperId);
+                $outside = [
+                    'outside' => true,
+                    'trooperName' => $guestTrooper?->display_name,
+                    'guest' => $result->guest === null || $guestTrooper === null ? null : $guestRows->one($result->guest->sighting, $guestTrooper),
+                    'makeup' => $result->guest?->makeup,
+                    'guestAdded' => $result->guestAdded,
+                    'notGuest' => $result->notGuest,
+                ];
+            } catch (Throwable $e) {
+                report($e);
+                $outside = ['outside' => true, 'guestAdded' => $result->guestAdded, 'notGuest' => $result->notGuest];
+            }
+        }
+
         return response()->json([
             'marked' => $result->marked > 0,
             'trooper' => ['id' => $trooperId, 'status' => $mark?->status?->value, 'source' => $mark?->source?->value],
             // What the mark was before the link: an Undo puts an automatic `missed` back, and leaves anything else unmarked.
             'before' => ['status' => $before?->status?->value, 'source' => $before?->source?->value],
             'atRisk' => $atRisk,
+            ...$outside,
         ]);
     }
 
@@ -634,6 +726,7 @@ class RollcallController extends Controller
             'replaced' => ['nullable', 'string', 'max:255'],
             'clear_mark' => ['sometimes', 'boolean'],
             'restore_missed' => ['sometimes', 'boolean'],
+            'remove_guest' => ['sometimes', 'boolean'],
         ]);
 
         if ($validator->fails()) {
@@ -647,7 +740,7 @@ class RollcallController extends Controller
         try {
             $cleared = $handler->handle($request->user(), new UndoUnmatchedLink(
                 $unit, $weekStart, $game, $request->input('platform_id'), $trooperId, $request->input('replaced'),
-                $request->boolean('clear_mark'), $request->boolean('restore_missed'),
+                $request->boolean('clear_mark'), $request->boolean('restore_missed'), $request->boolean('remove_guest'),
             ));
         } catch (GameIdentityForbiddenException $e) {
             return response()->json(['message' => $e->getMessage()], 403);
@@ -760,9 +853,11 @@ class RollcallController extends Controller
     }
 
     /**
-     * `threadUrl` is the forum thread it was posted in, when the leader gave it (#703).
+     * `threadUrl` is the forum thread it was posted in, when the leader gave it (#703). `check` is what the reply reader
+     * last found about the post in that thread ({@see RollcallPostCheck}): `status` null before the first read, `found`,
+     * or a flag with its `detail`, and `at` when it was read. Null with no thread link, as nothing is read then.
      *
-     * @return array{at: string, by: ?string, threadUrl: ?string}|null
+     * @return array{at: string, by: ?string, threadUrl: ?string, canUndo: bool, check: ?array{status: ?string, detail: ?string, at: ?string}}|null
      */
     private function postedProps(?SectionPractice $practice): ?array
     {
@@ -776,6 +871,11 @@ class RollcallController extends Controller
             'threadUrl' => $practice->rollcall_thread_url,
             // Whether unticking "I edited the forum post" can put back the stamp this one replaced (#766).
             'canUndo' => is_array($practice->rollcall_post_undo) && ($practice->rollcall_post_undo['at'] ?? null) !== null,
+            'check' => blank($practice->rollcall_thread_url) ? null : [
+                'status' => $practice->rollcall_post_check?->value,
+                'detail' => $practice->rollcall_post_check_detail,
+                'at' => $practice->rollcall_post_checked_at?->toIso8601String(),
+            ],
         ];
     }
 
@@ -802,14 +902,21 @@ class RollcallController extends Controller
      * being called overdue: once the week leaves the KPI window ({@see KpiService::WINDOW_WEEKS}
      * Cav weeks, the current one included).
      *
-     * @return array{due: string, overdueUntil: string, sent: bool, href: string}
+     * @return array{due: string, overdueUntil: string, sent: bool, notDue: bool, href: string}
      */
     private function reportProps(Unit $section, CarbonImmutable $weekStart): array
     {
+        $report = $this->reports->find($section->id, $weekStart);
+
         return [
             'due' => WeekOf::reportDue($weekStart)->toIso8601String(),
             'overdueUntil' => WeekOf::next($weekStart, KpiService::WINDOW_WEEKS)->toIso8601String(),
-            'sent' => $this->reports->find($section->id, $weekStart)?->status === WeeklyReportStatus::Sent,
+            'sent' => $report?->status === WeeklyReportStatus::Sent,
+            // Sent and reopened with Edit report (#1021): the roll call is open again, but the report's notes and reasons
+            // are changed on the report page and go with its re-send, so the close step shows them read-only.
+            'editing' => ReportEditWindow::isEditing($report),
+            // Before the portal was in use ({@see FirstWeek}): never due, so no deadline notice.
+            'notDue' => $this->firstWeek->isBefore($weekStart),
             'href' => route('reports.show', ['unit' => $section->id, 'week' => $weekStart->toDateString()]),
         ];
     }
@@ -886,6 +993,8 @@ class RollcallController extends Controller
                     'unmarked' => $unmarked,
                     'started' => $week !== null && ($week->signed > 0 || $week->marked > $week->onLoa),
                     'posted' => $week?->postedAt !== null,
+                    // The reply reader found something wrong with the post in the linked thread ({@see RollcallPostCheck}).
+                    'postFlagged' => $practice?->rollcall_posted_at !== null && $practice->rollcall_post_check?->flagged() === true,
                 ],
                 'leader' => $leaders->get($option['id'])?->display_name,
                 'practiceAt' => $this->practiceStart($practice, $slots[$option['id']] ?? null, $weekStart)?->toIso8601String(),
@@ -970,6 +1079,13 @@ class RollcallController extends Controller
                 break;
             }
 
+            if ($back > 0 && $this->firstWeek->isBefore($week)) {
+                // Before the portal was in use: nothing was due, so nothing is owed or late.
+                $rail[] = ['date' => $week->toDateString(), 'needs' => 0, 'current' => false, 'overdue' => false];
+
+                continue;
+            }
+
             if ($back === 0) {
                 $options = $week->equalTo($selectedWeek) ? $selected : $this->pickerOptions($sections, $week);
                 $needs = count(array_filter($options, fn (array $option) => ! $option['empty'] && ! in_array($option['stage'], ['ready', 'closed'], true)));
@@ -1001,7 +1117,7 @@ class RollcallController extends Controller
             ...$this->roster->week($weekStart, $currentWeek),
             // The week whose report is still due: the page names a week explicitly in its links while this is not
             // the running week, since the bare URL may open this one instead.
-            'reporting' => WeekOf::reporting(CarbonImmutable::now())->toDateString(),
+            'reporting' => $this->firstWeek->clamp(WeekOf::reporting(CarbonImmutable::now()))->toDateString(),
             // Older than the week floor: shown read-only, every write for it is refused.
             'beforeFloor' => WeekOf::isBeforeFloor($weekStart),
         ];
@@ -1028,9 +1144,10 @@ class RollcallController extends Controller
         $covers = $this->loaCoverage->forTroopers($trooperIds, $weekStart);
         // Leave starting the week after this one, for the leader planning the next practice (read-only).
         $leaveFrom = $this->upcomingLeave->startingAfter($trooperIds, $weekStart);
-        // The automatic Excused of a first week after a transfer or joining (2026-10-30): `recruit` or `transfer`, or null.
-        // Only a default: the screen shows it on whichever of the two facts nobody recorded, and a leader's choice wins.
-        $excused = $this->autoExcused->forTroopers($trooperIds, $weekStart);
+        // The automatic Excused of a first week after a transfer or joining (2026-10-30), with why and since when, and
+        // whether a leader counted the week anyway ("Count this week", 13DEC26). Only a default: the screen shows it on
+        // whichever of the two facts nobody recorded, and a leader's choice wins.
+        $autoExcused = $this->autoExcused->detailsFor($trooperIds, $weekStart);
         // The game each trooper placed here has no identity linked for, so the capture cannot see them; read-only.
         $missingGame = $this->missingIdentities->placedIn([$section->id]);
         // The section, when it needs a slot and has none (#392), with whether its game is read automatically.
@@ -1043,7 +1160,11 @@ class RollcallController extends Controller
                 // shape; null with none. A leave that needs review derives no status, so that row stays markable.
                 'loa' => $covers[$row['id']]->hasLeave() ? $covers[$row['id']]->toArray() : null,
                 'leaveFrom' => $leaveFrom[$row['id']] ?? null,
-                'excused' => $excused[$row['id']] ?? null,
+                // `recruit` or `transfer` while the week is excused automatically, null otherwise (a counted week too).
+                'excused' => isset($autoExcused[$row['id']]) && ! $autoExcused[$row['id']]['counted'] ? $autoExcused[$row['id']]['reason'] : null,
+                // `AutoExcused::detailsFor()`'s {reason, on, counted, countedBy}, counted or not, for the reason line and
+                // its Count this week / Excuse again; null when the portal excuses nothing this week.
+                'autoExcused' => $autoExcused[$row['id']] ?? null,
                 'history' => $history[$row['id']],
                 'missingGame' => ($missingGame[$row['id']] ?? null)?->name,
                 // The game's slug, for linking an identity from the row (Story 10.13).
@@ -1288,6 +1409,19 @@ class RollcallController extends Controller
             'canRetry' => $state->canRetry,
             'detail' => $state->detail,
         ] : null;
+    }
+
+    /**
+     * The section's setup gaps for the page: as {@see RollcallSetupGaps::forSection()} gives them, with `fix` kept for an
+     * Admin, who can open the screen that fixes the gap, and null for everyone else, who passes the code on to S6.
+     *
+     * @return list<array{code: string, short: string, title: string, message: string, replaces: ?string, fix: ?array{label: string, href: ?string}}>
+     */
+    private function setupGapProps(User $user, Unit $section): array
+    {
+        $admin = $this->scope->isAdmin($user);
+
+        return array_map(fn (array $gap) => [...$gap, 'fix' => $admin ? $gap['fix'] : null], $this->setupGaps->forSection($section));
     }
 
     /**

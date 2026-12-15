@@ -5,6 +5,7 @@ use App\Models\TrooperStatus;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Repositories\TrooperRepository;
+use Carbon\CarbonImmutable;
 
 // AD-4: the cache is upserted keyed by `cav_id` onto a stable internal PK, never
 // truncate-and-reinsert, and a departed trooper is marked inactive rather than deleted — these
@@ -300,26 +301,30 @@ it('reads troopers\' short ranks by cav id, falling back to the full rank, leavi
 });
 
 // 2.8: the roster's population — every trooper placed in the subtree, departed ones included so
-// the screen can show them as departed rather than drop them.
-it('lists every trooper placed in a unit\'s subtree, departed included, by id', function () {
+// the screen can show them as departed rather than drop them; since #1026 only those who left on or
+// after `since` (a null `departed_at` is a departure from before it was recorded, so left out).
+it('lists every trooper placed in a unit\'s subtree, departed since the week included, by id', function () {
     $platoon = Unit::factory()->create(['path' => '700/']);
     $inside = Unit::factory()->create(['path' => '700/701/']);
     $sibling = Unit::factory()->create(['path' => '7000/']);
+    $since = CarbonImmutable::parse('2026-06-13 00:00:00', 'UTC');
 
-    $place = function (Unit $unit, TrooperStatus $status = TrooperStatus::Combat) {
+    $place = function (Unit $unit, TrooperStatus $status = TrooperStatus::Combat, ?CarbonImmutable $departedAt = null) {
         $trooper = Trooper::factory()->create(['status' => $status]);
-        $trooper->forceFill(['primary_section_id' => $unit->id])->save();
+        $trooper->forceFill(['primary_section_id' => $unit->id, 'departed_at' => $departedAt])->save();
 
         return $trooper->id;
     };
 
     $a = $place($inside);
-    $b = $place($inside, TrooperStatus::Inactive);
+    $b = $place($inside, TrooperStatus::Inactive, $since);
     $c = $place($platoon);
+    $place($inside, TrooperStatus::Inactive, $since->subSecond());
+    $place($inside, TrooperStatus::Inactive);
     $place($sibling);
     Trooper::factory()->create(); // unplaced
 
-    expect(app(TrooperRepository::class)->placedWithin($platoon)->modelKeys())->toBe([$a, $b, $c])
+    expect(app(TrooperRepository::class)->placedWithin($platoon, $since)->modelKeys())->toBe([$a, $b, $c])
         ->and(app(TrooperRepository::class)->activePlacedWithin($platoon)->modelKeys())->toBe([$a, $c]);
 });
 

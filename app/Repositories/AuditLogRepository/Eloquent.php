@@ -6,8 +6,8 @@ use App\Models\Attendance;
 use App\Models\AuditLogEntry;
 use App\Models\BattalionSetting;
 use App\Models\ChangelogEntry;
-use App\Models\CounselingRecord;
 use App\Models\CrossSectionSighting;
+use App\Models\ExcusedWeekOverride;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
 use App\Models\Game;
@@ -80,6 +80,7 @@ class Eloquent implements AuditLogRepository
         'UnitPatch' => [UnitPatch::class, ['unit']],
         'IcsRecord' => [IcsRecord::class, ['trooper', 'unit']],
         'IcsKindOverride' => [IcsKindOverride::class, ['trooper', 'unit']],
+        'ExcusedWeekOverride' => [ExcusedWeekOverride::class, ['trooper', 'section']],
         // A user is linked through their trooper, matched on `cav_id` (see {@see withTroopers()}).
         'User' => [User::class, []],
         'Game' => [Game::class, []],
@@ -93,14 +94,14 @@ class Eloquent implements AuditLogRepository
         'SectionPracticeSlot' => [SectionPracticeSlot::class, []],
         'BattalionSetting' => [BattalionSetting::class, []],
         'UnitAccountabilitySetting' => [UnitAccountabilitySetting::class, []],
-        'CounselingRecord' => [CounselingRecord::class, []],
+        // `CounselingRecord` is gone (#1091): its old entries read as a type with nothing to link.
         'ChangelogEntry' => [ChangelogEntry::class, []],
         'CrossSectionSighting' => [CrossSectionSighting::class, []],
         'UnitActingLead' => [UnitActingLead::class, []],
         'UnitOversight' => [UnitOversight::class, []],
     ];
 
-    public function recordWithMutation(int $actorId, string $action, ?string $reason, Closure $mutation, ?int $onBehalfOf = null, ?int $onBehalfOfUnit = null, array $notes = [], ?string $page = null): mixed
+    public function recordWithMutation(?int $actorId, string $action, ?string $reason, Closure $mutation, ?int $onBehalfOf = null, ?int $onBehalfOfUnit = null, array $notes = [], ?string $page = null): mixed
     {
         return DB::transaction(function () use ($actorId, $action, $reason, $mutation, $onBehalfOf, $onBehalfOfUnit, $notes, $page) {
             $result = $mutation();
@@ -347,6 +348,7 @@ class Eloquent implements AuditLogRepository
             ->orWhere($about('UnitPatch', UnitPatch::query()->whereIn('unit_id', $units())))
             ->orWhere($about('IcsRecord', IcsRecord::query()->whereIn('unit_id', $units())))
             ->orWhere($about('IcsKindOverride', IcsKindOverride::query()->whereIn('unit_id', $units())))
+            ->orWhere($about('ExcusedWeekOverride', ExcusedWeekOverride::query()->whereIn('section_id', $units())))
             // A user (a view-as target, a changed Admin flag) is about the unit their trooper is placed in.
             ->orWhere($about('User', User::query()->whereIn('cav_id', Trooper::query()->select('cav_id')->whereNotNull('cav_id')->whereIn('primary_section_id', $units()))))
             // A dismissal has no unit of its own: it is about every section whose practice capture stored the player.
@@ -382,5 +384,15 @@ class Eloquent implements AuditLogRepository
     public function actions(): Collection
     {
         return AuditLogEntry::query()->select('action')->distinct()->orderBy('action')->pluck('action');
+    }
+
+    public function latestOf(string $action): ?AuditLogEntry
+    {
+        return AuditLogEntry::query()
+            ->with('actor')
+            ->where('action', $action)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
     }
 }

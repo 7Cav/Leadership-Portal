@@ -195,6 +195,59 @@ describe('with servers selected for the game', function () {
         expect($asked)->toBe(['/servers/777/relationships/sessions', '/servers/31337/relationships/sessions', 'srv-9']);
     });
 
+    it('reads a BattleMetrics player by only the game IDs the game can hold, its CRCON twin by what CRCON reports (#1004)', function () {
+        game('hll-vietnam')->forceFill(['interface' => TelemetryInterface::Crcon])->save();
+        game('hll')->forceFill(['interface' => TelemetryInterface::Crcon])->save();
+        $vietnamTwin = GameServer::factory()->create(['external_id' => '11', 'selected' => true]);
+        GameServer::factory()->trainingFor(game('hll-vietnam')->id)->create(['interface' => TelemetryInterface::Crcon, 'external_id' => 'v', 'fallback_server_id' => $vietnamTwin->id]);
+        $hllTwin = GameServer::factory()->create(['external_id' => '12', 'selected' => true]);
+        GameServer::factory()->trainingFor(game('hll')->id)->create(['interface' => TelemetryInterface::Crcon, 'external_id' => 'h', 'fallback_server_id' => $hllTwin->id]);
+        GameServer::factory()->trainingFor(game('arma')->id)->create(['external_id' => '13']);
+        // One player with every ID; their record is never asked for here.
+        $id = fn (string $type, string $value) => ['type' => 'identifier', 'id' => $type, 'attributes' => ['type' => $type, 'identifier' => $value], 'relationships' => ['player' => ['data' => ['type' => 'player', 'id' => '9']]]];
+        MockClient::global(['bm.test/*' => MockResponse::make([
+            'data' => [['type' => 'session', 'id' => 's', 'attributes' => ['name' => 'P', 'start' => '2026-10-10T19:10:00Z', 'stop' => null], 'relationships' => ['player' => ['data' => ['type' => 'player', 'id' => '9']]]]],
+            'included' => [$id('eosID', '0002aaaaaaaaaaaaaaaaaaaaaaaaaaaa'), $id('BEGUID', 'bbbb'), $id('reforgerUUID', 'uuid'), $id('steamID', '76561190000000001')],
+            'links' => [],
+        ])]);
+        $sources = defaultSources(bm: ['base_url' => 'https://bm.test', 'api_key' => 'k']);
+        $window = [new DateTimeImmutable('2026-10-10 19:00:00'), new DateTimeImmutable('2026-10-10 21:00:00')];
+        $read = fn (CaptureServer $server, int $source) => ($server->sources[$source]->fetch)(...$window)->players[0]->platformId;
+
+        expect($read($sources->for(game('hll-vietnam'))[0], 1))->toBe('0002aaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+            ->and($read($sources->for(game('hll'))[0], 1))->toBe('76561190000000001')
+            ->and($read($sources->for(game('arma'))[0], 0))->toBe('76561190000000001');
+    });
+
+    it('asks a game\'s BattleMetrics reads for the ID types its kinds can hold', function (array $kinds, bool $twin, array $types) {
+        $game = new Game(['id_kinds' => $kinds]);
+
+        expect(CaptureSources::battleMetricsIdTypes($game, $twin))->toBe($types);
+    })->with([
+        'Squad, read by its EOS ID' => [['EOS ID'], false, ['eosID']],
+        'HLL Vietnam\'s twin' => [['Steam ID', 'Epic ID', 'EOS ID'], true, ['eosID']],
+        'HLL WW2\'s twin' => [['Steam ID', 'Epic ID', 'Xbox ID'], true, ['steamID']],
+        'Arma Reforger, a free-form kind' => [['Player ID'], false, ['steamID', 'reforgerUUID', 'BEGUID', 'playFabID']],
+        'a Steam game' => [['Steam ID'], false, ['steamID']],
+        'HLL WW2 on a BattleMetrics server of its own' => [['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID'], false, ['steamID']],
+        'a free-form kind next to a shaped one' => [['Player ID', 'Epic ID'], false, []],
+        'a console kind alone' => [['Xbox ID'], false, []],
+        'a game with no Steam or free-form kind' => [['Epic ID'], false, []],
+    ]);
+
+    it('never asks BattleMetrics for a player\'s record on a public server hour', function () {
+        GameServer::factory()->create(['game_id' => game('arma')->id, 'selected' => true, 'type' => GameServerType::Public, 'external_id' => '14']);
+        $mock = MockClient::global([
+            'bm.test/servers/*' => MockResponse::make(['data' => [['type' => 'session', 'id' => 's', 'attributes' => ['name' => 'P', 'start' => '2026-10-10T19:10:00Z', 'stop' => null], 'relationships' => ['player' => ['data' => ['type' => 'player', 'id' => '9']]]]], 'links' => []]),
+            'bm.test/players/*' => MockResponse::make(['data' => ['id' => '9'], 'included' => []]),
+        ]);
+        $server = defaultSources(bm: ['base_url' => 'https://bm.test', 'api_key' => 'k'])->publicFor(game('arma'))[0];
+
+        ($server->sources[0]->fetch)(new DateTimeImmutable('2026-10-10 19:00:00'), new DateTimeImmutable('2026-10-10 21:00:00'));
+
+        $mock->assertSentCount(1);
+    });
+
     it('needs no BATTLEMETRICS_SERVER_ID: a selected server reads its own id', function () {
         GameServer::factory()->trainingFor(game('arma')->id)->create(['external_id' => '31337']);
 

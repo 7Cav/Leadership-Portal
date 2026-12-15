@@ -11,12 +11,11 @@ import { forumDate } from '@/lib/forumDate';
 import { loaStatus } from '@/lib/loaStatus';
 import { cn } from '@/lib/utils';
 import {
-    autoExcusesPractice,
-    autoExcusesSignature,
-    excusedReason,
+    excusedNote,
     fullName,
     initials,
     isLocked,
+    lateNote,
     optionsFor,
     owesMakeup,
     placementNote,
@@ -47,9 +46,12 @@ const props = defineProps({
     spotlight: { type: Boolean, default: false },
     // Its place in the wave that runs over the practice list when everyone not on LOA is marked Attended, or null.
     wave: { type: Number, default: null },
+    // A Count this week / Excuse again for this trooper is on its way to the server.
+    excusing: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['set']);
+// `set(value)` for a choice; `count(true)` for Count this week, `count(false)` for Excuse again (13DEC26).
+const emit = defineEmits(['set', 'count']);
 
 const locked = computed(() => isLocked(props.trooper));
 // The trooper's leave this week as the server sent it (covered, or needs review: then the row stays markable and
@@ -74,10 +76,10 @@ function choose(value, event) {
 }
 // The value as it counts: an automatic Excused shows pressed until a leader picks something else.
 const value = computed(() => (props.kind === 'signature' ? signatureOf(props.trooper) : practiceOf(props.trooper)));
-// The first week after joining or a transfer, excused automatically on this half (2026-10-30), with why.
-const autoExcused = computed(() =>
-    (props.kind === 'signature' ? autoExcusesSignature(props.trooper) : autoExcusesPractice(props.trooper)) ? excusedReason(props.trooper.excused) : null,
-);
+// The first week after joining or a transfer, excused automatically on this half (2026-10-30), with why and since when,
+// or counted like any other week by a leader (13DEC26).
+const excusedLine = computed(() => excusedNote(props.trooper, props.kind));
+const autoExcused = computed(() => (excusedLine.value && !excusedLine.value.counted ? excusedLine.value : null));
 // Asked for a make-up on the roll call and none recorded yet.
 const owes = computed(() => owesMakeup(props.trooper));
 // An automatic make-up names the practice that earned it (#558): seen there on the game server, or added by its leader.
@@ -91,6 +93,8 @@ const valueLabel = computed(() => (props.kind === 'signature' ? signatureLabel(v
 // The trooper's latest reply on the thread, on the signature step only: one the reader could not read, or one whose
 // answer differs from the signature a leader set by hand.
 const reply = computed(() => (props.kind === 'signature' ? replyNote(props.trooper) : null));
+// A signature a reply gave after the week ended, on the signature step only: when it was given, in its popover.
+const late = computed(() => (props.kind === 'signature' ? lateNote(props.trooper) : null));
 const name = computed(() => fullName(props.trooper));
 // On a week that has ended: moved out or departed since, or joined partway through it.
 const note = computed(() => placementNote(props.trooper.placement));
@@ -179,7 +183,7 @@ const TONE = {
             data-card-face
             :aria-label="`${name}, ${kind === 'signature' ? 'roll call' : 'section practice'}: ${valueLabel}${locked ? ', locked' : ''}`"
         >
-            <div class="flex flex-col gap-3 sm:@4xl:flex-row sm:@4xl:items-center">
+            <div class="flex flex-col gap-3 max-sm:gap-2 sm:@4xl:flex-row sm:@4xl:items-center">
                 <div class="flex min-w-0 flex-1 items-center gap-3">
                     <!-- Decorative: the rank is part of the name beside it. -->
                     <RankAvatar :rank="trooper.rankShort ?? null" :initials="initials(trooper)" />
@@ -204,7 +208,18 @@ const TONE = {
                             >
                                 {{ loa.label }}
                             </StatusLabel>
-                            <Badge v-if="autoExcused" variant="warn" :title="autoExcused" data-testid="auto-excused">Excused, automatic</Badge>
+                            <Badge v-if="excusedLine" :variant="excusedLine.counted ? 'neutral' : 'warn'" :title="excusedLine.title" data-testid="auto-excused">{{ excusedLine.label }}</Badge>
+                            <button
+                                v-if="excusedLine && editable"
+                                type="button"
+                                class="rounded-sm text-foreground underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                                :disabled="excusing"
+                                :aria-label="excusedLine.counted ? `Excuse ${name} again this week` : `Count this week for ${name}`"
+                                data-testid="auto-excused-toggle"
+                                @click="emit('count', !excusedLine.counted)"
+                            >
+                                {{ excusedLine.counted ? 'Excuse again' : 'Count this week' }}
+                            </button>
                             <Badge v-if="makeupFrom" variant="neutral" data-testid="makeup-from">{{ makeupFrom }}</Badge>
                             <Badge v-if="owes" variant="neutral" title="Make-up requested on the roll call, none recorded yet" data-testid="owes-makeup">Owes a make-up</Badge>
                             <Badge v-if="leaveFrom" variant="neutral" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</Badge>
@@ -216,6 +231,7 @@ const TONE = {
                                 <PhSignature class="size-3.5" aria-hidden="true" />
                                 {{ signatureLine(trooper, valueLabel) }}
                             </span>
+                            <StatusLabel v-if="late" tone="warn" :hint="late.hint" :details="late.details" data-testid="late-badge" testid="late">{{ late.label }}</StatusLabel>
                             <component
                                 :is="reply.url ? 'a' : 'span'"
                                 v-if="reply"
@@ -262,8 +278,8 @@ const TONE = {
                     :aria-label="`${kind === 'signature' ? 'Roll call signature' : 'Section practice'} for ${name}`"
                     :class="
                         cn(
-                            // Four or five long labels: two or three to a row on a phone, one row once the card is wide.
-                            'grid grid-cols-2 gap-[3px] rounded-md bg-muted p-[3px] min-[25rem]:grid-cols-3 sm:@2xl:auto-cols-fr sm:@2xl:grid-flow-col sm:@2xl:grid-cols-none',
+                            // Four or five long labels plus LOA: three to a row (two rows) on a phone, one row once the card is wide.
+                            'grid grid-cols-3 gap-[3px] rounded-md bg-muted p-[3px] sm:@2xl:auto-cols-fr sm:@2xl:grid-flow-col sm:@2xl:grid-cols-none',
                             kind === 'practice' ? 'sm:@4xl:w-[34rem]' : 'sm:@4xl:w-[38rem]',
                         )
                     "
@@ -278,7 +294,7 @@ const TONE = {
                         :data-value="option.value"
                         :class="
                             cn(
-                                'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground transition-colors enabled:hover:text-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2',
+                                'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground max-[25rem]:px-1 max-[25rem]:text-[12px] transition-colors enabled:hover:text-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2',
                                 TONE[option.tone],
                             )
                         "
@@ -293,7 +309,7 @@ const TONE = {
                         aria-pressed="false"
                         title="Set automatically from the LOA thread"
                         data-testid="loa-button"
-                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sm px-1.5 text-center text-[13px] leading-tight font-medium text-muted-foreground max-[25rem]:px-1 max-[25rem]:text-[12px] disabled:cursor-not-allowed sm:min-h-[2.125rem] sm:px-2"
                     >
                         <PhLockSimple class="hidden size-4 sm:block" aria-hidden="true" />LOA
                     </button>

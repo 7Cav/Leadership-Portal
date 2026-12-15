@@ -157,7 +157,6 @@ class AuditLogController extends Controller
         'troopers' => 'Trooper page',
         'readiness' => 'Training readiness',
         'game-identities' => 'Game identities',
-        'counseling' => 'Counseling',
         'changelog' => 'Changelog',
         'docs' => 'Guides',
         'notifications' => 'Notifications',

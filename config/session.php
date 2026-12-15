@@ -131,6 +131,7 @@ return [
     |
     */
 
+    // nosemgrep: php.laravel.security.laravel-cookie-null-domain.laravel-cookie-null-domain -- 'domain' below is env('SESSION_DOMAIN'), which is null when unset; the rule only accepts env() with a default.
     'cookie' => env(
         'SESSION_COOKIE',
         Str::slug((string) env('APP_NAME', 'laravel')).'-session'

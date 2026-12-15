@@ -166,7 +166,7 @@ it('marks an FTL and fills their fireteam, answering the section\'s fireteams as
         ->assertOk()
         ->assertJsonPath('troopers', fn ($rows) => collect($rows)->every(fn ($row) => $row['role'] !== 'ftl' && $row['fireteamLeaderId'] === null));
 
-    expect(AuditLogEntry::query()->pluck('action')->all())->toBe(['fireteam.leader_set', 'fireteam.member_assigned', 'fireteam.leader_unset']);
+    expect(AuditLogEntry::query()->orderBy('id')->pluck('action')->all())->toBe(['fireteam.leader_set', 'fireteam.member_assigned', 'fireteam.leader_unset']);
 });
 
 it('answers a broken rule with 422 and its reason, and a malformed request with 422', function () {

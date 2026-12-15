@@ -4,7 +4,6 @@ namespace App\Repositories;
 
 use App\Models\Game;
 use App\Models\GameServer;
-use App\Models\GameServerRead;
 use App\Models\GameServerType;
 use App\Models\TelemetryInterface;
 use Illuminate\Support\Collection;
@@ -82,11 +81,4 @@ interface GameServerRepository
      * @return list<string>
      */
     public function failedInterfacesOf(int $syncRunId): array;
-
-    /**
-     * The latest read of each server that has one, keyed by server id.
-     *
-     * @return array<int, GameServerRead>
-     */
-    public function lastReads(): array;
 }

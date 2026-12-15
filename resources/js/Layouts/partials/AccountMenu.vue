@@ -8,11 +8,10 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { toggleVariants } from '@/components/ui/toggle';
 import { useActAs } from '@/composables/useActAs';
 import { useIdentity } from '@/composables/useIdentity';
 import { useTheme } from '@/composables/useTheme';
@@ -20,11 +19,14 @@ import { useViewAs } from '@/composables/useViewAs';
 import { initialsOf } from '@/lib/initials';
 import { RANK_NAMES } from '@/lib/roster';
 import { scopeLabel } from '@/lib/scopeSwitch';
+import { cn } from '@/lib/utils';
 
 // The account button at the right of the global header (Story 10.5, the Enterprise console; the identity cluster of
 // Stories 1.5–1.7 before it sat at the sidebar's foot). The chip shows who the portal is shown as: the signed-in trooper,
 // or the person viewed while viewing as. The menu says who is signed in, where their rank and billet came from (AD-20),
-// the scope they see and why, then View as, Act as, the appearance, help and Sign out.
+// the scope they see and why, then View as, Act as, the appearance, help and Sign out. Look and feel 0.11.0 (Storybook
+// Rework/Look and feel/Account menu, picked A Tidied): the scope folds into the header as one line, the theme is one row
+// with a segmented Light/Dark control, and the roster sync line (AD-20) is a quiet footer.
 const page = usePage();
 const { name, billet, identity, provenance, provenanceDetail, initials, rank, isAdmin } = useIdentity();
 const { theme, setTheme } = useTheme();
@@ -49,8 +51,26 @@ const scopeSource = computed(() => {
 
     return isAdmin.value ? 'As an Admin' : 'From the billets you hold on the Cav roster';
 });
+// The header's one-line form of the scope; the full sentence is its title.
+const scopeShort = computed(() => {
+    if (viewingAs.value) return 'preview';
+
+    return isAdmin.value ? 'Admin' : 'from your billets';
+});
+// The theme row is one menu item: Enter or a click on the row swaps the theme, a click on a segment picks that one.
+// Either way the menu stays open, so the change can be seen.
+const otherTheme = computed(() => (theme.value === 'dark' ? 'light' : 'dark'));
+const toggleTheme = (event) => {
+    event.preventDefault();
+    setTheme(otherTheme.value);
+};
+const segment = (value) =>
+    cn(toggleVariants({ variant: 'segment' }), 'h-[1.625rem] min-w-0 cursor-pointer px-2.5', value === theme.value ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--border)]' : null);
 // Demo mode (a screenshare) leaves out the line saying where the sign-in details come from.
 const demoMode = computed(() => page.props.features?.demoMode === true);
+// The footer keeps to one line: the source's host in brackets moves to the title, with the full rank title and time.
+const provenanceShort = computed(() => provenance.value?.replace(/\s*\([^)]*\)/, '') ?? null);
+const provenanceTitle = computed(() => [provenance.value, provenanceDetail.value].filter(Boolean).join(', ') || undefined);
 const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : '/changelog'));
 </script>
 
@@ -70,43 +90,25 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
                 <span class="truncate text-[14px] font-medium" data-testid="user-menu-name">{{ chipName }}</span>
                 <span class="truncate text-[12px] text-muted-foreground" data-testid="user-menu-scope">{{ scope }}</span>
             </span>
-            <PhCaretDown class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <PhCaretDown class="size-3.5 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden="true" />
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent class="w-[300px] p-0" align="end" :side-offset="6">
-            <!-- While viewing as someone the button shows them, so the menu leads with them too, then who is signed in. -->
-            <template v-if="viewingAs">
-                <DropdownMenuLabel class="flex gap-3 px-4 pt-4 pb-3 font-normal" data-testid="account-viewing">
-                    <RankAvatar :rank="chipRank" :initials="chipInitials" />
-                    <span class="min-w-0">
-                        <span class="block text-[12px] text-muted-foreground">Viewing as</span>
-                        <span class="block text-[14px] font-semibold">{{ subject }}</span>
-                    </span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator class="my-0" />
-            </template>
-            <DropdownMenuLabel class="flex gap-3 p-4 font-normal">
+        <DropdownMenuContent class="w-[288px] p-0" align="end" :side-offset="6">
+            <!-- While viewing as someone the button shows them, so the menu leads with them, then who is signed in. -->
+            <DropdownMenuLabel v-if="viewingAs" class="flex items-center gap-2 rounded-t-lg bg-muted/60 px-3 py-2 text-caption font-normal text-foreground" data-testid="account-viewing">
+                <PhEye class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate">Viewing as <span class="font-medium">{{ subject }}</span></span>
+            </DropdownMenuLabel>
+            <DropdownMenuLabel class="flex items-center gap-3 p-3 font-normal text-foreground">
                 <RankAvatar :rank="rank" :initials="initials" />
-                <span class="min-w-0">
-                    <span v-if="viewingAs" class="block text-[12px] text-muted-foreground" data-testid="account-signed-in">Signed in as</span>
-                    <span class="identity block text-[14px] font-semibold">{{ name }}</span>
-                    <span v-if="billet" class="block text-[12px] text-muted-foreground">{{ billet }}</span>
-                    <!--
-                      Provenance (AD-20 rule 1 / NFR7): rendered whenever there is a synced value
-                      to attribute, and visible, not tucked in a tooltip; the title only adds the
-                      full rank title and exact time.
-                    -->
-                    <span v-if="provenance && !demoMode" class="provenance mt-1 flex items-start gap-1 text-[12px] text-muted-foreground" :title="provenanceDetail ?? undefined">
-                        <PhArrowsClockwise class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                        <span>{{ provenance }}</span>
+                <span class="min-w-0 leading-tight">
+                    <span v-if="viewingAs" class="sr-only" data-testid="account-signed-in">Signed in as</span>
+                    <span class="identity block truncate text-body font-semibold">{{ name }}</span>
+                    <span v-if="billet" class="block truncate text-caption text-muted-foreground">{{ billet }}</span>
+                    <span class="block truncate text-caption text-muted-foreground" data-testid="account-scope" :title="`${scope} and all units under it. ${scopeSource}`">
+                        Sees {{ scope }} and below · {{ scopeShort }}
                     </span>
                 </span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator class="my-0" />
-            <DropdownMenuLabel class="px-4 py-3 font-normal" data-testid="account-scope">
-                <span class="block text-[12px] text-muted-foreground">Access scope</span>
-                <span class="mt-0.5 block text-[14px] font-medium">{{ scope }} and all units under it</span>
-                <span class="block text-[12px] text-muted-foreground">{{ scopeSource }}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator class="my-0" />
 
@@ -125,21 +127,16 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
                     <PhUserFocus class="size-4 text-muted-foreground" />
                     Act as
                 </DropdownMenuItem>
-            </div>
-            <DropdownMenuSeparator class="my-0" />
-
-            <div class="p-1">
-                <DropdownMenuLabel class="py-1 text-xs font-normal text-muted-foreground">Appearance</DropdownMenuLabel>
-                <DropdownMenuRadioGroup :model-value="theme" @update:model-value="setTheme">
-                    <DropdownMenuRadioItem value="light" data-testid="theme-light">
-                        <PhSun class="size-4 text-muted-foreground" />
-                        Light
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="dark" data-testid="theme-dark">
-                        <PhMoon class="size-4 text-muted-foreground" />
-                        Dark
-                    </DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
+                <!-- Appearance (Story 1.15). The segments are not tab stops: the row is the menu item. -->
+                <DropdownMenuItem class="py-1" data-testid="theme-row" :aria-label="`Theme: ${theme}. Switch to ${otherTheme}`" @select="toggleTheme">
+                    <PhSun v-if="theme === 'light'" class="size-4 text-muted-foreground" />
+                    <PhMoon v-else class="size-4 text-muted-foreground" />
+                    <span class="flex-1">Theme</span>
+                    <span class="flex items-center gap-0.5 rounded-md border border-border bg-muted p-0.5" aria-hidden="true">
+                        <span :class="segment('light')" :data-state="theme === 'light' ? 'on' : 'off'" data-testid="theme-light" @click.stop="setTheme('light')">Light</span>
+                        <span :class="segment('dark')" :data-state="theme === 'dark' ? 'on' : 'off'" data-testid="theme-dark" @click.stop="setTheme('dark')">Dark</span>
+                    </span>
+                </DropdownMenuItem>
                 <DropdownMenuItem as-child>
                     <Link :href="helpHref" data-testid="account-help">
                         <PhQuestion class="size-4 text-muted-foreground" />
@@ -161,6 +158,17 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
                     </Link>
                 </DropdownMenuItem>
             </div>
+            <!--
+              Provenance (AD-20 rule 1 / NFR7): rendered whenever there is a synced value to attribute, and visible, not
+              tucked in a tooltip; the title only adds the full rank title and exact time.
+            -->
+            <template v-if="provenance && !demoMode">
+                <DropdownMenuSeparator class="my-0" />
+                <DropdownMenuLabel class="provenance flex items-center gap-1.5 px-3 py-2 text-caption font-normal text-muted-foreground" :title="provenanceTitle">
+                    <PhArrowsClockwise class="size-3.5 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{ provenanceShort }}</span>
+                </DropdownMenuLabel>
+            </template>
         </DropdownMenuContent>
     </DropdownMenu>
 </template>

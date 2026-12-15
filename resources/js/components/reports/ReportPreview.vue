@@ -6,12 +6,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import EmptyState from '@/components/EmptyState.vue';
+import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { copyText } from '@/lib/clipboard';
 import LoaSyncNote from '@/components/LoaSyncNote.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { forumDateTime, weekPhrase } from '@/lib/forumDate';
 import { baselineText, formatKpi, kpiChange, KPIS, onLeave, stamp, timeOf, unitLabel } from '@/lib/report';
-import { excusedReason, practiceOf, signatureOf } from '@/lib/rollcall';
+import { excusedReason, lateNote, practiceOf, signatureOf } from '@/lib/rollcall';
 import { reportSummary } from '@/lib/reportSummary';
 import HighlightList from './HighlightList.vue';
 import Delta from '@/components/patterns/Delta.vue';
@@ -60,6 +61,9 @@ const attended = computed(() => {
 
     return `${rows.filter((t) => ['present', 'makeup'].includes(practiceOf(t))).length} of ${rows.length} who had to attend`;
 });
+
+// The signatures a reply gave after the week ended, by trooper id: a Late marker beside the signature, for leadership.
+const late = computed(() => new Map((props.troopers ?? []).map((t) => [t.id, lateNote(t)])));
 
 const audience = computed(() => (props.unit.parent ? `${unitLabel(props.unit.parent)} and command` : 'command'));
 const reasonFor = computed(() => new Map((props.content.unaccounted ?? []).map((r) => [r.trooper_id, r.reason])));
@@ -140,13 +144,13 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
 </script>
 
 <template>
-    <section class="rounded-md border border-border bg-card px-6 py-5 outline-none" aria-labelledby="preview-title" tabindex="-1" id="preview">
+    <section class="rounded-md border border-border bg-card px-6 py-5 outline-none max-sm:px-4" aria-labelledby="preview-title" tabindex="-1" id="preview">
         <div class="mb-3 flex items-center gap-2">
             <p v-if="!sent" class="text-[12px] font-semibold text-muted-foreground">Preview, as {{ audience }} will see it</p>
         </div>
 
         <article class="text-[14px]">
-            <header class="flex items-baseline justify-between gap-3 border-b border-border pb-3">
+            <header class="flex items-baseline justify-between gap-3 border-b border-border pb-3 max-sm:flex-col max-sm:gap-1">
                 <div id="preview-title" class="min-w-0">
                     <p class="text-[12px] text-muted-foreground">Weekly report · {{ weekPhrase(week.start) }}</p>
                     <h3 class="text-[18px] font-semibold">
@@ -154,7 +158,7 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                         <span v-if="unit.callsign && unit.callsign !== unit.name" class="font-mono text-[13px] font-normal text-muted-foreground">{{ shownCallsign(unit.callsign) }}</span>
                     </h3>
                 </div>
-                <p v-if="unit.leader || (sent && sentBy)" class="text-right text-[12px] text-muted-foreground" data-testid="preview-leader">{{ unit.leader ?? sentBy }}</p>
+                <p v-if="unit.leader || (sent && sentBy)" class="text-right text-[12px] text-muted-foreground max-sm:text-left" data-testid="preview-leader">{{ unit.leader ?? sentBy }}</p>
             </header>
 
             <div v-if="kpiError" role="alert" class="flex items-start gap-2.5 border-b border-border py-4">
@@ -258,7 +262,12 @@ const childLabel = (id) => unitLabel((props.children ?? []).find((c) => c.id ===
                                     <TableCell class="font-medium">{{ t.name }}</TableCell>
                                     <TableCell>
                                         <Badge v-if="onLeave(t)" variant="warn">LOA</Badge>
-                                        <Badge v-else :variant="RC[signatureOf(t)][1]">{{ RC[signatureOf(t)][0] }}</Badge>
+                                        <span v-else class="inline-flex flex-wrap items-center gap-1">
+                                            <Badge :variant="RC[signatureOf(t)][1]">{{ RC[signatureOf(t)][0] }}</Badge>
+                                            <StatusLabel v-if="late.get(t.id)" tone="warn" :hint="late.get(t.id).hint" :details="late.get(t.id).details" data-testid="late-badge" testid="late">
+                                                {{ late.get(t.id).label }}
+                                            </StatusLabel>
+                                        </span>
                                     </TableCell>
                                     <TableCell>
                                         <Badge v-if="onLeave(t)" variant="warn">LOA</Badge>

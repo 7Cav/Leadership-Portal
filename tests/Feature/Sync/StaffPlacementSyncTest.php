@@ -21,7 +21,7 @@ use Saloon\Http\Faking\MockResponse;
 // Staff, ELOA, Reservist and New Recruit placement by the roster sync (decided 2026-10-24): a billet mapping of any unit
 // first, then the command mapping, and the ELOA "was" kept from the line unit a trooper left.
 
-function spRow(string $positionId, string $title, string $roster = 'ROSTER_TYPE_COMBAT', string $username = 'Jarvis.A'): array
+function spRow(string $positionId, string $title, string $roster = 'ROSTER_TYPE_COMBAT', string $username = 'Joyner.P'): array
 {
     return [
         'user' => ['userId' => '3', 'username' => $username],
