@@ -1,5 +1,6 @@
 <?php
 
+use App\Authorization\PortalRole;
 use App\Commands\StaffReports\PublicServerHour;
 use App\Commands\StaffReports\PushStaffReportToSheet;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -457,6 +458,18 @@ it('returns to the guides home and the real portal on exit', function () {
     expect(app(TutorialSandbox::class)->exists($leader->id))->toBeFalse()
         ->and(DB::getDefaultConnection())->toBe($real);
     $this->get('/home')->assertOk()->assertInertia(fn ($page) => $page->where('tutorialMode', null)->where('scopeTop.0.id', $this->section->id));
+});
+
+it('ends the tutorial and the session once the person holds no role in the portal', function () {
+    config()->set('portal.sign_in_requires_role', true);
+    $leader = User::factory()->commanding($this->section)->create();
+    $this->actingAs($leader)->post('/tutorial')->assertRedirect();
+    $this->get('/home')->assertOk();
+
+    Trooper::query()->where('cav_id', $leader->cav_id)->update(['cav_position_id' => null]);
+
+    $this->get('/home')->assertRedirect(route('login'))->assertSessionHas('error', PortalRole::MESSAGE);
+    $this->assertGuest();
 });
 
 it('cannot be combined with view as', function () {
