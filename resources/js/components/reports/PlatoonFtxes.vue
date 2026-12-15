@@ -40,6 +40,8 @@ const editing = ref(null);
 const busy = ref(false);
 const error = ref(null);
 const deleting = ref(null);
+// The confirm's own open state: its Delete button closes it before its click runs, so `deleting` must outlive the close.
+const deleteOpen = ref(false);
 
 const firstWeek = computed(() => Object.keys(props.weeks)[0] ?? '');
 
@@ -92,7 +94,12 @@ function remove() {
         ...handlers('FTX deleted', 'The FTX was not deleted'),
         onError: (errors) => toast.error(errors.ftx ?? Object.values(errors)[0]),
     });
-    deleting.value = null;
+    deleteOpen.value = false;
+}
+
+function askDelete(ftx) {
+    deleting.value = ftx;
+    deleteOpen.value = true;
 }
 </script>
 
@@ -133,7 +140,7 @@ function remove() {
                         <td v-if="canEdit" class="px-4 py-2 text-right whitespace-nowrap">
                             <template v-if="ftx.read.state === 'scheduled'">
                                 <Button variant="ghost" size="icon-sm" :aria-label="`Change ${ftx.title}`" data-testid="ftx-change" @click="change(ftx)"><PhPencilSimple /></Button>
-                                <Button variant="ghost" size="icon-sm" :aria-label="`Delete ${ftx.title}`" data-testid="ftx-delete" @click="deleting = ftx"><PhTrash /></Button>
+                                <Button variant="ghost" size="icon-sm" :aria-label="`Delete ${ftx.title}`" data-testid="ftx-delete" @click="askDelete(ftx)"><PhTrash /></Button>
                             </template>
                         </td>
                     </tr>
@@ -154,7 +161,7 @@ function remove() {
             @save="save"
         />
 
-        <AlertDialog :open="!!deleting" @update:open="(open) => !open && (deleting = null)">
+        <AlertDialog v-model:open="deleteOpen">
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>Delete {{ deleting?.title }}?</AlertDialogTitle>

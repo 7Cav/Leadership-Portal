@@ -4,6 +4,7 @@ import TrainingPlan from '../TrainingPlan.vue';
 
 const put = vi.fn();
 const post = vi.fn();
+const destroy = vi.fn();
 let pageProps = {};
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
@@ -14,7 +15,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     router: {
         put: (...args) => put(...args),
         post: (...args) => post(...args),
-        delete: vi.fn(),
+        delete: (...args) => destroy(...args),
     },
 }));
 
@@ -236,6 +237,17 @@ describe('Reports/TrainingPlan', () => {
             { title: '1/A/1-7 FTX', starts_at: '2026-11-07T19:00:00.000Z', ends_at: '2026-11-07T21:00:00.000Z', thread_url: null, replaces: [4] },
             expect.any(Object),
         );
+    });
+
+    it('deletes an FTX once the leader confirms', async () => {
+        const wrapper = mountPage(ftxProps());
+
+        await wrapper.get('[data-testid="ftx-9"] [data-testid="ftx-delete"]').trigger('click');
+        await flushPromises();
+        document.body.querySelector('[data-testid="ftx-delete-confirm"]').click();
+        await flushPromises();
+
+        expect(destroy).toHaveBeenCalledWith('/reports/2/ftxes/9', expect.any(Object));
     });
 
     it('offers no scheduling to someone who only reads the plan', () => {
