@@ -206,12 +206,14 @@ let revision = 0;
 let saves = 0;
 let stopWaiting = null;
 
-// The first visit to finish without being interrupted itself is the one that interrupted the save; the edits are
-// re-armed after it (a failed send has already re-armed them, a sent one has nothing left to save).
+// The first sync visit to finish without being interrupted itself is the one that interrupted the save (an async
+// one, like the tutorial's reload, never interrupts); the edits are re-armed after it (a failed send has already
+// re-armed them, a sent one has nothing left to save).
 function retryAfterVisit() {
     stopWaiting?.();
     stopWaiting = router.on('finish', (event) => {
-        if (event.detail.visit.interrupted || event.detail.visit.cancelled) return;
+        const visit = event.detail.visit;
+        if (visit.async || visit.prefetch || visit.interrupted || visit.cancelled) return;
         stopWaiting();
         stopWaiting = null;
         rearm();

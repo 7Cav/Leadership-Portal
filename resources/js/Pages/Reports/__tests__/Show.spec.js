@@ -263,7 +263,9 @@ describe('Reports/Show', () => {
         expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Unsaved changes');
         expect(closeAsks()).toBe(true);
 
-        // No retry while the interrupting visit is still out, so it is never interrupted in turn.
+        // No retry while the interrupting visit is still out, so it is never interrupted in turn; an async visit
+        // (the tutorial's reload) finishing meanwhile is not it.
+        finishVisit({ async: true });
         vi.advanceTimersByTime(2000);
         expect(put).toHaveBeenCalledTimes(1);
 
