@@ -411,11 +411,18 @@ class Eloquent implements TrooperPlacementRepository
 
     public function sectionsByWeekWithin(Unit $unit, CarbonInterface $firstWeek, CarbonInterface $lastWeek): PlacementWeeks
     {
+        $first = WeekOf::requireStart($firstWeek);
+        $last = WeekOf::requireStart($lastWeek);
+
+        // Only the sections that still counted when the week ended (#1022): one deactivated, or under a unit
+        // deactivated, before then counts nowhere in it, as it counted nowhere while the week ran
+        // (`Trooper::assignedWithin`).
         return $this->endedIn(
-            Unit::query()->select('id')->where('path', 'like', "{$unit->path}%"),
-            WeekOf::requireStart($firstWeek),
-            WeekOf::requireStart($lastWeek),
+            Unit::query()->select('id')->activeThrough($last->addWeek())->where('path', 'like', "{$unit->path}%"),
+            $first,
+            $last,
             fn (string $path, int $sectionId) => str_starts_with($path, $unit->path),
+            activeThrough: $last->addWeek(),
         );
     }
 
@@ -440,8 +447,9 @@ class Eloquent implements TrooperPlacementRepository
      *
      * @param  Builder<Unit>|list<int>  $units
      * @param  Closure(string, int): bool  $keep  whether the section (its path and id) a trooper ended the week in counts
+     * @param  CarbonImmutable|null  $activeThrough  when given, a section that was inactive by then never counts ({@see Unit::activeThrough()})
      */
-    private function endedIn(Builder|array $units, CarbonImmutable $first, CarbonImmutable $last, Closure $keep): PlacementWeeks
+    private function endedIn(Builder|array $units, CarbonImmutable $first, CarbonImmutable $last, Closure $keep, ?CarbonImmutable $activeThrough = null): PlacementWeeks
     {
         $end = $last->addWeek();
 
@@ -459,17 +467,17 @@ class Eloquent implements TrooperPlacementRepository
                     ->where(fn ($q) => $q->whereNull('during.placed_from')->orWhere('during.placed_from', '<', $end))
                     ->where(fn ($q) => $q->whereNull('during.placed_until')->orWhere('during.placed_until', '>', $last))));
 
-        return $this->read($candidates, $first, $last, $keep);
+        return $this->read($candidates, $first, $last, $keep, $activeThrough);
     }
 
     /**
      * {@see sectionsByWeek()}, kept to the troopers whose section at the end of `$last` passes `$keep` when one is
-     * given ({@see endedIn()}).
+     * given ({@see endedIn()}), and, with `$activeThrough`, whose section was still active then.
      *
      * @param  iterable<int>|Builder<Trooper>  $troopers
      * @param  (Closure(string, int): bool)|null  $keep
      */
-    private function read(iterable|Builder $troopers, CarbonImmutable $first, CarbonImmutable $last, ?Closure $keep): PlacementWeeks
+    private function read(iterable|Builder $troopers, CarbonImmutable $first, CarbonImmutable $last, ?Closure $keep, ?CarbonImmutable $activeThrough = null): PlacementWeeks
     {
         if ($troopers instanceof Builder) {
             $ids = (clone $troopers)->select('troopers.id');
@@ -481,7 +489,7 @@ class Eloquent implements TrooperPlacementRepository
             }
         }
 
-        $rows = $this->rowsOf($ids, $first, $keep);
+        $rows = $this->rowsOf($ids, $first, $keep, activeThrough: $activeThrough);
         $weeks = self::weeks($first, $last);
         $current = [];
         $byWeek = [];
@@ -501,15 +509,16 @@ class Eloquent implements TrooperPlacementRepository
         }
 
         // The path of every section met, so a trooper counts only in a section, as `assignedWithin` does: the current
-        // unit of someone read without history may be an HQ node or a group.
+        // unit of someone read without history may be an HQ node or a group. With `$activeThrough`, only the sections
+        // still active then, so nobody counts in one deactivated before it.
         $paths = [];
 
         foreach ($rows->flatten(1) as $row) {
-            if ($row->current_type === UnitType::Section->value) {
+            if ($row->current_type === UnitType::Section->value && ($activeThrough === null || $row->current_active !== null)) {
                 $paths[(int) $row->current_unit] = $row->current_path;
             }
 
-            if ($row->unit_id !== null && $row->unit_type === UnitType::Section->value) {
+            if ($row->unit_id !== null && $row->unit_type === UnitType::Section->value && ($activeThrough === null || $row->unit_active !== null)) {
                 $paths[(int) $row->unit_id] = $row->unit_path;
             }
         }
@@ -528,12 +537,13 @@ class Eloquent implements TrooperPlacementRepository
      * The troopers with every placement row that could reach a span opening at `$first`, and each one's open row
      * (which says whether the history is current): only a row that ended before the span is left out. Grouped by
      * trooper, each one's rows oldest first. Troopers placed now only, unless `$unplaced`; with `$keep`, the units'
-     * paths too.
+     * paths too; with `$activeThrough`, whether each unit was still active then (`unit_active`, `current_active`: its
+     * id, or null).
      *
      * @param  list<int>|Builder<Trooper>  $ids
      * @return Collection<int|string, Collection<int, object>>
      */
-    private function rowsOf(array|Builder $ids, CarbonImmutable $first, ?Closure $keep, bool $unplaced = false): Collection
+    private function rowsOf(array|Builder $ids, CarbonImmutable $first, ?Closure $keep, bool $unplaced = false, ?CarbonImmutable $activeThrough = null): Collection
     {
         return Trooper::query()
             ->whereIn('troopers.id', $ids)
@@ -545,6 +555,9 @@ class Eloquent implements TrooperPlacementRepository
             ->leftJoin('units', 'units.id', '=', 'trooper_placements.unit_id')
             // The units' paths, so read() can tell which troopers ended the week where `$keep` asks.
             ->when($keep !== null, fn ($q) => $q->leftJoin('units as current_units', 'current_units.id', '=', 'troopers.primary_section_id'))
+            ->when($activeThrough !== null, fn ($q) => $q
+                ->leftJoinSub(Unit::query()->select('id')->activeThrough($activeThrough), 'active_units', 'active_units.id', '=', 'units.id')
+                ->leftJoinSub(Unit::query()->select('id')->activeThrough($activeThrough), 'active_current_units', 'active_current_units.id', '=', 'troopers.primary_section_id'))
             ->orderBy('troopers.id')
             ->orderByRaw('trooper_placements.placed_from is not null')
             ->orderBy('trooper_placements.placed_from')
@@ -562,6 +575,7 @@ class Eloquent implements TrooperPlacementRepository
                 'trooper_placements.placed_until',
                 'units.type as unit_type',
                 ...($keep === null ? [] : ['units.path as unit_path', 'current_units.path as current_path', 'current_units.type as current_type']),
+                ...($activeThrough === null ? [] : ['active_units.id as unit_active', 'active_current_units.id as current_active']),
             ])
             ->groupBy('trooper_id');
     }
