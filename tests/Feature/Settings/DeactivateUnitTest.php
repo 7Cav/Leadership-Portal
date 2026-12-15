@@ -2,6 +2,7 @@
 
 use App\Authorization\ScopeResolver;
 use App\Kpi\Headcount;
+use App\Kpi\KpiService;
 use App\Milpac\TrooperMilpac;
 use App\Models\AuditLogEntry;
 use App\Models\PortalRoleGrant;
@@ -15,6 +16,7 @@ use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 
 // Deactivating a unit on Org structure: an Admin hides a unit that no longer exists in the real org, such as the
 // Recruitment Oversight Office, with everything under it. Nothing is deleted, and Reactivate brings it back.
@@ -131,6 +133,110 @@ it('drops an inactive section from its platoon: the report chain, the roll-up an
         ->and(app(TrooperRepository::class)->placedWithin($this->platoon, WeekOf::start(CarbonImmutable::now())))->toHaveCount(1)
         ->and(Trooper::query()->assignedWithin($this->platoon)->count())->toBe(1);
 });
+
+// The week of Saturday 03OCT26 runs to Saturday 10OCT26 00:00 UTC. A section deactivated before a week ended counts
+// nowhere in that week's KPIs, running or ended (#1022); one deactivated only after it ended still counts for it.
+function duAt(string $moment): void
+{
+    Carbon::setTestNow(CarbonImmutable::parse($moment, 'UTC'));
+}
+
+/** @return list<int> the troopers `forUnit()` measures in `$unit` for the week of 03OCT26, by id */
+function duPopulation(Unit $unit): array
+{
+    return app(KpiService::class)->trooperAttendance($unit, CarbonImmutable::parse('2026-10-03', 'UTC'))->keys()->all();
+}
+
+it('leaves a section deactivated during a week out of that week\'s KPIs, while it runs and once it has ended', function () {
+    duAt('2026-10-07 12:00:00');
+    $this->actingAs($this->admin)->patch("/settings/org-structure/{$this->s2->id}/active", ['active' => false]);
+    $week = CarbonImmutable::parse('2026-10-03', 'UTC');
+    $kpis = app(KpiService::class);
+
+    $running = duPopulation($this->platoon);
+    expect($kpis->forUnit($this->platoon, $week)->strength)->toBe(1)
+        ->and($kpis->forSectionsWithin($this->platoon, $week)->keys()->all())->toBe([$this->s1->id]);
+
+    duAt('2026-10-12 12:00:00');
+
+    expect(duPopulation($this->platoon))->toBe($running)
+        ->and($kpis->forUnit($this->platoon, $week)->strength)->toBe(1)
+        ->and($kpis->forSectionsWithin($this->platoon, $week)->keys()->all())->toBe([$this->s1->id])
+        ->and($kpis->forUnit($this->s2, $week)->strength)->toBe(0);
+})->after(fn () => Carbon::setTestNow());
+
+it('leaves out someone who ended a week in a section deactivated during it, though they are in an active one now', function () {
+    $mover = Trooper::query()->where('primary_section_id', $this->s1->id)->sole();
+    $troopers = app(TrooperRepository::class);
+    duAt('2026-10-05 12:00:00');
+    $troopers->updatePrimarySections([$mover->cav_id => $this->s2->id]);
+    duAt('2026-10-07 12:00:00');
+    $this->actingAs($this->admin)->patch("/settings/org-structure/{$this->s2->id}/active", ['active' => false]);
+    $running = duPopulation($this->platoon);
+
+    // Moved back after the week ended: only their placement history puts them in the deactivated section.
+    duAt('2026-10-11 12:00:00');
+    $troopers->updatePrimarySections([$mover->cav_id => $this->s1->id]);
+    duAt('2026-10-12 12:00:00');
+
+    expect($running)->toBe([])
+        ->and(duPopulation($this->platoon))->toBe([])
+        ->and(app(KpiService::class)->trooperAttendance($this->platoon, CarbonImmutable::parse('2026-10-10', 'UTC'))->keys()->all())->toBe([$mover->id]);
+})->after(fn () => Carbon::setTestNow());
+
+it('leaves every section under a unit deactivated during a week out of that week\'s KPIs once it has ended', function () {
+    duAt('2026-10-07 12:00:00');
+    $this->actingAs($this->admin)->patch("/settings/org-structure/{$this->platoon->id}/active", ['active' => false]);
+    $running = duPopulation($this->company);
+
+    duAt('2026-10-12 12:00:00');
+
+    expect($running)->toBe([])
+        ->and(duPopulation($this->company))->toBe([])
+        ->and(app(KpiService::class)->forUnit($this->company, CarbonImmutable::parse('2026-10-03', 'UTC'))->strength)->toBe(0);
+})->after(fn () => Carbon::setTestNow());
+
+it('still counts a section deactivated only after a week ended in that week\'s KPIs', function () {
+    duAt('2026-10-11 12:00:00');
+    $this->actingAs($this->admin)->patch("/settings/org-structure/{$this->s2->id}/active", ['active' => false]);
+    $kpis = app(KpiService::class);
+
+    expect($kpis->forUnit($this->platoon, CarbonImmutable::parse('2026-10-03', 'UTC'))->strength)->toBe(3)
+        ->and($kpis->forSectionsWithin($this->platoon, CarbonImmutable::parse('2026-10-03', 'UTC'))->keys()->sort()->values()->all())->toBe([$this->s1->id, $this->s2->id])
+        // The running week, as every surface reads it now.
+        ->and($kpis->forUnit($this->platoon, CarbonImmutable::parse('2026-10-10', 'UTC'))->strength)->toBe(1);
+})->after(fn () => Carbon::setTestNow());
+
+it('reads a week as ended at Saturday 00:00 UTC: a section deactivated then still counts for it, a second earlier not', function () {
+    $week = CarbonImmutable::parse('2026-10-03', 'UTC');
+    duAt('2026-10-10 00:00:00');
+    $this->actingAs($this->admin)->patch("/settings/org-structure/{$this->s2->id}/active", ['active' => false]);
+    duAt('2026-10-12 12:00:00');
+
+    expect(app(KpiService::class)->forUnit($this->platoon, $week)->strength)->toBe(3);
+
+    $this->s2->forceFill(['deactivated_at' => '2026-10-09 23:59:59'])->save();
+
+    expect(app(KpiService::class)->forUnit($this->platoon, $week)->strength)->toBe(1);
+})->after(fn () => Carbon::setTestNow());
+
+it('counts a section again for every week once it is reactivated', function () {
+    duAt('2026-10-07 12:00:00');
+    $this->actingAs($this->admin)->patch("/settings/org-structure/{$this->s2->id}/active", ['active' => false]);
+    duAt('2026-10-11 12:00:00');
+    $this->patch("/settings/org-structure/{$this->s2->id}/active", ['active' => true]);
+    duAt('2026-10-12 12:00:00');
+
+    expect(app(KpiService::class)->forUnit($this->platoon, CarbonImmutable::parse('2026-10-03', 'UTC'))->strength)->toBe(3);
+})->after(fn () => Carbon::setTestNow());
+
+it('still counts the sections under a unit deactivated only after a week ended in that week\'s KPIs', function () {
+    duAt('2026-10-11 12:00:00');
+    $this->actingAs($this->admin)->patch("/settings/org-structure/{$this->platoon->id}/active", ['active' => false]);
+
+    expect(app(KpiService::class)->forUnit($this->company, CarbonImmutable::parse('2026-10-03', 'UTC'))->strength)->toBe(3)
+        ->and(app(KpiService::class)->forUnit($this->company, CarbonImmutable::parse('2026-10-10', 'UTC'))->strength)->toBe(0);
+})->after(fn () => Carbon::setTestNow());
 
 it('shows inactive units on Org structure, flagged, with who is still placed there, counted nowhere', function () {
     $this->actingAs($this->admin)->patch("/settings/org-structure/{$this->roo->id}/active", ['active' => false]);

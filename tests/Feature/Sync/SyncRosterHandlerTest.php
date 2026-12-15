@@ -17,6 +17,7 @@ use App\Models\TrooperStatus;
 use App\Models\Unit;
 use App\Models\UnitBilletMapping;
 use App\Models\UnitCommandMapping;
+use App\Models\UnitOversight;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\AdminBilletRepository;
@@ -28,8 +29,10 @@ use App\Repositories\UnitBilletMappingRepository;
 use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitRepository;
 use App\Sync\EmptyRosterException;
+use App\Sync\RosterExodusException;
 use App\Sync\RosterSyncScopeFactory;
 use App\Sync\SyncRosterHandler;
+use Carbon\CarbonImmutable;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 
@@ -321,6 +324,166 @@ it('ignores already-departed troopers when judging an empty roster', function ()
     syncRosterHandler()->handle();
 
     expect(SyncRun::query()->sole()->status)->toBe(SyncRunStatus::Success);
+});
+
+/** A roster answer listing exactly these cav ids on Combat, and nobody on Reserve or ELOA. */
+function srCombatOnly(iterable $cavIds): void
+{
+    $profiles = [];
+
+    foreach ($cavIds as $cavId) {
+        $profiles[(string) $cavId] = srRosterRow('ROSTER_TYPE_COMBAT');
+    }
+
+    MockClient::global([
+        SR_COMBAT_URL => MockResponse::make(['profiles' => $profiles]),
+        SR_RESERVE_URL => srEmptyRoster(),
+        SR_ELOA_URL => srEmptyRoster(),
+    ]);
+}
+
+it('refuses a roster answer missing most troopers, changing nobody\'s status, oversight or return (#1020)', function () {
+    // The failure this guards against: Cav answers Combat with a handful of profiles out of the whole regiment. No
+    // roster is empty, so the empty-roster guard lets it by, and believing it departs everyone missing.
+    CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+    $serving = Trooper::factory()->count(40)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Combat]);
+    $away = Trooper::factory()->create(['cav_id' => 500, 'status' => TrooperStatus::Inactive, 'departed_at' => '2026-11-01 00:00:00']);
+    $unit = app(UnitRepository::class)->create(UnitType::Company, 'Alpha Company', 'A/1-7', null);
+    UnitOversight::query()->create(['unit_id' => $unit->id, 'trooper_id' => $serving[20]->id]);
+
+    srCombatOnly([...range(1, 5), 500]);
+
+    expect(fn () => syncRosterHandler()->handle())->toThrow(
+        RosterExodusException::class,
+        'Cav\'s roster would mark 35 of 40 serving troopers departed, more than the 10 one sync may depart.',
+    );
+
+    expect(Trooper::query()->where('status', TrooperStatus::Combat->value)->count())->toBe(40)
+        ->and(Trooper::query()->whereNotNull('departed_at')->pluck('cav_id')->all())->toBe([500])
+        ->and(Trooper::query()->whereNotNull('returned_at')->count())->toBe(0)
+        ->and($away->refresh()->status)->toBe(TrooperStatus::Inactive)
+        ->and(UnitOversight::query()->sole()->trooper_id)->toBe($serving[20]->id)
+        ->and(AuditLogEntry::count())->toBe(0);
+
+    $run = SyncRun::query()->sole();
+    expect($run->status)->toBe(SyncRunStatus::Failure)
+        ->and($run->error)->toContain('would mark 35 of 40 serving troopers departed');
+
+    CarbonImmutable::setTestNow();
+});
+
+it('lets a normal departure of a few troopers through (#1020)', function () {
+    Trooper::factory()->count(30)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Combat]);
+
+    srCombatOnly(range(1, 27));
+
+    syncRosterHandler()->handle();
+
+    expect(Trooper::query()->where('status', TrooperStatus::Inactive->value)->pluck('cav_id')->sort()->values()->all())->toBe([28, 29, 30])
+        ->and(SyncRun::query()->sole()->status)->toBe(SyncRunStatus::Success)
+        ->and(SyncRun::query()->sole()->inactivated)->toBe(3);
+});
+
+it('counts a trooper whose row failed to parse as present, not departing, against the limit (#1020)', function () {
+    Trooper::factory()->count(20)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Combat]);
+
+    $profiles = [];
+    foreach (range(1, 20) as $cavId) {
+        $profiles[(string) $cavId] = $cavId <= 5 ? srRosterRow('ROSTER_TYPE_COMBAT') : ['code' => 1, 'message' => 'unavailable'];
+    }
+    MockClient::global([
+        SR_COMBAT_URL => MockResponse::make(['profiles' => $profiles]),
+        SR_RESERVE_URL => srEmptyRoster(),
+        SR_ELOA_URL => srEmptyRoster(),
+    ]);
+
+    syncRosterHandler()->handle();
+
+    expect(SyncRun::query()->sole()->status)->toBe(SyncRunStatus::Partial)
+        ->and(Trooper::query()->where('status', TrooperStatus::Combat->value)->count())->toBe(20);
+});
+
+it('lets ten troopers depart however small the cache, and refuses the eleventh (#1020)', function (int $departing, bool $refused) {
+    Trooper::factory()->count(12)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Combat]);
+
+    srCombatOnly(range(1, 12 - $departing));
+
+    $run = fn () => syncRosterHandler()->handle();
+
+    $refused ? expect($run)->toThrow(RosterExodusException::class) : $run();
+
+    expect(Trooper::query()->where('status', TrooperStatus::Inactive->value)->count())->toBe($refused ? 0 : $departing)
+        ->and(SyncRun::query()->sole()->status)->toBe($refused ? SyncRunStatus::Failure : SyncRunStatus::Success);
+})->with([
+    'ten depart' => [10, false],
+    'eleven depart' => [11, true],
+]);
+
+it('lets five percent of a large cache depart, and refuses more (#1020)', function (int $departing, bool $refused) {
+    // 400 serving: five percent is 20, above the floor of ten.
+    Trooper::factory()->count(400)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Combat]);
+
+    srCombatOnly(range(1, 400 - $departing));
+
+    $run = fn () => syncRosterHandler()->handle();
+
+    $refused ? expect($run)->toThrow(RosterExodusException::class, 'more than the 20 one sync may depart') : $run();
+
+    expect(Trooper::query()->where('status', TrooperStatus::Inactive->value)->count())->toBe($refused ? 0 : $departing);
+})->with([
+    'twenty depart' => [20, false],
+    'twenty-one depart' => [21, true],
+]);
+
+it('does not count a trooper already departed, or one moving between serving rosters, toward the limit (#1020)', function () {
+    Trooper::factory()->count(20)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 100])
+        ->create(['status' => TrooperStatus::Inactive, 'departed_at' => '2026-11-01 00:00:00']);
+    Trooper::factory()->count(12)->sequence(fn ($sequence) => ['cav_id' => $sequence->index + 1])
+        ->create(['status' => TrooperStatus::Reserve]);
+
+    // All twelve Reservists came back to Combat: none departs, whatever the twenty long gone do.
+    srCombatOnly(range(1, 12));
+
+    syncRosterHandler()->handle();
+
+    expect(SyncRun::query()->sole()->status)->toBe(SyncRunStatus::Success)
+        ->and(Trooper::query()->where('status', TrooperStatus::Combat->value)->count())->toBe(12);
+});
+
+it('records no return for a trooper back within a day of dropping off the roster (#1020)', function () {
+    CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+    $blip = Trooper::factory()->create(['cav_id' => 1, 'status' => TrooperStatus::Inactive, 'departed_at' => '2026-12-15 06:00:00']);
+
+    srCombatOnly([1]);
+
+    syncRosterHandler()->handle();
+
+    expect($blip->refresh()->status)->toBe(TrooperStatus::Combat)
+        ->and($blip->departed_at)->toBeNull()
+        ->and($blip->returned_at)->toBeNull();
+
+    CarbonImmutable::setTestNow();
+});
+
+it('records a return for a trooper back more than a day after leaving, or first seen departed (#1020)', function () {
+    CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+    $returner = Trooper::factory()->create(['cav_id' => 1, 'status' => TrooperStatus::Inactive, 'departed_at' => '2026-12-14 11:00:00']);
+    $unknown = Trooper::factory()->create(['cav_id' => 2, 'status' => TrooperStatus::Inactive, 'departed_at' => null]);
+
+    srCombatOnly([1, 2]);
+
+    syncRosterHandler()->handle();
+
+    expect($returner->refresh()->returned_at?->toIso8601String())->toBe('2026-12-15T12:00:00+00:00')
+        ->and($returner->departed_at)->toBeNull()
+        ->and($unknown->refresh()->returned_at?->toIso8601String())->toBe('2026-12-15T12:00:00+00:00');
+
+    CarbonImmutable::setTestNow();
 });
 
 it('reactivates a previously-departed trooper who reappears on the roster', function () {
