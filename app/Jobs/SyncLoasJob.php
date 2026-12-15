@@ -20,8 +20,9 @@ use Throwable;
  * at a time and a manual trigger fired mid-run is deferred rather than racing it (AD-4's single writer).
  *
  * `$timeout` is far longer than the roster job's: a run going back through the year reads one forum thread per
- * request, paced by a pause between requests (the handler stops itself well before this). It still sits well
- * under the lock's hour-long expiry, so a crashed worker cannot wedge every later run.
+ * request, paced by a pause between requests (the handler stops itself well before this). The lock and the unique
+ * lock expire five minutes after it (#1031), so a worker killed mid-run holds up the next sync for minutes, not an
+ * hour, and no live run outlasts its lock.
  *
  * A deferral (the lock held by another run) is a release, and a release is an attempt, so a count of tries would
  * drop a sync that was only waiting its turn: with five tries a minute apart, a click during a long run used to be
@@ -45,8 +46,8 @@ class SyncLoasJob implements ShouldBeUnique, ShouldQueue
 
     public int $timeout = 900;
 
-    /** Releases the uniqueness lock even if a worker is killed mid-run. */
-    public int $uniqueFor = 3600;
+    /** Releases the uniqueness lock even if a worker is killed mid-run: the timeout plus a margin, as the overlap lock. */
+    public int $uniqueFor = 1200;
 
     public function __construct(
         public readonly int|string $triggeredBy = 'system',
@@ -100,7 +101,7 @@ class SyncLoasJob implements ShouldBeUnique, ShouldQueue
      */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping('loa'))->releaseAfter(60)->expireAfter(3600)];
+        return [(new WithoutOverlapping('loa'))->releaseAfter(60)->expireAfter(1200)];
     }
 
     /**

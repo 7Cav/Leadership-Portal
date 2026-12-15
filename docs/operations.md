@@ -69,6 +69,7 @@ Each job sets its own timeout and retry limit, which take precedence over the wo
 | `ReadRollcallRepliesJob` | 300 s | 3 tries |
 | `SyncCalendarJob` | 120 s | 3 tries, a minute apart |
 | `SyncQualificationsJob` | 330 s (it reads the full rosters, awards included) | 3 tries, a minute apart |
+| `LinkMissingIdentitiesJob` | 900 s (it reads every training server day by day) | 1 try; waits up to 45 minutes while another run holds the lock |
 | `UploadCounselingDocumentJob` | 120 s | 5 tries, with growing pauses |
 | `PushStaffReportToSheetJob` | 60 s | 5 tries, with growing pauses |
 | `SendRollcallReplyDirectMessage` (a leader's Discord message about new roll call replies, only with CavBot set up) | 30 s | 1 try; a failure is logged, the bell still has it |
@@ -97,6 +98,7 @@ change its schedule there. All times are UTC.
 | `portal:read-rollcall-replies` | hourly, at :45 | queues `ReadRollcallRepliesJob` | `SEVENCAV_FORUM_API_KEY` is set |
 | `portal:sync-calendar` | hourly, at :50 | queues `SyncCalendarJob` | always |
 | `portal:sync-qualifications` | daily, at 03:50 | queues `SyncQualificationsJob` (the skill badges on the milpacs, for `{{qualification}}`) | always |
+| `portal:link-game-identities` | daily, at 04:45 | queues `LinkMissingIdentitiesJob` (links troopers to the game IDs their training server sessions name beyond doubt) | always |
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
@@ -105,6 +107,9 @@ change its schedule there. All times are UTC.
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
 | `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
 | `queue:prune-failed --hours=168` | daily, at 04:35 | deletes failed queue jobs older than 7 days | always |
+
+The capture, make-up and grant expiry commands skip a tick while their last run is still going. A run killed mid-way
+(a deploy, a crash) holds that lock for at most 10 minutes (5 for grant expiry), so they resume on their own.
 
 The sync commands queue their job, so a queue worker picks it up; add `--now` to run one in the foreground instead,
 e.g. `php artisan portal:sync-roster --now` for the first sync. Locally, `php artisan schedule:work` runs the
@@ -174,6 +179,7 @@ The scheduled commands in the Scheduler table can all be run by hand as well. Th
 | `php artisan portal:sync-loas [--full] [--now]` | Queue (or run now) the LOA sync; refuses until `CAV_API_KEY` (or the forum key and LOA nodes) is set |
 | `php artisan portal:read-rollcall-replies [--now]` | Queue (or run now) the read of the roll call thread replies; refuses without `SEVENCAV_FORUM_API_KEY` |
 | `php artisan portal:sync-calendar [--now]` | Queue (or run now) the 7Cav calendar read |
+| `php artisan portal:link-game-identities [--now] [--dry-run]` | Queue (or run now) the game identity link; `--dry-run` lists what would be linked and why the others were left, and writes nothing |
 | `php artisan portal:capture-practices --dry-run` | List which practice captures would be queued and why the other sections are skipped; queues nothing |
 | `php artisan portal:backfill-practice-captures [--dry-run]` | Capture past practices again over their slot's hour, for sections that set their slot after practising. Writes marks unless `--dry-run` |
 | `php artisan portal:admin <username> [--revoke] [--force]` | Grant or remove the Admin flag (audited) |

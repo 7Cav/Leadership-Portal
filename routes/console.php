@@ -93,7 +93,9 @@ Artisan::command('portal:capture-practices {--dry-run : List what would be queue
     return 0;
 })->purpose('Queue a capture of each section practice that has ended and was not captured yet');
 
-Schedule::command('portal:capture-practices')->everyTenMinutes()->withoutOverlapping();
+// The overlap lock expires with the interval (#1031): left at the 24-hour default, a run killed by a deploy would skip
+// every capture until the next day.
+Schedule::command('portal:capture-practices')->everyTenMinutes()->withoutOverlapping(10);
 
 // The makeups of guests added by hand before their host practice was over (#634): written once its hour has ended.
 Artisan::command('portal:guest-makeups', function (ApplyGuestMakeupsDue $due) {
@@ -102,7 +104,7 @@ Artisan::command('portal:guest-makeups', function (ApplyGuestMakeupsDue $due) {
     return 0;
 })->purpose('Record the make-ups of guests added before their host practice was over');
 
-Schedule::command('portal:guest-makeups')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('portal:guest-makeups')->everyTenMinutes()->withoutOverlapping(10);
 
 // Capture past practices again over their slot's hour (#558), so a section that set its slot after practising gets
 // the present marks and make-ups a live run would have given. Every unlocked week from the week floor, run here in the
@@ -279,7 +281,7 @@ Artisan::command('portal:expire-staff-grants', function (ExpireEndedStaffGrants 
     return 0;
 })->purpose('Revoke staff grants whose end date has passed');
 
-Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOverlapping(5);
 
 // Bootstrap or remove an Admin without SQL (story 2.9). The user must already exist — i.e. have
 // signed in once via 7Cav SSO. Audited through `SetAdminFlag` (AD-16); see its docblock for why
