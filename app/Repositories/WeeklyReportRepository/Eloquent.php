@@ -340,4 +340,19 @@ class Eloquent implements WeeklyReportRepository
     {
         return WeeklyReport::query()->where('unit_id', $unit->getKey())->exists();
     }
+
+    public function findById(int $id): ?WeeklyReport
+    {
+        return WeeklyReport::query()->find($id);
+    }
+
+    public function markSentToMasterSheet(int $id, string $digest): ?WeeklyReport
+    {
+        $row = WeeklyReport::query()->find($id);
+
+        // The send's own bookkeeping, not the report: written past the freeze, never mass-assigned.
+        $row?->forceFill(['master_sheet_sent_at' => CarbonImmutable::now('UTC'), 'master_sheet_digest' => $digest])->save();
+
+        return $row;
+    }
 }
