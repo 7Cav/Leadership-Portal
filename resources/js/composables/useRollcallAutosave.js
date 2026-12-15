@@ -299,21 +299,53 @@ export function useRollcallAutosave({
         event.preventDefault();
         event.returnValue = '';
     };
-    // Any Inertia visit away — a link, another week, or a form such as Sign out — prompts too, and
-    // a leader who leaves anyway has their changes sent before the next page is asked for, so that
-    // page reads them. Saves themselves are fetches, and step changes client-side visits; neither
-    // reaches here. A partial reload (`only`/`except`, such as the capture retry's poll) refreshes
-    // props on this page and keeps the queue, so it is not leaving: asking there would stall the poll.
+    // Any Inertia visit away — a link, another week, or a form such as Sign out — prompts too. A
+    // leader who leaves anyway has the visit held back until their changes are saved, then made again
+    // with its method and data, so the next page reads those changes instead of racing them to the
+    // server. Saves themselves are fetches, and step changes client-side visits; neither reaches here.
+    // A partial reload (`only`/`except`, such as the capture retry's poll) refreshes props on this page
+    // and keeps the queue, so it is not leaving: asking there would stall the poll. Nor is a prefetch.
+    // The visit to make once the save on the way out has answered; a later click while it waits replaces it.
+    let departure = null;
+    // The held visit being made again, which the guard lets through.
+    let departing = false;
     const visitGuard = (event) => {
-        if (!hasUnsaved.value) return;
+        if (departing) return;
         const visit = event?.detail?.visit;
-        if (visit?.only?.length || visit?.except?.length) return;
+        if (visit?.prefetch || visit?.only?.length || visit?.except?.length) return;
+        if (departure) {
+            departure = visit;
 
-        const goAnyway = window.confirm('Some roll call changes are not saved yet. Leave anyway?');
-        if (goAnyway) leave();
+            return false;
+        }
+        if (!hasUnsaved.value) return;
 
-        return goAnyway;
+        if (!window.confirm('Some roll call changes are not saved yet. Leave anyway?')) return false;
+        departure = visit;
+        leaveThen();
+
+        return false;
     };
+    // Whatever the save answers, the leader chose to leave: a failed save stays queued, and the
+    // screen unmounting sends it once more. Browser Back while waiting has already left elsewhere.
+    async function leaveThen() {
+        try {
+            await leave();
+        } catch (e) {
+            console.error('Rollcall save before leaving failed', e);
+        }
+        const visit = departure;
+        departure = null;
+        if (gone || !visit) return;
+
+        const { id, cancelled, completed, interrupted, url, ...options } = visit;
+        departing = true;
+        try {
+            router.visit(url, options);
+        } finally {
+            departing = false;
+        }
+    }
     // Back online after a dropped connection: send what is waiting.
     const online = () => state.value === 'error' && retry();
     let removeVisitGuard = () => {};
