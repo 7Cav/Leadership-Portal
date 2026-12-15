@@ -12,6 +12,7 @@ use App\Integration\Forum\ForumApi;
 use App\Integration\GoogleDrive\GoogleDriveApi;
 use App\Integration\GoogleSheets\GoogleSheetsApi;
 use App\Integration\GoogleSheets\SheetsClient;
+use App\Integration\MasterReportSheet\MasterReportSheetApi;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Steam\SteamApi;
 use App\Kpi\EchelonReportKpiSource;
@@ -94,6 +95,10 @@ class AppServiceProvider extends ServiceProvider
         // The reports Google Sheet the weekly staff reports are copied to, signed in as the same service account. The
         // spreadsheet id and tab names come from config (env only, AD-23).
         $this->app->singleton(SheetsClient::class, fn ($app) => new GoogleSheetsApi($app->make(GoogleDriveApi::class), config('services.google_sheets')));
+
+        // S6 HQ's endpoint for the Master report sheet (#185): every sent staff report and section report is posted to it.
+        // The URL and API key come from config (env only, AD-23).
+        $this->app->singleton(MasterReportSheetApi::class, fn () => new MasterReportSheetApi(config('services.master_report_sheet')));
 
         // Repository contracts (AD-2), each with exactly one implementation registered today,
         // bound by convention — see RepositoryServiceBinder.
