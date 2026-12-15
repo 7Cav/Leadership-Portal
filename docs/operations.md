@@ -26,8 +26,7 @@ php artisan queue:restart    # so running workers pick up the new code
 php artisan portal:tutorial-template
 ```
 
-Without Docker, keep `storage/app` writable by the app, and set the PHP upload limits given under Counseling documents
-below.
+Without Docker, keep `storage/app` writable by the app.
 
 ## Production settings
 
@@ -70,7 +69,6 @@ Each job sets its own timeout and retry limit, which take precedence over the wo
 | `SyncCalendarJob` | 120 s | 3 tries, a minute apart |
 | `SyncQualificationsJob` | 330 s (it reads the full rosters, awards included) | 3 tries, a minute apart |
 | `LinkMissingIdentitiesJob` | 900 s (it reads every training server day by day) | 1 try; waits up to 45 minutes while another run holds the lock |
-| `UploadCounselingDocumentJob` | 120 s | 5 tries, with growing pauses |
 | `PushStaffReportToSheetJob` | 60 s | 5 tries, with growing pauses |
 | `SendRollcallReplyDirectMessage` (a leader's Discord message about new roll call replies, only with CavBot set up) | 30 s | 1 try; a failure is logged, the bell still has it |
 
@@ -203,8 +201,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Practice capture | `CRCON_SERVERS`, `CRCON_BASE_URL`, `CRCON_API_KEY`, `BATTLEMETRICS_BASE_URL`, `BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`, `NIGHTWATCH_BASE_URL`, `NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS` |
 | Steam ID check on save | `STEAM_WEB_API_KEY` (optional; empty saves Steam IDs unchecked) |
 | CavBot (Discord messages) | `CAVBOT_BASE_URL`, `CAVBOT_API_KEY` (optional; with either unset every Discord option is hidden; see below) |
-| Counseling documents to Google Drive | `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY`, `GOOGLE_DRIVE_FOLDER_ID` (see below) |
-| Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the Drive service account's email and key |
+| Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the service account's `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_DRIVE_PRIVATE_KEY` |
 | Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `PORTAL_FIRST_WEEK` (empty: the week of the first roster sync), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
 | In-portal guides | `DOCS_ENABLED` (off: every /docs route answers 404), `DOCS_FEEDBACK_URL` |
 | Demo | `DEMO_TOOLS` (keep false in production) |
@@ -232,37 +229,15 @@ line on the roll call.
 
 A game whose interface is `impossible` is not a gap: its attendance is marked by hand by design.
 
-## Counseling documents and Google Drive
-
-DCS and LOR documents are PDFs kept on the private `counseling` disk, `storage/app/counseling` (the `data/storage`
-folder of the Docker stack, outside `public/`). Back that folder up with the database: a record without its file downloads as
-not found. The portal never serves the folder directly; a document leaves only through its record's download route. Without Docker,
-set PHP `upload_max_filesize` and `post_max_size` to at least 11M so a 10 MB PDF can be uploaded (the Docker image allows
-100M).
-
-To copy each new document to the 7Cav Google Drive as well:
-
-1. In Google Cloud, create a service account (no roles needed) and a JSON key for it.
-2. Put the folder in a shared drive and add the service account's email to the shared drive (or the folder) as
-   Content manager. A service account has no storage of its own, so a folder in someone's My Drive does not work.
-3. Set `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` to the key's `client_email`, `GOOGLE_DRIVE_PRIVATE_KEY` to its
-   `private_key` on one line (line breaks written as `\n`, as in the JSON), and `GOOGLE_DRIVE_FOLDER_ID` to the last
-   part of the folder's URL. Then `docker compose up -d` (or `php artisan config:cache`).
-
-The copy runs on the queue (`UploadCounselingDocumentJob`), up to 5 tries. With any of the three keys unset nothing is
-sent and records show "Portal only". A record that shows "Drive copy failed" after the last try needs its document
-uploaded by hand; the queue worker's log names the record id and why, never the key. The portal only uploads: it
-cannot read, share or delete anything on the Drive, so deleting a record in the portal leaves the Drive copy.
-
 ## Weekly staff reports and Google Sheets
 
 Each sent staff report can be appended as one row to the regiment's reports spreadsheet ("2026 Cav Report Master"),
-the sheet the Weekly Staff Report and Weekly Battalion Report forms fed. It uses the same service account as the
-counseling Drive copy.
+the sheet the Weekly Staff Report and Weekly Battalion Report forms fed. It signs in as a Google Cloud service account.
 
-1. Set up the service account as in the Drive section above. `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` and
-   `GOOGLE_DRIVE_PRIVATE_KEY` are needed; the Drive folder is not. The Google Sheets API must be enabled in the
-   service account's Google Cloud project.
+1. In Google Cloud, create a service account (no roles needed) and a JSON key for it, and enable the Google Sheets API
+   in its project. Set `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` to the key's `client_email` and
+   `GOOGLE_DRIVE_PRIVATE_KEY` to its `private_key` on one line (line breaks written as `\n`, as in the JSON).
+   `GOOGLE_DRIVE_FOLDER_ID` is not needed.
 2. Open the spreadsheet, choose Share, and add the service account's email (the key's `client_email`) as an Editor.
 3. Set `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID` to the long id in the sheet's URL, between `/d/` and `/edit`. The tab
    names default to `Weekly Staff Report 2O26` and `Weekly Battalion Report 2O26` (with the letter O, as the tabs are

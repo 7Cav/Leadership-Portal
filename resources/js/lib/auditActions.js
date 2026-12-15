@@ -31,6 +31,7 @@ export const AUDIT_ACTIONS = {
     'changelog.restored': 'Restored a changelog entry',
     'changelog.technical_setting_changed': 'Changed who sees technical changelog entries',
     'changelog.updated': 'Edited a changelog entry',
+    // Counseling is gone (#1091). Its keys stay so the entries written before still read as words.
     'counseling.appealed': 'Appealed a counseling record',
     'counseling.corrected': 'Corrected a counseling record',
     'counseling.deleted': 'Deleted a counseling record',

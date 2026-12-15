@@ -27,7 +27,7 @@ cd /path/to/stack
 mkdir -p data/storage && sudo chown 33:33 data/storage
 ```
 
-`data/storage` holds the uploads (counseling PDFs, unit patches) and the tutorial copies. The containers run as
+`data/storage` holds the uploads (unit patches) and the tutorial copies. The containers run as
 `www-data`, uid 33. Skip the `chown` and the stack still starts healthy, but every upload fails.
 
 Fill in `.env`:
@@ -90,7 +90,7 @@ docker compose exec portal-app php artisan schedule:list
 
 ## Backups
 
-A backup is the database dump plus `data/storage`. A counseling record without its file downloads as not found.
+A backup is the database dump plus `data/storage`.
 
 ```bash
 mkdir -p ../portal-backups && chmod 700 ../portal-backups

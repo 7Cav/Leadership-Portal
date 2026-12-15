@@ -152,10 +152,10 @@ return [
     ],
 
     /*
-    | Google Drive — where a copy of every counseling document (DCS, LOR) goes (#381, AD-3). A service
-    | account's machine credential, read from env only (AD-23): its email and private key from the
-    | account's JSON key file, and the id of the folder (in a shared drive) it uploads into. Any of the
-    | three unset means documents stay in the portal only and the upload is skipped.
+    | The Google service account the Sheets staff report push signs in as (AD-3). Its machine
+    | credential, read from env only (AD-23): its email and private key from the account's JSON key
+    | file. `folder_id` was the Drive folder counseling documents were copied to; counseling is gone
+    | (#1091) and nothing uploads there now.
     */
     'google_drive' => [
         'service_account_email' => env('GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL'),
