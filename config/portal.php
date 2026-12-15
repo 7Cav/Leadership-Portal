@@ -76,6 +76,11 @@ return [
     // guides so they do not change whenever a real guide is edited.
     'docs_path' => env('DOCS_PATH', ''),
 
+    // What the wiki shows from the portal (#888): `/guidons/{unit}.png` and a unit's order of battle at
+    // `/orbat/{unit}.json` and `.wiki`. Off by default: every one of those addresses answers 404 until S6 has the wiki
+    // ready to show them. The unit patch (`/patches/{unit}.png`) is not behind this switch.
+    'wiki_feed' => (bool) env('WIKI_FEED_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Trusted proxies

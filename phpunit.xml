@@ -33,6 +33,7 @@
         <env name="PORTAL_VERSION" value=""/>
         <env name="SIGN_IN_REQUIRES_ROLE" value="false"/>
         <env name="DOCS_ENABLED" value="false"/>
+        <env name="WIKI_FEED_ENABLED" value="false"/>
         <env name="FEED_ALERT_AFTER_FAILURES" value="3"/>
         <env name="DOCS_FEEDBACK_URL" value=""/>
         <env name="DOCS_PATH" value=""/>

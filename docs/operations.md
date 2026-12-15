@@ -221,6 +221,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Reports to the Master report sheet (S6 HQ endpoint) | `MASTER_REPORT_SHEET_URL` (https), `MASTER_REPORT_SHEET_API_KEY` (see below) |
 | Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `PORTAL_FIRST_WEEK` (empty: the week of the first roster sync), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
 | In-portal guides | `DOCS_ENABLED` (off: every /docs route answers 404), `DOCS_FEEDBACK_URL` |
+| Wiki feed | `WIKI_FEED_ENABLED` (off: the guidon and order of battle addresses answer 404; see below) |
 | Demo | `DEMO_TOOLS` (keep false in production) |
 
 Which of these a game uses is set per game on Administration > Games and servers. A game whose interface has no keys set (or is set to
@@ -326,6 +327,30 @@ a `status` of `error`, or an `error` field, and an HTML page (what Google shows 
 also count as failed and are retried. A 301, 302 or 303 (how a Google Apps Script web app answers a POST) is followed
 without the body; a 307 or 308, which would send the body and its key on, is refused. The key is sent only in the body,
 never logged.
+
+## Wiki feed: guidons and order of battle
+
+The wiki can show a unit's patch, its guidon and a company's order of battle straight from the portal, so a change
+shows on both at once. The patch address (`/patches/{unit}.png`) is always on. The rest is off until
+`WIKI_FEED_ENABLED=true`:
+
+| Address | What it is |
+| --- | --- |
+| `/guidons/{unit}.png` | The unit's guidon, or the nearest one above it, 300 by 216 pixels. 404 when none is saved. |
+| `/orbat/{unit}.json` | A company's, platoon's or section's order of battle: each unit under it in reading order, its lead or a vacancy, and its serving troopers by billet, rank and username. |
+| `/orbat/{unit}.wiki` | The same rows as a wikitext table, to paste into a page. |
+
+`{unit}` is the unit's number, the one in its patch address. Each is public and read-only, carries only what the
+milpacs already show, sets no cookie and is rate limited per address (300 a minute). The order of battle is cached for
+5 minutes in the portal, and every answer may be cached for 15 minutes by the wiki and browsers.
+
+The guidon is drawn on the server by `App\Commands\Units\GuidonDrawing`, a copy of `resources/js/lib/guidon.js`. A
+Pest test holds it to SVGs the JS draws (`tests/Fixtures/guidon-svgs.json`) and a Vitest spec fails when the JS no
+longer draws them: after changing guidon.js, run `node scripts/guidon-fixtures.mjs` and bring the PHP in line.
+
+What S6 does on the wiki, once: allow images from the portal (`$wgAllowExternalImagesFrom`, the portal's address
+with a trailing slash), and create the templates in [wiki-templates.md](wiki-templates.md). The order of battle template
+needs the External Data extension, allowed to read the portal's address. Without it, paste the `.wiki` table instead.
 
 ## CavBot and Discord messages
 

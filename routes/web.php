@@ -61,6 +61,7 @@ use App\Http\Controllers\UnitPatchController;
 use App\Http\Controllers\UnitRosterSyncController;
 use App\Http\Controllers\VersionController;
 use App\Http\Controllers\ViewAsController;
+use App\Http\Controllers\WikiFeedController;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
 use App\Http\Middleware\EnsureRoadmapAccess;
@@ -132,6 +133,29 @@ Route::get('/patches/{unit}.png', [UnitPatchController::class, 'show'])
         PreventCachingAuthenticatedResponses::class,
     ])
     ->name('unit.patch');
+
+// What the wiki shows from the portal (#888): a unit's guidon, and a company's, platoon's or section's order of battle as
+// JSON and as a wikitext table. Public and read-only like the patch, and 404 while `WIKI_FEED_ENABLED` is off. Outside
+// the session and cookie middleware like the patch: no cookie, and a cache may keep each answer.
+$wikiFeed = [
+    EncryptCookies::class,
+    AddQueuedCookiesToResponse::class,
+    StartSession::class,
+    ShareErrorsFromSession::class,
+    PreventRequestForgery::class,
+    ActAsUser::class,
+    HandleInertiaRequests::class,
+    BlockedWhilePreviewing::class,
+    ReadOnlyWhileViewingAs::class,
+    RecordPageVisit::class,
+    PreventCachingAuthenticatedResponses::class,
+];
+Route::get('/guidons/{unit}.png', [WikiFeedController::class, 'guidon'])
+    ->middleware('throttle:wiki-feed')->withoutMiddleware($wikiFeed)->name('wiki.guidon');
+Route::get('/orbat/{unit}.json', [WikiFeedController::class, 'orbat'])
+    ->middleware('throttle:wiki-feed')->withoutMiddleware($wikiFeed)->name('wiki.orbat');
+Route::get('/orbat/{unit}.wiki', [WikiFeedController::class, 'orbatWikitext'])
+    ->middleware('throttle:wiki-feed')->withoutMiddleware($wikiFeed)->name('wiki.orbat_wikitext');
 
 // A member's sensitive bug report: the link security.txt gives, a redirect to a prefilled 7cav.us direct message to the
 // maintainers and the current S6 1IC and 2IC (`SecurityReportController`). Public; the file itself is static. Outside
