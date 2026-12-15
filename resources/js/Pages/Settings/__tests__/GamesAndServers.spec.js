@@ -665,4 +665,16 @@ describe('Games and servers, the Servers tab', () => {
     it('says when no servers have been fetched yet', () => {
         expect(servers({ servers: [] }).text()).toContain('No servers fetched yet');
     });
+
+    // #891: operations, FTXs and classes whose servers could not be read, each with Retry (Admins only).
+    it('lists the events it could not read, and queues a retry', async () => {
+        const eventReads = [{ id: 7, game: 'Squad', event: 'Operation Paper Trail', kind: 'operation', start: '2026-11-15T20:00:00Z', error: 'Training: crcon: unreachable' }];
+        const wrapper = factory({ telemetry: telemetry({ eventReads }) });
+
+        expect(wrapper.get('[data-testid="event-read-7"]').text()).toContain('Operation: Operation Paper Trail (Squad,');
+        expect(wrapper.get('[data-testid="event-read-7"]').text()).toContain('Training: crcon: unreachable');
+        await wrapper.get('[data-testid="event-read-retry-7"]').trigger('click');
+        expect(routerPost).toHaveBeenCalledWith('/settings/servers/event-captures/7/retry', {}, expect.objectContaining({ preserveScroll: true }));
+        expect(factory().find('[data-testid="event-reads"]').exists()).toBe(false);
+    });
 });

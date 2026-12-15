@@ -7,6 +7,7 @@ it('reads attendance only through a real interface: none and impossible read not
         ['crcon', true],
         ['battlemetrics', true],
         ['nightwatch', true],
+        ['dragnet', true],
         ['none', false],
         ['impossible', false],
     ]);

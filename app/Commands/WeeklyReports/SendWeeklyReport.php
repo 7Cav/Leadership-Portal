@@ -2,6 +2,7 @@
 
 namespace App\Commands\WeeklyReports;
 
+use App\Commands\Attendance\MakeupBasis;
 use DateTimeImmutable;
 
 /**
@@ -16,7 +17,7 @@ final readonly class SendWeeklyReport
 {
     /**
      * @param  list<array{trooper_id: int, reason: string}>  $unaccounted
-     * @param  list<array{trooper_id: int, done: bool}>  $makeupChecks
+     * @param  list<array{trooper_id: int, done: bool, makeup?: ?MakeupBasis}>  $makeupChecks  a `done` answer carries what the make-up stood for (#661)
      */
     public function __construct(
         public int $unitId,

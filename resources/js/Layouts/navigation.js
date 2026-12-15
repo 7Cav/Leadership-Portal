@@ -1,6 +1,7 @@
 import {
     PhArrowsClockwise,
     PhBookOpenText,
+    PhChartBar,
     PhClockCounterClockwise,
     PhClipboardText,
     PhEnvelopeSimple,
@@ -14,6 +15,7 @@ import {
     PhKanban,
     PhKey,
     PhListMagnifyingGlass,
+    PhSealQuestion,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -48,6 +50,8 @@ export const NAV_GROUPS = [
             { label: 'Staff reports', href: '/staff-reports', icon: PhUserCheck, feature: 'staffReports', featureValue: 'overview' },
             { label: 'Roster', href: '/roster', icon: PhUsersThree },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
+            // Who plays on the selected game servers, public and training, from the hourly reads.
+            { label: 'Server stats', href: '/server-stats', icon: PhChartBar },
             // ICS: the welcome message a section sends each new trooper, and who has had it.
             { label: 'ICS', title: 'Initial Counseling Statement', href: '/ics', icon: PhEnvelopeSimple },
         ],
@@ -73,6 +77,8 @@ export const NAV_GROUPS = [
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
             { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass, sensitive: true },
             { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints, sensitive: true },
+            // Hand-marked make-ups against what the game servers saw, per trooper and per leader (#661).
+            { label: 'Make-up checks', href: '/settings/makeup-checks', icon: PhSealQuestion, sensitive: true },
         ],
     },
     {

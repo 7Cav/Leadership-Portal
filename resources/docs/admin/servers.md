@@ -3,7 +3,7 @@ title: Servers
 summary: Choose which game servers the portal reads attendance from, which game each one is for, and check that the portal can read them.
 section: admin
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 audience: admin
 page: /settings/games?tab=servers
 ---
@@ -39,6 +39,15 @@ The unit runs a CRCON for each Hell Let Loose server, both WW2 and Vietnam. Once
 2. Leave the public servers unselected, or select them as public: a public server is never read for attendance.
 3. A CRCON server from before this list existed shows as **No longer listed**. It keeps reading the same CRCON it always did; once the new rows are set up, choose **Change** on it, untick **Selected** and save.
 
+## Add the Squad servers
+
+Squad is read through BattleMetrics, by each player's EOS ID.
+
+1. On the **Games** tab, edit Squad: set **Attendance read by** to **BattleMetrics** and keep **EOS ID** among its **Player ID kinds**. Add **Steam ID** too if troopers link their Steam ID for Squad: a player BattleMetrics knows only by a Steam ID is then read by it.
+2. **Fetch servers** lists the servers the BattleMetrics key has RCON access to. The Squad servers only show once the Squad staff have given that key access to them.
+3. For each Squad training server, set **Game** to Squad, set **Type** to training and choose **Save as Squad training server**.
+4. Open Squad's **Reading** status and choose **Test again** to check the portal can read them.
+
 ## Check what each game reads
 
 1. On the **Games** tab, **Reading** says for each game whether its attendance is read. Choose it to open the game's connections.
@@ -52,4 +61,4 @@ The unit runs a CRCON for each Hell Let Loose server, both WW2 and Vietnam. Once
 2. The portal reads each of its servers over the last ten minutes, the same way a capture does, and lists what each one answered. It only reads: nothing is sent to the game server and no attendance is marked.
 3. The outcome is kept as that server's last read or last failure.
 
-> [!good-to-know] What this changes, and how to undo it: once a game has a selected server, only its selected training servers are read for attendance; a public one never is. Untick **Selected** and save to stop reading a server. A server the services no longer list is marked **No longer listed** and is kept, so its past captures still show.
+> [!good-to-know] What this changes, and how to undo it: once a game has a selected server, only its selected training servers are read for practice attendance; a public one never is. Operations, FTXs and S7 classes are the exception: they are read on the game's training and public servers alike, since they are often played on a public one. Untick **Selected** and save to stop reading a server. A server the services no longer list is marked **No longer listed** and is kept, so its past captures still show.

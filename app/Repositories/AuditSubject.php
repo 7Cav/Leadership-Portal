@@ -22,6 +22,7 @@ use App\Models\IcsKindOverride;
 use App\Models\IcsRecord;
 use App\Models\IdentitySource;
 use App\Models\Loa;
+use App\Models\PlatoonFtx;
 use App\Models\PlatoonTrainingTopic;
 use App\Models\PortalRoleGrant;
 use App\Models\ReportEditRequest;
@@ -87,6 +88,7 @@ final class AuditSubject
         UnitTemplateChoice::class => ['unit', 'template'],
         PlatoonTrainingTopic::class => ['unit'],
         TrainingPlan::class => ['unit'],
+        PlatoonFtx::class => ['platoon'],
         CrossSectionSighting::class => ['trooper', 'practice.section'],
         TrooperCourse::class => ['trooper', 'course'],
         TrooperGameIdentity::class => ['trooper', 'game'],
@@ -117,6 +119,7 @@ final class AuditSubject
         IcsBotSend::class => ['status' => 'IMO.Bot', 'error' => 'Why not sent'],
         Template::class => ['name' => 'Name', 'enabled' => 'Switched on'],
         TrainingPlan::class => ['status' => 'Status'],
+        PlatoonFtx::class => ['title' => 'Name', 'starts_at' => 'Starts', 'ends_at' => 'Ends'],
         ReportEditRequest::class => ['status' => 'Edit request'],
         PlatoonTrainingTopic::class => ['subject' => 'Topic', 'enforced' => 'Enforced'],
         TrooperCourse::class => ['status' => 'Status'],
@@ -225,6 +228,8 @@ final class AuditSubject
                 .($rel($target, 'template') !== null ? ': "'.$rel($target, 'template')->name.'"' : ''),
             $target instanceof PlatoonTrainingTopic => 'Training topic '.$unit($rel($target, 'unit')).$week($target->week_start),
             $target instanceof TrainingPlan => 'Training plan '.$unit($rel($target, 'unit')).', '.$target->month,
+            $target instanceof PlatoonFtx => 'Platoon FTX '.$unit($rel($target, 'platoon')).' "'.Str::limit((string) $target->title, 60).'"'
+                .($target->starts_at !== null ? ', '.WeekLabel::date($target->starts_at) : ''),
             $target instanceof CrossSectionSighting => $trooper($rel($target, 'trooper')).' at '.$unit($rel($target, 'practice.section')).$week($target->week_start),
             $target instanceof TrooperCourse => ($rel($target, 'course')?->name ?? 'A course').' for '.$trooper($rel($target, 'trooper')),
             $target instanceof TrooperGameIdentity => ($rel($target, 'game')?->name ?? 'Game').' identity of '.$trooper($rel($target, 'trooper')),
