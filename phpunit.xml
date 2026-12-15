@@ -67,6 +67,9 @@
         <env name="NIGHTWATCH_BASE_URL" value="https://nightwatch.to/api/public/stats"/>
         <env name="NIGHTWATCH_API_KEY" value=""/>
         <env name="NIGHTWATCH_SERVER_IDS" value=""/>
+        <env name="SERVER_STATS_ENABLED" value="true"/>
+        <env name="SERVER_STATS_CATCH_UP_HOURS" value="6"/>
+        <env name="SERVER_STATS_RETENTION_DAYS" value="365"/>
         <env name="STEAM_WEB_API_KEY" value=""/>
         <!-- The Google service account (Sheets push): unset, so no test can reach Google. -->
         <env name="GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL" value=""/>
