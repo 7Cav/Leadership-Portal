@@ -93,22 +93,7 @@ Splitting it in two limits the app to `SELECT`, `INSERT`, `UPDATE` and `DELETE`.
 migration account, used only by the one-off `migrate` service. The app needs nothing more: it never creates a table,
 locks one with `LOCK TABLES` or makes a temporary one at run time, and the tutorial's practice copies are SQLite files.
 
-1. Back up the database (see [Backups](#backups)).
-2. Create the DML-only account, with a new password (`openssl rand -hex 24`). Pick a name the database does not have
-   yet, `portal_app` below:
-
-   ```bash
-   docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" --init-command="SET @app_user=\"portal_app\", @app_password=\"NEW_PASSWORD\"" "$MYSQL_DATABASE"' < docker/mysql/create-app-user.sql
-   ```
-
-   The script is in this repo, not in the stack directory: pipe it from a checkout, or copy it over first. It stops
-   without changes when the account exists already, so it cannot be pointed at the full-rights account by mistake.
-3. In `.env`, move the current `DB_USERNAME` and `DB_PASSWORD` to `DB_MIGRATE_USERNAME` and `DB_MIGRATE_PASSWORD`. Set
-   `DB_USERNAME` and `DB_PASSWORD` to the new account, and add `AUTORUN_LARAVEL_MIGRATION=false`.
-4. Apply it: `docker compose up -d --wait`. `portal-app`, `queue` and `scheduler` now run with the DML-only account.
-   Compose clears `DB_MIGRATE_USERNAME` and `DB_MIGRATE_PASSWORD` in their environment, so they never see the
-   migration account.
-5. Every deploy from then on migrates before it starts the new containers:
+1. Make every deploy migrate before it starts the new containers. Change the server's deploy command to:
 
    ```bash
    docker compose pull
@@ -116,15 +101,34 @@ locks one with `LOCK TABLES` or makes a temporary one at run time, and the tutor
    docker compose up -d --wait
    ```
 
-   The server's deploy command needs the middle line too. Without it, a release with a new migration starts against
-   the old schema.
+   Do this first. It is safe on its own: while `DB_MIGRATE_USERNAME` is unset, `migrate` uses `DB_USERNAME`, the
+   full-rights account, and the start-up migrate that follows finds nothing to do. The other way round, a release
+   published after step 4 but before this change starts new code on the old schema, and its health check can still
+   pass.
+2. Back up the database (see [Backups](#backups)).
+3. Create the DML-only account, with a new password (`openssl rand -hex 24`). Pick a name the database does not have
+   yet, `portal_app` below. Copy `docker/mysql/create-app-user.sql` from this repo into the stack directory first, then
+   run this from the stack directory:
 
-Set all three together. With `AUTORUN_LARAVEL_MIGRATION` still on, `portal-app` tries to migrate with the DML-only
-account and fails to start on any release that has a migration. With the migration account set but not created,
-`migrate` cannot connect.
+   ```bash
+   docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" --init-command="SET @app_user=\"portal_app\", @app_password=\"NEW_PASSWORD\"" "$MYSQL_DATABASE"' < create-app-user.sql
+   ```
+
+   It stops without changes when the account exists already, so it cannot be pointed at the full-rights account by
+   mistake.
+4. In `.env`, move the current `DB_USERNAME` and `DB_PASSWORD` to `DB_MIGRATE_USERNAME` and `DB_MIGRATE_PASSWORD`. Set
+   `DB_USERNAME` and `DB_PASSWORD` to the new account, and add `AUTORUN_LARAVEL_MIGRATION=false`. Then apply it with
+   `docker compose up -d --wait`. `portal-app`, `queue` and `scheduler` now run with the DML-only account. Compose
+   clears `DB_MIGRATE_USERNAME` and `DB_MIGRATE_PASSWORD` in their environment, so they never see the migration
+   account.
+
+Set the three keys of step 4 together. With `AUTORUN_LARAVEL_MIGRATION` still on, `portal-app` tries to migrate with
+the DML-only account and fails to start on any release that has a migration. With the migration account set but not
+created, `migrate` cannot connect.
 
 On a fresh install, set all five keys before the first `up`: the mysql image then creates `DB_MIGRATE_USERNAME` as the
-full-rights account. Run `docker compose run --rm migrate`, then step 2 above, then `docker compose up -d --wait`.
+full-rights account. Run `docker compose run --rm migrate`, then step 3 above with `@app_user` and `@app_password`
+set to the `DB_USERNAME` and `DB_PASSWORD` already in `.env`, then `docker compose up -d --wait`.
 
 `DB_USERNAME` and `DB_PASSWORD` stay the app's account in both setups, and nothing changes until
 `DB_MIGRATE_USERNAME` is set. To go back, put the migration account in `DB_USERNAME` and `DB_PASSWORD` again and remove
