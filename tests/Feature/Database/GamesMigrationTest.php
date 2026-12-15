@@ -57,6 +57,16 @@ function serverStatsMigration(): object
     return require database_path('migrations/2026_12_13_100000_create_server_stats_tables.php');
 }
 
+function eventCapturesMigration(): object
+{
+    return require database_path('migrations/2026_12_14_000200_create_event_captures.php');
+}
+
+function platoonFtxesMigration(): object
+{
+    return require database_path('migrations/2026_12_14_000300_create_platoon_ftxes.php');
+}
+
 function unitGameMigration(): object
 {
     return require database_path('migrations/2026_11_02_100000_add_game_id_to_units_table.php');
@@ -69,12 +79,19 @@ function unitGameMigration(): object
 // before the games table too, and so do the #183 connections table, the kept identities table, the #1002 rejections and
 // the #1032 index on a capture player's `(game_id, platform_id)`. So do the server stats tables, which point at
 // `game_servers`.
+// On MySQL so do the make-up event captures and the
+// platoon FTXs, which point at `games`; the FTX migration also takes its columns off other tables, which SQLite would
+// rebuild, so like `units.game_id` they stay there on SQLite.
 function rollBackToPlatformEnum(): void
 {
     if (DB::getDriverName() === 'mysql') {
         unitGameMigration()->down();
     }
     growingTableIndexesMigration()->down();
+    if (DB::getDriverName() === 'mysql') {
+        platoonFtxesMigration()->down();
+        eventCapturesMigration()->down();
+    }
     serverStatsMigration()->down();
     identityRejectionsMigration()->down();
     keptIdentitiesMigration()->down();
@@ -93,6 +110,10 @@ function restoreGames(): void
     keptIdentitiesMigration()->up();
     identityRejectionsMigration()->up();
     serverStatsMigration()->up();
+    if (DB::getDriverName() === 'mysql') {
+        eventCapturesMigration()->up();
+        platoonFtxesMigration()->up();
+    }
     growingTableIndexesMigration()->up();
     if (DB::getDriverName() === 'mysql') {
         unitGameMigration()->up();
