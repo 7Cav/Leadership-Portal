@@ -83,6 +83,10 @@ return [
         // there is read, to date an ELOA, never its contents. Unset means PAFs are not followed and an ELOA
         // starts on the day its report was posted.
         'paf_node' => filter_var(env('SEVENCAV_FORUM_PAF_NODE'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null,
+        // IMO.Bot (Epic 11): a forum API key for the IMO.Bot account alone, a user key and never a super user key, so the
+        // portal can only ever post as IMO.Bot. Scopes: conversation:read and conversation:write. Env only (AD-23). Empty
+        // means IMO.Bot sends nothing, whatever IMOBOT_ENABLED says.
+        'imobot_api_key' => env('IMOBOT_FORUM_API_KEY'),
     ],
 
     /*

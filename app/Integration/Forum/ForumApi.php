@@ -13,7 +13,10 @@ use App\Integration\Forum\Requests\ExportCalendarRequest;
 use App\Integration\Forum\Requests\FetchProfileRequest;
 use App\Integration\Forum\Requests\FetchThreadPostsRequest;
 use App\Integration\Forum\Requests\FetchThreadRequest;
+use App\Integration\Forum\Requests\InviteToConversationRequest;
 use App\Integration\Forum\Requests\ListForumThreadsRequest;
+use App\Integration\Forum\Requests\ReplyToConversationRequest;
+use App\Integration\Forum\Requests\StartConversationRequest;
 use Carbon\CarbonImmutable;
 use JsonException;
 use Saloon\Exceptions\Request\FatalRequestException;
@@ -46,6 +49,11 @@ use TypeError;
  *
  * And it is the read path to the forum calendar (#751): {@see exportCalendar()} reads the calendar's public iCalendar
  * export, with no credential, and only that.
+ *
+ * Its one write path is IMO.Bot (Epic 11): {@see startBotConversation()}, {@see inviteToBotConversation()} and
+ * {@see replyInBotConversation()}, with the IMO.Bot account's own key (`imobot_api_key`, env only, AD-23). That key is a
+ * user key, sent alone as `XF-Api-Key` and never with an `XF-Api-User` header, so the forum runs every call as IMO.Bot and
+ * the portal cannot post as anyone else through this seam.
  */
 class ForumApi
 {
@@ -253,6 +261,86 @@ class ForumApi
     public function threadUrl(int $threadId): string
     {
         return rtrim($this->config['base_url'], '/')."/threads/{$threadId}/";
+    }
+
+    /** Whether IMO.Bot has its forum key on this install (Epic 11). Whether the feature is on is `portal.imobot`'s. */
+    public function botConfigured(): bool
+    {
+        $key = $this->config['imobot_api_key'] ?? null;
+
+        return (bool) config('portal.imobot') && is_string($key) && trim($key) !== '';
+    }
+
+    /**
+     * Starts a forum conversation from IMO.Bot with `$recipientIds` (forum user ids), titled `$title`, with `$message`
+     * (BBCode) as its first post: open for replies, closed to invites. Returns the conversation id.
+     *
+     * @param  list<int>  $recipientIds
+     *
+     * @throws ForumRequestException when no IMO.Bot key is set, or the forum refuses, fails or answers with no conversation
+     */
+    public function startBotConversation(array $recipientIds, string $title, string $message): int
+    {
+        $data = $this->sendForJson(
+            $this->withBotKey(new StartConversationRequest(array_values(array_unique(array_map('intval', $recipientIds))), $title, $message)),
+            ForumRequestException::conversationFailed(...),
+        );
+
+        $id = $data['conversation']['conversation_id'] ?? null;
+
+        if (! is_int($id) && ! (is_string($id) && ctype_digit($id))) {
+            throw ForumRequestException::malformedConversation();
+        }
+
+        return (int) $id;
+    }
+
+    /**
+     * Has IMO.Bot invite `$recipientIds` (forum user ids) into a conversation it started.
+     *
+     * @param  list<int>  $recipientIds
+     *
+     * @throws ForumRequestException when no IMO.Bot key is set, or the forum refuses or fails
+     */
+    public function inviteToBotConversation(int $conversationId, array $recipientIds): void
+    {
+        $this->sendForJson(
+            $this->withBotKey(new InviteToConversationRequest($conversationId, array_values(array_unique(array_map('intval', $recipientIds))))),
+            ForumRequestException::conversationFailed(...),
+        );
+    }
+
+    /**
+     * Posts `$message` (BBCode) from IMO.Bot in a conversation it is in.
+     *
+     * @throws ForumRequestException when no IMO.Bot key is set, or the forum refuses or fails
+     */
+    public function replyInBotConversation(int $conversationId, string $message): void
+    {
+        $this->sendForJson($this->withBotKey(new ReplyToConversationRequest($conversationId, $message)), ForumRequestException::conversationFailed(...));
+    }
+
+    /** The forum's address of a conversation, for Open the PM. */
+    public function conversationUrl(int $conversationId): string
+    {
+        return rtrim($this->config['base_url'], '/')."/conversations/{$conversationId}/";
+    }
+
+    /**
+     * Applies IMO.Bot's own key, and only that: no `XF-Api-User`, so the forum runs the call as IMO.Bot. Checked before
+     * sending, so a missing key fails here.
+     */
+    private function withBotKey(Request $request): Request
+    {
+        $key = $this->config['imobot_api_key'] ?? null;
+
+        if (! is_string($key) || trim($key) === '') {
+            throw ForumRequestException::botKeyMissing();
+        }
+
+        $request->headers()->add('XF-Api-Key', $key);
+
+        return $request;
     }
 
     /**
