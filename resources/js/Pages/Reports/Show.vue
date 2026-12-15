@@ -229,6 +229,12 @@ function saveDraft() {
                 rearm();
             }
         },
+        // Another visit (the send, a platoon topic) interrupted this one, which never landed: the edits are unsaved
+        // again and are saved once more. A send in flight re-arms itself if it fails, so no save goes out under it.
+        onCancel: () => {
+            if (save.state === 'saving') save.state = 'pending';
+            if (!sending.value) rearm();
+        },
         onError: (errors) => saveFailed(Object.values(errors)[0]),
         onHttpException: (response) => {
             saveFailed(httpProblem(response, 'The portal could not save your draft. Try again.'));

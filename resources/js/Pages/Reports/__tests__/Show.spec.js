@@ -233,6 +233,78 @@ describe('Reports/Show', () => {
         expect(closeAsks()).toBe(false);
     });
 
+    it('retries a draft save that another visit interrupts, then stops guarding leaving (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        await flushPromises();
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Saving');
+
+        // Inertia 3: a new non-async visit interrupts this one, which then only fires onCancel and onFinish.
+        put.mock.calls[0][2].onCancel();
+        await flushPromises();
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Unsaved changes');
+        expect(closeAsks()).toBe(true);
+
+        vi.advanceTimersByTime(900);
+        expect(put).toHaveBeenCalledTimes(2);
+        expect(put.mock.calls[1][1].notes).toBe('Comms tighter.');
+        put.mock.calls[1][2].onSuccess();
+        await flushPromises();
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Draft saved');
+        expect(closeAsks()).toBe(false);
+    });
+
+    it('saves the draft again when a send interrupts its save and is refused (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        expect(put).toHaveBeenCalledTimes(1);
+        // The send interrupts the save in flight as it goes out, then comes back 422.
+        post.mockImplementation((url, data, options) => {
+            put.mock.calls[0][2].onCancel();
+            options.onError({ report: 'Give a reason for sending with checks open.' });
+            options.onFinish();
+        });
+
+        await wrapper.get('[data-testid="send-anyway"]').trigger('click');
+        await flushPromises();
+        document.querySelector('[data-testid="send-confirm"]').click();
+        await flushPromises();
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Unsaved changes');
+
+        vi.advanceTimersByTime(900);
+        expect(put).toHaveBeenCalledTimes(2);
+        put.mock.calls[1][2].onSuccess();
+        await flushPromises();
+        expect(wrapper.get('[data-testid="save-state"]').text()).toContain('Draft saved');
+        expect(closeAsks()).toBe(false);
+    });
+
+    it('does not start a draft save while a send that interrupted the last one is still out (#1023)', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountShow();
+
+        await wrapper.get('#report-notes').setValue('Comms tighter.');
+        vi.advanceTimersByTime(900);
+        post.mockImplementation(() => put.mock.calls[0][2].onCancel());
+
+        await wrapper.get('[data-testid="send-anyway"]').trigger('click');
+        await flushPromises();
+        document.querySelector('[data-testid="send-confirm"]').click();
+        await flushPromises();
+        vi.advanceTimersByTime(2000);
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(put).toHaveBeenCalledTimes(1);
+    });
+
     it('records a reason for an unaccounted trooper and saves it with the draft', async () => {
         vi.useFakeTimers();
         const wrapper = mountShow();
