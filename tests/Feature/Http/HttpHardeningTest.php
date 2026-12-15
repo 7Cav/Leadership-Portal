@@ -31,19 +31,19 @@ it('still answers for the APP_URL host in production', function () {
 });
 
 it('refuses the e2e sign-in route without both e2e and its dedicated database, even when a cached route table carries it', function () {
-    User::factory()->create(['username' => 'Jarvis.A']);
+    User::factory()->create(['username' => 'Joyner.P']);
 
     // What a `route:cache` built under APP_ENV=e2e would hold: the route, registered.
     app()['env'] = 'e2e';
     Route::middleware('web')->group(base_path('routes/web.php'));
     app()['env'] = 'testing';
 
-    $this->get('/__e2e/login/Jarvis.A')->assertNotFound();
+    $this->get('/__e2e/login/Joyner.P')->assertNotFound();
     $this->assertGuest();
 
     app()['env'] = 'e2e';
     // This suite uses in-memory SQLite. Only Playwright's e2e.sqlite may sign in through this route.
-    $this->get('/__e2e/login/Jarvis.A')->assertNotFound();
+    $this->get('/__e2e/login/Joyner.P')->assertNotFound();
     $this->assertGuest();
 });
 

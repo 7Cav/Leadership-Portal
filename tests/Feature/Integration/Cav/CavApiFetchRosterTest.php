@@ -26,15 +26,15 @@ function frEmptyRoster(): MockResponse
 function frRosterRow(string $roster = 'ROSTER_TYPE_COMBAT', array $overrides = []): array
 {
     return [...[
-        'user' => ['userId' => '3', 'username' => 'Jarvis.A'],
+        'user' => ['userId' => '3', 'username' => 'Joyner.P'],
         'rank' => ['rankShort' => 'MG', 'rankFull' => 'Major General', 'rankImageUrl' => '', 'rankId' => '4'],
-        'realName' => 'Adam Jarvis',
+        'realName' => 'Paul Joyner',
         'uniformUrl' => '',
         'roster' => $roster,
         'primary' => ['positionTitle' => 'Regimental Technical Aide', 'positionId' => '773'],
         'secondaries' => [],
-        'joinDate' => '2012-05-18',
-        'promotionDate' => '2025-05-16',
+        'joinDate' => '2014-03-11',
+        'promotionDate' => '2025-04-22',
         'discordId' => '',
         'lastForumPostDate' => '',
         'mos' => '255N',
