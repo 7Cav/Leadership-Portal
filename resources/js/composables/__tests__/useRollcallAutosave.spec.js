@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { enableAutoUnmount, mount } from '@vue/test-utils';
-import { DEBOUNCE_MS, messageFor, useRollcallAutosave, whenLeft } from '../useRollcallAutosave';
+import { DEBOUNCE_MS, LEAVE_WAIT_MS, messageFor, useRollcallAutosave, whenLeft } from '../useRollcallAutosave';
 
 let visitGuard = null;
 // `visit` hands the repeated visit to the guard first, as Inertia's own `before` event does.
@@ -311,7 +311,7 @@ describe('rollcall autosave', () => {
         vi.unstubAllGlobals();
     });
 
-    it('still leaves when the save on the way out fails, and goes where the leader clicked last', async () => {
+    it('still leaves when the save on the way out fails, and drops other visits while it waits', async () => {
         let answer;
         const post = vi.fn(() => new Promise((resolve) => (answer = resolve)));
         const save = setup(post);
@@ -320,8 +320,9 @@ describe('rollcall autosave', () => {
 
         save.queue(1, 'status', 'present', { holdMs: 6000 });
         expect(visitGuard({ detail: { visit: { url: '/reports', method: 'get', data: {}, only: [], except: [] } } })).toBe(false);
-        // A second click while the save is on its way waits too, without asking again.
+        // A second click, or the page reloading itself, while the save is on its way is dropped without asking again.
         expect(visitGuard({ detail: { visit: { url: '/roster', method: 'get', data: {}, only: [], except: [] } } })).toBe(false);
+        expect(visitGuard({ detail: { visit: { url: '/rollcall/12', method: 'get', data: {}, only: [], except: [] } } })).toBe(false);
         expect(confirm).toHaveBeenCalledTimes(1);
 
         answer({ ok: false, status: 500, data: {} });
@@ -329,7 +330,22 @@ describe('rollcall autosave', () => {
 
         expect(save.state.value).toBe('error');
         expect(visit).toHaveBeenCalledTimes(1);
-        expect(visit).toHaveBeenCalledWith('/roster', { method: 'get', data: {}, only: [], except: [] });
+        expect(visit).toHaveBeenCalledWith('/reports', { method: 'get', data: {}, only: [], except: [] });
+        vi.unstubAllGlobals();
+    });
+
+    it('leaves anyway once the save on the way out has had no answer for a while', async () => {
+        const post = vi.fn(() => new Promise(() => {}));
+        const save = setup(post);
+        vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
+
+        save.queue(1, 'status', 'present', { holdMs: 6000 });
+        expect(visitGuard({ detail: { visit: { url: '/reports', method: 'get', data: {}, only: [], except: [] } } })).toBe(false);
+        await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS - 1);
+        expect(visit).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(visit).toHaveBeenCalledWith('/reports', { method: 'get', data: {}, only: [], except: [] });
         vi.unstubAllGlobals();
     });
 
