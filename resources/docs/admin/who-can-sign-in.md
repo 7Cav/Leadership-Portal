@@ -1,0 +1,38 @@
+---
+title: Who can sign in
+summary: See which serving troopers can sign in to the portal, and why each one can.
+section: admin
+order: 12
+audience: admin
+page: /settings/who-can-sign-in
+---
+
+> [!why] The portal is for 7Cav leadership: a serving trooper signs in only with a role in it. When someone opens a ticket because they were turned away, this page shows whether the portal agrees, and what would let them in.
+
+## Check one person
+
+1. Open **Administration**, then **Who can sign in**.
+2. Type part of their name or billet in the search box, such as "Pike.S" or "platoon sergeant".
+3. Their row lists every role that lets them sign in, such as "Leads 1/A/1-7" or "Staff grant S1". To see someone the portal turns away, set the first chip to **Cannot sign in** or **Everyone**: their row reads "No leadership role".
+
+The page reads the roster the portal holds now, so a billet change shows here after the next roster sync. "Never signed in" means nobody has signed in with that milpac yet: the row shows what they would get on their first sign-in.
+
+## What lets someone in
+
+Any one of these is enough:
+
+- **Admin**: the Admin flag, or **Admin by billet** for an approved Regimental HQ, S6 1IC or S6 2IC billet.
+- **Leads** a unit by their billet, or is its **Acting lead**.
+- **Regimental HQ** or **Battalion HQ** staff, placed on the regiment or a battalion itself.
+- A **Staff grant** in force, or the **Oversight** of a unit.
+- A **Leadership billet** by its title alone: any command team billet (SL and ASL up to the regiment's), or a title in the list below.
+- **S6 HQ**: the S6 1IC or S6 2IC title, approved as an Admin billet or not yet.
+- **HQ staff** placed on a platoon, company or battalion HQ, who send a weekly staff report.
+
+Pick one in the second chip to list everyone who holds it.
+
+## Check the titles
+
+**Titles that count by name** lists the titles that let their holders in whatever else they hold, with who holds each now. A title that nobody serving holds shows a warning: it may be vacant, or written differently from how Cav names the billet. Ask S6 to correct the spelling in the portal's settings.
+
+> [!good-to-know] When the sign-in rule is switched off for the portal, every serving trooper can sign in and the page says so. The list then shows who would pass with it on.

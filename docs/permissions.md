@@ -149,6 +149,7 @@ No = refused (the page answers 403 or 404, or the control is not shown).
 | Template preview filled from a real section | All | All | No | Own | Own | Own | Own | Own | No | Read | Target |
 | Audit log | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
 | Activity log (pages each user opened) | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
+| Who can sign in (every serving trooper against the sign-in rule) | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
 | Placement changes (moves between units) | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
 | Demo data page (only when `DEMO_TOOLS=true`) | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
 
