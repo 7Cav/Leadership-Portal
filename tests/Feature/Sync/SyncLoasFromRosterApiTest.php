@@ -62,12 +62,12 @@ function otherApiLoa(): array
     return rosterApiLoa(['threadId' => '109999', 'subject' => ['userId' => '7', 'username' => 'Hart.A', 'milpacId' => '70']]);
 }
 
-function rosterSyncRun(bool $full = false): void
+function rosterSyncRun(bool $full = false, bool $acceptDeletes = false): void
 {
     config(['services.cav.api_key' => 'cav7_test-key']);
     app()->instance(CavApi::class, new CavApi(['base_url' => 'https://api.7cav.us', 'api_key' => 'cav7_test-key']));
 
-    app(SyncLoasHandler::class)->handle('system', $full);
+    app(SyncLoasHandler::class)->handle('system', $full, $acceptDeletes);
 }
 
 function latestRosterLoaRun(): SyncRun
@@ -590,13 +590,13 @@ function rosterApiListing(array $threadIds, string $forum = 'LOA_FORUM_1_7'): ar
  */
 describe('a list that leaves out more than a few withdrawn LOAs', function () {
     /** `$stored` LOAs stored, the API lists all but the last `$gone`, a full run; how many of them are left. */
-    function afterFullRunMissing(int $stored, int $gone): int
+    function afterFullRunMissing(int $stored, int $gone, bool $acceptDeletes = false): int
     {
         $threads = range(500001, 500000 + $stored);
         storedRosterLoas($threads);
         rosterApiReturns(rosterApiListing(array_slice($threads, 0, $stored - $gone)));
 
-        rosterSyncRun(full: true);
+        rosterSyncRun(full: true, acceptDeletes: $acceptDeletes);
 
         return Loa::query()->whereIn('forum_thread_id', $threads)->count();
     }
@@ -632,6 +632,28 @@ describe('a list that leaves out more than a few withdrawn LOAs', function () {
 
     it('deletes up to three whatever the share', function () {
         expect(afterFullRunMissing(stored: 4, gone: 3))->toBe(1);
+    });
+
+    it('says how to let the deletes through when the threads really are gone', function () {
+        afterFullRunMissing(stored: 5, gone: 4);
+
+        expect(latestRosterLoaRun()->error)->toContain('portal:sync-loas --full --now --accept-deletes');
+    });
+
+    it('deletes them all when the run is told the threads really are gone', function () {
+        expect(afterFullRunMissing(stored: 400, gone: 26, acceptDeletes: true))->toBe(374)
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Success)
+            ->and(latestRosterLoaRun()->inactivated)->toBe(26);
+    });
+
+    it('still refuses an empty list when the run is told to accept deletes', function () {
+        storedRosterLoas(range(500001, 500005));
+        rosterApiReturns([]);
+
+        rosterSyncRun(full: true, acceptDeletes: true);
+
+        expect(Loa::query()->whereBetween('forum_thread_id', [500001, 500005])->count())->toBe(5)
+            ->and(latestRosterLoaRun()->error)->toContain('listed no leave');
     });
 
     it('refuses four out of five', function () {
