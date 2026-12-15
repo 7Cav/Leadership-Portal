@@ -107,18 +107,10 @@ interface TrooperPlacementRepository
     public function unitsOfTroopersAtWeekEnd(Collection $troopers, CarbonInterface $weekStart): array;
 
     /**
-     * The troopers placed in `$unitId` when the Cav week starting `$weekStart` ended, by {@see unitOfTrooperAtWeekEnd()}:
-     * a past week's HQ staff as they stood then, not as they stand now. Ordered by trooper id.
-     *
-     * @return list<int>
-     *
-     * @throws InvalidArgumentException when `$weekStart` is not a Saturday 00:00 UTC.
-     */
-    public function trooperIdsInUnitAtWeekEnd(int $unitId, CarbonInterface $weekStart): array;
-
-    /**
-     * {@see trooperIdsInUnitAtWeekEnd()} for many units at once, in a fixed number of queries: unit id => trooper ids,
-     * for every unit given (an empty list for one nobody stood in then).
+     * The troopers placed in each of `$unitIds` when the Cav week starting `$weekStart` ended, by
+     * {@see unitOfTrooperAtWeekEnd()}: a past week's HQ staff as they stood then, not as they stand now. In a fixed number
+     * of queries: unit id => trooper ids ordered by trooper id, for every unit given (an empty list for one nobody stood
+     * in then).
      *
      * @param  list<int>  $unitIds
      * @return array<int, list<int>>
@@ -148,7 +140,10 @@ interface TrooperPlacementRepository
      * the history puts them at the end of the week ({@see PlacementWeeks::sectionIn()}), so a trooper who moved during
      * it is on one section's roster, the one they moved to, and a section anywhere under `$unit` must be that one. They
      * must also have served that week: serving now, or gone with a `departed_at` after the week opened. A trooper who
-     * left before that date was recorded never counts in a past week. One query, however many troopers.
+     * left before that date was recorded never counts in a past week. A section deactivated, or under a unit
+     * deactivated, before the week ended counts nowhere in it ({@see Unit::activeThrough()}, #1022), as it counted
+     * nowhere while the week ran; one deactivated only after the week ended still counts for it. One query, however
+     * many troopers.
      *
      * @throws InvalidArgumentException when either bound is not a Saturday 00:00 UTC.
      */

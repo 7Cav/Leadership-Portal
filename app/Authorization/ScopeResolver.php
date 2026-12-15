@@ -425,8 +425,8 @@ class ScopeResolver
 
     /**
      * The units the user commands (real authority: billet, acting leads or a held billet, never a grant or Admin) whose
-     * subtree holds `$unitId`, lowest echelon first. The counseling rules (#381) ask at which echelon a leader reaches a
-     * trooper, not just whether they do, so they read the commands themselves rather than {@see commandsUnit()}.
+     * subtree holds `$unitId`, lowest echelon first. The report edit rules ask whether a leader reaches a unit from above
+     * it, not just whether they do, so they read the commands themselves rather than {@see commandsUnit()}.
      *
      * @return Collection<int, Unit>
      */
@@ -809,12 +809,11 @@ class ScopeResolver
 
     /**
      * Whether `$trooper` is the user's own milpac (decided 2026-10-28): every signed-in trooper may open their own
-     * milpac page read-only, with no command and no grant, and see their own DCSs and LORs on it. Only for the person
-     * really signed in, as themselves: never while they act as someone ({@see RealActor}), so acting as a person opens
-     * their page only as far as the actor's command reaches it and never shows their DCSs through this rule, and never
-     * during a view-as preview, which shows what its target would see. It widens nothing else: {@see canSee()} is
-     * unchanged, so the roster and every other page still list only the scope, and only the milpac page, its counseling
-     * downloads, the staff member's own practice entries and the trooper search's own row ask this.
+     * milpac page read-only, with no command and no grant. Only for the person really signed in, as themselves: never
+     * while they act as someone ({@see RealActor}), so acting as a person opens their page only as far as the actor's
+     * command reaches it, and never during a view-as preview, which shows what its target would see. It widens nothing
+     * else: {@see canSee()} is unchanged, so the roster and every other page still list only the scope, and only the
+     * milpac page, the staff member's own practice entries and the trooper search's own row ask this.
      */
     public function isOwnTrooper(User $user, Trooper $trooper): bool
     {

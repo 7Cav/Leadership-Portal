@@ -694,84 +694,6 @@ above pick any section in their scope, and a section outside it answers 404.
   sent there. Marked as `ics.marked_sent`, taken back as `ics.unmarked`.
 - The portal sends nothing itself: the leader sends the forum PM.
 
-### Counseling (DCS and LOR)
-
-Switched off unless `COUNSELING_ENABLED` is true (decided 2026-12-05: counseling is outside the scope S6 HQ set for
-the portal). While off, the panel is not sent, every counseling route answers 404 and the guide is hidden from everyone;
-records already filed stay in the database and come back as they were when it is switched on.
-
-On a trooper's milpac page, the Counseling panel holds their Developmental Counseling Statements (DCS) and Letters of
-Reprimand (LOR), newest first. Who may file and see which is in [permissions.md](permissions.md#counseling-dcs-and-lor).
-A trooper sees their own records on their own page and downloads them, read only: nobody files on, corrects or deletes
-their own (an Admin by the flag excepted). Acting as someone never shows their records through this: only what the
-acting identity's command shows.
-
-- File a record: the type, what it is for (a missed section practice or roll call, or other conduct), the date it was
-  given, the reason and the signed document, a PDF of 10 MB or less. What it is for is required, and stays as filed
-  like the type; a record filed before the portal asked has none and is ruled as other conduct. Instead of uploading,
-  the leader can fill in the regiment's form in the portal (7CAV-R-042 for a DCS, 7CAV-R-043 for an LOR): section 1
-  (date, and the rank, name and billet of the trooper and the issuer) comes from the roster, read only; section 2 asks
-  for the infraction, the regulation, the notes of discussion and the authority's plan of action (the trooper's and
-  other plan columns and the comments are optional); an LOR also asks for at least one recommended consequence (a
-  removal names its position), any special punishments and whether the trooper wishes to appeal. The appeal outcome
-  stays blank, for the appeal authority later. **Preview** shows the page the PDF is made from. The portal renders
-  an A4 PDF on the server (dompdf, nothing loaded from anywhere, every field printed as text; a long answer runs
-  over several pages as several rows, with the table header repeated), then files
-  it exactly as an upload: the same checks, storage, Drive copy and `counseling.filed` audit entry, with the reason
-  "Generated in the portal." The form is kept on the record (`form_data`), and the list says the record was made
-  from it. A repeat is judged on the form, since two renders of one form differ byte for byte. The file
-  is checked by its content and must also end in `.pdf`; a PDF with a password, without its end marker, or with
-  scripts, automatic actions, attachments, embedded media or XML forms is refused, with a plain reason and the advice to
-  print it to a new PDF (web links are fine). It is kept on the portal's private disk under a name the portal makes up. It downloads only from the record,
-  for someone who may see it, named after the record (`LOR 2026-10-20 Novak.E.pdf`). Filing the same record again
-  (same type, date, reason and document) within 10 minutes is refused as already filed, so a double click never
-  counts twice.
-- Google Drive: when the service account is set up (see [operations.md](operations.md#env-keys-that-matter)), a queued
-  job copies the document to the 7Cav Google Drive folder and retries on failure. Each record shows "Drive copy
-  pending", "Copied to Drive", "Drive copy failed" or "Portal only" (Drive not set up; the record is kept anyway).
-- The regulations' rules, measured between records by their dates as the 7Cav wiki does: each record is weighed
-  against the ones dated before it, and a record that crossed a threshold shows the flag it earned, which stays with
-  it as time passes. Other conduct: a repeat within 90 days of a DCS (an LOR is next if it was for the same issue), and
-  an LOR within 30 days of another (the one repeat LOR, an Article 15, if it was for the same issue); a DCS within 30
-  days of an LOR is flagged too, since the regulation calls for that repeat LOR instead if it is for the same issue
-  (the filing form warns before one is filed in that window). Missed section
-  practice or roll call: a second miss within 30 days of the last (an LOR is called for; from 31 days, another DCS), a
-  miss within 60 days of an LOR (a second LOR), and a second LOR within 60 days of the first (an Article 15, company
-  then battalion). LORs on any matter: a 2nd within 90 days (removal as SL or ASL is authorized) and a 3rd (an Article
-  15). "Within" includes the last day, and records on the same date count in the order they were filed. For 30 days
-  after an LOR the panel shows "No favorable action until" the date. The filing form says what flags the new record
-  would earn, from its date and what it is for, against the records dated before it. Flags are worked out from the
-  records the viewer sees.
-- A trooper who has left the Cav: their records are read-only for everyone, Admins included. Nothing can be filed,
-  corrected or deleted, and the panel says why; whoever saw the records still sees and downloads them. If the trooper
-  serves again, the records can be changed again.
-- Correct or delete: the date and reason can be corrected, never the type or the document; a record can be deleted
-  with its document. Both need a reason and are audited, as is filing. A copy already on Google Drive stays there.
-- A DCS or LOR is frozen 72 hours after it is filed. Until then the issuer's chain (and Admins) can correct or
-  delete it as above, and the record shows "Can be corrected until <date>Z" to them. From then on nobody corrects or
-  deletes it, Admins included: the record carries a "Frozen <date>Z" badge and the server refuses with "This LOR was
-  filed more than 72 hours ago, so it can no longer be changed. The Regimental Executive Officer can overturn it." (on
-  a DCS: "This DCS was filed more than 72 hours ago, so it can no longer be changed."). The 72 hours run from when it
-  was filed, not the date it carries. Only an LOR can be overturned; a frozen DCS still expires after 90 days.
-- Appeal: within those 72 hours the trooper, on their own milpac page and signed in as themselves (never through act
-  as or view as), may file one statement per record (required, up to 2000 characters): **Appeal** on an LOR,
-  **Comment or dispute** on a DCS, which the regiment's DCS form says is not subject to appeal. They see "Appeal until
-  <date>Z" (or "Comment or dispute until"). It is stored on the record with the time and who filed it, audited as
-  `counseling.appealed` with the statement as the reason, and shown to whoever sees the record, flagged "Appeal filed"
-  (or "Comment or dispute filed"). On an LOR made from the portal's form, the form's appeal answer becomes "do wish to
-  appeal". The stored PDF is not made again.
-- Overturn: the Regimental Executive Officer, signed in as themselves (never through act as), may overturn a frozen
-  LOR, with a reason (audited as `counseling.overturned`). It is never deleted: it stays in the list, muted, with "Overturned on <date> by <name>:
-  <reason>", its document still downloads for whoever could see it, and it no longer counts toward any flag, the no
-  favorable action notice or the filing form's forecast. A departed trooper's LOR can be overturned too.
-- A DCS expires 90 days after the date it was counseled (`counseled_on`): day 90 is still active, from day 91 it has
-  expired. It is worked out from the date on every read (`CounselingRecord::isExpired()`), with no job. It is never
-  deleted: the row, its PDF and its Google Drive copy stay. Leaders and the trooper no longer see it, its document
-  included; Admins see it marked "Expired" with the date, read only on the page, and download its PDF. Leaders cannot
-  correct or delete it; Admins keep their rights. Every rule window is 90 days or shorter, so it never counts toward
-  a record dated today; it still counts for a record dated within its window (the repeat DCS within 90 days, the
-  second miss within 30), so those flags stay. An LOR never expires.
-
 ### Staff practices
 
 Staff (troopers placed on an HQ node, or in a staff department such as S6) are on no section's roll call. ELOA,
@@ -1085,7 +1007,6 @@ All run on the queue; a queue worker must be running. Times are Zulu.
 | LOA sync | Hourly at :15 (the last two weeks of LOA, new ELOA threads), daily at 03:30 (the whole year, and removal of leave whose thread is gone) | Reads dated leave (LOA) from the roster API (`GET /api/v1/loas`), which reads the forum live and has already matched each post to a member; ELOA, which that API does not list, is read from the configured forum section. ELOA start and end dates come from the linked PAF thread. Posts that cannot be read are stored as "needs review", never guessed: the roster API says which, and so does the portal for a member it does not know. An LOA posted in another LOA forum than the one the trooper's primary billet belongs in (the line battalion's, 1-7, 2-7, 3-7 or ACD, for a billet under one; Regimental for any other primary billet; a trooper on ELOA by the line unit they left) is stored as "needs review" too, naming the right forum. Unlike other posts that need review it excuses nothing and keeps no week out of RC or SP until it is reposted where it belongs. The first run, and the daily one, ask for the whole year; an hourly run for the last two weeks. ELOA's first run reads a year back, newest first, a share each hourly run (40 pages, ten minutes in all), carrying on next run where it stopped; until it is done, the leave note on the pages says how far back it has got. A forum thread that fails to read is kept and read again by id next run, so the rest moves on. A manual sync asked for while one of the same kind is queued or running queues one follow-up run after it, and the page says so in a notice. When the daily full read finishes cleanly, a stored leave whose thread is gone (deleted, hidden or moved out of the leave sections) is **deleted**, and stored again if the thread comes back. A record the API sent that cannot be used makes the run partial and deletes nothing, and an unclear answer from the forum about an ELOA thread deletes nothing that run. | `CAV_API_KEY` (with the `read:loas` scope) for LOA; `SEVENCAV_FORUM_API_KEY`, `SEVENCAV_FORUM_LOA_NODES`, `SEVENCAV_FORUM_PAF_NODE`, `LOA_SYNC_REQUEST_DELAY_MS` for ELOA. The whole sync is skipped while `CAV_API_KEY` is unset; ELOA is skipped while the forum key or section is unset. |
 | Roll call replies | Hourly at :45; `portal:read-rollcall-replies --now` in the foreground | For each section week marked posted with a thread link, from the running week back four weeks (not before the week floor), whose report is not sent, reads the thread's replies through the forum API. A reply's author is matched to a trooper on that section's roll call by forum user id, or by their whole username while their forum id is not synced; anyone else is ignored, and so are the opening post and deleted replies. A trooper's latest reply counts. Keywords, any case, anywhere in the reply, quoted text left out: "makeup" or "make-up" is Make-up requested; "cannot attend", "can't attend" or "unable" is Will not attend; "will attend", "attending" or "present" is Will attend, checked in that order. A keyword with "not", "no", "never" or a word ending in "n't" just before it does not count. A signature a leader set by hand is never overwritten; one a reply set follows the latest reply, and goes back to Unsigned when that reply says nothing recognised or is deleted. The latest reply of each trooper is kept (the post, its date and the answer, not its text) for the roll call page. A week whose thread cannot be read (a link that is not a thread, the forum refusing it, over 20 pages) writes nothing and makes the run partial. The same read checks the roll call post itself, with no extra call to the forum: the thread's opening post has to be visible and written by a leader of the section or of a unit above it, up to the regiment (matched by forum user id, or by whole username while the forum id is not synced), or by the user who marked it posted. Otherwise the week is flagged: no opening post, one deleted or awaiting moderation, one by someone else (named), or a thread also linked as another section's or another week's roll call (named). A link that is not a thread, a thread over 20 pages and a thread the forum refuses for good are flagged too; a forum that does not answer leaves the last result. The result and when it was read are kept on the practice and cleared when the leader links another thread or undoes the posted mark. The roll call's post and close steps show it under the posted stamp ("Post found in the thread, checked ...", "Not checked yet", or "Check the roll call thread" with the reason), and the week list marks a flagged section with "Check the thread". Recorded in the sync runs as `rollcall-replies`. A leader can also read one posted week's thread at once with Read replies now on the Sign and mark step (their write scope, throttled, audited as `rollcall.replies.read`, recorded as its own `rollcall-replies` run for that practice; refused while another read runs). Demo mode, an Admin's switch on Settings > Demo data (only with the demo tools on, off until turned on, audited as `demo-mode.on` and `demo-mode.off`), lets an Admin set a test signer on a posted roll call: their own replies in that thread are read as one chosen trooper's on it, for 24 hours or until cleared (audited as `rollcall.test-signer.set` and `rollcall.test-signer.cleared`). While demo mode is on, Sign and mark also reads the thread by itself every 10 seconds; such a read leaves a sync run and an audit entry only when it changed a signature. For a screenshare, demo mode also takes Roster sync, Games and servers, Audit log, Activity log and Who can sign in out of the sidebar (the pages still open by URL) and leaves the sign-in source line out of the account menu. Staff reports also leaves out the call-outs naming staff who have not sent last week's report. In demo mode an Admin can also make up a server read from a roll call's More menu: they type who was seen and for how many minutes ("Alpha.A 60, Staff.S 45"), and the capture runs on that list in place of the game server, so the marks, make-ups and staff checks after it are the real ones (only for a week whose report is not sent, every name needs an identity on the section's game, audited as `demo-mode.server-faked`, captured as `demo`). And an Admin gets delete buttons, one record at a time, for what the demo made: the roll call (the practice, its marks, replies and guests, the make-ups they gave and the week's report), the week's report, the made-up server read (its automatic marks and make-ups; a leader's own marks stay) on the roll call's More menu, and a staff report on its page. A record from before demo mode went on stays. Audited as `demo-mode.rollcall-deleted`, `demo-mode.report-deleted`, `demo-mode.server-read-deleted` and `demo-mode.staff-report-deleted`. | `SEVENCAV_FORUM_API_KEY`. Skipped while it is unset. |
 | Calendar sync | Hourly at :50 | Reads the 7Cav calendar's public iCalendar export (`GET /events/export` on the forum, no key) and stores when each event takes place from a week before the read to two weeks after, for the roll call's events. Then it reads the export of each forum calendar a game still played names (`GET /calendar/{id}/export`) to learn which calendar each event is filed in, which the whole export does not say, and stores an event only a calendar lists too. The export lists a weekly event once, with the date it first took place, and leaves out events that are over, so an event still listed more than a day after it ended is taken as weekly, on its weekday and at its time; a `RRULE` the export does give (daily or weekly) is followed. What took place before the read is kept; what is still to come and was not read again is deleted. A failed read of the whole calendar changes nothing; an export with no event deletes nothing and makes the run partial. A game calendar the forum has no event in answers with its "There are no events to export." page, which is read as an empty calendar. A game calendar that cannot be read for any other reason is skipped: the rest are stored, nothing filed in it is deleted or loses its calendar, and the run is partial, naming the calendar and why. Settings > Games and servers shows an Admin those calendars by the game that names them. `portal:sync-calendar --now` runs it in the foreground. | `SEVENCAV_FORUM_BASE_URL` |
-| Counseling document copy | When a DCS or LOR is filed with Google Drive set up | Copies the document to the 7Cav Google Drive folder. Tried up to 5 times, with pauses of 1, 5, 15 and 60 minutes; the record shows the outcome. | `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY`, `GOOGLE_DRIVE_FOLDER_ID`. Skipped (record kept, "Portal only") while any is unset. |
 | Practice capture | When a leader clicks "Try again" on the roll call. That button only shows after a failed capture, and nothing in the code schedules a first capture. | Reads who was on the game server during the Cav week so far, pre-marks linked troopers in the section as Attended (a leader's mark always wins), lists unmatched players. | Each game's telemetry interface, picked on the Games page. CRCON (`CRCON_SERVERS` or `CRCON_BASE_URL`, `CRCON_API_KEY`; one CRCON per game server) falls back to BattleMetrics; BattleMetrics (`BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`); Nightwatch (`NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS`). A game reads the training servers an Admin selected for it on the Servers page. With none selected, Hell Let Loose (WW2) on CRCON, Arma Reforger on BattleMetrics and WARDOGS on Nightwatch read the server set in env; any other game, or one of those switched to another interface, reads nothing until a server is selected, and its roll call says so. A game with no keys, or interface "none", shows "not configured". |
 
 A capture over a practice's slot hour records other sections' troopers who were on the server for the presence
@@ -1141,7 +1062,10 @@ cannot add one of its own troopers of that week as a guest.
 One definition, used by Home, the roster, the reports and the roll-ups. The window is the last 4 whole Cav weeks
 including the current one. Only troopers placed in a section are measured: for the running week, those placed now; for
 a week that has ended, those on that week's roll call (placed in the section when the week ended, departed ones
-included).
+included). A deactivated section, or a section under a deactivated unit, counts nowhere for the weeks that had not
+ended when it was deactivated, the running one included, so a week reads the same population while it runs and once it
+has ended. It still counts for the weeks that ended before it was deactivated. Reactivating a unit makes it count for
+every week again. Reports already sent keep what they froze.
 
 | KPI | Definition |
 | --- | --- |
@@ -1176,6 +1100,5 @@ the sum of its direct children's sent reports.
 | Staff practices | `app/Commands/StaffPractices/`, `app/Authorization/StaffPracticeAccess.php`, `app/Milpac/StaffPracticeHistory.php`, `resources/js/components/milpac/StaffPracticesPanel.vue` (stored in `cross_section_sightings` with source `staff`) |
 | Accountability options | `app/Commands/Units/AccountabilityRules.php`, `SetAccountabilityOptions`, `AccountabilityChangeNotifier`, `RosterAccountabilityController`, `NotificationController`, `resources/js/components/roster/AccountabilityPanel.vue`, `resources/js/Layouts/partials/NotificationBell.vue` |
 | Staff report | `app/Commands/StaffReports/`, `app/Authorization/StaffReportAccess.php`, `app/Milpac/StaffReportWeek.php`, `StaffReportController`, `resources/js/Pages/StaffReport.vue`, `resources/js/components/reports/StaffReportsPanel.vue` (`staff_reports`; the practices picked are `cross_section_sightings` rows with source `staff`) |
-| Counseling | `app/Commands/Counseling/`, `app/Authorization/CounselingAccess.php`, `app/Milpac/CounselingHistory.php`, `app/Milpac/CounselingStanding.php`, `app/Integration/GoogleDrive/`, `app/Jobs/UploadCounselingDocumentJob.php`, `resources/js/components/milpac/CounselingPanel.vue` |
 | Tutorial | `app/Tutorial/` (`TutorialSandbox`, `PracticeWorld`, `TutorialSteps`, `TutorialSession`, `TutorialPersonaResolver`), `app/Http/Middleware/RunInTutorial.php`, `TutorialController`, `TutorialPracticeRepository`, `resources/js/Layouts/partials/TutorialBanner.vue`, `TutorialCoach.vue`, `resources/js/composables/useTutorial.js`, `resources/js/lib/tutorial.js` |
 | Units with no troopers | `app/Kpi/Headcount.php` (`withoutEmptyLineUnits` for the roster and Home, `reportingLineUnits` for the report chain) |
