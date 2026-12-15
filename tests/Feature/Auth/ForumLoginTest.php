@@ -1,5 +1,6 @@
 <?php
 
+use App\Integration\Forum\ForumApi;
 use App\Integration\Forum\Requests\ExchangeCodeRequest;
 use App\Integration\Forum\Requests\FetchProfileRequest;
 use App\Models\User;
@@ -372,5 +373,33 @@ it('with PKCE off, no challenge is sent, no verifier is kept and none goes to th
     expect(session()->has('forum_oauth_verifier'))->toBeFalse();
 
     $this->get('/auth/callback?code=good-code&state='.session('forum_oauth_state'))->assertRedirect(route('home'));
+    expect(sentTokenBody())->not->toHaveKey('code_verifier');
+});
+
+it('derives the S256 challenge exactly as RFC 7636 Appendix B does', function () {
+    $forum = new ForumApi(config('services.sevencav') + ['pkce' => true]);
+
+    parse_str((string) parse_url($forum->authorizeUrl('s', 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'), PHP_URL_QUERY), $query);
+
+    expect($query['code_challenge'])->toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+});
+
+it('with PKCE off, starting a sign-in drops a verifier left from an earlier attempt', function () {
+    config()->set('services.sevencav.pkce', false);
+
+    $this->withSession(['forum_oauth_verifier' => 'stale'])->get('/auth/redirect');
+
+    expect(session()->has('forum_oauth_verifier'))->toBeFalse();
+});
+
+it('with PKCE turned off mid sign-in, a verifier still in the session is not sent', function () {
+    config()->set('services.sevencav.pkce', false);
+    User::factory()->serving()->create(['forum_user_id' => 4]);
+    mockForum();
+
+    $this->withSession(['forum_oauth_state' => 'valid-state', 'forum_oauth_verifier' => str_repeat('v', 64)])
+        ->get('/auth/callback?code=good-code&state=valid-state')
+        ->assertRedirect(route('home'));
+
     expect(sentTokenBody())->not->toHaveKey('code_verifier');
 });
