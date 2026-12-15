@@ -501,11 +501,11 @@ class Eloquent implements TrooperRepository
         return $found;
     }
 
-    public function placedWithin(Unit $unit): EloquentCollection
+    public function placedWithin(Unit $unit, CarbonInterface $since): EloquentCollection
     {
         return Trooper::query()
             ->with('lastLineUnit')
-            ->whereIn('primary_section_id', Unit::query()->active()->select('id')->where('path', 'like', "{$unit->path}%"))
+            ->onRosterWithin($unit, $since)
             ->orderBy('id')
             ->get();
     }

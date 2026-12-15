@@ -296,14 +296,16 @@ interface TrooperRepository
     public function idsByCavId(array $cavIds): array;
 
     /**
-     * Every trooper placed within `$unit`'s subtree — departed (`inactive`) troopers included, so
-     * a roster can show them as departed rather than silently drop them (2.8, AD-21) — ordered by
-     * id. One query, however large the subtree. Unplaced troopers (no `primary_section_id`) never
-     * appear: they are surfaced for placement elsewhere (AD-18).
+     * Every trooper placed within `$unit`'s subtree — departed (`inactive`) troopers who left on or
+     * after `$since` included, so a roster can show them as departed rather than silently drop them
+     * (2.8, AD-21), and those who left before it, or before the date was recorded, left out (#1026,
+     * {@see Trooper::onRosterWithin()}) — ordered by id. One query, however large the subtree.
+     * Unplaced troopers (no `primary_section_id`) never appear: they are surfaced for placement
+     * elsewhere (AD-18).
      *
      * @return EloquentCollection<int, Trooper>
      */
-    public function placedWithin(Unit $unit): EloquentCollection;
+    public function placedWithin(Unit $unit, CarbonInterface $since): EloquentCollection;
 
     /**
      * The serving troopers placed anywhere in `$unit`'s subtree, HQ staff and groups included (not `Inactive`; LOA and

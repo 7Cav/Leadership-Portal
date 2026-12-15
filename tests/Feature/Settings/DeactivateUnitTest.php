@@ -14,6 +14,7 @@ use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
+use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 
@@ -129,7 +130,7 @@ it('drops an inactive section from its platoon: the report chain, the roll-up an
         ->and($repo->lineSubtree($this->company)->modelKeys())->toBe([$this->company->id, $this->platoon->id, $this->s1->id])
         ->and($repo->sectionsAmong([$this->s1->id, $this->s2->id])->modelKeys())->toBe([$this->s1->id])
         ->and(app(Headcount::class)->forUnit($this->platoon))->toBe(1)
-        ->and(app(TrooperRepository::class)->placedWithin($this->platoon))->toHaveCount(1)
+        ->and(app(TrooperRepository::class)->placedWithin($this->platoon, WeekOf::start(CarbonImmutable::now())))->toHaveCount(1)
         ->and(Trooper::query()->assignedWithin($this->platoon)->count())->toBe(1);
 });
 
