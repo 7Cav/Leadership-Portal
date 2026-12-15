@@ -54,8 +54,10 @@ it('prunes in batches walking the read_at index, oldest read first, until none i
 
     $selects = [];
     DB::listen(function ($query) use (&$selects) {
-        if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"notifications"') && str_contains($query->sql, 'limit')) {
-            $selects[] = $query->sql;
+        // Without the quotes, which differ by driver (backticks on MySQL, double quotes on SQLite).
+        $sql = str_replace(['`', '"'], '', $query->sql);
+        if (str_starts_with($sql, 'select') && str_contains($sql, 'from notifications') && str_contains($sql, 'limit')) {
+            $selects[] = $sql;
         }
     });
 
@@ -64,5 +66,5 @@ it('prunes in batches walking the read_at index, oldest read first, until none i
     expect($deleted)->toBe(5)
         ->and(DatabaseNotification::query()->pluck('id')->all())->toBe([$kept])
         ->and($selects)->not->toBeEmpty()
-        ->and($selects)->each->toContain('order by "read_at" asc');
+        ->and($selects)->each->toContain('order by read_at asc');
 });
