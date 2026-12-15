@@ -5,10 +5,11 @@ HTTPS and shares a Docker network named `edge` with it. The stack publishes no h
 
 | Service | Container | What it runs |
 | --- | --- | --- |
-| `portal-app` | `portal-app` | nginx + PHP-FPM on port 8080. Runs `migrate --force` and `optimize` on every start |
+| `portal-app` | `portal-app` | nginx + PHP-FPM on port 8080. Runs `migrate --force` (unless `AUTORUN_LARAVEL_MIGRATION=false`) and `optimize` on every start |
 | `queue` | `portal-queue` | `queue:work`: every queued job (syncs, practice capture, Google Drive and Sheets copies) |
 | `scheduler` | `portal-scheduler` | `schedule:work`: runs the schedule in [docs/operations.md](../docs/operations.md#scheduler) |
 | `mysql` | `portal-db` | MySQL 8.4, data in the `portal_mysql` volume |
+| `migrate` | (one-off) | `migrate --force` with the migration account. Only with `docker compose run --rm migrate`; see [Database accounts](#database-accounts) |
 
 `portal-app`, `queue` and `scheduler` run the same image, `7cav/leadership-portal` on Docker Hub.
 `.github/workflows/build_and_push.yml` builds it from the `Dockerfile` when a release is published.
@@ -39,7 +40,8 @@ Fill in `.env`:
   that callback with the 7cav.us OAuth client. The app answers only for the `APP_URL` host.
 - `APP_KEY`: generate one with `docker run --rm php:8.4-cli php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"`.
   Keep it. A new key signs everyone out.
-- `DB_PASSWORD` and `DB_ROOT_PASSWORD`: long random strings (`openssl rand -hex 24`).
+- `DB_PASSWORD` and `DB_ROOT_PASSWORD`: long random strings (`openssl rand -hex 24`). To run the app with a DML-only
+  account from the start, see [Database accounts](#database-accounts).
 - The SSO, forum, roster API and game-server keys, as for any install.
 - Hell Let Loose presence: `CRCON_SERVERS` lists the base URL of each CRCON (one per game server), comma
   separated, and `CRCON_API_KEY` is the key they share. An instance with its own key takes it after a `|`
@@ -64,7 +66,7 @@ If they start with `http://`, `TRUSTED_PROXIES` does not cover the proxy.
 
 Publish a GitHub release whose tag is a bare semver version (`1.4.0`, no leading `v`). The workflow builds and
 pushes the image, then connects to the server over SSH with the tag. On the server, `docker/deploy/deploy.sh` dumps
-the database, writes `IMAGE_TAG` to `.env`, pulls, and recreates the containers. A prerelease is built and pushed
+the database, writes `IMAGE_TAG` to `.env`, pulls, runs the migrations and recreates the containers. A prerelease is built and pushed
 but not deployed. The image carries its tag as `PORTAL_VERSION`, and `/version` on the site answers it, so you can
 see which release is live.
 
@@ -104,8 +106,53 @@ The deploy job needs, in this repository:
   The deploy user needs to run `docker` and write the stack directory and `../portal-backups`. The script runs
   `docker compose` with the stack directory's `docker-compose.yml` and `.env`.
 
-Without the workflow, run `./deploy.sh 1.4.0` in the stack directory. It takes the same dump first.
-After editing only `.env`, run `docker compose up -d`.
+Without the workflow, run `./deploy.sh 1.4.0` in the stack directory. It takes the same dump first and runs
+the `migrate` service before `up`. After editing only `.env`, run `docker compose up -d`.
+
+## Database accounts
+
+By default the app uses one MySQL account, `DB_USERNAME`, which the mysql image created with every privilege on the
+portal database. `portal-app` also runs the migrations with it on every start. A bug that reaches that connection could
+then drop or alter tables, or rewrite the audit log.
+
+Splitting it in two limits the app to `SELECT`, `INSERT`, `UPDATE` and `DELETE`. The existing account becomes the
+migration account, used only by the one-off `migrate` service. The app needs nothing more: it never creates a table,
+locks one with `LOCK TABLES` or makes a temporary one at run time, and the tutorial's practice copies are SQLite files.
+
+1. Make sure the server runs the current `docker/deploy/deploy.sh` as the deploy key's forced command (see
+   [Updating](#updating)). It runs `docker compose run --rm migrate` after the pull and before `up`, so every deploy
+   migrates before it starts the new containers. While `DB_MIGRATE_USERNAME` is unset, `migrate` uses `DB_USERNAME`,
+   the full-rights account, and the start-up migrate that follows finds nothing to do. Do this first: a release
+   published after step 4 on a server that does not migrate before `up` starts new code on the old schema, and its
+   health check can still pass.
+2. Back up the database (see [Backups](#backups)).
+3. Create the DML-only account, with a new password (`openssl rand -hex 24`). Pick a name the database does not have
+   yet, `portal_app` below. Copy `docker/mysql/create-app-user.sql` from this repo into the stack directory first, then
+   run this from the stack directory:
+
+   ```bash
+   docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" --init-command="SET @app_user=\"portal_app\", @app_password=\"NEW_PASSWORD\"" "$MYSQL_DATABASE"' < create-app-user.sql
+   ```
+
+   It stops without changes when the account exists already, so it cannot be pointed at the full-rights account by
+   mistake.
+4. In `.env`, move the current `DB_USERNAME` and `DB_PASSWORD` to `DB_MIGRATE_USERNAME` and `DB_MIGRATE_PASSWORD`. Set
+   `DB_USERNAME` and `DB_PASSWORD` to the new account, and add `AUTORUN_LARAVEL_MIGRATION=false`. Then apply it with
+   `docker compose up -d --wait`. `portal-app`, `queue` and `scheduler` now run with the DML-only account. Compose
+   clears `DB_MIGRATE_USERNAME` and `DB_MIGRATE_PASSWORD` in their environment, so they never see the migration
+   account.
+
+Set the three keys of step 4 together. With `AUTORUN_LARAVEL_MIGRATION` still on, `portal-app` tries to migrate with
+the DML-only account and fails to start on any release that has a migration. With the migration account set but not
+created, `migrate` cannot connect.
+
+On a fresh install, set all five keys before the first `up`: the mysql image then creates `DB_MIGRATE_USERNAME` as the
+full-rights account. Run `docker compose run --rm migrate`, then step 3 above with `@app_user` and `@app_password`
+set to the `DB_USERNAME` and `DB_PASSWORD` already in `.env`, then `docker compose up -d --wait`.
+
+`DB_USERNAME` and `DB_PASSWORD` stay the app's account in both setups, and nothing changes until
+`DB_MIGRATE_USERNAME` is set. To go back, put the migration account in `DB_USERNAME` and `DB_PASSWORD` again and remove
+the three keys.
 
 ## Day to day
 

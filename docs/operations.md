@@ -12,7 +12,9 @@ With Docker Compose (see [docker/README.md](../docker/README.md)):
 
 Publish a GitHub release with a bare semver tag ([versioning.md](versioning.md) says which number). The workflow builds the image, pushes it to Docker Hub and deploys
 it. The `portal-app` container runs the migrations and re-caches the config on start, and `queue` and `scheduler` restart on
-the new image. After changing only `.env`, run `docker compose up -d`.
+the new image. After changing only `.env`, run `docker compose up -d`. With a separate migration account the migrations run
+as a one-off before the containers start instead: see
+[docker/README.md](../docker/README.md#database-accounts).
 
 Without Docker:
 
@@ -198,7 +200,7 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | --- | --- |
 | App | `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `TRUSTED_PROXIES`, `IMAGE_TAG` (Docker only) |
 | Security headers | `CSP_REPORT_ONLY` (false: the content security policy is enforced; see below) |
-| Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` (Docker only) |
+| Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `DB_MIGRATE_USERNAME`, `DB_MIGRATE_PASSWORD`, `AUTORUN_LARAVEL_MIGRATION` (Docker only) |
 | Queue and sessions | `QUEUE_CONNECTION`, `DB_QUEUE_RETRY_AFTER` (must be above 900), `SESSION_LIFETIME`, `SESSION_SECURE_COOKIE` (leave unset) |
 | Sign-in (7cav.us OAuth) | `SEVENCAV_OAUTH_CLIENT_ID`, `SEVENCAV_OAUTH_CLIENT_SECRET`, `SEVENCAV_OAUTH_REDIRECT_URI`, `SEVENCAV_FORUM_BASE_URL`, `SEVENCAV_OAUTH_AUTHORIZE_URL`, `SEVENCAV_OAUTH_SCOPES` |
 | Cav roster API | `CAV_API_KEY` (also reads LOA: it needs the `read:loas` scope), `CAV_API_BASE_URL`, `CAV_API_SWEEP_BUDGET_SECONDS` |

@@ -9,7 +9,9 @@
 #   1. check the tag is bare semver
 #   2. dump the database to $BACKUP_DIR/pre-deploy-<tag>-<timestamp>.sql
 #   3. prune old pre-deploy dumps, keeping the newest $KEEP_DUMPS
-#   4. pull the new image, write IMAGE_TAG to .env, and recreate with `up -d --wait`
+#   4. pull the new image and write IMAGE_TAG to .env
+#   5. run the migrations with the one-off `migrate` service
+#   6. recreate with `up -d --wait`
 #
 # A rollback redeploys an older image but cannot undo a migration. The dump from step 2 is the way back.
 #
@@ -80,8 +82,11 @@ mv .env.next .env
 log "IMAGE_TAG=$tag"
 
 # --- Migrations -------------------------------------------------------------------------------------------
-# portal-app runs `migrate --force` on start (AUTORUN_ENABLED in docker-compose.yml), so there is no step
-# here yet. A migrate step that runs before the new containers start goes here, after the pull.
+# The one-off `migrate` service runs the new image's migrations before the new containers start. It uses
+# DB_MIGRATE_USERNAME, or DB_USERNAME while that is unset (docker/README.md, "Database accounts"). Where
+# portal-app still migrates on start as well, that second run finds nothing to do.
+docker compose run --rm migrate
+log "migrations done"
 
 # --- Recreate ---------------------------------------------------------------------------------------------
 # --wait makes the exit code say whether the new containers came up healthy.
