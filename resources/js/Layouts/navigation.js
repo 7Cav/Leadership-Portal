@@ -1,6 +1,7 @@
 import {
     PhArrowsClockwise,
     PhBookOpenText,
+    PhChartBar,
     PhClockCounterClockwise,
     PhClipboardText,
     PhEnvelopeSimple,
@@ -50,6 +51,8 @@ export const NAV_GROUPS = [
             { label: 'Staff reports', href: '/staff-reports', icon: PhUserCheck, feature: 'staffReports', featureValue: 'overview' },
             { label: 'Roster', href: '/roster', icon: PhUsersThree },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
+            // Who plays on the selected game servers, public and training, from the hourly reads.
+            { label: 'Server stats', href: '/server-stats', icon: PhChartBar },
             // ICS: the welcome message a section sends each new trooper, and who has had it.
             { label: 'ICS', title: 'Initial Counseling Statement', href: '/ics', icon: PhEnvelopeSimple },
         ],

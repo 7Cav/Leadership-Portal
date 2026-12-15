@@ -187,7 +187,7 @@ describe('AppLayout', () => {
             const linkHrefs = wrapper.findAllComponents({ name: 'Link' }).map((link) => link.props('href'));
             const navHrefs = wrapper.findAll('nav[aria-label="Primary"] a').map((a) => a.attributes('href'));
 
-            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/who-can-sign-in', '/settings/games', '/settings/templates', '/settings/audit-log', '/settings/activity-log', '/settings/makeup-checks', '/changelog']);
+            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/server-stats', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/who-can-sign-in', '/settings/games', '/settings/templates', '/settings/audit-log', '/settings/activity-log', '/settings/makeup-checks', '/changelog']);
             for (const href of navHrefs) expect(linkHrefs).toContain(href);
         });
 

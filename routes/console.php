@@ -14,6 +14,8 @@ use App\Commands\Demo\PurgeDemoHistoryHandler;
 use App\Commands\GameIdentities\AutoLink\LinkMissingIdentitiesHandler;
 use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
+use App\Commands\Reminders\SendReminders;
+use App\Commands\ServerStats\CollectServerStats;
 use App\Commands\Retention\PurgeDepartedData;
 use App\Commands\Retention\PurgeDepartedDataHandler;
 use App\Commands\Units\ImportWikiPatchesHandler;
@@ -33,6 +35,7 @@ use App\Models\User;
 use App\Repositories\ChangelogRepository;
 use App\Repositories\NotificationRepository;
 use App\Repositories\PageVisitRepository;
+use App\Repositories\ServerStatsRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
@@ -290,6 +293,18 @@ Artisan::command('portal:prune-page-visits', function (PageVisitRepository $visi
 
 Schedule::command('portal:prune-page-visits')->dailyAt('04:15');
 
+// Bell reminders before something is late (SendReminders): reports due on the deadline day, a roll call not posted the
+// day before practice. Each person gets each one once a week, so running hourly only picks up what newly fell due.
+Artisan::command('portal:send-reminders', function (SendReminders $reminders) {
+    $sent = $reminders->handle(CarbonImmutable::now());
+
+    $this->info("Sent {$sent} ".($sent === 1 ? 'reminder' : 'reminders').'.');
+
+    return 0;
+})->purpose('Send the bell reminders for reports due today and roll calls not posted before practice');
+
+Schedule::command('portal:send-reminders')->hourlyAt(5)->withoutOverlapping(10);
+
 // A notification in the bell is deleted 14 days after it was read; unread ones stay. Daily, after the page-visit prune.
 Artisan::command('portal:prune-notifications', function (NotificationRepository $notifications) {
     $deleted = $notifications->pruneReadBefore(now()->subDays(14));
@@ -365,6 +380,35 @@ Artisan::command('portal:expire-staff-grants', function (ExpireEndedStaffGrants 
 })->purpose('Revoke staff grants whose end date has passed');
 
 Schedule::command('portal:expire-staff-grants')->everyFiveMinutes()->withoutOverlapping(5);
+
+// Server statistics: who was on every selected game server, public and training, each hour. Five past the hour, after
+// the hour has ended; a failed or missed hour is caught up by a later run (`portal.server_stats.catch_up_hours`).
+// SERVER_STATS_ENABLED=false stops the read; the page keeps what was stored.
+Artisan::command('portal:collect-server-stats', function (CollectServerStats $collect) {
+    $result = $collect->at(CarbonImmutable::now());
+
+    foreach ($result['skipped'] as $skipped) {
+        $this->line("Skipped {$skipped}");
+    }
+
+    $this->info(sprintf('%d server %s read, %d failed.', $result['read'], $result['read'] === 1 ? 'hour' : 'hours', $result['failed']));
+
+    return 0;
+})->purpose('Read who was on each selected game server in the past hours, for the server stats');
+
+Schedule::command('portal:collect-server-stats')->hourlyAt(5)->withoutOverlapping(60)->when(fn () => (bool) config('portal.server_stats.enabled'));
+
+// Server statistics are kept `portal.server_stats.retention_days` (365 by default), then deleted. Daily, at a quiet hour.
+Artisan::command('portal:prune-server-stats', function (ServerStatsRepository $stats) {
+    $days = max(1, (int) config('portal.server_stats.retention_days', 365));
+    $deleted = $stats->pruneBefore(CarbonImmutable::now('UTC')->subDays($days));
+
+    $this->info("Deleted {$deleted} server player ".($deleted === 1 ? 'hour' : 'hours')." older than {$days} days.");
+
+    return 0;
+})->purpose('Delete server statistics older than the retention');
+
+Schedule::command('portal:prune-server-stats')->dailyAt('04:20');
 
 // Bootstrap or remove an Admin without SQL (story 2.9). The user must already exist — i.e. have
 // signed in once via 7Cav SSO. Audited through `SetAdminFlag` (AD-16); see its docblock for why
