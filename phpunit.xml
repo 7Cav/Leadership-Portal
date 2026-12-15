@@ -32,7 +32,6 @@
         <env name="DEMO_TOOLS" value="false"/>
         <env name="SIGN_IN_REQUIRES_ROLE" value="false"/>
         <env name="DOCS_ENABLED" value="false"/>
-        <env name="COUNSELING_ENABLED" value="true"/>
         <env name="WIKI_FEED_ENABLED" value="false"/>
         <env name="DOCS_FEEDBACK_URL" value=""/>
         <env name="DOCS_PATH" value=""/>
@@ -70,7 +69,7 @@
         <env name="NIGHTWATCH_API_KEY" value=""/>
         <env name="NIGHTWATCH_SERVER_IDS" value=""/>
         <env name="STEAM_WEB_API_KEY" value=""/>
-        <!-- Google Drive copy of counseling documents (#381): unset, so no test can reach Google. -->
+        <!-- The Google service account (Sheets push): unset, so no test can reach Google. -->
         <env name="GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL" value=""/>
         <env name="GOOGLE_DRIVE_PRIVATE_KEY" value=""/>
         <env name="GOOGLE_DRIVE_FOLDER_ID" value=""/>

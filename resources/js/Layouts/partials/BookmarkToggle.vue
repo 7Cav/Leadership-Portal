@@ -11,12 +11,15 @@ import { replay } from '@/composables/useMotion';
 // trail line, Story 10.7 story match) keeps it out of sight until the pointer is on that line (`group/trail`) or it has
 // keyboard focus; a touch screen, with no hover, always shows it.
 defineProps({ quiet: { type: Boolean, default: false } });
-const { current, full, limit, add, remove } = useBookmarks();
+const { current, full, limit, hidden, add, remove } = useBookmarks();
 
 const bookmarked = computed(() => current.value?.bookmarkId != null);
 const blocked = computed(() => !bookmarked.value && full.value);
 const hint = computed(() => {
     if (bookmarked.value) return 'Remove bookmark';
+    if (blocked.value && hidden.value > 0) {
+        return `All ${limit.value} bookmark slots are in use, ${hidden.value} by pages switched off for now. Remove one to add this page.`;
+    }
     if (blocked.value) return `All ${limit.value} bookmark slots are in use. Remove one to add this page.`;
 
     return 'Bookmark this page';

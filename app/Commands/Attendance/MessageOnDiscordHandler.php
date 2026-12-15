@@ -28,6 +28,8 @@ use App\Support\Time\WeekLabel;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * "Message on Discord" on the roll call's signatures step (0.9.0 "PM the unsigned"): one Discord direct message to each
@@ -48,11 +50,14 @@ use Illuminate\Support\Collection;
  *
  * **Once an hour.** A second message of the same kind for the same section-week within an hour is refused, with who
  * sent the first and when, so two leaders of one section (or a double click) do not message a trooper twice. It is a
- * refusal, not a question: the leader sends again after the hour.
+ * refusal, not a question: the leader sends again after the hour. The hour is claimed atomically in the cache
+ * ({@see claim()}) before cavbot2 is called, so a second request is refused even while the first is still sending,
+ * and even when the week has no practice row yet; a send that fails gives the claim back.
  *
  * **Audit.** A send cavbot2 took is an audit entry on the week's practice (AD-16), `rollcall.discord.unsigned` or
- * `rollcall.discord.makeup`, with the outcome as its note; the hour is read back from those entries. A refused or
- * failed send leaves none: nothing went out. The practice row is created if the week has none yet, as marking does.
+ * `rollcall.discord.makeup`, with the outcome as its note; the hour is also read back from those entries, should the
+ * cache be cleared. A refused or failed send leaves none: nothing went out. The practice row is created if the week has
+ * none yet, as marking does.
  *
  * Refuses a section outside the actor's write scope (AD-8), a unit that is not a section and a week before the floor.
  * Every cavbot2 failure becomes {@see DiscordMessageRefusedException::unavailable()}: the leader reads that nothing was
@@ -140,6 +145,8 @@ class MessageOnDiscordHandler
             throw DiscordMessageRefusedException::noForumAccount($noForum->map->display_name->values()->all());
         }
 
+        $slot = $this->claim($section->id, $weekStart, $command->kind, $actor, $who, $now);
+
         try {
             $delivery = $this->cavbot->sendDirectMessages(
                 $recipients,
@@ -149,8 +156,13 @@ class MessageOnDiscordHandler
             );
         } catch (CavbotUnavailable $e) {
             report($e);
+            Cache::forget($slot);
 
             throw DiscordMessageRefusedException::unavailable();
+        } catch (Throwable $e) {
+            Cache::forget($slot);
+
+            throw $e;
         }
 
         $result = new DiscordMessageResult(
@@ -172,6 +184,30 @@ class MessageOnDiscordHandler
         if ($last !== null && $last->created_at->greaterThan($now->subMinutes(self::RESEND_AFTER_MINUTES))) {
             throw DiscordMessageRefusedException::recent($who, WeekLabel::zulu($last->created_at), $last->actor?->username ?? 'another leader');
         }
+    }
+
+    /**
+     * Claims the section-week's hour for this kind of message before anything is sent: `Cache::add` succeeds for one
+     * request only, so a second one (another leader, a double click) is refused while the first is still with cavbot2.
+     * Holds who claimed it and when, for the refusal. Returns the key, to give the claim back when the send fails.
+     *
+     * @throws DiscordMessageRefusedException when the slot is already taken
+     */
+    private function claim(int $sectionId, CarbonImmutable $weekStart, string $kind, User $actor, string $who, CarbonImmutable $now): string
+    {
+        $key = "rollcall.discord:{$sectionId}:{$weekStart->toDateString()}:{$kind}";
+
+        if (! Cache::add($key, ['by' => $actor->username, 'at' => $now->getTimestamp()], self::RESEND_AFTER_MINUTES * 60)) {
+            $held = Cache::get($key);
+
+            throw DiscordMessageRefusedException::recent(
+                $who,
+                WeekLabel::zulu(CarbonImmutable::createFromTimestamp($held['at'] ?? $now->getTimestamp())),
+                $held['by'] ?? 'another leader',
+            );
+        }
+
+        return $key;
     }
 
     /**
