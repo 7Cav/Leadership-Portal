@@ -105,7 +105,8 @@ class SyncLoasHandler
      * leave out of the coverage until the next full run. A day's genuinely withdrawn LOAs are a handful, so a run
      * deletes up to `DELETE_ALWAYS` whatever the total, up to one in `DELETE_ONE_IN` of the year's LOAs (the listed and
      * the unlisted), and never more than `DELETE_MOST`. Past that it deletes nothing and says so, as it does for an empty
-     * list.
+     * list. Nothing overrides it: if that many threads really are gone, every full run refuses until a hand clears them
+     * or they age out of the window.
      */
     private const DELETE_ALWAYS = 3;
 

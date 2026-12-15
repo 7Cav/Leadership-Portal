@@ -636,16 +636,20 @@ describe('a list that leaves out more than a few withdrawn LOAs', function () {
 
     it('refuses four out of five', function () {
         expect(afterFullRunMissing(stored: 5, gone: 4))->toBe(5)
-            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial);
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial)
+            ->and(latestRosterLoaRun()->error)->toContain('more than the 3 a run deletes');
     });
 
     it('deletes a tenth of the year\'s LOAs', function () {
-        expect(afterFullRunMissing(stored: 60, gone: 6))->toBe(54);
+        expect(afterFullRunMissing(stored: 60, gone: 6))->toBe(54)
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Success)
+            ->and(latestRosterLoaRun()->inactivated)->toBe(6);
     });
 
     it('refuses more than a tenth of them', function () {
         expect(afterFullRunMissing(stored: 60, gone: 7))->toBe(60)
-            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial);
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial)
+            ->and(latestRosterLoaRun()->error)->toContain('more than the 6 a run deletes');
     });
 
     it('deletes 25 at most, however many LOAs the year holds', function () {
@@ -654,6 +658,7 @@ describe('a list that leaves out more than a few withdrawn LOAs', function () {
 
     it('refuses 26, though they are well under a tenth', function () {
         expect(afterFullRunMissing(stored: 400, gone: 26))->toBe(400)
-            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial);
+            ->and(latestRosterLoaRun()->status)->toBe(SyncRunStatus::Partial)
+            ->and(latestRosterLoaRun()->error)->toContain('more than the 25 a run deletes');
     });
 });
