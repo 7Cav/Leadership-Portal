@@ -241,6 +241,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // Scope-gated in the controller through the ScopeResolver (AD-8). A trooper opens on their own page
     // (/troopers/{trooper}); the Sheet's JSON route went with the Sheet (Story 10.10).
     // The old strength trends address: redirects to the roster with the Strength tab open.
+    // The page's table as a CSV, under the page's own gate (CsvDownload).
+    Route::get('/roster/{unit}/export', [RosterController::class, 'export'])->middleware('throttle:exports')->name('roster.export');
     Route::get('/roster/{unit}/strength', [StrengthTrendsController::class, 'show'])->name('roster.strength');
     Route::get('/roster/{unit?}', [RosterController::class, 'index'])->name('roster.index');
     // A battalion's practice presence minimum (#558): an audited Command for its HQ staff and Admins.
@@ -274,6 +276,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // `{unit?}` and the settings writes' ids below, the id is looked up in the controller after its gate, not by route
     // model binding, so a missing id and a forbidden one get the same answer.
     Route::get('/readiness/{unit}', [TrainingReadinessMatrixController::class, 'show'])->name('readiness.matrix');
+    Route::get('/readiness/{unit}/export', [TrainingReadinessMatrixController::class, 'export'])->middleware('throttle:exports')->name('readiness.export');
 
     // Weekly rollcall of one section (Stories 3.7–3.10). Scope is enforced in the controller
     // through the ScopeResolver (AD-8): an out-of-scope section is a 403, not a hidden link. Every write here is
@@ -441,6 +444,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // Report roll-up workspace (Story 5.8): the chain of the viewer's scope for one week
     // (`?week=YYYY-MM-DD`), scope-gated in the controller (AD-8). Read-only; each unit's own
     // report is `reports.show` at `/reports/{unit}/{week}`.
+    Route::get('/reports/{unit}/export', [ReportRollupController::class, 'export'])->middleware('throttle:exports')->name('reports.export');
     Route::get('/reports/{unit?}', [ReportRollupController::class, 'index'])->name('reports.index');
 
     // Chain of command (Story 1.8, edit/delete in 1.9). Viewing is open to any authenticated
