@@ -225,6 +225,8 @@ describe('with servers selected for the game', function () {
         expect(CaptureSources::battleMetricsIdTypes($game, $twin))->toBe($types);
     })->with([
         'Squad, read by its EOS ID' => [['EOS ID'], false, ['eosID']],
+        'Squad, also asking for a Steam ID (#178)' => [['EOS ID', 'Steam ID'], false, ['eosID', 'steamID']],
+        'HLL Vietnam on a BattleMetrics server of its own' => [['Steam ID', 'Epic ID', 'EOS ID'], false, ['eosID', 'steamID']],
         'HLL Vietnam\'s twin' => [['Steam ID', 'Epic ID', 'EOS ID'], true, ['eosID']],
         'HLL WW2\'s twin' => [['Steam ID', 'Epic ID', 'Xbox ID'], true, ['steamID']],
         'Arma Reforger, a free-form kind' => [['Player ID'], false, ['steamID', 'reforgerUUID', 'BEGUID', 'playFabID']],
