@@ -1,0 +1,157 @@
+<?php
+
+use App\Authorization\PortalRole;
+use App\Authorization\SignInRoster;
+use App\Models\AdminBillet;
+use App\Models\AdminBilletStatus;
+use App\Models\PortalRoleGrant;
+use App\Models\Trooper;
+use App\Models\TrooperStatus;
+use App\Models\Unit;
+use App\Models\UnitActingLead;
+use App\Models\UnitCommandMapping;
+use App\Models\UnitKind;
+use App\Models\UnitOversight;
+use App\Models\UnitType;
+use App\Models\User;
+use App\Repositories\UnitRepository;
+
+// Administration > Who can sign in: every serving trooper checked against the sign-in rule, with each role that lets
+// them in. The list must say exactly what PortalRole::holds() says at sign-in, for the same people.
+
+/** A serving trooper placed on `$at` (or nowhere), with no portal account. */
+function wcsTrooper(array $attributes = [], ?Unit $at = null): Trooper
+{
+    $trooper = Trooper::factory()->create($attributes);
+    $trooper->forceFill(['primary_section_id' => $at?->id])->save();
+
+    return $trooper;
+}
+
+/** The account a trooper has once they sign in: linked to their milpac, no flag. */
+function wcsAccount(Trooper $trooper): User
+{
+    return User::factory()->create(['cav_id' => $trooper->cav_id]);
+}
+
+/** The page's props, read as an Admin. */
+function wcsPage(User $admin): array
+{
+    return test()->actingAs($admin)->get(route('settings.who-can-sign-in'))->assertOk()->viewData('page')['props'];
+}
+
+/** The reasons the page gives for one person, as `key detail` strings. */
+function wcsReasons(array $props, Trooper|User $who): array
+{
+    $key = $who instanceof Trooper ? "t{$who->id}" : "u{$who->id}";
+    $person = collect($props['people'])->firstWhere('key', $key);
+    expect($person)->not->toBeNull("{$key} is not listed");
+
+    return collect($person['reasons'])->map(fn (array $r) => trim("{$r['key']} {$r['detail']}"))->all();
+}
+
+beforeEach(function () {
+    config()->set('portal.sign_in_requires_role', true);
+    config()->set('portal.sign_in_billet_titles', ['DEVCOM Lead', 'Lead Support Coordinator', 'RDC Commander']);
+    config()->set('portal.admin_billet_titles', ['S6 1IC', 'S6 2IC']);
+
+    $units = app(UnitRepository::class);
+    $this->regiment = $units->create(UnitType::Regiment, '7th Cavalry Regiment', '7CAV', null);
+    $this->battalion = $units->create(UnitType::Battalion, '1st Battalion', '1-7', $this->regiment->id);
+    $this->company = $units->create(UnitType::Company, 'Alpha Company', 'A/1-7', $this->battalion->id);
+    $this->platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/A/1-7', $this->company->id);
+    $this->section = $units->create(UnitType::Section, '1st Section', '1/1/A/1-7', $this->platoon->id);
+    $this->closed = $units->create(UnitType::Section, '2nd Section', '2/1/A/1-7', $this->platoon->id);
+    $units->setDeactivated($this->closed, now(), null);
+    $this->s1 = $units->create(UnitType::Group, 'S1 Department', 'S1', $this->regiment->id, UnitKind::Staff);
+
+    $this->admin = User::factory()->admin()->create(['username' => 'Admin.A']);
+    $this->leader = User::factory()->commanding($this->section)->create();
+    $this->newLeader = wcsTrooper(['cav_position_id' => UnitCommandMapping::factory()->create(['unit_id' => $this->platoon->id])->cav_position_id]);
+    $this->closedLeader = wcsTrooper(['cav_position_id' => UnitCommandMapping::factory()->create(['unit_id' => $this->closed->id])->cav_position_id]);
+    $this->acting = wcsTrooper(['billet' => 'Rifleman']);
+    UnitActingLead::query()->create(['unit_id' => $this->platoon->id, 'trooper_id' => $this->acting->id, 'assigned_by' => null]);
+    $this->granted = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $this->granted->id, 'unit_id' => $this->s1->id]);
+    $this->grantedClosed = User::factory()->serving()->create();
+    PortalRoleGrant::factory()->create(['user_id' => $this->grantedClosed->id, 'unit_id' => $this->closed->id]);
+    $this->overseer = wcsTrooper(['billet' => 'Regimental Adjutant']);
+    UnitOversight::query()->create(['unit_id' => $this->battalion->id, 'trooper_id' => $this->overseer->id]);
+    $this->chief = wcsTrooper(['billet' => 'Regimental Chief of Staff', 'cav_position_id' => 9010], $this->regiment);
+    AdminBillet::query()->create(['cav_position_id' => 9010, 'proposed_title' => 'Regimental Chief of Staff', 'proposed_group_title' => AdminBillet::REGIMENTAL_HQ, 'status' => AdminBilletStatus::Pending]);
+    $this->s6 = wcsTrooper(['billet' => 'S6 1IC', 'cav_position_id' => 9050]);
+    AdminBillet::query()->create(['cav_position_id' => 9050, 'title' => 'S6 1IC', 'group_title' => 'Support Attachment', 'proposed_title' => 'S6 1IC', 'proposed_group_title' => 'Support Attachment', 'status' => AdminBilletStatus::Approved]);
+    $this->battalionStaff = wcsTrooper(['billet' => '1-7 S1 Clerk'], $this->battalion);
+    $this->companyStaff = wcsTrooper(['billet' => 'Company Clerk'], $this->company);
+    $this->devcomLead = wcsTrooper(['billet' => 'DEVCOM Lead']);
+    $this->psg = wcsTrooper(['billet' => 'Platoon Sergeant 1/A/1-7'], $this->platoon);
+    $this->rifleman = wcsTrooper(['billet' => 'Rifleman'], $this->section);
+    $this->riflemanUser = wcsAccount($this->rifleman);
+    $this->departed = wcsTrooper(['billet' => 'Platoon Leader 1/A/1-7', 'status' => TrooperStatus::Inactive]);
+});
+
+it('lists every serving trooper with each role that lets them sign in', function () {
+    $props = wcsPage($this->admin);
+
+    expect(wcsReasons($props, $this->admin))->toBe(['admin'])
+        ->and(wcsReasons($props, Trooper::query()->where('cav_id', $this->leader->cav_id)->sole()))->toBe(['leads 1/1/A/1-7'])
+        ->and(wcsReasons($props, $this->newLeader))->toBe(['leads 1/A/1-7'])
+        ->and(wcsReasons($props, $this->closedLeader))->toBe([])
+        ->and(wcsReasons($props, $this->acting))->toBe(['acting_lead 1/A/1-7'])
+        ->and(wcsReasons($props, Trooper::query()->where('cav_id', $this->granted->cav_id)->sole()))->toBe(['staff_grant S1'])
+        ->and(wcsReasons($props, Trooper::query()->where('cav_id', $this->grantedClosed->cav_id)->sole()))->toBe([])
+        ->and(wcsReasons($props, $this->overseer))->toBe(['oversight 1-7'])
+        ->and(wcsReasons($props, $this->chief))->toBe(['regimental_hq'])
+        ->and(wcsReasons($props, $this->s6))->toBe(['admin_billet S6 1IC', 's6_hq S6 1IC'])
+        ->and(wcsReasons($props, $this->battalionStaff))->toBe(['battalion_hq 1-7', 'hq_staff 1-7'])
+        ->and(wcsReasons($props, $this->companyStaff))->toBe(['hq_staff A/1-7'])
+        ->and(wcsReasons($props, $this->devcomLead))->toBe(['title DEVCOM Lead'])
+        ->and(wcsReasons($props, $this->psg))->toBe(['title PSG', 'hq_staff 1/A/1-7'])
+        ->and(wcsReasons($props, $this->rifleman))->toBe([]);
+
+    $people = collect($props['people']);
+    expect($people->pluck('key'))->not->toContain("t{$this->departed->id}")
+        ->and($people->firstWhere('key', "t{$this->newLeader->id}")['account'])->toBeFalse()
+        ->and($people->firstWhere('key', "t{$this->rifleman->id}")['account'])->toBeTrue()
+        ->and($props['servingCount'])->toBe(Trooper::query()->whereIn('status', TrooperStatus::servingValues())->count())
+        ->and($props['ruleOn'])->toBeTrue();
+});
+
+it('agrees with the sign-in rule for every person it lists', function () {
+    $role = app(PortalRole::class);
+    ['people' => $people] = app(SignInRoster::class)->read();
+
+    $checked = $people->map(function (array $person) use ($role) {
+        // Someone who never signed in is asked as the account their first sign-in makes: their milpac link, no flag.
+        $user = $person['user'] ?? (new User)->forceFill(['cav_id' => $person['trooper']->cav_id, 'is_admin' => false]);
+
+        return [$person['trooper']?->display_name ?? $user->username, $role->holds($user), $person['reasons'] !== []];
+    });
+
+    expect($checked)->toHaveCount(Trooper::query()->whereIn('status', TrooperStatus::servingValues())->count() + 1);
+    foreach ($checked as [$name, $holds, $listed]) {
+        expect($listed)->toBe($holds, "{$name}: the sign-in rule says ".($holds ? 'yes' : 'no'));
+    }
+});
+
+it('shows who holds each title that counts by name, and a title nobody holds', function () {
+    $titles = collect(wcsPage($this->admin)['titles'])->keyBy('title');
+
+    expect($titles->keys()->all())->toBe(['S6 1IC', 'S6 2IC', 'DEVCOM Lead', 'Lead Support Coordinator', 'RDC Commander'])
+        ->and($titles['S6 1IC']['kind'])->toBe('s6')
+        ->and($titles['DEVCOM Lead']['kind'])->toBe('listed')
+        ->and(collect($titles['S6 1IC']['holders'])->pluck('trooperId')->all())->toBe([$this->s6->id])
+        ->and(collect($titles['DEVCOM Lead']['holders'])->pluck('trooperId')->all())->toBe([$this->devcomLead->id])
+        ->and($titles['Lead Support Coordinator']['holders'])->toBe([]);
+});
+
+it('says when the sign-in rule is off', function () {
+    config()->set('portal.sign_in_requires_role', false);
+
+    expect(wcsPage($this->admin)['ruleOn'])->toBeFalse();
+});
+
+it('is for Admins only', function () {
+    $this->actingAs($this->leader)->get(route('settings.who-can-sign-in'))->assertForbidden();
+    $this->actingAs($this->granted)->get(route('settings.who-can-sign-in'))->assertForbidden();
+});

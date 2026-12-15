@@ -15,7 +15,7 @@ import { Card } from '@/components/ui/card';
 import { messageFor, unreachable } from '@/composables/useRollcallAutosave';
 import { postJson } from '@/lib/postJson';
 import { fullName } from '@/lib/rollcall';
-import { suggestTroopers } from '@/lib/unmatched';
+import { likelyTroopers } from '@/lib/unmatched';
 import SearchSelect from '@/components/SearchSelect.vue';
 import OutsideTrooperSearch from '@/components/rollcall/OutsideTrooperSearch.vue';
 
@@ -69,11 +69,12 @@ const keyOf = (player) => `${player.platform}:${player.platformId}`;
 const state = reactive({});
 // The trooper picker's rows: the closest names first under their own heading, then everyone else in the section.
 function trooperRows(player) {
-    const { suggested, rest } = options.value[keyOf(player)];
+    const { likely, rest } = options.value[keyOf(player)];
     const row = (group) => (t) => ({ value: String(t.id), label: fullName(t), group });
-    if (!suggested.length) return rest.map(row(null));
+    if (!likely.length) return rest.map(row(null));
 
-    return [...suggested.map(row('Closest by name')), ...rest.map(row('Everyone in this section'))];
+    // Each likely trooper says why it is suggested (#177); the leader still picks.
+    return [...likely.map(({ trooper, reason }) => ({ ...row('Likely troopers')(trooper), description: reason })), ...rest.map(row('Everyone in this section'))];
 }
 
 // `outside` is the trooper from outside the section the leader picked (`{ id, name, rank, section }`), else null;
@@ -97,10 +98,10 @@ function clearOutside(player) {
 const options = computed(() =>
     Object.fromEntries(
         props.players.map((player) => {
-            const suggested = suggestTroopers(player.playerName, props.troopers);
-            const ids = new Set(suggested.map((t) => t.id));
+            const likely = likelyTroopers(player, props.troopers);
+            const ids = new Set(likely.map(({ trooper }) => trooper.id));
 
-            return [keyOf(player), { suggested, rest: props.troopers.filter((t) => !ids.has(t.id)) }];
+            return [keyOf(player), { likely, rest: props.troopers.filter((t) => !ids.has(t.id)) }];
         }),
     ),
 );

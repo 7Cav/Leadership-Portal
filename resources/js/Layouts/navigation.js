@@ -1,6 +1,7 @@
 import {
     PhArrowsClockwise,
     PhBookOpenText,
+    PhChartBar,
     PhClockCounterClockwise,
     PhClipboardText,
     PhEnvelopeSimple,
@@ -15,6 +16,7 @@ import {
     PhKey,
     PhListMagnifyingGlass,
     PhSealQuestion,
+    PhSignIn,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -49,6 +51,8 @@ export const NAV_GROUPS = [
             { label: 'Staff reports', href: '/staff-reports', icon: PhUserCheck, feature: 'staffReports', featureValue: 'overview' },
             { label: 'Roster', href: '/roster', icon: PhUsersThree },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
+            // Who plays on the selected game servers, public and training, from the hourly reads.
+            { label: 'Server stats', href: '/server-stats', icon: PhChartBar },
             // ICS: the welcome message a section sends each new trooper, and who has had it.
             { label: 'ICS', title: 'Initial Counseling Statement', href: '/ics', icon: PhEnvelopeSimple },
         ],
@@ -69,6 +73,8 @@ export const NAV_GROUPS = [
             // `count` names a shared prop whose number the sidebar shows beside the item while it is above zero: here the
             // Regimental HQ billets waiting for an Admin to confirm them.
             { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },
+            // Every serving trooper checked against the sign-in rule, and why each passes.
+            { label: 'Who can sign in', href: '/settings/who-can-sign-in', icon: PhSignIn, sensitive: true },
             // Games and servers (Story 10.19): the servers are its second tab; /settings/servers redirects there.
             { label: 'Games and servers', href: '/settings/games', icon: PhJoystick, sensitive: true },
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },

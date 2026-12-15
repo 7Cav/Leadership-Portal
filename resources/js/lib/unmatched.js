@@ -52,3 +52,23 @@ export function suggestTroopers(playerName, troopers) {
         .slice(0, MAX_SUGGESTIONS)
         .map(({ trooper }) => trooper);
 }
+
+// Up to three likely troopers for an unmatched player, each with why (#177): a trooper the game server's own records
+// tie the player to (DCS Dragnet's milpac id or forum name) first, then the closest names. Only ever a suggestion for
+// the leader to pick from; nothing here links anyone (AD-19).
+export function likelyTroopers(player, troopers) {
+    const picked = [];
+    const seen = new Set();
+    const add = (trooper, reason) => {
+        if (!trooper || seen.has(trooper.id) || picked.length >= MAX_SUGGESTIONS) return;
+        seen.add(trooper.id);
+        picked.push({ trooper, reason });
+    };
+    const forum = String(player?.hintForumName ?? '').trim().toLowerCase();
+
+    if (player?.hintMilpacId) add(troopers.find((t) => Number(t.cavId) === Number(player.hintMilpacId)), 'The game server ties this player to their milpac');
+    if (forum) add(troopers.find((t) => String(t.name ?? '').toLowerCase() === forum), 'The game server ties this player to their forum name');
+    for (const trooper of suggestTroopers(player?.playerName, troopers)) add(trooper, 'Close to their name');
+
+    return picked;
+}

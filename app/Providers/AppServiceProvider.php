@@ -8,10 +8,12 @@ use App\Integration\BattleMetrics\BattleMetricsApi;
 use App\Integration\Cav\CavApi;
 use App\Integration\Cavbot\CavbotApi;
 use App\Integration\Crcon\CrconApi;
+use App\Integration\Dragnet\DragnetApi;
 use App\Integration\Forum\ForumApi;
 use App\Integration\GoogleDrive\GoogleDriveApi;
 use App\Integration\GoogleSheets\GoogleSheetsApi;
 use App\Integration\GoogleSheets\SheetsClient;
+use App\Integration\MasterReportSheet\MasterReportSheetApi;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Steam\SteamApi;
 use App\Kpi\EchelonReportKpiSource;
@@ -67,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
             TelemetryInterface::Crcon->value => config('services.crcon'),
             TelemetryInterface::BattleMetrics->value => config('services.battlemetrics'),
             TelemetryInterface::Nightwatch->value => config('services.nightwatch'),
+            TelemetryInterface::Dragnet->value => config('services.dragnet'),
         ]));
 
         // Which servers a practice capture reads (Story 7.5, #388, #389): a game's selected training servers, each by
@@ -82,7 +85,11 @@ class AppServiceProvider extends ServiceProvider
             config('services.nightwatch'),
             $app->make(GameServerRepository::class),
             $app->make(TelemetryCredentials::class),
+            $app->make(DragnetApi::class),
         ));
+
+        // The DCS Dragnet presence seam (AD-3, #155). Key and URL come from config (env only, AD-23).
+        $this->app->singleton(DragnetApi::class, fn () => new DragnetApi(config('services.dragnet')));
 
         // The Nightwatch WARDOGS presence seam (AD-3, Story 7.10). Key and server ids come from config (env only, AD-23).
         $this->app->singleton(NightwatchApi::class, fn () => new NightwatchApi(config('services.nightwatch')));
@@ -94,6 +101,10 @@ class AppServiceProvider extends ServiceProvider
         // The reports Google Sheet the weekly staff reports are copied to, signed in as the same service account. The
         // spreadsheet id and tab names come from config (env only, AD-23).
         $this->app->singleton(SheetsClient::class, fn ($app) => new GoogleSheetsApi($app->make(GoogleDriveApi::class), config('services.google_sheets')));
+
+        // S6 HQ's endpoint for the Master report sheet (#185): every sent staff report and section report is posted to it.
+        // The URL and API key come from config (env only, AD-23).
+        $this->app->singleton(MasterReportSheetApi::class, fn () => new MasterReportSheetApi(config('services.master_report_sheet')));
 
         // Repository contracts (AD-2), each with exactly one implementation registered today,
         // bound by convention — see RepositoryServiceBinder.
@@ -154,6 +165,10 @@ class AppServiceProvider extends ServiceProvider
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // The shell's trooper search: the client waits for a pause in typing, so a person searching stays far below this.
+        // CSV exports (roster, readiness matrix, roll-up): each builds a whole page's table, so a user gets a few a minute.
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         RateLimiter::for('trooper-search', fn (Request $request) => Limit::perMinute(60)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 

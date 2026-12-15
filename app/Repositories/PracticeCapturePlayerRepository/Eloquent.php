@@ -36,6 +36,8 @@ class Eloquent implements PracticeCapturePlayerRepository
                     'trooper_id' => $player['trooper_id'],
                     'id_source' => $player['id_source'] ?? null,
                     'minutes' => $player['minutes'] ?? null,
+                    'hint_forum_name' => $player['hint_forum_name'] ?? null,
+                    'hint_milpac_id' => $player['hint_milpac_id'] ?? null,
                 ]);
             }
         });
