@@ -40,7 +40,7 @@ function saveRollcall(User $user, int $unitId, array $marks, string $week = '202
 
 it('writes a practice mark and a signature as one manual, audited row', function () {
     saveRollcall($this->leader, $this->section->id, [
-        ['trooper_id' => $this->trooper->id, 'status' => 'makeup', 'rollcall' => 'will_attend'],
+        ['trooper_id' => $this->trooper->id, 'status' => 'makeup', 'rollcall' => 'will_attend', 'makeup' => ['kind' => 'sp', 'section_id' => $this->sibling->id]],
     ])->assertOk()->assertJsonStructure(['savedAt', 'atRisk', 'makeupOwed']);
 
     $row = Attendance::query()->sole();
@@ -61,7 +61,7 @@ it('records a signature without touching the practice mark, and the reverse', fu
 
 it('updates the one counting row on a re-save, never duplicating it, and audits each save', function () {
     saveRollcall($this->leader, $this->section->id, [['trooper_id' => $this->trooper->id, 'status' => 'missed']])->assertOk();
-    saveRollcall($this->leader, $this->section->id, [['trooper_id' => $this->trooper->id, 'status' => 'makeup']])->assertOk();
+    saveRollcall($this->leader, $this->section->id, [['trooper_id' => $this->trooper->id, 'status' => 'makeup', 'makeup' => ['kind' => 'sp', 'section_id' => $this->sibling->id]]])->assertOk();
 
     expect(Attendance::query()->sole()->status)->toBe(AttendanceStatus::Makeup)
         ->and(SectionPractice::query()->count())->toBe(1)
@@ -188,9 +188,9 @@ it('still answers saved when only the at-risk refresh fails, so the screen never
     {
         public function __construct(private readonly AttendanceRepository $inner) {}
 
-        public function markPractice(SectionPractice $practice, int $trooperId, AttendanceStatus $status, AttendanceSource $source): Attendance
+        public function markPractice(SectionPractice $practice, int $trooperId, AttendanceStatus $status, AttendanceSource $source, ?array $makeup = null): Attendance
         {
-            return $this->inner->markPractice($practice, $trooperId, $status, $source);
+            return $this->inner->markPractice($practice, $trooperId, $status, $source, $makeup);
         }
 
         public function markPracticeAuto(SectionPractice $practice, int $trooperId): ?Attendance
@@ -198,9 +198,9 @@ it('still answers saved when only the at-risk refresh fails, so the screen never
             return $this->inner->markPracticeAuto($practice, $trooperId);
         }
 
-        public function markMakeupAuto(SectionPractice $practice, int $trooperId): ?Attendance
+        public function markMakeupAuto(SectionPractice $practice, int $trooperId, ?array $makeup = null): ?Attendance
         {
-            return $this->inner->markMakeupAuto($practice, $trooperId);
+            return $this->inner->markMakeupAuto($practice, $trooperId, $makeup);
         }
 
         public function clearMakeupAuto(SectionPractice $practice, int $trooperId): ?Attendance

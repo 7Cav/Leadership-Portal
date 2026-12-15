@@ -72,6 +72,7 @@ Each job sets its own timeout and retry limit, which take precedence over the wo
 | `SyncQualificationsJob` | 330 s (it reads the full rosters, awards included) | 3 tries, a minute apart |
 | `LinkMissingIdentitiesJob` | 900 s (it reads every training server day by day) | 1 try; waits up to 45 minutes while another run holds the lock |
 | `PushStaffReportToSheetJob` | 60 s | 5 tries, with growing pauses |
+| `SendToMasterReportSheetJob` | 60 s | 5 tries, with growing pauses |
 | `SendRollcallReplyDirectMessage` (a leader's Discord message about new roll call replies, only with CavBot set up) | 30 s | 1 try; a failure is logged, the bell still has it |
 
 The queue's `retry_after` (`DB_QUEUE_RETRY_AFTER` for the database queue, 960 by default) must be longer than the
@@ -102,10 +103,14 @@ change its schedule there. All times are UTC.
 | `portal:link-game-identities` | daily, at 04:45 | queues `LinkMissingIdentitiesJob` (links troopers to the game IDs their training server sessions name beyond doubt) | always |
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
+| `portal:capture-events` | hourly, at :20 | queues a read of each operation, FTX and S7 class (and each platoon FTX scheduled on a training plan) that ended in the last 8 days and was not read cleanly yet (`--dry-run` lists what would be read and why the others are skipped, `--now` reads in the foreground) | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
+| `portal:collect-server-stats` | hourly, at :05 | reads who was on each selected game server (public and training) in the past hours, for Server stats | `SERVER_STATS_ENABLED` is not false |
+| `portal:send-reminders` | hourly, at :05 | puts a reminder in the bell: reports still owed, from 12 hours before the 2359Z Saturday deadline, and a roll call not marked posted, from 24 hours before the section's practice. Once a week per person and thing | always |
 | `portal:purge-changelog` | hourly, at :40 | removes changelog entries deleted more than 72 hours ago | always |
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
+| `portal:prune-server-stats` | daily, at 04:20 | deletes server stats older than `SERVER_STATS_RETENTION_DAYS` (365) | always |
 | `portal:prune-notifications` | daily, at 04:30 | deletes notifications read more than 14 days ago | always |
 | `queue:prune-failed --hours=168` | daily, at 04:35 | deletes failed queue jobs older than 7 days | always |
 
@@ -184,6 +189,7 @@ The scheduled commands in the Scheduler table can all be run by hand as well. Th
 | `php artisan portal:link-game-identities [--now] [--dry-run]` | Queue (or run now) the game identity link; `--dry-run` lists what would be linked and why the others were left, and writes nothing |
 | `php artisan portal:capture-practices --dry-run` | List which practice captures would be queued and why the other sections are skipped; queues nothing |
 | `php artisan portal:backfill-practice-captures [--dry-run]` | Capture past practices again over their slot's hour, for sections that set their slot after practising. Writes marks unless `--dry-run` |
+| `php artisan portal:send-to-master-sheet [--weeks=4] [--all] [--dry-run]` | Queue the sent reports of the last weeks that never went to the Master report sheet (see below); `--all` queues every sent report and sends again only those changed since |
 | `php artisan portal:admin <username> [--revoke] [--force]` | Grant or remove the Admin flag (audited) |
 | `php artisan portal:tutorial-template` | Build the empty, migrated database every tutorial practice copy starts from. Run after a deploy with new migrations, or the first person to start the tutorial waits for it |
 | `php artisan portal:demo-history <unit> [--weeks=N] [--purge] [--as=<admin>]` | Demo history, only with `DEMO_TOOLS=true` (see Demo data) |
@@ -203,9 +209,11 @@ Names only. Every key is documented in `.env.example` and `.env.production.examp
 | Cav roster API | `CAV_API_KEY` (also reads LOA: it needs the `read:loas` scope), `CAV_API_BASE_URL`, `CAV_API_SWEEP_BUDGET_SECONDS` |
 | Leave (LOA) sync, ELOA half | `SEVENCAV_FORUM_API_KEY`, `SEVENCAV_FORUM_LOA_NODES` (`341:eloa`), `SEVENCAV_FORUM_PAF_NODE`, `LOA_SYNC_REQUEST_DELAY_MS`. Optional: without them ELOA is skipped, LOA is not affected |
 | Practice capture | `CRCON_SERVERS`, `CRCON_BASE_URL`, `CRCON_API_KEY`, `BATTLEMETRICS_BASE_URL`, `BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`, `NIGHTWATCH_BASE_URL`, `NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS` |
+| Server stats | `SERVER_STATS_ENABLED` (default true), `SERVER_STATS_CATCH_UP_HOURS` (6, at most 47), `SERVER_STATS_RETENTION_DAYS` (365). Reads the servers selected on Games and servers with the practice capture keys above |
 | Steam ID check on save | `STEAM_WEB_API_KEY` (optional; empty saves Steam IDs unchecked) |
 | CavBot (Discord messages) | `CAVBOT_BASE_URL`, `CAVBOT_API_KEY` (optional; with either unset every Discord option is hidden; see below) |
 | Weekly staff reports to Google Sheets | `GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID`, `GOOGLE_SHEETS_STAFF_TAB`, `GOOGLE_SHEETS_BATTALION_TAB` (see below), plus the service account's `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_DRIVE_PRIVATE_KEY` |
+| Reports to the Master report sheet (S6 HQ endpoint) | `MASTER_REPORT_SHEET_URL` (https), `MASTER_REPORT_SHEET_API_KEY` (see below) |
 | Portal rules | `PORTAL_WEEK_FLOOR_WEEKS` (default 20), `PORTAL_FIRST_WEEK` (empty: the week of the first roster sync), `JSAM_MIN_VISITS` (3), `JSAM_MIN_OWN_SP_PERCENT` (75), `JSAM_WINDOW_WEEKS` (12) |
 | In-portal guides | `DOCS_ENABLED` (off: every /docs route answers 404), `DOCS_FEEDBACK_URL` |
 | Demo | `DEMO_TOOLS` (keep false in production) |
@@ -237,6 +245,8 @@ A game whose interface is `impossible` is not a gap: its attendance is marked by
 
 Each sent staff report can be appended as one row to the regiment's reports spreadsheet ("2026 Cav Report Master"),
 the sheet the Weekly Staff Report and Weekly Battalion Report forms fed. It signs in as a Google Cloud service account.
+Once S6 HQ's Master report sheet endpoint is set up (next section), it takes the staff reports and this copy sends
+nothing, so no report lands in the sheet twice.
 
 1. In Google Cloud, create a service account (no roles needed) and a JSON key for it, and enable the Google Sheets API
    in its project. Set `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL` to the key's `client_email` and
@@ -260,6 +270,57 @@ The row is appended on the queue (`PushStaffReportToSheetJob`), up to 5 tries, s
 or fails the send. With no spreadsheet id nothing is pushed and nothing errors. A report that still shows "Not sent to
 the sheet yet" after the last try is named in the queue worker's log with why, never the key. The portal only appends
 rows: it cannot read, change or delete anything in the sheet.
+
+## Reports to the Master report sheet (S6 HQ endpoint)
+
+S6 HQ keeps the Master report sheet that command reads from, behind a web endpoint of its own. Each sent staff report
+(battalion, platoon and company HQ) and each sent section report is posted to it as one record.
+
+1. Get the endpoint's URL and an API key from S6 HQ.
+2. Set `MASTER_REPORT_SHEET_URL` to the URL (it must start with `https://`) and `MASTER_REPORT_SHEET_API_KEY` to the
+   key. Then `docker compose up -d` (or `php artisan config:cache`).
+3. To send the reports from before it was set up: `php artisan portal:send-to-master-sheet --dry-run` counts them,
+   then the same without `--dry-run` queues them (`--weeks=N` to reach further back than 4 weeks).
+
+With either key empty nothing is sent and nothing errors. When both are set, staff reports go here and the Google
+Sheets copy above sends nothing. Each record goes on the queue (`SendToMasterReportSheetJob`), up to 5 tries, so a
+slow or failing endpoint never delays or fails a send. A staff report's page reads "Sent to the sheet" once its record
+went. A report sent again unchanged, or a retry after a success, is not posted twice: the portal keeps a digest of the
+record that went. An edited report is posted again as its new version, as a new record. A record that failed every
+try is named in the queue worker's log with why, never the key; `portal:send-to-master-sheet` sends it again. Only a
+section's report is sent: a platoon's, company's or battalion's report rolls up its sections and has no record there.
+
+### Endpoint contract, for S6 HQ
+
+One `POST` per report to `MASTER_REPORT_SHEET_URL`, JSON:
+
+```json
+{ "apiKey": "...", "type": "battalion | staff | section", "data": { } }
+```
+
+`data` holds the record's fields in the sheet's column order, every value a string:
+
+- `battalion`, a battalion HQ staff report (ACD's go in the `acd` fields): `lastname`, `organization`, `weekEnding`,
+  `battalionBillet`, `battalionPublicServerHour`, `battalionSectionPractice`, `battalionEvents`, `battalionNotes`,
+  `acdBillet`, `acdPublicServerHour`, `acdSectionPractice`, `acdEvents`, `acdNotes`, `email`, `score`.
+- `staff`, a platoon or company HQ staff report: `lastname`, `battalion`, `modernPhonicsCompany`,
+  `pastPhonicsCompany`, `weekEnding`, `publicServerHour`, `sectionPracticeTypes`, `alphaPractice`, `bravoPractice`,
+  `charliePractice`, `deltaPractice`, `echoPractice`, `ftxName`, `ftxDate`, `reportType`, `platoonBillet`,
+  `platoonAssignment`, `platoonNotes`, `companyBillet`, `companyNotes`.
+- `section`, a section's weekly report: `lastname` (who sent it), `weekEnding`, `battalion`, `modernPhonicsCompany`,
+  `pastPhonicsCompany`, `platoon`, `section`, `unaccountedTroopers` ("Okafor.B (Sick); ..." or "None"),
+  `trainingSubject`, `sectionNotes`.
+
+Dates are `2026-10-16`; the week ending is the Friday the Cav week ends on. The values are those of the Google Sheets
+copy (`app/Commands/StaffReports/StaffReportSheetRow.php`), so both read the same. Two differ from the old forms: a
+staff report's other events end its notes ("Other events: ..."), as the record has no field for them, and `email` and
+`score` stay empty, as the portal has neither. A staff report's practices are comma-joined in `alphaPractice`.
+
+The endpoint takes the record with any 2xx answer, unless the answer says it failed: JSON with `ok` or `success` false,
+a `status` of `error`, or an `error` field, and an HTML page (what Google shows when a script fails or asks to sign in)
+also count as failed and are retried. A 301, 302 or 303 (how a Google Apps Script web app answers a POST) is followed
+without the body; a 307 or 308, which would send the body and its key on, is refused. The key is sent only in the body,
+never logged.
 
 ## CavBot and Discord messages
 

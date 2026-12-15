@@ -13,6 +13,8 @@ use App\Commands\Attendance\CountExcusedWeek;
 use App\Commands\Attendance\CountExcusedWeekForbiddenException;
 use App\Commands\Attendance\CountExcusedWeekHandler;
 use App\Commands\Attendance\InvalidAttendanceMarkException;
+use App\Commands\Attendance\MakeupBasis;
+use App\Commands\Attendance\MakeupSources;
 use App\Commands\Attendance\MarkAttendance;
 use App\Commands\Attendance\MarkAttendanceForbiddenException;
 use App\Commands\Attendance\MarkAttendanceHandler;
@@ -68,6 +70,7 @@ use App\Models\CrossSectionSighting;
 use App\Models\DiscordMessage;
 use App\Models\Game;
 use App\Models\GameIdentityText;
+use App\Models\MakeupKind;
 use App\Models\PracticeCapturePlayer;
 use App\Models\RollcallPostCheck;
 use App\Models\RollcallSignature;
@@ -259,6 +262,9 @@ class RollcallController extends Controller
             // The make-up finder (0.9.0): the other sections' practices this Cav week that play the section's game, for a
             // trooper who owes a make-up. Once per page, the same for every trooper on it, and not read on a partial reload that leaves it out.
             'makeupPractices' => fn () => $this->makeupPractices->forSection($section),
+            // What a make-up marked by hand may stand for this week (#661): the kinds the section's accountability options
+            // count (and why not the others), the sections whose practice counts, and the week's calendar events.
+            'makeupChoices' => fn () => app(MakeupSources::class)->choices($section, $weekStart),
             'report' => $this->reportProps($section, $weekStart),
             // Which roll call flow the week follows and whether its roll call was created (#703).
             'flow' => $this->cycle->flow($section, $weekStart),
@@ -307,6 +313,15 @@ class RollcallController extends Controller
                 AttendanceStatus::Present, AttendanceStatus::Missed, AttendanceStatus::Excused, AttendanceStatus::Makeup,
             ]))],
             'marks.*.rollcall' => ['nullable', Rule::enum(RollcallSignature::class)],
+            // What a make-up stands for (#661): required by the Command with `makeup`, checked there against the
+            // section's accountability options and the week's practices and events.
+            'marks.*.makeup' => ['nullable', 'array'],
+            'marks.*.makeup.kind' => ['required_with:marks.*.makeup', Rule::enum(MakeupKind::class)],
+            'marks.*.makeup.section_id' => ['nullable', 'integer'],
+            'marks.*.makeup.event_id' => ['nullable', 'integer'],
+            'marks.*.makeup.note' => ['nullable', 'string', 'max:500'],
+            'marks.*.makeup.confirmed' => ['nullable', Rule::in([MakeupBasis::CONFIRMED_S7, MakeupBasis::CONFIRMED_GRADUATION_POST])],
+            'marks.*.makeup.link' => ['nullable', 'string', 'max:500'],
         ]);
 
         if ($validator->fails()) {
@@ -324,6 +339,7 @@ class RollcallController extends Controller
                 trooperId: (int) $mark['trooper_id'],
                 status: isset($mark['status']) ? AttendanceStatus::from($mark['status']) : null,
                 rollcall: isset($mark['rollcall']) ? RollcallSignature::from($mark['rollcall']) : null,
+                makeup: ($mark['status'] ?? null) === AttendanceStatus::Makeup->value ? MakeupBasis::fromInput($mark['makeup'] ?? null) : null,
             ), $request->input('marks', []));
 
             // Scope is checked first, by the handler: a unit outside it — existing or not — is a
@@ -1042,6 +1058,9 @@ class RollcallController extends Controller
      */
     private function practiceStart(?SectionPractice $practice, ?array $slot, CarbonImmutable $weekStart): ?CarbonImmutable
     {
+        if ($practice?->replaced_by_ftx_id !== null && $practice->slot_moved_to !== null) {
+            return CarbonImmutable::instance($practice->slot_moved_to)->utc();
+        }
         if ($practice?->slot_cancelled === true) {
             return null;
         }

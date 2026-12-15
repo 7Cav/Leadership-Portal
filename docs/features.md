@@ -412,6 +412,17 @@ leaves the Cav; one who left before it began doing so has no date and is on no p
     leaves a week blank clears the topic an earlier approval of the same plan wrote there (a topic set by hand stays).
     A week whose platoon report is sent, or that is before the week floor, keeps its subject. Above a platoon, the same address lists every
     platoon's plan for the month and where it stands.
+  - Platoon FTXs (0.10.0): a platoon FTX is posted in the platoon forum, not on the calendar, so the platoon's chain
+    of command (PL, PSG, anyone above them, Admins) schedules it on the training plan page with a name, start, end
+    and an optional forum link (30 minutes to 12 hours, up to 12 months ahead, or after the fact for a week whose
+    reports are not sent). They tick which of the platoon's sections' practices that Cav week it replaces (none by
+    default). A replaced section's practice is read over the FTX window (`section_practices.replaced_by_ftx_id`,
+    `slot_moved_to`/`slot_moved_until`), Present at the presence minimum, and the roll call says "Platoon FTX in place
+    of SP". A section whose report is sent or whose practice was read cannot be ticked or unticked. After it ends,
+    `portal:capture-events` reads the game's training and public servers over it (`event_captures.platoon_ftx_id`).
+    Platoon members whose practice was not replaced and who were seen for at least an hour get an automatic FTX
+    make-up; troopers outside the platoon get a "Seen at platoon FTX" hint their leader can accept. Change and delete
+    stop once it is read. Audited as `platoon_ftx.saved` / `platoon_ftx.deleted`.
   - Send: freezes the KPIs, notes, subject and reasons with a reason for the record. When checks are open or children
     have not sent, the button becomes "Send anyway"; missing children are recorded and their numbers stay out.
   - A sent report is read back exactly as frozen and never recalculated. Sending a section's report locks that week's
@@ -836,6 +847,12 @@ not a line in the unit's report. It replaces the regiment's Weekly Staff Report 
   the battalion tab. The push never blocks or fails the send. The report page and the overview say "Sent to the sheet"
   once it is there, or "Not sent to the sheet yet" while the sheet is set up and the row is pending. Without the env
   key nothing is pushed and no marker shows. See [operations.md](operations.md#weekly-staff-reports-and-google-sheets).
+- Master report sheet (#185): when the env names S6 HQ's endpoint (`MASTER_REPORT_SHEET_URL` and
+  `MASTER_REPORT_SHEET_API_KEY`), each sent staff report, and each sent section report, is posted to it as one record
+  (`battalion`, `staff` or `section`) by a queued job (`SendToMasterReportSheetJob`, up to 5 tries), and the Google
+  Sheets copy above sends nothing. The markers read the same. A report sent again unchanged is not posted twice; an
+  edited one is posted as its new version. `portal:send-to-master-sheet` sends those that never went. See
+  [operations.md](operations.md#reports-to-the-master-report-sheet-s6-hq-endpoint).
 
 ## Tutorial
 
@@ -1054,6 +1071,23 @@ cannot add one of its own troopers of that week as a guest.
   own section does not practise in the same window on that server. The host practice lists them as a guest seen on the game server,
   which no leader can remove. Their own roll call row says which practice the makeup came from and whether the server
   saw them or a host leader added them.
+- A makeup marked by hand says what it was (#661): another section's practice, an operation, an S7 class or an FTX from
+  the section's game calendar that week, another official event (calendar or note), or a server hour with a leader
+  present (note). Only what the section's accountability options count is offered; the rest is shown with the reason,
+  and the server refuses it too. A class also records how the leader confirmed it (with S7, or the graduation post and
+  its link). The row then names the source and, where the portal read the servers for it, whether they saw the trooper
+  there. The leader's word stands either way. A makeup marked before 0.10.0 reads "No source recorded".
+- Every hand-marked makeup is also kept in `makeup_checks`, as entered, for Administration > Make-up checks (Admins
+  only): per trooper and per leader who marked it, how many the servers did not back over the last 4, 12 or 26 weeks.
+- Operations, FTXs and S7 classes (#891): once a calendar event filed in a game's operation, FTX or class calendar has
+  ended, `portal:capture-events` (hourly) reads every training and public server of that game over the event's own
+  length on the calendar (an event with no end time, or one only a title tag ties to the game, is not read) and keeps
+  who was seen, with their minutes, in `event_captures` / `event_sightings`. A trooper seen at an operation or FTX for
+  at least an hour gets an automatic makeup on their own roll call that names the event, under the same guards as a
+  guest's makeup and only where their section counts that kind. A class gives none: the trooper's open row says
+  "Seen during S7 class ...", and the leader confirms with S7 or the graduation post, then accepts it. A read that
+  fails is kept with the reason, shown to Admins on Games and servers with Retry, and tried again hourly for 8 days.
+  A guest's Undo never takes back an operation's makeup.
 - A makeup counts for the trooper's SP. An automatic makeup alone does not make their own section's practice "held".
 
 ## KPIs
@@ -1095,6 +1129,7 @@ the sum of its direct children's sent reports.
 | Roster sync and placement | `app/Sync/SyncRosterHandler.php`, `RosterSyncScope*`, `app/Jobs/SyncRosterJob.php` |
 | Capture | `app/Commands/Capture/` (`CaptureSources` maps each telemetry interface to its sources), `app/Commands/Games/`, `app/Jobs/CaptureSectionPracticeJob.php`, `app/Integration/` |
 | Reports | `app/Commands/WeeklyReports/`, `app/Kpi/RollupKpis.php`, `ReportChain.php`, `resources/js/lib/report.js` |
+| Master report sheet | `app/Commands/MasterReportSheet/`, `app/Integration/MasterReportSheet/`, `app/Jobs/SendToMasterReportSheetJob.php` |
 | Training plans | `app/Commands/TrainingPlans/`, `TrainingPlanController`, `resources/js/Pages/Reports/TrainingPlan.vue`, `resources/js/lib/trainingPlan.js` |
 | Staff practices | `app/Commands/StaffPractices/`, `app/Authorization/StaffPracticeAccess.php`, `app/Milpac/StaffPracticeHistory.php`, `resources/js/components/milpac/StaffPracticesPanel.vue` (stored in `cross_section_sightings` with source `staff`) |
 | Accountability options | `app/Commands/Units/AccountabilityRules.php`, `SetAccountabilityOptions`, `AccountabilityChangeNotifier`, `RosterAccountabilityController`, `NotificationController`, `resources/js/components/roster/AccountabilityPanel.vue`, `resources/js/Layouts/partials/NotificationBell.vue` |
