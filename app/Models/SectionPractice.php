@@ -26,6 +26,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * created, written only for the audited `CreateRollcall` Command. `rollcall_post_check`/`_detail`/`_checked_at` are what
  * the reply reader last found about the roll call post itself ({@see RollcallPostCheck}), written only by the Repository
  * layer for that reader and cleared there when the thread link changes or the posted mark is undone.
+ * `replaced_by_ftx_id` is the platoon FTX the PL or PSG said stands in for this week's practice ({@see PlatoonFtx}): the
+ * practice is then held over the FTX's window, not the slot's hour: `slot_moved_to` is the FTX's start and
+ * `slot_moved_until` its end, which `PracticeWindow::moved()` reads.
  */
 #[Fillable(['section_id', 'week_start', 'flow_version'])]
 class SectionPractice extends Model
@@ -56,7 +59,11 @@ class SectionPractice extends Model
             'window_start' => 'immutable_datetime',
             'window_end' => 'immutable_datetime',
             'slot_moved_to' => 'immutable_datetime',
+            'slot_moved_until' => 'immutable_datetime',
             'slot_cancelled' => 'boolean',
+            // The platoon FTX that stands in for this week's practice (13DEC26): written only by the Repository layer
+            // for the audited platoon FTX Commands.
+            'replaced_by_ftx_id' => 'integer',
         ];
     }
 
@@ -78,6 +85,12 @@ class SectionPractice extends Model
     public function confirmedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    /** The platoon FTX this week's practice is replaced by, if any. @return BelongsTo<PlatoonFtx, $this> */
+    public function replacedByFtx(): BelongsTo
+    {
+        return $this->belongsTo(PlatoonFtx::class, 'replaced_by_ftx_id');
     }
 
     public function attendance(): HasMany

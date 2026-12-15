@@ -51,6 +51,8 @@ A section's roll call lists the week's events on the 7Cav calendar for the game 
 
 An event filed in one of the game's calendars is the game's whatever its title says. A game with no calendars and no tags lists no events.
 
+> [!good-to-know] Operations, FTXs and S7 classes filed in the game's calendars are also read from its game servers once they end, over the event's length on the calendar, for the make-ups they give. An event only its title tag ties to the game, or one with no end time on the calendar, is listed but not read. When a read fails, a notice at the top of the **Games** tab lists the event and why; it is tried again every hour for eight days, or choose **Retry**.
+
 ## Apply existing Steam or Epic links
 
 When a game asks for a Steam ID or an Epic ID, troopers may already have that account linked on another game.
