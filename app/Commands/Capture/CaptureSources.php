@@ -6,6 +6,10 @@ use App\Integration\BattleMetrics\BattleMetricsApi;
 use App\Integration\BattleMetrics\BattleMetricsUnavailable;
 use App\Integration\Crcon\CrconApi;
 use App\Integration\Crcon\CrconUnavailable;
+use App\Integration\Dragnet\DragnetApi;
+use App\Integration\Dragnet\DragnetFailureReason;
+use App\Integration\Dragnet\DragnetRequestRefused;
+use App\Integration\Dragnet\DragnetUnavailable;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Nightwatch\NightwatchFailureReason;
 use App\Integration\Nightwatch\NightwatchRequestRefused;
@@ -74,9 +78,9 @@ final class CaptureSources
      * @param  array<string, mixed>|null  $battleMetricsConfig
      * @param  array<string, mixed>|null  $nightwatchConfig
      */
-    public static function default(CrconApi $crcon, BattleMetricsApi $battleMetrics, ?array $crconConfig, ?array $battleMetricsConfig, NightwatchApi $nightwatch, ?array $nightwatchConfig, GameServerRepository $servers, TelemetryCredentials $credentials): self
+    public static function default(CrconApi $crcon, BattleMetricsApi $battleMetrics, ?array $crconConfig, ?array $battleMetricsConfig, NightwatchApi $nightwatch, ?array $nightwatchConfig, GameServerRepository $servers, TelemetryCredentials $credentials, ?DragnetApi $dragnet = null): self
     {
-        $source = function (TelemetryInterface $interface, ?string $serverId, ?int $gameServerId, bool $configured, bool $noServer = false, ?array $idTypes = null, bool $lookUp = true) use ($crcon, $battleMetrics, $nightwatch, $crconConfig, $battleMetricsConfig, $nightwatchConfig): CaptureSource {
+        $source = function (TelemetryInterface $interface, ?string $serverId, ?int $gameServerId, bool $configured, bool $noServer = false, ?array $idTypes = null, bool $lookUp = true) use ($crcon, $battleMetrics, $nightwatch, $dragnet, $crconConfig, $battleMetricsConfig, $nightwatchConfig): CaptureSource {
             return match ($interface) {
                 TelemetryInterface::Crcon => new CaptureSource(
                     'crcon',
@@ -127,6 +131,28 @@ final class CaptureSources
                     $gameServerId,
                     $noServer,
                 ),
+                // DCS Dragnet (#155) has no env server: only a selected server is read. Dragnet not yet caught up with the
+                // window is as unanswerable as an outage, so a capture never stores a false empty.
+                TelemetryInterface::Dragnet => new CaptureSource(
+                    'dragnet',
+                    'dragnet:'.($serverId ?? ''),
+                    function (DateTimeImmutable $start, DateTimeImmutable $end) use ($dragnet, $serverId) {
+                        if ($dragnet === null || $serverId === null) {
+                            throw new CaptureSourceUnavailable('dragnet: '.DragnetFailureReason::Misconfigured->value);
+                        }
+
+                        try {
+                            return $dragnet->fetchPresence($start, $end, $serverId);
+                        } catch (DragnetUnavailable $e) {
+                            throw new CaptureSourceUnavailable(self::reason('dragnet', $e->reason->value, $e->status), previous: $e);
+                        } catch (DragnetRequestRefused $e) {
+                            throw new CaptureSourceUnavailable('dragnet: '.DragnetFailureReason::Misconfigured->value, previous: $e);
+                        }
+                    },
+                    $configured && $dragnet !== null,
+                    $gameServerId,
+                    $noServer,
+                ),
                 TelemetryInterface::None, TelemetryInterface::Impossible => throw new \LogicException("No source reads the `{$interface->value}` interface."),
             };
         };
@@ -149,7 +175,7 @@ final class CaptureSources
                 TelemetryInterface::Crcon => [$crconSource, $battleMetricsTwin],
                 TelemetryInterface::BattleMetrics => [$battleMetricsSource],
                 TelemetryInterface::Nightwatch => [$nightwatchSource],
-                TelemetryInterface::None, TelemetryInterface::Impossible => [],
+                TelemetryInterface::Dragnet, TelemetryInterface::None, TelemetryInterface::Impossible => [],
             };
         }
 

@@ -347,6 +347,7 @@ On the same page:
   asks for a Steam ID, a player BattleMetrics knows only by a Steam ID is read by it, so a trooper who linked that Steam
   ID is found; a player with neither keeps the BattleMetrics number and is listed as unmatched. Hell Let Loose: Vietnam
   on a BattleMetrics server of its own reads the same way; a CRCON server's BattleMetrics twin keeps the EOS ID alone.
+- DCS Dragnet (#155): DCS practices are read from a selected Dragnet server by UCID, with minutes. A pilot Dragnet already ties to a forum name or milpac is shown with that hint. A window Dragnet has not caught up with fails as `behind` instead of reading empty.
 - Telemetry banner: says when the section's game (the game it plays, else the one most of it has linked) has no capture source set up (or no training server selected), or
   when the last capture failed, naming the feeds tried. A capture that broke on an error inside the portal says so
   instead of blaming a feed. "Try again" queues a new capture of the practice's hour when the section has a practice
