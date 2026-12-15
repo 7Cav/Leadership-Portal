@@ -588,6 +588,16 @@ class Eloquent implements TrooperRepository
         return $found;
     }
 
+    public function serving(): EloquentCollection
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->orderByRaw('username is null')
+            ->orderBy('username')
+            ->orderBy('id')
+            ->get();
+    }
+
     public function servingCavIdsByBillet(array $titles): array
     {
         $wanted = array_values(array_unique(array_filter(array_map(fn ($title) => mb_strtolower(trim((string) $title)), $titles), fn (string $title) => $title !== '')));
