@@ -4,6 +4,13 @@
 # Fixed, so the volumes keep their names when the stack directory is renamed.
 name: portal
 
+# Rotated by size so the logs cannot fill the host disk: at most 5 files of 10 MB per container (docker/README.md).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 x-app: &app
   image: 7cav/leadership-portal:${IMAGE_TAG:?set IMAGE_TAG in .env}
   restart: unless-stopped
@@ -14,7 +21,9 @@ x-app: &app
     DB_PORT: 3306
     # .env also supplies Compose's MYSQL_ROOT_PASSWORD, but app processes never need it.
     DB_ROOT_PASSWORD: ""
-    LOG_CHANNEL: stderr
+    # stderr, plus Slack once .env sets LOG_SLACK_WEBHOOK_URL (config/logging.php).
+    LOG_CHANNEL: container
+  logging: *logging
   volumes:
     # A folder next to this file, not a named volume, so a backup of the stack directory holds the uploads.
     - ./data/storage:/var/www/html/storage/app
@@ -93,6 +102,7 @@ services:
     volumes:
       - mysql:/var/lib/mysql
     networks: [internal]
+    logging: *logging
     # The entrypoint starts as root and drops to the mysql user with gosu, so the default capabilities stay.
     security_opt: ["no-new-privileges:true"]
     mem_limit: ${MYSQL_MEM_LIMIT:-1g}
