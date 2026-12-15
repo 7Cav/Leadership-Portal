@@ -413,16 +413,17 @@ class Eloquent implements TrooperPlacementRepository
     {
         $first = WeekOf::requireStart($firstWeek);
         $last = WeekOf::requireStart($lastWeek);
+        $end = $last->addWeek();
 
         // Only the sections that still counted when the week ended (#1022): one deactivated, or under a unit
         // deactivated, before then counts nowhere in it, as it counted nowhere while the week ran
         // (`Trooper::assignedWithin`).
         return $this->endedIn(
-            Unit::query()->select('id')->activeThrough($last->addWeek())->where('path', 'like', "{$unit->path}%"),
+            Unit::query()->select('id')->activeThrough($end)->where('path', 'like', "{$unit->path}%"),
             $first,
             $last,
             fn (string $path, int $sectionId) => str_starts_with($path, $unit->path),
-            activeThrough: $last->addWeek(),
+            activeThrough: $end,
         );
     }
 
