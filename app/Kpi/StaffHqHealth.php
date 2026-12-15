@@ -8,10 +8,10 @@ use Carbon\CarbonImmutable;
 
 /**
  * The health of a platoon, company or battalion HQ's unit for one Cav week, as the staff report pages show it beside the
- * staff: its sections' SP and roll call rates ({@see KpiService::forUnit()}, the same numbers as Home and the roster),
- * its headcount against how many are in roll call ({@see StrengthTrends}), the at-risk count, and a trend of the
- * {@see TREND_WEEKS} weeks ending with the week. Whether the staff kept to the one practice rule is the caller's: it
- * holds the staff reports.
+ * staff: its sections' SP and roll call rates as their parts ({@see KpiService::forUnit()}, the same numbers as Home and
+ * the roster), its headcount against how many are in roll call ({@see StrengthTrends}), the at-risk count, and a trend
+ * of the {@see TREND_WEEKS} weeks ending with the week. Whether the staff kept to the one practice rule is the caller's:
+ * it holds the staff reports.
  *
  * Bounded: one `forUnit()` per trend week (a fixed number of queries each) and one strength read (three queries),
  * whatever the size of the unit. Callers pass only a unit the viewer reads (AD-8).
@@ -26,7 +26,7 @@ final class StaffHqHealth
     ) {}
 
     /**
-     * @return array{unit: array{id: int, label: string}, week: string, sp: ?float, rc: ?float, headcount: ?int, inRollcall: ?int, atRisk: int, trend: list<array{week: string, sp: ?float, rc: ?float, headcount: ?int, inRollcall: ?int, atRisk: ?int}>}
+     * @return array{unit: array{id: int, label: string}, week: string, sp: array{numerator: int, denominator: int}, rc: array{numerator: int, denominator: int}, headcount: ?int, inRollcall: ?int, atRisk: int, trend: list<array{week: string, sp: array{numerator: int, denominator: int}, rc: ?array{numerator: int, denominator: int}, headcount: ?int, inRollcall: ?int, atRisk: ?int}>}
      */
     public function forUnit(Unit $unit, CarbonImmutable $weekStart, ?CarbonImmutable $now = null): array
     {
@@ -45,8 +45,8 @@ final class StaffHqHealth
             $known = ($point['strength'] ?? null) !== null;
             $trend[] = [
                 'week' => $week->toDateString(),
-                'sp' => $kpis->sp30d->value(),
-                'rc' => $known ? $kpis->rc30d->value() : null,
+                'sp' => self::parts($kpis->sp30d),
+                'rc' => $known ? self::parts($kpis->rc30d) : null,
                 'headcount' => $point['headcount'] ?? null,
                 'inRollcall' => $point['strength'] ?? null,
                 'atRisk' => $known ? $kpis->atRisk : null,
@@ -54,7 +54,7 @@ final class StaffHqHealth
         }
 
         // The headline is the week's own live numbers, as on Home and the roster; only the trend leaves a week out.
-        $last = [...$trend[array_key_last($trend)], 'rc' => $kpis->rc30d->value(), 'atRisk' => $kpis->atRisk];
+        $last = [...$trend[array_key_last($trend)], 'rc' => self::parts($kpis->rc30d), 'atRisk' => $kpis->atRisk];
 
         return [
             'unit' => ['id' => $unit->id, 'label' => $unit->callsign ?? $unit->name],
@@ -66,5 +66,16 @@ final class StaffHqHealth
             'atRisk' => $last['atRisk'],
             'trend' => $trend,
         ];
+    }
+
+    /**
+     * A rate as its parts, never a float: the page rounds them with `percent()` in `resources/js/lib/report.js`, as
+     * {@see Ratio::percent()} does, so a rate reads the same here as on the report, Home and the roster.
+     *
+     * @return array{numerator: int, denominator: int}
+     */
+    private static function parts(Ratio $ratio): array
+    {
+        return ['numerator' => $ratio->numerator, 'denominator' => $ratio->denominator];
     }
 }

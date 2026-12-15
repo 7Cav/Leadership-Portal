@@ -244,15 +244,15 @@ describe('StaffReports', () => {
         const health = {
             unit: { id: 4, label: '1/A/1-7' },
             week: '2026-10-03',
-            sp: 0.5,
+            sp: { numerator: 1, denominator: 2 },
             rc: null,
             headcount: 14,
             inRollcall: 12,
             atRisk: 2,
             staff: { met: 1, total: 3 },
             trend: [
-                { week: '2026-09-26', sp: 0.4, rc: null, headcount: 13, inRollcall: 11, atRisk: 1 },
-                { week: '2026-10-03', sp: 0.5, rc: null, headcount: 14, inRollcall: 12, atRisk: 2 },
+                { week: '2026-09-26', sp: { numerator: 2, denominator: 5 }, rc: null, headcount: 13, inRollcall: 11, atRisk: 1 },
+                { week: '2026-10-03', sp: { numerator: 1, denominator: 2 }, rc: null, headcount: 14, inRollcall: 12, atRisk: 2 },
             ],
             hqs: [{ id: 4, label: '1/A/1-7' }, { id: 5, label: '2/A/1-7' }],
         };
