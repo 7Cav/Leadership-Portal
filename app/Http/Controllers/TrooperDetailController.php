@@ -15,6 +15,7 @@ use App\Kpi\KpiService;
 use App\Kpi\TrooperAttendance;
 use App\Loa\UpcomingLeave;
 use App\Milpac\CounselingHistory;
+use App\Milpac\GameConnections;
 use App\Milpac\StaffPracticeHistory;
 use App\Milpac\TrooperMilpac;
 use App\Models\CounselingRecord;
@@ -65,6 +66,7 @@ class TrooperDetailController extends Controller
         private readonly PageAccess $pages,
         private readonly UpcomingLeave $upcomingLeave,
         private readonly RosterController $roster,
+        private readonly GameConnections $gameConnections,
     ) {}
 
     /**
@@ -112,6 +114,9 @@ class TrooperDetailController extends Controller
             // A line HQ staff member's staff report weeks and their "x of y met" over the KPI window, read as the roster
             // reads them (Story 10.10 review findings: the roster Sheet showed both). Null for anyone never on such an HQ.
             'staff' => $this->roster->staffRecordOf($user, $trooper),
+            // Every game with the ID they are linked by and when a capture last saw them (#175). Editable only in scope,
+            // outside a view-as preview (AD-9) and the tutorial; the link routes check scope again.
+            'gameConnections' => $this->gameConnections->for($trooper, $inScope && $this->scope->activeViewAs($user) === null && ! $this->sandbox->entered()),
         ]);
     }
 
