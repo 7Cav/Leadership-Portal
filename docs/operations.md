@@ -73,7 +73,7 @@ Each job sets its own timeout and retry limit, which take precedence over the wo
 | `LinkMissingIdentitiesJob` | 900 s (it reads every training server day by day) | 1 try; waits up to 45 minutes while another run holds the lock |
 | `PushStaffReportToSheetJob` | 60 s | 5 tries, with growing pauses |
 | `SendToMasterReportSheetJob` | 60 s | 5 tries, with growing pauses |
-| `SendIcsViaBotJob` (an ICS IMO.Bot sends, only with `IMOBOT_ENABLED`) | 60 s | 1 try; a send that never reached the forum is queued again after 1, 5 and 15 minutes, up to 4 tries |
+| `SendIcsViaBotJob` (an ICS PM sent from a leader's account, only with `FORUM_PM_ENABLED`) | 60 s | 1 try; a send that never reached the forum is queued again after 1, 5 and 15 minutes, up to 4 tries |
 | `SendRollcallReplyDirectMessage` (a leader's Discord message about new roll call replies, only with CavBot set up) | 30 s | 1 try; a failure is logged, the bell still has it |
 
 The queue's `retry_after` (`DB_QUEUE_RETRY_AFTER` for the database queue, 960 by default) must be longer than the

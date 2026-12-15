@@ -43,21 +43,22 @@ The list keeps itself up to date while the page is open, so you see another lead
 - When a leader copies a trooper's message or opens their PM, the row shows **SGT Doe.J started it 2 min ago** to everyone else. Check with them before you send a second one. The note goes away after 30 minutes, or once the trooper is marked sent.
 - If another leader marked the trooper sent before you, **Mark sent** says who did and when instead.
 
-## Send it with IMO.Bot
+## Send it from the portal
 
-Once S6 switches IMO.Bot on, it can send the ICS for you. Until then **Send via IMO.Bot** is greyed out.
+Once S6 switches it on, the portal can send the forum PM for you, from your own forum account. Until then **Send PM** is greyed out.
 
-1. Choose **Send via IMO.Bot** above the list. New troopers who still need it are ticked.
+1. Choose **Send PM** above the list. New troopers who still need it are ticked.
 2. Tick the troopers to send it to. With one ticked, the message shows and you can change it before it goes. With several, each gets the message on their row.
-3. Choose **Send**. The row shows **Sending via IMO.Bot…**, then **Sent** by IMO.Bot for you.
+3. Choose **Send**. The row shows **Sending PM…**, then **Sent** by you.
 
-IMO.Bot starts a forum PM with the trooper, the section's SL and ASL and you. **Open conversation** opens it on the forum. A leader who is not on it can choose **Join the PM**.
+The PM comes from your forum account, to the trooper and the section's SL and ASL. It shows in your forum inbox like any PM you send. **Open conversation** opens it on the forum. A leader who is not on it can choose **Join the PM**.
 
-- A trooper with **No forum account** can't be sent one by IMO.Bot. Send the forum PM yourself.
-- If it could not be sent, the row says why. Send it again with IMO.Bot, or by forum PM.
-- Platoon and company leaders can tick **Auto-add me to new ICS PMs** above the list, to be added to every new one in their platoon or company.
+- A trooper with **No forum account** can't be sent one from the portal. Use **Open forum PM**.
+- If it could not be sent, the row says why. Send it again, or use **Open forum PM**.
+- It can't be sent while you act as someone, because it would come from their account.
+- A PSG, PL or anyone above can tick **Always add me to new ICS PMs** above the list. You are then added to every new one in that unit until you untick it or leave the billet.
 
-> [!good-to-know] Nothing goes out until you choose **Send**. Each trooper gets one IMO.Bot ICS per section.
+> [!good-to-know] Nothing goes out until you choose **Send**. Each trooper gets one ICS PM from the portal per section.
 
 ## Choose the messages
 
