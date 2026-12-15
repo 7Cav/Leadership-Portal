@@ -171,6 +171,7 @@ for any other company or section by URL answers 403. The editing controls show o
 | Action | Adm | Rgt | Pf | Bn | Co | Plt | Act | Sec | None | Grant | VA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Mark signatures and SP attendance (incl. Mark all attended, Excused, Make-up requested and Make-up complete) | All | All | No | Own | Own | Own | Own | Own | No | No | No |
+| Count this week / Excuse again on an automatically excused week | All | All | No | Own | Own | Own | Own | Own | No | No | No |
 | Confirm practice | All | All | No | Own | Own | Own | Own | Own | No | No | No |
 | Mark roll call posted | All | All | No | Own | Own | Own | Own | Own | No | No | No |
 | Set, change or remove the section's practice slot; move or cancel one week's practice | All | All | No | Own | Own | Own | Own | Own | No | No | No |
@@ -257,7 +258,7 @@ until the coming Saturday 2359Z.
 | Games: add, edit, retire, reinstate or delete a game, and set its forum calendars and calendar tags (a game in use can only be retired) | Yes | No | No |
 | Changelog: add (a date's batch), edit, delete (reason required) or bulk import entries, export them, delete all entries and restore them within 72 hours, dismiss the "Changelog outdated" bar (only the usernames in `changelog_editors` in `config/portal.php`, signed in as themselves, never while acted as; reading it is open to everyone) | Editors only (11) | Editors only (11) | No |
 | Changelog: make technical and security items available to everyone, or to the changelog editors only (signed in as yourself, never while acting as someone or during View as) | Yes | No | No |
-| Roadmap: open the board (Settings > Roadmap) | Yes | The roadmap editors (the forum user ids in `roadmap_editors` in `config/portal.php`) and S6 HQ (a serving trooper on one of `roadmap_contributor_billets`) | Yes |
+| Roadmap: open the board (Help > Roadmap), signed in as yourself, never while acted as or during View as; every roadmap route refuses anyone else with a 403 | Yes, read only, while `roadmap_open_to_admins` is on (the default) | The roadmap editors (the forum user ids in `roadmap_editors` in `config/portal.php`) and S6 HQ (a serving trooper on one of `roadmap_contributor_billets`) | No |
 | Roadmap: add a topic (it lands in Topics as an idea for an editor to plan) or an epic, signed in as yourself, never while acted as | Only as an editor or S6 HQ | The roadmap editors and S6 HQ | No |
 | Roadmap: plan a topic in a month or reorder a column (drag and drop), set its status, add one straight into a month, edit or remove any topic, edit or remove epics, signed in as yourself, never while acted as | Only as an editor | The roadmap editors | No |
 | Demo data: generate or purge (only when `DEMO_TOOLS=true`) | Yes | No | No |

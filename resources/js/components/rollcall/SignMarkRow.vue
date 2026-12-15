@@ -9,13 +9,12 @@ import { forumDate } from '@/lib/forumDate';
 import { loaStatus } from '@/lib/loaStatus';
 import { cn } from '@/lib/utils';
 import {
-    autoExcusesPractice,
-    autoExcusesSignature,
     choiceNote,
     choiceSubline,
-    excusedReason,
+    excusedNote,
     fullName,
     isLocked,
+    lateNote,
     PRACTICE,
     practiceLabel,
     practiceOf,
@@ -40,14 +39,18 @@ const props = defineProps({
     spotlight: { type: Boolean, default: false },
     // Its place in the wave that runs when everyone not on leave is marked Attended, or null: its Attended glints in turn.
     wave: { type: Number, default: null },
-    // In the collapsed "Both chosen" list: one line, no note row.
+    // In the collapsed "Both chosen" list: one line, no note row. An automatic Excused still shows its reason line, so
+    // the week can be counted from there.
     compact: { type: Boolean, default: false },
     // The recent weeks' strip and last week's mark under the name. The story's row has neither, so the page shows them
     // only when asked, from the step's More menu (Story 10.12 story match).
     history: { type: Boolean, default: false },
+    // A Count this week / Excuse again for this row is on its way to the server.
+    excusing: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['set']);
+// `set(kind, value)` for a choice; `count(true)` for Count this week, `count(false)` for Excuse again (13DEC26).
+const emit = defineEmits(['set', 'count']);
 
 // The two make-up options read "Make-up" in the controls, with the full label as their tooltip, so both controls fit
 // the step's column as the story draws them (Story 10.12 review findings).
@@ -71,11 +74,12 @@ const signing = computed(() => {
 const practice = computed(() => practiceOf(props.trooper));
 const subline = computed(() => choiceSubline(props.trooper));
 const note = computed(() => (props.compact ? null : choiceNote(props.trooper)));
+// A signature a reply gave after the week ended: when it was given, in its popover.
+const late = computed(() => (props.compact ? null : lateNote(props.trooper)));
 const leaveFrom = computed(() => (props.trooper.leaveFrom ? forumDate(`${props.trooper.leaveFrom}T00:00:00Z`) : null));
-// The first week after joining or a transfer, excused automatically on either half (2026-10-30), with why.
-const autoExcused = computed(() =>
-    autoExcusesSignature(props.trooper) || autoExcusesPractice(props.trooper) ? excusedReason(props.trooper.excused) : null,
-);
+// The first week after joining or a transfer, excused automatically on either half (2026-10-30), with why and since
+// when, or counted like any other week by a leader (13DEC26).
+const autoExcused = computed(() => excusedNote(props.trooper));
 // An automatic make-up names the practice that earned it (#558).
 const makeupFrom = computed(() => {
     const from = props.trooper.makeupFrom;
@@ -147,8 +151,9 @@ function onPointerUp() {
                     <MissingIdentityIcon :game="trooper.missingGame ?? null" :automatic="trooper.missingGameAutomatic !== false" />
                 </slot>
             </p>
-            <div v-if="!compact || (history && trooper.history?.length)" class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
+            <div v-if="!compact || (history && trooper.history?.length) || autoExcused" class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
                 <span v-if="subline" data-testid="choice-subline">{{ subline }}</span>
+                <StatusLabel v-if="late" tone="warn" :hint="late.hint" :details="late.details" data-testid="late-badge" testid="late">{{ late.label }}</StatusLabel>
                 <AttendanceStrip v-if="history && trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />
                 <StatusLabel
                     v-if="loa && !locked"
@@ -163,7 +168,20 @@ function onPointerUp() {
                 >
                     {{ loa.label }}
                 </StatusLabel>
-                <span v-if="autoExcused" :title="autoExcused" data-testid="auto-excused">Excused, automatic</span>
+                <span v-if="autoExcused" class="inline-flex items-center gap-1.5" data-testid="auto-excused">
+                    <span :title="autoExcused.title" data-testid="auto-excused-reason">{{ autoExcused.label }}</span>
+                    <button
+                        v-if="editable"
+                        type="button"
+                        class="rounded-sm text-foreground underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                        :disabled="excusing"
+                        :aria-label="autoExcused.counted ? `Excuse ${name} again this week` : `Count this week for ${name}`"
+                        data-testid="auto-excused-toggle"
+                        @click="emit('count', !autoExcused.counted)"
+                    >
+                        {{ autoExcused.counted ? 'Excuse again' : 'Count this week' }}
+                    </button>
+                </span>
                 <span v-if="makeupFrom" data-testid="makeup-from">{{ makeupFrom }}</span>
                 <span v-if="leaveFrom" title="Leave starting next Cav week, from LOA records" data-testid="leave-from">Leave from {{ leaveFrom }}</span>
                 <span v-if="suggestion" class="inline-flex items-center gap-1" data-testid="prior-mark">

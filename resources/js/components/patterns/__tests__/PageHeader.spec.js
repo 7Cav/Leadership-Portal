@@ -39,4 +39,10 @@ describe('PageHeader', () => {
         expect(row.find('[data-slot="page-actions"]').exists()).toBe(true);
         expect(wrapper.get('header').classes()).not.toContain('border-b');
     });
+
+    it('lets a long row of actions wrap on a phone instead of widening the page', () => {
+        const wrapper = mount(PageHeader, { props: { title: 'Roster sync' }, slots: { actions: '<button>LOA sync</button><button>Sync now</button>' } });
+
+        expect(wrapper.get('[data-slot="page-actions"]').classes()).toEqual(expect.arrayContaining(['flex-wrap', 'max-w-full']));
+    });
 });

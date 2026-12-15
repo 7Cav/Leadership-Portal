@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Authorization\ActAs;
+use App\Authorization\PortalRole;
 use App\Authorization\ServingSession;
 use App\Commands\ActAs\StopActingAs;
 use App\Commands\Auth\Admission;
@@ -92,7 +93,7 @@ class ForumAuthController extends Controller
      * session starts only for an Admin or a user linked to a serving trooper
      * ({@see AdmitServingMember}); everyone else goes back to the login screen with the reason.
      */
-    public function callback(Request $request, CompleteForumLogin $command, EnrichCavProfile $enrich, AdmitServingMember $admit, ServingSession $serving, RecordSignIn $record): RedirectResponse
+    public function callback(Request $request, CompleteForumLogin $command, EnrichCavProfile $enrich, AdmitServingMember $admit, ServingSession $serving, RecordSignIn $record, PortalRole $role): RedirectResponse
     {
         $expectedState = $request->session()->pull(self::STATE_KEY);
         // Where the sign-in started, for the audit entry: the callback's own address when the session lost it.
@@ -158,6 +159,14 @@ class ForumAuthController extends Controller
             return $this->backToLogin($admission === Admission::Unverifiable
                 ? 'Could not reach the Cav roster to confirm your membership. Try again in a few minutes.'
                 : 'Your forum account is not linked to a serving 7Cav milpac.');
+        }
+
+        // A serving trooper with no role in the portal gets no session either (13DEC26): the portal is for leadership.
+        if ($role->refuses($user)) {
+            Log::info('Sign-in refused: the trooper holds no role in the portal.', ['user_id' => $user->getKey(), 'forum_user_id' => $user->forum_user_id]);
+            $record->refused($user, 'Refused: no leadership role in the portal', $via, $headedTo);
+
+            return $this->backToLogin(PortalRole::MESSAGE);
         }
 
         Auth::login($user);

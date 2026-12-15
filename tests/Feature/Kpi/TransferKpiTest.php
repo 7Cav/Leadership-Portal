@@ -262,7 +262,8 @@ it('reads a regiment in the same number of queries with placement history as wit
     $queries = count(DB::getQueryLog());
     DB::disableQueryLog();
 
-    expect($queries)->toBeLessThanOrEqual(4);
+    // Four, and one more for the automatically excused weeks a leader counted (13DEC26): read once, not per trooper.
+    expect($queries)->toBeLessThanOrEqual(5);
 });
 
 it('measures the JSAM own-section SP against the section the trooper was in that week', function () {

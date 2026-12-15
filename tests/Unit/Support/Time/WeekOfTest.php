@@ -153,3 +153,11 @@ it('lists the weeks of a month by the Saturday that opens each', function (strin
 it('refuses a month that is not YYYY-MM', function (string $month) {
     WeekOf::inMonth($month);
 })->throws(InvalidArgumentException::class)->with(['2026-13', '2026-1', '26-01', '2026-00', 'nonsense']);
+
+it('names the opening Saturday for another day of the week, and nothing for the Saturday or a non-date', function () {
+    expect(WeekOf::otherDayOf('2026-06-02')?->toDateString())->toBe('2026-05-30')
+        ->and(WeekOf::otherDayOf('2026-06-05')?->toDateString())->toBe('2026-05-30')
+        ->and(WeekOf::otherDayOf('2026-05-30'))->toBeNull()
+        ->and(WeekOf::otherDayOf('2026-02-30'))->toBeNull()
+        ->and(WeekOf::otherDayOf('nope'))->toBeNull();
+});

@@ -1,4 +1,5 @@
 import { PhCheck, PhCircleDashed, PhHourglassMedium, PhPencilSimple } from '@phosphor-icons/vue';
+import { shownCallsign } from './callsign';
 import { forumDate, weekPhrase, zuluTime } from './forumDate';
 
 // Pure helpers behind the report roll-up workspace (Story 5.8). The server sends the chain as a
@@ -58,7 +59,7 @@ export function points(bp) {
 }
 
 export function unitLabel(node) {
-    return node.callsign || node.name;
+    return shownCallsign(node.callsign) || node.name;
 }
 
 // `Tue 06OCT26 22 14Z` (hair space), or `Tue 06OCT26 2214Z` with `{ plain: true }`, read in UTC like every portal

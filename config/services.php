@@ -104,6 +104,12 @@ return [
     | Machine credential read from env only (AD-23). No default base URL: it is the unit's own
     | server, so an unset value is a misconfiguration the seam reports as such.
     */
+    // cavbot2, the regiment's Discord bot (Epic 9). Optional: without both, every Discord option stays hidden.
+    'cavbot' => [
+        'base_url' => env('CAVBOT_BASE_URL'),
+        'api_key' => env('CAVBOT_API_KEY'),
+    ],
+
     'crcon' => [
         // One CRCON per game server. CRCON_SERVERS lists their base URLs, comma separated; an entry may carry its own
         // key after a `|`. Without it, CRCON_BASE_URL is the one instance. `base_url` stays filled either way, so

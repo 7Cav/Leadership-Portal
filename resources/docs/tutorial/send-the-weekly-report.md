@@ -1,30 +1,33 @@
 ---
-title: Send the weekly report
-summary: Check your numbers, explain what is open and send the report up your chain.
+title: Close the week and send the report
+summary: Update your forum post, explain any misses, then send the report your chain of command reads.
 section: tutorial
-order: 6
+order: 5
 audience: leader
 page: /reports
 try: Open Reports
-minutes: 10
+minutes: 5
+updated: 2026-12-13
 ---
 
-Your report is what your chain of command reads about your unit's week. It is due by 2359Z on the Saturday after the Cav week ends: for Week Ending 30OCT26 (24OCT26 to 30OCT26), that is 31OCT26 2359Z.
+Your weekly report is what your chain of command reads about your section's week. It is built from your roll call, so you send it from there. It is due by 2359Z on the Saturday after the Cav week ends.
 
-## Check the numbers
+## Close for review
 
-1. Choose **Reports** in the sidebar. A section leader lands on their own section's report.
-2. The numbers come from your roll call. If one is wrong, choose **Open roll call**, fix the mark and come back.
+On your roll call, open the last step, **Close for review**. It asks for two things. First, choose **Copy the post**, edit your forum post with it so the thread shows every mark, and tick **I edited it in the thread**. Second, pick a reason for anyone who missed practice without a make-up.
 
-## Work through Before you send
+Then open **Training, notes and checks**. Check the training topic and write a short note for command. Both go into the report.
 
-1. **Before you send**, on the left, lists what is still open. **Practice slot set** and **Practice confirmed** must be done before the report can go, even with **Send anyway**.
-2. Under **Unaccounted troopers**, pick a reason for each one, or choose **Keep suggested reason**.
-3. Fill in the **Training subject** and your **Notes for command**. The draft saves as you type.
+![Step 4, Close for review: update the forum post, reasons for missed practice, and Close and send report](/guide-img/tutorial/rollcall-close.png)
 
-## Review and send
+## Send it
 
-1. Read the preview on the right, as command will see it, and tick **I have read the preview and my notes as command will see them**. The send dialog shows the same tick.
-2. Choose **Review and send** at the top. Check the figures and notes once more, give a reason for the record and choose **Send report**. **Keep as draft** closes it and changes nothing.
+Choose **Close and send report**. Your report opens with the send window on top, showing the numbers and notes exactly as command will see them. Read them, tick **I have read the preview and my notes as command will see them**, and choose **Send report**.
 
-> [!warning] Sending freezes the numbers, and that week's roll call is locked. Until the report is due you can still choose **Edit report**, change it and send it again. After that, what your chain of command reads never changes.
+![The send window: the numbers, the topic and notes, the tick, and Send report](/guide-img/tutorial/report-send-dialog.png)
+
+If the window says **Send anyway**, something is still open. Choose **Keep as draft** instead and finish it on the report page: **Before you send**, on the left, lists what is missing and takes you to it.
+
+![The report page: Before you send all done on the left, the preview as command sees it on the right](/guide-img/tutorial/report.png)
+
+> [!warning] Sending freezes the numbers and locks that week's roll call. Until the report is due you can still choose **Edit report**, change it and send it again. After that, it never changes.

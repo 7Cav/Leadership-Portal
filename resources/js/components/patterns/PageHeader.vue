@@ -31,7 +31,7 @@ defineProps({
                 <h1 :class="crumbs.length && 'mt-1'" class="text-[24px] leading-8 font-semibold">{{ title }}<slot name="title-suffix" /></h1>
                 <p v-if="$slots.meta" class="mt-1 text-[14px] text-muted-foreground"><slot name="meta" /></p>
             </div>
-            <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2" data-slot="page-actions"><slot name="actions" /></div>
+            <div v-if="$slots.actions" class="flex max-w-full shrink-0 flex-wrap items-center gap-2" data-slot="page-actions"><slot name="actions" /></div>
         </div>
         <div v-if="$slots.details" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground" data-slot="page-details"><slot name="details" /></div>
         <div v-if="$slots.notice" class="mt-4"><slot name="notice" /></div>

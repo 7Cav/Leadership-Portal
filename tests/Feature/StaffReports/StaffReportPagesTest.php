@@ -169,9 +169,14 @@ it('tells a trooper with no report that week there is nothing to send, and shows
     $this->actingAs($this->tree['users']['admin'])->get($own)->assertNotFound();
 });
 
-it('answers 404 for a week that is not a Cav week or has not started', function (string $week) {
+it('answers 404 for a week that has not started', function (string $week) {
     $this->actingAs($this->tree['users']['psg'])->get(route('staff-report.show', ['trooper' => $this->psg->id, 'week' => $week]))->assertNotFound();
-})->with(['a Monday' => ['2026-10-05'], 'next week' => ['2026-10-17']]);
+})->with(['next week' => ['2026-10-17'], 'not a date' => ['2026-02-30']]);
+
+it('opens the week for a link with another day of it', function () {
+    $this->actingAs($this->tree['users']['psg'])->get(route('staff-report.show', ['trooper' => $this->psg->id, 'week' => '2026-10-05']))
+        ->assertRedirect(route('staff-report.show', ['trooper' => $this->psg->id, 'week' => '2026-10-03']));
+});
 
 it('lets the staff member send the running week before it ends', function () {
     $this->actingAs($this->tree['users']['psg'])->get(route('staff-report.show', ['trooper' => $this->psg->id, 'week' => '2026-10-10']))

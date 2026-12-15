@@ -120,6 +120,8 @@ class Eloquent implements TrooperRepository
         $updated = 0;
         $at = CarbonImmutable::now();
         $lineUnits = Unit::query()->select('id')->where('kind', UnitKind::Line->value);
+        // Read once, before the first section is placed: the whole first sync on a new install starts the history.
+        $beforeHistory = (bool) config('portal.placement_history_bootstrap') && $this->placements->isEmpty();
 
         // Grouped by target unit rather than one UPDATE per trooper: a full-roster sync can
         // resolve several hundred troopers into a handful of units, and this turns that into
@@ -151,6 +153,7 @@ class Eloquent implements TrooperRepository
                 $moving->map(fn (?int $from) => [$from, (int) $sectionId])->all(),
                 PlacementSource::Sync,
                 $at,
+                beforeHistory: $beforeHistory,
             );
         }
 
