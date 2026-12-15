@@ -8,7 +8,6 @@ use App\Models\AdminBillet;
 use App\Models\AdminBilletStatus;
 use App\Models\ArtifactType;
 use App\Models\AuditLogEntry;
-use App\Models\CounselingRecord;
 use App\Models\SectionPractice;
 use App\Models\TemplateVersion;
 use App\Models\Trooper;
@@ -194,7 +193,6 @@ it('ends with the placement or the service, with no step by an Admin', function 
 });
 
 it('ends when the position is no longer a Regimental HQ billet, though the sync leaves the placement on the regiment', function () {
-    $lor = CounselingRecord::factory()->lor()->create(['trooper_id' => $this->troopers['other battalion']->id]);
     $scope = app(ScopeResolver::class);
 
     // A new billet the import has no mapping for (and so no row): the roster sync updates the position and the title
@@ -205,7 +203,6 @@ it('ends when the position is no longer a Regimental HQ billet, though the sync 
         ->and($scope->realScopes(collect([$this->chief]))->get($this->chief->id)->all())->toBe([])
         ->and($scope->regimentalHqStaff()->pluck('id')->all())->toBe([]);
     $this->actingAs($this->chief)->get(route('troopers.show', $this->troopers['other battalion']))->assertNotFound();
-    $this->actingAs($this->chief)->get(route('counseling.document', $lor->id))->assertNotFound();
 
     // Back on a Regimental HQ billet: read again.
     $this->chiefTrooper->forceFill(['cav_position_id' => 9010, 'billet' => 'Regimental Chief of Staff'])->save();

@@ -16,11 +16,6 @@ use Illuminate\Support\Facades\DB;
 
 class Eloquent implements LoaRepository
 {
-    public function findByForumThreadId(int $forumThreadId): ?Loa
-    {
-        return Loa::query()->where('forum_thread_id', $forumThreadId)->first();
-    }
-
     public function forTrooper(int $trooperId): Collection
     {
         return Loa::query()

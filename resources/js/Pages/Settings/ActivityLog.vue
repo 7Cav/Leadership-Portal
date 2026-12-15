@@ -174,10 +174,10 @@ const emptyTitle = computed(() => {
             <Table class="text-[14px]">
                 <TableHeader>
                     <TableRow class="hover:bg-transparent">
-                        <TableHead class="w-[76px] text-[12px]">Time</TableHead>
+                        <TableHead class="w-[76px] text-[12px] max-sm:w-[60px] max-sm:pr-0">Time</TableHead>
                         <TableHead class="text-[12px]">Page</TableHead>
                         <TableHead class="hidden text-[12px] sm:table-cell"><span class="sr-only">Address</span></TableHead>
-                        <TableHead v-if="allUsers" class="text-[12px]">User</TableHead>
+                        <TableHead v-if="allUsers" class="text-[12px] max-sm:hidden">User</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody v-for="group in groups" :key="group.day" :data-testid="`day-${group.day}`">
@@ -185,7 +185,7 @@ const emptyTitle = computed(() => {
                         <th scope="rowgroup" :colspan="allUsers ? 4 : 3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.label }}</th>
                     </TableRow>
                     <TableRow v-for="visit in group.rows" :key="visit.id" :data-testid="`visit-row-${visit.id}`">
-                        <TableCell class="px-4 font-mono text-[12px] text-muted-foreground">{{ zuluTime(visit.visited_at) }}</TableCell>
+                        <TableCell class="px-4 font-mono text-[12px] text-muted-foreground max-sm:pr-0 max-sm:align-top">{{ zuluTime(visit.visited_at) }}</TableCell>
                         <TableCell class="px-4 whitespace-normal">
                             <Link v-if="pageName(visit.url)" :href="visit.url" class="hover:underline" data-testid="visit-page">{{ pageName(visit.url) }}</Link>
                             <Link v-else-if="local(visit.url)" :href="visit.url" class="font-mono text-[13px] [overflow-wrap:anywhere] hover:underline" data-testid="visit-page"
@@ -199,6 +199,8 @@ const emptyTitle = computed(() => {
                             <span v-if="pageName(visit.url)" class="block font-mono text-[12px] [overflow-wrap:anywhere] text-muted-foreground sm:hidden"
                                 ><template v-for="(part, i) in segments(visit.url)" :key="i">{{ part }}<wbr /></template
                             ></span>
+                            <!-- On a phone the person goes under the page too, in place of the User column. -->
+                            <span v-if="allUsers" class="block text-[12px] font-medium sm:hidden">{{ visit.user }}</span>
                             <span v-if="visit.viewingAs" class="ml-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground" data-testid="viewing-as">
                                 <PhEye class="size-3.5" aria-hidden="true" />Viewing as {{ visit.viewingAs }}
                             </span>
@@ -207,7 +209,7 @@ const emptyTitle = computed(() => {
                         <TableCell class="hidden px-4 text-right font-mono text-[12px] [overflow-wrap:anywhere] whitespace-normal text-muted-foreground sm:table-cell" data-testid="visit-url"
                             ><template v-if="pageName(visit.url)"><template v-for="(part, i) in segments(visit.url)" :key="i">{{ part }}<wbr /></template></template
                         ></TableCell>
-                        <TableCell v-if="allUsers" class="px-4 py-2 font-medium" data-testid="visit-user">{{ visit.user }}</TableCell>
+                        <TableCell v-if="allUsers" class="px-4 py-2 font-medium max-sm:hidden" data-testid="visit-user">{{ visit.user }}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>

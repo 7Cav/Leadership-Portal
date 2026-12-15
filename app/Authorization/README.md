@@ -73,22 +73,10 @@ grant, which reads and never writes): not themselves, a peer on the same billet,
 departed or unlinked user, nor anyone whose own scope (an acting lead, a grant) reaches outside what is below, so the
 permissions taken on are never wider than the leader's own. Nor anyone whose scope covers the leader's own placement
 (their trooper's primary unit): a section member made acting lead of their own platoon commands their Section Leader by
-the tree, but that SL commands them, and acting as the SL would let rules keyed on the person themselves ("nobody
-counsels themselves") be asked about the SL instead. A leader never acts as a billet and never chains: they stop
-first. The choice is re-checked on every request, so a person who is transferred out, leaves, becomes an Admin or gains
+the tree, but that SL commands them, and acting as the SL would let rules keyed on the person themselves be asked
+about the SL instead. A leader never acts as a billet and never chains: they stop first. The choice is re-checked on every request, so a person who is transferred out, leaves, becomes an Admin or gains
 reach beyond the leader's scope, or a leader who loses the billet, ends it at once (no entry is written for the drop).
 An Admin acting as a leader who starts another act-as is held to that leader's reach: the pair (`via`, the one they act
 as, and the target) is stored and checked together on every request, so nothing is reachable through a leader that the
 leader could not reach; one level only, and a stop makes the Admin themselves again.
 
-**Counseling** (#381). `CounselingAccess::for($user, $trooper)` decides, once per page, who may file, see, correct and
-delete a trooper's DCSs and LORs, on top of `ScopeResolver::commandingUnitsOver()` (the user's commands that reach the
-trooper's unit, lowest first), `writeScope()` and `canSee()`. A DCS is filed by any command reaching the trooper and seen
-by the same people; an LOR is filed only by line command from platoon level up and seen by everyone who can see the
-trooper. A command the trooper shares (an ASL and their SL) never counts, nor does one inside the trooper's own command
-(their SL, when they are acting lead of the platoon). A record may be changed by an Admin or by the commanders of the
-unit it was filed through who still counsel the trooper. "Themselves" includes the person really signed in while they
-act as someone (`RealActor`, set by the `ActAsUser` middleware), so acting as a billet or a person never reaches their
-own records. A trooper who has left the Cav (not on `TrooperStatus::serving()`) has read-only counseling: `departed`
-turns off filing and changing for everyone, Admins included, while seeing is unchanged. The rules are in
-`docs/permissions.md`.
