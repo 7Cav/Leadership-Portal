@@ -29,4 +29,44 @@ class InvalidIcsException extends RuntimeException
     {
         return new self('Pick new trooper, re-enlistment or incoming transfer.');
     }
+
+    public static function botOff(): self
+    {
+        return new self('Sending through IMO.Bot is not switched on. Send the ICS by forum PM.');
+    }
+
+    public static function noForumAccount(): self
+    {
+        return new self('This trooper has no forum account the portal knows of. Send the ICS by forum PM.');
+    }
+
+    public static function botBusy(): self
+    {
+        return new self('IMO.Bot already has this trooper\'s ICS. The list now shows it.');
+    }
+
+    public static function botLimit(): self
+    {
+        return new self('You sent a lot of ICS messages through IMO.Bot in the last hour. Try again later, or send by forum PM.');
+    }
+
+    public static function emptyMessage(): self
+    {
+        return new self('The message is empty.');
+    }
+
+    public static function noConversation(): self
+    {
+        return new self('IMO.Bot has not sent this trooper an ICS yet.');
+    }
+
+    public static function notAbove(): self
+    {
+        return new self('Auto-add is set on a platoon or company you command.');
+    }
+
+    public static function joinFailed(): self
+    {
+        return new self('The forum did not add you to the conversation. Try again in a minute.');
+    }
 }
