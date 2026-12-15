@@ -545,6 +545,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/ics/{section}/troopers/{trooper}/started', [IcsController::class, 'start'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.start');
     Route::post('/ics/{section}/troopers/{trooper}/kind', [IcsController::class, 'kind'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.kind');
     Route::post('/ics/{section}/templates', [IcsController::class, 'pick'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.pick');
+    // IMO.Bot (Epic 11): send the ICS as a forum conversation, join one, and auto-add me on a platoon or company.
+    Route::post('/ics/{section}/bot', [IcsController::class, 'bot'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.bot');
+    Route::post('/ics/{section}/troopers/{trooper}/join', [IcsController::class, 'join'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.join');
+    Route::post('/ics/units/{unit}/auto-add', [IcsController::class, 'autoAdd'])->where('unit', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.auto-add');
 
     // Manual leave-sync trigger (Story 4.2): the same queued job the scheduler runs. Admin gate in the controller (AD-6).
     // Throttled per Admin by the `loa-sync` limiter, like the roster trigger.

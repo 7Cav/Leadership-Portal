@@ -3,9 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Authorization\ScopeResolver;
+use App\Commands\Ics\DeliverIcsViaBot;
 use App\Commands\Ics\InvalidIcsException;
+use App\Commands\Ics\JoinIcsConversation;
+use App\Commands\Ics\JoinIcsConversationHandler;
 use App\Commands\Ics\MarkIcsSent;
 use App\Commands\Ics\MarkIcsSentHandler;
+use App\Commands\Ics\SendIcsViaBot;
+use App\Commands\Ics\SendIcsViaBotHandler;
+use App\Commands\Ics\SetIcsAutoAdd;
+use App\Commands\Ics\SetIcsAutoAddHandler;
 use App\Commands\Ics\SetIcsKind;
 use App\Commands\Ics\SetIcsKindHandler;
 use App\Commands\Ics\StartIcs;
@@ -13,7 +20,9 @@ use App\Commands\Ics\StartIcsHandler;
 use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Templates\InvalidTemplateException;
 use App\Commands\Templates\PickSectionTemplate;
+use App\Jobs\SendIcsViaBotJob;
 use App\Models\ArtifactType;
+use App\Models\IcsBotSend;
 use App\Models\Template;
 use App\Models\Trooper;
 use App\Models\Unit;
@@ -128,6 +137,56 @@ class IcsController extends Controller
     }
 
     /**
+     * Send troopers their ICS through IMO.Bot (Epic 11): `messages` maps trooper id to the text the leader previewed.
+     * Queued, one job per trooper; the row shows Sending until it went or failed ({@see SendIcsViaBotHandler}).
+     */
+    public function bot(Request $request, int $section, SendIcsViaBotHandler $handler): RedirectResponse
+    {
+        $data = $request->validate([
+            'messages' => ['required', 'array', 'min:1', 'max:50'],
+            'messages.*' => ['required', 'string', 'max:10000'],
+        ]);
+
+        try {
+            $sends = $handler->handle($request->user(), new SendIcsViaBot($section, array_map('strval', $data['messages'])));
+        } catch (InvalidIcsException $e) {
+            throw ValidationException::withMessages(['ics' => $e->getMessage()]);
+        }
+
+        foreach ($sends as $send) {
+            SendIcsViaBotJob::dispatch(new DeliverIcsViaBot($send->id));
+        }
+
+        return back();
+    }
+
+    /** Join the conversation IMO.Bot started with a trooper ({@see JoinIcsConversationHandler}). */
+    public function join(Request $request, int $section, int $trooper, JoinIcsConversationHandler $handler): RedirectResponse
+    {
+        try {
+            $handler->handle($request->user(), new JoinIcsConversation($section, $trooper));
+        } catch (InvalidIcsException $e) {
+            throw ValidationException::withMessages(['ics' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /** "Auto-add me to new ICS PMs" on a platoon or company ({@see SetIcsAutoAddHandler}). */
+    public function autoAdd(Request $request, int $unit, SetIcsAutoAddHandler $handler): RedirectResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean']]);
+
+        try {
+            $handler->handle($request->user(), new SetIcsAutoAdd($unit, (bool) $data['on']));
+        } catch (InvalidIcsException $e) {
+            throw ValidationException::withMessages(['ics' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /**
      * A leader copied a trooper's message or opened the forum PM (07DEC26): noted for the section's other leaders, so no
      * second message goes out. Same rule as marking; not audited.
      */
@@ -220,6 +279,8 @@ class IcsController extends Controller
         $ids = $members->modelKeys();
         $arrivals = $this->arrivals->in($section->id, $members);
         $records = $this->ics->recordsIn($section->id, $ids);
+        $botSends = $this->ics->botSendsIn($section->id, $ids);
+        $botOn = IcsBotSend::enabled();
         $starts = $this->ics->startsIn($section->id, $ids, CarbonImmutable::now()->subMinutes(self::STARTED_MINUTES));
         $names = $this->leaderNames($records->pluck('sentBy')->merge($starts->pluck('startedBy'))->filter());
         $sender = $this->sender($user);
@@ -232,10 +293,11 @@ class IcsController extends Controller
             $this->patch->url($section),
         );
 
-        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom, $sectionValues) {
+        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $botSends, $botOn, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom, $sectionValues) {
             $arrival = $arrivals[$trooper->id];
             $record = $records->get($trooper->id);
             $start = $record === null ? $starts->get($trooper->id) : null;
+            $send = $botSends->get($trooper->id);
 
             return [
                 'id' => $trooper->id,
@@ -253,6 +315,15 @@ class IcsController extends Controller
                     'at' => $record->sent_at->toIso8601String(),
                     'by' => $record->sentBy?->username,
                     'byName' => $names->get($record->sent_by),
+                    'via' => $record->sent_via,
+                    'conversationUrl' => $record->conversation_id === null ? null : IcsBotSend::conversationUrl($record->conversation_id),
+                ],
+                // IMO.Bot (Epic 11): whether the trooper can be sent one (a forum account), and its send, if any.
+                'hasForum' => $trooper->forum_user_id !== null,
+                'bot' => ! $botOn || $send === null ? null : [
+                    'status' => $send->status,
+                    'error' => $send->status === IcsBotSend::FAILED ? $send->error : null,
+                    'joined' => $send->hasRecipient($user->forum_user_id),
                 ],
                 // A leader who copied the message or opened the PM in the last STARTED_MINUTES, while it is not marked.
                 'started' => $start === null ? null : [
@@ -277,6 +348,7 @@ class IcsController extends Controller
             'canMark' => $writable->has($section->id),
             // The section's leaders pick a template of each kind; the same rule as marking (its write scope).
             'canPick' => $writable->has($section->id),
+            'bot' => $this->botProps($user, $section, $botOn),
             // One per ICS kind, in order: the template the section uses, why, its text, and what it may pick from.
             'messages' => $resolved->map(fn (ResolvedTemplate $template, string $type) => [
                 'type' => $type,
@@ -297,6 +369,33 @@ class IcsController extends Controller
                 'sent' => $rows->whereNotNull('sent')->count(),
                 'newWaiting' => $rows->filter(fn (array $row) => $row['sent'] === null && $row['isNew'])->count(),
             ],
+        ];
+    }
+
+    /**
+     * Whether IMO.Bot can send here, and the platoon and company above the section the viewer commands, each with their
+     * "Auto-add me to new ICS PMs" switch.
+     *
+     * @return array<string, mixed>
+     */
+    private function botProps(User $user, Unit $section, bool $on): array
+    {
+        if (! $on) {
+            return ['available' => false, 'autoAdd' => []];
+        }
+
+        $above = $this->units->chainOf($section)
+            ->filter(fn (Unit $unit) => in_array($unit->type, [UnitType::Platoon, UnitType::Company], true) && $this->scope->commandsUnit($user, $unit) && ! $this->scope->isAdmin($user))
+            ->values();
+        $set = $this->ics->autoAddsOn($above->map(fn (Unit $unit) => $unit->id)->all())->where('user_id', $user->id)->pluck('unit_id')->flip();
+
+        return [
+            'available' => true,
+            'autoAdd' => $above->map(fn (Unit $unit) => [
+                'unitId' => $unit->id,
+                'name' => $unit->callsign ?? $unit->name,
+                'on' => $set->has($unit->id),
+            ])->all(),
         ];
     }
 
