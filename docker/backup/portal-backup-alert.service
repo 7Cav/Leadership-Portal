@@ -1,0 +1,10 @@
+# Sample unit: posts to a Discord-compatible webhook when portal-backup.service fails.
+# BACKUP_ALERT_WEBHOOK comes from /etc/portal-backup.env. Without it, this unit fails and the failure
+# still shows in `systemctl --failed` and the journal.
+[Unit]
+Description=Alert on a failed Leadership Portal backup
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/portal-backup.env
+ExecStart=/usr/bin/curl -fsS -m 15 -H "Content-Type: application/json" -d "{\"content\":\"Leadership Portal backup failed on %H. See: journalctl -u portal-backup.service\"}" ${BACKUP_ALERT_WEBHOOK}
