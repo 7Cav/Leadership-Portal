@@ -336,7 +336,8 @@ class RosterController extends Controller
             $this->units->subtree($unit)->filter(fn (Unit $u) => $u->id === $unit->id || $shownIds->has($u->id)),
             $unit,
         );
-        $placed = $this->troopers->placedWithin($unit);
+        // Serving troopers, and those who left inside the history window (#1026): an older departure has nothing to show.
+        $placed = $this->troopers->placedWithin($unit, $week->subWeeks(self::HISTORY_WEEKS - 1));
         $attendance = $this->kpis->trooperAttendance($unit, $week);
         $marks = $this->historyMarks($unit, $week);
         $excused = $this->excusedWeeks($placed->modelKeys(), $week);
@@ -787,7 +788,8 @@ class RosterController extends Controller
 
     /**
      * Each trooper's counting marks over the history window, in one query for the subtree —
-     * departed troopers included, so their history shows rather than reading as empty weeks.
+     * troopers who left inside it included, so their history shows rather than reading as empty
+     * weeks, up to the week they left in.
      *
      * @return Collection<int, Collection<int, CountingMark>>
      */

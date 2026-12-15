@@ -154,8 +154,10 @@ interface AttendanceRepository
      * and is left out. Ordered by trooper id, then week. Two queries, however large the subtree.
      *
      * `$includeDeparted` widens the population to departed (`inactive`) troopers still placed in
-     * the subtree, so the roster (2.8) can show a departed trooper's history. The KPI service
-     * never passes it: departed troopers are not measured (AD-21).
+     * the subtree who left on or after `$firstWeek` (`Trooper::onRosterWithin`, #1026), so
+     * the roster (2.8) can show a departed trooper's history. Their marks stop at the week they left
+     * in: a week that opened after it has none. The KPI service never passes it: departed troopers
+     * are not measured (AD-21).
      *
      * @return Collection<int, CountingMark>
      *

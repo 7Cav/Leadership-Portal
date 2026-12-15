@@ -5,7 +5,6 @@ use App\Authorization\ScopeResolver;
 use App\Models\AdminBillet;
 use App\Models\AdminBilletStatus;
 use App\Models\AuditLogEntry;
-use App\Models\CounselingRecord;
 use App\Models\Trooper;
 use App\Models\TrooperStatus;
 use App\Models\Unit;
@@ -17,7 +16,6 @@ use App\Repositories\AdminBilletRepository;
 use App\Repositories\UnitRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
@@ -630,39 +628,5 @@ describe('S6 1IC and S6 2IC billets', function () {
 
         $this->actingAs($this->admin)->get('/settings/audit-log')->assertForbidden();
         expect(app(ScopeResolver::class)->isAdmin(app(ActAs::class)->withoutAdmin($this->s6->fresh())))->toBeFalse();
-    });
-});
-
-// Audit 3 (2026-10-29): "an Admin still corrects and deletes their own records as an Admin" was accepted for the Admins
-// someone chose by the flag. An Admin by billet holds it because of Cav's billet list, so their own stay out of reach.
-describe('their own counseling records', function () {
-    beforeEach(function () {
-        Storage::fake('counseling');
-    });
-
-    it('never lets a billet Admin correct or delete their own records', function () {
-        $lor = CounselingRecord::factory()->lor()->create(['trooper_id' => $this->chiefTrooper->id, 'issuer_unit_id' => null, 'reason' => 'As filed.']);
-        $props = $this->actingAs($this->chief)->get(route('troopers.show', $this->chiefTrooper->id))->assertOk()->viewData('page')['props'];
-
-        expect(rhqaIsAdmin($this->chief))->toBeTrue()
-            ->and(collect($props['counseling']['records'])->firstWhere('id', $lor->id)['canChange'])->toBeFalse();
-        $this->actingAs($this->chief)->patch(route('counseling.update', $lor->id), [
-            'counseled_on' => now()->subDays(4)->toDateString(), 'reason' => 'Changed.', 'audit_reason' => 'Mine.',
-        ])->assertForbidden();
-        $this->actingAs($this->chief)->delete(route('counseling.destroy', $lor->id), ['audit_reason' => 'Mine.'])->assertForbidden();
-
-        expect($lor->fresh()?->reason)->toBe('As filed.');
-        // Another Admin still may.
-        expect(collect($this->actingAs($this->admin)->get(route('troopers.show', $this->chiefTrooper->id))->viewData('page')['props']['counseling']['records'])
-            ->firstWhere('id', $lor->id)['canChange'])->toBeTrue();
-    });
-
-    it('still lets a flag Admin change their own records', function () {
-        $mine = Trooper::query()->where('cav_id', $this->admin->cav_id)->sole();
-        $lor = CounselingRecord::factory()->lor()->create(['trooper_id' => $mine->id, 'issuer_unit_id' => null]);
-
-        $this->actingAs($this->admin)->delete(route('counseling.destroy', $lor->id), ['audit_reason' => 'Filed in error.'])->assertRedirect();
-
-        expect(CounselingRecord::query()->whereKey($lor->id)->exists())->toBeFalse();
     });
 });

@@ -125,4 +125,10 @@ interface AuditLogRepository
      * @return Collection<int, string>
      */
     public function actions(): Collection;
+
+    /**
+     * The newest entry of `$action`, with its actor, or null when there is none: one row off the `(action, created_at)`
+     * index, where {@see filtered()} would count every match to paginate.
+     */
+    public function latestOf(string $action): ?AuditLogEntry;
 }

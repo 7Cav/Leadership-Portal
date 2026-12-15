@@ -61,8 +61,16 @@ it('waits its turn by time, not by a count of tries, so a sync deferred behind a
     expect($job->tries)->toBe(0)
         ->and($job->maxExceptions)->toBe(3)
         ->and($job->retryUntil()->getTimestamp())->toBeGreaterThanOrEqual(now()->addSeconds(2 * $job->timeout)->getTimestamp())
-        ->and($job->timeout)->toBeGreaterThan(0)
-        ->and($job->timeout)->toBeLessThan($job->middleware()[0]->expiresAfter);
+        ->and($job->timeout)->toBeGreaterThan(0);
+});
+
+it('expires its locks shortly after a run could have finished, so a killed worker blocks the next sync for minutes, not an hour (#1031)', function () {
+    $job = new SyncLoasJob;
+    $lockExpiry = $job->middleware()[0]->expiresAfter;
+
+    expect($lockExpiry)->toBeGreaterThan($job->timeout)
+        ->and($lockExpiry)->toBeLessThanOrEqual($job->timeout + 600)
+        ->and($job->uniqueFor)->toBe($lockExpiry);
 });
 
 it('logs when every retry is exhausted', function () {

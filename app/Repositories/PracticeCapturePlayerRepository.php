@@ -64,11 +64,11 @@ interface PracticeCapturePlayerRepository
      * The practices whose latest capture saw `$trooperId` without crediting them (#448): what a staff member's milpac
      * lists as seen by the game server, and their staff report's hint. Matched at capture, or through an ID linked since
      * (a player linked from the roll call's unmatched list after the read). One row per practice (a trooper linked through two identities is seen once),
-     * with the practice's section loaded, newest week first.
+     * with the practice's section loaded, newest week first. Given `$weekStart`, only that Cav week's practices.
      *
      * @return Collection<int, PracticeCapturePlayer>
      */
-    public function seenTrooper(int $trooperId): Collection;
+    public function seenTrooper(int $trooperId, ?CarbonInterface $weekStart = null): Collection;
 
     /**
      * The sections whose practice capture in the Cav week of `$weekStart` saw each of `$trooperIds`, matched on the row's
