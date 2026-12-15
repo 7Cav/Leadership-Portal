@@ -167,6 +167,11 @@ class SendWeeklyReportHandler
         $templateVersionId = null;
         $makeupChecks = $this->makeupChecks($unit->type === UnitType::Section ? $this->owedThisWeek($unit, $weekStart) : [], $command->makeupChecks);
         $madeUp = array_values(array_map(fn (array $check) => $check['trooper_id'], array_filter($makeupChecks ?? [], fn (array $check) => $check['done'])));
+        // What each make-up stood for (#661): a "made it up" answer is a make-up marked by hand like any other.
+        $sources = [];
+        foreach ($command->makeupChecks as $check) {
+            $sources[(int) $check['trooper_id']] = $check['makeup'] ?? null;
+        }
 
         if ($madeUp !== []) {
             // The sender's own answers are marks, which clear the practice's confirmation (7.8). It was confirmed just
@@ -175,7 +180,7 @@ class SendWeeklyReportHandler
             $this->attendance->handle($actor, new MarkAttendance(
                 $unit->id,
                 $weekStart->toDateTimeImmutable(),
-                ...array_map(fn (int $trooperId) => new AttendanceMark($trooperId, AttendanceStatus::Makeup), $madeUp),
+                ...array_map(fn (int $trooperId) => new AttendanceMark($trooperId, AttendanceStatus::Makeup, makeup: $sources[$trooperId] ?? null), $madeUp),
             ));
 
             $now = $this->practices->find($unit->id, $weekStart);

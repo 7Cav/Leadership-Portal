@@ -99,7 +99,7 @@ it('refuses an answer for a trooper who owes no make-up', function () {
 });
 
 it('records Make-up complete through the audited attendance command on a yes, before the snapshot freezes', function () {
-    mcSend($this, [['trooper_id' => $this->owing->id, 'done' => true]])->assertSessionHasNoErrors();
+    mcSend($this, [['trooper_id' => $this->owing->id, 'done' => true, 'makeup' => ['kind' => 'server_hour', 'note' => 'Training server, SSG Smith present']]])->assertSessionHasNoErrors();
 
     $report = mcReport($this->section);
     $week = CarbonImmutable::parse('2026-10-03', 'UTC');
@@ -113,6 +113,14 @@ it('records Make-up complete through the audited attendance command on a yes, be
         ->and($report->kpis['makeups'])->toBe(1)
         ->and(AuditLogEntry::query()->where('action', 'attendance.marked')->count())->toBe(1)
         ->and(AuditLogEntry::query()->where('action', 'weekly_report.sent')->count())->toBe(1);
+});
+
+it('refuses a yes that does not say what the make-up was, and sends nothing (#661)', function () {
+    mcSend($this, [['trooper_id' => $this->owing->id, 'done' => true]])
+        ->assertSessionHasErrors(['makeup_checks' => 'A make-up marked by hand needs what it was: pick the practice, event or class it stands for.']);
+
+    expect(mcReport($this->section)?->status)->not->toBe(WeeklyReportStatus::Sent)
+        ->and(mcStatus($this->owing))->toBe(AttendanceStatus::Missed);
 });
 
 it('keeps the mark on a no, and freezes the answer with the report', function () {

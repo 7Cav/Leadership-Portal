@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * marked). `rollcall_source` says who set the signature ({@see RollcallSource}): a leader by hand, or the reader
  * of the thread's replies, which never overwrites a leader's.
  */
-#[Fillable(['trooper_id', 'section_practice_id', 'status', 'source', 'rollcall', 'rollcall_source'])]
+#[Fillable(['trooper_id', 'section_practice_id', 'status', 'source', 'rollcall', 'rollcall_source', 'makeup_kind', 'makeup_section_id', 'makeup_event_id', 'makeup_ftx_id', 'makeup_note', 'makeup_confirmed', 'makeup_link', 'makeup_marked_by'])]
 class Attendance extends Model
 {
     /** @use HasFactory<AttendanceFactory> */
@@ -40,6 +40,12 @@ class Attendance extends Model
             'source' => AttendanceSource::class,
             'rollcall' => RollcallSignature::class,
             'rollcall_source' => RollcallSource::class,
+            // What a make-up stands for (#661, `MakeupBasis`); null on any other mark and on a make-up from before 0.10.0.
+            'makeup_kind' => MakeupKind::class,
+            'makeup_section_id' => 'integer',
+            'makeup_event_id' => 'integer',
+            'makeup_ftx_id' => 'integer',
+            'makeup_marked_by' => 'integer',
             // Demo history (#115): set only by the demo writer, never mass-assigned.
             'is_demo' => 'boolean',
         ];
