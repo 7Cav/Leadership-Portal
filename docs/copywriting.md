@@ -355,6 +355,8 @@ says what changed for the reader: what they can now do or see, and where. Not ho
 - Dates in capitals, such as 24OCT26. Week ranges as "24OCT26 to 30OCT26".
 - Use the on-screen names of pages and buttons, written as they appear: Roll call, Roster, Reports, Org structure,
   Mark the rest missed. No bold in entries.
+- A template code or anything else typed exactly as written goes in backticks, which the page shows as code:
+  "Added: The `{{classes}}` template code lists the week's classes."
 - Plain everyday words. No internal terms: sync, API, endpoint, cache, scope, billet mapping, seed, CRCON (write "game
   server data"). "Audit log" is fine, Admins see it.
 - Abbreviations: only the ones common in the Cav (LOA, ELOA, DCS, LOR, SL, PL, CO, XO, HQ, SP, JSAM). Spell out the rest, such

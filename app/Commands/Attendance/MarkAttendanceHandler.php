@@ -8,16 +8,22 @@ use App\Loa\LoaCoverage;
 use App\Models\Attendance;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
+use App\Models\MakeupKind;
 use App\Models\SectionPractice;
+use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\AuditedBatch;
 use App\Repositories\CrossSectionSightingRepository;
+use App\Repositories\EventCaptureRepository;
+use App\Repositories\MakeupCheckRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
+use App\Repositories\UserRepository;
 use App\Repositories\WeeklyReportRepository;
+use App\Support\Audit\ActingFor;
 use App\Support\Audit\AuditEnvelope;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
@@ -73,6 +79,11 @@ class MarkAttendanceHandler
         private readonly LoaCoverage $loaCoverage,
         private readonly CrossSectionSightingRepository $sightings,
         private readonly AccountabilityRules $accountability,
+        private readonly MakeupSources $makeupSources,
+        private readonly MakeupCheckRepository $makeupChecks,
+        private readonly UserRepository $users,
+        private readonly ActingFor $acting,
+        private readonly EventCaptureRepository $eventCaptures,
     ) {}
 
     /**
@@ -103,12 +114,15 @@ class MarkAttendanceHandler
         $marks = $command->marks;
         usort($marks, fn (AttendanceMark $a, AttendanceMark $b) => $a->trooperId <=> $b->trooperId);
 
+        // Who really marked a make-up, for the make-up checks (#661): the Admin acting for a leader is themselves.
+        $markedBy = $this->acting->attribute($actor->id)[0];
+
         $batch = $this->audit->recordBatch(
             actorId: $actor->id,
             action: 'attendance.marked',
             reason: null,
             reasonRequired: false,
-            mutation: function () use ($command, $section, $weekStart, $marks) {
+            mutation: function () use ($command, $section, $weekStart, $marks, $markedBy) {
                 // First, before any write: a sent report freezes the week (AD-12). The shared lock
                 // it takes holds until this transaction ends, so a concurrent send cannot freeze
                 // the week between this check and the marks below.
@@ -126,6 +140,7 @@ class MarkAttendanceHandler
                 }
 
                 $this->refuseLeaveCovered($marks, $weekStart);
+                $this->refuseMakeups($section, $weekStart, $marks);
 
                 $practice = $this->practices->findOrCreate($command->sectionId, $weekStart);
                 $rows = [];
@@ -138,7 +153,11 @@ class MarkAttendanceHandler
 
                 foreach ($marks as $mark) {
                     if ($mark->status !== null) {
-                        $row = $this->attendance->markPractice($practice, $mark->trooperId, $mark->status, AttendanceSource::Manual);
+                        $row = $this->attendance->markPractice($practice, $mark->trooperId, $mark->status, AttendanceSource::Manual, $mark->makeup?->columns($markedBy));
+
+                        if ($mark->status === AttendanceStatus::Makeup && $mark->makeup !== null) {
+                            $this->keepMakeupCheck($section, $weekStart, $mark, $markedBy);
+                        }
                     }
 
                     if ($mark->rollcall !== null) {
@@ -153,6 +172,52 @@ class MarkAttendanceHandler
         );
 
         return $batch->target;
+    }
+
+    /**
+     * Refuse the whole batch when it marks a make-up by hand that says nothing of what it stands for, or one the
+     * section's accountability options do not count, or that names a practice or event that cannot be it (#661), with
+     * the reason the leader sees. Runs before any row is written.
+     *
+     * @param  list<AttendanceMark>  $marks
+     *
+     * @throws InvalidAttendanceMarkException
+     */
+    private function refuseMakeups(Unit $section, CarbonImmutable $weekStart, array $marks): void
+    {
+        $makeups = array_values(array_filter($marks, fn (AttendanceMark $mark) => $mark->status === AttendanceStatus::Makeup));
+        $bare = array_values(array_map(fn (AttendanceMark $mark) => $mark->trooperId, array_filter($makeups, fn (AttendanceMark $mark) => $mark->makeup === null)));
+
+        if ($bare !== []) {
+            throw InvalidAttendanceMarkException::makeupWithoutSource($bare);
+        }
+
+        foreach ($makeups as $mark) {
+            if (($why = $this->makeupSources->refusal($section, $weekStart, $mark->makeup)) !== null) {
+                throw InvalidAttendanceMarkException::makeupRefused([$mark->trooperId], $why);
+            }
+        }
+    }
+
+    /** Keep the hand-marked make-up as entered, for the Admins' make-up checks (#661). */
+    private function keepMakeupCheck(Unit $section, CarbonImmutable $weekStart, AttendanceMark $mark, int $markedBy): void
+    {
+        $user = $this->users->find($markedBy);
+        $trooper = $user?->cav_id === null ? null : $this->troopers->byCavId([(int) $user->cav_id])->first();
+        $basis = $mark->makeup;
+
+        $this->makeupChecks->record([
+            'trooper_id' => $mark->trooperId,
+            'section_id' => $section->id,
+            'week_start' => $weekStart,
+            'kind' => $basis->kind->value,
+            'host_section_id' => $basis->kind === MakeupKind::Practice ? $basis->sectionId : null,
+            'event_id' => $basis->kind === MakeupKind::Practice || $basis->ftxId !== null ? null : $basis->eventId,
+            'ftx_id' => $basis->kind === MakeupKind::Ftx ? $basis->ftxId : null,
+            'label' => $basis->note === null ? null : mb_substr($basis->note, 0, 255),
+            'marked_by' => $markedBy,
+            'marked_by_trooper_id' => $trooper?->id,
+        ]);
     }
 
     /**
@@ -373,6 +438,64 @@ class MarkAttendanceHandler
     }
 
     /**
+     * The automatic make-up of an operation or FTX the game servers saw a trooper at (#891): written on each trooper's
+     * own section's practice for the event's Cav week, standing for the event (`makeup_kind`, `makeup_event_id`), under
+     * every guard {@see preMarkMakeups()} keeps: no week before the floor, a sent report or a confirmed practice, no
+     * leave that covers the week, and never over a leader's mark, `present` or `loa`. A trooper whose section's
+     * accountability options do not count the kind ({@see AccountabilityRules::makeupRefusal()}) is skipped, and so is
+     * one the event's sightings no longer show for {@see CaptureEventHandler::OPERATION_MINUTES}. An S7 class is never
+     * given one here: the leader confirms it with S7 first.
+     *
+     * With `$ftxId` the make-up stands for a platoon FTX (13DEC26, `makeup_ftx_id`), backed by that FTX's sightings, and
+     * `$eventId` is not read.
+     *
+     * @param  list<int>  $trooperIds
+     */
+    public function preMarkEventMakeups(int $eventId, MakeupKind $kind, CarbonImmutable $weekStart, array $trooperIds, int $minimum, int|string $triggeredBy = 'system', ?int $ftxId = null): MakeupMarkResult
+    {
+        $trooperIds = array_values(array_unique($trooperIds));
+        sort($trooperIds);
+
+        if ($trooperIds === [] || ! in_array($kind, [MakeupKind::Operation, MakeupKind::Ftx], true)) {
+            return new MakeupMarkResult(kept: count($trooperIds));
+        }
+
+        if (WeekOf::isBeforeFloor($weekStart)) {
+            return new MakeupMarkResult(locked: count($trooperIds));
+        }
+
+        $own = $this->troopers->ownSectionsInWeek($trooperIds, $weekStart);
+        $result = new MakeupMarkResult;
+        $bySection = [];
+
+        foreach ($trooperIds as $trooperId) {
+            $sectionId = $own[$trooperId] ?? null;
+
+            if ($sectionId === null || $this->accountability->makeupRefusal($sectionId, $kind) !== null) {
+                $result = $result->plus(new MakeupMarkResult(kept: 1));
+
+                continue;
+            }
+
+            $bySection[$sectionId][] = $trooperId;
+        }
+
+        ksort($bySection);
+        $basis = $ftxId === null
+            ? ['makeup_kind' => $kind->value, 'makeup_event_id' => $eventId]
+            : ['makeup_kind' => MakeupKind::Ftx->value, 'makeup_ftx_id' => $ftxId];
+        $supportedBy = $ftxId === null
+            ? fn (array $ids) => $this->eventCaptures->trooperIdsSeenAt($eventId, $ids, $minimum)
+            : fn (array $ids) => $this->eventCaptures->trooperIdsSeenAtFtx($ftxId, $ids, $minimum);
+
+        foreach ($bySection as $sectionId => $ids) {
+            $result = $result->plus($this->makeupIn($sectionId, $weekStart, $ids, $triggeredBy, $supportedBy, $basis));
+        }
+
+        return $result;
+    }
+
+    /**
      * Which of `$trooperIds`, guests at `$host`, still lack the automatic makeup {@see preMarkMakeups()} would write for
      * them now (the guest list's "Retry makeup", after a makeup step that failed). Read only, under the same guards
      * without the locks: none in a week before the floor; none placed nowhere, in the host itself, or in a unit that
@@ -441,9 +564,11 @@ class MarkAttendanceHandler
      *
      * @param  list<int>  $trooperIds  in id order
      */
-    private function makeupIn(int $sectionId, CarbonImmutable $weekStart, array $trooperIds, int|string $triggeredBy): MakeupMarkResult
+    private function makeupIn(int $sectionId, CarbonImmutable $weekStart, array $trooperIds, int|string $triggeredBy, ?Closure $supportedBy = null, ?array $basis = null): MakeupMarkResult
     {
         $all = count($trooperIds);
+        // Another section's practice stands on a guest sighting in the week; an operation on its own event sighting.
+        $supportedBy ??= fn (array $ids) => $this->sightings->trooperIdsSeenInWeek($ids, $weekStart);
 
         // A primary section that is not a section unit has no practice to hold the makeup.
         if ($this->units->find($sectionId)?->type !== UnitType::Section) {
@@ -456,19 +581,19 @@ class MarkAttendanceHandler
 
         // Nobody here could take a makeup (or nothing supports one any more): leave the section's week
         // without a practice row rather than create an empty one.
-        if ($this->sightings->trooperIdsSeenInWeek($trooperIds, $weekStart) === [] || $this->makeupCandidates($sectionId, $weekStart, $trooperIds) === []) {
+        if ($supportedBy($trooperIds) === [] || $this->makeupCandidates($sectionId, $weekStart, $trooperIds) === []) {
             return new MakeupMarkResult(kept: $all);
         }
 
         $written = [];
-        $mutation = function () use ($sectionId, $weekStart, $trooperIds, &$written) {
+        $mutation = function () use ($sectionId, $weekStart, $trooperIds, $supportedBy, $basis, &$written) {
             if ($this->reports->isSentFor($sectionId, $weekStart)) {
                 throw RollcallWeekLockedException::for($sectionId, $weekStart);
             }
 
             // Before the practice's lock (the order an Undo takes them in reverse would deadlock): the sightings that
             // still support a makeup, held until this commits. An Undo that removed the last one meanwhile leaves none.
-            $supported = $this->sightings->trooperIdsSeenInWeek($trooperIds, $weekStart);
+            $supported = $supportedBy($trooperIds);
 
             if ($supported === []) {
                 throw new NoAutoMakeupException;
@@ -483,7 +608,7 @@ class MarkAttendanceHandler
             $written = [];
 
             foreach (array_intersect($this->makeupCandidates($sectionId, $weekStart, $trooperIds), $supported) as $trooperId) {
-                $row = $this->attendance->markMakeupAuto($practice, $trooperId);
+                $row = $this->attendance->markMakeupAuto($practice, $trooperId, $basis);
 
                 if ($row !== null) {
                     $written[] = $row;
