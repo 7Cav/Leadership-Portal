@@ -21,6 +21,7 @@ use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
 use App\Repositories\WeeklyReportRepository;
+use App\Support\Time\WeekLabel;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
@@ -30,6 +31,7 @@ use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The report roll-up workspace (Story 5.8, mockups/v2/report-p2.html): the accordion tree of the
@@ -104,6 +106,49 @@ class ReportRollupController extends Controller
             'guidonUnit' => $roots->count() === 1 ? ($roots->first()->callsign ?? $roots->first()->name) : null,
             'roots' => $chains->map(fn (ChainNode $node) => $this->present($node, $week, $senders, $selfReported, $leaders))->values()->all(),
         ]);
+    }
+
+    /**
+     * One unit's roll-up for a week as a CSV (`/reports/{unit}/export?week=`), under the page's gate and week rule: the
+     * unit and every unit under it in chain order, each with its status, who sent it and when, and its KPIs.
+     */
+    public function export(Request $request, SelfReportedGame $selfReported, int $unit): StreamedResponse
+    {
+        $week = $this->requestedWeek($request, WeekOf::reporting(CarbonImmutable::now()));
+        $root = $this->pages->reports($request->user(), $unit, $this->scope->resolve($request->user()))->orAbort();
+        $chain = $this->chain->build($root, $week);
+        $senders = $this->users->usernamesByIds(array_values(array_unique(self::senderIds($chain))));
+        $leaders = $this->commands->commandersOf(array_values(array_unique(self::unitIds($chain))))->map(fn ($trooper) => $trooper->display_name);
+        $percent = fn (?array $ratio) => $ratio === null || $ratio['denominator'] === 0 ? null : (int) round(100 * $ratio['numerator'] / $ratio['denominator']);
+
+        $rows = [];
+        $walk = function (array $node, int $depth) use (&$walk, &$rows, $percent) {
+            $rows[] = [
+                str_repeat('  ', $depth).($node['callsign'] ?? $node['name']),
+                ucfirst($node['type']),
+                $node['leader'],
+                ucfirst(str_replace('_', ' ', $node['status'])),
+                $node['coverage'] === null ? null : "{$node['coverage']['sent']} of {$node['coverage']['of']}",
+                $node['sentAt'] === null ? null : WeekLabel::date(CarbonImmutable::parse($node['sentAt'])).' '.CarbonImmutable::parse($node['sentAt'])->utc()->format('Hi').'Z',
+                $node['sentBy'],
+                $node['kpis']['strength'] ?? null,
+                $percent($node['kpis']['rc'] ?? null),
+                $percent($node['kpis']['sp'] ?? null),
+                $node['kpis']['atRisk'] ?? null,
+                $node['kpis']['onLoa'] ?? null,
+                $node['kpis']['makeups'] ?? null,
+            ];
+            foreach ($node['children'] as $child) {
+                $walk($child, $depth + 1);
+            }
+        };
+        $walk($this->present($chain, $week, $senders, $selfReported, $leaders), 0);
+
+        return CsvDownload::make(
+            CsvDownload::filename('rollup', $root->callsign ?? $root->name, WeekLabel::date($week)),
+            ['Unit', 'Type', 'Leader', 'Status', 'Reports in', 'Sent', 'Sent by', 'Strength', 'RC 30d %', 'SP 30d %', 'At risk', 'On LOA', 'Make-ups'],
+            $rows,
+        );
     }
 
     /**

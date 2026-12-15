@@ -196,4 +196,14 @@ interface WeeklyReportRepository
      * raw constraint error.
      */
     public function hasReportsFor(Unit $unit): bool;
+
+    /** A report by id, draft or sent, or null. */
+    public function findById(int $id): ?WeeklyReport;
+
+    /**
+     * Note that the sent report went to the Master report sheet now (#185), with the digest of the record that went,
+     * so the same record is not sent again. Only that bookkeeping is written: a sent report stays frozen. Returns the
+     * row, or null when it is gone.
+     */
+    public function markSentToMasterSheet(int $id, string $digest): ?WeeklyReport;
 }
