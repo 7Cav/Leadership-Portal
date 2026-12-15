@@ -12,7 +12,7 @@ use App\Repositories\UnitRepository;
 use App\Support\Audit\AuditEnvelope;
 
 /**
- * A leader with the section in their write scope joins a conversation IMO.Bot started (Epic 11, #885): the bot invites
+ * A leader with the section in their write scope joins a conversation the portal started (Epic 11, #885): the bot invites
  * them, audited `ics.bot_joined`. Joining one they are already on changes nothing. Runs on the request: one call.
  */
 class JoinIcsConversationHandler
@@ -39,7 +39,7 @@ class JoinIcsConversationHandler
             throw new IcsForbiddenException($command->sectionId);
         }
 
-        if (! $this->forum->botConfigured()) {
+        if (! $this->forum->pmConfigured()) {
             throw InvalidIcsException::botOff();
         }
 
@@ -53,12 +53,14 @@ class JoinIcsConversationHandler
             throw InvalidIcsException::noForumAccount();
         }
 
-        if ($send->hasRecipient($actor->forum_user_id)) {
+        if ($send->isOn($actor->forum_user_id)) {
             return $send;
         }
 
         try {
-            $this->forum->inviteToBotConversation((int) $send->conversation_id, [(int) $actor->forum_user_id]);
+            // The leader who started it invites: invites are closed to everyone else on it.
+            $starter = $send->requestedBy?->forum_user_id ?? throw InvalidIcsException::joinFailed();
+            $this->forum->inviteToConversationAs((int) $starter, (int) $send->conversation_id, [(int) $actor->forum_user_id]);
         } catch (ForumRequestException) {
             throw InvalidIcsException::joinFailed();
         }

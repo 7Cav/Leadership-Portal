@@ -11,8 +11,8 @@ use App\Repositories\UnitRepository;
 use App\Support\Audit\AuditEnvelope;
 
 /**
- * "Auto-add me to new ICS PMs" (Epic 11, #885), on or off, audited `ics.auto_add_on` / `ics.auto_add_off`. Set on a
- * platoon or company the leader commands (real authority, never a preview or a staff grant). Turning on what is on,
+ * "Always add me to new ICS PMs" (Epic 11, #885), on or off, audited `ics.auto_add_on` / `ics.auto_add_off`. Set on a
+ * platoon or any unit above it that the leader commands (a PSG, PL or higher) (real authority, never a preview or a staff grant). Turning on what is on,
  * or off what is off, writes nothing. A leader who no longer commands the unit stays in the table but is not added.
  */
 class SetIcsAutoAddHandler
@@ -28,12 +28,12 @@ class SetIcsAutoAddHandler
         private readonly AuditEnvelope $audit,
     ) {}
 
-    /** @throws InvalidIcsException when the unit is no platoon or company the actor commands. */
+    /** @throws InvalidIcsException when the unit is a section, or one the actor does not command. */
     public function handle(User $actor, SetIcsAutoAdd $command): ?IcsAutoAdd
     {
         $unit = $this->units->find($command->unitId);
 
-        if ($unit === null || ! in_array($unit->type, [UnitType::Platoon, UnitType::Company], true) || ! $this->scope->commandsUnit($actor, $unit)) {
+        if ($unit === null || $unit->type === UnitType::Section || ! $this->scope->commandsUnit($actor, $unit) || $this->scope->isAdmin($actor)) {
             throw InvalidIcsException::notAbove();
         }
 

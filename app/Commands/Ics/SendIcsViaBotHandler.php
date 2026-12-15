@@ -20,22 +20,27 @@ use App\Support\Audit\AuditEnvelope;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * Queues IMO.Bot sends of a section's ICS (Epic 11, #883, #884): one audited `ics.bot_queued` per trooper. The caller
- * dispatches a job per returned send, so the forum is never called on the request.
+ * Queues ICS forum PMs of a section (Epic 11): one audited `ics.bot_queued` per trooper. The caller dispatches a job
+ * per returned send, so the forum is never called on the request. The PM is sent from the leader's own forum account
+ * (15DEC26), so it reads as theirs.
  *
- * Who may: anyone whose write scope holds the section, as for marking. Refused when the feature switch is off or the
- * bot has no key, when a trooper is not in the section or has no forum account, and when a trooper already has an
- * IMO.Bot ICS for the section that did not fail, or is marked sent (one per trooper and section, decided 07DEC26).
- * A generous cap per leader (HOURLY_CAP an hour) stops a runaway, not normal use.
+ * Who may: anyone whose write scope holds the section, as for marking, who has a forum account, and not while acting as
+ * someone (the PM would come from the person acted as). Refused when the feature switch is off or the PM key is not
+ * set, when a trooper is not in the section or has no forum account, and when a trooper already has a portal PM for the
+ * section that did not fail, or is marked sent (one per trooper and section, decided 07DEC26). A generous cap per
+ * leader (HOURLY_CAP an hour) stops a runaway, not normal use.
  *
- * The conversation holds the trooper, the section's SL and ASL (its command team, or its lead), the leader who sent
- * it, and every leader with "Auto-add me" on for a platoon or company above the section who still commands it.
+ * The conversation holds the trooper and whoever holds the section's SL and ASL billets at send time (its command team,
+ * or its lead). A PSG, PL or anyone above who turned on "Always add me" for a unit they command is added too, for as
+ * long as they still command it; once they don't (reassigned, discharged), their setting is removed here.
  */
 class SendIcsViaBotHandler
 {
     public const QUEUED = 'ics.bot_queued';
 
     public const HOURLY_CAP = 60;
+
+    public const AUTO_ADD_ENDED = 'ics.auto_add_ended';
 
     public function __construct(
         private readonly ScopeResolver $scope,
@@ -57,8 +62,16 @@ class SendIcsViaBotHandler
      */
     public function handle(User $actor, SendIcsViaBot $command): array
     {
-        if (! $this->forum->botConfigured()) {
+        if (! $this->forum->pmConfigured()) {
             throw InvalidIcsException::botOff();
+        }
+
+        if ($this->acting->snapshot() !== null) {
+            throw InvalidIcsException::notWhileActing();
+        }
+
+        if ($actor->forum_user_id === null) {
+            throw InvalidIcsException::senderHasNoForumAccount();
         }
 
         $section = $this->units->find($command->sectionId);
@@ -145,17 +158,20 @@ class SendIcsViaBotHandler
         }
 
         $ids[] = $this->leads->leadsOf([$sectionId])->get($sectionId)?->trooper?->forum_user_id;
-        $ids[] = $actor->forum_user_id;
 
         $above = $this->units->chainOf($section)->map(fn ($unit) => $unit->id)->reject(fn (int $id) => $id === $sectionId)->values()->all();
 
         foreach ($this->ics->autoAddsOn($above) as $add) {
             /** @var IcsAutoAdd $add */
-            if ($add->user !== null && $this->scope->commandsUnit($add->user, $section)) {
+            if ($add->user !== null && $add->unit !== null && $this->scope->commandsUnit($add->user, $add->unit) && ! $this->scope->isAdmin($add->user)) {
                 $ids[] = $add->user->forum_user_id;
+            } else {
+                // They no longer hold a billet over that unit: the setting ends with it.
+                $this->audit->recordAsSystem(self::AUTO_ADD_ENDED, fn () => $this->ics->clearAutoAdd($add->user_id, $add->unit_id));
             }
         }
 
-        return array_values(array_unique(array_map('intval', array_filter($ids, fn ($id) => $id !== null))));
+        // The sender starts the conversation, so they are on it without being listed.
+        return array_values(array_diff(array_unique(array_map('intval', array_filter($ids, fn ($id) => $id !== null))), [(int) $actor->forum_user_id]));
     }
 }

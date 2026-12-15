@@ -9,7 +9,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Queued wrapper for IMO.Bot sending one trooper's ICS (Epic 11): the forum call stays off the leader's request. A
+ * Queued wrapper for the portal sending one trooper's ICS (Epic 11): the forum call stays off the leader's request. A
  * send that never reached the forum is put back on the queue with growing pauses ({@see DeliverIcsViaBotHandler}
  * decides); anything else is not retried, so a trooper is never sent the ICS twice.
  *
@@ -38,6 +38,6 @@ class SendIcsViaBotJob implements ShouldQueue
 
     public function failed(Throwable $e): void
     {
-        app(DeliverIcsViaBotHandler::class)->giveUp($this->command, 'IMO.Bot could not send it. Try again, or send by forum PM.');
+        app(DeliverIcsViaBotHandler::class)->giveUp($this->command, 'The PM could not be sent. Try again, or use Open forum PM.');
     }
 }

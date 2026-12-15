@@ -137,7 +137,7 @@ class IcsController extends Controller
     }
 
     /**
-     * Send troopers their ICS through IMO.Bot (Epic 11): `messages` maps trooper id to the text the leader previewed.
+     * Send troopers their ICS through the portal (Epic 11): `messages` maps trooper id to the text the leader previewed.
      * Queued, one job per trooper; the row shows Sending until it went or failed ({@see SendIcsViaBotHandler}).
      */
     public function bot(Request $request, int $section, SendIcsViaBotHandler $handler): RedirectResponse
@@ -160,7 +160,7 @@ class IcsController extends Controller
         return back();
     }
 
-    /** Join the conversation IMO.Bot started with a trooper ({@see JoinIcsConversationHandler}). */
+    /** Join the conversation the portal started with a trooper ({@see JoinIcsConversationHandler}). */
     public function join(Request $request, int $section, int $trooper, JoinIcsConversationHandler $handler): RedirectResponse
     {
         try {
@@ -318,12 +318,12 @@ class IcsController extends Controller
                     'via' => $record->sent_via,
                     'conversationUrl' => $record->conversation_id === null ? null : IcsBotSend::conversationUrl($record->conversation_id),
                 ],
-                // IMO.Bot (Epic 11): whether the trooper can be sent one (a forum account), and its send, if any.
+                // The portal (Epic 11): whether the trooper can be sent one (a forum account), and its send, if any.
                 'hasForum' => $trooper->forum_user_id !== null,
                 'bot' => ! $botOn || $send === null ? null : [
                     'status' => $send->status,
                     'error' => $send->status === IcsBotSend::FAILED ? $send->error : null,
-                    'joined' => $send->hasRecipient($user->forum_user_id),
+                    'joined' => $send->isOn($user->forum_user_id),
                 ],
                 // A leader who copied the message or opened the PM in the last STARTED_MINUTES, while it is not marked.
                 'started' => $start === null ? null : [
@@ -373,7 +373,7 @@ class IcsController extends Controller
     }
 
     /**
-     * Whether IMO.Bot can send here, and the platoon and company above the section the viewer commands, each with their
+     * Whether the portal can send here, and the platoon and company above the section the viewer commands, each with their
      * "Auto-add me to new ICS PMs" switch.
      *
      * @return array<string, mixed>
@@ -385,7 +385,7 @@ class IcsController extends Controller
         }
 
         $above = $this->units->chainOf($section)
-            ->filter(fn (Unit $unit) => in_array($unit->type, [UnitType::Platoon, UnitType::Company], true) && $this->scope->commandsUnit($user, $unit) && ! $this->scope->isAdmin($user))
+            ->filter(fn (Unit $unit) => $unit->type !== UnitType::Section && $this->scope->commandsUnit($user, $unit) && ! $this->scope->isAdmin($user))
             ->values();
         $set = $this->ics->autoAddsOn($above->map(fn (Unit $unit) => $unit->id)->all())->where('user_id', $user->id)->pluck('unit_id')->flip();
 

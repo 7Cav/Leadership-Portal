@@ -32,22 +32,32 @@ class InvalidIcsException extends RuntimeException
 
     public static function botOff(): self
     {
-        return new self('Sending through IMO.Bot is not switched on. Send the ICS by forum PM.');
+        return new self('Sending the PM from the portal is not switched on. Use Open forum PM.');
+    }
+
+    public static function notWhileActing(): self
+    {
+        return new self('The PM would come from the account you are acting as. Exit Act as to send it from your own.');
+    }
+
+    public static function senderHasNoForumAccount(): self
+    {
+        return new self('Your portal account has no forum account linked, so the PM cannot come from you. Use Open forum PM.');
     }
 
     public static function noForumAccount(): self
     {
-        return new self('This trooper has no forum account the portal knows of. Send the ICS by forum PM.');
+        return new self('This trooper has no forum account the portal knows of. Use Open forum PM.');
     }
 
     public static function botBusy(): self
     {
-        return new self('IMO.Bot already has this trooper\'s ICS. The list now shows it.');
+        return new self('The portal is already sending this trooper\'s ICS. The list now shows it.');
     }
 
     public static function botLimit(): self
     {
-        return new self('You sent a lot of ICS messages through IMO.Bot in the last hour. Try again later, or send by forum PM.');
+        return new self('You sent a lot of ICS PMs from the portal in the last hour. Try again later, or use Open forum PM.');
     }
 
     public static function emptyMessage(): self
@@ -57,12 +67,12 @@ class InvalidIcsException extends RuntimeException
 
     public static function noConversation(): self
     {
-        return new self('IMO.Bot has not sent this trooper an ICS yet.');
+        return new self('The portal has not sent this trooper an ICS PM yet.');
     }
 
     public static function notAbove(): self
     {
-        return new self('Auto-add is set on a platoon or company you command.');
+        return new self('Always add me is set on a platoon or higher unit you command.');
     }
 
     public static function joinFailed(): self

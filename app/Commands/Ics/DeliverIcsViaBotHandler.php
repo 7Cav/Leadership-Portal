@@ -13,8 +13,8 @@ use App\Support\Audit\AuditEnvelope;
 use Carbon\CarbonImmutable;
 
 /**
- * Has IMO.Bot start one queued ICS conversation on the forum (Epic 11, #883), run by {@see SendIcsViaBotJob}.
- * Success marks the trooper sent by IMO.Bot for the leader who asked (`ics.bot_sent`); a failure is recorded with its
+ * Has the portal start one queued ICS conversation on the forum (Epic 11, #883), run by {@see SendIcsViaBotJob}.
+ * Success marks the trooper sent by the portal for the leader who asked (`ics.bot_sent`); a failure is recorded with its
  * reason (`ics.bot_failed`) and the row shows it, so the leader can send again or fall back to a forum PM.
  *
  * Only a request that never reached the forum (no connection, 429, 503) is tried again: anything else may have
@@ -62,7 +62,7 @@ class DeliverIcsViaBotHandler
         $by = (int) $send->requested_by;
 
         if ($this->ics->findRecord($send->trooper_id, $send->unit_id) !== null) {
-            $this->fail($by, $send, 'A leader marked this trooper sent before IMO.Bot sent it.');
+            $this->fail($by, $send, 'A leader marked this trooper sent before the portal sent it.');
 
             return false;
         }
@@ -74,7 +74,8 @@ class DeliverIcsViaBotHandler
         }
 
         try {
-            $conversationId = $this->forum->startBotConversation((array) $started->recipient_ids, (string) $started->title, (string) $started->message);
+            $from = $started->requestedBy?->forum_user_id ?? throw ForumRequestException::noSender();
+            $conversationId = $this->forum->startConversationAs((int) $from, (array) $started->recipient_ids, (string) $started->title, (string) $started->message);
         } catch (ForumRequestException $e) {
             if ($e->notDelivered && $started->attempts < self::MAX_ATTEMPTS) {
                 $this->ics->failBotSend($started->id, $e->getMessage(), final: false);

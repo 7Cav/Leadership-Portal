@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A platoon or company leader asked IMO.Bot to add them to every new ICS conversation it starts below that unit (Epic 11).
+ * A platoon or company leader asked the portal to add them to every new ICS conversation it starts below that unit (Epic 11).
  * One per leader and unit. Read when a send is queued, and only while the leader still commands the unit. Written only by
  * `IcsRepository`, through the audited `SetIcsAutoAdd` Command.
  */

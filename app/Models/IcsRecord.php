@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A trooper was sent the ICS of a section (B/2-7 feedback): when, and who marked it. One per trooper and section, so a
  * trooper who moves on needs the new section's ICS. Written only by `IcsRepository`. `sent_via` says how: `manual`, the
- * leader sent the forum PM themselves and marked it, or `bot`, IMO.Bot started the conversation `conversation_id` for the
+ * leader sent the forum PM themselves and marked it, or `bot`, the portal started the conversation `conversation_id` for the
  * leader in `sent_by` (Epic 11).
  */
 #[Fillable(['trooper_id', 'unit_id', 'sent_at', 'sent_by', 'sent_via', 'conversation_id'])]

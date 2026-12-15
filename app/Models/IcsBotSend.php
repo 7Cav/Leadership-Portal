@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * IMO.Bot sending a trooper the ICS of a section (Epic 11): queued, sending, sent or failed. One per trooper and section,
- * so a trooper gets one IMO.Bot ICS per section; a failed one may be sent again. Written only by `IcsRepository`, through
+ * The portal sending a trooper the ICS of a section (Epic 11): queued, sending, sent or failed. One per trooper and section,
+ * so a trooper gets one portal ICS PM per section; a failed one may be sent again. Written only by `IcsRepository`, through
  * the audited ICS Commands. On success the trooper is also marked sent in `ics_records`, as a leader's mark would.
  */
 #[Fillable(['trooper_id', 'unit_id', 'requested_by', 'status', 'title', 'message', 'recipient_ids', 'conversation_id', 'error', 'attempts', 'acting', 'sent_at'])]
@@ -33,15 +33,15 @@ class IcsBotSend extends Model
         ];
     }
 
-    /** Whether IMO.Bot may send: the switch is on and it has its key (the same test as ForumApi::botConfigured()). */
+    /** Whether the portal may send: the switch is on and it has its key (the same test as ForumApi::pmConfigured()). */
     public static function enabled(): bool
     {
-        $key = config('services.sevencav.imobot_api_key');
+        $key = config('services.sevencav.pm_api_key');
 
-        return (bool) config('portal.imobot') && is_string($key) && trim($key) !== '';
+        return (bool) config('portal.forum_pm') && is_string($key) && trim($key) !== '';
     }
 
-    /** The forum page of a conversation IMO.Bot started. */
+    /** The forum page of a conversation the portal started. */
     public static function conversationUrl(int $conversationId): string
     {
         return rtrim((string) config('services.sevencav.base_url'), '/')."/conversations/{$conversationId}/";
@@ -57,6 +57,12 @@ class IcsBotSend extends Model
     public function hasRecipient(?int $forumUserId): bool
     {
         return $forumUserId !== null && in_array($forumUserId, array_map('intval', (array) $this->recipient_ids), true);
+    }
+
+    /** Whether the forum person `$forumUserId` is on the conversation: listed, or the leader it came from. */
+    public function isOn(?int $forumUserId): bool
+    {
+        return $this->hasRecipient($forumUserId) || ($forumUserId !== null && $this->requestedBy?->forum_user_id === $forumUserId);
     }
 
     public function trooper(): BelongsTo

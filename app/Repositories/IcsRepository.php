@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
 /**
  * Sole DB access for `ics_records`, `ics_starts` and `ics_kind_overrides` (AD-2, AD-22): which troopers were sent their section's ICS (B/2-7
  * feedback), who last started on one, and the kind a leader picked for a trooper (07DEC26). The message itself is a template ({@see TemplateVersionRepository}). Written by the audited ICS Commands only.
- * Also IMO.Bot's (Epic 11): its sends (`ics_bot_sends`) and the leaders added to every new ICS conversation (`ics_auto_adds`).
+ * Also the portal's (Epic 11): its sends (`ics_bot_sends`) and the leaders added to every new ICS conversation (`ics_auto_adds`).
  */
 interface IcsRepository
 {
@@ -63,7 +63,7 @@ interface IcsRepository
     public function clearKind(int $trooperId, int $unitId): ?IcsKindOverride;
 
     /**
-     * IMO.Bot's sends for `$trooperIds` in `$unitId`, keyed by trooper id, each with who asked for it.
+     * The portal's sends for `$trooperIds` in `$unitId`, keyed by trooper id, each with who asked for it.
      *
      * @param  list<int>  $trooperIds
      * @return Collection<int, IcsBotSend>
@@ -75,7 +75,7 @@ interface IcsRepository
     public function findBotSendFor(int $trooperId, int $unitId): ?IcsBotSend;
 
     /**
-     * Queue IMO.Bot's send of the trooper's ICS: a new row, or a failed one made new again. Null, writing nothing, when the
+     * Queue the portal's send of the trooper's ICS: a new row, or a failed one made new again. Null, writing nothing, when the
      * trooper already has one that is not failed (queued, sending or sent), also when another leader queued it a moment
      * before: the unique row is the lock.
      *
@@ -88,7 +88,7 @@ interface IcsRepository
     public function startBotSend(int $id): ?IcsBotSend;
 
     /**
-     * The forum took it: the send is sent, with its conversation, and the trooper is marked sent by IMO.Bot for the leader
+     * The forum took it: the send is sent, with its conversation, and the trooper is marked sent by the portal for the leader
      * who asked, unless a leader marked them sent meanwhile. Returns the trooper's mark.
      */
     public function finishBotSend(int $id, int $conversationId, CarbonInterface $at): IcsRecord;
