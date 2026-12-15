@@ -42,6 +42,7 @@ use App\Http\Controllers\Settings\ServersController;
 use App\Http\Controllers\Settings\StaffGrantsController;
 use App\Http\Controllers\Settings\TemplatesController;
 use App\Http\Controllers\Settings\TrooperPlacementController;
+use App\Http\Controllers\Settings\WhoCanSignInController;
 use App\Http\Controllers\StaffPracticeController;
 use App\Http\Controllers\StaffReportController;
 use App\Http\Controllers\StaffReportsOverviewController;
@@ -508,6 +509,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // The activity log (#382): the pages each person opened, for retracing a bug report. Admin-only, gated in the
     // controller like the audit log. Read-only, so no throttle.
     Route::get('/settings/activity-log', [ActivityLogController::class, 'index'])->name('settings.activity-log');
+
+    // Who can sign in: every serving trooper checked against the sign-in rule, and why each passes. Admin-only, gated in
+    // the controller like the audit log. Read-only, so no throttle.
+    Route::get('/settings/who-can-sign-in', [WhoCanSignInController::class, 'index'])->name('settings.who-can-sign-in');
 
     // Placement changes: the moves the roster sync and Admins wrote, to catch a wrong milpac edit the day it happens.
     // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.
