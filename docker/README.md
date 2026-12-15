@@ -88,6 +88,23 @@ docker compose logs -f portal-app queue             # Laravel logs go to stderr
 docker compose exec portal-app php artisan schedule:list
 ```
 
+## Logs and alerts
+
+Laravel logs to stderr, and Docker keeps each container's output in json-file logs on the host. Every container
+in the stack rotates its log at 10 MB and keeps 5 files, so it holds at most 50 MB and the four hold at most
+200 MB. `docker inspect portal-app -f '{{json .HostConfig.LogConfig}}'` shows the limits.
+
+**Retention:** by size, not by time. A container keeps its most recent 50 MB of output, which is days to weeks
+depending on traffic. Recreating a container (`up -d` after an update or an `.env` edit, `down`) deletes its logs.
+The logs hold portal and forum user ids and the web server's request lines, so treat them as personal data
+([docs/sensitive-information.md](../docs/sensitive-information.md)) and copy out only what an investigation needs.
+
+**Alerts:** set `LOG_SLACK_WEBHOOK_URL` in `.env` to a Slack incoming webhook (or a Discord webhook URL with
+`/slack` appended), then `docker compose up -d`. Every warning and error, among them rejected OAuth callbacks, failed
+syncs and jobs that ran out of retries, is then also posted there. `LOG_SLACK_LEVEL` raises the bar, for example to
+`error`. Without a webhook the stack logs to stderr only. A webhook that cannot be reached never fails a request,
+but each post waits for Slack, so leave the level at `warning` or higher.
+
 ## Backups
 
 A backup is the database dump plus `data/storage`. A counseling record without its file downloads as not found.

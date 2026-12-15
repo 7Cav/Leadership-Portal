@@ -58,6 +58,14 @@ return [
             'ignore_exceptions' => false,
         ],
 
+        // The production stack's channel (docker-compose.yml): stderr as always, plus the Slack channel once
+        // LOG_SLACK_WEBHOOK_URL is set. A Slack failure is swallowed, so it never fails the request it logs.
+        'container' => [
+            'driver' => 'stack',
+            'channels' => env('LOG_SLACK_WEBHOOK_URL') ? ['stderr', 'slack'] : ['stderr'],
+            'ignore_exceptions' => true,
+        ],
+
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
@@ -78,7 +86,8 @@ return [
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
             'username' => env('LOG_SLACK_USERNAME', env('APP_NAME', 'Laravel')),
             'emoji' => env('LOG_SLACK_EMOJI', ':boom:'),
-            'level' => env('LOG_LEVEL', 'critical'),
+            // Its own level: LOG_LEVEL is info in production, which would post every routine line.
+            'level' => env('LOG_SLACK_LEVEL', 'warning'),
             'replace_placeholders' => true,
         ],
 
