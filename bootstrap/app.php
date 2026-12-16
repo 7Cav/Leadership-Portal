@@ -1,6 +1,7 @@
 <?php
 
 use App\Authorization\ActAs;
+use App\Http\ErrorPage;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -21,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -124,4 +126,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return null;
         });
+
+        // A page opened directly that ends in an error shows the portal's own error page, not the framework's bare
+        // one (ErrorPage says which). A server error's log line carries the reference the page shows.
+        $exceptions->context(fn () => app()->bound('request') ? ['ref' => ErrorPage::reference(request())] : []);
+        $exceptions->respond(fn (SymfonyResponse $response, Throwable $e, Request $request) => ErrorPage::handles($request, $response)
+            ? ErrorPage::render($request, $response->getStatusCode())
+            : $response);
     })->create();
