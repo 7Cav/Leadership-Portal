@@ -21,9 +21,9 @@ export const SHORTCUT_GROUPS = [
             { id: 'help', keys: ['?'], label: 'Show this list of keyboard shortcuts' },
             // AppLayout.vue `onKeydown` (composables/useSlashShortcut.js). A page with a search of its own can claim
             // the key while it is mounted; the list then says so on this entry (`claimed`).
-            { id: 'search', keys: ['/'], label: 'Find a trooper', claimed: 'This page uses it for its own search' },
+            { id: 'search', keys: ['/'], label: 'Find a trooper, unit or page', claimed: 'This page uses it for its own search' },
             // AppLayout.vue `onKeydown` (`isSearchChord`): ⌘K on a Mac, Ctrl K elsewhere, even while typing (Story 10.5).
-            { id: 'searchChord', keys: ['⌘K', 'Ctrl K'], label: 'Find a trooper, from anywhere (the docs search, on a docs page)' },
+            { id: 'searchChord', keys: ['⌘K', 'Ctrl K'], label: 'Find a trooper, unit or page, from anywhere (the docs search, on a docs page)' },
             { id: 'close', keys: ['Escape'], label: 'Close a dialog, menu or side panel' },
         ],
     },

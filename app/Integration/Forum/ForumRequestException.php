@@ -2,6 +2,7 @@
 
 namespace App\Integration\Forum;
 
+use GuzzleHttp\Exception\ConnectException;
 use RuntimeException;
 use Throwable;
 
@@ -24,8 +25,21 @@ class ForumRequestException extends RuntimeException
      */
     public bool $permanent = false;
 
+    /**
+     * For a calendar export the forum answered with something that is not a calendar: `page` for a web page (its error
+     * or sign-in page), `other` for anything else. Null otherwise.
+     */
+    public ?string $notACalendar = null;
+
     /** Whether the forum answered, and the thread or section is not one of the configured leave sections. */
     public bool $outsideLeaveSections = false;
+
+    /**
+     * Whether the call certainly never reached the forum, or the forum turned it away before doing anything (it could not
+     * be connected to, or it answered 429 or 503), so whatever it asked for did not happen and sending it again cannot do it
+     * twice. A timeout is never this: the forum may have done it and not said so.
+     */
+    public bool $notDelivered = false;
 
     public function isPermanent(): bool
     {
@@ -115,14 +129,68 @@ class ForumRequestException extends RuntimeException
         return $exception;
     }
 
-    public static function malformedCalendar(): self
+    /** `$page`: the forum answered with a web page, its error or sign-in page, rather than with nothing usable at all. */
+    public static function malformedCalendar(bool $page = false): self
     {
-        return new self('The forum calendar export did not answer with a calendar.');
+        $exception = new self($page
+            ? 'The forum calendar export did not answer with a calendar: it showed a web page.'
+            : 'The forum calendar export did not answer with a calendar.');
+        $exception->notACalendar = $page ? 'page' : 'other';
+
+        return $exception;
     }
 
     public static function unreachable(Throwable $previous): self
     {
-        return new self('The 7Cav forum could not be reached.', previous: $previous);
+        $exception = new self('The 7Cav forum could not be reached.', previous: $previous);
+        $exception->notDelivered = self::neverConnected($previous);
+
+        return $exception;
+    }
+
+    /** No IMO.Bot key on this install (Epic 11). */
+    /** The leader who pressed Send no longer has a forum account linked: the PM cannot come from them. */
+    public static function noSender(): self
+    {
+        return new self('The leader who sent it has no forum account linked any more, so it cannot come from them.');
+    }
+
+    public static function pmKeyMissing(): self
+    {
+        $exception = new self('The portal has no forum PM key, so it cannot send the PM. Set FORUM_PM_API_KEY.');
+        $exception->notDelivered = true;
+
+        return $exception;
+    }
+
+    /** The forum refused or failed a conversation call from IMO.Bot, with its own error code when it sent one. */
+    public static function conversationFailed(int $status, ?string $code = null): self
+    {
+        $exception = new self("The forum did not take IMO.Bot's conversation (HTTP {$status}".($code === null ? '' : ", {$code}").').');
+        $exception->httpStatus = $status;
+        $exception->notDelivered = in_array($status, [429, 503], true);
+
+        return $exception;
+    }
+
+    public static function malformedConversation(): self
+    {
+        return new self('The forum answered IMO.Bot without the conversation it started.');
+    }
+
+    /**
+     * Whether `$e` (or an exception it wraps) is a connection that was never made: the host could not be resolved or
+     * connected to (cURL errors 5, 6 and 7). A timeout (28) is not: the request may have arrived.
+     */
+    private static function neverConnected(Throwable $e): bool
+    {
+        for ($at = $e; $at !== null; $at = $at->getPrevious()) {
+            if ($at instanceof ConnectException) {
+                return in_array((int) ($at->getHandlerContext()['errno'] ?? 0), [5, 6, 7], true);
+            }
+        }
+
+        return false;
     }
 
     public static function malformedResponse(Throwable $previous): self

@@ -1,5 +1,5 @@
 <script setup>
-import { useId } from 'vue';
+import { computed, useId, useTemplateRef } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -35,6 +35,12 @@ const variant = (tone) => (RANK_TONES[tone] ? 'neutral' : tone);
 const toneClass = (tone) => RANK_TONES[tone] ?? '';
 
 const detailId = useId();
+
+// The label the details hang from. The tooltip and the popover are both floating layers, and the popover's trigger sits
+// inside the tooltip's, so it would register itself as the tooltip's anchor and leave the popover with none: open, it
+// stayed in the top left corner, off screen. The popover is told its anchor outright instead.
+const trigger = useTemplateRef('trigger');
+const anchor = computed(() => trigger.value?.$el ?? undefined);
 </script>
 
 <template>
@@ -45,6 +51,7 @@ const detailId = useId();
                     <TooltipTrigger as-child>
                         <PopoverTrigger as-child>
                             <Badge
+                                ref="trigger"
                                 as="button"
                                 type="button"
                                 :variant="variant(props.tone)"
@@ -59,7 +66,7 @@ const detailId = useId();
                     </TooltipTrigger>
                     <TooltipContent v-if="hint" data-slot="status-hint" :data-testid="part('tooltip')">{{ hint }}</TooltipContent>
                 </Tooltip>
-                <PopoverContent class="space-y-0.5 text-caption" data-slot="status-popover" :data-testid="part('popover')">
+                <PopoverContent :reference="anchor" class="space-y-0.5 text-caption" data-slot="status-popover" :data-testid="part('popover')">
                     <p v-for="(line, index) in details" :key="index">{{ line }}</p>
                 </PopoverContent>
             </Popover>

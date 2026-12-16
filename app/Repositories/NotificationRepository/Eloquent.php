@@ -33,6 +33,11 @@ class Eloquent implements NotificationRepository
         return $this->of($userId)->whereNull('read_at')->count();
     }
 
+    public function hasKeyed(int $userId, string $kind, string $key): bool
+    {
+        return $this->of($userId)->where('data->kind', $kind)->where('data->key', $key)->exists();
+    }
+
     public function markRead(int $userId, string $id): bool
     {
         $row = $this->of($userId)->whereKey($id)->first();
@@ -55,9 +60,10 @@ class Eloquent implements NotificationRepository
     {
         $deleted = 0;
 
-        // Ids first, then a delete by id: portable (SQLite has no DELETE ... LIMIT) and each delete is short.
+        // Ids first, then a delete by id: portable (SQLite has no DELETE ... LIMIT) and each delete is short. Oldest read
+        // first, so each batch is a range read off the `read_at` index rather than a scan of the table in id order.
         do {
-            $ids = DatabaseNotification::query()->whereNotNull('read_at')->where('read_at', '<', $cutoff)->orderBy('id')->limit($chunk)->pluck('id');
+            $ids = DatabaseNotification::query()->whereNotNull('read_at')->where('read_at', '<', $cutoff)->orderBy('read_at')->limit($chunk)->pluck('id');
             $deleted += $ids->isEmpty() ? 0 : DatabaseNotification::query()->whereIn('id', $ids)->delete();
         } while ($ids->count() === $chunk);
 

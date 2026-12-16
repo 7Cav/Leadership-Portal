@@ -178,7 +178,7 @@ export function contextAt(source, offset) {
         }
     }
 
-    return { inRow: open.includes('troopers'), inEvents: open.includes('events') };
+    return { inRow: open.includes('troopers'), inEvents: open.includes('events') || open.includes('classes') };
 }
 
 const whitespace = (node) => node.type === 'text' && node.value.trim() === '';

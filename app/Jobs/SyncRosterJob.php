@@ -20,22 +20,22 @@ use Throwable;
  * {@see WithoutOverlapping} gives the two dispatch paths one shared lock, so a manual
  * trigger fired mid-scheduled-run is deferred (released back to the queue, retried a minute later)
  * rather than racing it — AD-4's single-writer guarantee would otherwise be at the mercy of
- * whichever caller happens to write last. The lock expires after an hour so a crashed worker can
- * never wedge every future run behind a lock nobody will release.
+ * whichever caller happens to write last. The lock expires ten minutes after it is taken, a margin past
+ * `$timeout`, so a worker killed mid-run holds up the next sync for minutes, never a whole hour (#1031).
  *
  * A release counts as an attempt, and the worker's own `--tries` (1 by default, e.g. `composer dev`'s
  * `queue:listen --tries=1`) would otherwise fail a *deferred* run outright on its first release, turning
  * "deferred" into "dropped." So the job waits by time (`retryUntil`) rather than by count, and `$maxExceptions`
- * caps genuine failures. `$timeout` bounds a hung external call well under the lock's hour-long expiry, so the lock is freed long before it would
- * otherwise wedge every scheduled tick behind a crashed worker.
+ * caps genuine failures. `$timeout` bounds a hung external call under the lock's expiry, so no live run outlasts its lock.
  *
  * {@see ShouldBeUnique} guards the queue itself, which the overlap lock above cannot: that lock
  * only decides what a worker does with a job it has already picked up, so ten Admin clicks used
  * to mean ten queued syncs, each deferred and retried in turn. With one `uniqueId` for every
  * dispatch, a second dispatch while a sync is queued, deferred or running is simply not queued.
  * The pending one covers the same scope, so nothing is lost. The unique lock is held
- * until the job finishes or fails, and `$uniqueFor` matches the overlap lock's hour so a crashed
- * worker cannot block every later dispatch for good.
+ * until the job finishes or fails, and `$uniqueFor` matches the overlap lock's expiry so a crashed
+ * worker cannot block every later dispatch for long. A dispatch still waiting in the queue past it no longer blocks a
+ * second one; the overlap lock still runs the two one after the other.
  */
 class SyncRosterJob implements ShouldBeUnique, ShouldQueue
 {
@@ -53,20 +53,22 @@ class SyncRosterJob implements ShouldBeUnique, ShouldQueue
     public int $timeout = 120;
 
     /** Seconds before the unique lock expires on its own, matching the overlap lock's expiry. */
-    public int $uniqueFor = 3600;
+    public int $uniqueFor = 600;
 
     /**
-     * `$unitId` narrows the run to one echelon (a leader's manual sync); null is the whole roster.
+     * `$unitId` narrows the run to one echelon (a leader's manual sync); null is the whole roster. `$acceptDepartures`
+     * lets one run depart more troopers than the partial-answer guard allows, for a real mass departure (#1020).
      */
     public function __construct(
         public readonly int|string $triggeredBy = 'system',
         public readonly ?int $unitId = null,
+        public readonly bool $acceptDepartures = false,
     ) {}
 
     public function handle(SyncRosterHandler $handler): void
     {
         try {
-            $handler->handle($this->triggeredBy, $this->unitId);
+            $handler->handle($this->triggeredBy, $this->unitId, $this->acceptDepartures);
         } catch (UnitNoLongerExistsException $e) {
             // Permanent: retrying cannot bring the unit back, and would hold the unique lock for every attempt.
             $this->fail($e);
@@ -108,7 +110,7 @@ class SyncRosterJob implements ShouldBeUnique, ShouldQueue
      */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping('roster'))->releaseAfter(60)->expireAfter(3600)];
+        return [(new WithoutOverlapping('roster'))->releaseAfter(60)->expireAfter(600)];
     }
 
     /**

@@ -1,13 +1,18 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhCheck, PhCheckCircle, PhClock } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhArrowRight, PhArrowSquareOut, PhCheck, PhCheckCircle, PhClock, PhPlayCircle } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import DocsLayout from '@/components/docs/DocsLayout.vue';
 import GuideFeedback from '@/components/docs/GuideFeedback.vue';
+import { usePageTrail } from '@/composables/usePageTrail';
 import { useTutorialProgress } from '@/composables/useTutorialProgress';
 import { openablePage } from '@/lib/docs';
 import { Checkbox } from '@/components/ui/checkbox';
+import film from '@/lib/walkthrough.json';
+
+// The video walkthrough on docs home (#890), linked beside the steps: the same week, to watch instead of read.
+const filmMinutes = Math.max(1, Math.round(film.seconds / 60));
 
 // One step of the getting started tutorial: "Step 3 of 8" with a bar of every step, the step's text (the same
 // renderer as a guide), "Try it" into the real portal page, and Back and Next. Moving on with Next marks the step
@@ -29,6 +34,8 @@ const props = defineProps({
 });
 
 const page = usePage();
+// One breadcrumb, the shell's: Docs › Getting started › the step.
+usePageTrail(computed(() => [{ label: 'Getting started', href: null }]));
 const progress = useTutorialProgress(
     () => props.steps,
     () => ({ userId: page.props.auth?.user?.id ?? null, previewing: page.props.viewAs != null, portal: page.props.portalDone ?? [] }),
@@ -61,17 +68,8 @@ function advance() {
 
     <DocsLayout :contents="contents" :current="guide.url" :search="search" :tutorial="tutorial">
         <template #head>
-            <nav aria-label="Breadcrumb" class="mb-2 text-caption text-muted-foreground">
-                <ol class="flex flex-wrap items-center gap-1.5">
-                    <li><Link href="/docs" class="hover:text-foreground hover:underline">Docs</Link></li>
-                    <li aria-hidden="true">/</li>
-                    <li>Getting started</li>
-                    <li aria-hidden="true">/</li>
-                    <li aria-current="page">{{ guide.title }}</li>
-                </ol>
-            </nav>
             <header class="flex flex-wrap items-start gap-x-4 gap-y-1">
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1 basis-[14rem]">
                     <h1 class="text-page-title leading-8 font-semibold">{{ guide.title }}</h1>
                     <p class="mt-1 text-muted-foreground">{{ guide.summary }}</p>
                 </div>
@@ -163,6 +161,14 @@ function advance() {
                         </Link>
                     </li>
                 </ol>
+                <Link
+                    href="/docs#walkthrough"
+                    class="mt-2 flex items-center gap-2.5 rounded-md border-t border-border px-1.5 pt-3 pb-1 hover:underline"
+                    data-testid="tutorial-walkthrough"
+                >
+                    <PhPlayCircle class="size-4 shrink-0 text-[var(--nav-active-icon)]" aria-hidden="true" />
+                    <span>Watch it as a video, {{ filmMinutes }} {{ filmMinutes === 1 ? 'minute' : 'minutes' }}</span>
+                </Link>
             </nav>
         </template>
     </DocsLayout>

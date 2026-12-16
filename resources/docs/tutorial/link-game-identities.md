@@ -1,43 +1,27 @@
 ---
 title: Link game identities
-summary: Link each trooper's player ID so the game server can find them.
+summary: Link each trooper's player ID once, so the game server can see them at practice.
 section: tutorial
-order: 5
+order: 3
 audience: leader
 page: /game-identities
 try: Open Game identities
 minutes: 5
-updated: 2026-12-06
+updated: 2026-12-13
 ---
 
-The game server knows players by their player ID. Until a trooper is linked, their practice attendance and make-ups are not recorded for you.
+The game server knows players by their player ID, not their Cav name. The portal needs to know which ID belongs to which trooper. Until a trooper is linked, the portal cannot see them at practice, so you would mark them by hand.
 
-## Link a trooper
+![Game identities: how many troopers are linked, the tabs, and Find missing IDs at the top right](/guide-img/tutorial/game-identities.png)
 
-1. Choose **Game identities** in the sidebar. It opens on the troopers with no link for the game their unit plays, such as **Missing HLL**.
-2. Choose **Add** under the game in a trooper's row, then enter the game's ID for them. The page says which ID the game uses.
-3. Choose **Link identity**.
+## Let the portal find them
 
-Each row has a column per game: the end of the ID where they are linked, **Add** where they are not, in red for their unit's game. Only the unit's game is needed; other games are optional, and **Missing any game** lists those too. Choose a trooper's name or a linked ID to see their identities, then **Edit** or **Remove** one.
+Open **Game identities** in the sidebar. The box at the top shows how many of your troopers are linked for your unit's game. Choose **Find missing IDs** first. The portal looks through recent server data and links every trooper it can match with certainty. It takes a few minutes: reload the page to see what it linked, and what it left for you and why. The portal also does this by itself every night.
 
-## Import many identities at once
+## Add the rest by hand
 
-1. On **Game identities**, choose **Import identities**.
-2. Choose a .txt or .csv file, or paste the lines. Each line is one identity: trooper, game, ID kind and ID, separated by commas or tabs. For example `Novak.E, HLL, Steam ID, 76561198012345678`. You can leave the ID kind out to use the game's first kind. A fifth column, the gamertag, is optional. **Download example** gives you a file to start from.
-3. Choose **Preview**. Each line says whether it will add or change an identity, or why it is skipped or refused.
-4. To change identities a trooper already has, tick **Replace existing identities**. Without it, those lines are skipped.
-5. Choose the import button, such as **Import 3 identities**, to save every line that adds or changes an identity. If anything changed since the preview, nothing is saved and you preview again.
+The first tab, such as **Missing HLL**, lists who is still not linked for your unit's game. Choose **Add** in a trooper's row, enter their ID and choose **Link identity**. The page says which kind of ID the game uses.
 
-> [!good-to-know] For a 32-character Xbox, PlayStation or Epic ID on a Hell Let Loose game, write `?` as the ID kind (or leave it empty) and the preview asks the game server which kind it is and fills in the gamertag. A player the server has not seen is refused until you give the kind.
+If you have a list of IDs, **Import identities** takes a file or pasted lines and shows a preview before anything is saved. The [Game identities guide](/docs/your-troopers/game-identities) explains the format.
 
-> [!good-to-know] The trooper is matched on their exact Cav name. Atkins.D and Atkins.DS are different people.
-
-> [!good-to-know] An Admin can also import IDs for people who have left. A trooper who is not serving gets the identity as usual, ready for when they rejoin. A name with no trooper in the portal is kept on file and listed under **Kept identities**; when someone with exactly that name joins, the next roster sync gives them the identity. Other leaders see these lines refused.
-
-> [!good-to-know] The file can hold up to 500 lines. Steam IDs are checked with Steam where possible; a line marked "Not checked with Steam" is still saved.
-
-## Check the warnings are gone
-
-The warning at the top of **Home**, the roster and your roll call goes away once every trooper is linked on their unit's game. On a game whose attendance is marked by hand, such as Battlefield 6, there is no warning at the top, only the icon beside each name.
-
-> [!good-to-know] After a captured practice, players the server saw who are linked to no trooper are listed on the roll call. You can link them from there too.
+> [!good-to-know] When everyone is linked, the warning on Home, the roster and your roll call goes away. After a practice, players the server saw but could not match are listed on the roll call, and you can link them from there too.

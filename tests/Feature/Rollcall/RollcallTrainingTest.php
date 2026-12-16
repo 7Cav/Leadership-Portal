@@ -171,6 +171,36 @@ it('refuses a reason for a trooper not on the roll call, a sent week, and a sect
     expect(WeeklyReport::query()->sole()->notes)->toBe('Frozen');
 });
 
+it('refuses the notes of a reopened week without locking the page, pointing to the report page (#1021)', function () {
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week={$this->week}")
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('report.editing', false));
+
+    WeeklyReport::factory()->sent()->create([
+        'unit_id' => $this->section->id,
+        'week_start' => $this->week,
+        'notes' => 'Sent notes',
+        'reopened_at' => CarbonImmutable::now('UTC'),
+        'reopened_by' => $this->leader->id,
+    ]);
+
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week={$this->week}")
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('locked', false)->where('report.sent', true)->where('report.editing', true));
+
+    $response = rtrNotes($this->leader, 'Changed')->assertStatus(409)->assertJson(['editing' => true])->assertJsonMissingPath('locked');
+    expect($response->json('message'))->toContain('report page');
+    expect(WeeklyReport::query()->sole()->notes)->toBe('Sent notes');
+    // Past its deadline the reopened report is frozen again: the plain locked refusal, which reloads into the locked week.
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-12 12:00:00', 'UTC'));
+    rtrNotes($this->leader, 'Late')->assertStatus(409)->assertJson(['locked' => true])->assertJsonMissingPath('editing');
+});
+
+it('says a sent week that is not reopened is not being edited', function () {
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => $this->week]);
+
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week={$this->week}")
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('locked', true)->where('report.editing', false));
+});
+
 it('keeps the topic as stored when the notes save, whatever subject the request might carry (#703)', function () {
     rtrSet($this->leader, 'Saved first')->assertOk();
     rtrNotes($this->leader, 'Notes.')->assertOk();

@@ -23,6 +23,11 @@ function eventStart(value) {
     return `${forumDate(at)} ${clock}Z (${WEEKDAYS[at.getUTCDay()].toUpperCase()})`;
 }
 
+// The calendar items whose kind (`operation`, `class`, `ftx` or null, `WeekEvents`) `keep` accepts, as a template prints them.
+function calendarItems(events, keep) {
+    return (events ?? []).filter((event) => keep(event.kind ?? null)).map((event) => ({ event_name: event.name ?? '', event_start: eventStart(event.start), event_url: event.url ?? '' }));
+}
+
 // When the week's practice starts, as the post writes a moment (`Wed 07Oct26 2300Z`, #703): empty with no practice.
 function postDateTime(value) {
     if (!value) return '';
@@ -126,7 +131,10 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         coc: chainOfCommand ?? [],
         // The week's events on the 7Cav calendar for the section's game (#751, `WeekEvents`), printed by `{{events}}`
         // or laid out one by one in `{{#events}}`: none when the section has no game or the calendar could not be read.
-        events: (events ?? []).map((event) => ({ event_name: event.name ?? '', event_start: eventStart(event.start), event_url: event.url ?? '' })),
+        // Classes (filed in the game's Classes calendar) are printed apart by `{{classes}}` (14DEC26), so a post can list
+        // the week's events and its classes under their own headings.
+        events: calendarItems(events, (kind) => kind !== 'class'),
+        classes: calendarItems(events, (kind) => kind === 'class'),
         count: String(rows.length),
         signed: String(rows.filter((row) => row.rc_yes).length),
         attended: String(rows.filter((row) => row.sp_present || row.sp_makeup).length),
@@ -156,12 +164,14 @@ export function rollcallPost(template, input) {
     }
 
     const context = rollcallContext(input);
+    // nosemgrep: javascript.express.security.audit.res-render-injection.res-render-injection -- `render` is our BBCode renderer (./bbcode), not Express's res.render; it loads no file.
     const out = render(template.body, context);
     const fixer = template.source === 'default' ? 'An Admin' : "The company's command";
 
     // `preview` is the same post for the preview tab only: an empty nickname there is a red note (`BbcodePreview`).
     // `text`, the post that is copied, prints nothing for it.
     return out.ok
+        // nosemgrep: javascript.express.security.audit.res-render-injection.res-render-injection -- the same BBCode render as above.
         ? { state: 'ready', text: out.text, preview: render(template.body, previewContext(context)).text ?? out.text, version: template.version }
         : { state: 'invalid', message: `The template ${template.name ?? ''} (version ${template.version}) does not render: ${out.error} ${fixer} can fix it in Settings, Templates.`.replace('  ', ' ') };
 }

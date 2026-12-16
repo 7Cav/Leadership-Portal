@@ -4,6 +4,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { PhArrowRight, PhCaretRight, PhCheck, PhGraduationCap, PhLifebuoy } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import DocsLayout from '@/components/docs/DocsLayout.vue';
+import WalkthroughVideo from '@/components/docs/WalkthroughVideo.vue';
 import { useTutorialProgress } from '@/composables/useTutorialProgress';
 import { homeGroups, initialPath, roleLabel } from '@/lib/docs';
 
@@ -118,12 +119,12 @@ function moveRole(event, index) {
                     <div class="min-w-0 flex-1 basis-[18rem]">
                         <h2 id="docs-tutorial-title" class="text-section leading-6 font-semibold">Getting started tutorial</h2>
                         <p class="mt-1 text-muted-foreground">
-                            {{ tutorial.steps.length }} short steps, from signing in to sending your weekly report. Each one has a page to try it on, or try them all in the tutorial, on practice data.
+                            {{ tutorial.steps.length }} short steps, from Home to sending your weekly report. Read them below, or practise the weekly loop on a made-up section where nothing you do counts.
                         </p>
                     </div>
                     <div class="flex shrink-0 flex-col items-stretch gap-2">
                         <Button variant="primary" v-if="!inTutorial" :disabled="starting" data-testid="docs-tutorial-practice" @click="startTutorial()">
-                            <PhGraduationCap weight="bold" />Start the tutorial
+                            <PhGraduationCap weight="bold" />Practise on made-up data
                         </Button>
                         <Button as-child :variant="inTutorial ? 'primary' : 'secondary'">
                             <Link :href="resume.url" data-testid="docs-tutorial-start">{{ tutorialAction }}</Link>
@@ -140,6 +141,9 @@ function moveRole(event, index) {
                 </ol>
                 <p class="mt-3 text-caption text-muted-foreground tabular-nums" data-testid="docs-tutorial-progress">{{ progress.count.value }} of {{ progress.total.value }} done</p>
             </section>
+
+            <!-- The video follows a section leader's week, so it is for the readers who lead a unit. -->
+            <WalkthroughVideo v-if="audience !== 'everyone'" />
 
             <section
                 v-if="fixTutorial && !inTutorial"

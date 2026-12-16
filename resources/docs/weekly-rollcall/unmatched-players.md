@@ -23,6 +23,18 @@ audience: leader
 >
 > A Steam or Epic ID is never replaced by an ID of another kind here. If the trooper really changed platform, change it on the **Game identities** page.
 
+## Link someone from outside the section
+
+A player may be a trooper from another section, a staff member, or anyone else in the regiment who joined your practice.
+
+1. Under **Choose a trooper**, choose **Not in this section? Find anyone in the regiment**, and type part of their name.
+2. Pick them, then choose **Link and add as guest**. This saves their game identity and lists them under **Guests at this practice**: a staff guest when your section is under their own HQ. A trooper from another section gets Make-up complete on their own roll call, and a staff member's staff report shows the server saw them here.
+3. **Undo** takes the ID and the guest entry back.
+
+> [!good-to-know] You can only give a trooper you do not lead their first ID for that game. If they already have a different one, only their own leader can change it, on **Game identities**. Add them under **Guests at this practice** instead.
+>
+> A player whose time on the server is under the presence minimum is linked but not listed as a guest, as the server read would not list them either.
+
 ## Players you cannot link
 
 Some players have no **Link and mark attended**, and the panel says why. Mark the trooper by hand instead.

@@ -21,7 +21,7 @@ describe('readingOf', () => {
     });
 
     it('is ok with the latest good read across its sources', () => {
-        const reading = readingOf(game([source({ lastSucceededAt: '2026-12-07T19:30:00Z' }), source({ interface: 'battlemetrics', lastSucceededAt: '2026-12-07T19:00:00Z' })]));
+        const reading = readingOf(game([source({ lastSucceededAt: '2026-12-07T19:30:00Z' }), source({ interface: 'battlemetrics', lastSucceededAt: '2026-12-07T19:00:00Z' })]), new Date('2026-12-08T12:00:00Z'));
 
         expect(reading.state).toBe('ok');
         expect(reading.lastRead).toBe('2026-12-07T19:30:00Z');
@@ -45,6 +45,8 @@ describe('readingOf', () => {
     it('has no server when nothing is selected, and is not set up when the credentials are missing', () => {
         expect(readingOf(game([], { connections: [] })).state).toBe('no_server');
         expect(readingOf(game([source({ configured: false, noServer: true })], { captureConfigured: false })).state).toBe('no_server');
+        // No server to read and no key to fetch one with (DCS Dragnet, #155): not set up, credentials not set.
+        expect(readingOf(game([], { connections: [] }), new Date(), false)).toMatchObject({ state: 'not_set_up', missingCredentials: true });
 
         const missing = readingOf(game([source({ configured: false })], { captureConfigured: false }));
         expect(missing.state).toBe('not_set_up');

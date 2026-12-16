@@ -20,9 +20,11 @@ const props = defineProps({
     waveOrder: { type: Map, default: () => new Map() },
     // Each row shows its recent weeks and last week's mark (the page's More menu turns it on).
     history: { type: Boolean, default: false },
+    // Trooper ids whose Count this week / Excuse again is on its way.
+    excusing: { type: Set, default: () => new Set() },
 });
 
-const emit = defineEmits(['set']);
+const emit = defineEmits(['set', 'count', 'accept-class']);
 
 // Rows shown in the open list on this visit: they stay there once both are chosen.
 const kept = ref(new Set());
@@ -76,7 +78,10 @@ watch(
                     :spotlight="spotlight === trooper.id"
                     :wave="waveOrder.get(trooper.id) ?? null"
                     :history="history"
+                    :excusing="excusing.has(trooper.id)"
                     @set="(kind, value) => emit('set', trooper, kind, value)"
+                    @count="(count) => emit('count', trooper, count)"
+                    @accept-class="(eventId) => emit('accept-class', trooper, eventId)"
                 >
                     <template v-if="$slots['after-name']" #after-name="slotProps"><slot name="after-name" v-bind="slotProps" /></template>
                 </SignMarkRow>
@@ -108,7 +113,10 @@ watch(
                         :wave="waveOrder.get(trooper.id) ?? null"
                         :history="history"
                         compact
+                        :excusing="excusing.has(trooper.id)"
                         @set="(kind, value) => emit('set', trooper, kind, value)"
+                        @count="(count) => emit('count', trooper, count)"
+                        @accept-class="(eventId) => emit('accept-class', trooper, eventId)"
                     >
                         <template v-if="$slots['after-name']" #after-name="slotProps"><slot name="after-name" v-bind="slotProps" /></template>
                     </SignMarkRow>

@@ -17,9 +17,12 @@ class Eloquent implements CalendarEventRepository
     /** The length of the `url` column; a longer link is dropped, not cut, since a cut link goes nowhere. */
     private const URL_LENGTH = 500;
 
-    public function sync(array $occurrences, CarbonImmutable $from, CarbonImmutable $to): array
+    public function sync(array $occurrences, CarbonImmutable $from, CarbonImmutable $to, array $unreadCalendars = []): array
     {
-        return DB::transaction(function () use ($occurrences, $from, $to) {
+        $unread = array_flip(array_map('intval', $unreadCalendars));
+        $inUnread = fn (CalendarEvent $event) => $event->calendar_id !== null && isset($unread[(int) $event->calendar_id]);
+
+        return DB::transaction(function () use ($occurrences, $from, $to, $inUnread) {
             // A weekly event read twice in one list (the calendar repeating itself) is written once.
             $read = [];
             foreach ($occurrences as $occurrence) {
@@ -54,6 +57,11 @@ class Eloquent implements CalendarEventRepository
                     continue;
                 }
 
+                // Its calendar was not read this time, so not knowing it now says nothing: the one stored stands.
+                if ($values['calendar_id'] === null && $inUnread($event)) {
+                    unset($values['calendar_id']);
+                }
+
                 $event->fill($values);
 
                 if ($event->isDirty()) {
@@ -68,6 +76,8 @@ class Eloquent implements CalendarEventRepository
                 ->where('starts_at', '<', $to->utc())
                 ->get()
                 ->reject(fn (CalendarEvent $event) => isset($read[$event->uid.'@'.$event->starts_at->utc()->format('Y-m-d H:i:s')]))
+                // Filed in a calendar this read could not get: not reading it is no sign it was cancelled.
+                ->reject($inUnread)
                 ->modelKeys();
 
             foreach (array_chunk($gone, 500) as $chunk) {
@@ -85,6 +95,22 @@ class Eloquent implements CalendarEventRepository
             ->where('starts_at', '<', $to->utc())
             ->orderBy('starts_at')
             ->orderBy('title')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function find(int $id): ?CalendarEvent
+    {
+        return CalendarEvent::query()->find($id);
+    }
+
+    public function endingBetween(CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        return CalendarEvent::query()
+            ->whereNotNull('ends_at')
+            ->where('ends_at', '>=', $from->utc())
+            ->where('ends_at', '<', $to->utc())
+            ->orderBy('ends_at')
             ->orderBy('id')
             ->get();
     }

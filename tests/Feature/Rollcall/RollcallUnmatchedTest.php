@@ -3,10 +3,12 @@
 use App\Commands\GameIdentities\SetTrooperGameIdentity;
 use App\Commands\GameIdentities\SetTrooperGameIdentityHandler;
 use App\Commands\GameIdentities\UnmatchedPlayerResolutionException;
+use App\Milpac\StaffReportWeek;
 use App\Models\Attendance;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
 use App\Models\AuditLogEntry;
+use App\Models\CrossSectionSighting;
 use App\Models\GamePlayerDismissal;
 use App\Models\GameServer;
 use App\Models\IdentitySource;
@@ -18,6 +20,7 @@ use App\Models\TrooperStatus;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
+use App\Models\WeeklyReport;
 use App\Repositories\PracticeCapturePlayerRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -66,7 +69,7 @@ it('lists a player linked to a departed trooper as departed, with the trooper na
         ->has('departed', 1)
         // Of the three seen, only the one linked to a serving trooper counts as matched (Story 10.13 review findings).
         ->where('capture.matched', 1)
-        ->where('departed.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'GoneA', 'platformId' => '76561190000000040', 'retired' => false, 'idSource' => null, 'minutes' => null, 'trooperName' => $left->fresh()->display_name]));
+        ->where('departed.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'GoneA', 'platformId' => '76561190000000040', 'retired' => false, 'idSource' => null, 'minutes' => null, 'hintForumName' => null, 'hintMilpacId' => null, 'trooperName' => $left->fresh()->display_name]));
 
     // Not linkable from the drawer: the link exists, and it is not an unmatched player.
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['platform_id' => '76561190000000040']))
@@ -81,7 +84,7 @@ it('lists the unmatched players of a captured practice, with the capture seam fo
         // Two players seen: one linked to a trooper, one waiting for one (Story 10.13's status line).
         ->where('capture', ['source' => 'crcon', 'capturedAt' => '2026-10-08T12:00:00+00:00', 'seen' => 2, 'matched' => 1, 'serverName' => null])
         ->has('unmatched', 1)
-        ->where('unmatched.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null]));
+        ->where('unmatched.0', ['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null, 'hintForumName' => null, 'hintMilpacId' => null]));
 });
 
 it('names the section game\'s training server on the capture line, as picked (Story 10.13 story match)', function () {
@@ -235,13 +238,111 @@ it('refuses to link without a trooper chosen: the system never picks one (AD-19)
     expect(TrooperGameIdentity::query()->count())->toBe(0);
 });
 
-it('denies a trooper outside the leader\'s scope server-side (AD-8)', function () {
+it('links a trooper from outside the leader\'s scope with their first ID and lists them as a guest, with their make-up (0.9.0)', function () {
+    $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']), ['username' => 'Damico.J', 'rank_short' => 'CPL']);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['trooper_id' => $outsider->id]))
+        ->assertOk()
+        ->assertJsonPath('outside', true)
+        ->assertJsonPath('marked', false)
+        ->assertJsonPath('trooperName', 'CPL Damico.J')
+        ->assertJsonPath('guest.trooperId', $outsider->id)
+        ->assertJsonPath('guest.source', 'manual')
+        ->assertJsonPath('makeup', 'marked')
+        ->assertJsonPath('guestAdded', true);
+
+    expect(TrooperGameIdentity::query()->sole()->trooper_id)->toBe($outsider->id)
+        ->and(CrossSectionSighting::query()->where(['section_practice_id' => $this->practice->id, 'trooper_id' => $outsider->id])->sole()->source)->toBe('manual')
+        ->and(Attendance::query()->where(['section_practice_id' => $this->practice->id, 'trooper_id' => $outsider->id])->exists())->toBeFalse()
+        ->and(AuditLogEntry::query()->where('action', 'game_identity.linked')->count())->toBe(1)
+        ->and(AuditLogEntry::query()->where('action', 'guest.recorded')->count())->toBe(1);
+
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('unmatched', [])->where('guests.0.trooperId', $outsider->id));
+});
+
+it('lists HQ staff linked from the unmatched list as a staff guest, and their staff report sees the server read (0.9.0)', function () {
+    $platoon = Unit::factory()->create(['type' => UnitType::Platoon, 'path' => '929/']);
+    $this->section->forceFill(['path' => '929/930/'])->save();
+    $staff = unmatchedTrooper($platoon, ['username' => 'Damico.J']);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['trooper_id' => $staff->id]))
+        ->assertOk()
+        ->assertJsonPath('makeup', 'staff')
+        ->assertJsonPath('guest.staffGuest', true);
+
+    // Seen by another section's capture the week before: not this week's hint (#1032).
+    $lastWeek = SectionPractice::factory()->create(['week_start' => '2026-09-26 00:00:00']);
+    capturedPlayer($lastWeek, 'Damico', 'other-id', $staff->id);
+
+    expect(app(StaffReportWeek::class)->seenSectionIds($staff->fresh(), CarbonImmutable::parse('2026-10-03')))->toBe([$this->section->id])
+        ->and(app(StaffReportWeek::class)->seenSectionIds($staff->fresh(), CarbonImmutable::parse('2026-09-26')))->toBe([$lastWeek->section_id]);
+});
+
+it('links but does not list a player from outside whose time on the server is under the presence minimum', function () {
+    $this->seen->forceFill(['minutes' => 5])->save();
     $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']));
 
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['trooper_id' => $outsider->id]))
+        ->assertOk()
+        ->assertJsonPath('outside', true)
+        ->assertJsonPath('guest', null)
+        ->assertJsonPath('guestAdded', false)
+        ->assertJsonPath('notGuest', fn (string $text) => str_contains($text, 'under the 40-minute minimum'));
+
+    expect(TrooperGameIdentity::query()->sole()->trooper_id)->toBe($outsider->id)
+        ->and(CrossSectionSighting::query()->count())->toBe(0);
+});
+
+it('denies linking a trooper from outside who is no longer serving', function () {
+    $gone = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']), ['status' => TrooperStatus::Inactive]);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['trooper_id' => $gone->id]))
         ->assertForbidden();
 
-    expect(TrooperGameIdentity::query()->count())->toBe(0);
+    expect(TrooperGameIdentity::query()->count())->toBe(0)->and(CrossSectionSighting::query()->count())->toBe(0);
+});
+
+it('undoes a guest link: the ID it gave and the guest entry it added go, with the make-up, audited', function () {
+    $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']));
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['trooper_id' => $outsider->id]))->assertOk();
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/unlink", unlinkBody($this, ['trooper_id' => $outsider->id, 'clear_mark' => false, 'remove_guest' => true]))
+        ->assertOk()
+        ->assertJsonPath('cleared', false);
+
+    expect(TrooperGameIdentity::query()->count())->toBe(0)
+        ->and(CrossSectionSighting::query()->count())->toBe(0)
+        ->and(Attendance::query()->where('trooper_id', $outsider->id)->count())->toBe(0)
+        ->and(AuditLogEntry::query()->where('action', 'game_identity.removed')->count())->toBe(1)
+        ->and(AuditLogEntry::query()->where('action', 'guest.removed')->count())->toBe(1);
+    $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('unmatched.0.platformId', '76561190000000001')->where('guests', []));
+});
+
+it('leaves an ID a trooper from outside the leader\'s scope holds from elsewhere, whatever the unmatched list still shows', function () {
+    $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']));
+    TrooperGameIdentity::factory()->create(['trooper_id' => $outsider->id, 'game_id' => game('hll')->id, 'platform_id' => '76561190000000001', 'source' => 'typed']);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/unlink", unlinkBody($this, ['trooper_id' => $outsider->id, 'clear_mark' => false, 'remove_guest' => true]))
+        ->assertStatus(422)
+        ->assertJsonPath('message', UnmatchedPlayerResolutionException::linkChanged()->getMessage());
+
+    expect(TrooperGameIdentity::query()->sole()->trooper_id)->toBe($outsider->id)
+        ->and(AuditLogEntry::query()->where('action', 'game_identity.removed')->count())->toBe(0);
+});
+
+it('keeps a guest entry a leader added before the link when the link is undone', function () {
+    $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']));
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/guests", ['week' => '2026-10-03', 'trooper_id' => $outsider->id])->assertOk();
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['trooper_id' => $outsider->id]))
+        ->assertOk()
+        ->assertJsonPath('guestAdded', false);
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/unlink", unlinkBody($this, ['trooper_id' => $outsider->id, 'clear_mark' => false]))->assertOk();
+
+    expect(TrooperGameIdentity::query()->count())->toBe(0)
+        ->and(CrossSectionSighting::query()->where('trooper_id', $outsider->id)->exists())->toBeTrue();
 });
 
 it('denies a section outside the leader\'s scope for link and dismiss', function () {
@@ -253,17 +354,20 @@ it('denies a section outside the leader\'s scope for link and dismiss', function
     expect(TrooperGameIdentity::query()->count())->toBe(0)->and(GamePlayerDismissal::query()->count())->toBe(0);
 });
 
-it('refuses a trooper from another section of the leader\'s scope', function () {
+it('links a trooper from another section of the leader\'s scope as a guest, never marking them on this roll call', function () {
     $sibling = Unit::factory()->create(['type' => UnitType::Section, 'path' => '930/932/']);
     $other = unmatchedTrooper($sibling);
     $this->section->forceFill(['path' => '930/'])->save();
-    // An Admin, so the other section is in scope too: the refusal is about the section, not scope.
+    // An Admin, so the other section is in scope too: they are still a guest here, not on this roll call.
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['trooper_id' => $other->id]))
-        ->assertStatus(422);
+        ->assertOk()
+        ->assertJsonPath('outside', true)
+        ->assertJsonPath('guestAdded', true);
 
-    expect(TrooperGameIdentity::query()->count())->toBe(0);
+    expect(TrooperGameIdentity::query()->sole()->trooper_id)->toBe($other->id)
+        ->and(Attendance::query()->where(['section_practice_id' => $this->practice->id, 'trooper_id' => $other->id])->exists())->toBeFalse();
 });
 
 it('surfaces "Already linked to <trooper> on <game>" instead of reassigning', function () {
@@ -348,12 +452,27 @@ it('never reassigns an identifier another trooper owns, even with replace, and n
         ->and(Attendance::query()->count())->toBe(0);
 });
 
-it('denies a replace for a trooper outside the leader\'s scope, server-side (AD-8)', function () {
+it('never replaces the ID of a trooper outside the leader\'s scope, asked or not, and offers no replace (AD-8)', function (bool $replace) {
+    $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']), ['username' => 'Damico.J']);
+    TrooperGameIdentity::factory()->create(['trooper_id' => $outsider->id, 'game_id' => game('hll')->id, 'platform_id' => '76561190000000099']);
+    $body = linkBody($this, ['trooper_id' => $outsider->id, ...($replace ? ['replace' => true, 'replacing' => '76561190000000099'] : [])]);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", $body)
+        ->assertStatus(422)
+        ->assertJsonMissingPath('reason')
+        ->assertJsonPath('message', fn (string $text) => str_contains($text, 'Damico.J already has a'));
+
+    expect(TrooperGameIdentity::query()->sole()->platform_id)->toBe('76561190000000099')
+        ->and(CrossSectionSighting::query()->count())->toBe(0);
+})->with([false, true]);
+
+it('refuses a guest link\'s ID write when the trooper gained another ID meanwhile, inside the transaction', function () {
     $outsider = unmatchedTrooper(Unit::factory()->create(['type' => UnitType::Section, 'path' => '931/']));
     TrooperGameIdentity::factory()->create(['trooper_id' => $outsider->id, 'game_id' => game('hll')->id, 'platform_id' => '76561190000000099']);
 
-    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this, ['trooper_id' => $outsider->id, 'replace' => true, 'replacing' => '76561190000000099']))
-        ->assertForbidden();
+    expect(fn () => app(SetTrooperGameIdentityHandler::class)->handle($this->leader, new SetTrooperGameIdentity(
+        $outsider->id, game('hll'), '76561190000000001', '76561190000000099', reportedByServer: true, guestLink: true,
+    )))->toThrow(UnmatchedPlayerResolutionException::class);
 
     expect(TrooperGameIdentity::query()->sole()->platform_id)->toBe('76561190000000099');
 });
@@ -452,7 +571,7 @@ it('lists this practice\'s dismissed players for the drawer, and undoing one lis
 
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
         ->where('unmatched', [])
-        ->where('dismissed', [['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null]]));
+        ->where('dismissed', [['platform' => 'hll', 'platformLabel' => 'Hell Let Loose (WW2)', 'playerName' => 'Ortega', 'platformId' => '76561190000000001', 'retired' => false, 'idSource' => null, 'minutes' => null, 'hintForumName' => null, 'hintMilpacId' => null]]));
 
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/restore", linkBody($this))
         ->assertOk()->assertJsonPath('restored', true);
@@ -661,4 +780,17 @@ it('leaves the mark of a confirmed practice, and still undoes the link', functio
         ->assertOk()
         ->assertJsonPath('cleared', false)
         ->assertJsonPath('trooper', ['id' => $this->ortega->id, 'status' => 'present', 'source' => 'auto']);
+});
+
+it('leaves the mark of a week whose report was sent, and still undoes the link', function () {
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/link", linkBody($this))->assertOk();
+    WeeklyReport::factory()->sent()->create(['unit_id' => $this->section->id, 'week_start' => $this->practice->week_start]);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/unmatched/unlink", unlinkBody($this))
+        ->assertOk()
+        ->assertJsonPath('cleared', false)
+        ->assertJsonPath('trooper', ['id' => $this->ortega->id, 'status' => 'present', 'source' => 'auto']);
+
+    expect(TrooperGameIdentity::query()->count())->toBe(0)
+        ->and(AuditLogEntry::query()->where('action', 'attendance.auto_unmarked')->count())->toBe(0);
 });

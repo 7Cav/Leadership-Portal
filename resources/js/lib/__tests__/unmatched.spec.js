@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeName, similarity, suggestTroopers } from '../unmatched';
+import { likelyTroopers, normalizeName, similarity, suggestTroopers } from '../unmatched';
 
 const troopers = [
     { id: 1, name: 'Dube.R' },
@@ -34,5 +34,27 @@ describe('unmatched suggestions', () => {
     it('offers at most three', () => {
         const many = ['Smith.A', 'Smith.B', 'Smith.C', 'Smith.D'].map((name, id) => ({ id, name }));
         expect(suggestTroopers('Smith', many)).toHaveLength(3);
+    });
+});
+
+describe('likelyTroopers (#177)', () => {
+    const roster = [
+        { id: 1, name: 'Dube.R', cavId: 101 },
+        { id: 2, name: 'Nakamura.T', cavId: 102 },
+        { id: 3, name: 'Ortega.M', cavId: 103 },
+    ];
+
+    it('puts a trooper the server ties the player to first, with why', () => {
+        const likely = likelyTroopers({ playerName: 'Dubes', hintMilpacId: 103, hintForumName: 'nakamura.t' }, roster);
+
+        expect(likely.map(({ trooper }) => trooper.id)).toEqual([3, 2, 1]);
+        expect(likely[0].reason).toMatch(/milpac/);
+        expect(likely[1].reason).toMatch(/forum name/);
+        expect(likely[2].reason).toBe('Close to their name');
+    });
+
+    it('suggests nobody twice and nobody for a stranger', () => {
+        expect(likelyTroopers({ playerName: 'Ortega', hintMilpacId: 103 }, roster)).toHaveLength(1);
+        expect(likelyTroopers({ playerName: 'RandoGuy88' }, roster)).toEqual([]);
     });
 });

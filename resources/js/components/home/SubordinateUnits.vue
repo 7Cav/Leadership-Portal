@@ -67,7 +67,14 @@ const title = computed(() => {
         </EmptyState>
 
         <ul v-else class="divide-y divide-border border-y border-border">
-            <li v-for="row in rows" :key="row.unit.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 hover:bg-muted/40" :data-unit="row.unit.id">
+            <!-- On a phone the row stacks: the unit, its status and the caret on top, its KPIs on a full-width line below (the
+                 words squeezed into a column a few words wide beside a long unit name, 13DEC26). From sm up, one line. -->
+                <li
+                    v-for="row in rows"
+                    :key="row.unit.id"
+                    class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 py-3 hover:bg-muted/40 sm:flex sm:gap-x-4"
+                    :data-unit="row.unit.id"
+                >
                 <span class="flex min-w-0 items-center gap-3 sm:w-[220px]">
                     <Guidon v-if="row.unit.guidon" :design="row.unit.guidon" :height="18" class="shrink-0" />
                     <span class="min-w-0">
@@ -85,10 +92,14 @@ const title = computed(() => {
                     </span>
                 </span>
                 <!-- A sent snapshot that cannot be read: no numbers, never a plausible zero. -->
-                <span v-if="!row.unit.kpis" class="min-w-0 flex-1 text-warning" data-testid="kpis-unavailable">Unavailable: the sent snapshot cannot be read</span>
-                <span v-else class="min-w-0 flex-1 text-muted-foreground tabular-nums" :data-testid="`unit-kpis-${row.unit.id}`">{{ row.words }}</span>
+                <span v-if="!row.unit.kpis" class="order-last col-span-full min-w-0 flex-1 text-warning sm:order-none" data-testid="kpis-unavailable">Unavailable: the sent snapshot cannot be read</span>
+                <span v-else class="order-last col-span-full min-w-0 flex-1 text-muted-foreground tabular-nums sm:order-none" :data-testid="`unit-kpis-${row.unit.id}`">{{ row.words }}</span>
                 <StatusLabel :tone="row.status.tone" :icon="row.status.icon" :dashed="!!row.status.dashed" :data-status="row.status.key">{{ row.status.label }}</StatusLabel>
-                <Link :href="row.unit.href" class="text-muted-foreground hover:text-foreground" :aria-label="`Open the ${row.unit.designation} report`">
+                <Link
+                        :href="row.unit.href"
+                        class="-my-3 -mr-2 inline-flex size-11 items-center justify-center text-muted-foreground hover:text-foreground sm:m-0 sm:size-auto"
+                        :aria-label="`Open the ${row.unit.designation} report`"
+                    >
                     <PhCaretRight class="size-3.5" aria-hidden="true" />
                 </Link>
             </li>

@@ -31,6 +31,17 @@ describe("WeekEvents, the week's calendar events on the roll call (#751)", () =>
         expect(wrapper.find('[data-testid="week-events-empty"]').exists()).toBe(false);
     });
 
+    it('lists the classes apart under their own heading, and the events under theirs (14DEC26)', () => {
+        const wrapper = factory({ items: [...LISTED.items, { name: 'VCTS | Basic Leadership Course', start: '2026-11-26T02:00:00Z', url: null, kind: 'class' }] });
+
+        expect(wrapper.get('[data-testid="week-events-heading"]').text()).toBe('Events');
+        expect(wrapper.get('[data-testid="week-classes-heading"]').text()).toBe('Classes');
+        expect(wrapper.get('[data-testid="week-events-list"]').findAll('li')).toHaveLength(2);
+        expect(wrapper.get('[data-testid="week-classes-list"]').text()).toContain('VCTS | Basic Leadership Course');
+        expect(factory().find('[data-testid="week-classes-heading"]').exists()).toBe(false);
+        expect(factory().find('[data-testid="week-events-heading"]').exists()).toBe(false);
+    });
+
     it('says there are none for a week with no events of the game', () => {
         expect(factory({ items: [] }).get('[data-testid="week-events-empty"]').text()).toBe('No Squad events on the 7Cav calendar this week.');
     });

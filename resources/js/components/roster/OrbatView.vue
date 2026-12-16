@@ -1,5 +1,6 @@
 <script setup>
 import { shownCallsign } from '@/lib/callsign';
+import { useMediaQuery } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import {
@@ -30,6 +31,7 @@ import {
     billetLabel,
     compareOrbat,
     displayName,
+    excusedWeekRow,
     highlightParts,
     isNewRecruit,
     matchesQuery,
@@ -139,7 +141,12 @@ function storedHidden() {
     }
 }
 const hidden = ref(storedHidden());
-const shows = (key) => !hidden.value.includes(key);
+// On a phone the billet and MOS go on a line under the trooper's name instead of their own columns, so the name and
+// billet read together without scrolling the grid sideways (the other columns still scroll).
+const phone = useMediaQuery('(max-width: 639px)');
+const PHONE_UNDER_NAME = ['billet', 'mos'];
+const shows = (key) => !hidden.value.includes(key) && !(phone.value && PHONE_UNDER_NAME.includes(key));
+const underName = (row) => (phone.value ? [!hidden.value.includes('billet') && billetText(row), !hidden.value.includes('mos') && row.trooper.mos && mosLabel(row.trooper.mos)].filter(Boolean).join(' · ') : '');
 // The shown columns between Trooper and the strip, which a section header row leaves blank.
 const middleSpan = computed(() => ['billet', 'mos', 'status', 'tis', 'tig'].filter(shows).length);
 // Trooper and the "⋯" column, plus whatever is shown.
@@ -321,7 +328,7 @@ const rows = computed(() => {
             const key = hqKey(unit);
             const open = searching.value || !collapsed.value.has(key);
             const label = HQ_LABELS[unit.type] ?? unit.name ?? unitName(unit);
-            const callsign = unit.callsign ? `${unit.callsign}${HQ_LABELS[unit.type] ? ' HQ' : ''}` : null;
+            const callsign = unit.callsign ? `${shownCallsign(unit.callsign)}${HQ_LABELS[unit.type] ? ' HQ' : ''}` : null;
             out.push({ kind: 'section', key, hq: true, label, callsign, unit, open, total: own.filter((t) => !t.departed).length, shown: ownShown.length, members: own, counts: counts(own) });
             if (open) out.push(...leadRows(unit, ownShown));
             continue;
@@ -401,7 +408,7 @@ function resolveTip(key) {
         const cell = cellAt(trooper, index);
         if (cell.staff) return { title, rows: staffTipRows(cell.staff) };
 
-        return { title, rows: [['Roll call', RC_STATES[cell.rc]], ['SP', SP_STATES[cell.sp], sourceLabel(mark)]] };
+        return { title, rows: [['Roll call', RC_STATES[cell.rc]], ['SP', SP_STATES[cell.sp], sourceLabel(mark)], ...[excusedWeekRow(trooper, week, cell)].filter(Boolean)] };
     }
     const unit = unitById.value.get(Number(id));
     const agg = aggregateWeek((membersBySection.value.get(unit.id) ?? []).filter((t) => !t.departed), index, week, current);
@@ -559,8 +566,13 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                         <!-- A company or platoon: its name, guidon and figures across the grid. -->
                         <tr v-if="row.kind === 'group'" class="group-row" :data-testid="`group-${row.unit.id}`">
                             <th :colspan="span" scope="colgroup">
-                                <div class="sticky left-2.5 inline-flex flex-nowrap items-center gap-7" :style="{ paddingLeft: `${Math.max(row.depth - 1, 0) * 1.25}rem` }">
-                                    <div class="flex min-w-[17rem] items-center gap-2.5">
+                                <!-- On a phone the figures wrap under the name, inside the visible width: on one line they ran past the edge
+                                     of the screen, cut off mid-word, behind the sideways scroll (13DEC26). -->
+                                <div
+                                    class="sticky left-2.5 inline-flex flex-nowrap items-center gap-7 max-sm:w-[calc(100vw-4rem)] max-sm:flex-wrap max-sm:gap-x-5 max-sm:gap-y-1.5"
+                                    :style="{ paddingLeft: `${Math.max(row.depth - 1, 0) * 1.25}rem` }"
+                                >
+                                    <div class="flex min-w-[17rem] items-center gap-2.5 max-sm:min-w-0 max-sm:basis-full">
                                         <!-- The company's or platoon's guidon, or the nearest one above; the name beside it says whose. -->
                                         <Guidon v-if="['company', 'platoon'].includes(row.unit.type)" :design="row.unit.headerGuidon" :height="12" />
                                         <span class="text-body leading-tight font-semibold">
@@ -650,6 +662,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                                     </Link>
                                     <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" quiet />
                                 </div>
+                                <p v-if="underName(row)" class="mt-0.5 text-caption leading-snug text-muted-foreground" :class="root.type !== 'section' ? 'pl-[3.125rem]' : 'pl-[1.625rem]'" data-testid="under-name">{{ underName(row) }}</p>
                             </td>
                             <td v-if="shows('billet')">
                                 <span class="inline-flex items-center gap-1.5">

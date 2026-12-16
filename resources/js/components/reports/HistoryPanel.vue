@@ -99,7 +99,7 @@ const DIFF = { added: 'text-foreground', removed: 'text-muted-foreground line-th
 
         <section class="overflow-hidden rounded-lg border border-border bg-card" aria-labelledby="history-title">
             <div class="flex flex-wrap items-start gap-3 px-5 pt-4 pb-3.5">
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1 basis-[14rem]">
                     <p class="flex items-center gap-1.5 text-caption text-muted-foreground"><PhLockSimple aria-hidden="true" />Frozen snapshot, read-only</p>
                     <h2 id="history-title" class="mt-1 text-section font-semibold"><WeekHeading :week="current.week" /></h2>
                     <p class="mt-0.5 text-compact text-muted-foreground">

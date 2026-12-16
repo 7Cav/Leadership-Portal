@@ -56,6 +56,9 @@ return [
             'trim',
             explode(',', (string) env('SEVENCAV_OAUTH_SCOPES', 'user:read')),
         ))),
+        // PKCE (S256) on the sign-in: binds the code to the browser that started the flow. Off until
+        // the forum is confirmed to accept `code_challenge_method=S256`, so a deploy cannot break sign-in.
+        'pkce' => filter_var(env('SEVENCAV_OAUTH_PKCE', false), FILTER_VALIDATE_BOOL),
         // Reading ELOA threads (Story 4.1) uses a forum API key, a machine credential created in the
         // forum's admin panel, not a user's OAuth token. Env only (AD-23); empty means the forum
         // cannot be read for leave, and ELOA is skipped. LOA does not need it: it comes from the roster API.
@@ -83,6 +86,10 @@ return [
         // there is read, to date an ELOA, never its contents. Unset means PAFs are not followed and an ELOA
         // starts on the day its report was posted.
         'paf_node' => filter_var(env('SEVENCAV_FORUM_PAF_NODE'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null,
+        // The ICS forum PM (Epic 11, 15DEC26): a forum API key of type "super user" with the conversation:read and
+        // conversation:write scopes. Every call sends `XF-Api-User` with the forum account of the leader who pressed
+        // Send, so the PM comes from them. Env only (AD-23). Empty means nothing is sent, whatever FORUM_PM_ENABLED says.
+        'pm_api_key' => env('FORUM_PM_API_KEY'),
     ],
 
     /*
@@ -104,6 +111,12 @@ return [
     | Machine credential read from env only (AD-23). No default base URL: it is the unit's own
     | server, so an unset value is a misconfiguration the seam reports as such.
     */
+    // cavbot2, the regiment's Discord bot (Epic 9). Optional: without both, every Discord option stays hidden.
+    'cavbot' => [
+        'base_url' => env('CAVBOT_BASE_URL'),
+        'api_key' => env('CAVBOT_API_KEY'),
+    ],
+
     'crcon' => [
         // One CRCON per game server. CRCON_SERVERS lists their base URLs, comma separated; an entry may carry its own
         // key after a `|`. Without it, CRCON_BASE_URL is the one instance. `base_url` stays filled either way, so
@@ -137,6 +150,16 @@ return [
     ],
 
     /*
+    | DCS Dragnet: the read-only DCS presence seam (#155, AD-3). Machine credential read from env only (AD-23). No
+    | legacy server: only a DCS server selected on the Servers page is read. `min_seconds` drops a pilot seen shorter.
+    */
+    'dragnet' => [
+        'base_url' => env('DRAGNET_BASE_URL'),
+        'api_key' => env('DRAGNET_API_KEY'),
+        'min_seconds' => (int) env('DRAGNET_MIN_SECONDS', 1),
+    ],
+
+    /*
     | Steam Web API: a Steam ID is checked against Steam when a leader links one (#174, AD-3). Read-only (one GET of
     | ISteamUser/GetPlayerSummaries). Machine credential, env only (AD-23). Without a key, IDs are saved unchecked.
     */
@@ -146,10 +169,10 @@ return [
     ],
 
     /*
-    | Google Drive — where a copy of every counseling document (DCS, LOR) goes (#381, AD-3). A service
-    | account's machine credential, read from env only (AD-23): its email and private key from the
-    | account's JSON key file, and the id of the folder (in a shared drive) it uploads into. Any of the
-    | three unset means documents stay in the portal only and the upload is skipped.
+    | The Google service account the Sheets staff report push signs in as (AD-3). Its machine
+    | credential, read from env only (AD-23): its email and private key from the account's JSON key
+    | file. `folder_id` was the Drive folder counseling documents were copied to; counseling is gone
+    | (#1091) and nothing uploads there now.
     */
     'google_drive' => [
         'service_account_email' => env('GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL'),
@@ -163,6 +186,14 @@ return [
         'spreadsheet_id' => env('GOOGLE_SHEETS_REPORTS_SPREADSHEET_ID'),
         'staff_tab' => env('GOOGLE_SHEETS_STAFF_TAB', 'Weekly Staff Report 2O26'),
         'battalion_tab' => env('GOOGLE_SHEETS_BATTALION_TAB', 'Weekly Battalion Report 2O26'),
+    ],
+
+    // S6 HQ's web endpoint for the Master report sheet (#185): every sent staff report and section report is posted to
+    // it as a record. Both must be set; with either empty nothing is sent. When set, it takes the staff reports and the
+    // direct Google Sheets copy above is not used.
+    'master_report_sheet' => [
+        'url' => env('MASTER_REPORT_SHEET_URL'),
+        'api_key' => env('MASTER_REPORT_SHEET_API_KEY'),
     ],
 
 ];

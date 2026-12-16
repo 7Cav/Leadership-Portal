@@ -4,7 +4,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { PhArrowLeft, PhArrowSquareOut, PhEnvelopeSimple, PhSignOut } from '@phosphor-icons/vue';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
-import CounselingPanel from '@/components/milpac/CounselingPanel.vue';
+import GameConnectionsPanel from '@/components/milpac/GameConnectionsPanel.vue';
 import MilpacPanel from '@/components/milpac/MilpacPanel.vue';
 import ReadinessMark from '@/components/milpac/ReadinessMark.vue';
 import StaffPracticesPanel from '@/components/milpac/StaffPracticesPanel.vue';
@@ -49,8 +49,6 @@ const props = defineProps({
     kpis: { type: Object, default: null },
     // The first day of a leave starting next Cav week, `Y-m-d`; null with none.
     leaveFrom: { type: String, default: null },
-    // `Milpac/CounselingHistory`: null while counseling is switched off (`portal.counseling`), and then no panel shows.
-    counseling: { type: Object, default: null },
     // The section practices a staff member attended (#448), with what this viewer may do; null for someone not on a staff.
     staffPractices: { type: Object, default: null },
     // A line HQ staff member's staff report weeks (`{ weeks, reports }`, the weeks oldest first over the same 20 weeks)
@@ -59,6 +57,8 @@ const props = defineProps({
     // True when the viewer opened their own page and their scope does not reach it (2026-10-28): it is theirs to read,
     // but their unit's roster is not, so the way back to it is left out.
     ownPage: { type: Boolean, default: false },
+    // `Milpac/GameConnections` (#175): every game with the ID they are linked by and when a capture last saw them.
+    gameConnections: { type: Object, default: null },
 });
 
 const status = computed(() => trooperStatusOf(props.trooper.status));
@@ -241,7 +241,8 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
     <div class="space-y-6">
         <div>
             <FiguresRow class="sm:grid-cols-3 lg:grid-cols-6" data-testid="id-block">
-                <Figure label="Rank" :value="trooper.rank ?? 'None'" compact data-testid="rank" />
+                <!-- A long rank ("Private First Class") wraps on a phone rather than being cut off (13DEC26). -->
+                <Figure label="Rank" :value="trooper.rank ?? 'None'" compact class="max-sm:[&_[data-slot=figure-value]]:whitespace-normal" data-testid="rank" />
                 <Figure label="MOS" :value="trooper.mos ?? 'None yet'" compact data-testid="mos" />
                 <Figure label="Time in service" :value="duration(trooper.tisMonths)" compact data-testid="tis">
                     <dd v-if="trooper.tis" class="text-caption text-muted-foreground">Joined <span data-testid="joined">{{ forumDate(trooper.tis) }}</span></dd>
@@ -251,7 +252,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                 </Figure>
                 <div class="flex min-w-0 flex-col gap-1 bg-card px-4 py-3" data-slot="figure" data-testid="section">
                     <dt class="text-caption text-muted-foreground" data-testid="section-term">Unit</dt>
-                    <dd class="truncate font-medium" :title="sectionLabel ?? undefined">
+                    <dd class="truncate font-medium max-sm:whitespace-normal" :title="sectionLabel ?? undefined">
                         <template v-if="sectionLabel">{{ unitShort }}</template>
                         <span v-else class="font-normal text-muted-foreground" data-testid="unmapped">Not placed yet</span>
                     </dd>
@@ -318,7 +319,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                                         <th scope="col" class="px-4 py-1.5 font-medium">Week</th>
                                         <th scope="col" class="px-2 py-1.5 font-medium">{{ hasStaffWeeks ? 'Roll call or staff report' : 'Roll call' }}</th>
                                         <th scope="col" class="px-2 py-1.5 font-medium">{{ hasStaffWeeks ? 'Section practice or accountability' : 'Section practice' }}</th>
-                                        <th scope="col" class="px-2 py-1.5 pr-4 font-medium">Source</th>
+                                        <th scope="col" class="px-2 py-1.5 pr-4 font-medium max-sm:hidden">Source</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -339,9 +340,13 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                                         </template>
                                         <template v-else>
                                             <td class="px-2 py-2" :class="RC_BAD.includes(row.rc) && 'text-destructive'">{{ rcText(row.rc) }}</td>
-                                            <td class="px-2 py-2" :class="row.sp === 'bad' ? 'font-semibold text-destructive' : row.sp === 'open' || row.sp === 'pending' ? 'text-muted-foreground' : ''">{{ SP_STATES[row.sp] }}</td>
+                                            <td class="px-2 py-2 max-sm:pr-4" :class="row.sp === 'bad' ? 'font-semibold text-destructive' : row.sp === 'open' || row.sp === 'pending' ? 'text-muted-foreground' : ''">
+                                                {{ SP_STATES[row.sp] }}
+                                                <!-- On a phone the source goes under the practice mark, in place of its own column. -->
+                                                <span v-if="sourceLabel(row)" class="block text-caption font-normal text-muted-foreground sm:hidden">{{ sourceLabel(row) }}</span>
+                                            </td>
                                         </template>
-                                        <td class="px-2 py-2 pr-4 text-caption text-muted-foreground">{{ sourceLabel(row) ?? '' }}</td>
+                                        <td class="px-2 py-2 pr-4 text-caption text-muted-foreground max-sm:hidden">{{ sourceLabel(row) ?? '' }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -349,9 +354,8 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                     </template>
                 </MilpacPanel>
 
+                <GameConnectionsPanel v-if="gameConnections" :trooper-id="trooper.id" :connections="gameConnections" />
                 <StaffPracticesPanel v-if="staffPractices" :trooper-id="trooper.id" :staff-practices="staffPractices" />
-
-                <CounselingPanel v-if="counseling" :trooper-id="trooper.id" :counseling="counseling" />
 
                 <MilpacPanel title="Service record" data-testid="timeline-panel">
                     <template v-if="legend.length" #count>
@@ -366,10 +370,11 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                     <p v-if="!events.length" class="px-4 py-6 text-compact text-muted-foreground" data-testid="timeline-empty">No service record events on file.</p>
 
                     <ol v-else class="max-h-96 overflow-y-auto" tabindex="0" aria-label="Service record events, newest first" data-testid="timeline-list">
-                        <li v-for="(entry, index) in events" :key="`${entry.type}-${entry.date}-${index}`" class="grid grid-cols-[6rem_7rem_minmax(0,1fr)] items-start gap-2 border-b border-border px-4 py-2.5 text-compact last:border-b-0" :data-testid="`event-${entry.type}`">
+                        <li v-for="(entry, index) in events" :key="`${entry.type}-${entry.date}-${index}`" class="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 border-b sm:grid-cols-[6rem_7rem_minmax(0,1fr)] sm:gap-2 border-border px-4 py-2.5 text-compact last:border-b-0" :data-testid="`event-${entry.type}`">
                             <time :datetime="entry.date" class="font-mono text-caption text-muted-foreground" data-testid="event-date">{{ forumDate(entry.date) }}</time>
                             <span class="flex items-center gap-1.5 text-caption text-muted-foreground" data-testid="event-type"><span class="size-2 shrink-0 rounded-full" :class="eventDot(entry.type)" aria-hidden="true" />{{ typeLabel[entry.type] ?? entry.type }}</span>
-                            <span class="min-w-0">
+                            <!-- On a phone the event goes under its date and type, at full width (13DEC26). -->
+                            <span class="col-span-2 min-w-0 sm:col-span-1">
                                 <span class="font-medium" data-testid="event-title">{{ entry.title }}</span>
                                 <span v-if="entry.detail" class="block text-caption text-muted-foreground" data-testid="event-detail">{{ entry.detail }}</span>
                             </span>

@@ -5,18 +5,18 @@ namespace App\Http\Middleware;
 use App\Authorization\ActAs;
 use App\Authorization\ChangelogAccess;
 use App\Authorization\DemoModeState;
+use App\Authorization\ReportsOwed;
 use App\Authorization\RoadmapAccess;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Authorization\ViewAsTarget;
 use App\Bookmarks\SidebarBookmarks;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Repositories\AdminBilletRepository;
 use App\Repositories\CavBilletRepository;
 use App\Repositories\NotificationRepository;
-use App\Repositories\StaffReportRepository;
 use App\Repositories\UnitGuidonRepository;
-use App\Repositories\WeeklyReportRepository;
 use App\Support\Time\WeekOf;
 use App\Tutorial\TutorialSandbox;
 use App\Tutorial\TutorialSession;
@@ -48,11 +48,11 @@ class HandleInertiaRequests extends Middleware
         private readonly TutorialSandbox $sandbox,
         private readonly TutorialSession $tutorial,
         private readonly TutorialSteps $steps,
-        private readonly WeeklyReportRepository $weeklyReports,
-        private readonly StaffReportRepository $sentStaffReports,
         private readonly NotificationRepository $notifications,
+        private readonly ReportsOwed $reportsOwed,
         private readonly SidebarBookmarks $bookmarks,
         private readonly CavBilletRepository $cavBillets,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -136,8 +136,8 @@ class HandleInertiaRequests extends Middleware
             'canSetBattalionAccountability' => fn () => $request->user() !== null
                 && $this->scope->activeViewAs($request->user()) === null
                 && $this->scope->isRegimentalHqStaff($request->user()),
-            // Whether the sidebar shows Settings > Roadmap to someone who is not an Admin: the roadmap editors and S6 HQ.
-            // Navigation only: the page checks for itself.
+            // Whether the sidebar shows Help > Roadmap: Admins, the roadmap editors and S6 HQ, signed in as themselves.
+            // Navigation only: every roadmap route checks for itself.
             'canSeeRoadmap' => fn () => $request->user() !== null && $this->roadmap->mayView($request->user()),
             'adminBilletsPending' => fn () => $request->user() && $this->scope->actsAsAdmin($request->user()) ? $this->adminBillets->pendingCount() : 0,
             // How many billets wait on Org structure, for the sidebar's count there: placed billets the Cav renamed and
@@ -230,34 +230,13 @@ class HandleInertiaRequests extends Middleware
         $weekStart = WeekOf::lastEnded($now);
         $due = WeekOf::reportDue($weekStart);
 
-        if ($user === null || $now->greaterThan($due) || $this->acting($request) || $this->scope->activeViewAs($user) !== null) {
+        if ($user === null || $now->greaterThan($due) || $this->firstWeek->isBefore($weekStart) || $this->acting($request) || $this->scope->activeViewAs($user) !== null) {
             return null;
         }
 
-        $week = $weekStart->toDateString();
-        $units = $this->scope->commandedBy($user)->filter(fn ($unit) => $unit->isLine())->values();
-        // One query for the week's reports; a reopened report is a draft again, so it is owed.
-        $sent = $units->isEmpty() ? collect() : $this->weeklyReports->forUnits($units->pluck('id')->all(), $weekStart)
-            ->filter(fn ($report) => $report->status->value === 'sent');
-        $reports = $units
-            ->reject(fn ($unit) => $sent->has($unit->id))
-            ->map(fn ($unit) => [
-                'kind' => 'unit',
-                'label' => $unit->callsign ?? $unit->name,
-                'href' => route('reports.show', ['unit' => $unit->id, 'week' => $week]),
-            ])
-            ->values();
+        $reports = $this->reportsOwed->of($user, $weekStart);
 
-        $trooper = $this->staffReports->ownTrooper($user);
-        if ($trooper !== null && $this->staffReports->owes($trooper, $weekStart) !== null && $this->sentStaffReports->find($trooper->id, $weekStart) === null) {
-            $reports->push([
-                'kind' => 'staff',
-                'label' => null,
-                'href' => route('staff-report.show', ['trooper' => $trooper->id, 'week' => $week]),
-            ]);
-        }
-
-        return $reports->isEmpty() ? null : ['due' => $due->toIso8601String(), 'reports' => $reports->all()];
+        return $reports === [] ? null : ['due' => $due->toIso8601String(), 'reports' => $reports];
     }
 
     /**

@@ -1,0 +1,17 @@
+# Sample unit: runs docker/backup.sh once. Copy to /etc/systemd/system/ and replace /path/to/stack.
+# Started by portal-backup.timer; a failed run starts portal-backup-alert.service.
+[Unit]
+Description=Leadership Portal off-host backup
+Wants=network-online.target
+After=network-online.target docker.service
+OnFailure=portal-backup-alert.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/portal-backup.env
+Environment=STACK_DIR=/path/to/stack
+ExecStart=/path/to/stack/backup.sh
+# A hung dump or upload counts as a failure, so the alert still fires.
+TimeoutStartSec=3h
+Nice=10
+IOSchedulingClass=idle

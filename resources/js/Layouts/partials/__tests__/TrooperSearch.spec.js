@@ -4,10 +4,12 @@ import TrooperSearch from '../TrooperSearch.vue';
 import { DEBOUNCE_MS, useTrooperSearch } from '@/composables/useTrooperSearch';
 
 const mockRouter = vi.hoisted(() => ({ visit: vi.fn() }));
+const mockPage = vi.hoisted(() => ({ props: { auth: { user: { is_admin: false } }, features: {} } }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
     router: mockRouter,
+    usePage: () => mockPage,
 }));
 
 const mockReload = vi.hoisted(() => vi.fn());
@@ -77,7 +79,7 @@ describe('TrooperSearch', () => {
         const fetchMock = respond(() => json(RESULTS));
         wrapper = await open();
 
-        expect(inBody('[data-testid="trooper-search-hint"]').textContent).toContain('Type at least 2 letters of a username');
+        expect(inBody('[data-testid="trooper-search-hint"]').textContent).toContain('Type at least 2 letters of a username, unit or page');
 
         await type(' v ');
         await settle();
@@ -164,8 +166,72 @@ describe('TrooperSearch', () => {
         await type('zz');
         await settle();
 
-        expect(inBody('[data-testid="trooper-search-empty"]').textContent).toContain('No trooper in your scope matches "zz"');
+        expect(inBody('[data-testid="trooper-search-empty"]').textContent).toContain('Nothing in your scope matches "zz"');
         expect(inBody('[data-testid="trooper-search-scope-note"]').textContent).toContain('Only troopers in your units are shown');
+    });
+
+    it('finds the menu\'s pages this viewer has by name, and opens one', async () => {
+        respond(() => json({ troopers: [], more: false, units: [], identities: [], scoped: true }));
+        wrapper = await open();
+
+        await type('rost');
+        await settle();
+
+        const roster = inBody('[data-testid="search-page-/roster"]');
+        expect(roster.textContent).toContain('Roster');
+        expect(roster.textContent).toContain('Operations');
+        expect(inBody('[data-testid="trooper-search-empty"]')).toBeNull();
+
+        await type('audit');
+        await settle();
+        expect(inBody('[data-testid^="search-page-"]')).toBeNull();
+
+        await type('rost');
+        await settle();
+        inBody('[data-testid="search-page-/roster"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await flushPromises();
+        expect(mockRouter.visit).toHaveBeenCalledWith('/roster');
+    });
+
+    it('lists units with their roster, roll call and reports, and troopers found by game name', async () => {
+        respond(() =>
+            json({
+                troopers: [],
+                more: false,
+                scoped: true,
+                units: [
+                    { id: 4, designation: '1/A/1-7', name: '1st Platoon', type: 'platoon', rollcall: false, report: true },
+                    { id: 5, designation: '1/1/A/1-7', name: '1st Section', type: 'section', rollcall: true, report: true },
+                ],
+                identities: [{ ...RESULTS.troopers[0], identity: 'NightOwl77' }],
+            }),
+        );
+        wrapper = await open();
+
+        await type('1/a');
+        await settle();
+
+        expect(inBody('[data-testid="search-unit-4"]').textContent).toContain('1st Platoon');
+        expect(inBody('[data-testid="search-unit-rollcall-4"]')).toBeNull();
+        expect(inBody('[data-testid="search-unit-reports-4"]')).not.toBeNull();
+        expect(inBody('[data-testid="search-identity-7"]').textContent).toContain('NightOwl77');
+
+        inBody('[data-testid="search-unit-rollcall-5"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await flushPromises();
+        expect(mockRouter.visit).toHaveBeenCalledWith('/rollcall/5');
+        expect(mockRouter.visit).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens a unit\'s roster when the row itself is picked', async () => {
+        respond(() => json({ troopers: [], more: false, scoped: true, units: [{ id: 4, designation: '1/A/1-7', name: '1st Platoon', type: 'platoon', rollcall: false, report: true }], identities: [] }));
+        wrapper = await open();
+
+        await type('1/a');
+        await settle();
+        inBody('[data-testid="search-unit-4"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await flushPromises();
+
+        expect(mockRouter.visit).toHaveBeenCalledWith('/roster/4');
     });
 
     it('leaves the units note out for an Admin, who searches everyone', async () => {

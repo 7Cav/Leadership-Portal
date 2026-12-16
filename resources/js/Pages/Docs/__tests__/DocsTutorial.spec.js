@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils';
 import Index from '../Index.vue';
 import Show from '../Show.vue';
 import Tutorial from '../Tutorial.vue';
+import { pageTrail } from '@/composables/usePageTrail';
 import { resetTutorialProgress, useTutorialProgress } from '@/composables/useTutorialProgress';
 import { cavDate, initialPath } from '@/lib/docs';
 import { highlight } from '@/lib/docsSearch';
@@ -129,6 +130,13 @@ describe('Tutorial step', () => {
         expect(wrapper.get('[data-testid="tutorial-back"]').attributes('href')).toBe('/docs/tutorial/first');
     });
 
+    it('links the video walkthrough on docs home beside the steps', () => {
+        const wrapper = step(0);
+
+        expect(wrapper.get('[data-testid="tutorial-walkthrough"]').attributes('href')).toBe('/docs#walkthrough');
+        expect(wrapper.get('[data-testid="tutorial-walkthrough"]').text()).toMatch(/^Watch it as a video, \d+ minutes?$/);
+    });
+
     it('marks the step done on Next, remembers it in this browser, and moves on', async () => {
         const wrapper = step(0);
         await wrapper.get('[data-testid="tutorial-next"]').trigger('click');
@@ -207,7 +215,9 @@ describe('Guide page table of contents', () => {
         expect(toc.element.tagName).toBe('DETAILS');
         expect(toc.findAll('a').map((a) => a.attributes('href'))).toEqual(['#one', '#two']);
         expect(guide.get('[data-testid="guide-reading"]').text()).toBe('3 min read');
-        expect(guide.get('[data-testid="guide-breadcrumb"]').text()).toContain('Weekly roll call');
+        // The section is a step of the shell's one breadcrumb, not a second trail on the page.
+        expect(guide.find('[data-testid="guide-breadcrumb"]').exists()).toBe(false);
+        expect(pageTrail.value).toEqual([{ label: 'Weekly roll call', href: null }]);
     });
 });
 

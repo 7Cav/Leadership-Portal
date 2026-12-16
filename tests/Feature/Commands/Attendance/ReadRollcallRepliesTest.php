@@ -4,9 +4,11 @@ use App\Commands\Attendance\AttendanceMark;
 use App\Commands\Attendance\MarkAttendance;
 use App\Commands\Attendance\MarkAttendanceHandler;
 use App\Commands\Attendance\ReadRollcallRepliesHandler;
+use App\Commands\Attendance\UnreadableThreadException;
 use App\Integration\Forum\ForumApi;
 use App\Models\Attendance;
 use App\Models\AuditLogEntry;
+use App\Models\RollcallPostCheck;
 use App\Models\RollcallReply;
 use App\Models\RollcallSignature;
 use App\Models\RollcallSource;
@@ -18,6 +20,8 @@ use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Models\WeeklyReport;
+use App\Repositories\SectionPracticeRepository;
+use App\Repositories\UnitRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
@@ -433,4 +437,178 @@ it('reads next week\'s roll call posted early, but never a week after next', fun
 
     expect(rrSignature($next, $this->alpha)->rollcall)->toBe(RollcallSignature::WillAttend);
     $client->assertSentCount(1);
+});
+
+// The post check: the same read checks the thread's opening post, the roll call post itself, is there and
+// a leader of the section, or of a unit above it, wrote it.
+
+/** A platoon with one section under it, built through the repository so each unit's chain is real. */
+function rrChain(): array
+{
+    $units = app(UnitRepository::class);
+    $battalion = $units->create(UnitType::Battalion, '1st Battalion', '1-7', null);
+    $platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/A/1-7', $battalion->id);
+    $section = $units->create(UnitType::Section, '1st Section', '1/1/A/1-7', $platoon->id);
+
+    return [$battalion, $platoon, $section];
+}
+
+/** The opening post, written by `$author` (a trooper or a forum user id and name). */
+function rrOpeningBy(Trooper|User|null $author, array $extra = []): array
+{
+    return rrPost(100, null, 'Roll call', '2026-10-04 12:00', [
+        'user_id' => $author?->forum_user_id ?? 0,
+        'username' => $author?->username ?? 'Guest',
+        'position' => 0,
+        'is_first_post' => true,
+        ...$extra,
+    ]);
+}
+
+function rrLeaderOf(Unit $unit, array $trooper = []): Trooper
+{
+    return Trooper::query()->where('cav_id', User::factory()->commanding($unit, $trooper)->create()->cav_id)->sole();
+}
+
+it('finds the roll call post when the section leader opened the thread, and says when it checked', function () {
+    [, , $section] = rrChain();
+    $practice = rrPosted($section, $this->week);
+    rrForum([500 => [[rrOpeningBy(rrLeaderOf($section)), rrPost(101, $this->alpha, 'Will attend')]]]);
+
+    rrRun();
+
+    $practice->refresh();
+    expect($practice->rollcall_post_check)->toBe(RollcallPostCheck::Found)
+        ->and($practice->rollcall_post_check_detail)->toBeNull()
+        ->and($practice->rollcall_post_checked_at->toIso8601String())->toBe('2026-10-08T16:20:00+00:00');
+});
+
+it('passes a post by a leader of a unit above the section, or by the user who marked it posted', function () {
+    [$battalion, $platoon, $section] = rrChain();
+
+    $practice = rrPosted($section, $this->week);
+    rrForum([500 => [[rrOpeningBy(rrLeaderOf($platoon))]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Found);
+
+    rrForum([500 => [[rrOpeningBy(rrLeaderOf($battalion))]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Found);
+
+    // Someone on no command billet, who marked the roll call posted for the section.
+    $marker = User::factory()->create(['forum_user_id' => 4242, 'username' => 'Helper.H']);
+    $practice->forceFill(['rollcall_posted_by' => $marker->id])->save();
+    rrForum([500 => [[rrOpeningBy($marker)]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Found);
+});
+
+it('matches a leader with no forum id cached by their whole username', function () {
+    [, , $section] = rrChain();
+    $practice = rrPosted($section, $this->week);
+    rrLeaderOf($section, ['forum_user_id' => null, 'username' => 'Vasquez.R']);
+    rrForum([500 => [[rrOpeningBy(null, ['user_id' => 31337, 'username' => 'vasquez.r'])]]]);
+
+    rrRun();
+
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Found);
+});
+
+it('flags a thread opened by someone who leads neither the section nor a unit above it', function () {
+    [, , $section] = rrChain();
+    rrLeaderOf($section);
+    $otherSection = app(UnitRepository::class)->create(UnitType::Section, '2nd Section', '2/1/A/1-7', $section->parent_id);
+    $practice = rrPosted($section, $this->week);
+
+    // The leader of the section next door.
+    rrForum([500 => [[rrOpeningBy(rrLeaderOf($otherSection, ['username' => 'Nextdoor.N']))]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::NotLeader)
+        ->and($practice->rollcall_post_check_detail)->toBe('Nextdoor.N');
+
+    // A trooper on the roll call, and a guest.
+    rrForum([500 => [[rrOpeningBy($this->alpha)]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check_detail)->toBe('Alpha.A');
+
+    rrForum([500 => [[rrOpeningBy(null)]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::NotLeader)
+        ->and($practice->rollcall_post_check_detail)->toBe('a guest');
+});
+
+it('flags an opening post that is missing, deleted or awaiting moderation, and still reads the replies', function () {
+    $practice = rrPosted($this->section, $this->week);
+
+    rrForum([500 => [[rrPost(101, $this->alpha, 'Will attend')]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Missing)
+        ->and(rrSignature($practice, $this->alpha)->rollcall)->toBe(RollcallSignature::WillAttend);
+
+    rrForum([500 => [[rrPost(100, null, 'Roll call', '2026-10-04 12:00', ['position' => 0, 'is_first_post' => true, 'message_state' => 'deleted'])]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Hidden)
+        ->and($practice->rollcall_post_check_detail)->toBe('deleted');
+
+    rrForum([500 => [[rrPost(100, null, 'Roll call', '2026-10-04 12:00', ['position' => 0, 'is_first_post' => true, 'message_state' => 'moderated'])]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check_detail)->toBe('moderated');
+});
+
+it('flags a thread also linked as another section\'s or another week\'s roll call', function () {
+    [, , $section] = rrChain();
+    $leader = rrLeaderOf($section);
+    $practice = rrPosted($section, $this->week, 500);
+    $other = Unit::factory()->create(['type' => UnitType::Section, 'callsign' => '3/1/A/1-7']);
+    // The same thread, linked another way: by id alone, on its second page.
+    rrPosted($other, $this->week, 500, ['rollcall_thread_url' => 'https://7cav.us/threads/500/page-2']);
+    // A thread whose id only starts the same is another thread.
+    rrPosted($this->section, $this->week, 5001);
+    rrForum([500 => [[rrOpeningBy($leader)]], 5001 => [[rrOpening()]]]);
+
+    rrRun();
+
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Shared)
+        ->and($practice->rollcall_post_check_detail)->toBe('the roll call of 3/1/A/1-7 for the week ending 09OCT26');
+
+    // Last week's roll call of the same section, linked to this week's thread too.
+    SectionPractice::query()->where('section_id', $other->id)->delete();
+    rrPosted($section, $this->week->subWeek(), 500);
+    rrRun();
+
+    expect($practice->refresh()->rollcall_post_check_detail)->toBe("this section's roll call for the week ending 02OCT26");
+});
+
+it('flags a link that is not a readable thread, and keeps the last result while the forum is down', function () {
+    [, , $section] = rrChain();
+    $leader = rrLeaderOf($section);
+    $practice = rrPosted($section, $this->week);
+
+    rrForum([500 => [[rrOpeningBy($leader)]]]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Found);
+
+    // The forum fails for the moment: nothing is known about the post, so the last result stands.
+    rrForum([500 => MockResponse::make([], 503)]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Found);
+
+    // Gone for good.
+    rrForum([500 => MockResponse::make([], 404)]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Unreadable)
+        ->and($practice->rollcall_post_check_detail)->toBe('the forum refused it, so it is gone or hidden from the portal');
+
+    // A link that is not a thread at all, read on demand.
+    $practice->forceFill(['rollcall_thread_url' => 'https://7cav.us/posts/123/'])->save();
+    expect(fn () => app(ReadRollcallRepliesHandler::class)->readOne($practice, $this->leader->id))->toThrow(UnreadableThreadException::class);
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Unreadable)
+        ->and($practice->rollcall_post_check_detail)->toBe('the roll call link is not a thread on the forum');
+});
+
+it('does not stamp a thread the leader linked while the old one was read', function () {
+    $practice = rrPosted($this->section, $this->week);
+
+    expect(app(SectionPracticeRepository::class)->recordPostCheck($practice, 'https://7cav.us/threads/other.9/', RollcallPostCheck::Found))->toBeFalse()
+        ->and($practice->refresh()->rollcall_post_check)->toBeNull();
 });

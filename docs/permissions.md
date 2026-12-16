@@ -149,6 +149,7 @@ No = refused (the page answers 403 or 404, or the control is not shown).
 | Template preview filled from a real section | All | All | No | Own | Own | Own | Own | Own | No | Read | Target |
 | Audit log | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
 | Activity log (pages each user opened) | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
+| Who can sign in (every serving trooper against the sign-in rule) | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
 | Placement changes (moves between units) | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
 | Demo data page (only when `DEMO_TOOLS=true`) | Yes | No | No | No | No | No | No | No | No | No | Only if target is an Admin person |
 
@@ -171,6 +172,7 @@ for any other company or section by URL answers 403. The editing controls show o
 | Action | Adm | Rgt | Pf | Bn | Co | Plt | Act | Sec | None | Grant | VA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Mark signatures and SP attendance (incl. Mark all attended, Excused, Make-up requested and Make-up complete) | All | All | No | Own | Own | Own | Own | Own | No | No | No |
+| Count this week / Excuse again on an automatically excused week | All | All | No | Own | Own | Own | Own | Own | No | No | No |
 | Confirm practice | All | All | No | Own | Own | Own | Own | Own | No | No | No |
 | Mark roll call posted | All | All | No | Own | Own | Own | Own | Own | No | No | No |
 | Set, change or remove the section's practice slot; move or cancel one week's practice | All | All | No | Own | Own | Own | Own | Own | No | No | No |
@@ -257,7 +259,7 @@ until the coming Saturday 2359Z.
 | Games: add, edit, retire, reinstate or delete a game, and set its forum calendars and calendar tags (a game in use can only be retired) | Yes | No | No |
 | Changelog: add (a date's batch), edit, delete (reason required) or bulk import entries, export them, delete all entries and restore them within 72 hours, dismiss the "Changelog outdated" bar (only the usernames in `changelog_editors` in `config/portal.php`, signed in as themselves, never while acted as; reading it is open to everyone) | Editors only (11) | Editors only (11) | No |
 | Changelog: make technical and security items available to everyone, or to the changelog editors only (signed in as yourself, never while acting as someone or during View as) | Yes | No | No |
-| Roadmap: open the board (Settings > Roadmap) | Yes | The roadmap editors (the forum user ids in `roadmap_editors` in `config/portal.php`) and S6 HQ (a serving trooper on one of `roadmap_contributor_billets`) | Yes |
+| Roadmap: open the board (Help > Roadmap), signed in as yourself, never while acted as or during View as; every roadmap route refuses anyone else with a 403 | Yes, read only, while `roadmap_open_to_admins` is on (the default) | The roadmap editors (the forum user ids in `roadmap_editors` in `config/portal.php`) and S6 HQ (a serving trooper on one of `roadmap_contributor_billets`) | No |
 | Roadmap: add a topic (it lands in Topics as an idea for an editor to plan) or an epic, signed in as yourself, never while acted as | Only as an editor or S6 HQ | The roadmap editors and S6 HQ | No |
 | Roadmap: plan a topic in a month or reorder a column (drag and drop), set its status, add one straight into a month, edit or remove any topic, edit or remove epics, signed in as yourself, never while acted as | Only as an editor | The roadmap editors | No |
 | Demo data: generate or purge (only when `DEMO_TOOLS=true`) | Yes | No | No |
@@ -342,66 +344,6 @@ blocked note and the bar to leave instead of an error page; nothing of the page 
   (`CommandRole::seniority()`).
 - Nobody while acting as someone, except an Admin acting as a leader, who may then act as whoever that leader may (one
   step only).
-
-### Counseling (DCS and LOR)
-
-"Own" here is your command (billet or acting lead), never a staff grant. A command the trooper holds too does not
-count: an ASL does not counsel their Section Leader, a Platoon Sergeant does not counsel their Platoon Leader, and
-nobody files on themselves. Neither does a command inside the trooper's own: if a rifleman is made acting Platoon
-Leader of their own platoon, their Section Leader no longer files on them, sees their DCSs or changes their records.
-The echelon above does. Acting as a billet or a person changes none of this for the person really signed in: they
-still cannot file on themselves or change their own records, and they see their own DCSs only as themselves, not
-through the identity they act as.
-
-| Action | Adm | Rgt | Pf | Bn | Co | Plt | Act | Sec | None | Grant | VA |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| File a Developmental Counseling Statement (DCS) | All | All | Own | Own | Own | Own | Own | Own | No | No | No |
-| File a Letter of Reprimand (LOR) | All | All | No (5) | Own | Own | Own | If acting lead of a platoon or above | No | No | No | No |
-| See a DCS and download its document | All | All | Own | Own | Own | Own | Own | Own section | Their own (8) | Their own (8) | Target (6) |
-| See an LOR and download its document | All | All | Own | Own | Own | Own | Own | Own | Their own (8) | Read | Target |
-| Correct the date or reason, or delete (reason required) | All (9) | The issuer's chain (7) | The issuer's chain | The issuer's chain | The issuer's chain | The issuer's chain | The issuer's chain | The issuer's chain | No | No | No |
-| Appeal (LOR) or comment or dispute (DCS) within 72 hours (statement required) | Their own (11) | Their own (11) | Their own (11) | Their own (11) | Their own (11) | Their own (11) | Their own (11) | Their own (11) | Their own (11) | Their own (11) | No |
-| Overturn a frozen LOR (reason required) | No (10) | The RXO only (10) | No | No | No | No | No | No | No | No | No |
-
-(5) An LOR needs command from platoon level up on the line. A portfolio officer files a DCS on their staff; an LOR on
-staff comes from regiment command or an Admin.
-(6) An Admin's preview of another Admin shows every DCS in the previewed scope. Any other preview (a unit, a leader,
-a grant holder) shows a DCS only where the Admin's own command (a billet or an acting lead) reaches the trooper, not
-every DCS.
-(7) The leaders who command the unit the record was filed through: the issuer, anyone sharing that billet's unit, and
-everyone above, as long as they still counsel the trooper by the rules above. A record an Admin filed (no unit) is the
-Admins' alone.
-(8) Every trooper, in every column, sees their own DCSs and LORs on their own milpac page and downloads their documents
-(decided 2026-10-28), signed in as themselves (not while acting as or viewing as anyone). It is read only: nobody files
-on, corrects or deletes their own records, except that an Admin by the `is_admin` flag still corrects and deletes as an
-Admin. An Admin by billet does not (2026-10-29).
-(9) Not a frozen record: 72 hours after a DCS or LOR is filed nobody corrects or deletes it, Admins by flag or by
-billet included. A DCS has no overturn.
-(11) Only the trooper the record is on, signed in as themselves, within the 72 hours after it was filed, once per
-record, and not once they have left the Cav. Nobody files it for them: not their chain, not an Admin, and not anyone
-through act as or a view-as preview. Whoever sees the record sees the statement.
-(10) Only the serving holder of the Regimental Executive Officer billet (the org import maps it to the regiment)
-overturns a frozen LOR, signed in as themselves: never one filed on themselves, never in a view-as preview, and never
-through act as (S6, 2026-10-29: "only the RXO for now"). An Admin acting as the RXO, the RCO acting as the RXO under the
-command team rule, and the RXO while acting as someone else are all refused. The overturned LOR stays on file, is marked so, and counts
-toward no flag.
-
-A DCS expires 90 days after the date it was counseled (from day 91). An expired DCS is seen by Admins only, marked
-expired, and its document downloads for them only: leaders and the trooper get the same 404 as for a record that does
-not exist. Leaders cannot correct or delete it; Admins keep their rights. It is never deleted. An LOR never expires.
-
-A trooper who has left the Cav (no longer serving) has read-only counseling: nobody may file a DCS or LOR on them, or
-correct or delete one, Admins included, and the panel says so. Whoever could see their records still sees and downloads
-them. If they serve again, the rules above apply again. The RXO may still overturn a frozen LOR of theirs: that corrects
-the record and adds nothing to it.
-
-Filing from the portal's form, and its preview, follow exactly the filing rules above: whoever may file the type may
-generate it, nobody else (a 403, or a 404 for a trooper they cannot see), never in a view-as preview. Section 1 of the
-form is read from the roster, never taken from the request.
-
-A record the viewer may not see is left out of the page entirely, and its download answers 404 like a record that does
-not exist, also on a departed trooper. The flags and the filing form's forecast are worked out from the records the
-viewer sees, so they never give a DCS away.
 
 ### Staff practices
 
@@ -518,12 +460,11 @@ only sign out has none, since it ends the session and signing back in is limited
 | 60 | Find trooper and the guest picker search |
 | 240 | Roll call mark autosave. The screen waits 0.7 seconds after a change and sends one batch at a time, so marking a whole section in seconds stays far below this. |
 | 120 | Report draft autosave |
-| 60, shared | Every other audited write: saving a guidon, fireteam changes, company fireteam policy, linking, dismissing and restoring unmatched players, confirming a practice, marking a roll call posted, guest add and remove, staff practice add and remove, sending a staff report, setting and removing a game identity, platoon topic set and clear, training plan save, approve and send back, every template write (a company's or a section's) and a section's template pick, starting and leaving view as and act as, correcting and deleting a DCS or LOR, overturning an LOR, and the Admin settings writes (org structure, acting leads, oversight, trooper placement, staff grants, games, servers, demo data) |
+| 60, shared | Every other audited write: saving a guidon, fireteam changes, company fireteam policy, linking, dismissing and restoring unmatched players, confirming a practice, marking a roll call posted, guest add and remove, staff practice add and remove, sending a staff report, setting and removing a game identity, platoon topic set and clear, training plan save, approve and send back, every template write (a company's or a section's) and a section's template pick, starting and leaving view as and act as, and the Admin settings writes (org structure, acting leads, oversight, trooper placement, staff grants, games, servers, demo data) |
 | 10 | Sending a report |
 | 20 | Loading the act as picker's list |
 | 30 | Loading the sidebar unit switcher's list (the units in your scope; read only, it changes nothing) |
 | 10 | Capture "Try again"; the same practice also only once a minute |
-| 10 | Filing a DCS or LOR (each one uploads a PDF of up to 10 MB) |
 | 5, shared | Whole-roster sync and the org-structure import, which both read Cav on the request (Admins) |
 | 5 | Manual LOA sync, fetching game servers (Admins) |
 | 3 | Unit roster sync; also a 5 minute cooldown on that unit and every unit above and below it (Admins skip the cooldown) |
@@ -558,7 +499,6 @@ nothing reaches real data.
 | Write gates | Each handler under `app/Commands/*` checks `writeScope()` (attendance, capture, guests, game identities, reports, a section's template pick) or `commandsUnit()` (fireteams, company policy, platoon topic, guidon, training plans, the review on the owning company in `TrainingPlanRules`, company and section templates through `Commands/Templates/TemplateAuthority`) |
 | Staff practices | `app/Authorization/StaffPracticeAccess.php` on `commandsUnit()`; checked in each `app/Commands/StaffPractices` handler |
 | Staff report | `app/Authorization/StaffReportAccess.php` (`maySend()` on `isOwnTrooper()`, `mayRead()` on `resolve()` of the unit above the HQ); checked in `SendStaffReportHandler` and `StaffReportController` |
-| Counseling (DCS, LOR) | `app/Authorization/CounselingAccess.php` on `ScopeResolver::commandingUnitsOver()`, `writeScope()` and `canSee()`; the 72-hour freeze, who overturns and who appeals in `CounselingPermissions::frozen()`, `overturns()` and `appeals()`; checked again in each `app/Commands/Counseling` handler and on the download |
 | Week floor | `app/Support/Time/WeekOf.php` (`floor()`, `isBeforeFloor()`), `config/portal.php` |
 | Rate limiters | `app/Providers/AppServiceProvider.php`, unit sync cooldown in `UnitRosterSyncController` |
 

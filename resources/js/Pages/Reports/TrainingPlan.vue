@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import EmptyState from '@/components/EmptyState.vue';
 import Notice from '@/components/Notice.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
+import PlatoonFtxes from '@/components/reports/PlatoonFtxes.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { usePageTrail } from '@/composables/usePageTrail';
 import { weekLabel } from '@/lib/forumDate';
@@ -36,6 +37,11 @@ const props = defineProps({
     company: { type: Object, default: null },
     // Above a platoon: `[{ id, name, callsign, type, status, weeksPlanned }]`.
     platoons: { type: Array, default: null },
+    // A platoon's FTXs this month (13DEC26, `PlatoonFtxController::props()`).
+    ftxes: { type: Array, default: () => [] },
+    ftxWeeks: { type: Object, default: () => ({}) },
+    ftxGame: { type: String, default: null },
+    canScheduleFtx: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -221,6 +227,8 @@ function sendBack() {
                 </p>
 
                 <p v-if="error" class="mt-2 text-compact text-destructive" role="alert" data-testid="plan-error">{{ error }}</p>
+
+                <PlatoonFtxes :unit-id="unit.id" :platoon-name="label" :ftxes="ftxes" :weeks="ftxWeeks" :game="ftxGame" :can-edit="canScheduleFtx" />
             </section>
 
             <section v-if="reviewing" class="space-y-3 rounded-md border border-border bg-card p-4" aria-labelledby="review-title" data-testid="plan-review">
