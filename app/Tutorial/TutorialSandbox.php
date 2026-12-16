@@ -3,6 +3,8 @@
 namespace App\Tutorial;
 
 use App\Commands\StaffReports\PublicServerHour;
+use App\Models\SyncRun;
+use App\Repositories\SyncRunRepository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
@@ -216,9 +218,28 @@ final class TutorialSandbox
         Http::preventStrayRequests();
         // No public game server is read from the practice copy: a staff report's public server hour shows practice data.
         $this->app->instance(PublicServerHour::class, new PracticePublicServerHour);
+        $this->freshSyncs();
 
         $this->userId = $userId;
         self::$entered = true;
+    }
+
+    /**
+     * The practice copy is never synced, so Home, the roster and the reports would say the roster and leave have not
+     * synced yet. A roster and a leave run that finished within the hour are kept in it instead, so its pages read as a
+     * freshly synced portal. Writes only to the practice copy, at most once an hour per source.
+     */
+    private function freshSyncs(): void
+    {
+        $runs = $this->app->make(SyncRunRepository::class);
+
+        foreach ([SyncRun::SOURCE_ROSTER, SyncRun::SOURCE_LOA] as $source) {
+            $last = $runs->latestSuccessful($source)?->finished_at;
+
+            if ($last === null || $last->lessThan(now()->subHour())) {
+                $runs->complete($runs->open($source, 'system'), 0, 0, 0, 0);
+            }
+        }
     }
 
     /** Back to the real portal. Safe to call when not entered. */
