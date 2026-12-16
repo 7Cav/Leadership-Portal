@@ -18,7 +18,7 @@ const CLASSES = {
     quote: 'my-2 rounded-md border border-border bg-muted/50 px-3.5 py-2.5',
     list: 'my-1.5 pl-6',
     li: 'my-0.5',
-    table: 'w-full border-collapse text-[13px]',
+    table: 'w-full border-collapse text-compact',
     th: 'border border-border bg-muted/70 px-3 py-2 text-left align-middle font-semibold',
     td: 'border border-border px-3 py-2 align-middle',
     hr: 'my-3 border-border',
@@ -45,7 +45,7 @@ function draw(nodes, inCell, nicknameHref) {
     return nodes.flatMap((node) => {
         if (node.type === 'text') return text(node.text, nicknameHref);
         if (node.type === 'br') return h('br');
-        if (node.type === 'quote-by') return h('p', { class: 'mb-1 text-xs font-semibold text-muted-foreground' }, node.text);
+        if (node.type === 'quote-by') return h('p', { class: 'mb-1 text-caption font-semibold text-muted-foreground' }, node.text);
 
         if (node.kind === 'img') {
             // A known rank insignia is drawn in a fixed square at the same visual weight as every other rank, centred on
@@ -107,7 +107,7 @@ export default defineComponent({
     setup(props) {
         const tree = computed(() => parseBbcode(props.source));
 
-        return () => h('div', { class: 'text-sm leading-relaxed break-words text-foreground', 'data-bbcode-preview': '' }, draw(tree.value, false, props.nicknameHref));
+        return () => h('div', { class: 'text-body leading-relaxed break-words text-foreground', 'data-bbcode-preview': '' }, draw(tree.value, false, props.nicknameHref));
     },
 });
 </script>

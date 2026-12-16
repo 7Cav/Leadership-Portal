@@ -44,7 +44,7 @@ function render() {
         'button',
         {
             type: 'button',
-            class: 'text-[13px] font-medium underline underline-offset-2 hover:decoration-2',
+            class: 'text-compact font-medium underline underline-offset-2 hover:decoration-2',
             'aria-expanded': open.value ? 'true' : 'false',
             'aria-controls': open.value ? listId : undefined,
             'data-testid': 'notice-stack-more',

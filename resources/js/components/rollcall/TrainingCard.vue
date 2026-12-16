@@ -67,16 +67,16 @@ async function save() {
 </script>
 
 <template>
-    <Card class="gap-3 p-4 text-[13px]" data-testid="training-card">
+    <Card class="gap-3 p-4 text-compact" data-testid="training-card">
         <div class="grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
             <div class="min-w-0">
-                <p class="text-xs text-muted-foreground">Training date</p>
+                <p class="text-caption text-muted-foreground">Training date</p>
                 <p class="mt-0.5 flex flex-wrap items-baseline gap-x-2 font-medium">
                     <span class="tabular-nums" data-testid="training-date">{{ dateLabel }}</span>
                     <button
                         v-if="canChangeDate"
                         type="button"
-                        class="text-xs font-normal text-primary underline-offset-2 hover:underline disabled:opacity-50"
+                        class="text-caption font-normal text-primary underline-offset-2 hover:underline disabled:opacity-50"
                         :disabled="Boolean(disabledReason)"
                         :title="disabledReason ?? 'Change this week\'s practice time'"
                         data-testid="training-date-change"
@@ -88,12 +88,12 @@ async function save() {
             </div>
             <div class="min-w-0">
                 <!-- The input's placeholder names it, so only the read-only topic has a caption. An enforced topic is never editable. -->
-                <p v-if="!topicEditable" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <p v-if="!topicEditable" class="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
                     <span>Training topic</span>
                     <Badge
                         v-if="training.platoon && training.enforced"
                         variant="neutral"
-                        class="border-primary/40 bg-primary/10 px-1.5 text-[11px] font-normal text-foreground"
+                        class="border-primary/40 bg-primary/10 px-1.5 text-micro font-normal text-foreground"
                         data-testid="training-topic-source"
                     >
                         Set by {{ training.platoon }}
@@ -106,7 +106,7 @@ async function save() {
                         maxlength="255"
                         aria-label="Training topic"
                         placeholder="Type this week's training topic"
-                        class="h-8 text-[13px]"
+                        class="h-8 text-compact"
                         data-testid="training-topic-input"
                     />
                     <Button type="submit" size="sm" variant="secondary" :disabled="!changed || saving" data-testid="training-topic-save">Save</Button>
@@ -116,7 +116,7 @@ async function save() {
                     <span v-if="training.subject">{{ training.subject }}</span>
                     <span v-else class="font-normal text-muted-foreground">No topic set</span>
                 </p>
-                <p v-if="training.enforced" class="mt-1 text-xs text-muted-foreground">Your platoon enforces this topic, so it can't be changed here.</p>
+                <p v-if="training.enforced" class="mt-1 text-caption text-muted-foreground">Your platoon enforces this topic, so it can't be changed here.</p>
             </div>
         </div>
     </Card>

@@ -52,7 +52,7 @@ async function messageOnDiscord() {
 
 <template>
     <div
-        class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px]"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption"
         :data-testid="`group-pm-${kind}`"
     >
         <span class="font-semibold tabular-nums">{{ label }}</span>

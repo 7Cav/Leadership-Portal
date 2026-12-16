@@ -117,13 +117,13 @@ const HOLDERS_SHOWN = 6;
         </PageHeader>
 
         <section class="mb-6" aria-labelledby="titles-heading" data-testid="titles">
-            <h2 id="titles-heading" class="mb-2 text-[14px] font-semibold">Titles that count by name</h2>
+            <h2 id="titles-heading" class="mb-2 text-body font-semibold">Titles that count by name</h2>
             <!-- A list, not a table: on a phone who holds a title goes under it rather than into a narrow column. -->
-            <ul class="divide-y divide-border overflow-clip rounded-md border border-border bg-card text-[14px]">
+            <ul class="divide-y divide-border overflow-clip rounded-md border border-border bg-card text-body">
                 <li v-for="row in titles" :key="`${row.kind}-${row.title}`" class="flex flex-wrap gap-x-6 gap-y-1 px-4 py-2.5" :data-testid="`title-${row.title}`">
                     <div class="w-full sm:w-64 sm:shrink-0">
                         <span class="font-medium">{{ row.title }}</span>
-                        <span class="ml-2 text-[12px] text-muted-foreground">{{ row.kind === 's6' ? 'S6 HQ' : 'Leadership' }}</span>
+                        <span class="ml-2 text-caption text-muted-foreground">{{ row.kind === 's6' ? 'S6 HQ' : 'Leadership' }}</span>
                     </div>
                     <div class="min-w-0 flex-1">
                         <span v-if="!row.holders.length" class="flex items-start gap-1.5 text-warning" data-testid="title-unheld">
@@ -143,11 +143,11 @@ const HOLDERS_SHOWN = 6;
         <div class="mb-4 flex flex-wrap items-center gap-2" data-testid="filters">
             <div class="relative">
                 <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input v-model="query" type="search" aria-label="Search by name or billet" placeholder="Name or billet" class="h-8 w-56 pl-8 text-[13px]" data-testid="search" />
+                <Input v-model="query" type="search" aria-label="Search by name or billet" placeholder="Name or billet" class="h-8 w-56 pl-8 text-compact" data-testid="search" />
             </div>
             <DropdownMenu>
                 <DropdownMenuTrigger as-child>
-                    <Button type="button" class="h-8 bg-card px-2.5 text-[13px] font-normal" data-testid="who-chip">
+                    <Button type="button" class="h-8 bg-card px-2.5 text-compact font-normal" data-testid="who-chip">
                         {{ whoChip }}<PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -159,7 +159,7 @@ const HOLDERS_SHOWN = 6;
             </DropdownMenu>
             <DropdownMenu>
                 <DropdownMenuTrigger as-child>
-                    <Button type="button" class="h-8 bg-card px-2.5 text-[13px] font-normal" data-testid="reason-chip">
+                    <Button type="button" class="h-8 bg-card px-2.5 text-compact font-normal" data-testid="reason-chip">
                         {{ reasonChip }}<PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -167,9 +167,9 @@ const HOLDERS_SHOWN = 6;
                     <DropdownMenuRadioGroup :model-value="reason" @update:model-value="pickReason">
                         <DropdownMenuRadioItem value="any" data-testid="reason-any">Any reason</DropdownMenuRadioItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuLabel class="text-[12px] font-normal text-muted-foreground">Signs in as</DropdownMenuLabel>
+                        <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Signs in as</DropdownMenuLabel>
                         <DropdownMenuRadioItem v-for="[key, option] in reasonOptions" :key="key" :value="key" :data-testid="`reason-${key}`">
-                            {{ option.label }}<span class="ml-auto pl-4 text-[12px] text-muted-foreground tabular-nums">{{ fmt(reasonCounts[key]) }}</span>
+                            {{ option.label }}<span class="ml-auto pl-4 text-caption text-muted-foreground tabular-nums">{{ fmt(reasonCounts[key]) }}</span>
                         </DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
@@ -179,12 +179,12 @@ const HOLDERS_SHOWN = 6;
         <EmptyState v-if="!shown.length" title="Nobody matches" class="py-12" data-testid="people-empty">Try another name, or another reason.</EmptyState>
 
         <div v-else class="overflow-clip rounded-md border border-border bg-card">
-            <Table class="text-[14px]">
+            <Table class="text-body">
                 <TableHeader>
                     <TableRow class="hover:bg-transparent">
-                        <TableHead class="text-[12px]">Trooper</TableHead>
-                        <TableHead class="hidden text-[12px] md:table-cell">Billet</TableHead>
-                        <TableHead class="text-[12px]">Signs in as</TableHead>
+                        <TableHead class="text-caption">Trooper</TableHead>
+                        <TableHead class="hidden text-caption md:table-cell">Billet</TableHead>
+                        <TableHead class="text-caption">Signs in as</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -192,10 +192,10 @@ const HOLDERS_SHOWN = 6;
                         <TableCell class="px-4 align-top whitespace-normal">
                             <Link v-if="person.trooperId" :href="`/troopers/${person.trooperId}`" class="font-medium hover:underline" data-testid="person-name">{{ person.name }}</Link>
                             <span v-else class="font-medium" data-testid="person-name">{{ person.name }}</span>
-                            <span v-if="!person.account" class="ml-2 text-[12px] text-muted-foreground" data-testid="never-signed-in">Never signed in</span>
-                            <span v-else-if="person.signsInAs" class="ml-2 text-[12px] text-muted-foreground" data-testid="signs-in-as">Signs in as {{ person.signsInAs }}</span>
+                            <span v-if="!person.account" class="ml-2 text-caption text-muted-foreground" data-testid="never-signed-in">Never signed in</span>
+                            <span v-else-if="person.signsInAs" class="ml-2 text-caption text-muted-foreground" data-testid="signs-in-as">Signs in as {{ person.signsInAs }}</span>
                             <!-- On a phone the billet goes under the name. -->
-                            <span v-if="person.billet" class="block text-[12px] text-muted-foreground md:hidden">{{ person.billet }}</span>
+                            <span v-if="person.billet" class="block text-caption text-muted-foreground md:hidden">{{ person.billet }}</span>
                         </TableCell>
                         <TableCell class="hidden px-4 align-top whitespace-normal text-muted-foreground md:table-cell" data-testid="person-billet">{{ person.billet }}</TableCell>
                         <TableCell class="px-4 align-top whitespace-normal" data-testid="person-reasons">

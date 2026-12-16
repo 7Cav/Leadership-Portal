@@ -59,7 +59,7 @@ const edges = computed(() => ['c', 'd'].includes(props.variant));
                             <template #actions><button type="button">{{ m.action }}</button></template>
                         </ShellBar>
                         <!-- The tutorial's blue bar, as the shell draws it once the tutorial moves to the bar. -->
-                        <div v-else role="status" class="flex h-9 items-center justify-center gap-3 bg-changelog px-4 text-[13px] text-changelog-foreground" data-slot="shell-bar">
+                        <div v-else role="status" class="flex h-9 items-center justify-center gap-3 bg-changelog px-4 text-compact text-changelog-foreground" data-slot="shell-bar">
                             <PhGraduationCap class="size-4 shrink-0" weight="bold" aria-hidden="true" />
                             <p class="min-w-0 truncate" :class="playing && variant === 'b' && 'animate-[motion-fade_240ms_280ms_ease-out_both]'">{{ m.text }}</p>
                             <button type="button" class="h-6 rounded border border-current/40 px-2 font-semibold">{{ m.action }}</button>

@@ -42,23 +42,23 @@ const empty = computed(() => props.screen === 'report-empty');
                         <li v-for="(check, index) in report.checks" :key="check.label" class="flex items-center gap-3 px-5 py-2.5">
                             <component :is="empty && index < 2 ? PhCircle : PhCheckCircle" class="size-4" :class="empty && index < 2 ? 'text-muted-foreground' : 'text-success'" :weight="empty && index < 2 ? 'regular' : 'fill'" aria-hidden="true" />
                             <span class="flex-1">{{ check.label }}<span v-if="check.optional" class="text-muted-foreground"> (optional)</span></span>
-                            <a v-if="empty && index === 0" href="#" class="text-[12px] underline underline-offset-2">Open roll call</a>
+                            <a v-if="empty && index === 0" href="#" class="text-caption underline underline-offset-2">Open roll call</a>
                         </li>
                     </ul>
                 </section>
                 <label class="block">
                     <span class="mb-1.5 block font-semibold">Training subject</span>
                     <input :class="input" :value="report.training" />
-                    <span class="mt-1 block text-[12px] text-muted-foreground">{{ report.trainingFrom }}</span>
+                    <span class="mt-1 block text-caption text-muted-foreground">{{ report.trainingFrom }}</span>
                 </label>
                 <label class="block">
                     <span class="mb-1.5 block font-semibold">Notes for command</span>
                     <textarea :class="[input, 'h-32 py-2']" :value="empty ? '' : report.notes" placeholder="Anything command should know about this week" />
-                    <span class="mt-1 block text-[12px] text-muted-foreground">Draft saved 20:02Z · frozen with the report when you send</span>
+                    <span class="mt-1 block text-caption text-muted-foreground">Draft saved 20:02Z · frozen with the report when you send</span>
                 </label>
             </div>
             <section :class="[panel, 'px-6 py-5', sent ? 'col-span-2 max-w-[760px]' : '']" aria-label="Preview, as command will see it">
-                <p v-if="!sent" class="mb-3 text-[12px] font-semibold text-muted-foreground">Preview, as command will see it</p>
+                <p v-if="!sent" class="mb-3 text-caption font-semibold text-muted-foreground">Preview, as command will see it</p>
                 <ReportDoc :sent="sent" :empty="empty" :first="empty" :notes="empty ? '' : null" />
             </section>
         </div>
@@ -68,14 +68,14 @@ const empty = computed(() => props.screen === 'report-empty');
             <div :class="[floating, 'w-full max-w-[560px]']" role="dialog" aria-modal="true" aria-labelledby="ps">
                 <div class="flex items-start justify-between gap-3 px-6 pt-5">
                     <div>
-                        <h2 id="ps" class="text-[18px] font-semibold">Send the 2nd Section report?</h2>
+                        <h2 id="ps" class="text-heading font-semibold">Send the 2nd Section report?</h2>
                         <p class="mt-1 text-muted-foreground">These numbers and notes freeze as they are. Command sees exactly this.</p>
                     </div>
                     <button type="button" class="grid size-7 place-items-center rounded hover:bg-muted" aria-label="Cancel"><PhX class="size-4" aria-hidden="true" /></button>
                 </div>
                 <dl class="mx-6 mt-4 grid grid-cols-3 gap-3 rounded-md border border-border px-4 py-3">
                     <div v-for="kpi in KPI" :key="kpi.key">
-                        <dt class="text-[12px] text-muted-foreground">{{ kpi.label }}</dt>
+                        <dt class="text-caption text-muted-foreground">{{ kpi.label }}</dt>
                         <dd class="flex items-baseline gap-1.5"><span class="font-semibold tabular-nums">{{ report.now[kpi.key] }}{{ kpi.unit }}</span><Delta :value="delta(kpi.key)" :unit="kpi.unit" :worse-up="!!kpi.worseUp" :neutral="!!kpi.neutral" /></dd>
                     </div>
                 </dl>

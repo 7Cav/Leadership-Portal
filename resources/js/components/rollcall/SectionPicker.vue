@@ -50,10 +50,10 @@ function pick(section) {
                     <PhUsers class="text-muted-foreground" aria-hidden="true" />
                     <span class="font-medium">{{ section.designation }}</span>
                     <span v-if="section.name !== section.designation" class="text-muted-foreground">{{ section.name }}</span>
-                    <span v-if="section.label" class="rounded-sm border border-border px-1 text-[10px] font-semibold tracking-wide text-muted-foreground" data-testid="section-label">{{ section.label }}</span>
+                    <span v-if="section.label" class="rounded-sm border border-border px-1 text-micro font-semibold tracking-wide text-muted-foreground" data-testid="section-label">{{ section.label }}</span>
                     <span
                         v-if="section.status"
-                        class="ml-auto inline-flex items-center gap-1 text-xs whitespace-nowrap"
+                        class="ml-auto inline-flex items-center gap-1 text-caption whitespace-nowrap"
                         :class="section.status.state === 'done' ? 'text-success' : 'text-muted-foreground'"
                         :data-status="section.status.state"
                     >

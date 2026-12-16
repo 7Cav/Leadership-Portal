@@ -12,7 +12,7 @@ const props = defineProps<{
 <template>
   <kbd
     data-slot="kbd"
-    :class="cn('inline-grid h-5 min-w-5 place-items-center rounded-sm border border-border bg-muted px-1 font-mono text-[11px] text-muted-foreground', props.class)"
+    :class="cn('inline-grid h-5 min-w-5 place-items-center rounded-sm border border-border bg-muted px-1 font-mono text-micro text-muted-foreground', props.class)"
   >
     <slot />
   </kbd>

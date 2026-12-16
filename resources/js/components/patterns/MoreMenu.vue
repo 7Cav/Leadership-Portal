@@ -19,7 +19,7 @@ const root = ref(null);
 const trigger = ref(null);
 const id = `more-${useId()}`;
 const item =
-    'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] text-foreground outline-none hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-50';
+    'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-compact text-foreground outline-none hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-50';
 
 function close() {
     open.value = false;

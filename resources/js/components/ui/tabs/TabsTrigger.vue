@@ -44,7 +44,7 @@ const COUNT_TONES = {
       v-if="count !== undefined"
       data-slot="tabs-count"
       :data-tone="countTone ?? 'neutral'"
-      :class="cn('num inline-grid h-5 min-w-5 place-items-center rounded-full border px-1.5 text-[11px] font-medium', COUNT_TONES[countTone ?? 'neutral'])"
+      :class="cn('num inline-grid h-5 min-w-5 place-items-center rounded-full border px-1.5 text-micro font-medium', COUNT_TONES[countTone ?? 'neutral'])"
     >{{ count.toLocaleString('en-US') }}</span>
   </TabsTrigger>
 </template>

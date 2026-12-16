@@ -107,11 +107,11 @@ function choose(trooper) {
                         spellcheck="false"
                         data-testid="trooper-search-input"
                         @keydown="selectTopOnTab"
-                        class="flex h-10 w-full rounded-md bg-transparent py-3 text-[14px] outline-hidden placeholder:text-muted-foreground"
+                        class="flex h-10 w-full rounded-md bg-transparent py-3 text-body outline-hidden placeholder:text-muted-foreground"
                     />
                 </div>
 
-                <p v-if="status === 'idle'" class="px-4 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-hint">
+                <p v-if="status === 'idle'" class="px-4 py-8 text-center text-compact text-muted-foreground" data-testid="trooper-search-hint">
                     Type at least {{ MIN_CHARS }} letters of a username, unit or page.
                 </p>
 
@@ -126,21 +126,21 @@ function choose(trooper) {
 
                 <div v-else-if="status === 'error'" role="alert" class="flex flex-col items-center gap-3 px-6 py-8 text-center" data-testid="trooper-search-error">
                     <PhWarningCircle class="size-6 text-destructive" aria-hidden="true" />
-                    <p class="max-w-[42ch] text-[13px] text-muted-foreground">The search did not load. Check your connection, then try again.</p>
+                    <p class="max-w-[42ch] text-compact text-muted-foreground">The search did not load. Check your connection, then try again.</p>
                     <Button variant="secondary" size="sm" @click="retry">Try again</Button>
                 </div>
 
-                <p v-else-if="status === 'tooLong'" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-too-long">
+                <p v-else-if="status === 'tooLong'" class="px-6 py-8 text-center text-compact text-muted-foreground" data-testid="trooper-search-too-long">
                     That is longer than any name. Search with at most {{ MAX_CHARS }} characters.
                 </p>
 
-                <p v-else-if="status === 'throttled'" role="alert" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-throttled">
+                <p v-else-if="status === 'throttled'" role="alert" class="px-6 py-8 text-center text-compact text-muted-foreground" data-testid="trooper-search-throttled">
                     Too many searches in a short time. Wait a moment, then keep typing.
                 </p>
 
-                <div v-else-if="!found" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-empty">
+                <div v-else-if="!found" class="px-6 py-8 text-center text-compact text-muted-foreground" data-testid="trooper-search-empty">
                     <p>Nothing in your scope matches "{{ query.trim() }}".</p>
-                    <p v-if="scoped" class="mx-auto mt-1 max-w-[46ch] text-[12px]" data-testid="trooper-search-scope-note">
+                    <p v-if="scoped" class="mx-auto mt-1 max-w-[46ch] text-caption" data-testid="trooper-search-scope-note">
                         Only troopers in your units are shown.
                     </p>
                 </div>
@@ -152,12 +152,12 @@ function choose(trooper) {
                             :key="item.href"
                             :value="`page:${item.href}`"
                             :data-testid="`search-page-${item.href}`"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="go(item.href)"
                         >
                             <component :is="item.icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span class="min-w-0 truncate font-medium">{{ item.title ?? item.label }}</span>
-                            <span v-if="item.group" class="ml-auto shrink-0 text-[12px] text-muted-foreground">{{ item.group }}</span>
+                            <span v-if="item.group" class="ml-auto shrink-0 text-caption text-muted-foreground">{{ item.group }}</span>
                         </CommandItem>
                     </CommandGroup>
                     <CommandGroup v-if="units.length" heading="Units">
@@ -166,18 +166,18 @@ function choose(trooper) {
                             :key="unit.id"
                             :value="`unit:${unit.id}`"
                             :data-testid="`search-unit-${unit.id}`"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="go(`/roster/${unit.id}`)"
                         >
                             <PhTreeStructure class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            <span class="shrink-0 font-mono text-[12.5px] font-medium">{{ unit.designation }}</span>
+                            <span class="shrink-0 font-mono text-caption font-medium">{{ unit.designation }}</span>
                             <span v-if="unit.name !== unit.designation" class="min-w-0 truncate text-muted-foreground">{{ unit.name }}</span>
                             <span class="ml-auto flex shrink-0 items-center gap-1">
                                 <Button
                                     v-if="unit.rollcall"
                                     variant="ghost"
                                     size="sm"
-                                    class="h-6 px-2 text-[12px]"
+                                    class="h-6 px-2 text-caption"
                                     tabindex="-1"
                                     :data-testid="`search-unit-rollcall-${unit.id}`"
                                     @click.stop="go(`/rollcall/${unit.id}`)"
@@ -188,14 +188,14 @@ function choose(trooper) {
                                     v-if="unit.report"
                                     variant="ghost"
                                     size="sm"
-                                    class="h-6 px-2 text-[12px]"
+                                    class="h-6 px-2 text-caption"
                                     tabindex="-1"
                                     :data-testid="`search-unit-reports-${unit.id}`"
                                     @click.stop="go(`/reports/${unit.id}`)"
                                     @pointerdown.stop
                                     >Reports</Button
                                 >
-                                <span class="px-1 text-[12px] text-muted-foreground">Roster</span>
+                                <span class="px-1 text-caption text-muted-foreground">Roster</span>
                             </span>
                         </CommandItem>
                     </CommandGroup>
@@ -205,14 +205,14 @@ function choose(trooper) {
                             :key="trooper.id"
                             :value="trooper.id"
                             :data-testid="`trooper-search-result-${trooper.id}`"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="choose(trooper)"
                         >
                             <RankInsignia :rank="trooper.rank" />
                             <StatusLabel v-bind="rankStatus(trooper.rank, trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                             <span class="min-w-0 truncate font-medium" :class="trooper.departed && 'text-muted-foreground'">{{ trooper.name }}</span>
-                            <Badge v-if="trooper.departed" variant="neutral" class="shrink-0 text-[11px]"><PhSignOut />Departed</Badge>
-                            <span class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
+                            <Badge v-if="trooper.departed" variant="neutral" class="shrink-0 text-micro"><PhSignOut />Departed</Badge>
+                            <span class="ml-auto shrink-0 font-mono text-caption text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
                         </CommandItem>
                     </CommandGroup>
                     <CommandGroup v-if="identities.length" heading="By game name">
@@ -221,19 +221,19 @@ function choose(trooper) {
                             :key="`identity-${trooper.id}`"
                             :value="`identity:${trooper.id}`"
                             :data-testid="`search-identity-${trooper.id}`"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="choose(trooper)"
                         >
                             <RankInsignia :rank="trooper.rank" />
                             <StatusLabel v-bind="rankStatus(trooper.rank, trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                             <span class="min-w-0 truncate font-medium" :class="trooper.departed && 'text-muted-foreground'">{{ trooper.name }}</span>
-                            <span class="flex min-w-0 items-center gap-1 truncate text-[12px] text-muted-foreground"><PhGameController class="size-3.5 shrink-0" aria-hidden="true" />{{ trooper.identity }}</span>
-                            <span class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
+                            <span class="flex min-w-0 items-center gap-1 truncate text-caption text-muted-foreground"><PhGameController class="size-3.5 shrink-0" aria-hidden="true" />{{ trooper.identity }}</span>
+                            <span class="ml-auto shrink-0 font-mono text-caption text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>
 
-                <p v-if="status === 'ready' && more" class="border-t px-4 py-2 text-[12px] text-muted-foreground" data-testid="trooper-search-more">
+                <p v-if="status === 'ready' && more" class="border-t px-4 py-2 text-caption text-muted-foreground" data-testid="trooper-search-more">
                     Showing the first {{ results.length }}. Type more of the name to narrow it down.
                 </p>
             </Command>

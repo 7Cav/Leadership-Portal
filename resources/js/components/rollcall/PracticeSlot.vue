@@ -190,7 +190,7 @@ function restoreWeek() {
                 <DialogDescription>A section practice lasts one hour. Times are in Zulu.</DialogDescription>
             </DialogHeader>
 
-            <p v-if="changeNotice" class="text-sm text-muted-foreground" data-testid="practice-slot-changes-from">{{ changeNotice }}</p>
+            <p v-if="changeNotice" class="text-body text-muted-foreground" data-testid="practice-slot-changes-from">{{ changeNotice }}</p>
 
             <form class="grid gap-3" data-testid="practice-slot-form" @submit.prevent="saveSlot">
                 <div class="grid grid-cols-2 gap-3">
@@ -212,7 +212,7 @@ function restoreWeek() {
             </form>
 
             <div v-if="weekEditable" class="mt-2 grid gap-3 border-t pt-4" data-testid="practice-week">
-                <p class="text-sm font-medium">This week only</p>
+                <p class="text-body font-medium">This week only</p>
                 <div class="grid grid-cols-2 gap-3">
                     <div class="grid gap-1.5">
                         <Label for="practice-move-day">Weekday</Label>

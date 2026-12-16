@@ -19,7 +19,7 @@ function no() {
 </script>
 
 <template>
-    <div class="mt-7 flex flex-wrap items-center gap-2.5 text-[13px] text-muted-foreground" data-testid="guide-feedback">
+    <div class="mt-7 flex flex-wrap items-center gap-2.5 text-compact text-muted-foreground" data-testid="guide-feedback">
         <template v-if="answer === null">
             <span>Did this answer your question?</span>
             <Button variant="secondary" @click="answer = 'yes'"><PhThumbsUp />Yes</Button>

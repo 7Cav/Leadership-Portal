@@ -43,20 +43,20 @@ const candidates = computed(() => rows.value.filter((row) => row.candidate).leng
 <template>
     <section class="rounded-[10px] border border-border bg-card" aria-labelledby="guests-heading" data-testid="practice-guests">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-            <h2 id="guests-heading" class="flex items-center gap-2 text-sm font-semibold">
+            <h2 id="guests-heading" class="flex items-center gap-2 text-body font-semibold">
                 <PhUsers class="size-4 text-muted-foreground" aria-hidden="true" />Guests at our practices
             </h2>
-            <span v-if="rows.length" class="text-xs text-muted-foreground tabular-nums" data-testid="practice-guests-count">
+            <span v-if="rows.length" class="text-caption text-muted-foreground tabular-nums" data-testid="practice-guests-count">
                 {{ rows.length }} guest{{ rows.length === 1 ? '' : 's' }}<template v-if="candidates">, {{ candidates }} JSAM candidate{{ candidates === 1 ? '' : 's' }}</template>
             </span>
             <Popover>
                 <PopoverTrigger
-                    class="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    class="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
                     data-testid="practice-guests-criteria-toggle"
                 >
                     <PhInfo class="size-3.5" aria-hidden="true" />JSAM criteria
                 </PopoverTrigger>
-                <PopoverContent align="end" class="w-80 space-y-1.5 text-xs" data-testid="practice-guests-criteria">
+                <PopoverContent align="end" class="w-80 space-y-1.5 text-caption" data-testid="practice-guests-criteria">
                     <p>
                         A JSAM candidate attended at least {{ criteria.minVisits }} of {{ unitLabel }}'s practices in the last
                         {{ criteria.windowWeeks }} Cav weeks, and {{ criteria.minOwnSpPercent }}% or more of their own section's practices
@@ -67,13 +67,13 @@ const candidates = computed(() => rows.value.filter((row) => row.candidate).leng
             </Popover>
         </div>
 
-        <p v-if="!rows.length" class="border-t border-border px-4 py-3 text-xs text-muted-foreground" data-testid="practice-guests-empty">
+        <p v-if="!rows.length" class="border-t border-border px-4 py-3 text-caption text-muted-foreground" data-testid="practice-guests-empty">
             No guests in the last {{ criteria.windowWeeks }} Cav weeks.
         </p>
 
         <div v-else class="overflow-x-auto">
-            <table class="w-full min-w-[36rem] text-[13px]">
-                <thead class="text-left text-xs text-muted-foreground">
+            <table class="w-full min-w-[36rem] text-compact">
+                <thead class="text-left text-caption text-muted-foreground">
                     <tr class="border-y border-border">
                         <th scope="col" class="px-4 py-2 font-medium">Trooper</th>
                         <th scope="col" class="px-2 py-2 font-medium">Own section</th>
@@ -92,7 +92,7 @@ const candidates = computed(() => rows.value.filter((row) => row.candidate).leng
                                 <span class="truncate font-medium">{{ row.name }}</span>
                             </span>
                         </td>
-                        <td class="px-2 py-2 font-mono text-xs text-muted-foreground">{{ row.section?.designation ?? 'No section' }}</td>
+                        <td class="px-2 py-2 font-mono text-caption text-muted-foreground">{{ row.section?.designation ?? 'No section' }}</td>
                         <td class="px-2 py-2 text-right tabular-nums" data-testid="practice-guest-visits">{{ row.visits }}</td>
                         <td class="px-2 py-2 text-muted-foreground tabular-nums">{{ weekLabel(row.lastSeen) }}</td>
                         <td

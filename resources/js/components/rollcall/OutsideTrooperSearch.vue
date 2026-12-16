@@ -38,16 +38,16 @@ const { query, status, results, more } = useRemoteSearch((q) => `/rollcall/${pro
             />
             <Button variant="ghost" size="icon-sm" aria-label="Back to this section's troopers" data-testid="outside-search-close" @click="emit('close')"><PhX /></Button>
         </div>
-        <p v-if="status === 'idle'" class="mt-2 text-xs text-muted-foreground">Type at least {{ MIN_CHARS }} letters of a name.</p>
-        <p v-else-if="status === 'loading'" class="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-busy="true">
+        <p v-if="status === 'idle'" class="mt-2 text-caption text-muted-foreground">Type at least {{ MIN_CHARS }} letters of a name.</p>
+        <p v-else-if="status === 'loading'" class="mt-2 inline-flex items-center gap-1.5 text-caption text-muted-foreground" aria-busy="true">
             <PhCircleNotch class="size-3.5 animate-spin" aria-hidden="true" />Searching
         </p>
-        <p v-else-if="status === 'error'" role="alert" class="mt-2 text-xs text-destructive" data-testid="outside-search-error">
+        <p v-else-if="status === 'error'" role="alert" class="mt-2 text-caption text-destructive" data-testid="outside-search-error">
             The search did not load. Check your connection, then type again.
         </p>
-        <p v-else-if="status === 'tooLong'" class="mt-2 text-xs text-muted-foreground">That is longer than any name. Search with at most {{ MAX_CHARS }} characters.</p>
-        <p v-else-if="status === 'throttled'" role="alert" class="mt-2 text-xs text-muted-foreground">Too many searches in a short time. Wait a moment, then keep typing.</p>
-        <p v-else-if="!results.length" class="mt-2 text-xs text-muted-foreground" data-testid="outside-search-empty">
+        <p v-else-if="status === 'tooLong'" class="mt-2 text-caption text-muted-foreground">That is longer than any name. Search with at most {{ MAX_CHARS }} characters.</p>
+        <p v-else-if="status === 'throttled'" role="alert" class="mt-2 text-caption text-muted-foreground">Too many searches in a short time. Wait a moment, then keep typing.</p>
+        <p v-else-if="!results.length" class="mt-2 text-caption text-muted-foreground" data-testid="outside-search-empty">
             No trooper outside this section matches "{{ query.trim() }}".
         </p>
         <ul v-else class="mt-2 max-h-56 divide-y divide-border overflow-y-auto rounded-md border border-border" data-testid="outside-results">
@@ -61,12 +61,12 @@ const { query, status, results, more } = useRemoteSearch((q) => `/rollcall/${pro
                 >
                     <StatusLabel v-bind="rankStatus(trooper.rank)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                     <span class="min-w-0 truncate font-medium">{{ trooper.name }}</span>
-                    <span class="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
+                    <span class="ml-auto shrink-0 font-mono text-caption text-muted-foreground">
                         {{ trooper.section ?? 'No section' }}<template v-if="trooper.serving === false"> · not serving</template>
                     </span>
                 </button>
             </li>
         </ul>
-        <p v-if="status === 'ready' && more" class="mt-1.5 text-xs text-muted-foreground">Showing the first {{ results.length }}. Type more of the name to narrow it down.</p>
+        <p v-if="status === 'ready' && more" class="mt-1.5 text-caption text-muted-foreground">Showing the first {{ results.length }}. Type more of the name to narrow it down.</p>
     </div>
 </template>

@@ -15,7 +15,7 @@ const items = [
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-muted-foreground">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
         <span v-if="split" class="flex items-center gap-1.5"><WeekCell rc="S" sp="P" week="Legend" :size="10" /><span>Top roll call, bottom SP</span></span>
         <span v-for="item in items" :key="item.sp" class="flex items-center gap-1.5"><WeekCell :sp="item.sp" week="Legend" :size="10" />{{ item.label }}</span>
         <span class="flex items-center gap-1.5"><WeekCell sp="-" week="Legend" :size="10" current />This week</span>

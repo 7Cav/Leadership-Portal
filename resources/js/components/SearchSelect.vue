@@ -111,7 +111,7 @@ function onCloseAutoFocus(event) {
                 :aria-describedby="ariaDescribedby"
                 :title="title"
                 :class="[
-                    'h-8 w-full justify-between bg-card px-2.5 text-[13px] font-normal aria-invalid:border-destructive aria-invalid:ring-destructive/20',
+                    'h-8 w-full justify-between bg-card px-2.5 text-compact font-normal aria-invalid:border-destructive aria-invalid:ring-destructive/20',
                     prefix && 'justify-start gap-1.5',
                     buttonClass,
                 ]"
@@ -151,7 +151,7 @@ function onCloseAutoFocus(event) {
                         >
                             <span v-if="option.description" class="flex min-w-0 flex-col">
                                 <span data-name>{{ option.label }}</span>
-                                <span class="text-xs text-muted-foreground" data-description>{{ option.description }}</span>
+                                <span class="text-caption text-muted-foreground" data-description>{{ option.description }}</span>
                             </span>
                             <span v-else data-name>{{ option.label }}</span>
                             <span v-if="extra(option)" hidden aria-hidden="true">{{ extra(option) }}</span>

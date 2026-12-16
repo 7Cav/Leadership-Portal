@@ -14,8 +14,8 @@ const props = defineProps({
 <template>
     <div data-slot="empty-state" :class="cn('flex flex-col items-center rounded-md border border-dashed border-border px-6 py-10 text-center', props.class)">
         <component :is="icon" v-if="icon" class="mb-2 size-5 text-muted-foreground" aria-hidden="true" />
-        <p class="text-[14px] font-semibold">{{ title }}</p>
-        <p v-if="$slots.default" class="mt-1 max-w-[46ch] text-[13px] text-muted-foreground"><slot /></p>
+        <p class="text-body font-semibold">{{ title }}</p>
+        <p v-if="$slots.default" class="mt-1 max-w-[46ch] text-compact text-muted-foreground"><slot /></p>
         <div v-if="$slots.action" class="mt-4"><slot name="action" /></div>
     </div>
 </template>

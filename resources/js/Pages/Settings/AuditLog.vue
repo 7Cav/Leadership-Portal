@@ -132,7 +132,7 @@ const open = (entry) => (selected.value = entry);
 
 const copyDigest = () => copyText(selected.value.content_digest, 'Digest copied');
 
-const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
+const chip = 'h-8 bg-card px-2.5 text-compact font-normal';
 </script>
 
 <template>
@@ -180,8 +180,8 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
                 <Button type="button" :class="[chip, moreChip === 'More' && 'text-muted-foreground']" :aria-expanded="fold === 'more'" aria-controls="audit-more" data-testid="more-chip" @click="toggle('more')">
                     <PhFunnel class="size-3.5" aria-hidden="true" />{{ moreChip }}
                 </Button>
-                <button v-if="hasFilters && !entries.data.length" type="button" class="ml-1 text-[13px] underline underline-offset-2 hover:decoration-2" data-testid="clear-filters" @click="clearFilters">Clear filters</button>
-                <span class="ml-auto text-[13px] text-muted-foreground tabular-nums" data-testid="entry-count">{{ entries.total ? `${count(entries.total)} entries` : 'No entries' }}</span>
+                <button v-if="hasFilters && !entries.data.length" type="button" class="ml-1 text-compact underline underline-offset-2 hover:decoration-2" data-testid="clear-filters" @click="clearFilters">Clear filters</button>
+                <span class="ml-auto text-compact text-muted-foreground tabular-nums" data-testid="entry-count">{{ entries.total ? `${count(entries.total)} entries` : 'No entries' }}</span>
             </div>
 
             <div v-show="fold === 'dates'" id="audit-dates" class="mt-2 flex flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3" data-testid="dates-fold">
@@ -213,17 +213,17 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
 
         <template v-else>
             <div class="overflow-clip rounded-md border border-border bg-card">
-                <Table class="text-[14px]">
+                <Table class="text-body">
                     <TableHeader>
                         <TableRow class="hover:bg-transparent">
-                            <TableHead class="w-[76px] text-[12px] max-sm:w-[60px] max-sm:pr-0">Time</TableHead>
-                            <TableHead class="text-[12px]">What happened</TableHead>
-                            <TableHead class="w-[34%] text-[12px] max-sm:hidden">Reason</TableHead>
+                            <TableHead class="w-[76px] text-caption max-sm:w-[60px] max-sm:pr-0">Time</TableHead>
+                            <TableHead class="text-caption">What happened</TableHead>
+                            <TableHead class="w-[34%] text-caption max-sm:hidden">Reason</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody v-for="group in groups" :key="group.day" :data-testid="`day-${group.day}`">
                         <TableRow class="h-auto hover:bg-transparent">
-                            <th scope="rowgroup" colspan="3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-[12px] font-semibold">{{ group.label }}</th>
+                            <th scope="rowgroup" colspan="3" class="border-b border-border bg-muted/40 px-4 py-1 text-left text-caption font-semibold">{{ group.label }}</th>
                         </TableRow>
                         <TableRow
                             v-for="entry in group.rows"
@@ -233,18 +233,18 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
                             :data-testid="`entry-row-${entry.id}`"
                             @click="open(entry)"
                         >
-                            <TableCell class="px-4 py-2.5 align-top font-mono text-[12px] text-muted-foreground max-sm:pr-0">{{ zuluTime(entry.created_at) }}</TableCell>
+                            <TableCell class="px-4 py-2.5 align-top font-mono text-caption text-muted-foreground max-sm:pr-0">{{ zuluTime(entry.created_at) }}</TableCell>
                             <TableCell class="px-4 py-2.5 whitespace-normal">
                                 <button type="button" class="rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" :data-testid="`open-entry-${entry.id}`" @click.stop="open(entry)">
                                     <span :class="entry.actor === 'System' ? 'text-muted-foreground' : 'font-medium'">{{ entry.actor }}</span>
                                     {{ actionPhrase(entry.action) }}
                                 </button>
-                                <span v-if="entry.onBehalfOf" class="ml-1.5 text-[12px] text-destructive" data-testid="on-behalf-of">acting as {{ entry.onBehalfOf }}</span>
-                                <span class="block text-[13px] text-muted-foreground" :data-testid="`subject-${entry.id}`">{{ target(entry) }}</span>
+                                <span v-if="entry.onBehalfOf" class="ml-1.5 text-caption text-destructive" data-testid="on-behalf-of">acting as {{ entry.onBehalfOf }}</span>
+                                <span class="block text-compact text-muted-foreground" :data-testid="`subject-${entry.id}`">{{ target(entry) }}</span>
                                 <!-- On a phone the reason goes under the entry, in place of its own column. -->
-                                <span v-if="entry.reason" class="mt-0.5 block text-[13px] sm:hidden">Reason: {{ entry.reason }}</span>
+                                <span v-if="entry.reason" class="mt-0.5 block text-compact sm:hidden">Reason: {{ entry.reason }}</span>
                             </TableCell>
-                            <TableCell class="px-4 py-2.5 text-[13px] whitespace-normal max-sm:hidden">
+                            <TableCell class="px-4 py-2.5 text-compact whitespace-normal max-sm:hidden">
                                 <template v-if="entry.reason">{{ entry.reason }}</template>
                                 <span v-else class="text-muted-foreground"><span aria-hidden="true">–</span><span class="sr-only">None given</span></span>
                             </TableCell>
@@ -253,7 +253,7 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
                 </Table>
             </div>
 
-            <nav aria-label="Pages" class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
+            <nav aria-label="Pages" class="mt-3 flex flex-wrap items-center justify-between gap-2 text-compact text-muted-foreground">
                 <span class="tabular-nums" data-testid="page-range">{{ range }}</span>
                 <span class="flex gap-2">
                     <Button size="sm" data-testid="prev-page" :disabled="!entries.prev_page_url" @click="goTo(entries.prev_page_url)">Newer</Button>
@@ -263,10 +263,10 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
         </template>
 
         <RecordFlyout v-if="selected" v-model:open="flyoutOpen" :title="actionLabel(selected.action)" :kind="selected.actor" :path="stamp(selected.created_at)">
-            <dl class="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[14px]">
+            <dl class="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2 text-body">
                 <dt class="text-muted-foreground">Target</dt>
                 <dd data-testid="flyout-target">
-                    {{ target(selected) }}<span class="block font-mono text-[12px] text-muted-foreground">{{ selected.target_type }} #{{ selected.target_id }}</span>
+                    {{ target(selected) }}<span class="block font-mono text-caption text-muted-foreground">{{ selected.target_type }} #{{ selected.target_id }}</span>
                 </dd>
                 <template v-if="selected.onBehalfOf">
                     <dt class="text-muted-foreground">Acting as</dt>
@@ -277,10 +277,10 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
             </dl>
 
             <section v-if="selected.changes?.length" class="mt-5" aria-labelledby="audit-changes">
-                <h3 id="audit-changes" class="mb-1.5 text-[14px] font-semibold">What changed</h3>
-                <ul class="divide-y divide-border rounded-md border border-border text-[14px]" data-testid="flyout-changes">
+                <h3 id="audit-changes" class="mb-1.5 text-body font-semibold">What changed</h3>
+                <ul class="divide-y divide-border rounded-md border border-border text-body" data-testid="flyout-changes">
                     <li v-for="(change, index) in selected.changes" :key="index" class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 px-3 py-2">
-                        <span class="text-[13px] text-muted-foreground">{{ change.field }}</span>
+                        <span class="text-compact text-muted-foreground">{{ change.field }}</span>
                         <span v-if="change.from !== null || change.to !== null" class="flex flex-wrap items-center gap-x-2">
                             <span class="text-muted-foreground line-through decoration-muted-foreground/50">{{ change.from ?? 'none' }}</span>
                             <PhArrowRight class="size-3.5 text-muted-foreground" aria-label="to" />
@@ -291,7 +291,7 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
                 </ul>
             </section>
 
-            <dl class="mt-5 grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border pt-4 text-[13px]">
+            <dl class="mt-5 grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border pt-4 text-compact">
                 <template v-if="selected.link">
                     <dt class="text-muted-foreground">See it on</dt>
                     <dd><Link :href="selected.link.href" class="underline underline-offset-2 hover:decoration-2" data-testid="target-link">{{ selected.link.label }}</Link></dd>
@@ -304,11 +304,11 @@ const chip = 'h-8 bg-card px-2.5 text-[13px] font-normal';
                 </template>
                 <dt class="text-muted-foreground">Digest</dt>
                 <dd class="flex min-w-0 items-center gap-1.5">
-                    <span class="truncate font-mono text-[12px]" :title="selected.content_digest" data-testid="flyout-digest">{{ selected.content_digest.slice(0, 16) }}…</span>
+                    <span class="truncate font-mono text-caption" :title="selected.content_digest" data-testid="flyout-digest">{{ selected.content_digest.slice(0, 16) }}…</span>
                     <Button variant="ghost" size="icon-sm" aria-label="Copy the digest" data-testid="copy-digest" @click="copyDigest"><PhCopy aria-hidden="true" /></Button>
                 </dd>
             </dl>
-            <p class="mt-4 text-[12px] text-muted-foreground">Entries cannot be edited or deleted. The digest proves this one was not changed after it was written.</p>
+            <p class="mt-4 text-caption text-muted-foreground">Entries cannot be edited or deleted. The digest proves this one was not changed after it was written.</p>
         </RecordFlyout>
     </div>
 </template>

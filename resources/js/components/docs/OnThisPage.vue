@@ -48,7 +48,7 @@ onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-    <nav aria-label="On this page" data-testid="on-this-page" class="hidden text-[13px] xl:block">
+    <nav aria-label="On this page" data-testid="on-this-page" class="hidden text-compact xl:block">
         <template v-if="headings.length">
             <p class="mb-2 font-semibold">On this page</p>
             <a

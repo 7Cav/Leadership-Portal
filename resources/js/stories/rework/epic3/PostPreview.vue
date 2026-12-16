@@ -29,7 +29,7 @@ const blocks = computed(() => {
 </script>
 
 <template>
-    <div class="text-[14px] leading-[21px]">
+    <div class="text-body leading-[21px]">
         <template v-for="(block, index) in blocks" :key="index">
             <div v-if="block.gap" class="h-2" />
             <ul v-else-if="block.list" class="mb-1 list-disc pl-6">

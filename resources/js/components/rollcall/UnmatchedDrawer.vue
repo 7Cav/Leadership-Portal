@@ -232,12 +232,12 @@ async function dismiss(player) {
 </script>
 
 <template>
-    <Card class="gap-0 overflow-hidden py-0 text-[13px]" data-testid="unmatched-drawer" aria-labelledby="unmatched-title">
+    <Card class="gap-0 overflow-hidden py-0 text-compact" data-testid="unmatched-drawer" aria-labelledby="unmatched-title">
         <div class="border-b border-border px-4 py-3">
-            <h3 id="unmatched-title" class="flex items-center gap-2 text-sm font-semibold">
+            <h3 id="unmatched-title" class="flex items-center gap-2 text-body font-semibold">
                 <PhUserCircleDashed class="size-4 text-muted-foreground" aria-hidden="true" />Unmatched players
             </h3>
-            <p class="mt-0.5 text-xs text-muted-foreground tabular-nums">
+            <p class="mt-0.5 text-caption text-muted-foreground tabular-nums">
                 <template v-if="players.length">{{ players.length }} seen on the game server</template>
                 <template v-else-if="linked.length">Everyone seen on the game server is linked, dismissed or undone</template>
                 <template v-else>Everyone seen on the game server is linked or dismissed</template>{{ disabledReason ? `. ${disabledReason}` : '' }}
@@ -251,13 +251,13 @@ async function dismiss(player) {
                         <b class="truncate font-medium" data-testid="unmatched-name">{{ player.playerName }}</b>
                         <Badge variant="neutral" class="shrink-0">{{ player.platformLabel }}</Badge>
                     </p>
-                    <p class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                    <p class="flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
                         <span class="truncate font-mono" data-testid="unmatched-id">{{ player.platformId }}</span>
                         <span v-if="player.minutes != null" class="shrink-0" data-testid="unmatched-minutes">{{ player.minutes }} min on the server</span>
                     </p>
                 </div>
 
-                <p v-if="linkBlocked(player)" class="text-xs text-muted-foreground" data-testid="unmatched-blocked">{{ linkBlocked(player) }}</p>
+                <p v-if="linkBlocked(player)" class="text-caption text-muted-foreground" data-testid="unmatched-blocked">{{ linkBlocked(player) }}</p>
 
                 <template v-else>
                     <OutsideTrooperSearch
@@ -275,7 +275,7 @@ async function dismiss(player) {
                     >
                         <span class="min-w-0 flex-1 truncate">
                             <b class="font-medium">{{ of(player).outside.name }}</b>
-                            <span class="ml-1.5 font-mono text-xs text-muted-foreground">{{ of(player).outside.section ?? 'No section' }}</span>
+                            <span class="ml-1.5 font-mono text-caption text-muted-foreground">{{ of(player).outside.section ?? 'No section' }}</span>
                         </span>
                         <Badge variant="neutral" class="shrink-0">Guest</Badge>
                         <Button variant="ghost" size="xs" :disabled="of(player).busy" data-testid="unmatched-outside-change" @click="clearOutside(player)">Change</Button>
@@ -293,7 +293,7 @@ async function dismiss(player) {
                         />
                         <button
                             type="button"
-                            class="justify-self-start rounded-sm text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60"
+                            class="justify-self-start rounded-sm text-caption text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60"
                             :disabled="!editable || of(player).busy"
                             data-testid="unmatched-outside"
                             @click="startSearch(player)"
@@ -306,13 +306,13 @@ async function dismiss(player) {
                 <p
                     v-if="of(player).error"
                     role="alert"
-                    class="rounded-md bg-destructive/10 px-2.5 py-1.5 text-[13px] text-destructive"
+                    class="rounded-md bg-destructive/10 px-2.5 py-1.5 text-compact text-destructive"
                     data-testid="unmatched-error"
                 >
                     {{ of(player).error }}
                 </p>
 
-                <div v-if="of(player).confirming" class="flex flex-wrap items-center gap-2 text-xs" data-testid="dismiss-confirm">
+                <div v-if="of(player).confirming" class="flex flex-wrap items-center gap-2 text-caption" data-testid="dismiss-confirm">
                     <span class="text-muted-foreground">Not a trooper? They stay off the lists until linked.</span>
                     <Button variant="danger" size="xs" data-testid="confirm-dismiss" :disabled="of(player).busy" @click="dismiss(player)">Dismiss</Button>
                     <Button variant="secondary" size="xs" :disabled="of(player).busy" @click="of(player).confirming = false">Keep</Button>
@@ -350,7 +350,7 @@ async function dismiss(player) {
                         <span class="truncate">{{ entry.player.playerName }}</span>
                         <Badge variant="neutral" class="shrink-0">{{ entry.player.platformLabel }}</Badge>
                     </p>
-                    <p class="truncate text-xs text-muted-foreground" data-testid="linked-note">
+                    <p class="truncate text-caption text-muted-foreground" data-testid="linked-note">
                         Linked to <bdi>{{ entry.trooperName }}</bdi>
                     </p>
                 </div>
@@ -368,7 +368,7 @@ async function dismiss(player) {
         </ul>
 
         <div v-if="departed.length" class="border-t border-border" data-testid="departed-list">
-            <p class="px-4 pt-2.5 text-xs font-medium text-muted-foreground tabular-nums">Departed ({{ departed.length }})</p>
+            <p class="px-4 pt-2.5 text-caption font-medium text-muted-foreground tabular-nums">Departed ({{ departed.length }})</p>
             <ul class="max-h-[40vh] divide-y divide-border overflow-y-auto">
                 <li v-for="player in departed" :key="keyOf(player)" class="px-4 py-2" :data-testid="`departed-${player.platformId}`">
                     <p class="flex items-center gap-2">
@@ -376,8 +376,8 @@ async function dismiss(player) {
                         <Badge variant="neutral" class="shrink-0">{{ player.platformLabel }}</Badge>
                         <Badge variant="neutral" class="shrink-0">Departed</Badge>
                     </p>
-                    <p class="truncate font-mono text-xs text-muted-foreground">{{ player.platformId }}</p>
-                    <p class="text-xs text-muted-foreground" data-testid="departed-note">
+                    <p class="truncate font-mono text-caption text-muted-foreground">{{ player.platformId }}</p>
+                    <p class="text-caption text-muted-foreground" data-testid="departed-note">
                         Linked to <bdi>{{ player.trooperName ?? 'a trooper' }}</bdi>, who has left. Not marked on any roll call.
                     </p>
                 </li>
@@ -387,7 +387,7 @@ async function dismiss(player) {
         <!-- Dismissed for this practice (#176): closed by default, since a dismissal is usually right. -->
         <details v-if="dismissed.length" class="group border-t border-border" data-testid="dismissed-list">
             <summary
-                class="flex cursor-pointer list-none items-center gap-1.5 px-4 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground tabular-nums [&::-webkit-details-marker]:hidden"
+                class="flex cursor-pointer list-none items-center gap-1.5 px-4 py-2.5 text-caption font-medium text-muted-foreground hover:text-foreground tabular-nums [&::-webkit-details-marker]:hidden"
             >
                 <PhCaretRight class="size-3 transition-transform group-open:rotate-90" aria-hidden="true" />Dismissed ({{ dismissed.length }})
             </summary>
@@ -398,7 +398,7 @@ async function dismiss(player) {
                             <span class="truncate text-muted-foreground">{{ player.playerName }}</span>
                             <Badge variant="neutral" class="shrink-0">{{ player.platformLabel }}</Badge>
                         </p>
-                        <p class="truncate font-mono text-xs text-muted-foreground">{{ player.platformId }}</p>
+                        <p class="truncate font-mono text-caption text-muted-foreground">{{ player.platformId }}</p>
                     </div>
                     <Button
                         variant="secondary"
@@ -417,12 +417,12 @@ async function dismiss(player) {
 
         <AlertDialog :open="replacing !== null" @update:open="(open) => !open && cancelReplace()">
             <AlertDialogContent class="sm:max-w-md" data-testid="replace-dialog">
-                <AlertDialogTitle class="text-base leading-snug font-semibold">
+                <AlertDialogTitle class="text-section leading-snug font-semibold">
                     Replace <bdi>{{ replacing ? trooperName(replacing.trooperId, replacing.outside) : '' }}</bdi>'s {{ replacing?.player.platformLabel }} ID?
                 </AlertDialogTitle>
                 <!-- Each name and ID is isolated with <bdi>, so a direction override in a player's name cannot reorder
                      the ID shown next to it: the ID the leader reads is the one that gets linked. -->
-                <AlertDialogDescription v-if="replacing" class="text-[13px] text-muted-foreground" data-testid="replace-question">
+                <AlertDialogDescription v-if="replacing" class="text-compact text-muted-foreground" data-testid="replace-question">
                     <bdi data-testid="replace-trooper">{{ trooperName(replacing.trooperId, replacing.outside) }}</bdi> is linked to
                     <bdi data-testid="replace-current-id">{{ replacing.current.platformId }}</bdi> on {{ replacing.player.platformLabel }}. Replace it with
                     <bdi data-testid="replace-new-name">{{ replacing.player.playerName }}</bdi> (<bdi data-testid="replace-new-id">{{

@@ -87,9 +87,9 @@ function copyAddress() {
     >
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-                <h2 class="text-sm font-semibold">Patch</h2>
+                <h2 class="text-body font-semibold">Patch</h2>
                 <p
-                    class="text-xs text-muted-foreground"
+                    class="text-caption text-muted-foreground"
                     data-testid="patch-note"
                 >
                     {{ note }}
@@ -141,7 +141,7 @@ function copyAddress() {
             >
                 <PhImage class="size-6" aria-hidden="true" />
             </div>
-            <div class="min-w-0 space-y-1 text-xs text-muted-foreground">
+            <div class="min-w-0 space-y-1 text-caption text-muted-foreground">
                 <p>
                     PNG, JPEG or WebP, up to 2 MB and 2000 pixels on a side. It
                     is saved 200 pixels high. One upload a minute.
@@ -162,7 +162,7 @@ function copyAddress() {
         <p
             v-if="error"
             role="alert"
-            class="text-sm text-destructive"
+            class="text-body text-destructive"
             data-testid="patch-error"
         >
             {{ error }}

@@ -18,14 +18,14 @@ const open = defineModel('open', { type: Boolean, default: false });
     <Sheet v-model:open="open">
         <SheetContent side="right" class="gap-0 sm:max-w-[420px] sm:min-w-[352px]" data-slot="record-flyout">
             <SheetHeader>
-                <SheetDescription v-if="kind || path" class="text-[12px] text-muted-foreground">{{ [kind, path].filter(Boolean).join(' · ') }}</SheetDescription>
-                <SheetTitle class="text-[18px] font-semibold">{{ title }}</SheetTitle>
+                <SheetDescription v-if="kind || path" class="text-caption text-muted-foreground">{{ [kind, path].filter(Boolean).join(' · ') }}</SheetDescription>
+                <SheetTitle class="text-heading font-semibold">{{ title }}</SheetTitle>
             </SheetHeader>
             <div v-if="$slots.tabs" class="border-b border-border px-4"><slot name="tabs" /></div>
             <SheetBody class="pt-4">
-                <dl v-if="fields.length" class="space-y-3 text-[14px]">
+                <dl v-if="fields.length" class="space-y-3 text-body">
                     <div v-for="field in fields.filter((f) => f.value !== null && f.value !== undefined && f.value !== '')" :key="field.label">
-                        <dt class="text-[12px] text-muted-foreground">{{ field.label }}</dt>
+                        <dt class="text-caption text-muted-foreground">{{ field.label }}</dt>
                         <dd>{{ field.value }}</dd>
                     </div>
                 </dl>

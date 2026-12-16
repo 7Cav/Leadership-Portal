@@ -219,11 +219,11 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
 
         <div class="max-w-[820px]">
             <div data-testid="home-status">
-                <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] leading-7">
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-heading leading-7">
                     <StatusLabel v-if="standing.status" v-bind="statusLabel(standing.status)" data-testid="home-status-label">{{ STATUS[standing.status].label }}</StatusLabel>
                     <span data-testid="home-status-text">{{ standing.text }}</span>
                 </p>
-                <p class="mt-1 text-[13px] text-muted-foreground" data-testid="home-due">
+                <p class="mt-1 text-compact text-muted-foreground" data-testid="home-due">
                     Due {{ dueLabel }} ·
                     <span :class="passed ? 'font-medium text-destructive' : ''" data-testid="countdown">{{ passed ? 'Deadline passed' : dueIn }}</span>
                 </p>
@@ -231,14 +231,14 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
 
             <NeedsYou v-if="attention" class="mt-8" :attention="attention" />
             <section v-else class="mt-8" aria-labelledby="needs-you-title">
-                <h2 id="needs-you-title" class="mb-3 text-[16px] font-semibold">Needs you</h2>
+                <h2 id="needs-you-title" class="mb-3 text-section font-semibold">Needs you</h2>
                 <EmptyState :icon="PhTray" title="No units in your scope yet" class="rounded-md border border-border bg-card py-10">
                     Reports holding up the chain and at-risk troopers show here once a unit is assigned to you.
                 </EmptyState>
             </section>
 
             <section class="mt-10" aria-labelledby="trends-title">
-                <h2 id="trends-title" class="mb-3 text-[16px] font-semibold">Last 30 days</h2>
+                <h2 id="trends-title" class="mb-3 text-section font-semibold">Last 30 days</h2>
                 <KpiTiles v-if="kpis" :kpis="kpis" />
                 <Card v-else class="gap-0 rounded-md py-0 shadow-none">
                     <EmptyState :icon="PhChartLine" title="No units in your scope yet" class="py-10">
@@ -251,7 +251,7 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
 
             <!-- The week step by step: the week bar with its step lanes, the calendar events and the step matrix. -->
             <section class="mt-10" aria-labelledby="week-steps-title" data-testid="week-steps">
-                <h2 id="week-steps-title" class="text-[16px] font-semibold">
+                <h2 id="week-steps-title" class="text-section font-semibold">
                     <button
                         type="button"
                         class="flex items-center gap-2 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -270,14 +270,14 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                     <Card role="region" class="gap-0 overflow-hidden py-0" aria-labelledby="week-title" data-testid="week-bar">
                         <div class="flex flex-wrap items-end gap-x-6 gap-y-3 px-4 pt-4 pb-3 sm:px-5">
                             <div class="min-w-0">
-                                <p class="text-xs text-muted-foreground">Weekly cycle</p>
-                                <h3 id="week-title" class="text-[16px] font-semibold"><WeekHeading :week="week.start" /></h3>
+                                <p class="text-caption text-muted-foreground">Weekly cycle</p>
+                                <h3 id="week-title" class="text-section font-semibold"><WeekHeading :week="week.start" /></h3>
                             </div>
-                            <p class="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto sm:text-right">Report due {{ dueLabel }}</p>
+                            <p class="w-full text-caption text-muted-foreground sm:ml-auto sm:w-auto sm:text-right">Report due {{ dueLabel }}</p>
                         </div>
 
                     <!-- Phone: one compact row of days. -->
-                    <ol class="grid grid-cols-8 gap-1 border-t border-border px-4 py-3 text-center text-[11px] sm:hidden" aria-label="Days of the week">
+                    <ol class="grid grid-cols-8 gap-1 border-t border-border px-4 py-3 text-center text-micro sm:hidden" aria-label="Days of the week">
                         <li
                             v-for="day in days"
                             :key="day.index"
@@ -296,7 +296,7 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
 
                     <!-- Wider screens: the day grid the step lanes will run across. -->
                     <div class="hidden border-t border-border sm:block">
-                        <div class="grid grid-cols-[9.5rem_repeat(7,minmax(0,1fr))_minmax(0,0.9fr)] text-xs">
+                        <div class="grid grid-cols-[9.5rem_repeat(7,minmax(0,1fr))_minmax(0,0.9fr)] text-caption">
                             <div class="flex items-end px-5 py-2 text-muted-foreground">Step</div>
                             <div
                                 v-for="day in days"
@@ -318,7 +318,7 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                     </Card>
 
                     <!-- The week's calendar events for each game the units here play (moved from the roll call, 06DEC26). -->
-                    <p v-if="calendarStale" class="text-xs text-muted-foreground" data-testid="home-week-events-stale">{{ calendarStale }}</p>
+                    <p v-if="calendarStale" class="text-caption text-muted-foreground" data-testid="home-week-events-stale">{{ calendarStale }}</p>
                     <div v-if="events.length" class="grid gap-3 md:grid-cols-2" data-testid="home-week-events">
                         <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" hide-stale />
                     </div>

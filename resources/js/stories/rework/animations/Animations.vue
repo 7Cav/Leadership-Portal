@@ -148,8 +148,8 @@ watch(playing, (now) => {
 </script>
 
 <template>
-    <div class="mx-auto max-w-[880px] px-6 py-8 text-[14px]" :class="[`anim-${moment}-${variant}`, playing && 'anim-playing']" @click.capture="onClick">
-        <div class="mb-6 flex items-center justify-between gap-4 rounded-md border border-dashed border-border px-4 py-2.5 text-[12px] text-muted-foreground">
+    <div class="mx-auto max-w-[880px] px-6 py-8 text-body" :class="[`anim-${moment}-${variant}`, playing && 'anim-playing']" @click.capture="onClick">
+        <div class="mb-6 flex items-center justify-between gap-4 rounded-md border border-dashed border-border px-4 py-2.5 text-caption text-muted-foreground">
             <span><slot name="hint" /></span>
             <Button size="sm" variant="secondary" data-testid="replay" @click="replay"><PhArrowClockwise class="size-4" aria-hidden="true" />Replay</Button>
         </div>
@@ -158,7 +158,7 @@ watch(playing, (now) => {
         <template v-if="moment !== 'close'">
             <div class="relative flex items-start justify-between gap-4">
                 <div class="relative">
-                    <h2 class="anim-heading flex items-center gap-2 text-[18px] font-semibold" data-testid="heading">
+                    <h2 class="anim-heading flex items-center gap-2 text-heading font-semibold" data-testid="heading">
                         <span
                             v-if="(moment === 'all' && allAttended) || (moment === 'done' && !left)"
                             class="anim-badge relative grid size-6 place-items-center rounded-full bg-success text-white"
@@ -181,8 +181,8 @@ watch(playing, (now) => {
             <div class="mt-10 flex items-center justify-between gap-4 border-t border-border pt-4">
                 <Button variant="ghost">Post to the forum</Button>
                 <div class="flex items-center gap-3">
-                    <span v-if="left" class="text-[12px] text-muted-foreground">Choose a signing and an SP mark for {{ left }} more first</span>
-                    <span v-else-if="moment === 'done'" class="anim-ready text-[12px] font-semibold text-success" :class="['a', 'b'].includes(variant) && playing && 'animate-motion-rise'">Ready to close</span>
+                    <span v-if="left" class="text-caption text-muted-foreground">Choose a signing and an SP mark for {{ left }} more first</span>
+                    <span v-else-if="moment === 'done'" class="anim-ready text-caption font-semibold text-success" :class="['a', 'b'].includes(variant) && playing && 'animate-motion-rise'">Ready to close</span>
                     <span class="anim-next relative inline-flex rounded-md [--motion-tone:var(--primary)]" :class="variant === 'a' && playing && 'animate-motion-pulse'">
                         <Button variant="primary" :disabled="left > 0">Next: close for review<PhArrowRight class="size-4" aria-hidden="true" /></Button>
                     </span>
@@ -194,7 +194,7 @@ watch(playing, (now) => {
         <template v-else>
             <div class="anim-close-card relative overflow-hidden rounded-md border border-border bg-card px-6 py-6">
                 <template v-if="!closed">
-                    <h2 class="text-[18px] font-semibold">Close for review</h2>
+                    <h2 class="text-heading font-semibold">Close for review</h2>
                     <p class="mt-1 text-muted-foreground tabular-nums">5 attended · 1 not attended · 1 on LOA. Both steps are done.</p>
                     <div class="mt-8 flex justify-end">
                         <Button variant="primary" size="lg" data-testid="close" @click="closeReport">Close and send report</Button>
@@ -205,7 +205,7 @@ watch(playing, (now) => {
                         <MotionCheck v-if="variant === 'b'" ring class="size-12 shrink-0 text-success" :play="playing" />
                         <PhCheckCircle v-else-if="variant !== 'a'" class="size-10 shrink-0 text-success" :class="variant === 'c' && playing && 'animate-motion-badge'" weight="fill" aria-hidden="true" />
                         <div>
-                            <h2 class="text-[18px] font-semibold">Closed · sent for review</h2>
+                            <h2 class="text-heading font-semibold">Closed · sent for review</h2>
                             <p class="mt-1 text-muted-foreground tabular-nums">
                                 <template v-if="variant === 'b'">{{ tick.present }} attended · {{ tick.missed }} not attended · {{ tick.loa }} on LOA.</template>
                                 <template v-else>5 attended · 1 not attended · 1 on LOA.</template>
@@ -219,10 +219,10 @@ watch(playing, (now) => {
                     </div>
                 </template>
             </div>
-            <ol v-if="variant === 'c'" class="mt-4 flex items-center gap-2 text-[12px] text-muted-foreground" aria-label="Steps">
+            <ol v-if="variant === 'c'" class="mt-4 flex items-center gap-2 text-caption text-muted-foreground" aria-label="Steps">
                 <li v-for="(s, i) in ['Create', 'Post', 'Sign and mark', 'Close']" :key="s" class="flex items-center gap-2">
                     <span
-                        class="grid size-5 place-items-center rounded-full border text-[11px] font-semibold"
+                        class="grid size-5 place-items-center rounded-full border text-micro font-semibold"
                         :class="[i < 3 || closed ? 'border-success bg-success text-white' : 'border-border', i === 3 && closed && playing && 'animate-motion-badge']"
                     >
                         <PhCheck v-if="i < 3 || closed" class="size-3" weight="bold" aria-hidden="true" /><template v-else>{{ i + 1 }}</template>

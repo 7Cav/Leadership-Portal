@@ -18,5 +18,5 @@ const result = computed(() => postCheck(props.check));
     <Notice v-if="result?.state === 'flagged'" tone="warning" title="Check the roll call thread" data-testid="post-check" data-state="flagged">
         {{ result.text }}<template v-if="result.checked"> Checked {{ result.checked }}.</template>
     </Notice>
-    <p v-else-if="result" class="text-[12px] text-muted-foreground" data-testid="post-check" :data-state="result.state">{{ result.text }}</p>
+    <p v-else-if="result" class="text-caption text-muted-foreground" data-testid="post-check" :data-state="result.state">{{ result.text }}</p>
 </template>

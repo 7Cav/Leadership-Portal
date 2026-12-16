@@ -259,8 +259,8 @@ function removeEpic() {
     <div class="space-y-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-xl space-y-1">
-                <h1 class="text-xl font-semibold tracking-tight">Roadmap</h1>
-                <p class="text-[13px] text-muted-foreground">Lighter admin for leaders, so more time goes to playing and recruiting.</p>
+                <h1 class="text-page-title font-semibold tracking-tight">Roadmap</h1>
+                <p class="text-compact text-muted-foreground">Lighter admin for leaders, so more time goes to playing and recruiting.</p>
             </div>
             <div class="flex gap-2">
                 <Button v-if="canAdd" size="sm" variant="secondary" data-testid="roadmap-new-epic" @click="openEpic()"><PhPlus aria-hidden="true" />New epic</Button>
@@ -269,11 +269,11 @@ function removeEpic() {
         </div>
 
         <div v-if="epics.length" class="flex flex-wrap items-center gap-x-1 gap-y-1.5" data-testid="roadmap-epics">
-            <span class="mr-2 text-xs font-medium text-muted-foreground">Epics</span>
+            <span class="mr-2 text-caption font-medium text-muted-foreground">Epics</span>
             <span v-for="epic in legend" :key="epic.id" class="group inline-flex items-center">
                 <button
                     type="button"
-                    class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors"
+                    class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-caption transition-colors"
                     :class="epicFilter === epic.id ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'"
                     :aria-pressed="epicFilter === epic.id"
                     :title="epic.details ?? epic.title"
@@ -295,7 +295,7 @@ function removeEpic() {
                     <PhPencilSimple class="size-3.5" aria-hidden="true" />
                 </button>
             </span>
-            <Button v-if="epicFilter !== null" size="sm" variant="ghost" class="h-7 px-2 text-xs text-muted-foreground" data-testid="roadmap-filter-clear" @click="epicFilter = null">
+            <Button v-if="epicFilter !== null" size="sm" variant="ghost" class="h-7 px-2 text-caption text-muted-foreground" data-testid="roadmap-filter-clear" @click="epicFilter = null">
                 <PhX aria-hidden="true" />Show all
             </Button>
         </div>
@@ -320,12 +320,12 @@ function removeEpic() {
                     @drop="onDrop($event, column)"
                 >
                     <header class="flex items-baseline justify-between gap-2 px-4 pt-3.5 pb-2">
-                        <h2 class="text-[13px] font-semibold tracking-wide tabular-nums" :class="{ 'text-muted-foreground': column.past }">
+                        <h2 class="text-compact font-semibold tracking-wide tabular-nums" :class="{ 'text-muted-foreground': column.past }">
                             {{ column.month === null ? 'Topics' : monthLabel(column.month) }}
                         </h2>
                         <span class="flex items-baseline gap-2">
-                            <span v-if="column.month === currentMonth" class="text-[11px] font-medium text-primary">This month</span>
-                            <span v-if="column.cards.length" class="text-[11px] text-muted-foreground tabular-nums" :data-testid="`roadmap-count-${column.key}`">{{ column.cards.length }}</span>
+                            <span v-if="column.month === currentMonth" class="text-micro font-medium text-primary">This month</span>
+                            <span v-if="column.cards.length" class="text-micro text-muted-foreground tabular-nums" :data-testid="`roadmap-count-${column.key}`">{{ column.cards.length }}</span>
                         </span>
                     </header>
 
@@ -334,7 +334,7 @@ function removeEpic() {
                         <li v-if="startsGroup(column, cardIndex)" :class="{ 'mt-2': cardIndex > 0 }">
                             <button
                                 type="button"
-                                class="flex w-full min-w-0 items-center gap-1.5 rounded px-1 pt-0.5 text-left text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                class="flex w-full min-w-0 items-center gap-1.5 rounded px-1 pt-0.5 text-left text-micro font-medium text-muted-foreground transition-colors hover:text-foreground"
                                 :aria-pressed="epicFilter === item.epicId"
                                 :title="epicById[item.epicId].details ?? epicById[item.epicId].title"
                                 :data-testid="`roadmap-group-${item.id}`"
@@ -363,12 +363,12 @@ function removeEpic() {
                                 :style="item.epicId && epicById[item.epicId] ? { borderLeft: `3px solid ${epicById[item.epicId].color}` } : null"
                             >
                                 <span
-                                    class="block text-[13px] leading-snug font-medium break-words"
+                                    class="block text-compact leading-snug font-medium break-words"
                                     :class="{ 'text-muted-foreground': item.status === 'live' }"
                                     data-roadmap-title
                                     >{{ item.title }}</span
                                 >
-                                <span class="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground" :data-testid="`roadmap-status-${item.id}`">
+                                <span class="mt-2 flex items-center gap-1.5 text-micro text-muted-foreground" :data-testid="`roadmap-status-${item.id}`">
                                     <PhCheck v-if="item.status === 'live'" class="size-3 text-success" aria-hidden="true" />
                                     <span v-else class="size-1.5 rounded-full" :class="STATUS_DOT[item.status]" aria-hidden="true" />
                                     {{ statusLabel(item.status) }}
@@ -389,7 +389,7 @@ function removeEpic() {
                         <li v-if="drop && drop.month === column.month && drop.before === null" class="mx-1 h-0.5 rounded bg-ring" aria-hidden="true" />
                         <li
                             v-if="column.cards.length === 0 && !(drop && drop.month === column.month)"
-                            class="grid flex-1 place-items-center px-4 text-center text-xs text-muted-foreground/70"
+                            class="grid flex-1 place-items-center px-4 text-center text-caption text-muted-foreground/70"
                         >
                             {{ column.month === null ? 'New topics land here.' : '' }}
                         </li>
@@ -398,7 +398,7 @@ function removeEpic() {
                     <button
                         v-if="canManage && column.month !== null"
                         type="button"
-                        class="mx-2.5 mb-2.5 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground opacity-60 transition hover:bg-muted hover:opacity-100"
+                        class="mx-2.5 mb-2.5 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-caption text-muted-foreground opacity-60 transition hover:bg-muted hover:opacity-100"
                         :data-testid="`roadmap-add-${column.key}`"
                         @click="openSuggest(column.month)"
                     >
@@ -426,12 +426,12 @@ function removeEpic() {
                 <div class="space-y-1.5">
                     <Label for="roadmap-title">Title</Label>
                     <Input id="roadmap-title" v-model="topicForm.title" maxlength="120" data-testid="roadmap-title" />
-                    <p v-if="topicForm.errors.title" class="text-xs text-destructive" role="alert">{{ topicForm.errors.title }}</p>
+                    <p v-if="topicForm.errors.title" class="text-caption text-destructive" role="alert">{{ topicForm.errors.title }}</p>
                 </div>
                 <div class="space-y-1.5">
                     <Label for="roadmap-details">Details</Label>
                     <Textarea id="roadmap-details" v-model="topicForm.details" rows="4" maxlength="2000" data-testid="roadmap-details" />
-                    <p v-if="topicForm.errors.details" class="text-xs text-destructive" role="alert">{{ topicForm.errors.details }}</p>
+                    <p v-if="topicForm.errors.details" class="text-caption text-destructive" role="alert">{{ topicForm.errors.details }}</p>
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div v-if="epics.length" class="space-y-1.5">
@@ -461,7 +461,7 @@ function removeEpic() {
                         </div>
                     </template>
                 </div>
-                <p v-if="editing?.author" class="text-xs text-muted-foreground">Added by {{ editing.author }}</p>
+                <p v-if="editing?.author" class="text-caption text-muted-foreground">Added by {{ editing.author }}</p>
 
                 <DialogFooter class="gap-2 sm:justify-between">
                     <Button v-if="editing" type="button" variant="ghost" class="text-destructive" data-testid="roadmap-remove" @click="removeOpen = true">
@@ -500,7 +500,7 @@ function removeEpic() {
                 <div class="space-y-1.5">
                     <Label for="epic-title">Title</Label>
                     <Input id="epic-title" v-model="epicForm.title" maxlength="120" placeholder="S2 addition" data-testid="epic-title" />
-                    <p v-if="epicForm.errors.title" class="text-xs text-destructive" role="alert">{{ epicForm.errors.title }}</p>
+                    <p v-if="epicForm.errors.title" class="text-caption text-destructive" role="alert">{{ epicForm.errors.title }}</p>
                 </div>
                 <div class="space-y-1.5">
                     <Label for="epic-details">Details</Label>
@@ -510,7 +510,7 @@ function removeEpic() {
                     <div class="space-y-1.5">
                         <Label for="epic-starts">Starts</Label>
                         <Input id="epic-starts" v-model="epicForm.starts_month" type="month" data-testid="epic-starts" />
-                        <p v-if="epicForm.errors.starts_month" class="text-xs text-destructive" role="alert">{{ epicForm.errors.starts_month }}</p>
+                        <p v-if="epicForm.errors.starts_month" class="text-caption text-destructive" role="alert">{{ epicForm.errors.starts_month }}</p>
                     </div>
                     <div class="space-y-1.5">
                         <Label for="epic-issue">GitHub issue</Label>

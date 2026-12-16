@@ -91,8 +91,8 @@ function play(u, event) {
 </script>
 
 <template>
-    <div class="mx-auto max-w-[1120px] px-6 py-8 text-[14px]">
-        <h1 class="text-[22px] font-semibold">Motion</h1>
+    <div class="mx-auto max-w-[1120px] px-6 py-8 text-body">
+        <h1 class="text-page-title font-semibold">Motion</h1>
         <p class="mt-1 max-w-[680px] text-muted-foreground">
             Motion says one of four things: a press took (confirm), a job is done (celebrate), the mode changed (attention), or something came or went (place).
             Each move has a dip before it, a pass beyond its end and a swing back, and the parts of one moment are timed against each other.
@@ -100,7 +100,7 @@ function play(u, event) {
         </p>
 
         <h2 class="mt-8 font-semibold">Durations</h2>
-        <table class="mt-2 w-full text-left text-[13px]">
+        <table class="mt-2 w-full text-left text-compact">
             <tr v-for="[token, value, use] in DURATIONS" :key="token" class="border-b border-border">
                 <td class="py-1.5 font-mono">{{ token }}</td>
                 <td class="tabular-nums">{{ value }}</td>
@@ -109,7 +109,7 @@ function play(u, event) {
         </table>
 
         <h2 class="mt-8 font-semibold">Easings</h2>
-        <p class="mt-1 text-[13px] text-muted-foreground">Time runs across, progress up. The dashed lines are the start and the end; a curve above the top line overshoots.</p>
+        <p class="mt-1 text-compact text-muted-foreground">Time runs across, progress up. The dashed lines are the start and the end; a curve above the top line overshoots.</p>
         <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <figure v-for="[name, points, use] in EASINGS" :key="name" class="rounded-md border border-border bg-card p-3">
                 <svg viewBox="0 0 80 66" class="w-full" role="img" :aria-label="`${name} curve`">
@@ -117,32 +117,32 @@ function play(u, event) {
                     <line x1="4" x2="76" y1="16" y2="16" stroke="var(--border)" stroke-dasharray="2 2" />
                     <polyline :points="curve(points)" fill="none" stroke="var(--primary)" stroke-width="2" />
                 </svg>
-                <figcaption class="mt-1 font-mono text-[12px] font-semibold">{{ name }}</figcaption>
-                <p class="text-[11px] text-muted-foreground">{{ use }}</p>
+                <figcaption class="mt-1 font-mono text-caption font-semibold">{{ name }}</figcaption>
+                <p class="text-micro text-muted-foreground">{{ use }}</p>
             </figure>
         </div>
 
         <h2 class="mt-8 font-semibold">Animations</h2>
-        <p class="mt-1 text-[13px] text-muted-foreground">
-            Utility <code class="font-mono text-[12px]">animate-motion-&lt;name&gt;</code>; the colour is <code class="font-mono text-[12px]">--motion-tone</code> (success unless set). Each graph
+        <p class="mt-1 text-compact text-muted-foreground">
+            Utility <code class="font-mono text-caption">animate-motion-&lt;name&gt;</code>; the colour is <code class="font-mono text-caption">--motion-tone</code> (success unless set). Each graph
             is read from the CSS: every property that changes, each on its own scale, dashed where it equals 1. Ticks are keyframes. Press Play and the line runs with it.
         </p>
         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div v-for="u in UTILITIES" :key="u.name" class="flex flex-col gap-3 rounded-md border border-border bg-card p-4" data-motion-card>
                 <div class="flex items-start justify-between gap-2">
                     <div>
-                        <p class="text-[12px] text-muted-foreground">{{ u.group }}</p>
-                        <p class="font-mono text-[13px] font-semibold">{{ u.name }}</p>
+                        <p class="text-caption text-muted-foreground">{{ u.group }}</p>
+                        <p class="font-mono text-compact font-semibold">{{ u.name }}</p>
                     </div>
-                    <button type="button" class="inline-flex h-7 items-center gap-1 rounded-md border border-input px-2 text-[12px] hover:bg-muted" :data-testid="`play-${u.name}`" @click="play(u, $event)">
+                    <button type="button" class="inline-flex h-7 items-center gap-1 rounded-md border border-input px-2 text-caption hover:bg-muted" :data-testid="`play-${u.name}`" @click="play(u, $event)">
                         <PhPlay class="size-3.5" weight="fill" aria-hidden="true" />Play
                     </button>
                 </div>
                 <div class="relative grid h-20 place-items-center overflow-visible">
-                    <button v-if="u.demo === 'button'" type="button" data-target class="relative h-7 rounded-md border border-success/50 bg-success/12 px-2.5 text-[12px] font-semibold text-success">Attended</button>
-                    <button v-else-if="u.demo === 'ripple'" type="button" data-target class="relative h-8 rounded-md bg-primary px-4 text-[13px] font-semibold text-primary-foreground">Close and send report</button>
+                    <button v-if="u.demo === 'button'" type="button" data-target class="relative h-7 rounded-md border border-success/50 bg-success/12 px-2.5 text-caption font-semibold text-success">Attended</button>
+                    <button v-else-if="u.demo === 'ripple'" type="button" data-target class="relative h-8 rounded-md bg-primary px-4 text-compact font-semibold text-primary-foreground">Close and send report</button>
                     <div v-else-if="u.demo === 'row'" data-target class="w-full rounded-md border border-border bg-card px-3 py-2">SGT J. Miller</div>
-                    <input v-else-if="u.demo === 'input'" data-target class="h-8 w-48 rounded-md border border-destructive px-2 text-[13px]" value="Reason" aria-label="Reason" />
+                    <input v-else-if="u.demo === 'input'" data-target class="h-8 w-48 rounded-md border border-destructive px-2 text-compact" value="Reason" aria-label="Reason" />
                     <span v-else-if="u.demo === 'badge'" class="grid size-9 place-items-center rounded-full bg-success text-white" :class="playing[u.name] && 'animate-motion-badge'"><MotionCheck class="size-5" :play="Boolean(playing[u.name])" /></span>
                     <span v-else-if="u.demo === 'sparks'" class="relative grid size-9 place-items-center rounded-full bg-success text-white" :class="playing[u.name] && 'animate-motion-burst'">
                         <MotionCheck class="size-5" />
@@ -150,11 +150,11 @@ function play(u, event) {
                     </span>
                     <MotionCheck v-else-if="u.demo === 'check'" ring class="size-12 text-success" :play="Boolean(playing[u.name])" />
                     <div v-else-if="u.demo === 'wave'" class="w-full divide-y divide-border overflow-hidden rounded-md border border-border">
-                        <div v-for="i in 3" :key="i" class="bg-card px-3 py-0.5 text-[12px]" :class="playing[u.name] && 'animate-motion-flash'" :style="{ '--motion-i': i * 2 }">Row {{ i }}</div>
+                        <div v-for="i in 3" :key="i" class="bg-card px-3 py-0.5 text-caption" :class="playing[u.name] && 'animate-motion-flash'" :style="{ '--motion-i': i * 2 }">Row {{ i }}</div>
                     </div>
                     <span v-else-if="u.demo === 'stamp'" data-target class="inline-flex rotate-[-8deg] rounded border-2 border-success px-2 py-0.5 font-bold tracking-widest text-success uppercase">Closed</span>
                     <div v-else-if="u.demo === 'progress'" class="h-2 w-full overflow-hidden rounded-full bg-muted"><div data-target class="h-full rounded-full bg-success" style="width: 80%; --motion-to: 80%" /></div>
-                    <p v-else-if="u.demo === 'count'" class="text-[28px] font-semibold tabular-nums">{{ counts.count }}<span class="text-[13px] font-normal text-muted-foreground"> attended</span></p>
+                    <p v-else-if="u.demo === 'count'" class="text-page-title font-semibold tabular-nums">{{ counts.count }}<span class="text-compact font-normal text-muted-foreground"> attended</span></p>
                     <div v-else-if="u.demo === 'edge'" class="relative h-full w-full rounded-md border border-border bg-background" :style="{ '--motion-tone': 'var(--destructive)' }">
                         <div v-if="playing[u.name]" class="absolute inset-0 rounded-md animate-motion-edge" />
                     </div>
@@ -162,25 +162,25 @@ function play(u, event) {
                         <div class="absolute inset-0 rounded-md border-4 border-changelog" :class="playing[u.name] && 'animate-motion-frame'" />
                     </div>
                     <div v-else-if="u.demo === 'item'" class="w-full space-y-1">
-                        <div class="rounded-md border border-border px-3 py-1 text-[12px]">PFC D. Castillo</div>
-                        <div data-target class="rounded-md border border-border px-3 py-1 text-[12px]">PV2 S. Haines</div>
+                        <div class="rounded-md border border-border px-3 py-1 text-caption">PFC D. Castillo</div>
+                        <div data-target class="rounded-md border border-border px-3 py-1 text-caption">PV2 S. Haines</div>
                     </div>
-                    <div v-else-if="u.demo === 'toast'" data-target class="justify-self-end rounded-md border border-border bg-card px-3 py-2 text-[12px] shadow-floating">Report sent for review.</div>
-                    <p v-else-if="u.demo === 'number'" class="overflow-hidden text-[28px] font-semibold tabular-nums"><span :key="counts.number" data-target class="inline-block animate-motion-flip">{{ counts.number }}</span></p>
-                    <p v-else-if="u.demo === 'value'" class="text-[13px]">Last sync <span data-target class="rounded px-1 font-semibold">2359Z</span></p>
+                    <div v-else-if="u.demo === 'toast'" data-target class="justify-self-end rounded-md border border-border bg-card px-3 py-2 text-caption shadow-floating">Report sent for review.</div>
+                    <p v-else-if="u.demo === 'number'" class="overflow-hidden text-page-title font-semibold tabular-nums"><span :key="counts.number" data-target class="inline-block animate-motion-flip">{{ counts.number }}</span></p>
+                    <p v-else-if="u.demo === 'value'" class="text-compact">Last sync <span data-target class="rounded px-1 font-semibold">2359Z</span></p>
                     <div v-else-if="u.demo === 'bar'" class="w-full self-start overflow-hidden rounded-md border border-border">
-                        <div data-target class="flex h-7 items-center justify-center bg-primary text-[12px] text-primary-foreground" style="--motion-height: 1.75rem">Viewing as SGT J. Miller</div>
+                        <div data-target class="flex h-7 items-center justify-center bg-primary text-caption text-primary-foreground" style="--motion-height: 1.75rem">Viewing as SGT J. Miller</div>
                         <div class="h-6 bg-card" />
                     </div>
                     <p v-else data-target class="font-semibold">All 6 attended at SP</p>
                 </div>
                 <MotionGraph v-if="u.graph !== false" :utility="`animate-motion-${u.name}`" :probe="u.probe ?? 'box'" :marks="u.marks ?? []" :playing="playing[u.name] || 0" />
-                <p class="text-[12px] text-muted-foreground">{{ u.note }}</p>
+                <p class="text-caption text-muted-foreground">{{ u.note }}</p>
             </div>
         </div>
 
         <h2 class="mt-8 font-semibold">In code</h2>
-        <pre class="mt-2 overflow-x-auto rounded-md border border-border bg-muted p-3 font-mono text-[12px]">import { useMotion } from '@/composables/useMotion';
+        <pre class="mt-2 overflow-x-auto rounded-md border border-border bg-muted p-3 font-mono text-caption">import { useMotion } from '@/composables/useMotion';
 const { reduced, replay, ripple, countTo, stagger, moment, onTurnsTrue } = useMotion();
 
 replay(button, 'animate-motion-pop');            // a press, again from the start on every press

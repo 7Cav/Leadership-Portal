@@ -39,7 +39,7 @@ const role = computed(() => props.live ?? (props.tone === 'critical' || props.to
 </script>
 
 <template>
-    <div :role="role" :data-tone="tone" class="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border px-4 py-3 text-[14px]" :class="look.box">
+    <div :role="role" :data-tone="tone" class="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border px-4 py-3 text-body" :class="look.box">
         <component :is="icon ?? look.icon" class="mt-0.5 size-4 shrink-0" :class="look.glyph" weight="fill" aria-hidden="true" />
         <div class="min-w-0 flex-1 basis-[14rem]">
             <p v-if="title" class="font-semibold">{{ title }}</p>

@@ -138,7 +138,7 @@ function onPointerUp() {
     >
         <div
             v-if="offset !== 0"
-            class="absolute inset-0 flex items-center justify-between px-5 text-[13px] font-semibold"
+            class="absolute inset-0 flex items-center justify-between px-5 text-compact font-semibold"
             :class="offset > 0 ? 'bg-success/12 text-success' : 'bg-destructive/10 text-destructive'"
             aria-hidden="true"
         >
@@ -153,7 +153,7 @@ function onPointerUp() {
                     <MissingIdentityIcon :game="trooper.missingGame ?? null" :automatic="trooper.missingGameAutomatic !== false" />
                 </slot>
             </p>
-            <div v-if="!compact || (history && trooper.history?.length) || autoExcused" class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
+            <div v-if="!compact || (history && trooper.history?.length) || autoExcused" class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-caption text-muted-foreground">
                 <span v-if="subline" data-testid="choice-subline">{{ subline }}</span>
                 <StatusLabel v-if="late" tone="warn" :hint="late.hint" :details="late.details" data-testid="late-badge" testid="late">{{ late.label }}</StatusLabel>
                 <AttendanceStrip v-if="history && trooper.history?.length" :weeks="trooper.history" :joined="trooper.joined" />
@@ -240,7 +240,7 @@ function onPointerUp() {
             />
         </template>
 
-        <p v-if="note" class="relative text-[12px] text-muted-foreground lg:col-span-3" :data-testid="`choice-note-${note.kind}`">
+        <p v-if="note" class="relative text-caption text-muted-foreground lg:col-span-3" :data-testid="`choice-note-${note.kind}`">
             <span :class="note.kind === 'unrecognised' && 'text-warning'">{{ note.text }}</span>
             <template v-if="note.url">
                 ·

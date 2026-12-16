@@ -81,7 +81,7 @@ function save() {
                 </DialogDescription>
             </DialogHeader>
 
-            <div v-if="draft" class="grid gap-4 text-[13px]">
+            <div v-if="draft" class="grid gap-4 text-compact">
                 <div class="grid gap-1.5">
                     <Label for="ftx-title">Name</Label>
                     <Input id="ftx-title" v-model="draft.title" maxlength="120" autocomplete="off" data-testid="ftx-title" />
@@ -101,7 +101,7 @@ function save() {
                         <Input id="ftx-end" v-model="draft.end" type="time" data-testid="ftx-end" />
                     </div>
                 </div>
-                <p v-if="times" class="-mt-2 text-[12px] text-muted-foreground" data-testid="ftx-length">
+                <p v-if="times" class="-mt-2 text-caption text-muted-foreground" data-testid="ftx-length">
                     {{ Math.floor(times.minutes / 60) }} h {{ String(times.minutes % 60).padStart(2, '0') }} min<template v-if="nextDay">, ending the next day</template>.
                     Cav week {{ weekLabel(week) }}.
                 </p>
@@ -133,16 +133,16 @@ function save() {
                         />
                         <span class="min-w-0">
                             <span class="block font-medium">{{ section.name }}</span>
-                            <span v-if="section.locked" class="block text-[12px]" data-testid="ftx-section-locked">{{ section.locked }}</span>
+                            <span v-if="section.locked" class="block text-caption" data-testid="ftx-section-locked">{{ section.locked }}</span>
                         </span>
                     </label>
-                    <p class="mt-1 text-[12px] text-muted-foreground">
+                    <p class="mt-1 text-caption text-muted-foreground">
                         A ticked section's practice that week is read over the FTX instead of its slot hour. The others keep their practice.
                     </p>
                 </fieldset>
             </div>
 
-            <p v-if="(tried && gap) || error" class="text-[13px] text-destructive" role="alert" data-testid="ftx-error">{{ (tried && gap) || error }}</p>
+            <p v-if="(tried && gap) || error" class="text-compact text-destructive" role="alert" data-testid="ftx-error">{{ (tried && gap) || error }}</p>
 
             <DialogFooter class="gap-2">
                 <Button variant="secondary" :disabled="busy" @click="emit('update:open', false)">Cancel</Button>

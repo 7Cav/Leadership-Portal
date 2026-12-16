@@ -58,15 +58,15 @@ function choose(guide) {
                         autocomplete="off"
                         data-testid="docs-search-input"
                         @keydown="selectTopOnTab"
-                        class="flex h-10 w-full rounded-md bg-transparent py-3 text-[14px] outline-hidden placeholder:text-muted-foreground"
+                        class="flex h-10 w-full rounded-md bg-transparent py-3 text-body outline-hidden placeholder:text-muted-foreground"
                     />
                 </div>
 
-                <p v-if="!query.trim()" class="px-4 py-8 text-center text-[13px] text-muted-foreground" data-testid="docs-search-hint">
+                <p v-if="!query.trim()" class="px-4 py-8 text-center text-compact text-muted-foreground" data-testid="docs-search-hint">
                     Type a word you remember, such as guest, LOA or posted.
                 </p>
 
-                <p v-else-if="!results.length" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="docs-search-empty">
+                <p v-else-if="!results.length" class="px-6 py-8 text-center text-compact text-muted-foreground" data-testid="docs-search-empty">
                     No guide found. Try fewer words, or see
                     <Link v-if="othersGuide" :href="othersGuide.url" class="underline underline-offset-2" @click="searchOpen = false">What others can do</Link>
                     <template v-else>What others can do</template>.
@@ -78,7 +78,7 @@ function choose(guide) {
                             v-for="guide in results"
                             :key="guide.url"
                             :value="guide.url"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="choose(guide)"
                         >
                             <PhBookOpenText class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -88,13 +88,13 @@ function choose(guide) {
                                         <mark v-if="piece.hit" class="docs-hit">{{ piece.text }}</mark><template v-else>{{ piece.text }}</template>
                                     </template>
                                 </span>
-                                <small class="block truncate text-[12px] text-muted-foreground">
+                                <small class="block truncate text-caption text-muted-foreground">
                                     <template v-for="(piece, i) in highlight(guide.summary, query)" :key="i">
                                         <mark v-if="piece.hit" class="docs-hit">{{ piece.text }}</mark><template v-else>{{ piece.text }}</template>
                                     </template>
                                 </small>
                             </span>
-                            <span class="ml-auto shrink-0 text-[12px] text-muted-foreground">{{ guide.section }}</span>
+                            <span class="ml-auto shrink-0 text-caption text-muted-foreground">{{ guide.section }}</span>
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>

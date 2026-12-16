@@ -9,9 +9,9 @@ const unitText = computed(() => (props.unit === '%' ? ' points' : ''));
 </script>
 
 <template>
-    <span v-if="first" class="text-[12px] text-muted-foreground">First report</span>
-    <span v-else-if="value === null" class="text-[12px] text-muted-foreground">–</span>
-    <span v-else class="inline-flex items-center gap-0.5 text-[12px] font-medium tabular-nums" :class="tone">
+    <span v-if="first" class="text-caption text-muted-foreground">First report</span>
+    <span v-else-if="value === null" class="text-caption text-muted-foreground">–</span>
+    <span v-else class="inline-flex items-center gap-0.5 text-caption font-medium tabular-nums" :class="tone">
         <span aria-hidden="true">{{ value > 0 ? '▲' : value < 0 ? '▼' : '=' }}</span>{{ value === 0 ? '' : Math.abs(value) }}{{ value === 0 ? '' : unit === '%' ? 'pt' : '' }}
         <span class="sr-only">{{ value === 0 ? 'no change' : `${value > 0 ? 'up' : 'down'} ${Math.abs(value)}${unitText}` }} since last week</span>
     </span>

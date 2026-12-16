@@ -58,10 +58,10 @@ function save() {
 
 <template>
     <section class="rounded-lg border border-border p-4" data-testid="presence-minimum">
-        <h2 class="flex items-center gap-2 text-sm font-semibold">
+        <h2 class="flex items-center gap-2 text-body font-semibold">
             <PhTimer class="size-4" aria-hidden="true" />Practice presence minimum
         </h2>
-        <p class="mt-1 text-sm text-muted-foreground" data-testid="presence-minimum-text">
+        <p class="mt-1 text-body text-muted-foreground" data-testid="presence-minimum-text">
             A trooper counts as at a section practice after {{ current.minutes }} minutes on its server during the hour<template
                 v-if="current.isDefault"
             >, the default</template>.

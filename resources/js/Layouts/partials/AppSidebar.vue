@@ -114,8 +114,8 @@ function closeOnMobile() {
                                 <!-- Live review 11DEC26: the unit's full name on top, what the control does below, and each caret
                                      lined up with its own line (up with the name, down with "Switch units"). -->
                                 <span class="grid min-w-0 flex-1 leading-tight">
-                                    <span class="truncate text-[13px] font-semibold" data-testid="scope-switcher-label">{{ topLine }}<span v-if="topCallsign" class="ml-1.5 font-mono text-[11px] font-normal text-muted-foreground" data-testid="scope-switcher-callsign">{{ topCallsign }}</span></span>
-                                    <span class="truncate text-xs text-muted-foreground" data-testid="scope-switcher-hint">Switch units</span>
+                                    <span class="truncate text-compact font-semibold" data-testid="scope-switcher-label">{{ topLine }}<span v-if="topCallsign" class="ml-1.5 font-mono text-micro font-normal text-muted-foreground" data-testid="scope-switcher-callsign">{{ topCallsign }}</span></span>
+                                    <span class="truncate text-caption text-muted-foreground" data-testid="scope-switcher-hint">Switch units</span>
                                 </span>
                                 <span class="ml-auto flex flex-col items-center justify-between self-stretch py-[3px] text-muted-foreground" aria-hidden="true">
                                     <PhCaretUp class="size-3" weight="bold" />
@@ -124,12 +124,12 @@ function closeOnMobile() {
                             </SidebarMenuButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent class="w-72" align="start" :side-offset="6" data-testid="scope-switcher-menu">
-                            <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">Open a unit</DropdownMenuLabel>
-                            <p v-if="status === 'loading'" class="px-2 py-1.5 text-xs text-muted-foreground" role="status">Loading your units</p>
-                            <p v-else-if="status === 'error'" class="px-2 py-1.5 text-xs text-muted-foreground" role="alert">
+                            <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Open a unit</DropdownMenuLabel>
+                            <p v-if="status === 'loading'" class="px-2 py-1.5 text-caption text-muted-foreground" role="status">Loading your units</p>
+                            <p v-else-if="status === 'error'" class="px-2 py-1.5 text-caption text-muted-foreground" role="alert">
                                 Your units could not be loaded. Close the menu and open it again.
                             </p>
-                            <p v-else-if="status === 'ready' && units.length === 0" class="px-2 py-1.5 text-xs text-muted-foreground">
+                            <p v-else-if="status === 'ready' && units.length === 0" class="px-2 py-1.5 text-caption text-muted-foreground">
                                 No units in your scope.
                             </p>
                             <div v-else-if="status === 'ready'" class="max-h-[60vh] overflow-y-auto">
@@ -162,7 +162,7 @@ function closeOnMobile() {
             <nav aria-label="Primary" class="flex flex-col gap-3 [@media(max-height:1000px)]:gap-1.5" data-slot="primary-nav">
                 <template v-for="group in groups" :key="group.id">
                     <SidebarGroup :data-testid="`nav-group-${group.id}`" class="py-0">
-                        <SidebarGroupLabel v-if="group.label" class="h-7 text-xs font-semibold text-muted-foreground [@media(max-height:1000px)]:h-6">{{ group.label }}</SidebarGroupLabel>
+                        <SidebarGroupLabel v-if="group.label" class="h-7 text-caption font-semibold text-muted-foreground [@media(max-height:1000px)]:h-6">{{ group.label }}</SidebarGroupLabel>
                         <SidebarMenu class="gap-0.5">
                             <SidebarMenuItem v-for="item in group.items" :key="item.label">
                                 <SidebarMenuButton v-if="item.href" as-child :is-active="isActive(page.url, item.href)" :tooltip="tip(item)" class="[@media(max-height:1000px)]:h-7">

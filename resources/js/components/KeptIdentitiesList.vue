@@ -38,13 +38,13 @@ function remove(id) {
 
 <template>
     <Card class="min-w-0 gap-0 py-0" data-testid="kept-identities">
-        <h2 class="border-b border-border px-4 py-3 text-sm font-semibold">Kept identities</h2>
-        <p v-if="!kept.length" class="px-4 py-3 text-[13px] text-muted-foreground" data-testid="kept-empty">
+        <h2 class="border-b border-border px-4 py-3 text-body font-semibold">Kept identities</h2>
+        <p v-if="!kept.length" class="px-4 py-3 text-compact text-muted-foreground" data-testid="kept-empty">
             None. An import line for a Cav name with no trooper in the portal is kept here until they rejoin.
         </p>
         <div v-else class="overflow-x-auto">
-            <table class="w-full text-left text-[13px]">
-                <thead class="bg-muted/50 text-xs text-muted-foreground">
+            <table class="w-full text-left text-compact">
+                <thead class="bg-muted/50 text-caption text-muted-foreground">
                     <tr>
                         <th class="px-3 py-1.5 font-medium">Name</th>
                         <th class="px-3 py-1.5 font-medium">Game</th>
@@ -59,11 +59,11 @@ function remove(id) {
                     <tr v-for="row in kept" :key="row.id" class="border-t border-border align-top" :data-testid="`kept-row-${row.id}`">
                         <td class="px-3 py-1.5">
                             {{ row.cavName }}
-                            <span v-if="row.conflict" class="block text-xs text-destructive" :data-testid="`kept-conflict-${row.id}`">{{ row.conflict }}</span>
+                            <span v-if="row.conflict" class="block text-caption text-destructive" :data-testid="`kept-conflict-${row.id}`">{{ row.conflict }}</span>
                         </td>
                         <td class="px-3 py-1.5">{{ row.game }}</td>
                         <td class="px-3 py-1.5">{{ row.idKind }}</td>
-                        <td class="px-3 py-1.5 font-mono text-xs break-all">{{ row.platformId }}</td>
+                        <td class="px-3 py-1.5 font-mono text-caption break-all">{{ row.platformId }}</td>
                         <td class="px-3 py-1.5">{{ row.gamertag ?? '' }}</td>
                         <td class="px-3 py-1.5 text-muted-foreground">
                             {{ row.addedBy ?? 'Unknown' }}<template v-if="row.addedAt">, {{ forumDate(row.addedAt) }}</template>

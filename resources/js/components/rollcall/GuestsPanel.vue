@@ -128,16 +128,16 @@ async function undo(guest) {
 </script>
 
 <template>
-    <Card class="mt-5 gap-0 overflow-hidden py-0 text-[13px]" data-testid="guests-panel" aria-labelledby="guests-title">
+    <Card class="mt-5 gap-0 overflow-hidden py-0 text-compact" data-testid="guests-panel" aria-labelledby="guests-title">
         <div class="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-border px-4 py-3">
             <!-- basis-72: on a phone the explanation takes the whole line and Add guest wraps under it, rather than the
                  text running as a narrow block beside the button (13DEC26). -->
             <div class="min-w-0 flex-1 basis-72">
-                <h3 id="guests-title" class="flex items-center gap-2 text-sm font-semibold">
+                <h3 id="guests-title" class="flex items-center gap-2 text-body font-semibold">
                     <PhUsers class="size-4 text-muted-foreground" aria-hidden="true" />Guests at this practice
-                    <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ list.length }}</span>
+                    <span class="text-caption font-normal text-muted-foreground tabular-nums">{{ list.length }}</span>
                 </h3>
-                <p class="mt-0.5 max-w-[62ch] text-xs text-muted-foreground">
+                <p class="mt-0.5 max-w-[62ch] text-caption text-muted-foreground">
                     Add anyone from outside this section who attended. A trooper from another section counts as Make-up complete on their own roll call. The
                     game server does not add guests yet; it will once practices have set times. Staff who attended are listed from their
                     own entries and never count here.{{
@@ -172,18 +172,18 @@ async function undo(guest) {
                 />
                 <Button variant="ghost" size="icon-sm" aria-label="Close the guest search" @click="closePicker"><PhX /></Button>
             </div>
-            <p v-if="status === 'idle'" class="mt-2 text-xs text-muted-foreground">Type at least {{ MIN_CHARS }} letters of a name.</p>
-            <p v-else-if="status === 'loading'" class="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-busy="true">
+            <p v-if="status === 'idle'" class="mt-2 text-caption text-muted-foreground">Type at least {{ MIN_CHARS }} letters of a name.</p>
+            <p v-else-if="status === 'loading'" class="mt-2 inline-flex items-center gap-1.5 text-caption text-muted-foreground" aria-busy="true">
                 <PhCircleNotch class="size-3.5 animate-spin" aria-hidden="true" />Searching
             </p>
-            <p v-else-if="status === 'error'" role="alert" class="mt-2 text-xs text-destructive" data-testid="guest-search-error">
+            <p v-else-if="status === 'error'" role="alert" class="mt-2 text-caption text-destructive" data-testid="guest-search-error">
                 The search did not load. Check your connection, then type again.
             </p>
-            <p v-else-if="status === 'tooLong'" class="mt-2 text-xs text-muted-foreground" data-testid="guest-search-too-long">
+            <p v-else-if="status === 'tooLong'" class="mt-2 text-caption text-muted-foreground" data-testid="guest-search-too-long">
                 That is longer than any name. Search with at most {{ MAX_CHARS }} characters.
             </p>
-            <p v-else-if="status === 'throttled'" role="alert" class="mt-2 text-xs text-muted-foreground">Too many searches in a short time. Wait a moment, then keep typing.</p>
-            <p v-else-if="!results.length" class="mt-2 text-xs text-muted-foreground" data-testid="guest-search-empty">
+            <p v-else-if="status === 'throttled'" role="alert" class="mt-2 text-caption text-muted-foreground">Too many searches in a short time. Wait a moment, then keep typing.</p>
+            <p v-else-if="!results.length" class="mt-2 text-caption text-muted-foreground" data-testid="guest-search-empty">
                 No trooper outside this section matches "{{ query.trim() }}".
             </p>
             <ul v-else class="mt-2 divide-y divide-border rounded-md border border-border" data-testid="guest-results">
@@ -197,7 +197,7 @@ async function undo(guest) {
                     >
                         <StatusLabel v-bind="rankStatus(trooper.rank)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                         <span class="min-w-0 truncate font-medium">{{ trooper.name }}</span>
-                        <span class="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
+                        <span class="ml-auto shrink-0 font-mono text-caption text-muted-foreground">
                             <template v-if="trooper.listed">Already listed</template>
                             <template v-else>{{ trooper.section ?? 'No section' }}<template v-if="trooper.serving === false"> · not serving</template></template>
                         </span>
@@ -205,20 +205,20 @@ async function undo(guest) {
                     </button>
                 </li>
             </ul>
-            <p v-if="status === 'ready' && more" class="mt-1.5 text-xs text-muted-foreground">Showing the first {{ results.length }}. Type more of the name to narrow it down.</p>
+            <p v-if="status === 'ready' && more" class="mt-1.5 text-caption text-muted-foreground">Showing the first {{ results.length }}. Type more of the name to narrow it down.</p>
         </div>
 
         <ul v-if="list.length" class="divide-y divide-border" data-testid="guest-list">
             <li v-for="guest in list" :key="guest.trooperId" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-2.5" :data-testid="`guest-${guest.trooperId}`">
                 <StatusLabel v-bind="rankStatus(guest.rank)" class="w-12 justify-center tabular-nums">{{ guest.rank || '?' }}</StatusLabel>
                 <span class="min-w-0 truncate font-medium">{{ guest.name }}</span>
-                <span class="font-mono text-xs text-muted-foreground">{{ guest.section ?? 'No section' }}</span>
+                <span class="font-mono text-caption text-muted-foreground">{{ guest.section ?? 'No section' }}</span>
                 <Badge v-if="guest.source === 'capture'" variant="neutral" class="font-normal" data-testid="guest-source">
                     <PhBroadcast aria-hidden="true" />Seen on the game server
                 </Badge>
                 <template v-else-if="guest.source === 'staff'">
                     <Badge variant="neutral" class="font-normal" data-testid="guest-source">{{ guest.staffGuest ? 'Staff guest' : 'Guest' }}</Badge>
-                    <span class="text-xs text-muted-foreground" data-testid="guest-staff-note">Staff, not counted here</span>
+                    <span class="text-caption text-muted-foreground" data-testid="guest-staff-note">Staff, not counted here</span>
                 </template>
                 <template v-else>
                     <Badge v-if="guest.staffGuest" variant="neutral" class="font-normal" data-testid="guest-staff-guest">Staff guest</Badge>
@@ -226,7 +226,7 @@ async function undo(guest) {
                         <template v-if="guest.recordedBy">Added by {{ guest.recordedBy }}</template><template v-else>Added by hand</template>
                     </Badge>
                 </template>
-                <span v-if="guest.source === 'manual' && guest.makeupMissing" class="text-xs text-muted-foreground" data-testid="guest-makeup-missing">
+                <span v-if="guest.source === 'manual' && guest.makeupMissing" class="text-caption text-muted-foreground" data-testid="guest-makeup-missing">
                     No make-up on their own roll call yet
                 </span>
                 <Button
@@ -255,6 +255,6 @@ async function undo(guest) {
                 </Button>
             </li>
         </ul>
-        <p v-else class="px-4 py-3 text-xs text-muted-foreground" data-testid="guest-empty">No guests recorded for this practice.</p>
+        <p v-else class="px-4 py-3 text-caption text-muted-foreground" data-testid="guest-empty">No guests recorded for this practice.</p>
     </Card>
 </template>

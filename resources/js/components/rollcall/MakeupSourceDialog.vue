@@ -49,9 +49,9 @@ function confirm() {
             </DialogHeader>
 
             <MakeupSourceForm v-if="choices && trooper" v-model="basis" :choices="choices" :name="name" :id-prefix="`makeup-${trooper.id}`" />
-            <p v-else class="text-[13px] text-muted-foreground">The make-up choices did not load. Reload the page and try again.</p>
+            <p v-else class="text-compact text-muted-foreground">The make-up choices did not load. Reload the page and try again.</p>
 
-            <p v-if="tried && gap" class="text-[13px] text-destructive" role="alert" data-testid="makeup-source-missing">{{ gap }}</p>
+            <p v-if="tried && gap" class="text-compact text-destructive" role="alert" data-testid="makeup-source-missing">{{ gap }}</p>
 
             <DialogFooter class="gap-2">
                 <Button variant="secondary" data-testid="makeup-source-cancel" @click="emit('update:open', false)">Cancel</Button>

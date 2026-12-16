@@ -127,15 +127,15 @@ function openRow(event, row) {
         </PageHeader>
 
         <!-- Your own report in one card, with your own owed week in it. -->
-        <Card v-if="own" class="flex flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-[14px]" data-testid="own-staff-report">
+        <Card v-if="own" class="flex flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-body" data-testid="own-staff-report">
             <div class="min-w-0 flex-1 basis-[14rem]">
                 <p class="font-semibold">Your staff report, {{ own.hq }} HQ</p>
-                <p class="text-[12px] text-muted-foreground">
+                <p class="text-caption text-muted-foreground">
                     <template v-if="own.status === 'sent'">Sent · attended: {{ attendedText(own) }}</template>
                     <StaffReportConflict v-if="own.status === 'sent'" :name="own.name" :sections="own.conflict" compact class="ml-1.5" />
                     <template v-else>Not sent yet · due {{ dueWords(week.due) }}</template>
                 </p>
-                <p v-if="own.owesPrevious && !demoMode" class="mt-1 text-[12px] text-destructive" data-testid="own-owed-week">
+                <p v-if="own.owesPrevious && !demoMode" class="mt-1 text-caption text-destructive" data-testid="own-owed-week">
                     Your report for {{ weekLabel(week.previous) }} is not sent.
                     <Link :href="`/staff-report/${own.trooperId}/${week.previous}`" class="font-medium underline underline-offset-2" data-testid="owed-week-link">Open {{ weekLabel(week.previous) }}</Link>
                 </p>
@@ -166,7 +166,7 @@ function openRow(event, row) {
         <SavedViews v-if="groups.length" v-model="filter" :views="views" label="Show" param="show" data-testid="staff-reports-filter" />
 
         <!-- One quiet panel, as the picked overview's empty screen: no table frame around it. -->
-        <Card v-if="!groups.length" class="items-center gap-1 px-6 py-12 text-center text-[14px]" data-testid="staff-reports-none">
+        <Card v-if="!groups.length" class="items-center gap-1 px-6 py-12 text-center text-body" data-testid="staff-reports-none">
             <PhUserCheck class="size-6 text-muted-foreground" aria-hidden="true" />
             <p class="font-medium">No HQ staff to read this week</p>
             <p class="text-muted-foreground">Staff reports appear here for every platoon, company and battalion HQ staff member under you.</p>
@@ -175,8 +175,8 @@ function openRow(event, row) {
             <EmptyState :icon="PhUserCheck" class="border-0 py-12" :title="filter === 'notSent' ? 'Everyone has sent theirs' : 'Nobody missed the rule'" />
         </Card>
 
-        <Card v-for="group in shown" :key="group.id" class="gap-0 overflow-hidden py-0 text-[14px]" :data-testid="`staff-reports-hq-${group.id}`">
-            <h2 class="flex items-center gap-2 border-b border-border px-4 py-2 text-[14px] font-semibold"><Guidon :design="group.guidon" :height="14" />{{ group.label }} HQ</h2>
+        <Card v-for="group in shown" :key="group.id" class="gap-0 overflow-hidden py-0 text-body" :data-testid="`staff-reports-hq-${group.id}`">
+            <h2 class="flex items-center gap-2 border-b border-border px-4 py-2 text-body font-semibold"><Guidon :design="group.guidon" :height="14" />{{ group.label }} HQ</h2>
             <SelfReportedNotice v-if="group.selfReported" :game="group.selfReported" class="mx-4 my-2.5" />
             <!-- The same column widths in every HQ's table, so the columns line up down the page. -->
             <table class="w-full border-collapse text-left sm:table-fixed">
@@ -188,10 +188,10 @@ function openRow(event, row) {
                 </colgroup>
                 <thead class="hidden text-left sm:table-header-group">
                     <tr class="bg-muted">
-                        <th class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Name</th>
-                        <th class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Status</th>
-                        <th class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">Reported</th>
-                        <th class="h-10 border-b border-border px-4 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">1 SP a week</th>
+                        <th class="h-10 border-b border-border px-4 text-caption font-semibold whitespace-nowrap text-muted-foreground">Name</th>
+                        <th class="h-10 border-b border-border px-4 text-caption font-semibold whitespace-nowrap text-muted-foreground">Status</th>
+                        <th class="h-10 border-b border-border px-4 text-caption font-semibold whitespace-nowrap text-muted-foreground">Reported</th>
+                        <th class="h-10 border-b border-border px-4 text-caption font-semibold whitespace-nowrap text-muted-foreground">1 SP a week</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -208,7 +208,7 @@ function openRow(event, row) {
                                 class="rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                                 data-testid="row-link"
                             >{{ row.name }}</Link>
-                            <p class="truncate text-[12px] text-muted-foreground">{{ row.billet }}</p>
+                            <p class="truncate text-caption text-muted-foreground">{{ row.billet }}</p>
                         </td>
                         <td class="justify-self-end sm:px-4 sm:py-2.5">
                             <span class="flex flex-col items-end gap-1 sm:items-start">
@@ -225,11 +225,11 @@ function openRow(event, row) {
                                 <StaffReportPresence :presence="row.presence" :self-reported="!!group.selfReported" />
                                 <StaffReportPresence :presence="row.publicServer" :name="row.name" :self-reported="!!group.selfReported" testid="row-public-server" />
                             </span>
-                            <p v-if="row.presenceType" class="text-[12px] text-muted-foreground" data-testid="row-presence">Presence: {{ presenceAnswer(row) }}</p>
-                            <p v-if="row.officeHour?.note" class="text-[12px] text-muted-foreground" data-testid="row-office-hour">Office hour: {{ row.officeHour.note }}</p>
-                            <p v-if="row.otherEvents" class="text-[12px] text-muted-foreground" data-testid="row-other-events">Other events: {{ row.otherEvents }}</p>
-                            <p v-if="row.notes" class="truncate text-[12px] text-muted-foreground" :title="row.notes" data-testid="row-notes">Notes: {{ row.notes }}</p>
-                            <p v-if="row.status === 'sent' && sheetText(row.sheetPushedAt, sheetConfigured)" class="text-[12px] text-muted-foreground" data-testid="row-sheet">
+                            <p v-if="row.presenceType" class="text-caption text-muted-foreground" data-testid="row-presence">Presence: {{ presenceAnswer(row) }}</p>
+                            <p v-if="row.officeHour?.note" class="text-caption text-muted-foreground" data-testid="row-office-hour">Office hour: {{ row.officeHour.note }}</p>
+                            <p v-if="row.otherEvents" class="text-caption text-muted-foreground" data-testid="row-other-events">Other events: {{ row.otherEvents }}</p>
+                            <p v-if="row.notes" class="truncate text-caption text-muted-foreground" :title="row.notes" data-testid="row-notes">Notes: {{ row.notes }}</p>
+                            <p v-if="row.status === 'sent' && sheetText(row.sheetPushedAt, sheetConfigured)" class="text-caption text-muted-foreground" data-testid="row-sheet">
                                 {{ sheetText(row.sheetPushedAt, sheetConfigured) }}
                             </p>
                         </td>

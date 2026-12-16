@@ -102,7 +102,7 @@ const sep = 'h-px bg-border';
                 </div>
                 <div :class="sep" />
                 <div class="p-1">
-                    <div class="px-2 py-1 text-xs text-muted-foreground">Appearance</div>
+                    <div class="px-2 py-1 text-caption text-muted-foreground">Appearance</div>
                     <button :class="[item, 'pl-8']" @click="setTheme('light')"><span v-if="theme === 'light'" class="absolute left-3 size-1.5 rounded-full bg-current" /><PhSun :class="icon" />Light</button>
                     <button :class="[item, 'pl-8']" @click="setTheme('dark')"><span v-if="theme === 'dark'" class="absolute left-3 size-1.5 rounded-full bg-current" /><PhMoon :class="icon" />Dark</button>
                     <button :class="item"><PhQuestion :class="icon" />Help and release notes</button>

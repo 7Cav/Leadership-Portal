@@ -56,7 +56,7 @@ const linkedCount = () => props.connections.games.filter((game) => game.linked).
         </template>
 
         <ul class="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
-            <li v-for="game in connections.games" :key="game.slug" class="flex flex-col gap-1 bg-card px-4 py-3 text-[13px]" :data-testid="`game-connection-${game.slug}`">
+            <li v-for="game in connections.games" :key="game.slug" class="flex flex-col gap-1 bg-card px-4 py-3 text-compact" :data-testid="`game-connection-${game.slug}`">
                 <div class="flex items-center justify-between gap-2">
                     <span class="font-medium">{{ game.name }}</span>
                     <Badge v-if="game.retired" variant="neutral">Retired</Badge>
@@ -68,7 +68,7 @@ const linkedCount = () => props.connections.games.filter((game) => game.linked).
                             <option v-for="kind in game.idKinds" :key="kind" :value="kind">{{ kind }}</option>
                         </select>
                         <Input v-model="form.platform_id" :aria-label="`${game.name} player ID`" :aria-invalid="!!form.errors.platform_id" :data-testid="`game-connection-input-${game.slug}`" />
-                        <p v-if="form.errors.platform_id" class="text-xs text-destructive">{{ form.errors.platform_id }}</p>
+                        <p v-if="form.errors.platform_id" class="text-caption text-destructive">{{ form.errors.platform_id }}</p>
                         <div class="flex gap-2">
                             <Button variant="primary" size="sm" type="submit" :disabled="form.processing || !form.platform_id" :data-testid="`game-connection-save-${game.slug}`">Save</Button>
                             <Button variant="secondary" size="sm" type="button" @click="editing = null">Cancel</Button>
@@ -76,11 +76,11 @@ const linkedCount = () => props.connections.games.filter((game) => game.linked).
                     </form>
                 </template>
                 <template v-else>
-                    <p v-if="game.linked" class="truncate font-mono text-xs" :title="game.linked.platformId">
+                    <p v-if="game.linked" class="truncate font-mono text-caption" :title="game.linked.platformId">
                         <span class="text-muted-foreground">{{ game.linked.idKind }}:</span> {{ game.linked.platformId }}
                     </p>
                     <p v-else class="text-muted-foreground">Not linked</p>
-                    <p class="text-xs text-muted-foreground" :data-testid="`game-connection-seen-${game.slug}`">
+                    <p class="text-caption text-muted-foreground" :data-testid="`game-connection-seen-${game.slug}`">
                         {{ game.lastSeenWeek ? `Last seen in the week of ${weekLabel(game.lastSeenWeek)}` : 'Not seen by a capture' }}
                     </p>
                     <div v-if="game.editable" class="flex gap-2 pt-1">

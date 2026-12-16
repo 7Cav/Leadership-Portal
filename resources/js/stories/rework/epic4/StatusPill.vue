@@ -15,6 +15,6 @@ const hint = computed(() =>
 </script>
 
 <template>
-    <span v-if="quietClear && status.key === 'clear'" class="text-[12px] text-muted-foreground">All clear</span>
+    <span v-if="quietClear && status.key === 'clear'" class="text-caption text-muted-foreground">All clear</span>
     <FBadge v-else :tone="status.tone" :title="hint">{{ status.label }}</FBadge>
 </template>

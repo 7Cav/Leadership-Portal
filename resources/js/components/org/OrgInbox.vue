@@ -25,8 +25,8 @@ const emit = defineEmits(['select-unit']);
 <template>
     <section class="overflow-clip rounded-md border border-border bg-card" aria-labelledby="org-inbox-heading" data-testid="org-inbox">
         <header class="border-b border-border px-6 py-4">
-            <h2 id="org-inbox-heading" class="text-[16px] font-semibold">Needs a look</h2>
-            <p class="text-[13px] text-muted-foreground">Billets that change where a trooper counts, and troopers the sync could not place.</p>
+            <h2 id="org-inbox-heading" class="text-section font-semibold">Needs a look</h2>
+            <p class="text-compact text-muted-foreground">Billets that change where a trooper counts, and troopers the sync could not place.</p>
         </header>
 
         <div class="divide-y divide-border">
@@ -44,8 +44,8 @@ const emit = defineEmits(['select-unit']);
                 <h3 class="font-medium">
                     {{ placedInactive.length }} {{ placedInactive.length === 1 ? 'person is' : 'people are' }} placed in an inactive unit
                 </h3>
-                <p class="text-[13px] text-muted-foreground">They count nowhere and read as unplaced. Move each one, or reactivate the unit.</p>
-                <ul class="mt-2 space-y-1 text-[13px]" aria-label="People placed in an inactive unit">
+                <p class="text-compact text-muted-foreground">They count nowhere and read as unplaced. Move each one, or reactivate the unit.</p>
+                <ul class="mt-2 space-y-1 text-compact" aria-label="People placed in an inactive unit">
                     <li v-for="trooper in placedInactive" :key="trooper.id" data-testid="inactive-placed-trooper">
                         {{ trooper.displayName }}<span v-if="trooper.billet" class="text-muted-foreground">, {{ trooper.billet }}</span>
                         <span class="text-muted-foreground"> in </span>
@@ -59,18 +59,18 @@ const emit = defineEmits(['select-unit']);
             <section v-if="unplacedCount" data-testid="unplaced-panel" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3.5">
                 <div>
                     <p class="font-medium" data-testid="unplaced-count">{{ unplacedCount }} {{ unplacedCount === 1 ? 'trooper' : 'troopers' }} the roster sync could not place</p>
-                    <p v-if="noUnits" data-testid="unplaced-hint" class="text-[13px] text-muted-foreground">
+                    <p v-if="noUnits" data-testid="unplaced-hint" class="text-compact text-muted-foreground">
                         The chain of command is empty, so no trooper can be mapped yet. Import it from the Cav roster first.
                     </p>
-                    <p v-else class="text-[13px] text-muted-foreground">Their Cav position names no section the portal knows.</p>
+                    <p v-else class="text-compact text-muted-foreground">Their Cav position names no section the portal knows.</p>
                 </div>
-                <Link href="/roster?show=unplaced" class="flex items-center gap-1 text-[13px] underline underline-offset-2" data-testid="unplaced-link">
+                <Link href="/roster?show=unplaced" class="flex items-center gap-1 text-compact underline underline-offset-2" data-testid="unplaced-link">
                     Place them on the roster<PhArrowRight class="size-3.5" aria-hidden="true" />
                 </Link>
             </section>
-            <p v-else-if="unplacedCount === 0" data-testid="unplaced-count" class="px-6 py-2.5 text-[12px] text-muted-foreground">Every trooper is placed.</p>
+            <p v-else-if="unplacedCount === 0" data-testid="unplaced-count" class="px-6 py-2.5 text-caption text-muted-foreground">Every trooper is placed.</p>
 
-            <p v-if="!total" class="px-6 py-6 text-[13px] text-muted-foreground" data-testid="inbox-empty">Nothing needs a look.</p>
+            <p v-if="!total" class="px-6 py-6 text-compact text-muted-foreground" data-testid="inbox-empty">Nothing needs a look.</p>
         </div>
     </section>
 </template>

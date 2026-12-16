@@ -52,28 +52,28 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     <Dialog v-model:open="open">
         <DialogContent class="max-h-[min(40rem,calc(100dvh-2rem))] gap-0 overflow-y-auto p-0 sm:max-w-xl" data-testid="shortcuts-dialog">
             <DialogHeader class="border-b border-border px-5 pt-5 pb-3.5">
-                <DialogTitle class="text-[15px]">Keyboard shortcuts</DialogTitle>
-                <DialogDescription class="text-[13px]">
-                    Press <kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-[11px]">?</kbd> on any page to open this list.
+                <DialogTitle class="text-section">Keyboard shortcuts</DialogTitle>
+                <DialogDescription class="text-compact">
+                    Press <kbd class="rounded-sm border border-border bg-muted px-1 font-mono text-micro">?</kbd> on any page to open this list.
                 </DialogDescription>
             </DialogHeader>
 
             <div class="space-y-5 px-5 py-4">
                 <section v-for="group in groups" :key="group.id" :aria-labelledby="`shortcuts-${group.id}`" :data-testid="`shortcuts-group-${group.id}`">
-                    <h3 :id="`shortcuts-${group.id}`" class="mb-1.5 flex items-center gap-2 text-[13px] font-semibold">
+                    <h3 :id="`shortcuts-${group.id}`" class="mb-1.5 flex items-center gap-2 text-compact font-semibold">
                         {{ group.title }}
                         <Badge v-if="group.current" variant="neutral" class="font-normal">This page</Badge>
                     </h3>
                     <ul class="divide-y divide-border">
-                        <li v-for="shortcut in group.shortcuts" :key="shortcut.id" class="flex items-start justify-between gap-4 py-1.5 text-[13px]" :data-testid="`shortcut-${shortcut.id}`">
+                        <li v-for="shortcut in group.shortcuts" :key="shortcut.id" class="flex items-start justify-between gap-4 py-1.5 text-compact" :data-testid="`shortcut-${shortcut.id}`">
                             <span class="min-w-0">
                                 {{ shortcut.label }}
-                                <span v-if="whereFor(shortcut)" class="block text-xs text-muted-foreground">{{ whereFor(shortcut) }}</span>
+                                <span v-if="whereFor(shortcut)" class="block text-caption text-muted-foreground">{{ whereFor(shortcut) }}</span>
                             </span>
-                            <span class="flex shrink-0 flex-wrap items-center justify-end gap-1 text-xs text-muted-foreground">
+                            <span class="flex shrink-0 flex-wrap items-center justify-end gap-1 text-caption text-muted-foreground">
                                 <template v-for="(key, index) in displayKeys(shortcut)" :key="key">
                                     <span v-if="index > 0 && separator(shortcut)">{{ separator(shortcut) }}</span>
-                                    <kbd class="min-w-5 rounded-sm border border-border bg-muted px-1 text-center font-mono text-[11px] text-foreground">
+                                    <kbd class="min-w-5 rounded-sm border border-border bg-muted px-1 text-center font-mono text-micro text-foreground">
                                         <span aria-hidden="true">{{ keyLabel(key) }}</span><span class="sr-only">{{ keyName(key) }}</span>
                                     </kbd>
                                 </template>

@@ -280,7 +280,7 @@ function confirmDialog(reason) {
 }
 
 const entryClass = (active) => [
-    'relative flex w-full items-center gap-2.5 border-b border-border px-4 py-2.5 text-left text-[14px] last:border-b-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+    'relative flex w-full items-center gap-2.5 border-b border-border px-4 py-2.5 text-left text-body last:border-b-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
     active ? 'bg-primary/10 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : '',
 ];
 </script>
@@ -307,7 +307,7 @@ const entryClass = (active) => [
                             <Input id="people-search" v-model="search" type="search" placeholder="Search by name or unit" class="pl-8" data-testid="people-search" />
                         </div>
                     </div>
-                    <p class="border-b border-border bg-muted px-4 py-1.5 text-[12px] font-semibold text-muted-foreground" data-testid="people-heading">
+                    <p class="border-b border-border bg-muted px-4 py-1.5 text-caption font-semibold text-muted-foreground" data-testid="people-heading">
                         <template v-if="!grants.length && people.length">{{ listHeading }} · {{ shownPeople.length }}</template>
                         <template v-else>{{ shownPeople.length }} {{ shownPeople.length === 1 ? 'person' : 'people' }}</template>
                     </p>
@@ -325,7 +325,7 @@ const entryClass = (active) => [
                                         {{ item.name }}
                                         <PhShieldCheck v-if="item.admin" class="size-3.5 text-muted-foreground" aria-label="Admin" :data-testid="`person-admin-${item.tid}`" />
                                     </span>
-                                    <span class="block truncate text-[12px] text-muted-foreground">
+                                    <span class="block truncate text-caption text-muted-foreground">
                                         {{ item.grants.length ? `${item.grants.length} ${item.grants.length === 1 ? 'grant' : 'grants'} · ${item.grants[0].unit_label}` : item.billet || 'Regimental HQ' }}
                                     </span>
                                 </span>
@@ -335,17 +335,17 @@ const entryClass = (active) => [
                             </button>
                         </li>
                     </ul>
-                    <p v-if="search && !shownPeople.length" class="px-4 py-3 text-[13px] text-muted-foreground">Nobody matches that search.</p>
+                    <p v-if="search && !shownPeople.length" class="px-4 py-3 text-compact text-muted-foreground">Nobody matches that search.</p>
 
                     <template v-if="isAdmin">
-                        <p class="border-y border-border bg-muted px-4 py-1.5 text-[12px] font-semibold text-muted-foreground">Admins</p>
+                        <p class="border-y border-border bg-muted px-4 py-1.5 text-caption font-semibold text-muted-foreground">Admins</p>
                         <button type="button" :class="entryClass(view === 'billets')" :aria-current="view === 'billets' ? 'page' : undefined" data-testid="admin-billets-entry" @click="pick('billets')">
                             <PhShieldCheck class="size-4 text-muted-foreground" aria-hidden="true" />
                             <span class="flex-1">
                                 <span class="block font-medium">Admin billets</span>
-                                <span class="block text-[12px] text-muted-foreground">{{ adminViaBillet.length }} approved</span>
+                                <span class="block text-caption text-muted-foreground">{{ adminViaBillet.length }} approved</span>
                             </span>
-                            <span v-if="pendingCount" class="rounded-full bg-warning/15 px-2 text-[12px] font-semibold text-warning" data-testid="admin-billets-waiting">
+                            <span v-if="pendingCount" class="rounded-full bg-warning/15 px-2 text-caption font-semibold text-warning" data-testid="admin-billets-waiting">
                                 {{ pendingCount }} waiting
                             </span>
                         </button>
@@ -356,9 +356,9 @@ const entryClass = (active) => [
             <!-- The Admin billets: waiting for a decision, then the approved ones. -->
             <section v-if="view === 'billets'" aria-label="Admin billets" class="min-w-0 space-y-8">
                 <section data-testid="admin-billets" aria-labelledby="waiting-heading">
-                    <h2 id="waiting-heading" class="mb-2 text-[16px] font-semibold">Waiting for a decision</h2>
+                    <h2 id="waiting-heading" class="mb-2 text-section font-semibold">Waiting for a decision</h2>
                     <Card v-if="adminBillets.length" class="gap-0 overflow-hidden py-0">
-                        <Table class="text-[14px]">
+                        <Table class="text-body">
                             <TableHeader>
                                 <TableRow class="hover:bg-transparent">
                                     <TableHead class="px-4">Billet</TableHead>
@@ -378,7 +378,7 @@ const entryClass = (active) => [
                                                 <span class="sr-only">. It cannot be approved while the billet is in this group.</span>
                                             </Badge>
                                         </p>
-                                        <p class="text-[12px] text-muted-foreground">
+                                        <p class="text-caption text-muted-foreground">
                                             <span v-if="billet.group" :data-testid="`admin-billet-group-${billet.id}`">{{ billet.group }}</span>
                                             <template v-if="billet.group && billet.approvedAs"> · </template>
                                             <span v-if="billet.approvedAs" :data-testid="`admin-billet-approved-as-${billet.id}`">approved as {{ approvedName(billet) }}</span>
@@ -387,10 +387,10 @@ const entryClass = (active) => [
                                     <TableCell class="px-4">{{ billet.holders.length ? billet.holders.join(', ') : 'Vacant' }}</TableCell>
                                     <TableCell class="px-4">
                                         <StatusLabel :tone="billet.status === 'pending' ? 'warn' : 'neutral'" :data-testid="`admin-billet-status-${billet.id}`">{{ STATUS_LABELS[billet.status] ?? billet.status }}</StatusLabel>
-                                        <p v-if="billet.status === 'rejected' && billet.decidedAt" class="mt-0.5 text-[12px] text-muted-foreground">Rejected {{ approvedOn(billet) }}</p>
+                                        <p v-if="billet.status === 'rejected' && billet.decidedAt" class="mt-0.5 text-caption text-muted-foreground">Rejected {{ approvedOn(billet) }}</p>
                                     </TableCell>
                                     <TableCell class="px-4 text-right whitespace-nowrap">
-                                        <span v-if="billet.own" class="text-[12px] text-muted-foreground" :data-testid="`admin-billet-own-${billet.id}`">Your billet</span>
+                                        <span v-if="billet.own" class="text-caption text-muted-foreground" :data-testid="`admin-billet-own-${billet.id}`">Your billet</span>
                                         <span v-else class="inline-flex gap-1">
                                             <Button v-if="billet.adminGroup" variant="secondary" size="sm" :data-testid="`admin-billet-approve-${billet.id}`" @click="decideBillet(billet, true)">Approve</Button>
                                             <Button v-if="billet.status !== 'rejected'" variant="ghost" size="sm" :data-testid="`admin-billet-reject-${billet.id}`" @click="decideBillet(billet, false)">Reject</Button>
@@ -406,10 +406,10 @@ const entryClass = (active) => [
                 </section>
 
                 <section data-testid="admin-via-billet" aria-labelledby="admins-heading">
-                    <h2 id="admins-heading" class="text-[16px] font-semibold">Admins by billet</h2>
-                    <p class="mb-2 text-[14px] text-muted-foreground">Whoever holds one of these billets is an Admin while they hold it and serve.</p>
+                    <h2 id="admins-heading" class="text-section font-semibold">Admins by billet</h2>
+                    <p class="mb-2 text-body text-muted-foreground">Whoever holds one of these billets is an Admin while they hold it and serve.</p>
                     <Card v-if="adminViaBillet.length" class="gap-0 overflow-hidden py-0">
-                        <Table class="text-[14px]">
+                        <Table class="text-body">
                             <TableHeader>
                                 <TableRow class="hover:bg-transparent">
                                     <TableHead class="px-4">Billet</TableHead>
@@ -429,16 +429,16 @@ const entryClass = (active) => [
                                                 <span class="sr-only">. Its holders are not Admins while the billet is in this group.</span>
                                             </Badge>
                                         </p>
-                                        <p class="text-[12px] text-muted-foreground">
+                                        <p class="text-caption text-muted-foreground">
                                             <span v-if="billet.group" :data-testid="`admin-via-billet-group-${billet.id}`">{{ billet.group }}</span>
                                             <template v-if="billet.group && billet.approvedAs"> · </template>
                                             <span v-if="billet.approvedAs" :data-testid="`admin-via-billet-approved-as-${billet.id}`">approved as {{ approvedName(billet) }}</span>
                                         </p>
                                     </TableCell>
                                     <TableCell class="px-4">{{ billet.holders.length ? billet.holders.join(', ') : 'Vacant' }}<span v-if="billet.own" class="text-muted-foreground"> (you)</span></TableCell>
-                                    <TableCell class="px-4 text-[13px] text-muted-foreground" :data-testid="`admin-via-billet-approved-${billet.id}`">{{ approvedOn(billet) }}</TableCell>
+                                    <TableCell class="px-4 text-compact text-muted-foreground" :data-testid="`admin-via-billet-approved-${billet.id}`">{{ approvedOn(billet) }}</TableCell>
                                     <TableCell class="px-4 text-right whitespace-nowrap">
-                                        <span v-if="billet.own" class="text-[12px] text-muted-foreground" :data-testid="`admin-via-billet-own-${billet.id}`">Your own</span>
+                                        <span v-if="billet.own" class="text-caption text-muted-foreground" :data-testid="`admin-via-billet-own-${billet.id}`">Your own</span>
                                         <Button v-else variant="ghost" size="sm" :data-testid="`admin-via-billet-revoke-${billet.id}`" @click="decideBillet(billet, false, true)">Revoke</Button>
                                     </TableCell>
                                 </TableRow>
@@ -453,11 +453,11 @@ const entryClass = (active) => [
 
             <!-- Granting. -->
             <Card v-else-if="view === 'new'" class="min-w-0 gap-0 px-6 py-5" aria-labelledby="grant-heading">
-                <h2 id="grant-heading" class="text-[16px] font-semibold">Grant scope</h2>
-                <p class="mb-4 text-[13px] text-muted-foreground">For a staff department officer or a dual-hatted leader whose billet does not reach the unit.</p>
+                <h2 id="grant-heading" class="text-section font-semibold">Grant scope</h2>
+                <p class="mb-4 text-compact text-muted-foreground">For a staff department officer or a dual-hatted leader whose billet does not reach the unit.</p>
                 <form data-testid="grant-form" class="grid max-w-[600px] gap-4 sm:grid-cols-2" @submit.prevent="submitGrant">
                     <div class="grid content-start gap-1.5">
-                        <Label for="grant-user" class="text-[13px] font-semibold">Staff member</Label>
+                        <Label for="grant-user" class="text-compact font-semibold">Staff member</Label>
                         <SearchSelect
                             id="grant-user"
                             v-model="form.user_id"
@@ -468,11 +468,11 @@ const entryClass = (active) => [
                             testid="grant-user_id"
                             :invalid="!!form.errors.user_id"
                         />
-                        <p v-if="form.errors.user_id" class="text-xs text-destructive" data-testid="error-user_id">{{ form.errors.user_id }}</p>
+                        <p v-if="form.errors.user_id" class="text-caption text-destructive" data-testid="error-user_id">{{ form.errors.user_id }}</p>
                     </div>
 
                     <div class="grid content-start gap-1.5">
-                        <Label for="grant-unit" class="text-[13px] font-semibold">Scope over</Label>
+                        <Label for="grant-unit" class="text-compact font-semibold">Scope over</Label>
                         <SearchSelect
                             id="grant-unit"
                             v-model="form.unit_id"
@@ -484,7 +484,7 @@ const entryClass = (active) => [
                             :invalid="!!form.errors.unit_id"
                             content-class="w-96 max-w-[calc(100vw-2rem)]"
                         />
-                        <p v-if="form.errors.unit_id" class="text-xs text-destructive" data-testid="error-unit_id">{{ form.errors.unit_id }}</p>
+                        <p v-if="form.errors.unit_id" class="text-caption text-destructive" data-testid="error-unit_id">{{ form.errors.unit_id }}</p>
                     </div>
 
                     <div class="grid content-start gap-3">
@@ -492,9 +492,9 @@ const entryClass = (active) => [
                     </div>
 
                     <div class="grid content-start gap-1.5">
-                        <Label for="grant-reason" class="text-[13px] font-semibold">Reason</Label>
+                        <Label for="grant-reason" class="text-compact font-semibold">Reason</Label>
                         <Input id="grant-reason" v-model="form.reason" data-testid="grant-reason" placeholder="For the audit log" :aria-invalid="!!form.errors.reason" />
-                        <p v-if="form.errors.reason" class="text-xs text-destructive" data-testid="error-reason">{{ form.errors.reason }}</p>
+                        <p v-if="form.errors.reason" class="text-caption text-destructive" data-testid="error-reason">{{ form.errors.reason }}</p>
                     </div>
 
                     <div class="sm:col-span-2">
@@ -508,22 +508,22 @@ const entryClass = (active) => [
                 <header class="flex items-start gap-3 border-b border-border px-6 py-4">
                     <span class="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><PhUser class="size-4" aria-hidden="true" /></span>
                     <div class="min-w-0">
-                        <h2 id="person-heading" class="text-[18px] font-semibold">{{ person.name }}<span v-if="person.own" class="font-normal text-muted-foreground"> (you)</span></h2>
-                        <p v-if="person.billet" class="text-[13px] text-muted-foreground">{{ person.billet }}</p>
+                        <h2 id="person-heading" class="text-heading font-semibold">{{ person.name }}<span v-if="person.own" class="font-normal text-muted-foreground"> (you)</span></h2>
+                        <p v-if="person.billet" class="text-compact text-muted-foreground">{{ person.billet }}</p>
                     </div>
                 </header>
 
                 <div class="px-6 py-4" data-testid="person-billet">
-                    <h3 class="mb-2 text-[13px] font-semibold text-muted-foreground">From their billet</h3>
-                    <ul v-if="person.access.length" class="space-y-1 text-[14px]">
+                    <h3 class="mb-2 text-compact font-semibold text-muted-foreground">From their billet</h3>
+                    <ul v-if="person.access.length" class="space-y-1 text-body">
                         <li v-for="line in person.access" :key="line" :data-testid="line.startsWith('The whole regiment') ? `regimental-hq-${person.hqId}` : undefined">{{ line }}</li>
                     </ul>
-                    <p v-else class="text-[14px] text-muted-foreground">Their own billet's scope, as everywhere in the portal.</p>
+                    <p v-else class="text-body text-muted-foreground">Their own billet's scope, as everywhere in the portal.</p>
                 </div>
 
                 <div class="border-t border-border px-6 py-4">
                     <div class="mb-2 flex items-center justify-between">
-                        <h3 class="text-[13px] font-semibold text-muted-foreground">Granted</h3>
+                        <h3 class="text-compact font-semibold text-muted-foreground">Granted</h3>
                         <Button v-if="isAdmin && person.userId" variant="link" size="sm" data-testid="add-grant" @click="newGrant(person.userId)">Add a grant</Button>
                     </div>
 
@@ -544,7 +544,7 @@ const entryClass = (active) => [
                                             <span class="sr-only">. This grant gives no scope while its holder is not on a serving Cav roster.</span>
                                         </Badge>
                                     </p>
-                                    <p v-if="grant.created_at" class="text-[13px] text-muted-foreground">Granted {{ forumDate(grant.created_at) }}</p>
+                                    <p v-if="grant.created_at" class="text-compact text-muted-foreground">Granted {{ forumDate(grant.created_at) }}</p>
                                 </div>
                                 <span :data-testid="`grant-status-${grant.id}`">
                                     <StatusLabel v-if="grantStatus(grant).label" :tone="grantStatus(grant).tone">{{ grantStatus(grant).label }}</StatusLabel>
@@ -559,14 +559,14 @@ const entryClass = (active) => [
                                 data-testid="edit-form"
                                 @submit.prevent="submitAct(grant)"
                             >
-                                <p v-if="acting.kind === 'renew'" class="text-[13px]">
+                                <p v-if="acting.kind === 'renew'" class="text-compact">
                                     With no date it moves on by {{ days(grant.renew_every_days) }}{{ grant.past_end ? ' from today and works again at once' : '' }}. Or pick the date it lapses next.
                                 </p>
                                 <GrantExpiryFields v-model:mode="act.mode" v-model:ends-on="act.ends_on" id-prefix="edit" :errors="act.errors" />
                                 <div class="grid gap-1.5">
-                                    <Label for="edit-reason" class="text-[13px] font-semibold">Reason</Label>
+                                    <Label for="edit-reason" class="text-compact font-semibold">Reason</Label>
                                     <Input id="edit-reason" v-model="act.reason" data-testid="edit-reason" placeholder="For the audit log" :aria-invalid="!!act.errors.reason" />
-                                    <p v-if="act.errors.reason || act.errors.http" class="text-xs text-destructive" data-testid="edit-error">{{ act.errors.reason ?? act.errors.http }}</p>
+                                    <p v-if="act.errors.reason || act.errors.http" class="text-caption text-destructive" data-testid="edit-error">{{ act.errors.reason ?? act.errors.http }}</p>
                                 </div>
                                 <div class="flex gap-2">
                                     <Button variant="primary" size="sm" type="submit" data-testid="submit-edit" :disabled="act.processing || !act.reason.trim()">
@@ -578,11 +578,11 @@ const entryClass = (active) => [
 
                             <!-- Revoke, in place. -->
                             <form v-else-if="isAdmin && isActing(grant, 'revoke')" class="mt-3 grid gap-2 border-t border-border pt-3" data-testid="revoke-form" @submit.prevent="submitAct(grant)">
-                                <p class="text-[13px]">They lose {{ grant.unit_label }} from their next page load. Their own billet's scope stays.</p>
+                                <p class="text-compact">They lose {{ grant.unit_label }} from their next page load. Their own billet's scope stays.</p>
                                 <div class="grid max-w-[440px] gap-1.5">
-                                    <Label for="revoke-reason" class="text-[13px] font-semibold">Reason</Label>
+                                    <Label for="revoke-reason" class="text-compact font-semibold">Reason</Label>
                                     <Input id="revoke-reason" v-model="act.reason" data-testid="revoke-reason" placeholder="For the audit log" :aria-invalid="!!act.errors.reason" />
-                                    <p v-if="act.errors.reason || act.errors.http" class="text-xs text-destructive" data-testid="revoke-error">{{ act.errors.reason ?? act.errors.http }}</p>
+                                    <p v-if="act.errors.reason || act.errors.http" class="text-caption text-destructive" data-testid="revoke-error">{{ act.errors.reason ?? act.errors.http }}</p>
                                 </div>
                                 <div class="mt-1 flex gap-2">
                                     <Button variant="danger" size="sm" type="submit" data-testid="submit-revoke" :disabled="act.processing || !act.reason.trim()">Revoke grant</Button>
@@ -605,7 +605,7 @@ const entryClass = (active) => [
                             </div>
                         </article>
                     </div>
-                    <p v-if="!person.grants.length" class="text-[14px] text-muted-foreground">None.</p>
+                    <p v-if="!person.grants.length" class="text-body text-muted-foreground">None.</p>
                 </div>
             </Card>
 

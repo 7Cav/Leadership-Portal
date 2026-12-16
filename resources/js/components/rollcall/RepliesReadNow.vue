@@ -105,7 +105,7 @@ async function setSigner(value) {
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px]" data-testid="replies-read-now">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption" data-testid="replies-read-now">
         <Button
             v-if="replies.canRead"
             variant="secondary"
@@ -123,7 +123,7 @@ async function setSigner(value) {
             <div class="w-48">
                 <NativeSelect
                     id="test-signer"
-                    class="h-7 text-[12px]"
+                    class="h-7 text-caption"
                     :model-value="signer?.trooperId ?? ''"
                     :disabled="savingSigner || Boolean(disabledReason)"
                     data-testid="test-signer-pick"

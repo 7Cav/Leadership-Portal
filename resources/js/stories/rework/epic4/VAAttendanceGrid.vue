@@ -69,7 +69,7 @@ const loaLine = computed(() =>
                     <template v-for="(group, index) in sections" :key="group.id">
                         <tr :class="table.row">
                             <td :class="table.td">
-                                <button type="button" class="flex items-center gap-2" :aria-expanded="index === 1"><component :is="index === 1 ? PhCaretDown : PhCaretRight" class="size-3.5 text-muted-foreground" aria-hidden="true" /><span class="font-medium">{{ group.label }}</span><span class="font-mono text-[12px] text-muted-foreground">{{ group.designation }}</span></button>
+                                <button type="button" class="flex items-center gap-2" :aria-expanded="index === 1"><component :is="index === 1 ? PhCaretDown : PhCaretRight" class="size-3.5 text-muted-foreground" aria-hidden="true" /><span class="font-medium">{{ group.label }}</span><span class="font-mono text-caption text-muted-foreground">{{ group.designation }}</span></button>
                             </td>
                             <td :class="[table.td, 'text-right tabular-nums']">{{ kpis(group.troopers).strength }}</td>
                             <td :class="[table.td, 'text-right tabular-nums']">{{ pct(kpis(group.troopers).rc) }}</td>
@@ -84,7 +84,7 @@ const loaLine = computed(() =>
                         </tr>
                         <template v-if="index === 1">
                             <tr v-for="trooper in sorted" :key="trooper.id" class="h-10 border-b border-border bg-muted/25 last:border-b-0">
-                                <td :class="[table.td, 'pl-11']"><span class="mr-1 text-[12px] text-muted-foreground">{{ trooper.rank }}</span>{{ trooper.name }}</td>
+                                <td :class="[table.td, 'pl-11']"><span class="mr-1 text-caption text-muted-foreground">{{ trooper.rank }}</span>{{ trooper.name }}</td>
                                 <td :class="table.td" colspan="5"><StatusPill :trooper="trooper" quiet-clear /></td>
                                 <td :class="table.td"><span class="flex gap-[3px]"><WeekCell v-for="(code, n) in trooper.sp" :key="n" :sp="code" :week="weeks[n]" :size="12" :current="n === last" /></span></td>
                             </tr>
@@ -93,13 +93,13 @@ const loaLine = computed(() =>
                 </tbody>
             </table>
         </div>
-        <p class="mt-2 text-[12px] text-muted-foreground">Green 90% and up, light green 75%, amber 60%, red below. Platoon HQ files a staff report instead of a roll call.</p>
+        <p class="mt-2 text-caption text-muted-foreground">Green 90% and up, light green 75%, amber 60%, red below. Platoon HQ files a staff report instead of a roll call.</p>
     </AppShell>
 
     <!-- Section scope: the attendance view of the roster -->
     <AppShell v-else active="roster" :crumbs="['Roster', 'Alpha Company', '1st Platoon', section.label]" :title="section.label">
         <template #description>
-            <span class="font-mono text-[13px]">{{ section.designation }}</span> · {{ section.leader }} · <span :class="screen === 'loa-stale' || screen === 'loa-never' ? 'font-semibold text-warning' : ''">{{ loaLine }}</span>
+            <span class="font-mono text-compact">{{ section.designation }}</span> · {{ section.leader }} · <span :class="screen === 'loa-stale' || screen === 'loa-never' ? 'font-semibold text-warning' : ''">{{ loaLine }}</span>
         </template>
         <template #actions>
             <FButton>{{ section.label }} <PhCaretDown class="size-3.5" aria-hidden="true" /></FButton>
@@ -119,11 +119,11 @@ const loaLine = computed(() =>
         </div>
 
         <dl class="mb-4 flex flex-wrap gap-x-10 gap-y-2">
-            <div><dt class="text-[12px] text-muted-foreground">Strength</dt><dd class="text-[18px] font-semibold tabular-nums">{{ k.strength }}</dd></div>
-            <div><dt class="text-[12px] text-muted-foreground">RC 30d</dt><dd class="text-[18px] font-semibold tabular-nums">{{ k.rc }}%</dd></div>
-            <div><dt class="text-[12px] text-muted-foreground">SP 30d</dt><dd class="text-[18px] font-semibold tabular-nums">{{ k.sp }}%</dd></div>
-            <div><dt class="text-[12px] text-muted-foreground">On LOA</dt><dd class="text-[18px] font-semibold tabular-nums">{{ screen === 'loa-never' ? '–' : k.loa }}<span v-if="k.review && screen !== 'loa-never'" class="ml-1 text-[12px] font-normal text-warning">+{{ k.review }} in review</span></dd></div>
-            <div><dt class="text-[12px] text-muted-foreground">At risk</dt><dd class="text-[18px] font-semibold text-destructive tabular-nums">{{ k.atRisk }}</dd></div>
+            <div><dt class="text-caption text-muted-foreground">Strength</dt><dd class="text-heading font-semibold tabular-nums">{{ k.strength }}</dd></div>
+            <div><dt class="text-caption text-muted-foreground">RC 30d</dt><dd class="text-heading font-semibold tabular-nums">{{ k.rc }}%</dd></div>
+            <div><dt class="text-caption text-muted-foreground">SP 30d</dt><dd class="text-heading font-semibold tabular-nums">{{ k.sp }}%</dd></div>
+            <div><dt class="text-caption text-muted-foreground">On LOA</dt><dd class="text-heading font-semibold tabular-nums">{{ screen === 'loa-never' ? '–' : k.loa }}<span v-if="k.review && screen !== 'loa-never'" class="ml-1 text-caption font-normal text-warning">+{{ k.review }} in review</span></dd></div>
+            <div><dt class="text-caption text-muted-foreground">At risk</dt><dd class="text-heading font-semibold text-destructive tabular-nums">{{ k.atRisk }}</dd></div>
         </dl>
 
         <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -150,7 +150,7 @@ const loaLine = computed(() =>
                         <th :class="[table.th, 'text-right']">RC 30d</th>
                         <th :class="[table.th, 'text-right']">SP 30d</th>
                         <th :class="[table.th, 'pr-6']">
-                            <span class="flex gap-[3px]" aria-hidden="true"><span v-for="n in span" :key="n" class="w-3.5 text-[11px] font-normal">{{ monthTicks[from + n - 1] ?? '' }}</span></span>
+                            <span class="flex gap-[3px]" aria-hidden="true"><span v-for="n in span" :key="n" class="w-3.5 text-micro font-normal">{{ monthTicks[from + n - 1] ?? '' }}</span></span>
                             <span class="sr-only">Last {{ span }} Cav weeks</span>
                         </th>
                     </tr>
@@ -158,10 +158,10 @@ const loaLine = computed(() =>
                 <tbody>
                     <tr v-for="trooper in sorted" :key="trooper.id" :class="[table.row, statusOf(trooper).key === 'risk' ? 'bg-destructive/5' : '']">
                         <td :class="[table.td, 'py-1.5 whitespace-nowrap']">
-                            <span class="mr-1.5 inline-block w-9 text-[12px] text-muted-foreground">{{ trooper.rank }}</span><a href="#" class="font-medium hover:underline">{{ trooper.name }}</a>
-                            <span class="block pl-[2.625rem] text-[12px] text-muted-foreground">{{ trooper.billet }}</span>
+                            <span class="mr-1.5 inline-block w-9 text-caption text-muted-foreground">{{ trooper.rank }}</span><a href="#" class="font-medium hover:underline">{{ trooper.name }}</a>
+                            <span class="block pl-[2.625rem] text-caption text-muted-foreground">{{ trooper.billet }}</span>
                         </td>
-                        <td :class="table.td"><StatusPill v-if="!(screen === 'loa-never' && trooper.loa)" :trooper="trooper" quiet-clear /><span v-else class="text-[12px] text-muted-foreground">All clear</span></td>
+                        <td :class="table.td"><StatusPill v-if="!(screen === 'loa-never' && trooper.loa)" :trooper="trooper" quiet-clear /><span v-else class="text-caption text-muted-foreground">All clear</span></td>
                         <td :class="[table.td, 'text-right tabular-nums']">{{ pct(rate(trooper, 'rc')) }}</td>
                         <td :class="[table.td, 'text-right tabular-nums']">{{ pct(rate(trooper, 'sp')) }}</td>
                         <td :class="[table.td, 'pr-6']">

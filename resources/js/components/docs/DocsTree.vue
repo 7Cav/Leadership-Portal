@@ -25,7 +25,7 @@ const holdsCurrent = (section) => section.guides.some((guide) => guide.url === p
 </script>
 
 <template>
-    <nav aria-label="Documentation" data-testid="docs-tree" class="text-[13px]">
+    <nav aria-label="Documentation" data-testid="docs-tree" class="text-compact">
         <slot name="top" />
         <Link
             href="/docs"
@@ -44,7 +44,7 @@ const holdsCurrent = (section) => section.guides.some((guide) => guide.url === p
         >
             <component :is="progress.finished.value ? PhCheckCircle : PhFlagPennant" class="size-4 text-[var(--nav-active-icon)]" aria-hidden="true" />
             Getting started
-            <span class="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{{ progress.count.value }} of {{ progress.total.value }}</span>
+            <span class="ml-auto text-caption font-normal text-muted-foreground tabular-nums">{{ progress.count.value }} of {{ progress.total.value }}</span>
         </Link>
         <details v-for="section in contents" :key="section.key" class="group mb-1.5" :open="current === null || holdsCurrent(section)">
             <summary

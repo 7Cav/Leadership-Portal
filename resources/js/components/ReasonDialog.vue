@@ -56,12 +56,12 @@ function confirm() {
 <template>
     <AlertDialog :open="open" @update:open="close">
         <AlertDialogContent class="sm:max-w-md" :data-testid="testid">
-            <AlertDialogTitle class="text-base leading-snug font-semibold">{{ title }}</AlertDialogTitle>
-            <AlertDialogDescription v-if="description" class="text-[13px] text-muted-foreground">{{ description }}</AlertDialogDescription>
+            <AlertDialogTitle class="text-section leading-snug font-semibold">{{ title }}</AlertDialogTitle>
+            <AlertDialogDescription v-if="description" class="text-compact text-muted-foreground">{{ description }}</AlertDialogDescription>
 
             <form class="space-y-3" @submit.prevent="confirm">
                 <div v-if="asksReason" class="space-y-1.5">
-                    <Label :for="`${testid}-reason`" class="text-[13px]">{{ reasonLabel }}</Label>
+                    <Label :for="`${testid}-reason`" class="text-compact">{{ reasonLabel }}</Label>
                     <Textarea
                         :id="`${testid}-reason`"
                         v-model="reason"
@@ -71,11 +71,11 @@ function confirm() {
                         :aria-describedby="`${testid}-reason-help`"
                         :aria-invalid="!!error"
                     />
-                    <p :id="`${testid}-reason-help`" class="text-xs text-muted-foreground">
+                    <p :id="`${testid}-reason-help`" class="text-caption text-muted-foreground">
                         {{ requireReason ? 'Required.' : 'Optional.' }} Saved in the audit log with the change.
                     </p>
                 </div>
-                <p v-if="error" class="text-xs text-destructive" role="alert" :data-testid="`${testid}-error`">{{ error }}</p>
+                <p v-if="error" class="text-caption text-destructive" role="alert" :data-testid="`${testid}-error`">{{ error }}</p>
 
                 <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                     <AlertDialogCancel :disabled="processing" class="mt-0">Cancel</AlertDialogCancel>

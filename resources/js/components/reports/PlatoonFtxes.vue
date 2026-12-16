@@ -106,7 +106,7 @@ function askDelete(ftx) {
 <template>
     <section class="mt-8 min-w-0" aria-labelledby="ftx-title-heading" data-testid="platoon-ftxes">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="ftx-title-heading" class="text-[16px] leading-6 font-semibold">Platoon FTXs</h2>
+            <h2 id="ftx-title-heading" class="text-section leading-6 font-semibold">Platoon FTXs</h2>
             <Button v-if="canEdit" variant="secondary" size="sm" data-testid="ftx-schedule" @click="schedule"><PhPlus aria-hidden="true" />Schedule FTX</Button>
         </div>
 
@@ -114,9 +114,9 @@ function askDelete(ftx) {
             <EmptyState v-if="!ftxes.length" :icon="PhTent" title="No platoon FTX this month" class="border-0 py-8">
                 A platoon FTX is posted in the platoon's forum, not on the 7Cav calendar. Schedule it here so the portal reads it from the game servers.
             </EmptyState>
-            <table v-else class="w-full border-collapse text-left text-[14px]">
+            <table v-else class="w-full border-collapse text-left text-body">
                 <thead>
-                    <tr class="bg-muted text-[12px] text-muted-foreground">
+                    <tr class="bg-muted text-caption text-muted-foreground">
                         <th scope="col" class="h-10 border-b border-border px-4 font-semibold">FTX</th>
                         <th scope="col" class="h-10 border-b border-border px-4 font-semibold whitespace-nowrap">Server read</th>
                         <th v-if="canEdit" scope="col" class="h-10 w-24 border-b border-border px-4"><span class="sr-only">Change</span></th>
@@ -131,8 +131,8 @@ function askDelete(ftx) {
                                     <PhArrowSquareOut class="size-3.5" aria-hidden="true" />
                                 </a>
                             </div>
-                            <div class="text-[13px] text-muted-foreground tabular-nums">{{ whenLine(ftx) }}</div>
-                            <div class="text-[13px] text-muted-foreground" data-testid="ftx-replaces-line">{{ replacesLine(ftx.sections) }}</div>
+                            <div class="text-compact text-muted-foreground tabular-nums">{{ whenLine(ftx) }}</div>
+                            <div class="text-compact text-muted-foreground" data-testid="ftx-replaces-line">{{ replacesLine(ftx.sections) }}</div>
                         </td>
                         <td class="px-4 py-3">
                             <StatusLabel :tone="readLabel(ftx.read).tone" data-testid="ftx-read">{{ readLabel(ftx.read).label }}</StatusLabel>
@@ -147,7 +147,7 @@ function askDelete(ftx) {
                 </tbody>
             </table>
         </div>
-        <p v-if="!game" class="mt-2 text-[12px] text-muted-foreground" data-testid="ftx-no-game">This platoon has no game set, so an FTX cannot be read from the game servers yet.</p>
+        <p v-if="!game" class="mt-2 text-caption text-muted-foreground" data-testid="ftx-no-game">This platoon has no game set, so an FTX cannot be read from the game servers yet.</p>
 
         <PlatoonFtxDialog
             v-model:open="dialogOpen"

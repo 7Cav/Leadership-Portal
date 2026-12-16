@@ -42,7 +42,7 @@ export const MissingValue = {
     render: () => ({
         components: { NoValue },
         template: `
-            <table class="text-[14px]">
+            <table class="text-body">
                 <tbody>
                     <tr><th class="pr-6 text-left font-medium">RC 30d</th><td class="tabular-nums">92%</td></tr>
                     <tr><th class="pr-6 text-left font-medium">SP 30d</th><td><NoValue label="No practices yet" /></td></tr>

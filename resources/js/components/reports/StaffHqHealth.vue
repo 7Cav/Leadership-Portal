@@ -90,17 +90,17 @@ function spoken(tile) {
 
 <template>
     <section
-        class="@container text-[14px]"
+        class="@container text-body"
         :class="variant === 'card' ? 'overflow-hidden rounded-md border border-border bg-card' : ''"
         :aria-label="`${health.unit.label} this week`"
         data-testid="staff-hq-health"
     >
         <header class="flex flex-wrap items-center gap-x-3 gap-y-1" :class="variant === 'card' ? 'border-b border-border px-4 py-2.5' : 'mb-2'">
-            <h2 class="font-semibold" :class="variant === 'card' ? 'text-[14px]' : 'text-[16px]'">{{ health.unit.label }}</h2>
-            <p class="text-[12px] text-muted-foreground">{{ span }}</p>
-            <label v-if="hqHref && picker" class="flex items-center gap-2 text-[12px] text-muted-foreground sm:ml-auto">
+            <h2 class="font-semibold" :class="variant === 'card' ? 'text-body' : 'text-section'">{{ health.unit.label }}</h2>
+            <p class="text-caption text-muted-foreground">{{ span }}</p>
+            <label v-if="hqHref && picker" class="flex items-center gap-2 text-caption text-muted-foreground sm:ml-auto">
                 Show
-                <NativeSelect :model-value="String(health.unit.id)" class="h-8 w-56 text-[13px]" aria-label="Show the health of" data-testid="health-hq-picker" @update:model-value="pickHq">
+                <NativeSelect :model-value="String(health.unit.id)" class="h-8 w-56 text-compact" aria-label="Show the health of" data-testid="health-hq-picker" @update:model-value="pickHq">
                     <option v-for="hq in health.hqs" :key="hq.id" :value="String(hq.id)">{{ hq.label }}</option>
                 </NativeSelect>
             </label>
@@ -110,7 +110,7 @@ function spoken(tile) {
                     :key="hq.id"
                     :href="hqHref(hq.id)"
                     preserve-scroll
-                    class="inline-flex h-7 items-center rounded-md px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="inline-flex h-7 items-center rounded-md px-2 text-compact outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="hq.id === health.unit.id ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'"
                     :aria-current="hq.id === health.unit.id ? 'true' : undefined"
                 >
@@ -128,7 +128,7 @@ function spoken(tile) {
                 :value="withUnit(tile.value, tile.unit) ?? (tile.key === 'sp' ? 'No SP marked' : null)"
                 :warn="tile.warn"
                 compact
-                :class="variant === 'section' ? '!px-3 [&_[data-slot=figure-value]]:!text-[14px]' : '[&_[data-slot=figure-value]]:!text-[18px]'"
+                :class="variant === 'section' ? '!px-3 [&_[data-slot=figure-value]]:!text-body' : '[&_[data-slot=figure-value]]:!text-heading'"
                 :data-testid="`health-${tile.key}`"
             >
                 <template v-if="tile.series.some((v) => v !== null && v !== undefined)" #trend>
@@ -136,8 +136,8 @@ function spoken(tile) {
                 </template>
             </Figure>
             <div class="col-span-2 flex flex-col gap-1 bg-card py-3 @2xl:col-span-1" :class="variant === 'section' ? 'px-3' : 'px-4'" data-testid="health-staff">
-                <dt class="text-[12px] text-muted-foreground">Staff on 1 SP</dt>
-                <dd class="font-semibold whitespace-nowrap tabular-nums" :class="variant === 'section' ? 'text-[14px]' : 'text-[18px]'">{{ staffMet.met }} of {{ staffMet.total }}</dd>
+                <dt class="text-caption text-muted-foreground">Staff on 1 SP</dt>
+                <dd class="font-semibold whitespace-nowrap tabular-nums" :class="variant === 'section' ? 'text-body' : 'text-heading'">{{ staffMet.met }} of {{ staffMet.total }}</dd>
             </div>
         </FiguresRow>
     </section>

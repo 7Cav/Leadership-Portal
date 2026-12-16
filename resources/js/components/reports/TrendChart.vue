@@ -82,8 +82,8 @@ const hoverLabel = (v) => `${weekLabel(v.week)}${v.current ? (props.live ? ', th
 <template>
     <div>
         <div class="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-            <h3 class="text-[13px] font-semibold">Last 8 weeks</h3>
-            <div class="ml-auto flex items-center gap-4 text-xs text-muted-foreground" aria-hidden="true">
+            <h3 class="text-compact font-semibold">Last 8 weeks</h3>
+            <div class="ml-auto flex items-center gap-4 text-caption text-muted-foreground" aria-hidden="true">
                 <span v-for="s in SERIES" :key="s.key" class="inline-flex items-center gap-1.5">
                     <svg width="14" height="8" class="overflow-visible">
                         <line x1="0" x2="14" y1="4" y2="4" :style="{ stroke: s.color }" stroke-width="2" />
@@ -96,7 +96,7 @@ const hoverLabel = (v) => `${weekLabel(v.week)}${v.current ? (props.live ? ', th
         </div>
 
         <div ref="box" class="relative h-[132px]">
-            <p v-if="!hasData" class="grid h-full place-items-center text-xs text-muted-foreground">
+            <p v-if="!hasData" class="grid h-full place-items-center text-caption text-muted-foreground">
                 The trend fills in as weekly reports are sent.
             </p>
             <svg
@@ -118,7 +118,7 @@ const hoverLabel = (v) => `${weekLabel(v.week)}${v.current ? (props.live ? ', th
                         class="stroke-border"
                         :stroke-dasharray="tick === low ? '' : '3 3'"
                     />
-                    <text :x="PAD.left - 6" :y="y(tick) + 3" text-anchor="end" class="fill-muted-foreground text-[10px]">{{ tick }}</text>
+                    <text :x="PAD.left - 6" :y="y(tick) + 3" text-anchor="end" class="fill-muted-foreground text-micro">{{ tick }}</text>
                 </g>
                 <text
                     v-for="(v, i) in values"
@@ -127,7 +127,7 @@ const hoverLabel = (v) => `${weekLabel(v.week)}${v.current ? (props.live ? ', th
                     :x="x(i)"
                     :y="H - 5"
                     :text-anchor="i === values.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'"
-                    class="fill-muted-foreground text-[10px]"
+                    class="fill-muted-foreground text-micro"
                     :class="{ 'font-semibold': v.current }"
                 >
                     {{ weekEndTick(v.week) }}
@@ -169,7 +169,7 @@ const hoverLabel = (v) => `${weekLabel(v.week)}${v.current ? (props.live ? ', th
             </svg>
             <div
                 v-if="hover !== null"
-                class="pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs shadow-floating"
+                class="pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-popover px-2.5 py-1.5 text-caption shadow-floating"
                 :style="{ left: `${Math.min(x(hover) + 8, W - 150)}px` }"
                 aria-hidden="true"
             >

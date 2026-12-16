@@ -101,7 +101,7 @@ const readState = (read) => {
         <div class="mb-5 flex flex-wrap items-center gap-2" data-testid="filters">
             <DropdownMenu>
                 <DropdownMenuTrigger as-child>
-                    <Button type="button" class="h-8 bg-card px-2.5 text-[13px] font-normal" data-testid="span-chip">
+                    <Button type="button" class="h-8 bg-card px-2.5 text-compact font-normal" data-testid="span-chip">
                         {{ SPAN_LABELS[filters.span] }}<PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -113,7 +113,7 @@ const readState = (read) => {
             </DropdownMenu>
             <DropdownMenu v-if="games.length > 1">
                 <DropdownMenuTrigger as-child>
-                    <Button type="button" class="h-8 bg-card px-2.5 text-[13px] font-normal" data-testid="game-chip">
+                    <Button type="button" class="h-8 bg-card px-2.5 text-compact font-normal" data-testid="game-chip">
                         {{ gameName }}<PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -127,7 +127,7 @@ const readState = (read) => {
             </DropdownMenu>
             <DropdownMenu v-if="shownServers.length > 1">
                 <DropdownMenuTrigger as-child>
-                    <Button type="button" class="h-8 bg-card px-2.5 text-[13px] font-normal" data-testid="server-chip">
+                    <Button type="button" class="h-8 bg-card px-2.5 text-compact font-normal" data-testid="server-chip">
                         {{ serverName }}<PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -159,18 +159,18 @@ const readState = (read) => {
                 <Figure label="Guests" :value="number(summary.guests)" data-testid="figure-guests" />
                 <Figure label="Player hours" :value="number(summary.playerHours)" data-testid="figure-player-hours" />
                 <Figure label="Busiest hour" :value="summary.peak ? summary.peak.players : null" unit=" players" data-testid="figure-peak">
-                    <dd v-if="summary.peak" class="mt-0.5 text-xs text-muted-foreground">{{ forumZulu(summary.peak.at) }}</dd>
+                    <dd v-if="summary.peak" class="mt-0.5 text-caption text-muted-foreground">{{ forumZulu(summary.peak.at) }}</dd>
                 </Figure>
             </FiguresRow>
 
-            <p class="-mt-4 mb-6 text-xs text-muted-foreground" data-testid="coverage">
+            <p class="-mt-4 mb-6 text-caption text-muted-foreground" data-testid="coverage">
                 {{ number(summary.hoursRead) }} server hours read since {{ forumDate(summary.firstHour) }}<template v-if="summary.hoursFailed">, {{ number(summary.hoursFailed) }} could not be read</template>.
             </p>
 
             <section class="mb-8" aria-labelledby="daily-heading" data-testid="daily">
                 <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 id="daily-heading" class="text-[15px] font-semibold">Players per day<span v-if="filters.span === 'all'" class="font-normal text-muted-foreground">, last 90 days</span></h2>
-                    <ul class="flex gap-4 text-xs text-muted-foreground" aria-hidden="true">
+                    <h2 id="daily-heading" class="text-section font-semibold">Players per day<span v-if="filters.span === 'all'" class="font-normal text-muted-foreground">, last 90 days</span></h2>
+                    <ul class="flex gap-4 text-caption text-muted-foreground" aria-hidden="true">
                         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-(--stats-members)" />Members</li>
                         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-(--stats-guests)" />Guests</li>
                     </ul>
@@ -185,7 +185,7 @@ const readState = (read) => {
                             <rect v-if="day.guests" :x="index * (barWidth + 2)" :y="CHART_HEIGHT - barHeight(day.members) - barHeight(day.guests)" :width="barWidth" :height="Math.max(0, barHeight(day.guests) - (day.members ? 2 : 0))" rx="2" class="fill-(--stats-guests)" />
                         </g>
                     </svg>
-                    <div class="mt-1 flex justify-between text-[11px] text-muted-foreground" aria-hidden="true">
+                    <div class="mt-1 flex justify-between text-micro text-muted-foreground" aria-hidden="true">
                         <span>{{ firstTick && forumDate(`${firstTick}T00:00:00Z`) }}</span>
                         <span>Most: {{ dailyMax }}</span>
                         <span>{{ lastTick && forumDate(`${lastTick}T00:00:00Z`) }}</span>
@@ -201,9 +201,9 @@ const readState = (read) => {
             </section>
 
             <section class="mb-8" aria-labelledby="heat-heading" data-testid="heatmap">
-                <h2 id="heat-heading" class="mb-2 text-[15px] font-semibold">Busiest hours <span class="font-normal text-muted-foreground">(average players on, Zulu)</span></h2>
+                <h2 id="heat-heading" class="mb-2 text-section font-semibold">Busiest hours <span class="font-normal text-muted-foreground">(average players on, Zulu)</span></h2>
                 <div class="overflow-x-auto rounded-md border border-border bg-card p-3">
-                    <table class="border-separate border-spacing-0.5 text-[11px]">
+                    <table class="border-separate border-spacing-0.5 text-micro">
                         <thead>
                             <tr>
                                 <th scope="col"><span class="sr-only">Day</span></th>
@@ -224,9 +224,9 @@ const readState = (read) => {
 
             <section class="mb-8" aria-labelledby="top-heading" data-testid="top">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <h2 id="top-heading" class="text-[15px] font-semibold">Most seen players</h2>
+                    <h2 id="top-heading" class="text-section font-semibold">Most seen players</h2>
                     <div class="inline-flex rounded-md border border-border bg-card p-0.5" role="group" aria-label="Show">
-                        <button v-for="option in WHO" :key="option.value" type="button" class="rounded px-2.5 py-1 text-[13px]" :class="filters.who === option.value ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground'" :aria-pressed="filters.who === option.value" :data-testid="`who-${option.value}`" @click="apply({ who: option.value })">
+                        <button v-for="option in WHO" :key="option.value" type="button" class="rounded px-2.5 py-1 text-compact" :class="filters.who === option.value ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground'" :aria-pressed="filters.who === option.value" :data-testid="`who-${option.value}`" @click="apply({ who: option.value })">
                             {{ option.label }}
                         </button>
                     </div>
@@ -235,17 +235,17 @@ const readState = (read) => {
                     Try a longer span or another server.
                 </EmptyState>
                 <div v-else class="max-w-[960px] overflow-x-auto rounded-md border border-border bg-card">
-                    <Table class="text-[14px]">
+                    <Table class="text-body">
                         <TableHeader>
                             <TableRow class="hover:bg-transparent">
-                                <TableHead class="w-10 text-right text-[12px]">#</TableHead>
-                                <TableHead class="text-[12px]">Player</TableHead>
-                                <TableHead class="text-[12px]">Member</TableHead>
-                                <TableHead v-if="showGame" class="text-[12px]">Game</TableHead>
-                                <TableHead class="text-right text-[12px]">Hours</TableHead>
-                                <TableHead class="text-right text-[12px]">Days</TableHead>
-                                <TableHead v-if="showMinutes" class="text-right text-[12px]">Time on</TableHead>
-                                <TableHead class="text-[12px]">Last seen</TableHead>
+                                <TableHead class="w-10 text-right text-caption">#</TableHead>
+                                <TableHead class="text-caption">Player</TableHead>
+                                <TableHead class="text-caption">Member</TableHead>
+                                <TableHead v-if="showGame" class="text-caption">Game</TableHead>
+                                <TableHead class="text-right text-caption">Hours</TableHead>
+                                <TableHead class="text-right text-caption">Days</TableHead>
+                                <TableHead v-if="showMinutes" class="text-right text-caption">Time on</TableHead>
+                                <TableHead class="text-caption">Last seen</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -268,20 +268,20 @@ const readState = (read) => {
                         </TableBody>
                     </Table>
                 </div>
-                <p class="mt-2 text-xs text-muted-foreground">Hours counts each hour a player was seen on a server. Time on is the exact time where the server reports it (CRCON).</p>
+                <p class="mt-2 text-caption text-muted-foreground">Hours counts each hour a player was seen on a server. Time on is the exact time where the server reports it (CRCON).</p>
             </section>
         </template>
 
         <section v-if="servers.length" aria-labelledby="servers-heading" data-testid="servers">
-            <h2 id="servers-heading" class="mb-2 text-[15px] font-semibold">Servers read</h2>
+            <h2 id="servers-heading" class="mb-2 text-section font-semibold">Servers read</h2>
             <div class="max-w-[960px] overflow-x-auto rounded-md border border-border bg-card">
-                <Table class="text-[14px]">
+                <Table class="text-body">
                     <TableHeader>
                         <TableRow class="hover:bg-transparent">
-                            <TableHead class="text-[12px]">Server</TableHead>
-                            <TableHead class="text-[12px]">Game</TableHead>
-                            <TableHead class="text-[12px]">Type</TableHead>
-                            <TableHead class="text-[12px]">Last read</TableHead>
+                            <TableHead class="text-caption">Server</TableHead>
+                            <TableHead class="text-caption">Game</TableHead>
+                            <TableHead class="text-caption">Type</TableHead>
+                            <TableHead class="text-caption">Last read</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>

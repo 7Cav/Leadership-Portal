@@ -398,14 +398,14 @@ function setAutoAdd(unit, on) {
     <div class="max-w-6xl space-y-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h1 class="text-xl font-semibold tracking-tight">Initial Counseling Statement</h1>
-                <p class="text-sm text-muted-foreground">
+                <h1 class="text-page-title font-semibold tracking-tight">Initial Counseling Statement</h1>
+                <p class="text-body text-muted-foreground">
                     The message your section sends a trooper who has just
                     joined, and who was sent it.
                 </p>
             </div>
             <div v-if="sections.length > 1" class="flex items-center gap-2">
-                <Label for="ics-section" class="text-xs text-muted-foreground"
+                <Label for="ics-section" class="text-caption text-muted-foreground"
                     >Section</Label
                 >
                 <NativeSelect
@@ -450,8 +450,8 @@ function setAutoAdd(unit, on) {
             <Card class="space-y-3 p-4" data-testid="ics-messages">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 class="text-sm font-semibold">Messages</h2>
-                        <p class="text-xs text-muted-foreground">
+                        <h2 class="text-body font-semibold">Messages</h2>
+                        <p class="text-caption text-muted-foreground">
                             Each trooper gets the message for how they arrived.
                             Write them under Administration, Templates, ICS.
                         </p>
@@ -480,7 +480,7 @@ function setAutoAdd(unit, on) {
                         <div
                             class="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1"
                         >
-                            <p class="text-sm font-medium">
+                            <p class="text-body font-medium">
                                 {{ message.label }}
                             </p>
                             <Badge variant="neutral" class="tabular-nums">{{
@@ -489,7 +489,7 @@ function setAutoAdd(unit, on) {
                                     : `${message.count} troopers`
                             }}</Badge>
                             <p
-                                class="text-xs text-muted-foreground"
+                                class="text-caption text-muted-foreground"
                                 data-testid="ics-message-from"
                             >
                                 {{ sourceText(message) }}
@@ -513,7 +513,7 @@ function setAutoAdd(unit, on) {
                                     <div class="w-52 shrink-0 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
                                     <NativeSelect
                                         :id="`ics-pick-${message.type}`"
-                                        class="h-7 text-xs"
+                                        class="h-7 text-caption"
                                         :model-value="
                                             String(message.picker.picked ?? '')
                                         "
@@ -544,7 +544,7 @@ function setAutoAdd(unit, on) {
                                 </template>
                                 <button
                                     type="button"
-                                    class="h-7 rounded px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    class="h-7 rounded px-2 text-caption text-muted-foreground hover:bg-muted hover:text-foreground"
                                     :aria-expanded="openMessage === message.type"
                                     :data-testid="`ics-preview-${message.type}`"
                                     @click="openMessage = openMessage === message.type ? null : message.type"
@@ -554,7 +554,7 @@ function setAutoAdd(unit, on) {
                                 <Link
                                     v-if="message.edit"
                                     :href="message.edit"
-                                    class="h-7 rounded px-2 text-xs leading-7 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    class="h-7 rounded px-2 text-caption leading-7 text-muted-foreground hover:bg-muted hover:text-foreground"
                                     :data-testid="`ics-edit-${message.type}`"
                                     >Edit</Link
                                 >
@@ -562,7 +562,7 @@ function setAutoAdd(unit, on) {
                         </div>
                         <pre
                             v-show="openMessage === message.type"
-                            class="mt-1.5 mb-1 max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-sans text-[13px] whitespace-pre-wrap wrap-anywhere"
+                            class="mt-1.5 mb-1 max-h-64 overflow-auto rounded-md border bg-muted/40 p-3 font-sans text-compact whitespace-pre-wrap wrap-anywhere"
                             :data-testid="`ics-message-body-${message.type}`"
                             >{{ message.body }}</pre
                         >
@@ -574,7 +574,7 @@ function setAutoAdd(unit, on) {
                 <div
                     class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"
                 >
-                    <h2 class="text-sm font-semibold">
+                    <h2 class="text-body font-semibold">
                         {{ section.designation }} troopers
                     </h2>
                     <!-- Send PM (Epic 11): once above the list. Greyed out until S6 switches it on. -->
@@ -607,7 +607,7 @@ function setAutoAdd(unit, on) {
                         >
                     </span>
                     <p
-                        class="text-xs text-muted-foreground tabular-nums"
+                        class="text-caption text-muted-foreground tabular-nums"
                         data-testid="ics-counts"
                     >
                         {{ counts.sent }} of {{ counts.total }} sent<template
@@ -627,13 +627,13 @@ function setAutoAdd(unit, on) {
                     class="space-y-3 border-b px-4 py-3"
                     data-testid="ics-bot-panel"
                 >
-                    <p class="text-sm">
+                    <p class="text-body">
                         Each PM goes out from your own forum account, to the
                         trooper and the section's SL and ASL.
                     </p>
                     <ul class="space-y-1">
                         <li v-for="trooper in botCandidates" :key="trooper.id">
-                            <label class="flex items-center gap-2 text-sm">
+                            <label class="flex items-center gap-2 text-body">
                                 <input
                                     type="checkbox"
                                     :checked="botPicked.includes(trooper.id)"
@@ -654,7 +654,7 @@ function setAutoAdd(unit, on) {
                     </div>
                     <p
                         v-else-if="botPicked.length > 1"
-                        class="text-xs text-muted-foreground"
+                        class="text-caption text-muted-foreground"
                     >
                         Each trooper gets the message shown on their row. To
                         change one, send it on its own.
@@ -676,7 +676,7 @@ function setAutoAdd(unit, on) {
                 </div>
                 <div
                     v-if="canMark && bot.available && bot.autoAdd.length"
-                    class="flex flex-wrap gap-4 border-b px-4 py-2 text-sm"
+                    class="flex flex-wrap gap-4 border-b px-4 py-2 text-body"
                     data-testid="ics-auto-add"
                 >
                     <label
@@ -696,14 +696,14 @@ function setAutoAdd(unit, on) {
                 <p
                     v-if="error"
                     role="alert"
-                    class="mx-4 mt-3 text-sm text-destructive"
+                    class="mx-4 mt-3 text-body text-destructive"
                     data-testid="ics-error"
                 >
                     {{ error }}
                 </p>
                 <p
                     v-if="!troopers.length"
-                    class="px-4 py-6 text-sm text-muted-foreground"
+                    class="px-4 py-6 text-body text-muted-foreground"
                 >
                     Nobody is in this section.
                 </p>
@@ -715,7 +715,7 @@ function setAutoAdd(unit, on) {
                         :data-testid="`ics-row-${trooper.id}`"
                     >
                         <div class="min-w-[12rem] flex-1">
-                            <p class="text-sm font-medium">
+                            <p class="text-body font-medium">
                                 {{ trooper.displayName }}
                                 <span
                                     class="font-normal text-muted-foreground"
@@ -726,7 +726,7 @@ function setAutoAdd(unit, on) {
                             </p>
                             <p
                                 v-if="trooper.isNew || (!canMark && kindLabel(trooper))"
-                                class="text-xs text-muted-foreground"
+                                class="text-caption text-muted-foreground"
                                 data-testid="ics-joined-more"
                             >
                                 {{ [trooper.isNew ? `New in the last ${newDays} days` : null, !canMark && kindLabel(trooper) ? `${kindLabel(trooper)} message` : null].filter(Boolean).join(" · ") }}
@@ -737,13 +737,13 @@ function setAutoAdd(unit, on) {
                             >
                                 <Label
                                     :for="`ics-kind-${trooper.id}`"
-                                    class="text-xs text-muted-foreground"
+                                    class="text-caption text-muted-foreground"
                                     >Message</Label
                                 >
                                 <div class="w-64">
                                     <NativeSelect
                                         :id="`ics-kind-${trooper.id}`"
-                                        class="h-7 text-xs"
+                                        class="h-7 text-caption"
                                         :model-value="pickedKind(trooper)"
                                         :disabled="kindBusy === trooper.id || previewing"
                                         :title="previewing ? READ_ONLY : undefined"
@@ -787,7 +787,7 @@ function setAutoAdd(unit, on) {
                                         placeholder="From, such as 1/1/A/1-7"
                                         :value="trooper.from ?? ''"
                                         :disabled="kindBusy === trooper.id || previewing"
-                                        class="h-7 w-44 rounded-md border border-input bg-card px-2 text-xs"
+                                        class="h-7 w-44 rounded-md border border-input bg-card px-2 text-caption"
                                         :data-testid="`ics-from-${trooper.id}`"
                                         @change="setFrom(trooper, $event)"
                                     />
@@ -881,7 +881,7 @@ function setAutoAdd(unit, on) {
                             >
                             <span
                                 v-if="canMark && bot.available && !trooper.sent && !trooper.hasForum"
-                                class="self-center text-xs text-muted-foreground"
+                                class="self-center text-caption text-muted-foreground"
                                 data-testid="ics-no-forum"
                                 >No forum account</span
                             >
