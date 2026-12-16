@@ -158,7 +158,7 @@ const sep = 'h-px bg-border';
                         <ToggleGroupItem value="dark" aria-label="Dark"><PhMoon class="size-3.5" /></ToggleGroupItem>
                     </ToggleGroup>
                     <RankAvatar :rank="me.rank" :initials="me.initials" size="lg" />
-                    <span class="mt-2 block text-section">{{ me.name }}</span>
+                    <span class="mt-2 block text-section font-semibold">{{ me.name }}</span>
                     <span class="block text-caption text-muted-foreground">{{ me.billet }}</span>
                     <span class="mt-2 inline-flex items-center rounded-md border bg-background px-1.5 py-0.5 text-caption">{{ scope }} and below · {{ viewing ? 'viewing' : 'Admin' }}</span>
                     <span class="mt-2 flex items-center gap-1 text-caption text-muted-foreground"><PhArrowsClockwise class="size-3.5 shrink-0" />{{ sync }}</span>
