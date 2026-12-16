@@ -40,8 +40,8 @@ const eventWhen = (event) => forumDateTime(event.start);
 </script>
 
 <template>
-    <div class="grid gap-4 text-compact" data-testid="makeup-source-form">
-        <fieldset>
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 text-compact" data-testid="makeup-source-form">
+        <fieldset class="min-w-0">
             <legend class="mb-1.5 font-medium">What did {{ name }} make up at?</legend>
             <div class="grid gap-1">
                 <label
@@ -71,17 +71,19 @@ const eventWhen = (event) => forumDateTime(event.start);
             <p v-else class="text-muted-foreground" data-testid="makeup-no-sections">No other section's practice counts as a make-up here.</p>
         </div>
 
-        <fieldset v-if="['operation', 'ftx', 'class', 'event'].includes(basis.kind)" class="grid gap-1.5" data-testid="makeup-events">
+        <fieldset v-if="['operation', 'ftx', 'class', 'event'].includes(basis.kind)" class="grid min-w-0 gap-1.5" data-testid="makeup-events">
             <legend class="mb-1 font-medium">{{ basis.kind === 'ftx' ? 'FTXs this week' : choices.game ? `${choices.game} calendar this week` : 'Calendar this week' }}</legend>
             <label
                 v-for="event in events"
                 :key="event.id"
-                class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted has-[:checked]:bg-muted"
+                class="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted has-[:checked]:bg-muted"
                 :data-event="event.id"
             >
-                <input v-model="basis.event_id" type="radio" class="size-4" :name="id('event')" :value="event.id" />
-                <span class="min-w-0 flex-1 truncate">{{ event.name }}</span>
-                <span class="text-caption text-muted-foreground tabular-nums">{{ eventWhen(event) }}</span>
+                <input v-model="basis.event_id" type="radio" class="mt-0.5 size-4 shrink-0" :name="id('event')" :value="event.id" />
+                <span class="min-w-0 flex-1">
+                    <span class="block break-words">{{ event.name }}</span>
+                    <span class="block text-caption text-muted-foreground tabular-nums">{{ eventWhen(event) }}</span>
+                </span>
             </label>
             <p v-if="!events.length" class="text-muted-foreground" data-testid="makeup-no-events">
                 {{
@@ -99,7 +101,7 @@ const eventWhen = (event) => forumDateTime(event.start);
             <Textarea :id="id('note')" v-model="basis.note" rows="2" maxlength="500" data-testid="makeup-note" />
         </div>
 
-        <fieldset v-if="basis.kind === 'class'" class="grid gap-1.5" data-testid="makeup-class-confirm">
+        <fieldset v-if="basis.kind === 'class'" class="grid min-w-0 gap-1.5" data-testid="makeup-class-confirm">
             <legend class="mb-1 font-medium">How did you confirm {{ name }} attended?</legend>
             <label class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted has-[:checked]:bg-muted">
                 <input v-model="basis.confirmed" type="radio" class="size-4" :name="id('confirmed')" :value="CONFIRMED_S7" />
@@ -109,7 +111,7 @@ const eventWhen = (event) => forumDateTime(event.start);
                 <input v-model="basis.confirmed" type="radio" class="size-4" :name="id('confirmed')" :value="CONFIRMED_GRADUATION_POST" />
                 Checked the graduation post
             </label>
-            <div v-if="basis.confirmed === CONFIRMED_GRADUATION_POST" class="grid gap-1.5 pl-8">
+            <div v-if="basis.confirmed === CONFIRMED_GRADUATION_POST" class="grid min-w-0 gap-1.5 pl-8">
                 <Label :for="id('link')">Link to the graduation post</Label>
                 <Input :id="id('link')" v-model="basis.link" type="url" inputmode="url" placeholder="https://7cav.us/threads/…" data-testid="makeup-link" />
             </div>

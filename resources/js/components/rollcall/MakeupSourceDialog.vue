@@ -42,18 +42,21 @@ function confirm() {
 
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
-        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-md" data-testid="makeup-source-dialog">
-            <DialogHeader>
+        <!-- Header and buttons stay put; only the choices scroll, so a long calendar never pushes the buttons out of reach. -->
+        <DialogContent class="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-lg" data-testid="makeup-source-dialog">
+            <DialogHeader class="shrink-0 pr-6">
                 <DialogTitle>Make-up complete</DialogTitle>
                 <DialogDescription>The make-up counts once you say what it was. Only what this section counts is on offer.</DialogDescription>
             </DialogHeader>
 
-            <MakeupSourceForm v-if="choices && trooper" v-model="basis" :choices="choices" :name="name" :id-prefix="`makeup-${trooper.id}`" />
-            <p v-else class="text-compact text-muted-foreground">The make-up choices did not load. Reload the page and try again.</p>
+            <div class="-mx-6 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6" data-testid="makeup-source-body">
+                <MakeupSourceForm v-if="choices && trooper" v-model="basis" :choices="choices" :name="name" :id-prefix="`makeup-${trooper.id}`" />
+                <p v-else class="text-compact text-muted-foreground">The make-up choices did not load. Reload the page and try again.</p>
+            </div>
 
-            <p v-if="tried && gap" class="text-compact text-destructive" role="alert" data-testid="makeup-source-missing">{{ gap }}</p>
+            <p v-if="tried && gap" class="shrink-0 text-compact text-destructive" role="alert" data-testid="makeup-source-missing">{{ gap }}</p>
 
-            <DialogFooter class="gap-2">
+            <DialogFooter class="shrink-0 gap-2">
                 <Button variant="secondary" data-testid="makeup-source-cancel" @click="emit('update:open', false)">Cancel</Button>
                 <Button variant="primary" :disabled="!choices" data-testid="makeup-source-confirm" @click="confirm">Mark make-up complete</Button>
             </DialogFooter>
