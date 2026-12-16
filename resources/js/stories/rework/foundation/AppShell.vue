@@ -87,7 +87,7 @@ const groups = computed(() => [
 </script>
 
 <template>
-    <div :class="[SCOPE, 'flex min-h-screen flex-col bg-background text-[14px] text-foreground']">
+    <div :class="[SCOPE, 'flex min-h-screen flex-col bg-background text-body text-foreground']">
         <!-- A shell bar (#bar: view as, act as, the tutorial) rides above the header, and both stay put as the page scrolls,
              as in the live shell. -->
         <div class="sticky top-0 z-30">
@@ -107,10 +107,10 @@ const groups = computed(() => [
                     <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Help"><PhQuestion class="size-[18px]" aria-hidden="true" /></button>
                     <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Notifications"><PhBell class="size-[18px]" aria-hidden="true" /></button>
                     <button type="button" class="ml-2 flex h-9 items-center gap-2.5 rounded-md pr-1.5 pl-1 hover:bg-muted">
-                        <span class="grid size-7 place-items-center rounded-full bg-[hsl(75_14%_22%)] text-[12px] font-semibold text-white">RH</span>
+                        <span class="grid size-7 place-items-center rounded-full bg-[hsl(75_14%_22%)] text-caption font-semibold text-white">RH</span>
                         <span class="text-left leading-tight">
                             <span class="block font-medium">CPT R. Hale</span>
-                            <span class="block text-[12px] text-muted-foreground">Alpha Company</span>
+                            <span class="block text-caption text-muted-foreground">Alpha Company</span>
                         </span>
                         <PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
                     </button>
@@ -122,7 +122,7 @@ const groups = computed(() => [
             <aside class="flex w-[240px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar" aria-label="Main">
                 <nav class="flex-1 px-3 py-3">
                     <div v-for="group in groups" :key="group.label ?? 'top'" class="mb-4">
-                        <p v-if="group.label" class="mb-1 px-2 text-[12px] font-semibold text-muted-foreground">{{ group.label }}</p>
+                        <p v-if="group.label" class="mb-1 px-2 text-caption font-semibold text-muted-foreground">{{ group.label }}</p>
                         <ul class="space-y-0.5">
                             <li v-for="item in group.items" :key="item.id">
                                 <a
@@ -148,7 +148,7 @@ const groups = computed(() => [
 
             <main class="relative min-w-0 flex-1 px-8 py-6">
                 <div :style="asideWidth ? { marginRight: `${asideWidth + 20}px` } : null">
-                    <nav v-if="crumbs.length" class="mb-2 flex items-center gap-1.5 text-[12px] text-muted-foreground" aria-label="Breadcrumb">
+                    <nav v-if="crumbs.length" class="mb-2 flex items-center gap-1.5 text-caption text-muted-foreground" aria-label="Breadcrumb">
                         <template v-for="(crumb, index) in crumbs" :key="crumb">
                             <PhCaretRight v-if="index > 0" class="size-3" aria-hidden="true" />
                             <a v-if="index < crumbs.length - 1" href="#" class="hover:text-foreground hover:underline">{{ crumb }}</a>
@@ -159,7 +159,7 @@ const groups = computed(() => [
                     </nav>
                     <div class="mb-5 flex flex-wrap items-start justify-between gap-4">
                         <div class="min-w-0">
-                            <h1 class="text-[24px] leading-8 font-semibold">{{ title }}</h1>
+                            <h1 class="text-page-title leading-8 font-semibold">{{ title }}</h1>
                             <p v-if="description || $slots.description" class="mt-1 text-muted-foreground"><slot name="description">{{ description }}</slot></p>
                         </div>
                         <div v-if="$slots.actions" class="flex flex-wrap gap-2"><slot name="actions" /></div>

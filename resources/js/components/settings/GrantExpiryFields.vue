@@ -26,13 +26,13 @@ function pick(days) {
 
 <template>
     <div class="grid gap-1.5">
-        <Label :for="`${props.idPrefix}-mode`" class="text-[13px] font-semibold">Ends</Label>
+        <Label :for="`${props.idPrefix}-mode`" class="text-compact font-semibold">Ends</Label>
         <NativeSelect :id="`${props.idPrefix}-mode`" v-model="mode" :data-testid="`${props.idPrefix}-mode`" :aria-invalid="!!errors.mode">
             <option value="none">No end</option>
             <option value="ends">Ends on a date</option>
             <option value="renew">Lapses until renewed</option>
         </NativeSelect>
-        <p v-if="errors.mode" class="text-xs text-destructive">{{ errors.mode }}</p>
+        <p v-if="errors.mode" class="text-caption text-destructive">{{ errors.mode }}</p>
     </div>
 
     <div v-if="mode !== 'none'" class="grid gap-1.5" :data-testid="`${props.idPrefix}-date`">
@@ -59,12 +59,12 @@ function pick(days) {
             :data-testid="`${props.idPrefix}-ends-on`"
             :aria-invalid="!!errors.ends_on"
         />
-        <p class="text-xs text-muted-foreground" :data-testid="`${props.idPrefix}-hint`">
+        <p class="text-caption text-muted-foreground" :data-testid="`${props.idPrefix}-hint`">
             <template v-if="endsOn">
                 {{ mode === 'renew' ? 'Stops working' : 'Revoked' }} after 23 59Z on {{ forumDate(endsOn) }}{{ mode === 'renew' ? ' until someone renews it.' : '.' }}
             </template>
             <template v-else>Choose a quick pick or a date.</template>
         </p>
-        <p v-if="errors.ends_on" class="text-xs text-destructive" :data-testid="`${props.idPrefix}-error`">{{ errors.ends_on }}</p>
+        <p v-if="errors.ends_on" class="text-caption text-destructive" :data-testid="`${props.idPrefix}-error`">{{ errors.ends_on }}</p>
     </div>
 </template>

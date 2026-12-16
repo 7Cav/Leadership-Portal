@@ -24,14 +24,14 @@ const BLANK = String.fromCharCode(160);
 
 <template>
     <div class="space-y-2">
-        <p class="text-xs text-muted-foreground" data-testid="diff-summary">
+        <p class="text-caption text-muted-foreground" data-testid="diff-summary">
             <template v-if="counts.added || counts.removed">
                 <span class="font-medium text-success">{{ plural(counts.added, 'line') }} added</span>,
                 <span class="font-medium text-destructive">{{ plural(counts.removed, 'line') }} removed</span>
             </template>
             <template v-else>No differences.</template>
         </p>
-        <div v-if="counts.added || counts.removed" class="max-h-96 overflow-auto rounded-md border border-border bg-muted/30 py-1 font-mono text-xs" data-testid="diff-lines">
+        <div v-if="counts.added || counts.removed" class="max-h-96 overflow-auto rounded-md border border-border bg-muted/30 py-1 font-mono text-caption" data-testid="diff-lines">
             <template v-for="(row, index) in rows" :key="index">
                 <div v-if="row.type === 'skip'" class="border-y border-border/60 bg-muted/60 px-3 py-0.5 text-muted-foreground" data-testid="diff-skip">
                     {{ plural(row.count, 'unchanged line') }}

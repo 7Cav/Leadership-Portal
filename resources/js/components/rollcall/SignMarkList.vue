@@ -52,14 +52,14 @@ watch(
 
 <template>
     <div data-testid="sign-mark">
-        <p v-if="editable" class="mt-2 hidden items-center gap-2 text-xs text-muted-foreground pointer-coarse:flex">
+        <p v-if="editable" class="mt-2 hidden items-center gap-2 text-caption text-muted-foreground pointer-coarse:flex">
             <PhHandSwipeRight class="size-4" aria-hidden="true" />Swipe a trooper right for attended at SP, left for not attended.
         </p>
 
         <slot name="capture" />
 
         <div class="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(10rem,1fr)_max-content_max-content] lg:gap-x-5">
-            <div class="col-span-full hidden grid-cols-subgrid px-5 pb-2 text-[12px] font-semibold text-muted-foreground lg:grid" aria-hidden="true">
+            <div class="col-span-full hidden grid-cols-subgrid px-5 pb-2 text-caption font-semibold text-muted-foreground lg:grid" aria-hidden="true">
                 <span>Trooper</span><span>Roll call signing</span><span>Attendance (SP)</span>
             </div>
             <ul

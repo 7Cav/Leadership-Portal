@@ -17,7 +17,7 @@ const props = defineProps({
     fallbackClass: { type: [String, Array, Object], default: null },
 });
 
-const SIZES = { sm: 'size-8 text-xs', md: 'size-10 text-xs', lg: 'size-12 text-lg' };
+const SIZES = { sm: 'size-8 text-caption', md: 'size-10 text-caption', lg: 'size-12 text-heading' };
 
 const src = computed(() => rankAvatarUrl(props.rank));
 const altText = computed(() => props.alt ?? (RANK_NAMES[String(props.rank ?? '').toUpperCase()] || props.rank || ''));

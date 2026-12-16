@@ -23,10 +23,10 @@ defineProps({
 </script>
 
 <template>
-    <Card class="gap-0 py-0 text-[13px]" aria-labelledby="staff-reports-title" data-testid="staff-reports-panel">
+    <Card class="gap-0 py-0 text-compact" aria-labelledby="staff-reports-title" data-testid="staff-reports-panel">
         <div class="border-b border-border px-4 py-3">
-            <h2 id="staff-reports-title" class="text-sm font-semibold">HQ staff reports</h2>
-            <p class="mt-0.5 text-xs text-muted-foreground">Each HQ staff member reports their accountability and presence for the week.</p>
+            <h2 id="staff-reports-title" class="text-body font-semibold">HQ staff reports</h2>
+            <p class="mt-0.5 text-caption text-muted-foreground">Each HQ staff member reports their accountability and presence for the week.</p>
             <SelfReportedNotice v-if="selfReported && notice" :game="selfReported" class="mt-2" />
         </div>
         <ul v-if="rows.length" class="divide-y divide-border">
@@ -45,12 +45,12 @@ defineProps({
                     </Badge>
                     <Badge v-else variant="bad" data-testid="staff-report-state">Did not attend</Badge>
                 </span>
-                <p v-if="row.presenceType" class="w-full text-xs text-muted-foreground" data-testid="staff-report-presence-answer">Presence: {{ presenceAnswer(row) }}</p>
-                <p v-if="row.officeHour?.note" class="w-full text-xs text-muted-foreground" data-testid="staff-report-office-hour">Office hour: {{ row.officeHour.note }}</p>
-                <p v-if="row.otherEvents" class="w-full text-xs text-muted-foreground" data-testid="staff-report-other-events">Other events: {{ row.otherEvents }}</p>
-                <p v-if="row.notes" class="w-full text-xs text-muted-foreground" data-testid="staff-report-notes">Notes: {{ row.notes }}</p>
+                <p v-if="row.presenceType" class="w-full text-caption text-muted-foreground" data-testid="staff-report-presence-answer">Presence: {{ presenceAnswer(row) }}</p>
+                <p v-if="row.officeHour?.note" class="w-full text-caption text-muted-foreground" data-testid="staff-report-office-hour">Office hour: {{ row.officeHour.note }}</p>
+                <p v-if="row.otherEvents" class="w-full text-caption text-muted-foreground" data-testid="staff-report-other-events">Other events: {{ row.otherEvents }}</p>
+                <p v-if="row.notes" class="w-full text-caption text-muted-foreground" data-testid="staff-report-notes">Notes: {{ row.notes }}</p>
             </li>
         </ul>
-        <p v-else class="px-4 py-3 text-xs text-muted-foreground" data-testid="staff-reports-empty">No HQ staff to show for this week.</p>
+        <p v-else class="px-4 py-3 text-caption text-muted-foreground" data-testid="staff-reports-empty">No HQ staff to show for this week.</p>
     </Card>
 </template>

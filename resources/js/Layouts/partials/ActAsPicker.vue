@@ -84,12 +84,12 @@ function start() {
             <DialogDescription class="sr-only">Choose a serving billet holder below you, or junior to you in your command team, to act as them, with exactly their permissions.</DialogDescription>
 
             <div v-if="chosen" class="space-y-3 p-4" data-testid="act-as-picker-confirm">
-                <p class="text-base leading-snug font-semibold">Act as {{ chosen.label }}?</p>
-                <p class="text-[13px] text-muted-foreground">
+                <p class="text-section leading-snug font-semibold">Act as {{ chosen.label }}?</p>
+                <p class="text-compact text-muted-foreground">
                     You get exactly their permissions and lose your own until you stop. Everything you change is real, and the audit log
                     records it as you acting for them.
                 </p>
-                <p v-if="submitError" role="alert" class="text-[12.5px] text-destructive" data-testid="act-as-picker-error">{{ submitError }}</p>
+                <p v-if="submitError" role="alert" class="text-caption text-destructive" data-testid="act-as-picker-error">{{ submitError }}</p>
                 <div class="flex flex-wrap justify-end gap-2">
                     <Button variant="secondary" :disabled="starting" data-testid="act-as-picker-cancel" @click="chosen = null">Cancel</Button>
                     <Button variant="danger" :disabled="starting" data-testid="act-as-picker-confirm-button" @click="start">Act as them</Button>
@@ -97,9 +97,9 @@ function start() {
             </div>
 
             <Command v-else class="rounded-none bg-transparent">
-                <CommandInput placeholder="Find a person" class="text-[14px]" aria-label="Search people to act as">
+                <CommandInput placeholder="Find a person" class="text-body" aria-label="Search people to act as">
                     <template #prefix>
-                        <span class="shrink-0 rounded-sm bg-destructive px-1.5 py-0.5 text-xs font-medium text-white">Act as</span>
+                        <span class="shrink-0 rounded-sm bg-destructive px-1.5 py-0.5 text-caption font-medium text-white">Act as</span>
                     </template>
                 </CommandInput>
 
@@ -113,36 +113,36 @@ function start() {
 
                 <div v-else-if="status === 'error'" role="alert" class="flex flex-col items-center gap-3 px-6 py-10 text-center" data-testid="act-as-error">
                     <PhWarningCircle class="size-6 text-destructive" aria-hidden="true" />
-                    <p class="max-w-[42ch] text-[13px] text-muted-foreground">The list of people did not load. Check your connection, then try again.</p>
+                    <p class="max-w-[42ch] text-compact text-muted-foreground">The list of people did not load. Check your connection, then try again.</p>
                     <Button variant="secondary" size="sm" @click="load">Try again</Button>
                 </div>
 
                 <div v-else-if="nothingToOffer" class="flex flex-col items-center gap-1.5 px-6 py-10 text-center" data-testid="act-as-empty">
-                    <p class="text-[13.5px] font-medium">Nobody to act as</p>
-                    <p class="max-w-[46ch] text-[12.5px] text-muted-foreground">
+                    <p class="text-body font-medium">Nobody to act as</p>
+                    <p class="max-w-[46ch] text-caption text-muted-foreground">
                         You can act as a serving billet holder below you, or junior to you in your own command team, and there is none right now.
                     </p>
                 </div>
 
                 <CommandList v-else class="max-h-[min(420px,60vh)] p-1" data-testid="act-as-list">
-                    <CommandEmpty class="px-6 py-8 text-[13px] text-muted-foreground">No one matches that search.</CommandEmpty>
+                    <CommandEmpty class="px-6 py-8 text-compact text-muted-foreground">No one matches that search.</CommandEmpty>
                     <CommandGroup heading="Billet holders below you">
                         <CommandItem
                             v-for="person in people"
                             :key="person.id"
                             :value="`user:${person.id}`"
                             :data-testid="`act-as-user-${person.id}`"
-                            class="gap-2.5 py-2 text-[13.5px]"
+                            class="gap-2.5 py-2 text-body"
                             @select="chosen = person"
                         >
                             <PhUser class="size-4" aria-hidden="true" />
                             <span class="min-w-0 truncate">{{ person.label }}</span>
-                            <span v-if="person.designation" class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ person.designation }}</span>
+                            <span v-if="person.designation" class="ml-auto shrink-0 font-mono text-caption text-muted-foreground">{{ person.designation }}</span>
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>
 
-                <p class="border-t px-4 py-2 text-[12px] text-muted-foreground">Everything you change while acting is real and recorded as you.</p>
+                <p class="border-t px-4 py-2 text-caption text-muted-foreground">Everything you change while acting is real and recorded as you.</p>
             </Command>
         </DialogContent>
     </Dialog>

@@ -87,8 +87,8 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
             <!-- Decorative: the rank is written next to it. -->
             <RankAvatar :rank="chipRank" :initials="chipInitials" size="sm" class="!size-7" />
             <span class="hidden min-w-0 leading-tight md:grid">
-                <span class="truncate text-[14px] font-medium" data-testid="user-menu-name">{{ chipName }}</span>
-                <span class="truncate text-[12px] text-muted-foreground" data-testid="user-menu-scope">{{ scope }}</span>
+                <span class="truncate text-body font-medium" data-testid="user-menu-name">{{ chipName }}</span>
+                <span class="truncate text-caption text-muted-foreground" data-testid="user-menu-scope">{{ scope }}</span>
             </span>
             <PhCaretDown class="size-3.5 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden="true" />
         </DropdownMenuTrigger>

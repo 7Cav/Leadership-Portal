@@ -18,11 +18,11 @@ defineProps({
 
 <template>
     <div class="flex min-w-0 flex-col bg-card" :class="compact ? 'gap-1 px-4 py-3' : 'p-3.5'" data-slot="figure">
-        <dt class="text-xs text-muted-foreground"><slot name="label">{{ label }}</slot></dt>
+        <dt class="text-caption text-muted-foreground"><slot name="label">{{ label }}</slot></dt>
         <dd class="flex items-baseline gap-2" :class="compact ? '' : 'mt-0.5'">
-            <span class="font-semibold whitespace-nowrap tabular-nums" :class="[compact ? 'text-lg' : 'text-2xl tracking-tight', { 'text-warning': warn }]" data-slot="figure-value">
+            <span class="font-semibold whitespace-nowrap tabular-nums" :class="[compact ? 'text-heading' : 'text-page-title tracking-tight', { 'text-warning': warn }]" data-slot="figure-value">
                 <NoValue v-if="value === null || value === undefined" />
-                <template v-else>{{ value }}<span v-if="unit" class="text-xs font-normal text-muted-foreground">{{ unit }}</span></template>
+                <template v-else>{{ value }}<span v-if="unit" class="text-caption font-normal text-muted-foreground">{{ unit }}</span></template>
             </span>
             <Delta :change="change" />
         </dd>

@@ -40,7 +40,7 @@ const eventWhen = (event) => forumDateTime(event.start);
 </script>
 
 <template>
-    <div class="grid gap-4 text-[13px]" data-testid="makeup-source-form">
+    <div class="grid gap-4 text-compact" data-testid="makeup-source-form">
         <fieldset>
             <legend class="mb-1.5 font-medium">What did {{ name }} make up at?</legend>
             <div class="grid gap-1">
@@ -56,7 +56,7 @@ const eventWhen = (event) => forumDateTime(event.start);
                     <input v-model="basis.kind" type="radio" class="mt-0.5 size-4" :name="id('kind')" :value="option.kind" :disabled="!option.allowed" />
                     <span class="min-w-0">
                         <span class="block font-medium">{{ option.label }}</span>
-                        <span v-if="!option.allowed" class="block text-[12px]" data-testid="makeup-kind-refused">{{ option.reason }}</span>
+                        <span v-if="!option.allowed" class="block text-caption" data-testid="makeup-kind-refused">{{ option.reason }}</span>
                     </span>
                 </label>
             </div>
@@ -81,7 +81,7 @@ const eventWhen = (event) => forumDateTime(event.start);
             >
                 <input v-model="basis.event_id" type="radio" class="size-4" :name="id('event')" :value="event.id" />
                 <span class="min-w-0 flex-1 truncate">{{ event.name }}</span>
-                <span class="text-[12px] text-muted-foreground tabular-nums">{{ eventWhen(event) }}</span>
+                <span class="text-caption text-muted-foreground tabular-nums">{{ eventWhen(event) }}</span>
             </label>
             <p v-if="!events.length" class="text-muted-foreground" data-testid="makeup-no-events">
                 {{

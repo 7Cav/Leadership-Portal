@@ -34,14 +34,14 @@ function back() {
 <template>
     <Head :title="`${copy[0]} · 7Cav Leadership Portal`" />
 
-    <main class="flex min-h-screen flex-col items-center justify-center bg-muted px-6 py-16 text-[14px] text-foreground">
+    <main class="flex min-h-screen flex-col items-center justify-center bg-muted px-6 py-16 text-body text-foreground">
         <div class="w-full max-w-[440px] rounded-lg border border-border bg-card px-10 pt-10 pb-8" data-testid="error-panel">
             <img src="/assets/cav-shield.png" alt="7th Cavalry" class="h-12 w-auto" />
-            <p class="mt-6 font-mono text-[13px] text-muted-foreground" data-testid="error-status">Error {{ status }}</p>
-            <h1 class="mt-1 text-[20px] leading-7 font-semibold" data-testid="error-title">{{ copy[0] }}</h1>
+            <p class="mt-6 font-mono text-compact text-muted-foreground" data-testid="error-status">Error {{ status }}</p>
+            <h1 class="mt-1 text-heading leading-7 font-semibold" data-testid="error-title">{{ copy[0] }}</h1>
             <p class="mt-1 text-muted-foreground" data-testid="error-text">{{ copy[1] }}</p>
 
-            <p v-if="reference" class="mt-4 text-[13px] text-muted-foreground" data-testid="error-reference">
+            <p v-if="reference" class="mt-4 text-compact text-muted-foreground" data-testid="error-reference">
                 Still happening? <a :href="TICKET_URL" class="underline underline-offset-2 hover:text-foreground">Open a ticket for S6</a> with reference
                 <span class="font-mono text-foreground">{{ reference }}</span>.
             </p>

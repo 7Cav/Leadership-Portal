@@ -111,27 +111,27 @@ const views = {
 </script>
 
 <template>
-    <div :class="[SCOPE, 'min-h-screen bg-background text-[14px] text-foreground']">
+    <div :class="[SCOPE, 'min-h-screen bg-background text-body text-foreground']">
         <!-- Sign in: an identity-provider card. -->
         <main v-if="signIn" class="flex min-h-screen flex-col items-center justify-center bg-muted px-6 py-16">
             <div :class="[panel, 'w-full max-w-[400px] px-10 pt-10 pb-8 shadow-floating']">
                 <img src="/assets/cav-shield.png" alt="7th Cavalry" class="h-12 w-auto" />
-                <h1 class="mt-6 text-[20px] leading-7 font-semibold">Sign in to Leadership Portal</h1>
+                <h1 class="mt-6 text-heading leading-7 font-semibold">Sign in to Leadership Portal</h1>
                 <p class="mt-1 text-muted-foreground">7th Cavalry Gaming Regiment</p>
 
                 <div v-if="screen === 'signin-error'" class="mt-6 rounded-md border border-destructive/40 bg-destructive/6 p-3" role="alert">
                     <p class="flex items-center gap-2 font-semibold"><PhWarningOctagon class="size-4 text-destructive" weight="fill" aria-hidden="true" />We couldn’t sign you in</p>
                     <p class="mt-1 text-foreground/80">7cav.us didn’t confirm your account. Try again, or contact S6 with this reference.</p>
-                    <p class="mt-2 font-mono text-[12px] text-muted-foreground">Reference 7C-AUTH-401 · 07 Dec 18:22Z</p>
+                    <p class="mt-2 font-mono text-caption text-muted-foreground">Reference 7C-AUTH-401 · 07 Dec 18:22Z</p>
                 </div>
 
                 <FButton variant="primary" size="lg" block href="#" class="mt-6">Continue with 7Cav SSO</FButton>
-                <p class="mt-4 flex items-start gap-2 text-[12px] text-muted-foreground">
+                <p class="mt-4 flex items-start gap-2 text-caption text-muted-foreground">
                     <PhLockSimple class="mt-px size-3.5 shrink-0" aria-hidden="true" />
                     Single sign-on through your 7cav.us forum account. Access is limited to leadership billets and staff grants.
                 </p>
             </div>
-            <nav class="mt-6 flex gap-5 text-[12px] text-muted-foreground" aria-label="Footer">
+            <nav class="mt-6 flex gap-5 text-caption text-muted-foreground" aria-label="Footer">
                 <a href="#" class="hover:text-foreground hover:underline">Help</a>
                 <a href="#" class="hover:text-foreground hover:underline">System status</a>
                 <a href="#" class="hover:text-foreground hover:underline">Privacy</a>
@@ -162,14 +162,14 @@ const views = {
                     <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Help"><PhQuestion class="size-[18px]" aria-hidden="true" /></button>
                     <button type="button" class="relative grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Notifications, 3 unread">
                         <PhBell class="size-[18px]" aria-hidden="true" />
-                        <span class="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">3</span>
+                        <span class="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-micro font-semibold text-white">3</span>
                     </button>
                     <div class="relative ml-2">
                         <button type="button" class="flex h-9 items-center gap-2.5 rounded-md pr-1.5 pl-1 hover:bg-muted" :aria-expanded="screen === 'shell'">
-                            <span class="grid size-7 place-items-center rounded-full bg-[hsl(75_14%_22%)] text-[12px] font-semibold text-white">{{ viewing ? 'JM' : me.initials }}</span>
+                            <span class="grid size-7 place-items-center rounded-full bg-[hsl(75_14%_22%)] text-caption font-semibold text-white">{{ viewing ? 'JM' : me.initials }}</span>
                             <span class="text-left leading-tight">
                                 <span class="block font-medium">{{ viewing ? `${viewedAs.rank} ${viewedAs.name}` : `${me.rank} ${me.name}` }}</span>
-                                <span class="block text-[12px] text-muted-foreground">{{ viewing ? viewedAs.scope : me.scope }}</span>
+                                <span class="block text-caption text-muted-foreground">{{ viewing ? viewedAs.scope : me.scope }}</span>
                             </span>
                             <PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
                         </button>
@@ -179,14 +179,14 @@ const views = {
                                 <span class="grid size-10 shrink-0 place-items-center rounded-full bg-[hsl(75_14%_22%)] font-semibold text-white">{{ me.initials }}</span>
                                 <div class="min-w-0">
                                     <p class="font-semibold">{{ me.rank }} {{ me.name }}</p>
-                                    <p class="text-[12px] text-muted-foreground">{{ me.billet }}</p>
-                                    <p class="mt-1 text-[12px] text-muted-foreground">Signed in with 7cav.us · Admin</p>
+                                    <p class="text-caption text-muted-foreground">{{ me.billet }}</p>
+                                    <p class="mt-1 text-caption text-muted-foreground">Signed in with 7cav.us · Admin</p>
                                 </div>
                             </div>
                             <div class="border-b border-border px-4 py-3">
-                                <p class="text-[12px] text-muted-foreground">Access scope</p>
+                                <p class="text-caption text-muted-foreground">Access scope</p>
                                 <p class="mt-0.5 font-medium">{{ me.scope }} and all units under it</p>
-                                <p class="text-[12px] text-muted-foreground">{{ me.scopeSource }}</p>
+                                <p class="text-caption text-muted-foreground">{{ me.scopeSource }}</p>
                             </div>
                             <div class="py-1">
                                 <a href="#" role="menuitem" class="flex h-9 items-center gap-2.5 px-4 hover:bg-muted"><PhEye class="size-4 text-muted-foreground" aria-hidden="true" />View as another leader</a>
@@ -204,7 +204,7 @@ const views = {
                 <aside class="flex w-[240px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar" aria-label="Main">
                     <nav class="flex-1 overflow-auto px-3 py-3">
                         <div v-for="group in navGroups" :key="group.label ?? 'top'" class="mb-4">
-                            <p v-if="group.label" class="mb-1 px-2 text-[12px] font-semibold text-muted-foreground">{{ group.label }}</p>
+                            <p v-if="group.label" class="mb-1 px-2 text-caption font-semibold text-muted-foreground">{{ group.label }}</p>
                             <ul class="space-y-0.5">
                                 <li v-for="item in group.items" :key="item.label">
                                     <a
@@ -215,7 +215,7 @@ const views = {
                                     >
                                         <component :is="item.icon" class="size-4 text-muted-foreground" aria-hidden="true" />
                                         {{ item.label }}
-                                        <span v-if="item.count" class="ml-auto rounded-full bg-warning/15 px-1.5 text-[12px] text-warning tabular-nums">{{ item.count }}</span>
+                                        <span v-if="item.count" class="ml-auto rounded-full bg-warning/15 px-1.5 text-caption text-warning tabular-nums">{{ item.count }}</span>
                                     </a>
                                 </li>
                             </ul>
@@ -228,7 +228,7 @@ const views = {
                 </aside>
 
                 <main class="relative min-w-0 flex-1 px-8 py-6">
-                    <nav class="mb-2 flex items-center gap-1.5 text-[12px] text-muted-foreground" aria-label="Breadcrumb">
+                    <nav class="mb-2 flex items-center gap-1.5 text-caption text-muted-foreground" aria-label="Breadcrumb">
                         <template v-for="(crumb, index) in crumbs[page]" :key="crumb">
                             <PhCaretRight v-if="index > 0" class="size-3" aria-hidden="true" />
                             <a v-if="index < crumbs[page].length - 1" href="#" class="hover:text-foreground hover:underline">{{ crumb }}</a>
@@ -237,7 +237,7 @@ const views = {
                     </nav>
                     <div class="mb-5 flex flex-wrap items-start justify-between gap-4" :class="page === 'org' ? 'mr-[372px]' : ''">
                         <div>
-                            <h1 class="text-[24px] leading-8 font-semibold">{{ titles[page] }}</h1>
+                            <h1 class="text-page-title leading-8 font-semibold">{{ titles[page] }}</h1>
                             <p class="mt-1 text-muted-foreground">{{ descriptions[page] }}</p>
                         </div>
                         <div class="flex gap-2">
@@ -263,7 +263,7 @@ const views = {
                                     :aria-current="view.on ? 'page' : undefined"
                                 >
                                     {{ view.label }}
-                                    <span v-if="view.count !== undefined" class="rounded-full bg-muted px-1.5 text-[12px] font-normal text-muted-foreground tabular-nums">{{ view.count }}</span>
+                                    <span v-if="view.count !== undefined" class="rounded-full bg-muted px-1.5 text-caption font-normal text-muted-foreground tabular-nums">{{ view.count }}</span>
                                 </a>
                             </nav>
 
@@ -349,11 +349,11 @@ const views = {
                                     </tbody>
                                     <tbody v-else>
                                         <tr v-for="entry in audit" :key="entry.id" :class="table.row">
-                                            <td :class="[table.td, 'whitespace-nowrap font-mono text-[13px] text-muted-foreground']">{{ entry.day.includes('Mon') ? '07 Dec' : '06 Dec' }} {{ entry.time }}</td>
+                                            <td :class="[table.td, 'whitespace-nowrap font-mono text-compact text-muted-foreground']">{{ entry.day.includes('Mon') ? '07 Dec' : '06 Dec' }} {{ entry.time }}</td>
                                             <td :class="[table.td, 'whitespace-nowrap font-semibold']">{{ entry.who }}</td>
                                             <td :class="table.td">
                                                 <span class="block">{{ entry.sentence }} {{ entry.target }}</span>
-                                                <span class="font-mono text-[12px] text-muted-foreground">{{ entry.action }}</span>
+                                                <span class="font-mono text-caption text-muted-foreground">{{ entry.action }}</span>
                                             </td>
                                             <td :class="[table.td, 'text-muted-foreground']">{{ entry.unit }}</td>
                                             <td :class="[table.td, 'text-right']"><button type="button" class="grid size-7 place-items-center rounded hover:bg-muted" :aria-label="`Open entry ${entry.id}`"><PhCaretRight class="size-4" aria-hidden="true" /></button></td>
@@ -362,7 +362,7 @@ const views = {
                                 </table>
 
                                 <!-- Pagination -->
-                                <div class="flex items-center justify-between border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
+                                <div class="flex items-center justify-between border-t border-border px-4 py-2 text-caption text-muted-foreground">
                                     <span class="tabular-nums">{{ page === 'audit' ? '1–6 of 1,284' : page === 'org' ? '1–8 of 64' : '1–5 of 5' }}</span>
                                     <div class="flex items-center gap-3">
                                         <span>Rows per page <strong class="font-medium text-foreground">25</strong></span>
@@ -379,8 +379,8 @@ const views = {
                         <aside v-if="page === 'org'" class="absolute top-0 right-0 bottom-0 w-[352px] border-l border-border bg-card" aria-label="Unit details">
                             <div class="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
                                 <div>
-                                    <p class="text-[12px] text-muted-foreground">{{ selectedUnit.kind }} · {{ selectedUnit.path }}</p>
-                                    <h2 class="mt-0.5 text-[18px] font-semibold">{{ selectedUnit.label }}</h2>
+                                    <p class="text-caption text-muted-foreground">{{ selectedUnit.kind }} · {{ selectedUnit.path }}</p>
+                                    <h2 class="mt-0.5 text-heading font-semibold">{{ selectedUnit.label }}</h2>
                                 </div>
                                 <button type="button" class="grid size-7 place-items-center rounded hover:bg-muted" aria-label="Close details"><PhX class="size-4" aria-hidden="true" /></button>
                             </div>
@@ -388,12 +388,12 @@ const views = {
                                 <a v-for="(tab, index) in ['Details', 'Grants', 'History']" :key="tab" href="#" class="-mb-px flex h-10 items-center border-b-2" :class="index === 0 ? 'border-primary font-semibold' : 'border-transparent text-muted-foreground'">{{ tab }}</a>
                             </nav>
                             <dl class="space-y-4 px-5 py-5">
-                                <div><dt class="text-[12px] text-muted-foreground">Leader</dt><dd>{{ selectedUnit.leader }}, {{ selectedUnit.leaderBillet }}</dd></div>
-                                <div><dt class="text-[12px] text-muted-foreground">Game</dt><dd>{{ selectedUnit.game }}</dd></div>
-                                <div><dt class="text-[12px] text-muted-foreground">Section practice</dt><dd>{{ selectedUnit.practice }}</dd></div>
-                                <div><dt class="text-[12px] text-muted-foreground">Troopers</dt><dd class="tabular-nums">{{ selectedUnit.troopers }}</dd></div>
-                                <div><dt class="text-[12px] text-muted-foreground">Roll call template</dt><dd><a href="#" class="underline underline-offset-2">{{ selectedUnit.template }}</a></dd></div>
-                                <div><dt class="text-[12px] text-muted-foreground">Units under it</dt><dd>{{ selectedUnit.children.join(', ') }}</dd></div>
+                                <div><dt class="text-caption text-muted-foreground">Leader</dt><dd>{{ selectedUnit.leader }}, {{ selectedUnit.leaderBillet }}</dd></div>
+                                <div><dt class="text-caption text-muted-foreground">Game</dt><dd>{{ selectedUnit.game }}</dd></div>
+                                <div><dt class="text-caption text-muted-foreground">Section practice</dt><dd>{{ selectedUnit.practice }}</dd></div>
+                                <div><dt class="text-caption text-muted-foreground">Troopers</dt><dd class="tabular-nums">{{ selectedUnit.troopers }}</dd></div>
+                                <div><dt class="text-caption text-muted-foreground">Roll call template</dt><dd><a href="#" class="underline underline-offset-2">{{ selectedUnit.template }}</a></dd></div>
+                                <div><dt class="text-caption text-muted-foreground">Units under it</dt><dd>{{ selectedUnit.children.join(', ') }}</dd></div>
                             </dl>
                             <div class="absolute right-0 bottom-0 left-0 flex justify-end gap-2 border-t border-border bg-card px-5 py-3">
                                 <FButton variant="danger">Delete</FButton>

@@ -95,19 +95,19 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
                         <span v-if="check.detail" class="sr-only">{{ check.detail }}</span>
                     </span>
                     <!-- The picked list is plain ticked lines (Story 10.17): a done check shows no count or caret; an open one keeps its fix. -->
-                    <span class="text-[12px] tabular-nums" :class="check.done || check.na ? 'sr-only' : 'font-medium text-warning'">{{ check.count }}</span>
+                    <span class="text-caption tabular-nums" :class="check.done || check.na ? 'sr-only' : 'font-medium text-warning'">{{ check.count }}</span>
                     <PhCaretDown class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-180': open.has(check.id), invisible: check.done || check.na }" aria-hidden="true" />
                 </button>
 
                 <div v-show="open.has(check.id)" :id="`check-${check.id}`" class="pr-5 pb-3 pl-12">
                     <template v-if="check.id === 'rollcall' || check.id === 'practice' || check.id === 'confirmed' || check.id === 'slot'">
-                        <p v-if="check.id === 'practice'" class="mb-2.5 text-xs text-muted-foreground">
+                        <p v-if="check.id === 'practice'" class="mb-2.5 text-caption text-muted-foreground">
                             Practice marks are recorded in roll call, where the change is audited.
                         </p>
-                        <p v-else-if="check.id === 'confirmed'" class="mb-2.5 text-xs text-muted-foreground">
+                        <p v-else-if="check.id === 'confirmed'" class="mb-2.5 text-caption text-muted-foreground">
                             Once the practice is over, use <strong>Confirm practice took place</strong> or <strong>Practice did not take place</strong> on the practice step.
                         </p>
-                        <p v-else-if="check.id === 'rollcall'" class="mb-2.5 text-xs text-muted-foreground">
+                        <p v-else-if="check.id === 'rollcall'" class="mb-2.5 text-caption text-muted-foreground">
                             Signature changes after you send stay out of this report.
                         </p>
                         <Button v-if="rollcallUrl" variant="secondary" size="sm" as-child>
@@ -116,11 +116,11 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
                     </template>
 
                     <div v-else-if="check.id === 'unaccounted'" class="space-y-3">
-                        <p v-if="!missing.length" class="text-xs text-muted-foreground">
+                        <p v-if="!missing.length" class="text-caption text-muted-foreground">
                             Nobody is marked missed without a makeup this week.
                         </p>
                         <div v-for="t in missing" :key="t.id" class="rounded-md border border-border bg-background px-3 py-2.5">
-                            <Label :for="`reason-${t.id}`" class="text-[13px]">Reason for {{ t.name }}</Label>
+                            <Label :for="`reason-${t.id}`" class="text-compact">Reason for {{ t.name }}</Label>
                             <NativeSelect
                                 :id="`reason-${t.id}`"
                                 class="mt-1.5"
@@ -133,7 +133,7 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
                                 <NativeSelectOption value="">Choose a reason</NativeSelectOption>
                                 <NativeSelectOption v-for="r in reasons" :key="r.value" :value="r.value">{{ r.label }}</NativeSelectOption>
                             </NativeSelect>
-                            <p :id="`reason-${t.id}-help`" class="mt-1.5 text-xs text-muted-foreground">
+                            <p :id="`reason-${t.id}-help`" class="mt-1.5 text-caption text-muted-foreground">
                                 {{ t.atRisk ? `Marked missed with no makeup. ${t.missed} misses in 30 days, at-risk.` : 'Marked missed with no makeup.' }}
                                 <template v-if="suggestionOf(t.id)">Suggested because {{ suggestionOf(t.id) }}. It is not saved until you keep it or choose another reason.</template>
                             </p>
@@ -159,10 +159,10 @@ const waiting = computed(() => props.children.filter((c) => c.status !== 'sent')
                         <Button variant="ghost" size="sm" @click="emit('focus', 'reviewed')">Go to confirmation</Button>
                     </div>
 
-                    <ul v-else-if="check.id === 'children'" class="space-y-1.5 text-[13px]">
+                    <ul v-else-if="check.id === 'children'" class="space-y-1.5 text-compact">
                         <li v-for="c in waiting" :key="c.id" class="flex flex-wrap items-center gap-x-2">
                             <Link v-if="weekDate" :href="`/reports/${c.id}/${weekDate}`" class="font-medium underline-offset-2 hover:underline">{{ unitLabel(c) }}</Link>
-                            <span class="text-xs text-muted-foreground">{{ c.status === 'draft' ? 'Draft, not counted until sent' : 'Not started' }}</span>
+                            <span class="text-caption text-muted-foreground">{{ c.status === 'draft' ? 'Draft, not counted until sent' : 'Not started' }}</span>
                         </li>
                     </ul>
                 </div>

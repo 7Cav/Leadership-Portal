@@ -149,7 +149,7 @@ watch(
             <text :x="PAD" :y="H + 11" font-size="8" fill="var(--muted-foreground)">0</text>
             <text :x="W - PAD" :y="H + 11" font-size="8" text-anchor="end" fill="var(--muted-foreground)">{{ Math.round(total) }}ms</text>
         </svg>
-        <p class="mt-1 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
+        <p class="mt-1 flex flex-wrap gap-x-3 text-micro text-muted-foreground">
             <span v-for="s in series" :key="s.key" class="inline-flex items-center gap-1"><i class="inline-block h-0.5 w-3" :style="{ background: s.color }" />{{ s.label }}</span>
         </p>
     </div>

@@ -17,7 +17,7 @@ defineProps({
 </script>
 
 <template>
-    <div role="alert" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-destructive/35 bg-destructive/7 px-3.5 py-2 text-[13px]" data-testid="owed-week">
+    <div role="alert" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-destructive/35 bg-destructive/7 px-3.5 py-2 text-compact" data-testid="owed-week">
         <PhWarning class="size-4 shrink-0 text-destructive" aria-hidden="true" />
         <!-- basis: on a phone the link wraps under the words instead of squeezing them into a column (13DEC26). -->
         <p class="min-w-0 flex-1 basis-[14rem]">

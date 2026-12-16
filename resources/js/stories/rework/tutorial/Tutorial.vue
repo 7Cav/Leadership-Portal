@@ -80,12 +80,12 @@ onMounted(() => {
             <template v-else>{{ reading.summary }}</template>
         </template>
         <template v-if="screen !== 'docs-home'" #actions>
-            <span class="inline-flex h-8 items-center gap-1.5 text-[13px] text-muted-foreground"><PhClock class="size-4" aria-hidden="true" />About {{ reading.minutes }} minutes</span>
+            <span class="inline-flex h-8 items-center gap-1.5 text-compact text-muted-foreground"><PhClock class="size-4" aria-hidden="true" />About {{ reading.minutes }} minutes</span>
         </template>
 
         <div class="grid grid-cols-[220px_minmax(0,1fr)] items-start gap-8" :class="screen === 'docs-home' ? '' : 'xl:grid-cols-[220px_minmax(0,1fr)_260px]'">
             <!-- The docs contents, as before: search, the getting started entry, then every section -->
-            <nav class="sticky top-[72px] space-y-4 text-[13px]" aria-label="Docs contents">
+            <nav class="sticky top-[72px] space-y-4 text-compact" aria-label="Docs contents">
                 <label class="flex h-8 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-muted-foreground">
                     <PhMagnifyingGlass class="size-4" aria-hidden="true" />
                     <span class="sr-only">Search the docs</span>
@@ -93,11 +93,11 @@ onMounted(() => {
                     <kbd :class="kbd">/</kbd>
                 </label>
                 <div>
-                    <p class="mb-1 px-2 text-[12px] font-semibold text-muted-foreground">Start here</p>
+                    <p class="mb-1 px-2 text-caption font-semibold text-muted-foreground">Start here</p>
                     <a href="#" class="flex h-7 items-center rounded-md px-2 hover:bg-muted" :class="screen === 'docs-home' ? '' : 'bg-muted font-semibold'">Getting started</a>
                 </div>
                 <div v-for="group in contents" :key="group.label">
-                    <p class="mb-1 px-2 text-[12px] font-semibold text-muted-foreground">{{ group.label }}</p>
+                    <p class="mb-1 px-2 text-caption font-semibold text-muted-foreground">{{ group.label }}</p>
                     <a v-for="item in group.items" :key="item" href="#" class="flex h-7 items-center rounded-md px-2 hover:bg-muted">{{ item }}</a>
                 </div>
             </nav>
@@ -115,7 +115,7 @@ onMounted(() => {
                             <FButton>Continue with step {{ doneGuide + 1 }}</FButton>
                         </div>
                     </div>
-                    <ol class="mt-5 grid grid-cols-4 gap-x-3 gap-y-2 border-t border-border pt-4 text-[13px]" aria-label="Tutorial progress">
+                    <ol class="mt-5 grid grid-cols-4 gap-x-3 gap-y-2 border-t border-border pt-4 text-compact" aria-label="Tutorial progress">
                         <li v-for="(step, i) in guide" :key="step.id" class="min-w-0">
                             <span class="mb-1.5 block h-1 rounded-full" :class="i < doneGuide ? 'bg-foreground/70' : 'bg-border'" aria-hidden="true" />
                             <a href="#" class="block truncate hover:underline" :class="i < doneGuide ? 'text-muted-foreground' : ''">
@@ -123,7 +123,7 @@ onMounted(() => {
                             </a>
                         </li>
                     </ol>
-                    <p class="mt-3 text-[12px] text-muted-foreground tabular-nums">{{ doneGuide }} of {{ guide.length }} done</p>
+                    <p class="mt-3 text-caption text-muted-foreground tabular-nums">{{ doneGuide }} of {{ guide.length }} done</p>
                 </section>
 
                 <section :class="[panel, 'flex flex-wrap items-center justify-between gap-4 px-6 py-4']" aria-labelledby="t-fix">
@@ -148,7 +148,7 @@ onMounted(() => {
             <template v-else>
                 <article class="max-w-[680px] min-w-0">
                     <div class="mb-6">
-                        <p class="mb-2 flex items-center text-[13px] font-semibold">
+                        <p class="mb-2 flex items-center text-compact font-semibold">
                             Step {{ stepIndex + 1 }} of {{ guide.length }}
                             <span class="ml-auto font-normal text-muted-foreground tabular-nums">{{ screen === 'step-last' ? guide.length - 1 : doneGuide }} done</span>
                         </p>
@@ -165,7 +165,7 @@ onMounted(() => {
                         </ol>
                     </div>
 
-                    <div class="space-y-4 text-[14px] leading-[22px]">
+                    <div class="space-y-4 text-body leading-[22px]">
                         <p>{{ reading.lead }}</p>
                         <template v-for="part in reading.parts" :key="part.heading">
                             <h2 class="pt-2" :class="text.section">{{ part.heading }}</h2>
@@ -173,13 +173,13 @@ onMounted(() => {
                                 <li v-for="item in part.items" :key="item">{{ item }}</li>
                             </ol>
                         </template>
-                        <p v-if="reading.note" class="rounded-md border border-border bg-muted/50 px-4 py-3 text-[13px]"><span class="font-semibold">Good to know.</span> {{ reading.note }}</p>
+                        <p v-if="reading.note" class="rounded-md border border-border bg-muted/50 px-4 py-3 text-compact"><span class="font-semibold">Good to know.</span> {{ reading.note }}</p>
                     </div>
 
                     <section v-if="reading.try" :class="[panel, 'mt-8 flex flex-wrap items-center gap-3 px-4 py-3']" aria-label="Try it">
                         <div class="min-w-0 flex-1 basis-[16rem]">
                             <p class="font-semibold">Try it</p>
-                            <p class="text-[13px] text-muted-foreground">Open the page and look for what this step describes. Come back here with your browser’s back button.</p>
+                            <p class="text-compact text-muted-foreground">Open the page and look for what this step describes. Come back here with your browser’s back button.</p>
                         </div>
                         <FButton><PhArrowSquareOut class="size-4" aria-hidden="true" />{{ reading.try }}</FButton>
                     </section>
@@ -194,11 +194,11 @@ onMounted(() => {
                         <FButton v-if="screen === 'step-last'" variant="primary" class="ml-auto"><PhCheck class="size-4" weight="bold" aria-hidden="true" />Finish the tutorial</FButton>
                         <FButton v-else variant="primary" class="ml-auto">Next step<PhArrowRight class="size-4" aria-hidden="true" /></FButton>
                     </nav>
-                    <p class="mt-6 text-[12px] text-muted-foreground">Was this step clear? <a href="#" :class="text.link">Tell S6</a></p>
+                    <p class="mt-6 text-caption text-muted-foreground">Was this step clear? <a href="#" :class="text.link">Tell S6</a></p>
                 </article>
 
                 <!-- The step list: the right rail on a wide screen -->
-                <nav :class="[panel, 'sticky top-[72px] hidden p-3 text-[13px] xl:block']" aria-labelledby="t-steps">
+                <nav :class="[panel, 'sticky top-[72px] hidden p-3 text-compact xl:block']" aria-labelledby="t-steps">
                     <h2 id="t-steps" class="mb-1.5 px-1.5 font-semibold">Getting started</h2>
                     <ol>
                         <li v-for="(step, i) in guide" :key="step.id">
@@ -209,7 +209,7 @@ onMounted(() => {
                                 :aria-current="guideState(i) === 'now' ? 'step' : undefined"
                             >
                                 <PhCheckCircle v-if="guideState(i) === 'done'" weight="fill" class="size-4 shrink-0 text-success" aria-label="Done" />
-                                <span v-else class="grid size-4 shrink-0 place-items-center rounded-full border border-current text-[10px] font-semibold tabular-nums" aria-hidden="true">{{ i + 1 }}</span>
+                                <span v-else class="grid size-4 shrink-0 place-items-center rounded-full border border-current text-micro font-semibold tabular-nums" aria-hidden="true">{{ i + 1 }}</span>
                                 <span class="min-w-0 truncate">{{ step.title }}</span>
                             </a>
                         </li>
@@ -236,7 +236,7 @@ onMounted(() => {
 
             <!-- Roll call, Sign and mark: what the coach card points at is drawn in the tutorial blue -->
             <div v-if="!finished" class="max-w-[960px] space-y-5 pb-40">
-                <ol class="flex items-center gap-2 text-[13px]" aria-label="Roll call steps">
+                <ol class="flex items-center gap-2 text-compact" aria-label="Roll call steps">
                     <li v-for="(label, i) in rollcallSteps" :key="label" class="flex items-center gap-2">
                         <PhCaretRight v-if="i > 0" class="size-3 text-muted-foreground" aria-hidden="true" />
                         <span
@@ -272,17 +272,17 @@ onMounted(() => {
                             >
                                 <td :class="table.td">
                                     <span class="font-medium">{{ trooper.rank }} {{ trooper.name }}</span>
-                                    <span class="block text-[12px] text-muted-foreground">{{ trooper.billet }}</span>
+                                    <span class="block text-caption text-muted-foreground">{{ trooper.billet }}</span>
                                 </td>
                                 <td :class="table.td">
                                     <template v-if="trooper.answer || (trooper.target && demoMarked)">{{ trooper.answer ?? 'Will attend' }}</template>
-                                    <select v-else :class="[input, 'h-7 w-[150px]! px-2 text-[13px]']" aria-label="Roll call answer for SPC Demo.K"><option>Pick an answer</option></select>
+                                    <select v-else :class="[input, 'h-7 w-[150px]! px-2 text-compact']" aria-label="Roll call answer for SPC Demo.K"><option>Pick an answer</option></select>
                                 </td>
                                 <td :class="table.td">
                                     <template v-if="trooper.mark || (trooper.target && demoMarked)">{{ trooper.mark ?? 'Present' }}</template>
-                                    <select v-else :class="[input, 'h-7 w-[130px]! px-2 text-[13px]']" aria-label="Practice mark for SPC Demo.K"><option>Set a mark</option></select>
+                                    <select v-else :class="[input, 'h-7 w-[130px]! px-2 text-compact']" aria-label="Practice mark for SPC Demo.K"><option>Set a mark</option></select>
                                 </td>
-                                <td :class="[table.td, 'text-[12px] text-muted-foreground']">{{ trooper.target ? (demoMarked ? 'You' : 'Not seen') : trooper.source }}</td>
+                                <td :class="[table.td, 'text-caption text-muted-foreground']">{{ trooper.target ? (demoMarked ? 'You' : 'Not seen') : trooper.source }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -294,7 +294,7 @@ onMounted(() => {
                     <div :class="[panel, 'mt-3 flex items-center gap-3 px-4 py-3']">
                         <input :class="[input, 'max-w-[320px]']" placeholder="Find a trooper to add" aria-label="Find a trooper to add as a guest" />
                         <FButton>Add guest</FButton>
-                        <span class="text-[13px] text-muted-foreground">No guests this week.</span>
+                        <span class="text-compact text-muted-foreground">No guests this week.</span>
                     </div>
                 </section>
 
@@ -306,7 +306,7 @@ onMounted(() => {
 
                 <div class="flex items-center gap-3 border-t border-border pt-5">
                     <FButton variant="primary">Confirm the practice</FButton>
-                    <span class="text-[13px] text-muted-foreground">{{ demoMarked ? 'Practice confirmed.' : '1 trooper still needs an answer and a mark.' }}</span>
+                    <span class="text-compact text-muted-foreground">{{ demoMarked ? 'Practice confirmed.' : '1 trooper still needs an answer and a mark.' }}</span>
                 </div>
             </div>
 

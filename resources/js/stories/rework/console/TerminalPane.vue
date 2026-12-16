@@ -33,7 +33,7 @@ const TONES = {
 <template>
     <div
         ref="pane"
-        class="console-term h-full overflow-y-auto bg-[hsl(75_10%_7%)] px-4 py-3 font-mono text-[13px] leading-[20px] whitespace-pre-wrap break-all"
+        class="console-term h-full overflow-y-auto bg-[hsl(75_10%_7%)] px-4 py-3 font-mono text-compact leading-[20px] whitespace-pre-wrap break-all"
         role="log"
         aria-label="Terminal output"
         :aria-disabled="closed || undefined"

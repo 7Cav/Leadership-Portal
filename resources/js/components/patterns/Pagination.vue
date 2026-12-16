@@ -31,12 +31,12 @@ function resize(value) {
 </script>
 
 <template>
-    <nav aria-label="Pagination" data-slot="pagination" class="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
+    <nav aria-label="Pagination" data-slot="pagination" class="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2 text-caption text-muted-foreground">
         <span class="tabular-nums" data-testid="page-range">{{ range }}</span>
         <div class="flex items-center gap-3">
             <label class="flex items-center gap-2">
                 Rows per page
-                <NativeSelect :model-value="perPage" class="h-7 w-[4.5rem] text-[12px]" data-testid="page-size" @update:model-value="resize">
+                <NativeSelect :model-value="perPage" class="h-7 w-[4.5rem] text-caption" data-testid="page-size" @update:model-value="resize">
                     <NativeSelectOption v-for="size in sizes" :key="size" :value="size">{{ size }}</NativeSelectOption>
                 </NativeSelect>
             </label>

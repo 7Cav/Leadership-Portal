@@ -61,7 +61,7 @@ async function ping(confirm = false) {
 </script>
 
 <template>
-    <span class="inline-flex items-center gap-1 text-[12px]" data-testid="discord-ping">
+    <span class="inline-flex items-center gap-1 text-caption" data-testid="discord-ping">
         <button
             v-if="!confirming"
             type="button"

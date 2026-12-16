@@ -29,7 +29,7 @@ const spoken = computed(() => {
 </script>
 
 <template>
-    <span v-if="change" class="inline-flex items-center gap-0.5 text-[12px] font-medium whitespace-nowrap tabular-nums" :class="tone" :data-tone="change.tone ?? 'neutral'" data-testid="delta">
+    <span v-if="change" class="inline-flex items-center gap-0.5 text-caption font-medium whitespace-nowrap tabular-nums" :class="tone" :data-tone="change.tone ?? 'neutral'" data-testid="delta">
         <span aria-hidden="true">{{ mark }}{{ size }}</span><span class="sr-only">{{ spoken }} compared with the last sent report</span>
     </span>
 </template>

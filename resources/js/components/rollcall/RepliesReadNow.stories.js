@@ -12,8 +12,8 @@ const inHeader = (replies) => ({
         components: { RepliesReadNow },
         setup: () => ({ replies, TROOPERS }),
         template: `
-            <div class="max-w-[960px] p-6 text-[13px]">
-                <h2 class="text-[18px] font-semibold">2 troopers still need a choice</h2>
+            <div class="max-w-[960px] p-6 text-compact">
+                <h2 class="text-heading font-semibold">2 troopers still need a choice</h2>
                 <p class="mt-1 max-w-[70ch] text-muted-foreground">Signings come from the thread and SP from the server. Change any that are wrong.</p>
                 <RepliesReadNow class="mt-2" :section-id="7" week="2026-10-03" :replies="replies" :troopers="TROOPERS" />
             </div>`,

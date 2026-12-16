@@ -69,7 +69,7 @@ function submit() {
                     <Label for="add-staff-group-name">Name</Label>
                     <Input id="add-staff-group-name" v-model="name" data-testid="add-staff-group-name" maxlength="255" placeholder="Such as Member Advocate" />
                 </div>
-                <p v-if="error" role="alert" class="text-xs text-destructive" data-testid="add-staff-group-error">{{ error }}</p>
+                <p v-if="error" role="alert" class="text-caption text-destructive" data-testid="add-staff-group-error">{{ error }}</p>
                 <DialogFooter>
                     <Button type="button" variant="ghost" :disabled="sending" @click="open = false">Cancel</Button>
                     <Button variant="primary" type="submit" data-testid="add-staff-group-submit" :disabled="sending || !name.trim()">{{ sending ? 'Adding' : 'Add group' }}</Button>

@@ -38,7 +38,7 @@ const TONE = { good: 'text-success', bad: 'text-destructive' };
             <div :class="[panel, 'mb-4 flex items-center gap-4 px-4 py-3']">
                 <div class="min-w-0 flex-1">
                     <p class="font-semibold">Your staff report, Alpha Company HQ</p>
-                    <p class="text-[12px] text-muted-foreground">Not sent yet · due {{ week.due }}</p>
+                    <p class="text-caption text-muted-foreground">Not sent yet · due {{ week.due }}</p>
                 </div>
                 <FButton variant="primary">Send your staff report</FButton>
             </div>
@@ -47,13 +47,13 @@ const TONE = { good: 'text-success', bad: 'text-destructive' };
 
             <section :class="[panel, 'mb-5']" aria-labelledby="a-health">
                 <header class="flex items-center justify-between border-b border-border px-4 py-2.5">
-                    <h2 id="a-health" class="text-[14px] font-semibold">{{ health.unit }} this week</h2>
+                    <h2 id="a-health" class="text-body font-semibold">{{ health.unit }} this week</h2>
                     <FButton size="sm" variant="ghost">{{ health.unit }} <PhCaretDown class="size-3.5" aria-hidden="true" /></FButton>
                 </header>
                 <dl class="grid grid-cols-5 divide-x divide-border">
                     <div v-for="tile in health.tiles" :key="tile.key" class="px-4 py-3">
-                        <dt class="text-[12px] text-muted-foreground">{{ tile.label }}</dt>
-                        <dd class="mt-0.5 text-[18px] font-semibold tabular-nums">{{ tile.value }}</dd>
+                        <dt class="text-caption text-muted-foreground">{{ tile.label }}</dt>
+                        <dd class="mt-0.5 text-heading font-semibold tabular-nums">{{ tile.value }}</dd>
                         <dd class="mt-1 h-6"><Sparkline :points="tile.series" :label="tile.label" :width="120" :height="22" /></dd>
                     </div>
                 </dl>
@@ -61,7 +61,7 @@ const TONE = { good: 'text-success', bad: 'text-destructive' };
 
             <div class="mb-3 flex items-center gap-1 border-b border-border" role="tablist">
                 <button v-for="tab in [{ label: 'All', n: counts.all, on: true }, { label: 'Not sent', n: counts.notSent }, { label: 'Missed the rule', n: counts.missed }]" :key="tab.label" type="button" role="tab" :aria-selected="!!tab.on" class="-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3" :class="tab.on ? 'border-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'">
-                    {{ tab.label }} <span class="text-[12px] text-muted-foreground tabular-nums">{{ tab.n }}</span>
+                    {{ tab.label }} <span class="text-caption text-muted-foreground tabular-nums">{{ tab.n }}</span>
                 </button>
             </div>
 
@@ -73,15 +73,15 @@ const TONE = { good: 'text-success', bad: 'text-destructive' };
                         <thead><tr :class="table.headRow"><th :class="table.th">Name</th><th :class="table.th">Status</th><th :class="table.th">Reported</th><th :class="table.th">1 SP a week</th></tr></thead>
                         <tbody>
                             <tr v-for="row in group.rows" :key="row.id" :class="[table.row, 'h-auto']">
-                                <td :class="[table.td, 'py-2.5']"><a href="#" class="font-medium hover:underline">{{ row.name }}</a><span class="block text-[12px] text-muted-foreground">{{ row.billet }}</span></td>
+                                <td :class="[table.td, 'py-2.5']"><a href="#" class="font-medium hover:underline">{{ row.name }}</a><span class="block text-caption text-muted-foreground">{{ row.billet }}</span></td>
                                 <td :class="[table.td, 'py-2.5']">
                                     <span class="flex flex-col items-start gap-1"><FBadge :tone="STATUS[row.status].tone">{{ STATUS[row.status].label }}</FBadge><FBadge v-if="row.owesPrevious" tone="warn">Last week not sent</FBadge></span>
                                 </td>
                                 <td :class="[table.td, 'py-2.5']">
                                     <template v-if="row.status === 'sent'">
                                         <span class="flex items-center gap-1.5">{{ row.attended }}<PhWarning v-if="row.discrepancy || row.conflict" class="size-4 text-warning" weight="fill" :aria-label="row.discrepancy ?? row.conflict" /></span>
-                                        <span class="block text-[12px] text-muted-foreground">Presence: {{ row.presence }}<template v-if="row.presenceCheck"> · <span :class="TONE[row.presenceCheck.tone]">{{ row.presenceCheck.text }}</span></template></span>
-                                        <span v-if="row.notes" class="block truncate text-[12px] text-muted-foreground">Notes: {{ row.notes }}</span>
+                                        <span class="block text-caption text-muted-foreground">Presence: {{ row.presence }}<template v-if="row.presenceCheck"> · <span :class="TONE[row.presenceCheck.tone]">{{ row.presenceCheck.text }}</span></template></span>
+                                        <span v-if="row.notes" class="block truncate text-caption text-muted-foreground">Notes: {{ row.notes }}</span>
                                     </template>
                                     <span v-else class="text-muted-foreground">{{ row.own ? 'Yours, not sent yet' : '–' }}</span>
                                 </td>

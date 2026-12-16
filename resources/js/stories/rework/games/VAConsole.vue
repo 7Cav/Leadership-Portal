@@ -36,11 +36,11 @@ const compact = computed(() => flyout.value !== null);
         <div class="mb-4 flex items-center justify-between gap-4 border-b border-border">
             <div class="flex items-center gap-1" role="tablist">
                 <button v-for="item in [{ id: 'games', label: 'Games', n: list.length }, { id: 'servers', label: 'Servers', n: servers.length }]" :key="item.id" type="button" role="tab" :aria-selected="tab === item.id" class="-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3" :class="tab === item.id ? 'border-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'">
-                    {{ item.label }}<span class="text-[12px] font-normal text-muted-foreground">{{ item.n }}</span>
+                    {{ item.label }}<span class="text-caption font-normal text-muted-foreground">{{ item.n }}</span>
                 </button>
             </div>
             <!-- The credentials, as one quiet line: they live in env, so the page can only say whether they are set. -->
-            <p class="flex items-center gap-3 pb-2 text-[12px] text-muted-foreground">
+            <p class="flex items-center gap-3 pb-2 text-caption text-muted-foreground">
                 <span v-for="key in keys" :key="key.interface" class="flex items-center gap-1">
                     <PhCheckCircle v-if="key.set" class="size-3.5 text-success" weight="fill" aria-hidden="true" />
                     <PhWarningCircle v-else class="size-3.5 text-warning" weight="fill" aria-hidden="true" />
@@ -69,18 +69,18 @@ const compact = computed(() => flyout.value !== null);
                     <tbody>
                         <tr v-for="game in list" :key="game.id" :class="[table.row, game.retired ? 'text-muted-foreground' : '', (screen === 'game-edit' && game.slug === editing.slug) || (failing && game.slug === down.game) ? 'bg-muted/60' : '']">
                             <td :class="[table.td, 'py-2.5']">
-                                <p class="flex items-center gap-2 font-semibold whitespace-nowrap">{{ game.name }}<span class="font-mono text-[11px] font-semibold text-muted-foreground">{{ game.abbreviation }}</span><FBadge v-if="game.retired">Retired</FBadge></p>
-                                <p class="text-[12px] whitespace-nowrap text-muted-foreground">{{ game.identities }} identities · {{ game.sections }} sections</p>
+                                <p class="flex items-center gap-2 font-semibold whitespace-nowrap">{{ game.name }}<span class="font-mono text-micro font-semibold text-muted-foreground">{{ game.abbreviation }}</span><FBadge v-if="game.retired">Retired</FBadge></p>
+                                <p class="text-caption whitespace-nowrap text-muted-foreground">{{ game.identities }} identities · {{ game.sections }} sections</p>
                             </td>
                             <td v-if="!compact" :class="table.td">
                                 {{ game.idKinds[0] }}<span v-if="game.idKinds.length > 1" class="text-muted-foreground"> +{{ game.idKinds.length - 1 }}</span>
-                                <a v-if="game.pendingAccountLinks" href="#" class="block text-[12px] underline underline-offset-2">Apply {{ game.pendingAccountLinks }} Steam and Epic links</a>
+                                <a v-if="game.pendingAccountLinks" href="#" class="block text-caption underline underline-offset-2">Apply {{ game.pendingAccountLinks }} Steam and Epic links</a>
                             </td>
                             <td :class="table.td">{{ INTERFACES[game.interface].label }}</td>
                             <td :class="table.td">
                                 <FBadge :tone="READING[game.reading].tone">{{ READING[game.reading].label }}</FBadge>
-                                <p v-if="game.reading === 'ok'" class="mt-0.5 text-[12px] whitespace-nowrap text-muted-foreground">Last read {{ game.lastRead }}</p>
-                                <p v-else-if="game.reading === 'failing'" class="mt-0.5 text-[12px] whitespace-nowrap text-muted-foreground">On BattleMetrics meanwhile</p>
+                                <p v-if="game.reading === 'ok'" class="mt-0.5 text-caption whitespace-nowrap text-muted-foreground">Last read {{ game.lastRead }}</p>
+                                <p v-else-if="game.reading === 'failing'" class="mt-0.5 text-caption whitespace-nowrap text-muted-foreground">On BattleMetrics meanwhile</p>
                             </td>
                             <td :class="[table.td, 'w-[96px] text-right']">
                                 <span class="inline-flex items-center gap-1">
@@ -94,7 +94,7 @@ const compact = computed(() => flyout.value !== null);
             </div>
 
             <section v-if="!failing && screen === 'games'" class="mt-8" aria-labelledby="a-check">
-                <h2 id="a-check" class="text-[16px] font-semibold">Identities to check <span class="font-normal text-muted-foreground">{{ toCheck.length }}</span></h2>
+                <h2 id="a-check" class="text-section font-semibold">Identities to check <span class="font-normal text-muted-foreground">{{ toCheck.length }}</span></h2>
                 <p class="mb-3 text-muted-foreground">Saved before the ID checks existed. Nothing was changed; fix each one on Game identities.</p>
                 <div :class="table.wrap">
                     <table :class="table.table">
@@ -102,8 +102,8 @@ const compact = computed(() => flyout.value !== null);
                         <tbody>
                             <tr v-for="row in toCheck" :key="row.id" :class="table.row">
                                 <td :class="[table.td, 'font-medium']">{{ row.trooper }}</td>
-                                <td :class="table.td">{{ row.game }}<span class="block text-[12px] text-muted-foreground">{{ row.idKind }}</span></td>
-                                <td :class="[table.td, 'font-mono text-[12px]']">{{ row.platformId }}</td>
+                                <td :class="table.td">{{ row.game }}<span class="block text-caption text-muted-foreground">{{ row.idKind }}</span></td>
+                                <td :class="[table.td, 'font-mono text-caption']">{{ row.platformId }}</td>
                                 <td :class="[table.td, 'py-2']"><span v-for="problem in row.problems" :key="problem" class="block">{{ problem }}</span></td>
                             </tr>
                         </tbody>
@@ -114,7 +114,7 @@ const compact = computed(() => flyout.value !== null);
 
         <!-- Servers, sorted -->
         <template v-else>
-            <p class="mb-5 text-[13px] text-muted-foreground">Fetched {{ fetched.at }}. Only a training server you select is read for attendance.</p>
+            <p class="mb-5 text-compact text-muted-foreground">Fetched {{ fetched.at }}. Only a training server you select is read for attendance.</p>
             <ServerSort />
         </template>
 
@@ -122,22 +122,22 @@ const compact = computed(() => flyout.value !== null);
             <!-- Edit or add a game -->
             <div v-if="flyout === 'edit'" class="flex h-full flex-col">
                 <header class="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-                    <h2 class="text-[16px] font-semibold">{{ `Edit ${editing.name}` }}</h2>
+                    <h2 class="text-section font-semibold">{{ `Edit ${editing.name}` }}</h2>
                     <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Close"><PhX class="size-4" aria-hidden="true" /></button>
                 </header>
                 <form class="flex-1 space-y-4 overflow-y-auto px-5 py-4" @submit.prevent>
                     <div class="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
-                        <label class="block"><span class="mb-1.5 block text-[13px] font-semibold">Name</span><input :class="input" :value="editing.name" placeholder="Hell Let Loose" /></label>
-                        <label class="block"><span class="mb-1.5 block text-[13px] font-semibold">Short</span><input :class="[input, 'font-mono uppercase']" :value="editing.abbreviation" maxlength="6" /></label>
+                        <label class="block"><span class="mb-1.5 block text-compact font-semibold">Name</span><input :class="input" :value="editing.name" placeholder="Hell Let Loose" /></label>
+                        <label class="block"><span class="mb-1.5 block text-compact font-semibold">Short</span><input :class="[input, 'font-mono uppercase']" :value="editing.abbreviation" maxlength="6" /></label>
                     </div>
-                    <p class="-mt-2 text-[12px] text-muted-foreground">The short name shows on Org structure. Left blank, it is made from the name.</p>
+                    <p class="-mt-2 text-caption text-muted-foreground">The short name shows on Org structure. Left blank, it is made from the name.</p>
 
                     <fieldset>
-                        <legend class="mb-1.5 text-[13px] font-semibold">Player ID kinds</legend>
+                        <legend class="mb-1.5 text-compact font-semibold">Player ID kinds</legend>
                         <ul class="space-y-1.5">
                             <li v-for="(kind, index) in editing.idKinds" :key="index" class="flex items-center gap-2">
                                 <input :class="input" :value="kind" :aria-label="`Player ID kind ${index + 1}`" placeholder="Steam ID" />
-                                <span v-if="index === 0" class="w-[64px] shrink-0 text-[12px] text-muted-foreground">Default</span>
+                                <span v-if="index === 0" class="w-[64px] shrink-0 text-caption text-muted-foreground">Default</span>
                                 <button v-else type="button" class="grid size-8 w-[64px] shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted" :aria-label="`Remove ${kind}`"><PhX class="size-4" aria-hidden="true" /></button>
                             </li>
                         </ul>
@@ -145,40 +145,40 @@ const compact = computed(() => flyout.value !== null);
                     </fieldset>
 
                     <label class="block">
-                        <span class="mb-1.5 block text-[13px] font-semibold">Attendance read by</span>
+                        <span class="mb-1.5 block text-compact font-semibold">Attendance read by</span>
                         <select :class="select"><option>{{ INTERFACES[editing.interface].label }}</option></select>
-                        <span class="mt-1 block text-[12px] text-muted-foreground">None yet: leaders mark by hand until it is set up. None possible: always by hand, and reports say it is self-reported.</span>
+                        <span class="mt-1 block text-caption text-muted-foreground">None yet: leaders mark by hand until it is set up. None possible: always by hand, and reports say it is self-reported.</span>
                     </label>
 
                     <label class="block">
-                        <span class="mb-1.5 block text-[13px] font-semibold">Calendar tags</span>
+                        <span class="mb-1.5 block text-compact font-semibold">Calendar tags</span>
                         <input :class="input" :value="editing.eventTags.join(', ')" placeholder="[HLL], HLL |" />
-                        <span class="mt-1 block text-[12px] text-muted-foreground">Text in a calendar event's title that marks it as this game's, separated by commas.</span>
+                        <span class="mt-1 block text-caption text-muted-foreground">Text in a calendar event's title that marks it as this game's, separated by commas.</span>
                     </label>
 
                     <div class="flex gap-2 border-t border-border pt-4"><FButton variant="primary">{{ 'Save changes' }}</FButton><FButton variant="ghost">Cancel</FButton></div>
-                    <p v-if="flyout === 'edit'" class="text-[12px] text-muted-foreground">In use by {{ hll.identities }} identities, so it can be retired but not deleted.</p>
+                    <p v-if="flyout === 'edit'" class="text-caption text-muted-foreground">In use by {{ hll.identities }} identities, so it can be retired but not deleted.</p>
                 </form>
             </div>
 
             <!-- A game's connections, opened from its Reading status -->
             <div v-else-if="flyout === 'connections'" class="flex h-full flex-col">
                 <header class="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-                    <div><h2 class="text-[16px] font-semibold">Hell Let Loose reading</h2><p class="text-muted-foreground">CRCON, falling back to BattleMetrics</p></div>
+                    <div><h2 class="text-section font-semibold">Hell Let Loose reading</h2><p class="text-muted-foreground">CRCON, falling back to BattleMetrics</p></div>
                     <button type="button" class="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Close"><PhX class="size-4" aria-hidden="true" /></button>
                 </header>
                 <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
                     <ul class="divide-y divide-border rounded-md border border-border">
                         <li v-for="source in down.sources" :key="`${source.server}-${source.interface}`" class="px-3 py-2.5">
-                            <p class="flex items-center justify-between gap-2"><span class="font-medium">{{ source.server }}</span><span class="text-[12px] text-muted-foreground">{{ INTERFACES[source.interface].label }}{{ source.fallback ? ' · fallback' : '' }}</span></p>
-                            <p v-if="source.failing" class="text-[12px] text-destructive">Failing since {{ down.since }}. Last good read {{ source.lastRead }}</p>
-                            <p v-else class="text-[12px] text-muted-foreground">Last read {{ source.lastRead }}</p>
+                            <p class="flex items-center justify-between gap-2"><span class="font-medium">{{ source.server }}</span><span class="text-caption text-muted-foreground">{{ INTERFACES[source.interface].label }}{{ source.fallback ? ' · fallback' : '' }}</span></p>
+                            <p v-if="source.failing" class="text-caption text-destructive">Failing since {{ down.since }}. Last good read {{ source.lastRead }}</p>
+                            <p v-else class="text-caption text-muted-foreground">Last read {{ source.lastRead }}</p>
                         </li>
                     </ul>
                     <div>
                         <div class="flex items-center justify-between"><p class="font-semibold">Test connection</p><FButton size="sm"><PhPlugsConnected class="size-4" aria-hidden="true" />Test again</FButton></div>
-                        <p class="text-[12px] text-muted-foreground">Last tested {{ down.testedAt }}</p>
-                        <ul class="mt-2 space-y-1 text-[13px]">
+                        <p class="text-caption text-muted-foreground">Last tested {{ down.testedAt }}</p>
+                        <ul class="mt-2 space-y-1 text-compact">
                             <li v-for="outcome in down.test" :key="`${outcome.server}-${outcome.interface}`" class="flex items-center gap-2">
                                 <PhCheckCircle v-if="outcome.ok" class="size-4 text-success" weight="fill" aria-hidden="true" />
                                 <PhWarningCircle v-else class="size-4 text-destructive" weight="fill" aria-hidden="true" />
@@ -186,7 +186,7 @@ const compact = computed(() => flyout.value !== null);
                             </li>
                         </ul>
                     </div>
-                    <p class="border-t border-border pt-4 text-[12px] text-muted-foreground">The CRCON key is set in env (<span class="font-mono">CRCON_API_KEY</span>). Replace it there and test again; this page cannot change it.</p>
+                    <p class="border-t border-border pt-4 text-caption text-muted-foreground">The CRCON key is set in env (<span class="font-mono">CRCON_API_KEY</span>). Replace it there and test again; this page cannot change it.</p>
                 </div>
             </div>
         </template>

@@ -16,7 +16,7 @@ const phone = useMediaQuery('(max-width: 639px)');
     <div
         v-if="active"
         role="status"
-        class="flex h-9 items-center gap-3 bg-changelog px-4 text-[13px] text-white max-sm:h-auto max-sm:min-h-9 max-sm:px-3 max-sm:py-1"
+        class="flex h-9 items-center gap-3 bg-changelog px-4 text-compact text-white max-sm:h-auto max-sm:min-h-9 max-sm:px-3 max-sm:py-1"
         data-slot="shell-bar"
         data-tone="tutorial"
         data-testid="tutorial-banner"

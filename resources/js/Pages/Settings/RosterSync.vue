@@ -301,25 +301,25 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
     <template v-if="tab === 'roster'">
         <dl v-if="figures" class="mb-5 flex flex-wrap gap-x-10 gap-y-2 border-b border-border pb-5" data-testid="sync-figures">
             <div>
-                <dt class="text-[12px] text-muted-foreground">Last successful sync</dt>
+                <dt class="text-caption text-muted-foreground">Last successful sync</dt>
                 <dd class="font-semibold tabular-nums" :class="rosterState.stale && 'text-warning'">{{ lastGood }}</dd>
             </div>
             <div>
-                <dt class="text-[12px] text-muted-foreground">Next sync</dt>
+                <dt class="text-caption text-muted-foreground">Next sync</dt>
                 <dd class="font-semibold tabular-nums"><NoValue v-if="!nextSync" /><template v-else>{{ nextSync }}</template></dd>
             </div>
             <div>
-                <dt class="text-[12px] text-muted-foreground">Troopers in the cache</dt>
+                <dt class="text-caption text-muted-foreground">Troopers in the cache</dt>
                 <dd class="font-semibold tabular-nums">{{ figures.troopers.toLocaleString('en-US') }}</dd>
             </div>
             <div>
-                <dt class="text-[12px] text-muted-foreground">Not placed in a section</dt>
+                <dt class="text-caption text-muted-foreground">Not placed in a section</dt>
                 <dd class="font-semibold tabular-nums" :class="figures.unplaced > 0 && 'text-warning'">{{ figures.unplaced }}</dd>
             </div>
         </dl>
 
         <section class="overflow-clip rounded-md border border-border bg-card" aria-label="Roster sync runs" data-testid="runs">
-            <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-[14px]">
+            <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-body">
                 <DropdownMenu>
                     <DropdownMenuTrigger
                         class="flex h-8 items-center gap-1.5 rounded-md border border-input bg-muted px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -350,7 +350,7 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <!-- Quiet runs succeeded and changed nothing: most hourly runs. Hidden by default, one click shows them. -->
-                <p v-if="quietCount > 0" class="ml-auto text-[13px] text-muted-foreground" data-testid="quiet-runs">
+                <p v-if="quietCount > 0" class="ml-auto text-compact text-muted-foreground" data-testid="quiet-runs">
                     <template v-if="quietShown">Showing {{ quietLabel }} that changed nothing.</template>
                     <template v-else>{{ quietLabel }} that changed nothing {{ quietCount === 1 ? 'is' : 'are' }} hidden.</template>
                     <button type="button" class="ml-1 text-foreground underline underline-offset-2" data-testid="quiet-runs-toggle" @click="setFilter('quiet', quietShown ? null : 'shown')">
@@ -359,9 +359,9 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                 </p>
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-[14px]">
+                <table class="w-full text-body">
                     <thead>
-                        <tr class="border-b border-border text-left text-[12px] text-muted-foreground">
+                        <tr class="border-b border-border text-left text-caption text-muted-foreground">
                             <th scope="col" class="h-9 px-3 font-medium">Started (Zulu)</th>
                             <th scope="col" class="h-9 px-3 font-medium">Status</th>
                             <th scope="col" class="h-9 px-3 text-right font-medium">Changed</th>
@@ -373,7 +373,7 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                     <tbody>
                         <tr v-for="run in runs.data" :key="run.id" class="border-b border-border/60 last:border-0 hover:bg-muted/50" :data-testid="`run-${run.id}`">
                             <td class="px-3 py-2 whitespace-nowrap">
-                                <Link :href="href({ tab, page: runs.page > 1 ? runs.page : null, run: run.id })" preserve-scroll class="font-mono text-[13px] hover:underline">{{ at(run.startedAt) }}</Link>
+                                <Link :href="href({ tab, page: runs.page > 1 ? runs.page : null, run: run.id })" preserve-scroll class="font-mono text-compact hover:underline">{{ at(run.startedAt) }}</Link>
                             </td>
                             <td class="px-3 py-2"><StatusLabel :tone="status(run).tone">{{ status(run).label }}</StatusLabel></td>
                             <td class="px-3 py-2 text-right tabular-nums" :title="changedTitle(run)">{{ changed(run).toLocaleString('en-US') }}</td>
@@ -401,15 +401,15 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
         </section>
 
         <RecordFlyout v-if="selected" v-model:open="flyoutOpen" :title="at(selected.startedAt)" kind="Roster sync run">
-            <p class="text-[14px] text-muted-foreground" data-testid="run-summary">{{ summary }}</p>
+            <p class="text-body text-muted-foreground" data-testid="run-summary">{{ summary }}</p>
             <Notice v-if="selected.status === 'failure' && selected.error" tone="critical" :title="selected.internal ? 'The portal broke while syncing' : 'The run stopped'" class="mt-4" data-testid="run-error">
                 {{ selected.error }}
             </Notice>
             <Notice v-else-if="selected.status === 'partial' && selected.error" tone="warning" :title="`${plural(selected.errored, 'row')} skipped`" class="mt-4" data-testid="run-error">
                 {{ selected.error }}
             </Notice>
-            <h3 class="mt-5 mb-2 text-[13px] font-semibold">Moves between units</h3>
-            <ul class="divide-y divide-border rounded-md border border-border text-[13px]" data-testid="run-changes">
+            <h3 class="mt-5 mb-2 text-compact font-semibold">Moves between units</h3>
+            <ul class="divide-y divide-border rounded-md border border-border text-compact" data-testid="run-changes">
                 <li v-for="(change, index) in selected.changes" :key="index" class="flex items-start gap-3 px-3 py-2">
                     <StatusLabel :tone="CHANGE[change.kind].tone">{{ CHANGE[change.kind].label }}</StatusLabel>
                     <span class="min-w-0 flex-1">
@@ -421,11 +421,11 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                     {{ selected.status === 'failure' ? 'No placement moves recorded before the run stopped.' : 'This run moved nobody between units.' }}
                 </li>
             </ul>
-            <p class="mt-2 text-[12px] text-muted-foreground">Rank and billet changes are kept on each trooper, not per run.</p>
+            <p class="mt-2 text-caption text-muted-foreground">Rank and billet changes are kept on each trooper, not per run.</p>
         </RecordFlyout>
 
-        <h2 class="mt-8 mb-3 text-[16px] font-semibold">Last org import</h2>
-        <div class="rounded-md border border-border bg-card p-4 text-[14px]" data-testid="last-import">
+        <h2 class="mt-8 mb-3 text-section font-semibold">Last org import</h2>
+        <div class="rounded-md border border-border bg-card p-4 text-body" data-testid="last-import">
             <p>
                 <template v-if="lastImport"><strong class="font-semibold">{{ at(lastImport.at) }}</strong><template v-if="lastImport.by"> by {{ lastImport.by }}</template></template>
                 <template v-else>The org structure has not been imported from the Cav roster yet.</template>
@@ -445,13 +445,13 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                     </li>
                 </ul>
                 <template v-if="importResult.skippedTitles?.length">
-                    <p class="mt-3 text-[12px] font-semibold text-muted-foreground">Skipped {{ plural(importResult.skippedTitles.length, 'position') }}, designation not recognized</p>
+                    <p class="mt-3 text-caption font-semibold text-muted-foreground">Skipped {{ plural(importResult.skippedTitles.length, 'position') }}, designation not recognized</p>
                     <ul class="mt-1 space-y-1">
-                        <li v-for="title in importResult.skippedTitles" :key="title" class="font-mono text-[13px]">{{ title }}</li>
+                        <li v-for="title in importResult.skippedTitles" :key="title" class="font-mono text-compact">{{ title }}</li>
                     </ul>
                 </template>
             </template>
-            <p v-else-if="lastImport" class="mt-2 text-[12px] text-muted-foreground">The full report shows here after an import run from this page.</p>
+            <p v-else-if="lastImport" class="mt-2 text-caption text-muted-foreground">The full report shows here after an import run from this page.</p>
         </div>
     </template>
 
@@ -475,8 +475,8 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                         :data-testid="`run-${run.id}`"
                     >
                         <span class="min-w-0">
-                            <span class="block font-mono text-[13px]">{{ at(run.startedAt) }}</span>
-                            <span class="block truncate text-[12px] text-muted-foreground">{{ listWho(run) }}</span>
+                            <span class="block font-mono text-compact">{{ at(run.startedAt) }}</span>
+                            <span class="block truncate text-caption text-muted-foreground">{{ listWho(run) }}</span>
                         </span>
                         <StatusLabel :tone="status(run).tone">{{ status(run).label }}</StatusLabel>
                     </Link>
@@ -488,7 +488,7 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
         <section class="min-w-0 rounded-md border border-border bg-card" aria-labelledby="run-title" data-testid="run-detail">
             <header v-if="selected" class="flex flex-wrap items-baseline justify-between gap-3 border-b border-border px-5 py-3">
                 <h2 id="run-title" class="font-semibold">Run {{ at(selected.startedAt) }}</h2>
-                <p class="text-[12px] text-muted-foreground tabular-nums" data-testid="run-summary">{{ summary }}</p>
+                <p class="text-caption text-muted-foreground tabular-nums" data-testid="run-summary">{{ summary }}</p>
             </header>
             <h2 v-else id="run-title" class="sr-only">Kept for review</h2>
 
@@ -499,16 +499,16 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
 
                 <!-- What the picked run could not read. -->
                 <div v-if="selected?.loa?.problems.length" class="mb-5" data-testid="loa-unread">
-                    <h3 class="mb-2 text-[14px] font-semibold">Threads this run could not read</h3>
-                    <ul class="divide-y divide-border rounded-md border border-border text-[14px]">
+                    <h3 class="mb-2 text-body font-semibold">Threads this run could not read</h3>
+                    <ul class="divide-y divide-border rounded-md border border-border text-body">
                         <li v-for="problem in selected.loa.problems" :key="problem.text" class="flex items-center gap-4 px-4 py-2">
                             <span class="min-w-0 flex-1">{{ problem.text }}</span>
-                            <a v-if="threadHref(problem.threadId)" :href="threadHref(problem.threadId)" target="_blank" rel="noopener noreferrer" class="inline-flex shrink-0 items-center gap-1 text-[13px] underline underline-offset-2">
+                            <a v-if="threadHref(problem.threadId)" :href="threadHref(problem.threadId)" target="_blank" rel="noopener noreferrer" class="inline-flex shrink-0 items-center gap-1 text-compact underline underline-offset-2">
                                 Thread <PhArrowSquareOut class="size-3.5" aria-hidden="true" />
                             </a>
                         </li>
                     </ul>
-                    <p v-if="selected.loa.unread > selected.loa.problems.length" class="mt-2 text-[12px] text-muted-foreground">{{ selected.loa.unread - selected.loa.problems.length }} more not listed.</p>
+                    <p v-if="selected.loa.unread > selected.loa.problems.length" class="mt-2 text-caption text-muted-foreground">{{ selected.loa.unread - selected.loa.problems.length }} more not listed.</p>
                 </div>
 
                 <!-- The posts kept for review now, whichever run read them. -->
@@ -517,24 +517,24 @@ const nextSync = computed(() => (props.figures?.nextSyncAt ? `${forumDate(props.
                         <PhWarning v-if="review.total" class="size-4 text-warning" weight="fill" aria-hidden="true" />Not read, kept for review
                         <span class="font-normal text-muted-foreground tabular-nums">{{ review.total }}</span>
                     </h3>
-                    <p class="mt-0.5 mb-3 text-[12px] text-muted-foreground">Never guessed, never counted as absence. Fixed on the forum, they are read on the next run.</p>
+                    <p class="mt-0.5 mb-3 text-caption text-muted-foreground">Never guessed, never counted as absence. Fixed on the forum, they are read on the next run.</p>
                     <EmptyState v-if="!review.rows.length" :icon="PhCheckCircle" title="Nothing kept for review" class="rounded-md border border-border py-10" data-testid="review-none">Every leave post the sync found could be read.</EmptyState>
-                    <div v-else class="divide-y divide-border rounded-md border border-border text-[14px]">
+                    <div v-else class="divide-y divide-border rounded-md border border-border text-body">
                         <div v-for="row in review.rows" :key="row.id" class="grid grid-cols-1 items-center gap-2 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:gap-4" data-testid="review-row">
                             <span>
                                 <span class="font-medium">{{ row.trooper }}</span>
-                                <span class="block font-mono text-[12px] text-muted-foreground">{{ [row.unit, row.type].filter(Boolean).join(' · ') }}</span>
+                                <span class="block font-mono text-caption text-muted-foreground">{{ [row.unit, row.type].filter(Boolean).join(' · ') }}</span>
                             </span>
                             <span>
-                                <span v-if="row.raw" class="font-mono text-[13px]">{{ row.raw }}</span>
-                                <span class="block text-[12px] text-muted-foreground">{{ row.why ?? 'The dates could not be read' }}</span>
+                                <span v-if="row.raw" class="font-mono text-compact">{{ row.raw }}</span>
+                                <span class="block text-caption text-muted-foreground">{{ row.why ?? 'The dates could not be read' }}</span>
                             </span>
-                            <a v-if="threadHref(row.threadId)" :href="threadHref(row.threadId)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[13px] underline underline-offset-2">
+                            <a v-if="threadHref(row.threadId)" :href="threadHref(row.threadId)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-compact underline underline-offset-2">
                                 Thread <PhArrowSquareOut class="size-3.5" aria-hidden="true" />
                             </a>
                         </div>
                     </div>
-                    <p v-if="review.total > review.rows.length" class="mt-2 text-[12px] text-muted-foreground">{{ review.total - review.rows.length }} more not listed.</p>
+                    <p v-if="review.total > review.rows.length" class="mt-2 text-caption text-muted-foreground">{{ review.total - review.rows.length }} more not listed.</p>
                 </div>
             </div>
         </section>

@@ -76,10 +76,10 @@ function save() {
 
 <template>
     <section :class="nested ? '' : 'rounded-lg border border-border p-4'" data-testid="accountability">
-        <h2 class="flex items-center gap-2 font-semibold" :class="columns ? 'text-[14px]' : 'text-sm'">
+        <h2 class="flex items-center gap-2 font-semibold" :class="columns ? 'text-body' : 'text-body'">
             <PhListChecks v-if="!columns" class="size-4" aria-hidden="true" />{{ title }}
         </h2>
-        <p v-if="columns" class="text-[13px] text-muted-foreground" data-testid="accountability-source">
+        <p v-if="columns" class="text-compact text-muted-foreground" data-testid="accountability-source">
             {{ current.source === 'own' ? `Set for this ${current.type ?? 'unit'}` : 'The default' }}
         </p>
 
@@ -108,7 +108,7 @@ function save() {
                 </Button>
             </div>
         </form>
-        <ul v-else class="mt-2 list-disc pl-5 text-sm" data-testid="accountability-list">
+        <ul v-else class="mt-2 list-disc pl-5 text-body" data-testid="accountability-list">
             <li v-for="key in current.options" :key="key">{{ labelOf(key) }}</li>
         </ul>
     </section>

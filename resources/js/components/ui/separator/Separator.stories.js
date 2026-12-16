@@ -9,7 +9,7 @@ export const Orientations = {
     render: () => ({
         components: { Separator },
         template: `
-            <div class="max-w-sm text-[13px]">
+            <div class="max-w-sm text-compact">
                 <p>Roster</p>
                 <Separator class="my-3" />
                 <div class="flex h-5 items-center gap-3">

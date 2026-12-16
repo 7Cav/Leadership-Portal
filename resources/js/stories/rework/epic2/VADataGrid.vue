@@ -33,10 +33,10 @@ const views = computed(() => [
             <FButton variant="primary"><PhArrowsClockwise class="size-4" aria-hidden="true" />Sync now</FButton>
         </template>
         <dl class="mb-5 flex flex-wrap gap-x-10 gap-y-2 border-b border-border pb-5">
-            <div><dt class="text-[12px] text-muted-foreground">Last successful sync</dt><dd class="font-semibold tabular-nums">Mon 7 Dec 17:02Z</dd></div>
-            <div><dt class="text-[12px] text-muted-foreground">Next sync</dt><dd class="font-semibold tabular-nums">Mon 7 Dec 21:02Z</dd></div>
-            <div><dt class="text-[12px] text-muted-foreground">Troopers in the cache</dt><dd class="font-semibold tabular-nums">1,184</dd></div>
-            <div><dt class="text-[12px] text-muted-foreground">Not placed in a section</dt><dd class="font-semibold text-warning tabular-nums">3</dd></div>
+            <div><dt class="text-caption text-muted-foreground">Last successful sync</dt><dd class="font-semibold tabular-nums">Mon 7 Dec 17:02Z</dd></div>
+            <div><dt class="text-caption text-muted-foreground">Next sync</dt><dd class="font-semibold tabular-nums">Mon 7 Dec 21:02Z</dd></div>
+            <div><dt class="text-caption text-muted-foreground">Troopers in the cache</dt><dd class="font-semibold tabular-nums">1,184</dd></div>
+            <div><dt class="text-caption text-muted-foreground">Not placed in a section</dt><dd class="font-semibold text-warning tabular-nums">3</dd></div>
         </dl>
         <div :class="[panel, 'overflow-hidden']">
             <div class="flex items-center gap-2 border-b border-border px-3 py-2">
@@ -57,7 +57,7 @@ const views = computed(() => [
                 </thead>
                 <tbody>
                     <tr v-for="run in runs" :key="run.id" :class="table.row">
-                        <td :class="[table.td, 'whitespace-nowrap font-mono text-[13px]']">{{ run.at.slice(4) }}</td>
+                        <td :class="[table.td, 'whitespace-nowrap font-mono text-compact']">{{ run.at.slice(4) }}</td>
                         <td :class="table.td"><FBadge :tone="RUN_STATUS[run.status].tone">{{ RUN_STATUS[run.status].label }}</FBadge></td>
                         <td :class="[table.td, 'text-right tabular-nums']">{{ run.trooper.toLocaleString('en-US') }}</td>
                         <td :class="[table.td, 'text-right tabular-nums']">{{ run.changed }}</td>
@@ -68,15 +68,15 @@ const views = computed(() => [
                 </tbody>
             </table>
         </div>
-        <h2 class="mt-8 mb-3 text-[16px] font-semibold">Last org import</h2>
+        <h2 class="mt-8 mb-3 text-section font-semibold">Last org import</h2>
         <div :class="[panel, 'p-4']">
             <p>
                 <strong class="font-semibold">{{ lastImport.at }}</strong> by {{ lastImport.by }}: created {{ lastImport.created.units }} units and {{ lastImport.created.mappings }} billet
                 mappings; {{ lastImport.unchanged.units }} units and {{ lastImport.unchanged.mappings }} mappings were already up to date.
             </p>
-            <p class="mt-3 text-[12px] font-semibold text-muted-foreground">Skipped {{ lastImport.skipped.length }} positions</p>
+            <p class="mt-3 text-caption font-semibold text-muted-foreground">Skipped {{ lastImport.skipped.length }} positions</p>
             <ul class="mt-1 space-y-1">
-                <li v-for="item in lastImport.skipped" :key="item.title"><span class="font-mono text-[13px]">{{ item.title }}</span> <span class="text-muted-foreground">· {{ item.why }}</span></li>
+                <li v-for="item in lastImport.skipped" :key="item.title"><span class="font-mono text-compact">{{ item.title }}</span> <span class="text-muted-foreground">· {{ item.why }}</span></li>
             </ul>
         </div>
     </AppShell>
@@ -109,7 +109,7 @@ const views = computed(() => [
                 :aria-current="view.on ? 'page' : undefined"
             >
                 {{ view.label }}
-                <span class="rounded-full px-1.5 text-[12px] font-normal tabular-nums" :class="view.warn ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground'">{{ view.count }}</span>
+                <span class="rounded-full px-1.5 text-caption font-normal tabular-nums" :class="view.warn ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground'">{{ view.count }}</span>
             </a>
         </nav>
 
@@ -129,7 +129,7 @@ const views = computed(() => [
             <!-- Empty: everyone placed. -->
             <div v-if="screen === 'unplaced-none'" class="grid place-items-center px-6 py-16 text-center">
                 <PhCheckCircle class="size-8 text-success" weight="duotone" aria-hidden="true" />
-                <p class="mt-3 text-[16px] font-semibold">All synced troopers are placed</p>
+                <p class="mt-3 text-section font-semibold">All synced troopers are placed</p>
                 <p class="mt-1 max-w-[48ch] text-muted-foreground">The 17:02Z sync put every trooper in a section. Anyone it cannot place shows up here.</p>
             </div>
 
@@ -147,9 +147,9 @@ const views = computed(() => [
                     <tr v-for="trooper in unplaced" :key="trooper.id" :class="[table.row, trooper.id === 1 ? 'bg-muted' : '']">
                         <td :class="table.td">
                             <span class="font-semibold">{{ trooper.rank }} {{ trooper.name }}</span>
-                            <span class="block text-[12px] text-muted-foreground">Cav ID {{ trooper.cavId }}</span>
+                            <span class="block text-caption text-muted-foreground">Cav ID {{ trooper.cavId }}</span>
                         </td>
-                        <td :class="[table.td, 'font-mono text-[13px]']">{{ trooper.reported }}</td>
+                        <td :class="[table.td, 'font-mono text-compact']">{{ trooper.reported }}</td>
                         <td :class="[table.td, 'text-muted-foreground']">{{ trooper.why }}</td>
                         <td :class="[table.td, 'text-right']"><FButton size="sm">Place…</FButton></td>
                     </tr>
@@ -174,7 +174,7 @@ const views = computed(() => [
                                 <PhCaretDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
                                 <span class="font-semibold">{{ section.label }}</span>
                                 <span class="font-normal text-muted-foreground tabular-nums">{{ section.troopers.filter((trooper) => trooper.status === 'active').length }}</span>
-                                <span class="font-mono text-[12px] font-normal text-muted-foreground">{{ section.designation }}</span>
+                                <span class="font-mono text-caption font-normal text-muted-foreground">{{ section.designation }}</span>
                             </span>
                         </th>
                     </tr>
@@ -187,7 +187,7 @@ const views = computed(() => [
                         <td :class="table.td">{{ trooper.billet }}</td>
                         <td :class="[table.td, 'text-muted-foreground']">{{ trooper.mos }}</td>
                         <td :class="table.td">
-                            <span v-if="trooper.status === 'departed'" class="inline-flex flex-wrap items-center gap-2"><FBadge>Departed</FBadge><span class="text-[12px]">{{ trooper.departed }}</span></span>
+                            <span v-if="trooper.status === 'departed'" class="inline-flex flex-wrap items-center gap-2"><FBadge>Departed</FBadge><span class="text-caption">{{ trooper.departed }}</span></span>
                             <span v-else class="inline-flex items-center gap-2">
                                 <FBadge tone="good">Active</FBadge>
                                 <FBadge v-if="trooper.source === 'manual'" tone="info">Placed by hand</FBadge>
@@ -204,27 +204,27 @@ const views = computed(() => [
             <form class="flex h-full flex-col" aria-labelledby="place-title" @submit.prevent>
                 <div class="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
                     <div>
-                        <p class="text-[12px] text-muted-foreground">Place in a section</p>
-                        <h2 id="place-title" class="mt-0.5 text-[18px] font-semibold">PVT D. Hollis</h2>
+                        <p class="text-caption text-muted-foreground">Place in a section</p>
+                        <h2 id="place-title" class="mt-0.5 text-heading font-semibold">PVT D. Hollis</h2>
                     </div>
                     <button type="button" class="grid size-7 place-items-center rounded hover:bg-muted" aria-label="Close"><PhX class="size-4" aria-hidden="true" /></button>
                 </div>
                 <div class="flex-1 space-y-5 px-5 py-5">
                     <dl class="space-y-2">
-                        <div><dt class="text-[12px] text-muted-foreground">Cav roster says</dt><dd class="font-mono text-[13px]">Trooper 4/1/A/1-7</dd></div>
-                        <div><dt class="text-[12px] text-muted-foreground">Why it was not placed</dt><dd>No 4th Section exists in 1st Platoon</dd></div>
+                        <div><dt class="text-caption text-muted-foreground">Cav roster says</dt><dd class="font-mono text-compact">Trooper 4/1/A/1-7</dd></div>
+                        <div><dt class="text-caption text-muted-foreground">Why it was not placed</dt><dd>No 4th Section exists in 1st Platoon</dd></div>
                     </dl>
                     <label class="block">
                         <span class="mb-1.5 block font-semibold">Section</span>
                         <select :class="select"><option v-for="option in sectionOptions" :key="option" :selected="option === '3rd Section'">{{ option }}</option></select>
-                        <span class="mt-1.5 block text-[12px] text-muted-foreground">Suggested from the designation: 3rd Section is the nearest one in 1st Platoon.</span>
+                        <span class="mt-1.5 block text-caption text-muted-foreground">Suggested from the designation: 3rd Section is the nearest one in 1st Platoon.</span>
                     </label>
                     <label class="block">
                         <span class="mb-1.5 block font-semibold">Reason <span class="font-normal text-muted-foreground">(required)</span></span>
                         <textarea :class="[input, 'h-24 py-2']" placeholder="Why this section?" required value="4th Section folded into 3rd on 1 Dec; the Cav roster is not updated yet." />
-                        <span class="mt-1.5 block text-[12px] text-muted-foreground">Kept in the audit log with your name.</span>
+                        <span class="mt-1.5 block text-caption text-muted-foreground">Kept in the audit log with your name.</span>
                     </label>
-                    <p class="rounded-md bg-muted px-3 py-2.5 text-[12px] text-muted-foreground">
+                    <p class="rounded-md bg-muted px-3 py-2.5 text-caption text-muted-foreground">
                         This placement stays when the roster syncs. Once the Cav roster gives PVT Hollis a section that exists, that one wins and this placement is cleared.
                     </p>
                 </div>

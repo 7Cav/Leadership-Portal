@@ -49,11 +49,11 @@ const servers = computed(() => props.practices.servers ?? []);
                 <PhMagnifyingGlass aria-hidden="true" />Find a make-up
             </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" :side-offset="6" class="w-[360px] max-w-[calc(100vw-2rem)] bg-card p-4 text-[14px]" data-testid="makeup-finder-popover">
+        <PopoverContent align="end" :side-offset="6" class="w-[360px] max-w-[calc(100vw-2rem)] bg-card p-4 text-body" data-testid="makeup-finder-popover">
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <p class="font-semibold">{{ practices.state === 'no_game' ? 'No practices to point to' : heading }}</p>
-                    <p v-if="!empty" class="text-[12px] text-muted-foreground" data-testid="makeup-finder-week">
+                    <p v-if="!empty" class="text-caption text-muted-foreground" data-testid="makeup-finder-week">
                         {{ weekLabel(practices.week) }}. Attending one counts as {{ name }}'s make-up.
                     </p>
                 </div>
@@ -62,7 +62,7 @@ const servers = computed(() => props.practices.servers ?? []);
                 </button>
             </div>
 
-            <p v-if="empty" class="mt-2 text-[12px] text-muted-foreground" data-testid="makeup-finder-empty">{{ empty }}</p>
+            <p v-if="empty" class="mt-2 text-caption text-muted-foreground" data-testid="makeup-finder-empty">{{ empty }}</p>
             <fieldset v-else class="mt-3" data-testid="makeup-finder-list">
                 <legend class="sr-only">Practices to point {{ name }} to</legend>
                 <label
@@ -77,16 +77,16 @@ const servers = computed(() => props.practices.servers ?? []);
                     <span class="min-w-0 flex-1 truncate font-medium">{{ item.designation }}</span>
                     <Badge v-if="item.ended" variant="neutral">Ended</Badge>
                     <Badge v-else-if="item.moved" variant="info" title="Moved off its usual slot this week">Moved</Badge>
-                    <span class="text-[12px] tabular-nums" data-testid="makeup-finder-when">{{ practiceWhen(item.start) }}</span>
+                    <span class="text-caption tabular-nums" data-testid="makeup-finder-when">{{ practiceWhen(item.start) }}</span>
                 </label>
             </fieldset>
 
-            <p v-if="!empty && servers.length" class="mt-2 text-[12px] text-muted-foreground" data-testid="makeup-finder-servers">
+            <p v-if="!empty && servers.length" class="mt-2 text-caption text-muted-foreground" data-testid="makeup-finder-servers">
                 {{ servers.length === 1 ? 'Server' : 'Servers' }}: {{ servers.join(', ') }}
             </p>
 
             <div v-if="pmHref" class="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-                <span class="text-[12px] text-muted-foreground">{{ choice ? `The PM names ${choice.designation}` : empty ? '' : 'Pick one to name it in the PM' }}</span>
+                <span class="text-caption text-muted-foreground">{{ choice ? `The PM names ${choice.designation}` : empty ? '' : 'Pick one to name it in the PM' }}</span>
                 <Button as-child size="sm" variant="secondary">
                     <a :href="pmHref" target="_blank" rel="noopener noreferrer" data-testid="makeup-finder-pm">
                         <PhEnvelopeSimple aria-hidden="true" />Send makeup PM

@@ -113,7 +113,7 @@ function onEdited(value) {
 
 <template>
     <section aria-labelledby="step-4-title" class="max-w-[760px]" data-testid="rollcall-close">
-        <h2 id="step-4-title" tabindex="-1" class="text-[18px] font-semibold outline-none">Close for review</h2>
+        <h2 id="step-4-title" tabindex="-1" class="text-heading font-semibold outline-none">Close for review</h2>
         <p class="mt-1 text-muted-foreground tabular-nums" data-testid="close-attendance">
             {{ counts.present }} attended<template v-if="counts.makeup"> · {{ counts.makeup }} make-up complete</template> · {{ counts.missed }} not attended<template v-if="counts.unsigned"> · {{ counts.unsigned }} unsigned</template> · {{ counts.loa }} on
             LOA. Two things before the report goes out.
@@ -121,10 +121,10 @@ function onEdited(value) {
 
         <ol class="mt-6 space-y-6">
             <li class="flex gap-4" data-testid="close-post">
-                <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold" aria-hidden="true">1</span>
+                <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-caption font-semibold" aria-hidden="true">1</span>
                 <div class="min-w-0 flex-1">
                     <h3 class="font-semibold">Update the forum post with every mark</h3>
-                    <p class="text-[12px] text-muted-foreground">
+                    <p class="text-caption text-muted-foreground">
                         Copy it and edit the post you made<template v-if="posted"> on {{ forumDate(posted.at) }}</template>.
                         <a v-if="posted?.threadUrl" :href="posted.threadUrl" target="_blank" rel="noopener noreferrer" class="text-foreground underline underline-offset-2" data-testid="close-thread">
                             Open the thread
@@ -135,7 +135,7 @@ function onEdited(value) {
                         <Button variant="secondary" :disabled="!postReady" data-testid="close-copy" @click="emit('copy')">
                             <MotionCheck v-if="copyFlash" play class="size-4" data-testid="copied-check" /><PhCopy v-else />{{ copied ? 'Copy again' : 'Copy the post' }}
                         </Button>
-                        <label class="inline-flex items-center gap-2 text-[13px]">
+                        <label class="inline-flex items-center gap-2 text-compact">
                             <Checkbox
                                 :model-value="edited"
                                 :disabled="Boolean(disabledReason) || posting || (!edited && !copied) || (edited && !posted?.canUndo)"
@@ -149,17 +149,17 @@ function onEdited(value) {
                 </div>
             </li>
             <li class="flex gap-4" data-testid="close-report">
-                <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold" aria-hidden="true">2</span>
+                <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-caption font-semibold" aria-hidden="true">2</span>
                 <div class="min-w-0 flex-1 space-y-3">
                     <div>
                         <h3 class="font-semibold">Why did they miss practice?</h3>
-                        <p class="text-[12px] text-muted-foreground">Goes in the weekly report.</p>
+                        <p class="text-caption text-muted-foreground">Goes in the weekly report.</p>
                     </div>
-                    <p v-if="report.editing" class="text-[13px] text-muted-foreground" data-testid="close-editing">
+                    <p v-if="report.editing" class="text-compact text-muted-foreground" data-testid="close-editing">
                         This report is being edited. Change its notes and reasons on the report page, then send it again there.
                         <Link :href="report.href" class="text-foreground underline underline-offset-2">Open the weekly report</Link>
                     </p>
-                    <p v-if="!missed.length" class="text-[13px] text-muted-foreground" data-testid="close-no-reasons">Nobody missed practice without a make-up.</p>
+                    <p v-if="!missed.length" class="text-compact text-muted-foreground" data-testid="close-no-reasons">Nobody missed practice without a make-up.</p>
                     <div v-for="trooper in missed" :key="trooper.id" class="grid gap-1.5" :data-reason-trooper="trooper.id">
                         <Label :for="`close-reason-${trooper.id}`">
                             {{ displayName(trooper) }}<span class="font-normal text-muted-foreground"> · missed{{ signatureOf(trooper) === 'unsigned' ? ' without signing' : '' }}</span>
@@ -182,7 +182,7 @@ function onEdited(value) {
 
         <button
             type="button"
-            class="mt-8 flex items-center gap-2 rounded-sm text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="mt-8 flex items-center gap-2 rounded-sm text-compact font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
             :aria-expanded="moreOpen"
             aria-controls="close-more"
             data-testid="close-more-toggle"
@@ -192,7 +192,7 @@ function onEdited(value) {
         </button>
         <div v-show="moreOpen" id="close-more" class="mt-3 space-y-4" data-testid="close-more">
             <!-- The training card, when the page gives one, carries the date and topic itself, so they are not said twice. -->
-            <dl v-if="!$slots.training" class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
+            <dl v-if="!$slots.training" class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-compact">
                 <dt class="text-muted-foreground">Training</dt>
                 <dd data-testid="close-training">{{ trainingLabel }}</dd>
             </dl>
@@ -209,12 +209,12 @@ function onEdited(value) {
                     data-testid="close-notes"
                     @update:model-value="setNotes"
                 />
-                <p v-if="report.editing" class="text-xs text-muted-foreground">Read-only while the report is being edited: change them on the report page.</p>
-                <p v-else class="text-xs text-muted-foreground">
+                <p v-if="report.editing" class="text-caption text-muted-foreground">Read-only while the report is being edited: change them on the report page.</p>
+                <p v-else class="text-caption text-muted-foreground">
                     The notes and reasons save as you go and are the report's own. When you close, the report opens to send, where you answer any make-up still owed.
                 </p>
             </div>
-            <div class="rounded-md border border-border p-4 text-[13px]">
+            <div class="rounded-md border border-border p-4 text-compact">
                 <p class="font-semibold">Before you close</p>
                 <ul class="mt-2 grid gap-1.5 sm:grid-cols-2" data-testid="close-checks">
                     <li v-for="check in checks" :key="check.key" :data-check="check.key" :data-done="String(check.done)" class="flex items-center gap-2">
@@ -240,14 +240,14 @@ function onEdited(value) {
             >
                 Close and send report
             </Button>
-            <p v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" :class="justSent && 'animate-motion-rise'" data-testid="close-sent">
+            <p v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 text-compact" :class="justSent && 'animate-motion-rise'" data-testid="close-sent">
                 <span class="inline-flex items-center gap-1.5 text-success"
                     ><MotionCheck v-if="justSent" ring play class="size-5" data-testid="close-sent-check" /><PhCheckCircle v-else class="size-4" aria-hidden="true" />Closed and sent to {{ destination }}</span>
                 <Link :href="report.href" class="underline underline-offset-2 hover:text-foreground">Open the weekly report</Link>
             </p>
         </div>
         <!-- The send waits for the practice's confirmation (#634), which the story leaves off: asked for here, beside the note. -->
-        <p v-if="!report.sent && !confirmed" class="mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right text-[12px] text-muted-foreground" data-testid="close-missing">
+        <p v-if="!report.sent && !confirmed" class="mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right text-caption text-muted-foreground" data-testid="close-missing">
             Confirm the practice took place first.
             <Button
                 variant="secondary"
@@ -260,6 +260,6 @@ function onEdited(value) {
                 <PhCheck />Confirm practice took place
             </Button>
         </p>
-        <p class="mt-2 text-right text-[12px] text-muted-foreground">Closing locks signatures and marks. Editing the report reopens it.</p>
+        <p class="mt-2 text-right text-caption text-muted-foreground">Closing locks signatures and marks. Editing the report reopens it.</p>
     </section>
 </template>

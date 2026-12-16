@@ -347,7 +347,7 @@ function pickPresence(value) {
     form.presence_type = value;
 }
 
-const tile = 'flex cursor-pointer flex-col items-start gap-0.5 rounded-md border px-4 py-3 text-left text-[14px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const tile = 'flex cursor-pointer flex-col items-start gap-0.5 rounded-md border px-4 py-3 text-left text-body transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const tileOn = 'border-foreground bg-primary/10 text-foreground';
 const tileOff = 'border-input bg-card text-foreground hover:bg-muted/40';
 
@@ -504,8 +504,8 @@ async function demoDelete() {
         <!-- Demo mode (Admins): delete a staff report sent during the demo. -->
         <AlertDialog :open="demoDeleteOpen" @update:open="(open) => (demoDeleteOpen = open)">
             <AlertDialogContent class="sm:max-w-md" data-testid="demo-delete-dialog">
-                <AlertDialogTitle class="text-base leading-snug font-semibold">Delete this staff report?</AlertDialogTitle>
-                <AlertDialogDescription class="text-[13px] text-muted-foreground">
+                <AlertDialogTitle class="text-section leading-snug font-semibold">Delete this staff report?</AlertDialogTitle>
+                <AlertDialogDescription class="text-compact text-muted-foreground">
                     Demo mode: the report goes as if it was never sent, and the week can be sent again. Only a report sent since demo mode went on can be
                     deleted. This cannot be undone.
                 </AlertDialogDescription>
@@ -537,7 +537,7 @@ async function demoDelete() {
                 <PhLockSimple class="size-4 shrink-0" aria-hidden="true" />Locked since its deadline, {{ stamp(week.due) }}.
                 <span v-if="sheetLine" data-testid="staff-report-sheet">{{ sheetLine }}.</span>
             </p>
-            <p v-else class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]" data-testid="staff-report-sent-line">
+            <p v-else class="flex flex-wrap items-center gap-x-2 gap-y-1 text-body" data-testid="staff-report-sent-line">
                 <PhCheckCircle class="size-4 shrink-0 text-success" weight="fill" aria-hidden="true" />
                 <span class="text-success">Sent {{ stamp(report.sentAt) }}.</span>
                 <span v-if="sheetLine" class="text-muted-foreground" data-testid="staff-report-sheet">{{ sheetLine }}.</span>
@@ -546,9 +546,9 @@ async function demoDelete() {
 
             <StaffReportConflict :name="trooper.displayName" :sections="conflict" />
 
-            <article class="rounded-md border border-border bg-card px-6 py-6 text-[14px] sm:px-8">
-                <h2 class="text-[13px] font-semibold text-muted-foreground">Accountability</h2>
-                <p class="mt-1 flex flex-wrap items-center gap-2 text-[16px]">
+            <article class="rounded-md border border-border bg-card px-6 py-6 text-body sm:px-8">
+                <h2 class="text-compact font-semibold text-muted-foreground">Accountability</h2>
+                <p class="mt-1 flex flex-wrap items-center gap-2 text-section">
                     <span data-testid="staff-report-answer">
                         <template v-if="namedSentence(report)">{{ namedSentence(report) }}</template>
                         <template v-else-if="report.attended && report.practiceType === 'office_hour'">
@@ -563,31 +563,31 @@ async function demoDelete() {
                     <StaffReportPresence :presence="report.presence" :self-reported="!!selfReported" />
                 </p>
                 <SelfReportedNotice v-if="selfReported" :game="selfReported" class="mt-2" />
-                <ul v-if="report.practices.length" class="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-muted-foreground" data-testid="staff-report-practices">
+                <ul v-if="report.practices.length" class="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-compact text-muted-foreground" data-testid="staff-report-practices">
                     <li v-for="practice in report.practices" :key="practice.sectionId">
                         <span class="font-mono text-foreground">{{ practice.section ?? 'A section since removed' }}</span><span class="ml-1.5">{{ practice.own ? 'Staff guest' : 'Guest' }}</span>
                     </li>
                 </ul>
 
                 <template v-if="report.presenceType">
-                    <h2 class="mt-6 text-[13px] font-semibold text-muted-foreground">Presence</h2>
-                    <p class="mt-1 flex flex-wrap items-center gap-2 text-[16px]" data-testid="staff-report-presence-answer">
+                    <h2 class="mt-6 text-compact font-semibold text-muted-foreground">Presence</h2>
+                    <p class="mt-1 flex flex-wrap items-center gap-2 text-section" data-testid="staff-report-presence-answer">
                         {{ presenceAnswer(report) }}
                         <StaffReportPresence :presence="report.publicServer" :name="trooper.displayName" :self-reported="!!selfReported" testid="staff-report-public-server" />
                     </p>
                 </template>
-                <p v-if="report.officeHour?.note" class="mt-0.5 text-[13px] whitespace-pre-line wrap-anywhere text-muted-foreground" data-testid="staff-report-office-hour">{{ report.officeHour.note }}</p>
+                <p v-if="report.officeHour?.note" class="mt-0.5 text-compact whitespace-pre-line wrap-anywhere text-muted-foreground" data-testid="staff-report-office-hour">{{ report.officeHour.note }}</p>
 
                 <template v-if="report.otherEvents">
-                    <h2 class="mt-6 text-[13px] font-semibold text-muted-foreground">Other events</h2>
+                    <h2 class="mt-6 text-compact font-semibold text-muted-foreground">Other events</h2>
                     <p class="mt-1 whitespace-pre-line wrap-anywhere" data-testid="staff-report-other-events">{{ report.otherEvents }}</p>
                 </template>
                 <template v-if="report.notes">
-                    <h2 class="mt-6 text-[13px] font-semibold text-muted-foreground">Notes</h2>
+                    <h2 class="mt-6 text-compact font-semibold text-muted-foreground">Notes</h2>
                     <p class="mt-1 whitespace-pre-line wrap-anywhere" data-testid="staff-report-notes">{{ report.notes }}</p>
                 </template>
 
-                <p class="mt-6 border-t border-border pt-4 text-[13px]" data-testid="staff-report-rule">
+                <p class="mt-6 border-t border-border pt-4 text-compact" data-testid="staff-report-rule">
                     <span :class="metRule ? 'text-success' : 'text-destructive'">1 SP a week {{ metRule ? 'met' : 'missed' }}.</span>
                 </p>
 
@@ -602,8 +602,8 @@ async function demoDelete() {
             <!-- Send asks first when the Notes step was never opened. -->
             <AlertDialog :open="askingNotes" @update:open="(open) => (askingNotes = open)">
                 <AlertDialogContent class="sm:max-w-md" data-testid="notes-dialog">
-                    <AlertDialogTitle class="text-base leading-snug font-semibold">Send without notes?</AlertDialogTitle>
-                    <AlertDialogDescription class="text-[13px] text-muted-foreground">
+                    <AlertDialogTitle class="text-section leading-snug font-semibold">Send without notes?</AlertDialogTitle>
+                    <AlertDialogDescription class="text-compact text-muted-foreground">
                         You have not opened the Notes step. Send now if there is nothing else command should know about your week.
                     </AlertDialogDescription>
                     <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
@@ -620,7 +620,7 @@ async function demoDelete() {
                     <li v-for="(item, i) in steps" :key="item.key">
                         <button
                             type="button"
-                            class="flex w-full min-w-0 items-start gap-3 rounded-md px-2 py-2 text-left text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+                            class="flex w-full min-w-0 items-start gap-3 rounded-md px-2 py-2 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
                             :class="[item.key === step ? 'bg-muted' : reachable(i) ? 'hover:bg-muted' : '']"
                             :aria-current="item.key === step ? 'step' : undefined"
                             :disabled="!reachable(i)"
@@ -628,7 +628,7 @@ async function demoDelete() {
                             @click="step = item.key"
                         >
                             <span
-                                class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums"
+                                class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-caption font-semibold tabular-nums"
                                 :class="item.key === step ? 'bg-primary text-primary-foreground' : i < stepIndex ? 'bg-success/15 text-success' : 'border border-border text-muted-foreground'"
                             >
                                 <PhCheck v-if="i < stepIndex" class="size-3.5" weight="bold" aria-hidden="true" />
@@ -636,30 +636,30 @@ async function demoDelete() {
                             </span>
                             <span class="hidden min-w-0 sm:block">
                                 <span class="block truncate" :class="item.key === step ? 'font-semibold' : i > stepIndex ? 'text-muted-foreground' : ''">{{ item.label }}</span>
-                                <span class="block truncate text-[12px] text-muted-foreground" :data-testid="`step-sub-${item.key}`">{{ stepSub(item.key) }}</span>
+                                <span class="block truncate text-caption text-muted-foreground" :data-testid="`step-sub-${item.key}`">{{ stepSub(item.key) }}</span>
                             </span>
                         </button>
                     </li>
                 </ol>
             </nav>
                 <!-- The answer as it will be sent, and Send: under the steps, so it stays in reach on every step. -->
-                <Card class="order-last gap-0 py-0 text-[13px] lg:order-none" data-testid="send-bar">
-                    <h2 class="border-b border-border px-4 py-2.5 text-[14px] font-semibold">As it will read</h2>
+                <Card class="order-last gap-0 py-0 text-compact lg:order-none" data-testid="send-bar">
+                    <h2 class="border-b border-border px-4 py-2.5 text-body font-semibold">As it will read</h2>
                     <dl class="grid gap-3 px-4 py-3">
                         <div>
-                            <dt class="text-[12px] text-muted-foreground">Accountability</dt>
+                            <dt class="text-caption text-muted-foreground">Accountability</dt>
                             <dd data-testid="send-summary">{{ summary }}</dd>
                         </div>
                         <div>
-                            <dt class="text-[12px] text-muted-foreground">Presence</dt>
+                            <dt class="text-caption text-muted-foreground">Presence</dt>
                             <dd data-testid="send-presence">{{ presenceSummary }}</dd>
                         </div>
                         <div v-if="form.attended === true && (type === 'sp' || type === 'ftx') && form.section_ids.length">
-                            <dt class="text-[12px] text-muted-foreground">{{ type === 'ftx' ? 'Sections' : 'Practices' }}</dt>
+                            <dt class="text-caption text-muted-foreground">{{ type === 'ftx' ? 'Sections' : 'Practices' }}</dt>
                             <dd>
                                 <ul class="mt-1 flex flex-wrap gap-1.5" aria-label="Picked sections" data-testid="picked-chips">
                                     <li v-for="id in form.section_ids" :key="id">
-                                        <span class="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 py-0.5 pr-0.5 pl-2 font-mono text-xs">
+                                        <span class="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 py-0.5 pr-0.5 pl-2 font-mono text-caption">
                                             {{ labels.get(id) ?? 'A section' }}
                                             <button
                                                 type="button"
@@ -676,34 +676,34 @@ async function demoDelete() {
                             </dd>
                         </div>
                         <div v-if="form.other_events.trim() || form.notes.trim()">
-                            <dt class="text-[12px] text-muted-foreground">Also</dt>
+                            <dt class="text-caption text-muted-foreground">Also</dt>
                             <dd data-testid="send-extras">{{ [form.other_events.trim() && 'Other events', form.notes.trim() && 'Notes'].filter(Boolean).join(', ') }}</dd>
                         </div>
                     </dl>
                     <div class="border-t border-border px-4 py-3">
-                        <p v-if="missing" class="mb-2 text-xs text-muted-foreground" data-testid="send-missing">{{ missing }}</p>
-                        <p v-else-if="!editingReport" class="mb-2 text-xs text-muted-foreground">You can edit it until {{ stamp(week.due) }}.</p>
+                        <p v-if="missing" class="mb-2 text-caption text-muted-foreground" data-testid="send-missing">{{ missing }}</p>
+                        <p v-else-if="!editingReport" class="mb-2 text-caption text-muted-foreground">You can edit it until {{ stamp(week.due) }}.</p>
                         <div v-if="editingReport" class="mb-3 space-y-1.5">
-                            <label for="edit-reason" class="text-xs font-medium">Reason for the record</label>
+                            <label for="edit-reason" class="text-caption font-medium">Reason for the record</label>
                             <Textarea id="edit-reason" v-model="form.reason" rows="2" maxlength="1000" placeholder="For example: added the practice I forgot" data-testid="staff-report-reason" />
-                            <p v-if="form.errors.reason" role="alert" class="text-xs text-destructive">{{ form.errors.reason }}</p>
+                            <p v-if="form.errors.reason" role="alert" class="text-caption text-destructive">{{ form.errors.reason }}</p>
                         </div>
                         <Button variant="primary" type="submit" class="w-full" :disabled="!canSubmit" data-testid="staff-report-send">{{ editingReport ? 'Send again' : 'Send staff report' }}</Button>
                         <Button v-if="editingReport" type="button" variant="ghost" class="mt-2 w-full" :disabled="form.processing" data-testid="staff-report-cancel-edit" @click="editingReport = false">Cancel</Button>
-                        <p v-if="dropped.length && form.attended !== null" class="mt-2 text-xs text-warning" data-testid="dropped-note">
+                        <p v-if="dropped.length && form.attended !== null" class="mt-2 text-caption text-warning" data-testid="dropped-note">
                             Sending takes off the {{ dropped.length === 1 ? 'entry' : 'entries' }} you left out:
                             {{ dropped.map((entry) => entry.section).join(', ') }}.
                         </p>
-                        <p v-if="form.errors.report" role="alert" class="mt-2 text-xs text-destructive" data-testid="error-report">{{ form.errors.report }}</p>
+                        <p v-if="form.errors.report" role="alert" class="mt-2 text-caption text-destructive" data-testid="error-report">{{ form.errors.report }}</p>
                     </div>
                 </Card>
             </div>
 
-            <div class="min-w-0 max-w-[720px] text-[14px]">
+            <div class="min-w-0 max-w-[720px] text-body">
                 <div class="min-h-[18rem]">
                     <!-- 1. Yes or No. -->
                     <fieldset v-if="step === 'attended'" data-testid="step-panel-attended">
-                        <legend class="text-[18px] font-semibold">
+                        <legend class="text-heading font-semibold">
                             Did you attend {{ typesPhrase(offered, true) }} this week?
                         </legend>
                         <div class="mt-5 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Accountability">
@@ -718,15 +718,15 @@ async function demoDelete() {
                                 @click="answer(choice.value)"
                             >
                                 <span class="font-semibold">{{ choice.label }}</span>
-                                <span class="text-[12px] font-normal text-muted-foreground">{{ choice.hint }}</span>
+                                <span class="text-caption font-normal text-muted-foreground">{{ choice.hint }}</span>
                             </button>
                         </div>
-                        <p v-if="form.errors.attended" class="mt-1.5 text-xs text-destructive" data-testid="error-attended">{{ form.errors.attended }}</p>
+                        <p v-if="form.errors.attended" class="mt-1.5 text-caption text-destructive" data-testid="error-attended">{{ form.errors.attended }}</p>
                     </fieldset>
 
                     <!-- 2. What it was. -->
                     <fieldset v-else-if="step === 'kind'" data-testid="practice-type">
-                        <legend class="text-[18px] font-semibold">What was it?</legend>
+                        <legend class="text-heading font-semibold">What was it?</legend>
                         <p class="mt-1 text-muted-foreground">What you attended this week.</p>
                         <div class="mt-5 grid gap-3" :class="TYPES.length >= 4 ? 'sm:grid-cols-4' : TYPES.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'" role="radiogroup" aria-label="What was it">
                             <button
@@ -740,17 +740,17 @@ async function demoDelete() {
                                 @click="pickType(option.value)"
                             >
                                 <span class="font-semibold">{{ option.label }}</span>
-                                <span class="text-[12px] font-normal text-muted-foreground">{{ option.hint }}</span>
+                                <span class="text-caption font-normal text-muted-foreground">{{ option.hint }}</span>
                             </button>
                         </div>
-                        <p v-if="form.errors.practice_type" class="mt-1.5 text-xs text-destructive" data-testid="error-practice-type">{{ form.errors.practice_type }}</p>
+                        <p v-if="form.errors.practice_type" class="mt-1.5 text-caption text-destructive" data-testid="error-practice-type">{{ form.errors.practice_type }}</p>
                     </fieldset>
 
                     <!-- 3. The details of that kind. -->
                     <div v-else-if="step === 'details'" class="flex flex-col gap-4" data-testid="step-panel-details">
                         <div v-if="pickedKind && events" data-testid="ftx-events">
                             <template v-if="calendarEvents.length">
-                                <h2 class="text-[18px] font-semibold">Which {{ pickedKind.one }} was it?</h2>
+                                <h2 class="text-heading font-semibold">Which {{ pickedKind.one }} was it?</h2>
                                 <p class="mt-1 text-muted-foreground">
                                     The {{ events.game }} {{ pickedKind.many }} on the 7Cav calendar this week. Not listed? Type its name and date below.
                                     <template v-if="events.lastReadFailed"> The last read of the calendar failed, so this list may be out of date.</template>
@@ -767,28 +767,28 @@ async function demoDelete() {
                                         @click="pickEvent(event)"
                                     >
                                         <span class="font-semibold">{{ event.name }}</span>
-                                        <span class="text-[12px] font-normal text-muted-foreground">{{ forumDate(eventDate(event)) }}</span>
+                                        <span class="text-caption font-normal text-muted-foreground">{{ forumDate(eventDate(event)) }}</span>
                                     </button>
                                 </div>
                             </template>
-                            <p v-else-if="calendarNote" class="text-xs text-muted-foreground" data-testid="ftx-events-none">{{ calendarNote }}</p>
+                            <p v-else-if="calendarNote" class="text-caption text-muted-foreground" data-testid="ftx-events-none">{{ calendarNote }}</p>
                         </div>
 
                         <div v-if="named" class="grid gap-3 sm:grid-cols-[1fr_auto]" data-testid="ftx-fields">
                             <label class="flex flex-col gap-1">
                                 <span class="font-semibold">{{ type === 'ftx' ? 'Name of the FTX' : 'Name' }}</span>
                                 <Input v-model="form.ftx_name" :maxlength="limits.ftxName" autocomplete="off" data-testid="ftx-name" />
-                                <span v-if="form.errors.ftx_name" class="text-xs text-destructive" data-testid="error-ftx-name">{{ form.errors.ftx_name }}</span>
+                                <span v-if="form.errors.ftx_name" class="text-caption text-destructive" data-testid="error-ftx-name">{{ form.errors.ftx_name }}</span>
                             </label>
                             <label class="flex flex-col gap-1">
                                 <span class="font-semibold">Date</span>
                                 <Input v-model="form.ftx_date" type="date" :min="week.date" :max="weekEnd" data-testid="ftx-date" />
-                                <span v-if="form.errors.ftx_date" class="text-xs text-destructive" data-testid="error-ftx-date">{{ form.errors.ftx_date }}</span>
+                                <span v-if="form.errors.ftx_date" class="text-caption text-destructive" data-testid="error-ftx-date">{{ form.errors.ftx_date }}</span>
                             </label>
                         </div>
 
                         <div v-if="type === 'sp' || type === 'ftx'" data-testid="practice-picker">
-                            <h2 class="text-[18px] font-semibold">{{ type === 'ftx' ? 'Sections that took part (optional)' : 'Which practices did you attend?' }}</h2>
+                            <h2 class="text-heading font-semibold">{{ type === 'ftx' ? 'Sections that took part (optional)' : 'Which practices did you attend?' }}</h2>
                             <p class="mt-1 text-muted-foreground">
                                 {{ pickerScopeText(hq?.type, accountability) }} You are on their roll call as a staff guest.
                             </p>
@@ -800,12 +800,12 @@ async function demoDelete() {
 
                             <div class="mt-2 max-h-[min(32rem,60vh)] overflow-y-auto pr-1">
                                 <div v-for="group in groups" :key="group.key" class="mt-3" :data-testid="`sections-${group.key || 'others'}`">
-                                    <h3 class="sticky top-0 z-10 bg-background py-1 text-[13px] font-semibold text-muted-foreground">{{ group.label }}</h3>
+                                    <h3 class="sticky top-0 z-10 bg-background py-1 text-compact font-semibold text-muted-foreground">{{ group.label }}</h3>
                                     <div v-for="platoon in group.platoons" :key="platoon.key" class="mt-2" :data-testid="`platoon-${platoon.key || 'none'}`">
                                         <button
                                             v-if="platoon.label && (group.platoons.length > 1 || platoon.key !== group.key)"
                                             type="button"
-                                            class="mb-1.5 flex min-h-8 w-full items-center gap-1.5 rounded-md px-1 text-left text-[13px] font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            class="mb-1.5 flex min-h-8 w-full items-center gap-1.5 rounded-md px-1 text-left text-compact font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                             :aria-expanded="platoonOpen(group, platoon)"
                                             :aria-controls="`platoon-rows-${group.key || 'others'}-${platoon.key}`"
                                             :data-testid="`platoon-toggle-${platoon.key}`"
@@ -842,7 +842,7 @@ async function demoDelete() {
                                                     />
                                                     <span class="min-w-0 flex-1">
                                                         <span class="font-mono font-medium">{{ section.label }}</span>
-                                                        <span class="block text-[12px] text-muted-foreground">
+                                                        <span class="block text-caption text-muted-foreground">
                                                             <span
                                                                 v-if="note(section.id)"
                                                                 :id="`held-${section.id}`"
@@ -853,29 +853,29 @@ async function demoDelete() {
                                                             </span>
                                                             <template v-if="seenIds.has(section.id)"><template v-if="note(section.id)"> · </template><span class="text-success" :data-testid="`seen-${section.id}`">Seen on the game server</span></template>
                                                         </span>
-                                                        <span v-if="entryNote(section.id)" class="block text-[12px] text-muted-foreground" :data-testid="`entered-${section.id}`">{{ entryNote(section.id) }}</span>
-                                                        <span v-if="section.held === 'not_held' && type === 'sp'" class="mt-1 block text-[12px] text-warning" aria-hidden="true">{{ note(section.id).long }}</span>
+                                                        <span v-if="entryNote(section.id)" class="block text-caption text-muted-foreground" :data-testid="`entered-${section.id}`">{{ entryNote(section.id) }}</span>
+                                                        <span v-if="section.held === 'not_held' && type === 'sp'" class="mt-1 block text-caption text-warning" aria-hidden="true">{{ note(section.id).long }}</span>
                                                     </span>
                                                 </label>
                                             </li>
                                         </ul>
                                     </div>
                                 </div>
-                                <p v-if="!matching.length" class="py-3 text-xs text-muted-foreground" data-testid="sections-empty">
+                                <p v-if="!matching.length" class="py-3 text-caption text-muted-foreground" data-testid="sections-empty">
                                     <template v-if="filter.trim()">No section matches "{{ filter.trim() }}".</template>
                                     <template v-else>No section plays your HQ's game.</template>
                                 </p>
                             </div>
-                            <p v-if="seen.length" class="mt-2 text-[12px] text-muted-foreground">
+                            <p v-if="seen.length" class="mt-2 text-caption text-muted-foreground">
                                 Seen on the game server means a capture saw you on the server that week. It is not picked for you.
                             </p>
-                            <p v-if="form.errors.section_ids" class="mt-1.5 text-xs text-destructive" data-testid="error-sections">{{ form.errors.section_ids }}</p>
+                            <p v-if="form.errors.section_ids" class="mt-1.5 text-caption text-destructive" data-testid="error-sections">{{ form.errors.section_ids }}</p>
                         </div>
                     </div>
 
                     <!-- 4. Presence: a public server hour, an office hour, or neither. -->
                     <fieldset v-else-if="step === 'presence'" data-testid="step-panel-presence">
-                        <legend class="text-[18px] font-semibold">Did you do a public server hour or an office hour?</legend>
+                        <legend class="text-heading font-semibold">Did you do a public server hour or an office hour?</legend>
                         <p class="mt-1 text-muted-foreground">Presence this week, alongside the practice.</p>
                         <div class="mt-5 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Presence">
                             <button
@@ -889,42 +889,42 @@ async function demoDelete() {
                                 @click="pickPresence(option.value)"
                             >
                                 <span class="font-semibold">{{ option.label }}</span>
-                                <span class="text-[12px] font-normal text-muted-foreground">{{ option.hint }}</span>
+                                <span class="text-caption font-normal text-muted-foreground">{{ option.hint }}</span>
                             </button>
                         </div>
                         <div v-if="form.presence_type === 'office_hour'" class="mt-5 grid gap-4 sm:grid-cols-[180px_minmax(0,1fr)]" data-testid="office-hour-fields">
                             <label class="flex flex-col gap-1.5">
                                 <span class="font-semibold">Date</span>
                                 <Input v-model="form.office_hour_date" type="date" :min="week.date" :max="weekEnd" data-testid="office-hour-date" />
-                                <span v-if="form.errors.office_hour_date" class="text-xs text-destructive" data-testid="error-office-hour-date">{{ form.errors.office_hour_date }}</span>
+                                <span v-if="form.errors.office_hour_date" class="text-caption text-destructive" data-testid="error-office-hour-date">{{ form.errors.office_hour_date }}</span>
                             </label>
                             <label class="flex flex-col gap-1.5">
                                 <span class="flex items-baseline font-semibold">
                                     What was it about?
-                                    <span class="ml-auto text-[12px] font-normal text-muted-foreground tabular-nums">{{ form.office_hour_note.length }}/{{ limits.officeHourNote }}</span>
+                                    <span class="ml-auto text-caption font-normal text-muted-foreground tabular-nums">{{ form.office_hour_note.length }}/{{ limits.officeHourNote }}</span>
                                 </span>
                                 <Input v-model="form.office_hour_note" :maxlength="limits.officeHourNote" autocomplete="off" placeholder="A few words" data-testid="office-hour-note" />
-                                <span v-if="form.errors.office_hour_note" class="text-xs text-destructive" data-testid="error-office-hour-note">{{ form.errors.office_hour_note }}</span>
+                                <span v-if="form.errors.office_hour_note" class="text-caption text-destructive" data-testid="error-office-hour-note">{{ form.errors.office_hour_note }}</span>
                             </label>
                         </div>
-                        <p v-if="form.errors.presence_type" class="mt-1.5 text-xs text-destructive" data-testid="error-presence-type">{{ form.errors.presence_type }}</p>
+                        <p v-if="form.errors.presence_type" class="mt-1.5 text-caption text-destructive" data-testid="error-presence-type">{{ form.errors.presence_type }}</p>
                     </fieldset>
 
                     <!-- 5. Notes and other events, optional. -->
                     <div v-else class="flex flex-col gap-4" data-testid="step-panel-extras">
                         <div>
-                            <h2 class="text-[18px] font-semibold">Anything else <span class="font-normal text-muted-foreground">(optional)</span></h2>
+                            <h2 class="text-heading font-semibold">Anything else <span class="font-normal text-muted-foreground">(optional)</span></h2>
                             <p class="mt-1 text-muted-foreground">Anything command should know about your week, and any other events you attended.</p>
                         </div>
                         <label class="flex flex-col gap-1.5" data-testid="other-events-section">
                             <span class="font-semibold">Other events you attended</span>
                             <Textarea v-model="form.other_events" :maxlength="limits.otherEvents" rows="2" data-testid="other-events" />
-                            <span v-if="form.errors.other_events" class="text-xs text-destructive" data-testid="error-other-events">{{ form.errors.other_events }}</span>
+                            <span v-if="form.errors.other_events" class="text-caption text-destructive" data-testid="error-other-events">{{ form.errors.other_events }}</span>
                         </label>
                         <label class="flex flex-col gap-1.5" data-testid="notes-section">
                             <span class="font-semibold">Notes</span>
                             <Textarea v-model="form.notes" :maxlength="limits.notes" rows="3" data-testid="notes" />
-                            <span v-if="form.errors.notes" class="text-xs text-destructive" data-testid="error-notes">{{ form.errors.notes }}</span>
+                            <span v-if="form.errors.notes" class="text-caption text-destructive" data-testid="error-notes">{{ form.errors.notes }}</span>
                         </label>
                     </div>
                 </div>
@@ -933,7 +933,7 @@ async function demoDelete() {
                     <Button v-if="stepIndex > 0" type="button" variant="ghost" data-testid="step-back" @click="back">
                         <PhArrowLeft aria-hidden="true" />{{ steps[stepIndex - 1].label }}
                     </Button>
-                    <p v-if="stepMissing" class="ml-auto text-[12px] text-muted-foreground" data-testid="step-missing">{{ stepMissing }}</p>
+                    <p v-if="stepMissing" class="ml-auto text-caption text-muted-foreground" data-testid="step-missing">{{ stepMissing }}</p>
                     <Button variant="primary" v-if="stepIndex < steps.length - 1" type="button" :class="stepMissing ? '' : 'ml-auto'" :disabled="!!stepMissing" data-testid="step-next" @click="next">
                         Next: {{ steps[stepIndex + 1].label.toLowerCase() }}<PhArrowRight aria-hidden="true" />
                     </Button>

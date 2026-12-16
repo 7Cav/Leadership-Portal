@@ -24,10 +24,10 @@ const generated = computed(() => props.screen !== 'ready');
 
             <section :class="[panel, 'px-6 py-5']" aria-labelledby="d-form">
                 <h2 id="d-form" class="font-semibold">Generate or purge</h2>
-                <p class="mb-4 text-[13px] text-muted-foreground">Covers the unit and everything under it.</p>
+                <p class="mb-4 text-compact text-muted-foreground">Covers the unit and everything under it.</p>
                 <div class="grid grid-cols-[minmax(0,1fr)_140px] gap-3">
-                    <label class="block"><span class="mb-1.5 block text-[13px] font-semibold">Unit</span><select :class="select"><option>{{ demo.unit }}</option></select><span class="mt-1 block text-[12px] text-muted-foreground">{{ demo.covers }}</span></label>
-                    <label class="block"><span class="mb-1.5 block text-[13px] font-semibold">Weeks back</span><input :class="input" type="number" :value="demo.weeks" min="1" :max="demo.maxWeeks" /><span class="mt-1 block text-[12px] text-muted-foreground">Up to {{ demo.maxWeeks }}</span></label>
+                    <label class="block"><span class="mb-1.5 block text-compact font-semibold">Unit</span><select :class="select"><option>{{ demo.unit }}</option></select><span class="mt-1 block text-caption text-muted-foreground">{{ demo.covers }}</span></label>
+                    <label class="block"><span class="mb-1.5 block text-compact font-semibold">Weeks back</span><input :class="input" type="number" :value="demo.weeks" min="1" :max="demo.maxWeeks" /><span class="mt-1 block text-caption text-muted-foreground">Up to {{ demo.maxWeeks }}</span></label>
                 </div>
                 <div class="mt-4 flex gap-2"><FButton variant="primary"><PhFlask class="size-4" aria-hidden="true" />Generate</FButton><FButton variant="ghost">Purge this unit’s demo data</FButton></div>
             </section>
@@ -40,7 +40,7 @@ const generated = computed(() => props.screen !== 'ready');
                         <tbody>
                             <tr v-for="row in demo.existing" :key="row.unit" :class="table.row">
                                 <td :class="[table.td, 'font-medium']">{{ row.unit }}</td>
-                                <td :class="[table.td, 'text-[13px]']">{{ generated && row.unit === 'Alpha Company' ? '24Oct26 – 5Dec26' : row.weeks }}</td>
+                                <td :class="[table.td, 'text-compact']">{{ generated && row.unit === 'Alpha Company' ? '24Oct26 – 5Dec26' : row.weeks }}</td>
                                 <td :class="[table.td, 'text-right tabular-nums']">{{ generated && row.unit === 'Alpha Company' ? 96 : row.rollcalls }}</td>
                                 <td :class="[table.td, 'text-right tabular-nums']">{{ (generated && row.unit === 'Alpha Company' ? 6240 : row.marks).toLocaleString('en-US') }}</td>
                                 <td :class="[table.td, 'text-right tabular-nums']">{{ generated && row.unit === 'Alpha Company' ? 104 : row.reports }}</td>
@@ -48,7 +48,7 @@ const generated = computed(() => props.screen !== 'ready');
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-2 text-[12px] text-muted-foreground">Demo data is marked as such everywhere it shows, and never sent to the forum or the sheet.</p>
+                <p class="mt-2 text-caption text-muted-foreground">Demo data is marked as such everywhere it shows, and never sent to the forum or the sheet.</p>
             </section>
         </div>
 
@@ -56,7 +56,7 @@ const generated = computed(() => props.screen !== 'ready');
         <div v-if="screen === 'purge'" class="fixed inset-0 z-40 grid place-items-center bg-[hsl(75_20%_10%/0.35)]">
             <div :class="[floating, 'w-[480px] p-6']" role="dialog" aria-labelledby="d-purge">
                 <div class="flex items-start justify-between gap-3">
-                    <h2 id="d-purge" class="text-[18px] font-semibold">Purge Alpha Company’s demo data?</h2>
+                    <h2 id="d-purge" class="text-heading font-semibold">Purge Alpha Company’s demo data?</h2>
                     <button type="button" class="grid size-8 shrink-0 place-items-center rounded-md hover:bg-muted" aria-label="Close"><PhX class="size-4" aria-hidden="true" /></button>
                 </div>
                 <p class="mt-1">96 roll calls, 6,240 SP marks and 104 staff reports go, from 24Oct26 to 5Dec26. Real roll calls, marks and reports stay.</p>

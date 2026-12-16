@@ -22,7 +22,7 @@ const ON = {
 </script>
 
 <template>
-    <span v-if="locked" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 text-[12px] text-muted-foreground" title="Set from the LOA thread, not by hand">
+    <span v-if="locked" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 text-caption text-muted-foreground" title="Set from the LOA thread, not by hand">
         <PhLockSimple class="size-3.5" aria-hidden="true" />{{ locked }}
     </span>
     <span
@@ -42,7 +42,7 @@ const ON = {
             :aria-checked="value === option.value"
             :disabled="disabled"
             :title="option.title"
-            class="h-7 border px-2.5 text-[12px] whitespace-nowrap disabled:opacity-60"
+            class="h-7 border px-2.5 text-caption whitespace-nowrap disabled:opacity-60"
             :class="[
                 value === option.value ? `${ON[option.tone]} relative z-10 font-semibold` : 'border-input bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
                 index === 0 ? 'rounded-l-md' : '-ml-px',

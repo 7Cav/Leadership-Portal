@@ -52,7 +52,7 @@ const STAFF_MET = [
 </script>
 
 <template>
-    <div v-if="compact" id="roster-legend" class="px-3 py-2.5 text-xs text-muted-foreground sm:px-4" data-testid="legend-compact">
+    <div v-if="compact" id="roster-legend" class="px-3 py-2.5 text-caption text-muted-foreground sm:px-4" data-testid="legend-compact">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <span class="inline-flex items-center gap-1.5"><WeekCell rc="ok" sp="ok" size="sm" aria-hidden="true" />Top roll call, bottom SP</span>
             <span v-for="[state, label] in SHORT" :key="state" class="inline-flex items-center gap-1.5">
@@ -64,7 +64,7 @@ const STAFF_MET = [
             </button>
         </div>
     </div>
-    <div v-show="!compact || full" :id="compact ? 'roster-legend-full' : 'roster-legend'" class="grid items-start gap-2 px-3 py-2.5 text-xs text-muted-foreground sm:px-4 lg:grid-cols-[auto_1fr] lg:gap-x-6">
+    <div v-show="!compact || full" :id="compact ? 'roster-legend-full' : 'roster-legend'" class="grid items-start gap-2 px-3 py-2.5 text-caption text-muted-foreground sm:px-4 lg:grid-cols-[auto_1fr] lg:gap-x-6">
         <div class="flex items-center gap-2.5">
             <span aria-hidden="true"><WeekCell rc="ok" sp="mk" /></span>
             <span class="leading-tight">Each cell is one Cav week, Sat to Fri.<br />Top half roll call, bottom half SP.<br />HQ staff: top half report sent, bottom half rule met.</span>

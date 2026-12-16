@@ -153,7 +153,7 @@ function sendBack() {
         <!-- Above a platoon: where each platoon's plan stands. -->
         <section v-if="platoons" class="overflow-clip rounded-md border border-border bg-card" aria-label="Platoon plans" data-testid="platoon-plans">
             <EmptyState v-if="!platoons.length" :icon="PhUsersThree" title="No platoons" class="border-0 py-10">There are no platoons under this unit, so there are no plans to review.</EmptyState>
-            <Table v-else class="text-[14px]">
+            <Table v-else class="text-body">
                 <TableHeader>
                     <TableRow>
                         <TableHead>Platoon</TableHead>
@@ -180,11 +180,11 @@ function sendBack() {
         <!-- A platoon: its plan for the month, one row per Cav week. -->
         <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <section class="min-w-0" aria-labelledby="weeks-title">
-                <h2 id="weeks-title" class="mb-3 text-[16px] leading-6 font-semibold">Training subject for each week</h2>
+                <h2 id="weeks-title" class="mb-3 text-section leading-6 font-semibold">Training subject for each week</h2>
                 <div class="overflow-clip rounded-md border border-border bg-card">
-                    <table class="w-full border-collapse text-left text-[14px]">
+                    <table class="w-full border-collapse text-left text-body">
                         <thead>
-                            <tr class="bg-muted text-[12px] text-muted-foreground">
+                            <tr class="bg-muted text-caption text-muted-foreground">
                                 <th scope="col" class="h-10 w-48 border-b border-border px-4 font-semibold whitespace-nowrap">Cav week</th>
                                 <th scope="col" class="h-10 border-b border-border px-4 font-semibold whitespace-nowrap">Subject</th>
                                 <th scope="col" class="h-10 w-28 border-b border-border px-4"><span class="sr-only">Report</span></th>
@@ -202,7 +202,7 @@ function sendBack() {
                                         autocomplete="off"
                                         :aria-describedby="week.locked ? `week-${week.start}-note` : undefined"
                                     />
-                                    <p v-if="week.locked" :id="`week-${week.start}-note`" class="mt-1 text-[12px] text-muted-foreground">{{ lockedNote(week.locked) }}</p>
+                                    <p v-if="week.locked" :id="`week-${week.start}-note`" class="mt-1 text-caption text-muted-foreground">{{ lockedNote(week.locked) }}</p>
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <Link v-if="week.reportUrl" :href="week.reportUrl" class="font-semibold hover:underline">Open report</Link>
@@ -213,34 +213,34 @@ function sendBack() {
                 </div>
 
                 <div v-if="canEdit" class="mt-4 space-y-2">
-                    <div class="flex items-center gap-2 text-[13px]">
+                    <div class="flex items-center gap-2 text-compact">
                         <Checkbox id="plan-enforced" v-model="enforced" :disabled="busy" data-testid="plan-enforced" />
-                        <Label for="plan-enforced" class="text-[13px] font-normal">Lock these subjects, so sections cannot change them</Label>
+                        <Label for="plan-enforced" class="text-compact font-normal">Lock these subjects, so sections cannot change them</Label>
                     </div>
-                    <p class="text-[12px] text-muted-foreground" data-testid="plan-next-step">{{ nextStep }}</p>
+                    <p class="text-caption text-muted-foreground" data-testid="plan-next-step">{{ nextStep }}</p>
                     <Button variant="primary" :disabled="busy || !canSend" data-testid="plan-send" @click="send"><PhPaperPlaneTilt aria-hidden="true" />Send for approval</Button>
                 </div>
-                <p v-else-if="viewAs" class="mt-3 text-[12px] text-muted-foreground" data-testid="plan-read-only">Read-only while viewing as {{ viewAs.label }}</p>
-                <p v-else class="mt-3 text-[12px] text-muted-foreground" data-testid="plan-read-only">
+                <p v-else-if="viewAs" class="mt-3 text-caption text-muted-foreground" data-testid="plan-read-only">Read-only while viewing as {{ viewAs.label }}</p>
+                <p v-else class="mt-3 text-caption text-muted-foreground" data-testid="plan-read-only">
                     Read-only: only the platoon's chain of command writes this plan.
                     <template v-if="plan">{{ plan.enforced ? 'Once approved, its subjects are locked on every section report.' : 'Once approved, each section can change the subject on its report.' }}</template>
                 </p>
 
-                <p v-if="error" class="mt-2 text-[13px] text-destructive" role="alert" data-testid="plan-error">{{ error }}</p>
+                <p v-if="error" class="mt-2 text-compact text-destructive" role="alert" data-testid="plan-error">{{ error }}</p>
 
                 <PlatoonFtxes :unit-id="unit.id" :platoon-name="label" :ftxes="ftxes" :weeks="ftxWeeks" :game="ftxGame" :can-edit="canScheduleFtx" />
             </section>
 
             <section v-if="reviewing" class="space-y-3 rounded-md border border-border bg-card p-4" aria-labelledby="review-title" data-testid="plan-review">
                 <div>
-                    <h2 id="review-title" class="text-[16px] leading-6 font-semibold">Review for {{ unitLabel(company) || 'the company' }}</h2>
-                    <p class="text-[13px] text-muted-foreground">
+                    <h2 id="review-title" class="text-section leading-6 font-semibold">Review for {{ unitLabel(company) || 'the company' }}</h2>
+                    <p class="text-compact text-muted-foreground">
                         Approving fills in each week's subject on the platoon's section reports. A week whose report is already sent keeps its subject.
                     </p>
                 </div>
                 <Button variant="primary" :disabled="busy" data-testid="plan-approve" @click="approve"><PhCheck aria-hidden="true" />Approve</Button>
                 <div class="space-y-1.5">
-                    <Label for="plan-return-comment" class="text-[13px]">What should change</Label>
+                    <Label for="plan-return-comment" class="text-compact">What should change</Label>
                     <Textarea id="plan-return-comment" v-model="comment" maxlength="1000" rows="3" :disabled="busy" />
                 </div>
                 <Button variant="secondary" :disabled="busy || !comment.trim()" data-testid="plan-return" @click="sendBack">Send back</Button>

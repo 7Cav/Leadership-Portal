@@ -14,7 +14,7 @@ describe('PageHeader', () => {
         expect(wrapper.findAll('nav a').map((a) => a.attributes('href'))).toEqual(['/roster/2', '/roster/3']);
         expect(wrapper.get('[aria-current="page"]').text()).toBe('Roster');
         expect(wrapper.get('h1').text()).toBe('Roster');
-        expect(wrapper.get('h1').classes()).toContain('text-[24px]');
+        expect(wrapper.get('h1').classes()).toContain('text-page-title');
         expect(wrapper.text()).toContain('Synced 06:00Z');
     });
 

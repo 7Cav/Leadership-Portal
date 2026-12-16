@@ -33,7 +33,7 @@ function answer(revision) {
 
 <template>
     <div class="border-t border-border px-4 py-3" data-testid="staff-report-revisions">
-        <h3 class="text-[13px] font-semibold">
+        <h3 class="text-compact font-semibold">
             <button
                 type="button"
                 class="flex items-center gap-1.5 rounded-md hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"

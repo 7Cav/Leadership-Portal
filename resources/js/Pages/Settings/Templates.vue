@@ -464,7 +464,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
             <!-- The list: the company, whose templates, and the templates themselves. -->
             <nav class="min-w-0 overflow-hidden rounded-md border border-border bg-card text-card-foreground" aria-label="Templates" data-testid="template-list">
                 <div v-if="isIcs" class="border-b border-border p-3">
-                    <p class="mb-1.5 text-xs font-semibold text-muted-foreground">Message for</p>
+                    <p class="mb-1.5 text-caption font-semibold text-muted-foreground">Message for</p>
                     <div class="flex flex-wrap gap-1.5" data-testid="ics-kinds">
                         <Button
                             v-for="kind in icsTypes"
@@ -483,7 +483,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                 </div>
                 <div class="space-y-2.5 border-b border-border p-3">
                     <div class="grid gap-1">
-                        <Label for="template-company" class="text-xs font-semibold text-muted-foreground">Company</Label>
+                        <Label for="template-company" class="text-caption font-semibold text-muted-foreground">Company</Label>
                         <SearchSelect
                             id="template-company"
                             :key="pickerKey"
@@ -496,7 +496,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         />
                     </div>
                     <div v-if="sections.length" class="grid gap-1">
-                        <Label for="template-owner" class="text-xs font-semibold text-muted-foreground">Templates of</Label>
+                        <Label for="template-owner" class="text-caption font-semibold text-muted-foreground">Templates of</Label>
                         <SearchSelect
                             id="template-owner"
                             :key="ownerKey"
@@ -511,7 +511,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         />
                     </div>
                 </div>
-                <p v-if="openSection" class="border-b border-border px-4 py-2.5 text-xs text-muted-foreground" data-testid="section-note">
+                <p v-if="openSection" class="border-b border-border px-4 py-2.5 text-caption text-muted-foreground" data-testid="section-note">
                     <template v-if="isIcs">
                         {{ sectionLabel(openSection) }}'s own ICS templates. Only this section can use them, and its leaders pick one on the ICS page
                         beside the company's and the regiment default.
@@ -525,7 +525,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                     <li v-for="item in templates" :key="item.id" class="border-b border-border" :data-testid="`template-row-${item.id}`">
                         <button
                             type="button"
-                            class="relative flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                            class="relative flex w-full items-center gap-2 px-4 py-2.5 text-left text-compact outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
                             :class="item.id === template ? 'bg-primary/8 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : ''"
                             :aria-current="item.id === template ? 'true' : undefined"
                             :data-testid="`open-template-${item.id}`"
@@ -533,7 +533,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         >
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate font-medium" :class="item.enabled ? '' : 'text-muted-foreground'">{{ item.name }}</span>
-                                <span class="block text-xs text-muted-foreground">
+                                <span class="block text-caption text-muted-foreground">
                                     <template v-if="item.version">v{{ item.version }} · </template>
                                     <span v-if="!item.enabled" data-testid="badge-off">not offered</span>
                                     <template v-else>{{ offerText(item) }}</template>
@@ -551,7 +551,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <button
                                     type="button"
                                     aria-disabled="true"
-                                    class="flex w-full cursor-not-allowed items-center gap-2 px-4 py-2.5 text-[13px] font-medium opacity-60"
+                                    class="flex w-full cursor-not-allowed items-center gap-2 px-4 py-2.5 text-compact font-medium opacity-60"
                                     data-testid="new-template"
                                     @click.prevent
                                 >
@@ -564,7 +564,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                     <button
                         v-else
                         type="button"
-                        class="flex w-full items-center gap-2 px-4 py-2.5 text-[13px] font-medium outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                        class="flex w-full items-center gap-2 px-4 py-2.5 text-compact font-medium outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
                         data-testid="new-template"
                         @click="startCreate"
                     >
@@ -574,13 +574,13 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                 <button
                     v-if="showEditor && !readOnlyPreview && (section === null || template !== null)"
                     type="button"
-                    class="flex w-full items-center gap-2 border-t border-border px-4 py-2.5 text-[13px] font-medium outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                    class="flex w-full items-center gap-2 border-t border-border px-4 py-2.5 text-compact font-medium outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
                     data-testid="use-starter"
                     @click="useStarter"
                 >
                     <PhFileCode class="size-4" aria-hidden="true" />Start from the default
                 </button>
-                <p v-if="nothingSwitchedOn" class="border-t border-border px-4 py-2.5 text-xs text-muted-foreground" data-testid="nothing-switched-on">
+                <p v-if="nothingSwitchedOn" class="border-t border-border px-4 py-2.5 text-caption text-muted-foreground" data-testid="nothing-switched-on">
                     Nothing of this company's is switched on, so its sections use the regiment default.
                 </p>
             </nav>
@@ -603,8 +603,8 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
             <section v-else class="min-w-0 rounded-md border border-border bg-card text-card-foreground" aria-labelledby="open-template-name" data-testid="open-template">
                 <header class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-6 pt-4">
                     <div class="min-w-0">
-                        <h2 id="open-template-name" class="text-[18px] font-semibold" data-testid="open-template-name">{{ openTemplate?.name ?? 'Active template' }}</h2>
-                        <p class="text-[13px] text-muted-foreground" data-testid="open-template-meta">
+                        <h2 id="open-template-name" class="text-heading font-semibold" data-testid="open-template-name">{{ openTemplate?.name ?? 'Active template' }}</h2>
+                        <p class="text-compact text-muted-foreground" data-testid="open-template-meta">
                             <template v-if="active"><span data-testid="active-version">Version {{ active.version }}</span>, active</template>
                             <template v-else>No version yet</template>
                             <template v-if="ownerText"> · {{ ownerText }}</template>
@@ -624,7 +624,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         >
                             Make company default
                         </Button>
-                        <label class="flex items-center gap-2 text-[13px]" :title="readOnlyPreview ? readOnlyReason : undefined">
+                        <label class="flex items-center gap-2 text-compact" :title="readOnlyPreview ? readOnlyReason : undefined">
                             <Checkbox
                                 :model-value="openTemplate.enabled"
                                 :disabled="readOnlyPreview || busy !== null"
@@ -654,8 +654,8 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         <div class="grid items-start gap-4 min-[1600px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                             <div class="min-w-0">
                                 <div class="mb-1.5 flex items-center justify-between gap-2">
-                                    <span id="template-body-label" class="text-[13px] font-semibold">Template</span>
-                                    <span v-if="showEditor && unsaved" class="text-xs text-warning" data-testid="template-unsaved">Not saved</span>
+                                    <span id="template-body-label" class="text-compact font-semibold">Template</span>
+                                    <span v-if="showEditor && unsaved" class="text-caption text-warning" data-testid="template-unsaved">Not saved</span>
                                 </div>
                                 <form v-if="showEditor" id="template-form" class="grid grid-cols-[minmax(0,1fr)] gap-1.5" data-testid="template-form" @submit.prevent="save">
                                     <Label for="template-body" class="sr-only">Template</Label>
@@ -668,26 +668,26 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                         :error-id="form.errors.body ? 'template-server-error' : null"
                                         :grammar="grammar"
                                     />
-                                    <p v-if="form.errors.body" id="template-server-error" class="text-xs text-destructive" data-testid="error-body">{{ form.errors.body }}</p>
-                                    <p v-if="form.errors.template_id" class="text-xs text-destructive" data-testid="error-template_id">{{ form.errors.template_id }}</p>
+                                    <p v-if="form.errors.body" id="template-server-error" class="text-caption text-destructive" data-testid="error-body">{{ form.errors.body }}</p>
+                                    <p v-if="form.errors.template_id" class="text-caption text-destructive" data-testid="error-template_id">{{ form.errors.template_id }}</p>
                                 </form>
                                 <pre
                                     v-else-if="active"
-                                    class="overflow-x-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+                                    class="overflow-x-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-caption whitespace-pre-wrap wrap-anywhere"
                                     data-testid="template-readonly"
                                 >{{ active.body }}</pre>
                             </div>
 
                             <section class="min-w-0 xl:sticky xl:top-4" aria-labelledby="template-preview-title" data-testid="template-preview">
                                 <div class="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                    <h3 id="template-preview-title" class="text-[13px] font-semibold">Preview</h3>
+                                    <h3 id="template-preview-title" class="text-compact font-semibold">Preview</h3>
                                     <div v-if="previewSections.length" class="flex min-w-0 items-center gap-1.5">
-                                        <Label for="template-preview-with" class="shrink-0 text-xs font-normal text-muted-foreground">Filled with</Label>
+                                        <Label for="template-preview-with" class="shrink-0 text-caption font-normal text-muted-foreground">Filled with</Label>
                                         <div class="min-w-0 sm:w-48">
                                             <SearchSelect
                                                 id="template-preview-with"
                                                 testid="template-preview-with"
-                                                button-class="text-xs"
+                                                button-class="text-caption"
                                                 :model-value="previewWith"
                                                 :options="previewRows"
                                                 any-label="Sample section"
@@ -700,13 +700,13 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                         </div>
                                     </div>
                                 </div>
-                                <p v-if="realState === 'loading'" class="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground" role="status" data-testid="template-preview-loading">
+                                <p v-if="realState === 'loading'" class="mb-2 flex items-center gap-1.5 text-caption text-muted-foreground" role="status" data-testid="template-preview-loading">
                                     <PhCircleNotch class="size-3.5 animate-spin" aria-hidden="true" />Loading the section
                                 </p>
                                 <Notice v-if="REAL_FAILURES[realState]" tone="warning" live="status" class="mb-2" data-testid="template-preview-section-error">
                                     {{ REAL_FAILURES[realState] }} The preview uses the sample section until then.
                                 </Notice>
-                                <p v-if="!preview" class="rounded-md border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="template-preview-empty">
+                                <p v-if="!preview" class="rounded-md border border-dashed border-border px-4 py-6 text-center text-compact text-muted-foreground" data-testid="template-preview-empty">
                                     {{ isIcs ? 'The message shows here as you write it.' : 'The forum post shows here as you write the template.' }}
                                 </p>
                                 <template v-else>
@@ -732,7 +732,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         <div class="mt-3 rounded-md border border-border" data-testid="syntax-help">
                             <button
                                 type="button"
-                                class="flex w-full items-center gap-1.5 rounded-md px-3 py-2 text-left text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                                class="flex w-full items-center gap-1.5 rounded-md px-3 py-2 text-left text-compact font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                                 :aria-expanded="codesOpen"
                                 aria-controls="template-codes"
                                 data-testid="syntax-help-toggle"
@@ -741,16 +741,16 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <PhCaretDown class="size-3.5 text-muted-foreground transition-transform" :class="codesOpen ? '' : '-rotate-90'" aria-hidden="true" />Template codes
                             </button>
                             <div v-show="codesOpen" id="template-codes" class="border-t border-border px-4 pt-3 pb-5">
-                                <p v-if="isIcs" class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground" data-testid="ics-codes-help">
+                                <p v-if="isIcs" class="max-w-[75ch] text-compact leading-relaxed text-muted-foreground" data-testid="ics-codes-help">
                                     Write the message as normal and put these codes where the trooper's details go. Each is filled in for the trooper the message goes
                                     to. A code that is not listed here is refused when you save.<template v-if="canInsert"> Click a code to put it in the message at
                                         the cursor.</template>
                                 </p>
-                                <p v-else class="max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground">
+                                <p v-else class="max-w-[75ch] text-compact leading-relaxed text-muted-foreground">
                                     Write the BBCode as normal and put these codes where the week's data goes.
-                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.print }}</code> prints a value,
-                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.loop }}</code> repeats for each trooper, and
-                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{{ EXAMPLES.inverted }}</code> shows when a value or flag
+                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-caption text-foreground">{{ EXAMPLES.print }}</code> prints a value,
+                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-caption text-foreground">{{ EXAMPLES.loop }}</code> repeats for each trooper, and
+                                    <code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-caption text-foreground">{{ EXAMPLES.inverted }}</code> shows when a value or flag
                                     is not set. A code that is not listed here is refused when you save.<template v-if="canInsert">
                                         Click a code to put it in the template at the cursor.</template>
                                 </p>
@@ -758,8 +758,8 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <div class="mt-6 space-y-8">
                                     <section v-for="group in legend" :key="group.key" :aria-labelledby="`legend-title-${group.key}`" :data-testid="`legend-${group.key}`">
                                         <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-border pb-2">
-                                            <h4 :id="`legend-title-${group.key}`" class="text-[13px] font-semibold tracking-tight">{{ group.title }}</h4>
-                                            <span v-if="group.where" class="text-xs text-muted-foreground" data-testid="legend-where">{{ group.where }}</span>
+                                            <h4 :id="`legend-title-${group.key}`" class="text-compact font-semibold tracking-tight">{{ group.title }}</h4>
+                                            <span v-if="group.where" class="text-caption text-muted-foreground" data-testid="legend-where">{{ group.where }}</span>
                                         </div>
                                         <ul class="grid gap-x-10 lg:grid-cols-2">
                                             <li
@@ -769,8 +769,8 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                                 :data-testid="`legend-entry-${entry.name}`"
                                             >
                                                 <div v-if="entry.soon" class="flex items-baseline gap-2">
-                                                    <code class="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground" data-testid="legend-code">{{ entry.code }}</code>
-                                                    <span class="text-xs text-muted-foreground" data-testid="legend-soon">(Coming soon)</span>
+                                                    <code class="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-caption text-muted-foreground" data-testid="legend-code">{{ entry.code }}</code>
+                                                    <span class="text-caption text-muted-foreground" data-testid="legend-soon">(Coming soon)</span>
                                                 </div>
                                                 <div v-else class="flex items-start justify-between gap-2">
                                                     <button
@@ -781,9 +781,9 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                                         :data-testid="`legend-insert-${entry.name}`"
                                                         @click="insertCode(entry)"
                                                     >
-                                                        <code class="block cursor-pointer rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground transition-colors hover:border-ring hover:bg-accent" data-testid="legend-code">{{ entry.code }}</code>
+                                                        <code class="block cursor-pointer rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-caption break-all text-foreground transition-colors hover:border-ring hover:bg-accent" data-testid="legend-code">{{ entry.code }}</code>
                                                     </button>
-                                                    <code v-else class="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground" data-testid="legend-code">{{
+                                                    <code v-else class="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-caption break-all text-foreground" data-testid="legend-code">{{
                                                         entry.code
                                                     }}</code>
                                                     <Button
@@ -799,9 +799,9 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                                         <PhCopy v-else aria-hidden="true" />
                                                     </Button>
                                                 </div>
-                                                <p class="mt-2 text-[13px] leading-relaxed text-foreground/85" data-testid="legend-meaning">{{ entry.meaning }}.</p>
-                                                <p v-if="entry.example" class="mt-1.5 flex items-baseline gap-2 text-xs">
-                                                    <span class="shrink-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Example</span>
+                                                <p class="mt-2 text-compact leading-relaxed text-foreground/85" data-testid="legend-meaning">{{ entry.meaning }}.</p>
+                                                <p v-if="entry.example" class="mt-1.5 flex items-baseline gap-2 text-caption">
+                                                    <span class="shrink-0 text-micro font-medium tracking-wide text-muted-foreground uppercase">Example</span>
                                                     <code class="font-mono break-all text-muted-foreground" data-testid="legend-example">{{ entry.example }}</code>
                                                 </p>
                                             </li>
@@ -814,7 +814,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                         <!-- The reason and the save: always a new version. -->
                         <div v-if="showEditor" class="mt-4 flex flex-wrap items-end gap-3 border-t border-border pt-4">
                             <div class="grid min-w-[16rem] flex-1 gap-1.5">
-                                <Label for="template-reason" class="text-[13px] font-semibold text-foreground">Reason</Label>
+                                <Label for="template-reason" class="text-compact font-semibold text-foreground">Reason</Label>
                                 <Input
                                     id="template-reason"
                                     v-model="form.reason"
@@ -840,14 +840,14 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <Button variant="primary" type="submit" form="template-form" data-testid="save-template" :disabled="form.processing">Save as version {{ nextVersion }}</Button>
                                 <Button v-if="unsaved" variant="ghost" type="button" data-testid="discard-template" @click="discard">Discard</Button>
                             </template>
-                            <p v-if="form.errors.reason" class="w-full text-xs text-destructive" data-testid="error-reason">{{ form.errors.reason }}</p>
+                            <p v-if="form.errors.reason" class="w-full text-caption text-destructive" data-testid="error-reason">{{ form.errors.reason }}</p>
                         </div>
                     </TabsContent>
 
                     <!-- Versions: each one to read, to compare with the active one, and to make active again. -->
                     <TabsContent value="versions" class="px-6 py-4" data-testid="tab-versions-panel">
                         <ol v-if="history.length" class="divide-y divide-border rounded-md border border-border">
-                            <li v-for="version in history" :key="version.id" class="px-4 py-2.5 text-[13px]" :data-testid="`version-row-${version.id}`">
+                            <li v-for="version in history" :key="version.id" class="px-4 py-2.5 text-compact" :data-testid="`version-row-${version.id}`">
                                 <div class="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[52px_minmax(0,1fr)_auto]">
                                     <span class="font-mono font-semibold">v{{ version.version }}</span>
                                     <span class="min-w-0 text-muted-foreground">Saved {{ forumDate(version.createdAt) }}<template v-if="version.createdBy"> by {{ version.createdBy }}</template></span>
@@ -902,7 +902,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                 <pre
                                     v-if="viewing === version.id"
                                     :id="`version-body-${version.id}`"
-                                    class="mt-2 max-h-72 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+                                    class="mt-2 max-h-72 overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-caption whitespace-pre-wrap wrap-anywhere"
                                     :data-testid="`version-body-${version.id}`"
                                 >{{ version.body }}</pre>
                                 <section
@@ -912,7 +912,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                     :aria-label="`Version ${version.version} compared with the active version ${active.version}`"
                                     :data-testid="`version-compare-${version.id}`"
                                 >
-                                    <p class="mb-1.5 text-xs text-muted-foreground">
+                                    <p class="mb-1.5 text-caption text-muted-foreground">
                                         From the active version {{ active.version }} to version {{ version.version }}:
                                         <span class="font-semibold text-success">+</span> lines are only in version {{ version.version }},
                                         <span class="font-semibold text-destructive">&minus;</span> lines only in version {{ active.version }}.
@@ -931,13 +931,13 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                             data-testid="activate-panel"
                         >
                             <h3 id="activate-title" class="font-semibold">Make version {{ target.version }} active again?</h3>
-                            <p class="text-[13px] text-foreground/80">
+                            <p class="text-compact text-foreground/80">
                                 {{ isIcs ? 'Messages' : 'Roll calls' }} that use {{ openTemplate?.name ?? 'this template' }} read as version {{ target.version }} from now on.
                                 <template v-if="active">Version {{ active.version }} stays in the list and can be made active again.</template>
                             </p>
                             <form class="mt-2 flex flex-wrap items-end gap-2" @submit.prevent="confirmActivate">
                                 <div class="grid min-w-[14rem] flex-1 gap-1">
-                                    <Label for="activate-reason" class="text-xs font-semibold">Reason</Label>
+                                    <Label for="activate-reason" class="text-caption font-semibold">Reason</Label>
                                     <Input
                                         id="activate-reason"
                                         v-model="reason"
@@ -953,7 +953,7 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                                     {{ activating ? 'Activating' : 'Make active' }}
                                 </Button>
                                 <Button variant="ghost" type="button" :disabled="activating" data-testid="activate-cancel" @click="cancelActivate">Cancel</Button>
-                                <p v-if="activateError" class="w-full text-xs text-destructive" role="alert" data-testid="activate-error">{{ activateError }}</p>
+                                <p v-if="activateError" class="w-full text-caption text-destructive" role="alert" data-testid="activate-error">{{ activateError }}</p>
                             </form>
                         </section>
                     </TabsContent>
@@ -963,8 +963,8 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
 
         <AlertDialog :open="creating" @update:open="(open) => !open && !createForm.processing && (creating = false)">
             <AlertDialogContent class="sm:max-w-md" data-testid="create-dialog">
-                <AlertDialogTitle class="text-base leading-snug font-semibold">New template</AlertDialogTitle>
-                <AlertDialogDescription class="text-[13px] text-muted-foreground">
+                <AlertDialogTitle class="text-section leading-snug font-semibold">New template</AlertDialogTitle>
+                <AlertDialogDescription class="text-compact text-muted-foreground">
                     <template v-if="openSection">
                         <template v-if="isIcs">
                             It starts as a copy of {{ openTemplate?.name ?? 'the default' }}, for {{ sectionLabel(openSection) }} only. Pick it on the ICS
@@ -981,15 +981,15 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
                 </AlertDialogDescription>
                 <form class="space-y-3" @submit.prevent="create">
                     <div class="grid gap-1.5">
-                        <Label for="create-name" class="text-[13px]">Name</Label>
+                        <Label for="create-name" class="text-compact">Name</Label>
                         <Input id="create-name" v-model="createForm.name" data-testid="create-name" :maxlength="maxNameLength" :aria-invalid="!!createForm.errors.name" />
-                        <p v-if="createForm.errors.name" class="text-xs text-destructive" role="alert" data-testid="create-error-name">{{ createForm.errors.name }}</p>
+                        <p v-if="createForm.errors.name" class="text-caption text-destructive" role="alert" data-testid="create-error-name">{{ createForm.errors.name }}</p>
                     </div>
                     <div class="grid gap-1.5">
-                        <Label for="create-reason" class="text-[13px]">Reason for the record</Label>
+                        <Label for="create-reason" class="text-compact">Reason for the record</Label>
                         <Textarea id="create-reason" v-model="createForm.reason" rows="2" data-testid="create-reason" :aria-invalid="!!createForm.errors.reason" />
-                        <p v-if="createForm.errors.reason" class="text-xs text-destructive" role="alert">{{ createForm.errors.reason }}</p>
-                        <p v-if="createForm.errors.body" class="text-xs text-destructive" role="alert">{{ createForm.errors.body }}</p>
+                        <p v-if="createForm.errors.reason" class="text-caption text-destructive" role="alert">{{ createForm.errors.reason }}</p>
+                        <p v-if="createForm.errors.body" class="text-caption text-destructive" role="alert">{{ createForm.errors.body }}</p>
                     </div>
                     <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">
                         <AlertDialogCancel :disabled="createForm.processing" class="mt-0">Cancel</AlertDialogCancel>
@@ -1002,8 +1002,8 @@ const companyLabel = (company) => (company.callsign ? `${company.callsign} ${com
         </AlertDialog>
         <AlertDialog :open="confirmingStarter" @update:open="(open) => (confirmingStarter = open)">
             <AlertDialogContent class="sm:max-w-md" data-testid="starter-dialog">
-                <AlertDialogTitle class="text-base leading-snug font-semibold">Replace your edits with the default template?</AlertDialogTitle>
-                <AlertDialogDescription class="text-[13px] text-muted-foreground">
+                <AlertDialogTitle class="text-section leading-snug font-semibold">Replace your edits with the default template?</AlertDialogTitle>
+                <AlertDialogDescription class="text-compact text-muted-foreground">
                     The editor has changes that are not saved, and they will be lost. Nothing is saved until you save a new version.
                 </AlertDialogDescription>
                 <AlertDialogFooter class="flex-row flex-wrap justify-end gap-2">

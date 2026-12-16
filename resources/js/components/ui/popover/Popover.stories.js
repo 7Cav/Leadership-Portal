@@ -14,7 +14,7 @@ export const Open = {
         template: `
             <Popover :default-open="true">
                 <PopoverTrigger as-child><Button variant="secondary">Source</Button></PopoverTrigger>
-                <PopoverContent class="text-[13px]">
+                <PopoverContent class="text-compact">
                     Read from the Cav roster. Last synced 12 minutes ago.
                 </PopoverContent>
             </Popover>`,

@@ -93,14 +93,14 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                 <header class="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
                     <div>
                         <h2 id="tpl" class="font-semibold">{{ template.name }}</h2>
-                        <p class="text-[12px] text-muted-foreground">Version {{ template.version }}, active since {{ template.activatedAt }}</p>
+                        <p class="text-caption text-muted-foreground">Version {{ template.version }}, active since {{ template.activatedAt }}</p>
                     </div>
                     <div class="flex gap-1 rounded-md bg-muted p-0.5" role="tablist" aria-label="View">
                         <button type="button" role="tab" aria-selected="true" class="h-7 rounded bg-card px-3 font-medium shadow-[0_0_0_1px_var(--border)]">Edit</button>
                         <button type="button" role="tab" aria-selected="false" class="h-7 rounded px-3 text-muted-foreground">Preview</button>
                     </div>
                 </header>
-                <textarea class="block h-[260px] w-full resize-none bg-card px-5 py-4 font-mono text-[12.5px] leading-5 outline-none" :value="templateBody" aria-label="Template" spellcheck="false" />
+                <textarea class="block h-[260px] w-full resize-none bg-card px-5 py-4 font-mono text-caption leading-5 outline-none" :value="templateBody" aria-label="Template" spellcheck="false" />
                 <footer class="flex items-end gap-3 border-t border-border px-5 py-4">
                     <label class="block flex-1">
                         <span class="mb-1.5 block font-semibold">Reason for the change <span class="font-normal text-muted-foreground">(kept in the audit log)</span></span>
@@ -109,29 +109,29 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                     <FButton variant="primary" disabled>Save as version 5</FButton>
                 </footer>
             </section>
-            <p class="mt-2 text-[12px] text-muted-foreground"><a href="#" class="underline underline-offset-2">Template codes</a> · Saving never changes an earlier version.</p>
+            <p class="mt-2 text-caption text-muted-foreground"><a href="#" class="underline underline-offset-2">Template codes</a> · Saving never changes an earlier version.</p>
 
             <div class="mt-8 grid grid-cols-2 gap-8">
                 <section aria-labelledby="versions">
-                    <h2 id="versions" class="mb-3 text-[16px] font-semibold">Versions</h2>
+                    <h2 id="versions" class="mb-3 text-section font-semibold">Versions</h2>
                     <ol class="relative space-y-4 border-l border-border pl-5">
                         <li v-for="version in templateVersions" :key="version.version" class="relative">
                             <span class="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-card" :class="version.active ? 'bg-primary' : 'bg-border'" aria-hidden="true" />
-                            <p class="flex items-center gap-2"><span class="font-semibold">Version {{ version.version }}</span><FBadge v-if="version.active" tone="good">Active</FBadge><a v-else href="#" class="ml-auto text-[12px] underline underline-offset-2">Make active</a></p>
+                            <p class="flex items-center gap-2"><span class="font-semibold">Version {{ version.version }}</span><FBadge v-if="version.active" tone="good">Active</FBadge><a v-else href="#" class="ml-auto text-caption underline underline-offset-2">Make active</a></p>
                             <p class="text-muted-foreground">{{ version.reason }}</p>
-                            <p class="text-[12px] text-muted-foreground">{{ version.at }} · {{ version.by }}</p>
+                            <p class="text-caption text-muted-foreground">{{ version.at }} · {{ version.by }}</p>
                         </li>
                     </ol>
                 </section>
                 <section aria-labelledby="usedby">
-                    <h2 id="usedby" class="mb-3 text-[16px] font-semibold">Who posts with it</h2>
+                    <h2 id="usedby" class="mb-3 text-section font-semibold">Who posts with it</h2>
                     <ul class="space-y-2">
                         <li v-for="unit in resolution" :key="unit.unit" class="flex items-baseline gap-2" :style="{ paddingLeft: `${unit.depth * 18}px` }">
                             <span :class="unit.depth === 0 ? 'font-semibold' : ''">{{ unit.unit }}</span>
-                            <span class="text-[12px] text-muted-foreground">{{ unit.own ? 'its own' : 'from Alpha Company' }}</span>
+                            <span class="text-caption text-muted-foreground">{{ unit.own ? 'its own' : 'from Alpha Company' }}</span>
                         </li>
                     </ul>
-                    <p class="mt-3 text-[12px] text-muted-foreground">Units below a company have no template of their own; they always use their company's active version.</p>
+                    <p class="mt-3 text-caption text-muted-foreground">Units below a company have no template of their own; they always use their company's active version.</p>
                 </section>
             </div>
         </div>
@@ -147,23 +147,23 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                 <ul class="py-1">
                     <li v-for="item in weeks" :key="item.label">
                         <a href="#" class="relative block px-4 py-2.5 hover:bg-muted/60" :class="item.active ? 'bg-muted before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r before:bg-primary' : ''" :aria-current="item.active ? 'page' : undefined">
-                            <span class="flex items-center justify-between gap-2"><span :class="item.active ? 'font-semibold' : ''">{{ item.label }}</span><span class="text-[12px]" :class="item.tone === 'bad' ? 'text-destructive' : item.tone === 'warn' ? 'text-warning' : 'text-muted-foreground'">{{ item.note }}</span></span>
-                            <span class="block text-[12px] text-muted-foreground">{{ item.range }}</span>
+                            <span class="flex items-center justify-between gap-2"><span :class="item.active ? 'font-semibold' : ''">{{ item.label }}</span><span class="text-caption" :class="item.tone === 'bad' ? 'text-destructive' : item.tone === 'warn' ? 'text-warning' : 'text-muted-foreground'">{{ item.note }}</span></span>
+                            <span class="block text-caption text-muted-foreground">{{ item.range }}</span>
                         </a>
                     </li>
                 </ul>
             </nav>
 
             <div :class="panel">
-                <div :class="[grid, 'border-b border-border bg-muted px-4 py-2.5 text-[12px] font-semibold text-muted-foreground']">
+                <div :class="[grid, 'border-b border-border bg-muted px-4 py-2.5 text-caption font-semibold text-muted-foreground']">
                     <span>Section</span><span>Practice</span><span>Signed</span><span>SP marked</span><span>Stage</span>
                 </div>
                 <template v-for="platoon in ['1st Platoon', '2nd Platoon']" :key="platoon">
-                    <p class="border-b border-border px-4 pt-3 pb-1.5 text-[12px] font-semibold text-muted-foreground">{{ platoon }}</p>
+                    <p class="border-b border-border px-4 pt-3 pb-1.5 text-caption font-semibold text-muted-foreground">{{ platoon }}</p>
                     <a v-for="row in thisWeek.filter((item) => item.platoon === platoon)" :key="row.id" href="#" :class="[grid, 'items-center border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-muted/50']">
-                        <span class="min-w-0"><span class="font-medium">{{ row.section }}</span><span class="ml-2 font-mono text-[12px] text-muted-foreground">{{ row.designation }}</span><span class="block truncate text-[12px] text-muted-foreground">{{ row.leader }}</span></span>
+                        <span class="min-w-0"><span class="font-medium">{{ row.section }}</span><span class="ml-2 font-mono text-caption text-muted-foreground">{{ row.designation }}</span><span class="block truncate text-caption text-muted-foreground">{{ row.leader }}</span></span>
                         <span class="tabular-nums">{{ row.practice }}</span>
-                        <span v-for="(pair, index) in [row.signed, row.marked]" :key="index" class="flex items-center gap-2 text-[12px] tabular-nums">
+                        <span v-for="(pair, index) in [row.signed, row.marked]" :key="index" class="flex items-center gap-2 text-caption tabular-nums">
                             <template v-if="pair"><span class="h-1.5 w-12 overflow-hidden rounded-full bg-muted"><span class="block h-full bg-foreground/60" :style="{ width: `${bar(pair)}%` }" /></span>{{ pair[0] }}/{{ pair[1] }}</template>
                             <span v-else class="text-muted-foreground">–</span>
                         </span>
@@ -189,12 +189,12 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                 <ol class="space-y-1">
                     <li v-for="item in STEPS" :key="item.n">
                         <a href="#" class="flex gap-3 rounded-md px-2 py-2 hover:bg-muted" :class="item.n === step ? 'bg-muted' : ''" :aria-current="item.n === step ? 'step' : undefined">
-                            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums" :class="item.n < step ? 'bg-success/15 text-success' : item.n === step ? 'bg-primary text-primary-foreground' : 'border border-border text-muted-foreground'">
+                            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-caption font-semibold tabular-nums" :class="item.n < step ? 'bg-success/15 text-success' : item.n === step ? 'bg-primary text-primary-foreground' : 'border border-border text-muted-foreground'">
                                 <PhCheck v-if="item.n < step" class="size-3.5" weight="bold" aria-label="Done:" /><template v-else>{{ item.n }}</template>
                             </span>
                             <span class="min-w-0">
                                 <span class="block" :class="item.n === step ? 'font-semibold' : item.n > step ? 'text-muted-foreground' : ''">{{ item.title }}</span>
-                                <span class="block text-[12px] text-muted-foreground">{{ item.sub }}</span>
+                                <span class="block text-caption text-muted-foreground">{{ item.sub }}</span>
                             </span>
                         </a>
                     </li>
@@ -204,21 +204,21 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
             <div class="min-w-0" :class="step === 3 ? '' : 'max-w-[760px]'">
                 <!-- 1 Create -->
                 <form v-if="screen === 'create'" @submit.prevent>
-                    <h2 class="text-[18px] font-semibold">Create this week's roll call</h2>
+                    <h2 class="text-heading font-semibold">Create this week's roll call</h2>
                     <p class="mt-1 text-muted-foreground">Pick the practice and its topic. Nothing goes to the forum yet.</p>
                     <fieldset class="mt-6">
                         <legend class="mb-2 font-semibold">Practice day</legend>
                         <div class="grid grid-cols-7 gap-2">
                             <label v-for="(day, index) in week.days" :key="day" class="flex h-16 cursor-pointer flex-col items-center justify-center rounded-md border border-input bg-card has-[:checked]:border-foreground has-[:checked]:bg-primary/15 has-[:checked]:font-semibold">
                                 <input type="radio" name="day" class="sr-only" :checked="index === 5" />
-                                <span class="text-[12px] text-muted-foreground">{{ day.split(' ')[0] }}</span><span class="text-[16px] tabular-nums">{{ day.split(' ')[1] }}</span>
+                                <span class="text-caption text-muted-foreground">{{ day.split(' ')[0] }}</span><span class="text-section tabular-nums">{{ day.split(' ')[1] }}</span>
                             </label>
                         </div>
-                        <p class="mt-1.5 text-[12px] text-muted-foreground">From the section's slot, Thursdays 20:00Z. Another day moves this week only.</p>
+                        <p class="mt-1.5 text-caption text-muted-foreground">From the section's slot, Thursdays 20:00Z. Another day moves this week only.</p>
                     </fieldset>
                     <div class="mt-5 grid grid-cols-[140px_minmax(0,1fr)] gap-4">
                         <label class="block"><span class="mb-1.5 block font-semibold">Time (Zulu)</span><input :class="input" value="20:00" /></label>
-                        <label class="block"><span class="mb-1.5 block font-semibold">Topic</span><input :class="input" :value="practice.topic" /><span class="mt-1 block text-[12px] text-muted-foreground">{{ practice.topicFrom }}</span></label>
+                        <label class="block"><span class="mb-1.5 block font-semibold">Topic</span><input :class="input" :value="practice.topic" /><span class="mt-1 block text-caption text-muted-foreground">{{ practice.topicFrom }}</span></label>
                     </div>
                     <div class="mt-8 flex items-center justify-between border-t border-border pt-4">
                         <a href="#" class="text-muted-foreground underline underline-offset-2">Practice will not take place this week</a>
@@ -231,19 +231,19 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                     <template v-if="screen === 'no-template'">
                         <div class="rounded-md border border-dashed border-border px-8 py-12 text-center">
                             <PhWarning class="mx-auto size-7 text-warning" weight="fill" aria-hidden="true" />
-                            <h2 class="mt-3 text-[18px] font-semibold">There is no post to copy yet</h2>
+                            <h2 class="mt-3 text-heading font-semibold">There is no post to copy yet</h2>
                             <p class="mx-auto mt-1 max-w-[460px] text-muted-foreground">{{ noTemplateCompany }} has no roll call template, so the portal cannot write the forum post. An Admin sets one in Templates; this step fills in on its own once they do.</p>
                             <FButton class="mt-4">Who are the Admins?</FButton>
                         </div>
-                        <p class="mt-3 text-[12px] text-muted-foreground">SP marks do not wait on it: you can mark the section meanwhile.</p>
+                        <p class="mt-3 text-caption text-muted-foreground">SP marks do not wait on it: you can mark the section meanwhile.</p>
                     </template>
                     <template v-else>
-                        <h2 class="text-[18px] font-semibold">Post the roll call</h2>
+                        <h2 class="text-heading font-semibold">Post the roll call</h2>
                         <p class="mt-1 text-muted-foreground">Copy it, start a thread in the section's roll call forum, then paste the thread link here. The portal never posts for you.</p>
                         <div :class="[panel, 'mt-5']">
                             <div class="flex items-center justify-between border-b border-border px-5 py-2.5">
-                                <span class="text-[12px] text-muted-foreground">As the forum will show it</span>
-                                <a href="#" class="text-[12px] underline underline-offset-2">Show BBCode</a>
+                                <span class="text-caption text-muted-foreground">As the forum will show it</span>
+                                <a href="#" class="text-caption underline underline-offset-2">Show BBCode</a>
                             </div>
                             <div class="px-5 py-4"><PostPreview :code="bbcode(troopers, { marks: false })" /></div>
                         </div>
@@ -262,7 +262,7 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                 <template v-else-if="step === 3">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <h2 class="text-[18px] font-semibold">{{ !rows.length ? 'Nobody to sign or mark' : open.length ? `${open.length} troopers still need a choice` : 'Everyone has a signing and an SP mark' }}</h2>
+                            <h2 class="text-heading font-semibold">{{ !rows.length ? 'Nobody to sign or mark' : open.length ? `${open.length} troopers still need a choice` : 'Everyone has a signing and an SP mark' }}</h2>
                             <p v-if="intro" class="mt-1 text-muted-foreground">{{ intro }}</p>
                             <p v-else-if="screen === 'mark'" class="mt-1 text-muted-foreground">Each trooper needs a roll call signing and an attendance at SP. Signings are read from the replies in the thread and SP from the server ({{ practice.capture }}, {{ practice.capturedAt }}); change any that are wrong.</p>
                             <p v-else-if="screen === 'mark-noprior'" class="mt-1 text-muted-foreground">Nothing was pre-filled: no marks last week, and the server saw nobody. Choose a signing and an SP mark for each trooper.</p>
@@ -280,7 +280,7 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                     </div>
 
                     <template v-else>
-                        <div :class="[rowGrid, 'mt-6 px-5 pb-2 text-[12px] font-semibold text-muted-foreground']">
+                        <div :class="[rowGrid, 'mt-6 px-5 pb-2 text-caption font-semibold text-muted-foreground']">
                             <span>Trooper</span><span>Roll call signing</span><span>Attendance (SP)</span>
                         </div>
 
@@ -288,11 +288,11 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                             <li v-for="trooper in open" :key="trooper.id" :class="[rowGrid, 'gap-y-1.5 px-5 py-3.5']">
                                 <div class="min-w-0">
                                     <p class="flex items-center gap-1.5 font-semibold"><span class="truncate">{{ trooper.rank }} {{ trooper.name }}</span><slot name="after-name" :trooper="trooper" /></p>
-                                    <p v-if="trooper.owesMakeup || trooper.placement" class="truncate text-[12px] text-muted-foreground">{{ trooper.owesMakeup ? 'Owes a make-up' : PLACEMENT[trooper.placement] }}</p>
+                                    <p v-if="trooper.owesMakeup || trooper.placement" class="truncate text-caption text-muted-foreground">{{ trooper.owesMakeup ? 'Owes a make-up' : PLACEMENT[trooper.placement] }}</p>
                                 </div>
                                 <Choice :options="SIGN_OPTIONS" :value="sign(trooper)" :label="`Roll call signing for ${trooper.name}`" />
                                 <Choice :options="SP_OPTIONS" :value="trooper.status" :label="`Attendance at SP for ${trooper.name}`" />
-                                <p v-if="signNote(trooper)" class="col-span-3 text-[12px] text-muted-foreground">
+                                <p v-if="signNote(trooper)" class="col-span-3 text-caption text-muted-foreground">
                                     {{ signNote(trooper).text }}<template v-if="signNote(trooper).action"> · <a href="#" class="text-foreground underline underline-offset-2">{{ signNote(trooper).action }}</a></template>
                                 </p>
                             </li>
@@ -314,18 +314,18 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                             </ul>
                         </details>
 
-                        <p v-if="screen === 'mark' && !$slots.after" class="mt-3 text-right"><a href="#" class="text-[12px] underline underline-offset-2">2 players on the server match nobody</a></p>
+                        <p v-if="screen === 'mark' && !$slots.after" class="mt-3 text-right"><a href="#" class="text-caption underline underline-offset-2">2 players on the server match nobody</a></p>
                         <slot name="after" />
                     </template>
                 </template>
 
                 <!-- 4 Close -->
                 <template v-else>
-                    <h2 class="text-[18px] font-semibold">Close for review</h2>
+                    <h2 class="text-heading font-semibold">Close for review</h2>
                     <p class="mt-1 text-muted-foreground tabular-nums">{{ tally.present }} attended · {{ tally.missed }} not attended · {{ tally.loa }} on LOA. Two things before the report goes out.</p>
                     <ol class="mt-6 space-y-6">
                         <li class="flex gap-4">
-                            <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold">1</span>
+                            <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-caption font-semibold">1</span>
                             <div class="flex-1">
                                 <p class="font-semibold">Update the forum post with every mark</p>
                                 <div class="mt-2 flex items-center gap-4">
@@ -335,13 +335,13 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                             </div>
                         </li>
                         <li class="flex gap-4">
-                            <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-[12px] font-semibold">2</span>
+                            <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-caption font-semibold">2</span>
                             <div class="flex-1">
                                 <p class="font-semibold">Why did they miss practice?</p>
-                                <p class="text-[12px] text-muted-foreground">Goes in the weekly report.</p>
+                                <p class="text-caption text-muted-foreground">Goes in the weekly report.</p>
                                 <div class="mt-3 space-y-3">
                                     <label v-for="row in reasonsNeeded" :key="row.id" class="block">
-                                        <span class="mb-1 block">{{ row.rank }} {{ row.name }} <span class="text-[12px] text-muted-foreground">· {{ row.why }}</span></span>
+                                        <span class="mb-1 block">{{ row.rank }} {{ row.name }} <span class="text-caption text-muted-foreground">· {{ row.why }}</span></span>
                                         <input :class="input" :value="row.reason" :aria-invalid="!row.reason" placeholder="Reason, required" />
                                     </label>
                                 </div>
@@ -354,13 +354,13 @@ const rowGrid = 'grid grid-cols-[minmax(160px,1fr)_332px_322px] items-center gap
                 <div v-if="screen !== 'create'" class="mt-10 flex items-center justify-between gap-4 border-t border-border pt-4">
                     <FButton variant="ghost"><PhArrowLeft class="size-4" aria-hidden="true" />{{ STEPS[step - 2]?.title ?? 'Back' }}</FButton>
                     <div class="flex items-center gap-3">
-                        <span v-if="step === 3 && open.length" class="text-[12px] text-muted-foreground">Choose a signing and an SP mark for {{ open.length }} more first</span>
+                        <span v-if="step === 3 && open.length" class="text-caption text-muted-foreground">Choose a signing and an SP mark for {{ open.length }} more first</span>
                         <FButton v-if="step === 4" variant="primary" size="lg" disabled>Close and send report</FButton>
                         <FButton v-else-if="step === 2" variant="primary">Next: sign and mark<PhArrowRight class="size-4" aria-hidden="true" /></FButton>
                         <FButton v-else variant="primary" :disabled="open.length > 0">Next: close for review<PhArrowRight class="size-4" aria-hidden="true" /></FButton>
                     </div>
                 </div>
-                <p v-if="step === 4" class="mt-2 text-right text-[12px] text-muted-foreground">Closing locks signatures and marks. Editing the report reopens it.</p>
+                <p v-if="step === 4" class="mt-2 text-right text-caption text-muted-foreground">Closing locks signatures and marks. Editing the report reopens it.</p>
             </div>
         </div>
     </AppShell>

@@ -91,14 +91,14 @@ const tabHref = (id) => `/roster/${id}?view=strength&range=${props.trends?.range
                     <Figure compact label="In roll call change" :value="signed(trends.change.strength)" />
                 </FiguresRow>
                 <StrengthChart :points="trends.weeks" :label="`${designation} headcount and in roll call by week`" />
-                <p class="mt-3 text-[12px] text-muted-foreground">
+                <p class="mt-3 text-caption text-muted-foreground">
                     Sent weeks show the numbers frozen in the report. Other weeks are rebuilt from where each trooper was
                     placed, from late October 2026 on. Weeks with neither are left blank.
                 </p>
             </div>
 
             <section v-if="children.length" aria-labelledby="strength-children">
-                <h2 id="strength-children" class="mb-3 text-[16px] leading-6 font-semibold">Headcount by unit</h2>
+                <h2 id="strength-children" class="mb-3 text-section leading-6 font-semibold">Headcount by unit</h2>
                 <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="strength-children">
                     <div v-for="child in children" :key="child.id" class="min-w-0 rounded-md border border-border bg-card p-4" :data-unit="child.id">
                         <div class="mb-2 flex items-baseline justify-between gap-2">
@@ -122,7 +122,7 @@ const tabHref = (id) => `/roster/${id}?view=strength&range=${props.trends?.range
                             <li
                                 v-for="sub in child.children"
                                 :key="sub.id"
-                                class="grid h-9 grid-cols-[minmax(0,1fr)_auto_2.5rem] items-center gap-2 text-[13px]"
+                                class="grid h-9 grid-cols-[minmax(0,1fr)_auto_2.5rem] items-center gap-2 text-compact"
                                 :data-subunit="sub.id"
                             >
                                 <Link :href="tabHref(sub.id)" class="truncate hover:underline">{{ sub.designation }}</Link>

@@ -15,7 +15,7 @@ defineProps({
 <template>
     <FiguresRow flush class="sm:grid-cols-3" data-testid="kpi-grid">
         <Figure v-for="kpi in KPIS" :key="kpi.key" :label="kpi.label" :value="formatKpi(kpis, kpi)" :change="kpiChange(delta, kpi)" :data-kpi="kpi.key">
-            <dd class="mt-0.5 truncate text-[11px] text-muted-foreground">{{ hints[kpi.key] || ' ' }}</dd>
+            <dd class="mt-0.5 truncate text-micro text-muted-foreground">{{ hints[kpi.key] || ' ' }}</dd>
         </Figure>
     </FiguresRow>
 </template>

@@ -99,7 +99,7 @@ async function markAll() {
                 <span
                     v-if="unread > 0"
                     data-testid="notification-count"
-                    class="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 font-semibold text-white"
+                    class="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-micro leading-4 font-semibold text-white"
                     aria-hidden="true"
                     >{{ unread > 99 ? '99+' : unread }}</span
                 >
@@ -107,11 +107,11 @@ async function markAll() {
         </PopoverTrigger>
         <PopoverContent align="end" class="w-80 p-0" data-testid="notification-list">
             <div class="flex items-center justify-between border-b border-border px-3 py-2">
-                <p class="text-[13px] font-medium">Notifications</p>
+                <p class="text-compact font-medium">Notifications</p>
                 <Button
                     variant="ghost"
                     size="sm"
-                    class="h-7 text-xs"
+                    class="h-7 text-caption"
                     data-testid="notification-read-all"
                     :disabled="unread === 0"
                     @click="markAll"
@@ -119,16 +119,16 @@ async function markAll() {
                     Mark all read
                 </Button>
             </div>
-            <p v-if="status === 'loading' && items.length === 0" class="px-3 py-4 text-[13px] text-muted-foreground">Loading…</p>
-            <p v-else-if="status === 'error'" class="px-3 py-4 text-[13px] text-muted-foreground">Notifications did not load. Try again.</p>
-            <p v-else-if="items.length === 0" class="px-3 py-4 text-[13px] text-muted-foreground" data-testid="notification-empty">
+            <p v-if="status === 'loading' && items.length === 0" class="px-3 py-4 text-compact text-muted-foreground">Loading…</p>
+            <p v-else-if="status === 'error'" class="px-3 py-4 text-compact text-muted-foreground">Notifications did not load. Try again.</p>
+            <p v-else-if="items.length === 0" class="px-3 py-4 text-compact text-muted-foreground" data-testid="notification-empty">
                 No notifications.
             </p>
             <ul v-else class="max-h-96 overflow-y-auto">
                 <li v-for="item in items" :key="item.id" class="border-b border-border last:border-0">
                     <button
                         type="button"
-                        class="flex w-full gap-2 px-3 py-2 text-left text-[13px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                        class="flex w-full gap-2 px-3 py-2 text-left text-compact hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                         :data-testid="`notification-${item.id}`"
                         :data-read="item.read"
                         @click="choose(item)"
@@ -140,7 +140,7 @@ async function markAll() {
                         />
                         <span class="min-w-0 flex-1">
                             <span :class="item.read ? 'text-muted-foreground' : 'text-foreground'">{{ item.message }}</span>
-                            <span class="mt-0.5 block text-xs text-muted-foreground">{{ when(item.createdAt) }}</span>
+                            <span class="mt-0.5 block text-caption text-muted-foreground">{{ when(item.createdAt) }}</span>
                             <span v-if="!item.read" class="sr-only">Unread</span>
                         </span>
                     </button>

@@ -203,7 +203,7 @@ function reset() {
 
         <template #after-operations>
             <div v-if="items.length" class="mt-4" data-testid="nav-group-bookmarks">
-                <p class="mb-1 px-2 text-[12px] font-semibold text-muted-foreground">Bookmarks</p>
+                <p class="mb-1 px-2 text-caption font-semibold text-muted-foreground">Bookmarks</p>
                 <ul ref="list" class="space-y-0.5">
                     <li
                         v-for="item in items"

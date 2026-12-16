@@ -18,7 +18,7 @@ import { loaReview, loaRuns, loaSync, RUN_STATUS } from './data.js';
             <ul :class="[panel, 'self-start py-1']" aria-label="Runs">
                 <li v-for="(run, index) in loaRuns" :key="run.id">
                     <a href="#" class="relative flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-muted/60" :class="index === 0 ? 'bg-muted before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r before:bg-primary' : ''" :aria-current="index === 0 ? 'true' : undefined">
-                        <span><span class="block font-mono text-[13px]">{{ run.at.slice(4) }}</span><span class="block text-[12px] text-muted-foreground">{{ run.trigger }}</span></span>
+                        <span><span class="block font-mono text-compact">{{ run.at.slice(4) }}</span><span class="block text-caption text-muted-foreground">{{ run.trigger }}</span></span>
                         <FBadge :tone="RUN_STATUS[run.status].tone">{{ RUN_STATUS[run.status].label }}</FBadge>
                     </a>
                 </li>
@@ -26,16 +26,16 @@ import { loaReview, loaRuns, loaSync, RUN_STATUS } from './data.js';
             <section :class="panel" aria-labelledby="run">
                 <header class="flex flex-wrap items-baseline justify-between gap-3 border-b border-border px-5 py-3">
                     <h2 id="run" class="font-semibold">Run {{ loaRuns[0].at }}</h2>
-                    <p class="text-[12px] text-muted-foreground tabular-nums">{{ loaRuns[0].created }} new · {{ loaRuns[0].updated }} updated · {{ loaRuns[0].review }} in review · took {{ loaRuns[0].duration }}</p>
+                    <p class="text-caption text-muted-foreground tabular-nums">{{ loaRuns[0].created }} new · {{ loaRuns[0].updated }} updated · {{ loaRuns[0].review }} in review · took {{ loaRuns[0].duration }}</p>
                 </header>
                 <div class="px-5 py-4">
                     <h3 class="flex items-center gap-2 font-semibold"><PhWarning class="size-4 text-warning" weight="fill" aria-hidden="true" />Not read, kept for review</h3>
-                    <p class="mt-0.5 mb-3 text-[12px] text-muted-foreground">Never guessed, never counted as absence. Fixed on the forum, they are read on the next run.</p>
+                    <p class="mt-0.5 mb-3 text-caption text-muted-foreground">Never guessed, never counted as absence. Fixed on the forum, they are read on the next run.</p>
                     <div class="divide-y divide-border rounded-md border border-border">
                         <div v-for="row in loaReview" :key="row.id" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-4 px-4 py-2.5">
-                            <span><span class="font-medium">{{ row.trooper }}</span><span class="block font-mono text-[12px] text-muted-foreground">{{ row.unit }} · {{ row.type }}</span></span>
-                            <span><span class="font-mono text-[13px]">{{ row.raw }}</span><span class="block text-[12px] text-muted-foreground">{{ row.why }}</span></span>
-                            <a href="#" class="inline-flex items-center gap-1 text-[13px] underline underline-offset-2">Thread <PhArrowSquareOut class="size-3.5" aria-hidden="true" /></a>
+                            <span><span class="font-medium">{{ row.trooper }}</span><span class="block font-mono text-caption text-muted-foreground">{{ row.unit }} · {{ row.type }}</span></span>
+                            <span><span class="font-mono text-compact">{{ row.raw }}</span><span class="block text-caption text-muted-foreground">{{ row.why }}</span></span>
+                            <a href="#" class="inline-flex items-center gap-1 text-compact underline underline-offset-2">Thread <PhArrowSquareOut class="size-3.5" aria-hidden="true" /></a>
                         </div>
                     </div>
                 </div>

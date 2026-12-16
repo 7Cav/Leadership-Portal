@@ -33,21 +33,21 @@ const barTone = (percent) => (percent >= 90 ? 'bg-success' : percent >= 60 ? 'bg
 <template>
     <Card role="region" class="min-w-0 gap-0 py-0" aria-labelledby="progress-title" data-testid="step-matrix">
         <div class="px-4 pt-3.5">
-            <h2 id="progress-title" class="text-[15px] font-semibold">Section progress</h2>
+            <h2 id="progress-title" class="text-section font-semibold">Section progress</h2>
         </div>
         <div class="mt-2 border-t border-border">
-            <Table sticky-header="box" class="text-[13px]" style="max-height: 28rem">
+            <Table sticky-header="box" class="text-compact" style="max-height: 28rem">
                 <TableHeader>
                     <TableRow class="hover:bg-transparent">
-                        <TableHead class="h-auto min-w-[8.5rem] py-2 text-xs font-medium text-muted-foreground">Unit</TableHead>
-                        <TableHead v-for="step in STEPS" :key="step" class="h-auto py-2 text-xs font-medium text-muted-foreground">{{ step }}</TableHead>
+                        <TableHead class="h-auto min-w-[8.5rem] py-2 text-caption font-medium text-muted-foreground">Unit</TableHead>
+                        <TableHead v-for="step in STEPS" :key="step" class="h-auto py-2 text-caption font-medium text-muted-foreground">{{ step }}</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody v-if="rows.length">
                     <TableRow v-for="{ step, cells } in rows" :key="step.id" :data-section="step.id">
                         <TableCell class="py-2">
                             <span class="block font-medium">{{ step.designation }}</span>
-                            <span v-if="step.platoon" class="block text-xs text-muted-foreground">{{ step.platoon }}</span>
+                            <span v-if="step.platoon" class="block text-caption text-muted-foreground">{{ step.platoon }}</span>
                         </TableCell>
                         <TableCell v-for="(key, index) in KEYS" :key="key" class="py-2 whitespace-nowrap">
                             <Link
@@ -84,7 +84,7 @@ const barTone = (percent) => (percent >= 90 ? 'bg-success' : percent >= 60 ? 'bg
                 </TableBody>
             </Table>
         </div>
-        <p v-if="rows.length" class="flex flex-wrap gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+        <p v-if="rows.length" class="flex flex-wrap gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 text-caption text-muted-foreground">
             <span class="inline-flex items-center gap-1.5"><PhCheckCircle class="size-4 text-success" aria-hidden="true" />Done</span>
             <span class="inline-flex items-center gap-1.5"><PhWarning class="size-4 text-warning" aria-hidden="true" />Draft</span>
             <span class="inline-flex items-center gap-1.5"><PhClock class="size-4" aria-hidden="true" />Not yet</span>

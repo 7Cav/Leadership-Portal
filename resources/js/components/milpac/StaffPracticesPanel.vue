@@ -77,7 +77,7 @@ function remove(entry) {
             </Badge>
         </template>
 
-        <div class="flex flex-col gap-3 border-b border-border px-4 py-3 text-[13px]">
+        <div class="flex flex-col gap-3 border-b border-border px-4 py-3 text-compact">
             <p class="text-muted-foreground">
                 Staff are on no section's roll call, so the practices they attend are kept here. They never count for the host section.
                 A game server entry means the capture saw them on the server that Cav week.
@@ -101,7 +101,7 @@ function remove(entry) {
                             testid="staff-practice-section"
                             :invalid="!!form.errors.section_id"
                         />
-                        <p v-if="form.errors.section_id" class="text-xs text-destructive" data-testid="staff-practice-error-section">{{ form.errors.section_id }}</p>
+                        <p v-if="form.errors.section_id" class="text-caption text-destructive" data-testid="staff-practice-error-section">{{ form.errors.section_id }}</p>
                     </div>
                     <div class="grid gap-1.5">
                         <Label for="staff-practice-week">Cav week</Label>
@@ -110,10 +110,10 @@ function remove(entry) {
                                 {{ weekLabel(week) }}{{ index === 0 ? ' (this week)' : '' }}
                             </option>
                         </NativeSelect>
-                        <p v-if="form.errors.week" class="text-xs text-destructive" data-testid="staff-practice-error-week">{{ form.errors.week }}</p>
+                        <p v-if="form.errors.week" class="text-caption text-destructive" data-testid="staff-practice-error-week">{{ form.errors.week }}</p>
                     </div>
                 </div>
-                <p v-if="form.errors.trooper" class="text-xs text-destructive" data-testid="staff-practice-error-trooper">{{ form.errors.trooper }}</p>
+                <p v-if="form.errors.trooper" class="text-caption text-destructive" data-testid="staff-practice-error-trooper">{{ form.errors.trooper }}</p>
 
                 <div class="flex gap-2">
                     <Button variant="primary" type="submit" size="sm" :disabled="form.processing || !form.section_id" data-testid="staff-practice-submit">Record practice</Button>
@@ -122,7 +122,7 @@ function remove(entry) {
             </form>
         </div>
 
-        <p v-if="!staffPractices.entries.length" class="px-4 py-6 text-center text-[13px] text-muted-foreground" data-testid="staff-practices-empty">
+        <p v-if="!staffPractices.entries.length" class="px-4 py-6 text-center text-compact text-muted-foreground" data-testid="staff-practices-empty">
             No section practices on record.
         </p>
         <div v-else class="max-h-96 overflow-y-auto px-4 py-3" tabindex="0" aria-label="Section practices attended, newest first">

@@ -438,7 +438,7 @@ function syncNow() {
     <PageHeader :title="unit ? unit.name : 'Roster'">
         <template v-if="unit" #title-suffix>
             <Guidon v-if="unit.guidon" :design="unit.guidon" :height="20" class="ml-2.5 align-[-2px]" />
-            <span v-if="unit.label" class="ml-2 align-middle text-[14px] font-normal text-muted-foreground" data-testid="unit-label">· {{ unit.label }}</span>
+            <span v-if="unit.label" class="ml-2 align-middle text-body font-normal text-muted-foreground" data-testid="unit-label">· {{ unit.label }}</span>
         </template>
 
         <template v-if="unit" #meta>
@@ -446,7 +446,7 @@ function syncNow() {
             ><template v-if="view === 'matrix'">
                 <!-- As the picked stories: a platoon or wider names its strength, a section its callsign and leader. -->
                 <span v-if="root && root.type !== 'section'" data-testid="scope-line"><span class="tabular-nums">{{ strength }}</span> troopers</span>
-                <span v-else data-testid="scope-line"><span class="font-mono text-[13px]">{{ shownCallsign(unit.callsign) ?? unit.name }}</span><template v-if="root?.leader">{{ " · " }}{{ root.leader.displayName }}</template></span>
+                <span v-else data-testid="scope-line"><span class="font-mono text-compact">{{ shownCallsign(unit.callsign) ?? unit.name }}</span><template v-if="root?.leader">{{ " · " }}{{ root.leader.displayName }}</template></span>
                 <template v-if="loaLine">
                     ·
                     <span :class="(loaSync.stale || loaSync.neverSynced) && 'font-semibold text-warning'" data-testid="loa-line">{{ loaLine }}</span>
@@ -456,7 +456,7 @@ function syncNow() {
                 ><!-- The order of battle says what the picked grid says: strength and sections, then the sync. -->
                 <template v-if="view === 'orbat'"><template v-if="strength"><span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template></template
                     ><template v-else>No troopers assigned yet</template></template
-                ><template v-else><span class="font-mono text-[13px]">{{ shownCallsign(unit.callsign) ?? unit.name }}</span><template v-if="strength"
+                ><template v-else><span class="font-mono text-compact">{{ shownCallsign(unit.callsign) ?? unit.name }}</span><template v-if="strength"
                     >{{ " · " }}<span class="tabular-nums">{{ strength }}</span> active troopers<template v-if="composition">{{ " " }}{{ composition }}</template
                     >{{ " · " }}<span class="whitespace-nowrap">RC 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.rc) }}</span></span
                     >{{ " · " }}<span class="whitespace-nowrap">SP 30d <span class="font-medium text-foreground tabular-nums">{{ percentLabel(root.kpis.sp) }}</span></span></template
@@ -487,7 +487,7 @@ function syncNow() {
         </template>
 
         <template #actions>
-            <label v-if="recruitIds.size && view === 'matrix'" for="roster-show-recruits" class="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <label v-if="recruitIds.size && view === 'matrix'" for="roster-show-recruits" class="flex items-center gap-1.5 text-compact text-muted-foreground">
                 <Checkbox id="roster-show-recruits" v-model="showRecruits" data-testid="show-recruits" />
                 Show New Recruits
             </label>
@@ -499,7 +499,7 @@ function syncNow() {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="max-h-[min(28rem,calc(100dvh-6rem))] w-72 overflow-y-auto" data-testid="roster-scope-menu">
-                    <DropdownMenuLabel class="text-[12px] font-normal text-muted-foreground">Show the roster for</DropdownMenuLabel>
+                    <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Show the roster for</DropdownMenuLabel>
                     <DropdownMenuItem v-for="option in scopeOptions" :key="option.id" as-child>
                         <Link
                             :href="unitHref(option.id)"
@@ -609,7 +609,7 @@ function syncNow() {
             </Button>
             <section v-if="view === 'admin'" class="grid gap-3" data-testid="roster-admin">
                 <div v-if="can.editGuidon" class="flex items-center gap-3 rounded-md border border-border bg-card p-4">
-                    <h2 class="text-[16px] leading-6 font-semibold">Guidon</h2>
+                    <h2 class="text-section leading-6 font-semibold">Guidon</h2>
                     <Guidon v-if="unit.guidon" :design="unit.guidon" :height="16" />
                     <Button size="sm" variant="secondary" class="ml-auto" data-testid="roster-guidon" @click="guidonOpen = true"><PhFlag />Edit guidon</Button>
                 </div>
@@ -617,11 +617,11 @@ function syncNow() {
                 <AccountabilityPanel v-if="accountability" :accountability="accountability" :unit-id="unit.id" />
                 <template v-for="group in [{ key: 'platoons', title: 'Platoon HQ' }, { key: 'sections', title: 'Sections' }]" :key="group.key">
                     <div v-if="accountabilityUnits?.[group.key]?.length" class="rounded-md border border-border bg-card p-4" :data-testid="`accountability-${group.key}`">
-                        <h2 class="text-[16px] leading-6 font-semibold">{{ group.title }}</h2>
+                        <h2 class="text-section leading-6 font-semibold">{{ group.title }}</h2>
                         <div v-for="child in accountabilityUnits[group.key]" :key="child.unitId" class="mt-2 border-t border-border pt-2" :data-testid="`accountability-unit-${child.unitId}`">
                             <button
                                 type="button"
-                                class="flex items-center gap-1.5 rounded-sm text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                class="flex items-center gap-1.5 rounded-sm text-body outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 :aria-expanded="openAccountability.has(child.unitId)"
                                 :aria-controls="`accountability-body-${child.unitId}`"
                                 data-testid="accountability-toggle"
@@ -697,7 +697,7 @@ function syncNow() {
                 <button
                     v-if="view === 'matrix'"
                     type="button"
-                    class="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"
+                    class="inline-flex items-center gap-1 text-compact text-muted-foreground hover:text-foreground"
                     :aria-expanded="guestsOpen"
                     aria-controls="roster-guests"
                     data-testid="practice-guests-toggle"

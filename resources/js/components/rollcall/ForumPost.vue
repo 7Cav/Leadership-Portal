@@ -19,7 +19,7 @@ const view = ref('preview');
 
 <template>
     <section v-if="post.state === 'ready'" aria-labelledby="forum-post-title" class="rounded-md border border-border bg-card" data-testid="forum-post">
-        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-5 py-2.5 text-[12px]">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-5 py-2.5 text-caption">
             <h3 id="forum-post-title" class="text-muted-foreground">
                 {{ view === 'preview' ? 'As the forum will show it' : 'BBCode' }}
                 <span class="ml-1" data-testid="template-version">· template version {{ post.version }}</span>
@@ -39,7 +39,7 @@ const view = ref('preview');
         </div>
         <pre
             v-show="view === 'bbcode'"
-            class="max-h-[22rem] overflow-auto bg-muted/60 px-5 py-4 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere"
+            class="max-h-[22rem] overflow-auto bg-muted/60 px-5 py-4 font-mono text-caption leading-relaxed whitespace-pre-wrap wrap-anywhere"
             tabindex="0"
             aria-label="BBCode"
             data-testid="forum-bbcode"
@@ -47,8 +47,8 @@ const view = ref('preview');
     </section>
     <div v-else class="rounded-md border border-dashed border-border px-8 py-10 text-center" data-testid="forum-post-unavailable">
         <PhWarning class="mx-auto size-7 text-warning" weight="fill" aria-hidden="true" />
-        <h3 class="mt-3 text-[16px] font-semibold">There is no post to copy yet</h3>
+        <h3 class="mt-3 text-section font-semibold">There is no post to copy yet</h3>
         <p class="mx-auto mt-1 max-w-[460px] text-muted-foreground">{{ post.message }}</p>
-        <p class="mx-auto mt-3 max-w-[460px] text-[12px] text-muted-foreground" data-testid="forum-post-marking-note">SP marks do not wait on it: you can mark the section meanwhile.</p>
+        <p class="mx-auto mt-3 max-w-[460px] text-caption text-muted-foreground" data-testid="forum-post-marking-note">SP marks do not wait on it: you can mark the section meanwhile.</p>
     </div>
 </template>

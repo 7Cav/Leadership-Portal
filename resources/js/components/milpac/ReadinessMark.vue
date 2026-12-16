@@ -25,7 +25,7 @@ const box = computed(() => (props.size === 'sm' ? 'size-5' : 'size-6'));
 </script>
 
 <template>
-    <span v-if="known" :class="cn('inline-flex items-center justify-center rounded-md border text-xs font-semibold', box, known.tone)" :data-status="kind">
+    <span v-if="known" :class="cn('inline-flex items-center justify-center rounded-md border text-caption font-semibold', box, known.tone)" :data-status="kind">
         <PhCheck v-if="kind === 'qualified'" :class="size === 'sm' ? 'size-3' : 'size-3.5'" weight="bold" aria-hidden="true" />
         <span v-else-if="kind === 'in_progress'" :class="cn('rounded-full bg-current', size === 'sm' ? 'size-1.5' : 'size-2')" aria-hidden="true" />
         <span v-else aria-hidden="true">!</span>

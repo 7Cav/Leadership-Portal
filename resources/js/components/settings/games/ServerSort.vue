@@ -126,7 +126,7 @@ function fetchLine(outcome) {
 
 <template>
     <div class="max-w-[860px] space-y-8">
-        <p class="mb-5! text-[13px] text-muted-foreground" data-testid="fetch-line">
+        <p class="mb-5! text-compact text-muted-foreground" data-testid="fetch-line">
             <template v-if="fetchResult">
                 <span data-testid="fetch-result">
                     Fetched.
@@ -142,10 +142,10 @@ function fetchLine(outcome) {
 
         <template v-else>
             <section v-for="list in lists" :key="list.key" :aria-labelledby="`servers-${list.key}`" :data-testid="`list-${list.key}`">
-                <h2 :id="`servers-${list.key}`" class="mb-2 text-[16px] font-semibold">
+                <h2 :id="`servers-${list.key}`" class="mb-2 text-section font-semibold">
                     {{ list.title }} <span class="font-normal text-muted-foreground" :data-testid="`count-${list.key}`">{{ list.rows.length }}</span>
                 </h2>
-                <p v-if="list.note" class="-mt-1 mb-2 text-[13px] text-muted-foreground">{{ list.note }}</p>
+                <p v-if="list.note" class="-mt-1 mb-2 text-compact text-muted-foreground">{{ list.note }}</p>
                 <ul v-if="list.rows.length" class="divide-y divide-border rounded-md border border-border bg-card">
                     <li v-for="server in list.rows" :key="server.id" :class="list.key === 'decide' ? 'px-5 py-3.5' : 'px-5 py-2.5'" :data-testid="`server-row-${server.id}`">
                         <!-- Needs a decision: the server, then its controls or why it is here. -->
@@ -155,13 +155,13 @@ function fetchLine(outcome) {
                                     {{ server.name }}
                                     <Badge v-if="server.missing" variant="warn" :data-testid="`missing-${server.id}`">No longer listed</Badge>
                                 </p>
-                                <p class="text-[12px] text-muted-foreground">
+                                <p class="text-caption text-muted-foreground">
                                     {{ interfaceLabel(server.interface) }} · <span class="font-mono">{{ server.externalId }}</span>
                                     <span v-if="!server.credentialsSet" class="text-destructive"> · credentials not set</span>
                                 </p>
                             </div>
                         </div>
-                        <p v-if="list.key === 'decide' && server.missing" class="mt-2 flex flex-wrap items-center gap-3 text-[13px]">
+                        <p v-if="list.key === 'decide' && server.missing" class="mt-2 flex flex-wrap items-center gap-3 text-compact">
                             <span class="text-muted-foreground">{{ missingLine(server) }}</span>
                             <button type="button" class="underline underline-offset-2 hover:text-foreground" :aria-expanded="!!editing[server.id]" :aria-controls="`server-editor-${server.id}`" :data-testid="`change-${server.id}`" @click="toggle(server)">
                                 {{ editing[server.id] ? 'Close' : 'Change' }}
@@ -172,11 +172,11 @@ function fetchLine(outcome) {
                         <div v-else-if="list.key === 'read'" class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_160px_200px_auto]">
                             <span class="min-w-0" :title="server.externalId">
                                 <span class="block font-medium">{{ server.name }}</span>
-                                <span class="block text-[12px] text-muted-foreground">{{ interfaceLabel(server.interface) }}<span v-if="!server.credentialsSet" class="text-destructive"> · credentials not set</span></span>
+                                <span class="block text-caption text-muted-foreground">{{ interfaceLabel(server.interface) }}<span v-if="!server.credentialsSet" class="text-destructive"> · credentials not set</span></span>
                             </span>
-                            <span class="max-sm:col-start-1 max-sm:text-[13px]">{{ gameName(server.gameId) }}</span>
-                            <span class="text-[13px] text-muted-foreground max-sm:col-start-1" :title="server.fallbackId ? serverName(server.fallbackId) : null">{{ server.fallbackId ? `Falls back to ${fallbackLabel(server)}` : '' }}</span>
-                            <button type="button" class="text-[13px] underline underline-offset-2 hover:text-foreground max-sm:col-start-2 max-sm:row-start-1" :aria-expanded="!!editing[server.id]" :aria-controls="`server-editor-${server.id}`" :data-testid="`change-${server.id}`" @click="toggle(server)">
+                            <span class="max-sm:col-start-1 max-sm:text-compact">{{ gameName(server.gameId) }}</span>
+                            <span class="text-compact text-muted-foreground max-sm:col-start-1" :title="server.fallbackId ? serverName(server.fallbackId) : null">{{ server.fallbackId ? `Falls back to ${fallbackLabel(server)}` : '' }}</span>
+                            <button type="button" class="text-compact underline underline-offset-2 hover:text-foreground max-sm:col-start-2 max-sm:row-start-1" :aria-expanded="!!editing[server.id]" :aria-controls="`server-editor-${server.id}`" :data-testid="`change-${server.id}`" @click="toggle(server)">
                                 {{ editing[server.id] ? 'Close' : 'Change' }}
                             </button>
                         </div>
@@ -184,21 +184,21 @@ function fetchLine(outcome) {
                         <!-- Known, never read: one line. -->
                         <div v-else-if="list.key === 'known'" class="flex items-center justify-between gap-4">
                             <span :title="server.externalId">
-                                {{ server.name }} <span class="text-[12px] text-muted-foreground">· {{ gameName(server.gameId) }}, {{ typeLabel(server.type) }}</span>
-                                <span v-if="!server.credentialsSet" class="text-[12px] text-destructive"> · credentials not set</span>
+                                {{ server.name }} <span class="text-caption text-muted-foreground">· {{ gameName(server.gameId) }}, {{ typeLabel(server.type) }}</span>
+                                <span v-if="!server.credentialsSet" class="text-caption text-destructive"> · credentials not set</span>
                             </span>
-                            <button type="button" class="text-[13px] underline underline-offset-2 hover:text-foreground" :aria-expanded="!!editing[server.id]" :aria-controls="`server-editor-${server.id}`" :data-testid="`change-${server.id}`" @click="toggle(server)">
+                            <button type="button" class="text-compact underline underline-offset-2 hover:text-foreground" :aria-expanded="!!editing[server.id]" :aria-controls="`server-editor-${server.id}`" :data-testid="`change-${server.id}`" @click="toggle(server)">
                                 {{ editing[server.id] ? 'Close' : 'Change' }}
                             </button>
                         </div>
 
                         <div v-show="opensItself(list, server) || editing[server.id]" :id="`server-editor-${server.id}`" class="mt-3 flex flex-wrap items-end gap-3">
-                            <label v-if="!opensItself(list, server) || server.selected" class="flex h-9 items-center gap-2 text-[13px]">
+                            <label v-if="!opensItself(list, server) || server.selected" class="flex h-9 items-center gap-2 text-compact">
                                 <Checkbox v-model="drafts[server.id].selected" :aria-label="`Select ${server.name}`" :data-testid="`selected-${server.id}`" />
                                 Selected
                             </label>
                             <label class="block w-[200px]">
-                                <span class="mb-1 block text-[12px] font-semibold">Game</span>
+                                <span class="mb-1 block text-caption font-semibold">Game</span>
                                 <NativeSelect v-model="drafts[server.id].game_id" :aria-label="`Game of ${server.name}`" :data-testid="`game-${server.id}-select`">
                                     <option :value="null">No game</option>
                                     <option v-for="game in games" :key="game.id" :value="game.id" :disabled="game.retired && game.id !== server.gameId">
@@ -207,13 +207,13 @@ function fetchLine(outcome) {
                                 </NativeSelect>
                             </label>
                             <label class="block w-[140px]">
-                                <span class="mb-1 block text-[12px] font-semibold">Type</span>
+                                <span class="mb-1 block text-caption font-semibold">Type</span>
                                 <NativeSelect v-model="drafts[server.id].type" :aria-label="`Type of ${server.name}`" :data-testid="`type-${server.id}`">
                                     <option v-for="type in types" :key="type.value" :value="type.value">{{ type.label }}</option>
                                 </NativeSelect>
                             </label>
                             <label v-if="server.interface === 'crcon'" class="block w-[220px]">
-                                <span class="mb-1 block text-[12px] font-semibold">Fallback</span>
+                                <span class="mb-1 block text-caption font-semibold">Fallback</span>
                                 <NativeSelect v-model="drafts[server.id].fallback_server_id" :aria-label="`Fallback of ${server.name}`" :data-testid="`fallback-${server.id}`">
                                     <option :value="null">No fallback</option>
                                     <option v-for="option in fallbackOptions" :key="option.id" :value="option.id">{{ option.name }}</option>
@@ -222,10 +222,10 @@ function fetchLine(outcome) {
                             <Button v-if="opensItself(list, server) && !server.selected" variant="primary" :data-testid="`adopt-${server.id}`" @click="adopt(server)">{{ adoptLabel(server) }}</Button>
                             <Button v-else variant="primary" :disabled="!changed(server)" :data-testid="`save-${server.id}`" @click="save(server)">Save</Button>
                         </div>
-                        <p v-if="rowErrors[server.id]" class="mt-2 text-[12px] text-destructive" role="alert" :data-testid="`row-error-${server.id}`">{{ rowErrors[server.id] }}</p>
+                        <p v-if="rowErrors[server.id]" class="mt-2 text-caption text-destructive" role="alert" :data-testid="`row-error-${server.id}`">{{ rowErrors[server.id] }}</p>
                     </li>
                 </ul>
-                <p v-else class="text-[13px] text-muted-foreground">None.</p>
+                <p v-else class="text-compact text-muted-foreground">None.</p>
             </section>
         </template>
     </div>

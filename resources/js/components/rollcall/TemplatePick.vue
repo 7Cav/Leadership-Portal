@@ -55,7 +55,7 @@ function choose(picked) {
 
 <template>
     <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="template-pick">
-        <Label for="rollcall-template" class="text-[13px]">Template</Label>
+        <Label for="rollcall-template" class="text-compact">Template</Label>
         <div class="min-w-0 flex-1 sm:max-w-xs">
             <SearchSelect
                 id="rollcall-template"
@@ -72,10 +72,10 @@ function choose(picked) {
                 @update:model-value="choose"
             />
         </div>
-        <p v-if="template?.name" class="text-xs text-muted-foreground" data-testid="template-pick-note">
+        <p v-if="template?.name" class="text-caption text-muted-foreground" data-testid="template-pick-note">
             Using {{ template.name }}. {{ note }}
         </p>
-        <p v-if="onRegimentDefault" class="basis-full text-xs text-muted-foreground" data-testid="template-default-hint">
+        <p v-if="onRegimentDefault" class="basis-full text-caption text-muted-foreground" data-testid="template-default-hint">
             The regiment default is only a starting point.
             <template v-if="canEditTemplates">
                 <a :href="templatesHref" class="font-medium text-foreground underline underline-offset-2" data-testid="template-default-link">Make your own in Administration, Templates</a>:
@@ -83,7 +83,7 @@ function choose(picked) {
             </template>
             <template v-else>Your section leader or company command can make one of your own in Administration, Templates.</template>
         </p>
-        <p v-if="moved" role="status" class="basis-full rounded-md border border-warning/40 bg-warning/7 px-3 py-2 text-xs" data-testid="template-moved">
+        <p v-if="moved" role="status" class="basis-full rounded-md border border-warning/40 bg-warning/7 px-3 py-2 text-caption" data-testid="template-moved">
             <template v-if="moved.from">This platoon moved here from {{ moved.from }}. </template>Its template came along as
             {{ moved.copy }}, which is switched off here. The post now uses {{ moved.using ?? 'no template' }}.
         </p>

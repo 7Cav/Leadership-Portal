@@ -56,7 +56,7 @@ function pick(option) {
 <template>
     <span
         v-if="locked"
-        class="inline-flex h-7 w-fit items-center gap-1.5 justify-self-start rounded-md border border-dashed border-border px-2.5 text-[12px] text-muted-foreground"
+        class="inline-flex h-7 w-fit items-center gap-1.5 justify-self-start rounded-md border border-dashed border-border px-2.5 text-caption text-muted-foreground"
         :title="lockedTitle"
         :data-kind="kind ?? undefined"
         data-slot="choice-locked"
@@ -88,7 +88,7 @@ function pick(option) {
             :title="disabled && disabledReason ? disabledReason : option.title"
             :data-value="option.value"
             :tabindex="face ? -1 : undefined"
-            class="h-7 border px-2.5 text-[12px] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
+            class="h-7 border px-2.5 text-caption whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
             :class="[
                 value === option.value ? `${ON[option.tone] ?? ON.neutral} relative z-10 font-semibold` : 'border-input bg-card text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground',
                 index === 0 ? 'rounded-l-md' : '-ml-px',

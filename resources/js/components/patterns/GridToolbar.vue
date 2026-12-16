@@ -78,7 +78,7 @@ watch(hidden, (keys) => {
 </script>
 
 <template>
-    <div data-slot="grid-toolbar" class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-[14px]">
+    <div data-slot="grid-toolbar" class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-body">
         <label class="flex h-8 w-full items-center gap-2 rounded-md border border-input bg-card px-2.5 text-muted-foreground focus-within:border-ring sm:w-[240px]">
             <PhMagnifyingGlass class="size-4 shrink-0" aria-hidden="true" />
             <span class="sr-only">{{ placeholder }}</span>
@@ -109,7 +109,7 @@ watch(hidden, (keys) => {
         <!-- A page's own filter controls beside the search, such as the attendance grid's chips with counts. -->
         <slot name="filters" />
 
-        <button v-if="anything" type="button" class="h-8 px-1 text-[13px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" data-testid="grid-clear-all" @click="clearAll">
+        <button v-if="anything" type="button" class="h-8 px-1 text-compact text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" data-testid="grid-clear-all" @click="clearAll">
             Clear all
         </button>
 

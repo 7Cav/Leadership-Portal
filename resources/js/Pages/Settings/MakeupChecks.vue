@@ -47,7 +47,7 @@ const tables = computed(() => [
 
     <PageHeader title="Make-up checks">
         <template #actions>
-            <div class="flex items-center gap-1 text-[13px]" role="group" aria-label="How far back">
+            <div class="flex items-center gap-1 text-compact" role="group" aria-label="How far back">
                 <span class="mr-1 text-muted-foreground">Last</span>
                 <button
                     v-for="span in [...spans].sort((a, b) => a - b)"
@@ -65,7 +65,7 @@ const tables = computed(() => [
         </template>
     </PageHeader>
 
-    <p class="mb-4 max-w-[75ch] text-[13px] text-muted-foreground" data-testid="makeup-checks-intro">
+    <p class="mb-4 max-w-[75ch] text-compact text-muted-foreground" data-testid="makeup-checks-intro">
         Make-ups leaders marked by hand since {{ forumDate(`${from}T00:00:00Z`) }}, against what the game servers saw. A leader's word is enough to mark one, so a
         make-up the servers did not show still counts. Only Admins see this page.
     </p>
@@ -75,10 +75,10 @@ const tables = computed(() => [
     <template v-else>
         <div class="grid max-w-[1100px] gap-4 lg:grid-cols-2">
             <section v-for="table in tables" :key="table.by" class="overflow-hidden rounded-md border border-border bg-card" :data-testid="table.testid">
-                <h2 class="border-b border-border bg-muted px-4 py-2 text-[13px] font-semibold">{{ table.title }}</h2>
-                <table class="w-full border-collapse text-left text-[14px]">
+                <h2 class="border-b border-border bg-muted px-4 py-2 text-compact font-semibold">{{ table.title }}</h2>
+                <table class="w-full border-collapse text-left text-body">
                     <thead>
-                        <tr class="text-[12px] text-muted-foreground">
+                        <tr class="text-caption text-muted-foreground">
                             <th scope="col" class="h-9 px-4 font-semibold">Name</th>
                             <th scope="col" class="h-9 w-[70px] px-2 text-right font-semibold">Marked</th>
                             <th scope="col" class="h-9 w-[80px] px-2 text-right font-semibold">Not seen</th>
@@ -105,13 +105,13 @@ const tables = computed(() => [
         </div>
 
         <section class="mt-6 max-w-[1100px] overflow-hidden rounded-md border border-border bg-card" data-testid="makeup-checks-list">
-            <h2 class="flex items-center justify-between border-b border-border bg-muted px-4 py-2 text-[13px] font-semibold">
+            <h2 class="flex items-center justify-between border-b border-border bg-muted px-4 py-2 text-compact font-semibold">
                 <span>{{ filter ? `Make-ups for ${filter.by === 'trooper' ? '' : 'marked by '}${filter.name}` : 'Every make-up marked by hand' }}</span>
-                <button v-if="filter" type="button" class="text-[12px] font-normal underline underline-offset-2" data-testid="makeup-checks-clear" @click="filter = null">Show all</button>
+                <button v-if="filter" type="button" class="text-caption font-normal underline underline-offset-2" data-testid="makeup-checks-clear" @click="filter = null">Show all</button>
             </h2>
-            <table class="w-full border-collapse text-left text-[14px]">
+            <table class="w-full border-collapse text-left text-body">
                 <thead>
-                    <tr class="text-[12px] text-muted-foreground">
+                    <tr class="text-caption text-muted-foreground">
                         <th scope="col" class="h-9 px-4 font-semibold">Week</th>
                         <th scope="col" class="h-9 px-4 font-semibold">Trooper</th>
                         <th scope="col" class="h-9 px-4 font-semibold">Make-up</th>
@@ -124,7 +124,7 @@ const tables = computed(() => [
                         <td class="px-4 whitespace-nowrap tabular-nums">{{ weekLabel(check.week) }}</td>
                         <td class="px-4">
                             <Link :href="`/troopers/${check.trooperId}`" class="font-medium underline-offset-2 hover:underline">{{ check.trooper }}</Link>
-                            <span class="block text-[12px] text-muted-foreground">{{ check.section }}</span>
+                            <span class="block text-caption text-muted-foreground">{{ check.section }}</span>
                         </td>
                         <td class="px-4">{{ check.what }}</td>
                         <td class="px-4">{{ check.markedBy }}</td>

@@ -101,14 +101,14 @@ function submit() {
                     />
                 </div>
             </div>
-            <p v-if="form.errors.name" class="-mt-2 text-[12px] text-destructive" data-testid="error-name">{{ form.errors.name }}</p>
-            <p id="game-abbreviation-help" class="-mt-2 text-[12px] text-muted-foreground">
+            <p v-if="form.errors.name" class="-mt-2 text-caption text-destructive" data-testid="error-name">{{ form.errors.name }}</p>
+            <p id="game-abbreviation-help" class="-mt-2 text-caption text-muted-foreground">
                 The short name shows on Org structure, 2 to 6 letters or digits.<template v-if="!game"> Left blank, it is made from the name.</template>
             </p>
-            <p v-if="form.errors.abbreviation" class="-mt-2 text-[12px] text-destructive" data-testid="error-abbreviation">{{ form.errors.abbreviation }}</p>
+            <p v-if="form.errors.abbreviation" class="-mt-2 text-caption text-destructive" data-testid="error-abbreviation">{{ form.errors.abbreviation }}</p>
 
             <fieldset class="grid gap-1.5">
-                <legend class="mb-1.5 text-sm font-medium">Player ID kinds</legend>
+                <legend class="mb-1.5 text-body font-medium">Player ID kinds</legend>
                 <div v-for="(kind, index) in form.id_kinds" :key="index" class="flex items-center gap-2">
                     <Input
                         v-model="form.id_kinds[index]"
@@ -118,7 +118,7 @@ function submit() {
                         autocomplete="off"
                         :aria-invalid="!!kindError"
                     />
-                    <span v-if="index === 0" class="w-16 shrink-0 text-[12px] text-muted-foreground">Default</span>
+                    <span v-if="index === 0" class="w-16 shrink-0 text-caption text-muted-foreground">Default</span>
                     <Button
                         v-else
                         type="button"
@@ -133,7 +133,7 @@ function submit() {
                     </Button>
                 </div>
                 <div><Button type="button" variant="link" size="sm" class="px-0" data-testid="add-kind" @click="addKind">Add a kind</Button></div>
-                <p v-if="kindError" class="text-[12px] text-destructive" data-testid="error-id_kinds">{{ kindError }}</p>
+                <p v-if="kindError" class="text-caption text-destructive" data-testid="error-id_kinds">{{ kindError }}</p>
             </fieldset>
 
             <div class="grid gap-1.5">
@@ -141,8 +141,8 @@ function submit() {
                 <NativeSelect id="game-interface" v-model="form.interface" data-testid="game-interface" :aria-invalid="!!form.errors.interface">
                     <option v-for="option in interfaces" :key="option.value" :value="option.value">{{ option.label }}</option>
                 </NativeSelect>
-                <p class="text-[12px] text-muted-foreground">None: leaders mark by hand until reading is set up. None (impossible): always by hand, and reports say it is self-reported.</p>
-                <p v-if="form.errors.interface" class="text-[12px] text-destructive" data-testid="error-interface">{{ form.errors.interface }}</p>
+                <p class="text-caption text-muted-foreground">None: leaders mark by hand until reading is set up. None (impossible): always by hand, and reports say it is self-reported.</p>
+                <p v-if="form.errors.interface" class="text-caption text-destructive" data-testid="error-interface">{{ form.errors.interface }}</p>
             </div>
 
             <div class="grid gap-1.5">
@@ -156,10 +156,10 @@ function submit() {
                     aria-describedby="game-event-tags-help"
                     :aria-invalid="!!tagError"
                 />
-                <p id="game-event-tags-help" class="text-[12px] text-muted-foreground">
+                <p id="game-event-tags-help" class="text-caption text-muted-foreground">
                     Text in a calendar event's title that marks it as this game's, separated by commas.
                 </p>
-                <p v-if="tagError" class="text-[12px] text-destructive" data-testid="error-event_tags">{{ tagError }}</p>
+                <p v-if="tagError" class="text-caption text-destructive" data-testid="error-event_tags">{{ tagError }}</p>
             </div>
 
             <div class="-mt-2">
@@ -168,8 +168,8 @@ function submit() {
                 </Button>
             </div>
             <fieldset v-show="calendarsOpen || calendarKindsWithErrors" id="game-event-calendars" class="grid gap-3" aria-describedby="game-event-calendars-help">
-                <legend class="text-sm font-medium">Forum calendars</legend>
-                <p id="game-event-calendars-help" class="text-[12px] text-muted-foreground">
+                <legend class="text-body font-medium">Forum calendars</legend>
+                <p id="game-event-calendars-help" class="text-caption text-muted-foreground">
                     The 7Cav calendars this game's events are filed in, as links or ids, separated by commas. An event in one is the game's whatever its title says.
                 </p>
                 <div v-for="kind in CALENDAR_KINDS" :key="kind.value" class="grid gap-1.5">
@@ -182,7 +182,7 @@ function submit() {
                         autocomplete="off"
                         :aria-invalid="!!calendarError(kind.value)"
                     />
-                    <p v-if="calendarError(kind.value)" class="text-[12px] text-destructive" :data-testid="`error-event_calendars-${kind.value}`">{{ calendarError(kind.value) }}</p>
+                    <p v-if="calendarError(kind.value)" class="text-caption text-destructive" :data-testid="`error-event_calendars-${kind.value}`">{{ calendarError(kind.value) }}</p>
                 </div>
             </fieldset>
 
@@ -192,7 +192,7 @@ function submit() {
                 <Button variant="primary" type="submit" form="game-form" data-testid="submit-game" :disabled="form.processing">{{ game ? 'Save changes' : 'Add game' }}</Button>
                 <Button type="button" variant="ghost" data-testid="cancel-edit" @click="open = false">Cancel</Button>
             </div>
-            <p v-if="game?.inUse" class="basis-full text-[12px] text-muted-foreground" data-testid="in-use-note">
+            <p v-if="game?.inUse" class="basis-full text-caption text-muted-foreground" data-testid="in-use-note">
                 In use<template v-if="game.identities"> by {{ game.identities }} {{ game.identities === 1 ? 'identity' : 'identities' }}</template>, so it can be retired but not deleted.
             </p>
         </template>

@@ -529,7 +529,7 @@ function runImport() {
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent align="end" class="w-72 space-y-1 p-3" data-testid="changelog-technical-setting">
-                    <label v-if="technicalSetting" class="flex items-center gap-2 text-[13px] font-medium">
+                    <label v-if="technicalSetting" class="flex items-center gap-2 text-compact font-medium">
                         <Checkbox
                             :model-value="technicalSetting.enabled"
                             :disabled="settingSaving"
@@ -538,12 +538,12 @@ function runImport() {
                         />
                         Make technical and security items available to everyone
                     </label>
-                    <p v-if="technicalSetting" class="pl-6 text-xs text-muted-foreground">When off, only the changelog editors see them.</p>
-                    <p v-if="technicalSetting?.deployedAt" class="mt-2 border-t border-border pt-2 text-xs text-muted-foreground tabular-nums" data-testid="changelog-last-deployed">
+                    <p v-if="technicalSetting" class="pl-6 text-caption text-muted-foreground">When off, only the changelog editors see them.</p>
+                    <p v-if="technicalSetting?.deployedAt" class="mt-2 border-t border-border pt-2 text-caption text-muted-foreground tabular-nums" data-testid="changelog-last-deployed">
                         Last deployed {{ zulu(technicalSetting.deployedAt) }}
                     </p>
                     <div v-if="isEditor && totalEntries > 0" :class="technicalSetting ? 'mt-2 border-t border-border pt-2' : ''">
-                        <button type="button" class="flex items-center gap-1.5 text-[13px] text-destructive hover:underline" data-testid="changelog-delete-all" @click="openDeleteAll">
+                        <button type="button" class="flex items-center gap-1.5 text-compact text-destructive hover:underline" data-testid="changelog-delete-all" @click="openDeleteAll">
                             <PhTrash class="size-3.5" aria-hidden="true" />Delete all entries
                         </button>
                     </div>
@@ -564,15 +564,15 @@ function runImport() {
         </Notice>
 
         <section v-if="isEditor && importOpen" class="max-w-3xl space-y-3 rounded-md border border-border bg-card p-4" aria-labelledby="changelog-import-title" data-testid="changelog-import-panel">
-            <h2 id="changelog-import-title" class="text-[16px] leading-6 font-semibold">Bulk import</h2>
+            <h2 id="changelog-import-title" class="text-section leading-6 font-semibold">Bulk import</h2>
             <p class="text-muted-foreground">
                 Start each date with a heading like "## 2026-10-29". Put each change under it on a line starting with "- ". Indent lines under a change
                 to add additional information. Start a change with "[major]" to also list it under Major changes, or with "[technical]" to mark
                 behind-the-scenes or security work. Wrap a feature name in asterisks to italicize it, like *Act as*, and a template code in backticks to show it as code. To reword
                 entries, use Export, edit the file and paste it here: a change that ends with its id, like {#42}, updates that entry.
             </p>
-            <Textarea v-model="markdown" rows="10" class="font-mono text-xs" aria-label="Markdown to import" data-testid="changelog-import-markdown" @input="preview = null" />
-            <label class="flex items-center gap-2 text-[13px]">
+            <Textarea v-model="markdown" rows="10" class="font-mono text-caption" aria-label="Markdown to import" data-testid="changelog-import-markdown" @input="preview = null" />
+            <label class="flex items-center gap-2 text-compact">
                 <Checkbox v-model="skipDuplicates" data-testid="changelog-import-skip" />
                 Skip changes that already exist on the same date
             </label>
@@ -583,23 +583,23 @@ function runImport() {
                 </Button>
                 <Button size="sm" variant="ghost" @click="importOpen = false">Cancel</Button>
             </div>
-            <p v-if="importError" role="alert" class="text-xs text-destructive" data-testid="changelog-import-error">{{ importError }}</p>
+            <p v-if="importError" role="alert" class="text-caption text-destructive" data-testid="changelog-import-error">{{ importError }}</p>
 
             <template v-if="preview">
-                <ul v-if="preview.errors.length" class="space-y-1 text-xs text-destructive" role="alert" data-testid="changelog-import-errors">
+                <ul v-if="preview.errors.length" class="space-y-1 text-caption text-destructive" role="alert" data-testid="changelog-import-errors">
                     <li v-for="error in preview.errors" :key="error.line + error.message">{{ error.message }}</li>
                 </ul>
-                <p v-if="previewDays.length" class="text-xs text-muted-foreground tabular-nums" data-testid="changelog-import-summary">
+                <p v-if="previewDays.length" class="text-caption text-muted-foreground tabular-nums" data-testid="changelog-import-summary">
                     {{ previewCounts.created }} new, {{ previewCounts.updated }} updated, {{ previewCounts.unchanged }} unchanged
                 </p>
-                <div v-if="previewDays.length" class="space-y-3 rounded-md border border-border p-3 text-[13px]" data-testid="changelog-import-entries">
+                <div v-if="previewDays.length" class="space-y-3 rounded-md border border-border p-3 text-compact" data-testid="changelog-import-entries">
                     <section v-for="day in previewDays" :key="day.date">
-                        <h3 class="text-xs font-semibold text-muted-foreground tabular-nums">{{ forumDate(day.date).toUpperCase() }}</h3>
+                        <h3 class="text-caption font-semibold text-muted-foreground tabular-nums">{{ forumDate(day.date).toUpperCase() }}</h3>
                         <ul class="mt-1 space-y-0.5">
                             <li v-for="entry in day.entries" :key="entry.line" class="flex items-baseline gap-2" :data-testid="`preview-entry-${entry.line}`">
                                 <span class="size-1.5 shrink-0 translate-y-[-2px] rounded-full bg-muted-foreground/60" aria-hidden="true" />
                                 <span class="min-w-0 flex-1" :class="{ 'text-muted-foreground line-through': skipped(entry), 'text-muted-foreground': entry.status === 'unchanged' }">
-                                    <span class="[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em]" v-html="emphasisHtml(entry.body)" />
+                                    <span class="[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-caption" v-html="emphasisHtml(entry.body)" />
                                     <span v-if="entry.details" class="text-muted-foreground" :data-testid="`preview-details-${entry.line}`">(with additional information)</span>
                                 </span>
                                 <Badge v-if="entry.major" variant="neutral" :data-testid="`preview-major-${entry.line}`">Major</Badge>
@@ -620,7 +620,7 @@ function runImport() {
                     <ToggleGroupItem v-for="chip in filterChips" :key="chip.key" :value="chip.key" :data-testid="`changelog-filter-${chip.key}`">{{ chip.label }}</ToggleGroupItem>
                 </ToggleGroup>
             </div>
-            <label v-if="technicalToggle" class="flex w-fit items-center gap-2 text-xs text-muted-foreground">
+            <label v-if="technicalToggle" class="flex w-fit items-center gap-2 text-caption text-muted-foreground">
                 <Checkbox v-model="showTechnical" data-testid="changelog-technical-toggle" />
                 Show technical and security items
             </label>
@@ -634,7 +634,7 @@ function runImport() {
                 :aria-labelledby="`changelog-${column.key}-heading`"
                 :data-testid="`changelog-column-${column.key}`"
             >
-                <h2 v-if="column.key === 'major'" :id="`changelog-${column.key}-heading`" class="text-[16px] leading-6 font-semibold">
+                <h2 v-if="column.key === 'major'" :id="`changelog-${column.key}-heading`" class="text-section leading-6 font-semibold">
                     <button
                         type="button"
                         class="-ml-1 flex items-center gap-1.5 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -647,7 +647,7 @@ function runImport() {
                         Major changes
                     </button>
                 </h2>
-                <h2 v-else :id="`changelog-${column.key}-heading`" class="text-[16px] leading-6 font-semibold">
+                <h2 v-else :id="`changelog-${column.key}-heading`" class="text-section leading-6 font-semibold">
                     <button
                         type="button"
                         class="-ml-1 flex items-center gap-1.5 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -658,7 +658,7 @@ function runImport() {
                     >
                         <PhCaretRight class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-90': fullOpen }" weight="bold" aria-hidden="true" />
                         Full changelog
-                        <span class="rounded-full bg-muted px-1.5 text-[12px] font-normal text-muted-foreground tabular-nums">{{ entryCount === 1 ? '1 entry' : `${entryCount} entries` }}</span>
+                        <span class="rounded-full bg-muted px-1.5 text-caption font-normal text-muted-foreground tabular-nums">{{ entryCount === 1 ? '1 entry' : `${entryCount} entries` }}</span>
                     </button>
                 </h2>
                 <p v-if="column.key === 'major' && majorOpen && column.days.length === 0" class="mt-2 text-muted-foreground" data-testid="changelog-major-empty">
@@ -674,12 +674,12 @@ function runImport() {
                     :data-testid="column.key === 'full' ? 'changelog-days' : 'changelog-major-days'"
                 >
                     <section v-for="day in column.days" :key="day.date" :data-testid="`${column.prefix}changelog-day-${day.date}`">
-                        <h3 class="border-b border-border pb-1.5 text-[12px] font-semibold text-muted-foreground tabular-nums">
+                        <h3 class="border-b border-border pb-1.5 text-caption font-semibold text-muted-foreground tabular-nums">
                             <time :datetime="day.date">{{ forumDate(day.date).toUpperCase() }}</time>
                         </h3>
                         <ul class="mt-2 space-y-1">
                             <li v-for="entry in day.entries" :key="entry.id" class="group" :data-testid="`${column.prefix}changelog-entry-${entry.id}`">
-                                <div class="flex items-start gap-2 rounded-sm py-0.5 text-[14px] leading-6">
+                                <div class="flex items-start gap-2 rounded-sm py-0.5 text-body leading-6">
                                     <button
                                         v-if="entry.detailsHtml"
                                         type="button"
@@ -695,7 +695,7 @@ function runImport() {
                                     <span v-else class="mt-1 flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
                                         <span class="size-1.5 rounded-full bg-muted-foreground/60" />
                                     </span>
-                                    <span class="min-w-0 flex-1 break-words [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em]" data-testid="changelog-entry-body" v-html="emphasisHtml(entry.body)" />
+                                    <span class="min-w-0 flex-1 break-words [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-compact" data-testid="changelog-entry-body" v-html="emphasisHtml(entry.body)" />
                                     <Badge v-if="column.key === 'full' && entry.major" variant="gold" class="mt-px" :data-testid="`changelog-major-${entry.id}`">Major</Badge>
                                     <Badge v-if="kindOf(entry) === 'Security'" variant="neutral" class="mt-px" :data-testid="`${column.prefix}changelog-security-${entry.id}`">Security</Badge>
                                     <Badge
@@ -726,7 +726,7 @@ function runImport() {
                                 <div
                                     v-if="entry.detailsHtml && open.has(column.prefix + entry.id)"
                                     :id="`${column.prefix}changelog-details-${entry.id}`"
-                                    class="docs-prose mb-2 ml-6 border-l-2 border-border pl-3 text-[13px] text-muted-foreground"
+                                    class="docs-prose mb-2 ml-6 border-l-2 border-border pl-3 text-compact text-muted-foreground"
                                     :data-testid="`${column.prefix}changelog-details-${entry.id}`"
                                     v-html="entry.detailsHtml"
                                 />
@@ -753,7 +753,7 @@ function runImport() {
                     </div>
 
                     <div class="space-y-2" data-testid="changelog-bulk">
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-caption">
                             <label class="flex items-center gap-2 text-muted-foreground">
                                 <Checkbox :model-value="selectAllState" aria-label="Select all rows" data-testid="changelog-select-all" @update:model-value="selectAll" />
                                 Select all
@@ -776,7 +776,7 @@ function runImport() {
                             <Button type="button" size="sm" variant="secondary" class="h-8" data-testid="changelog-bulk-untechnical" @click="bulkSet('technical', false)">Unmark technical</Button>
                             <Button type="button" size="sm" variant="secondary" class="h-8 text-destructive" data-testid="changelog-bulk-remove" @click="bulkRemove"><PhTrash aria-hidden="true" />Remove</Button>
                         </div>
-                        <p v-if="bulkNote" role="status" class="text-xs text-muted-foreground" data-testid="changelog-bulk-note">{{ bulkNote }}</p>
+                        <p v-if="bulkNote" role="status" class="text-caption text-muted-foreground" data-testid="changelog-bulk-note">{{ bulkNote }}</p>
                     </div>
 
                     <ol class="space-y-2" data-testid="changelog-rows">
@@ -831,7 +831,7 @@ function runImport() {
                                     <PhTrash class="size-4" />
                                 </Button>
                             </div>
-                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-muted-foreground">
                                 <label class="flex items-center gap-2">
                                     <Checkbox :model-value="row.major" :data-testid="`changelog-row-major-${index}`" @update:model-value="(value) => setKind(row, 'major', value)" />
                                     Major change
@@ -845,7 +845,7 @@ function runImport() {
                                     Add additional information
                                 </label>
                             </div>
-                            <p v-if="row.technical || row.tag === 'Security'" class="text-xs text-muted-foreground" :data-testid="`changelog-row-technical-hint-${index}`">Say what was fixed, not how it could be abused.</p>
+                            <p v-if="row.technical || row.tag === 'Security'" class="text-caption text-muted-foreground" :data-testid="`changelog-row-technical-hint-${index}`">Say what was fixed, not how it could be abused.</p>
                             <Textarea
                                 v-if="row.hasDetails"
                                 v-model="row.details"
@@ -855,7 +855,7 @@ function runImport() {
                                 placeholder="Markdown"
                                 :data-testid="`changelog-row-details-${index}`"
                             />
-                            <p v-if="rowError(index, 'body') || rowError(index, 'details')" class="text-xs text-destructive">
+                            <p v-if="rowError(index, 'body') || rowError(index, 'details')" class="text-caption text-destructive">
                                 {{ rowError(index, 'body') ?? rowError(index, 'details') }}
                             </p>
                         </li>
@@ -868,7 +868,7 @@ function runImport() {
                         </Button>
                     </div>
 
-                    <p v-if="addError" role="alert" class="text-xs text-destructive" data-testid="changelog-add-error">{{ addError }}</p>
+                    <p v-if="addError" role="alert" class="text-caption text-destructive" data-testid="changelog-add-error">{{ addError }}</p>
 
                     <DialogFooter>
                         <Button type="button" variant="ghost" size="sm" :disabled="addForm.processing" @click="addOpen = false">Cancel</Button>
@@ -889,7 +889,7 @@ function runImport() {
                     <div class="space-y-1.5">
                         <Label for="changelog-edit-date">Date (Zulu)</Label>
                         <Input id="changelog-edit-date" v-model="editForm.date" type="date" class="w-44" data-testid="changelog-edit-date" :aria-invalid="!!editForm.errors.date" />
-                        <p v-if="editForm.errors.date" class="text-xs text-destructive">{{ editForm.errors.date }}</p>
+                        <p v-if="editForm.errors.date" class="text-caption text-destructive">{{ editForm.errors.date }}</p>
                     </div>
                     <div class="space-y-1.5">
                         <Label for="changelog-edit-body">Change</Label>
@@ -901,18 +901,18 @@ function runImport() {
                             </div>
                             <Input id="changelog-edit-body" v-model="editForm.body" class="flex-1" :maxlength="textRoom(editForm.tag)" data-testid="changelog-edit-body" :aria-invalid="!!editForm.errors.body" />
                         </div>
-                        <p v-if="editForm.errors.body" class="text-xs text-destructive">{{ editForm.errors.body }}</p>
+                        <p v-if="editForm.errors.body" class="text-caption text-destructive">{{ editForm.errors.body }}</p>
                     </div>
-                    <label class="flex items-center gap-2 text-xs text-muted-foreground">
+                    <label class="flex items-center gap-2 text-caption text-muted-foreground">
                         <Checkbox :model-value="editForm.major" data-testid="changelog-edit-major" @update:model-value="(value) => setKind(editForm, 'major', value)" />
                         Major change
                     </label>
-                    <label class="flex items-center gap-2 text-xs text-muted-foreground">
+                    <label class="flex items-center gap-2 text-caption text-muted-foreground">
                         <Checkbox :model-value="editForm.technical" :disabled="editForm.tag === 'Security'" data-testid="changelog-edit-technical" @update:model-value="(value) => setKind(editForm, 'technical', value)" />
                         Technical
                     </label>
-                    <p v-if="editForm.technical || editForm.tag === 'Security'" class="text-xs text-muted-foreground" data-testid="changelog-edit-technical-hint">Say what was fixed, not how it could be abused.</p>
-                    <label class="flex items-center gap-2 text-xs text-muted-foreground">
+                    <p v-if="editForm.technical || editForm.tag === 'Security'" class="text-caption text-muted-foreground" data-testid="changelog-edit-technical-hint">Say what was fixed, not how it could be abused.</p>
+                    <label class="flex items-center gap-2 text-caption text-muted-foreground">
                         <Checkbox v-model="editForm.hasDetails" data-testid="changelog-edit-has-details" />
                         Add additional information
                     </label>
@@ -925,7 +925,7 @@ function runImport() {
                         placeholder="Markdown"
                         data-testid="changelog-edit-details"
                     />
-                    <p v-if="editForm.errors.details" class="text-xs text-destructive">{{ editForm.errors.details }}</p>
+                    <p v-if="editForm.errors.details" class="text-caption text-destructive">{{ editForm.errors.details }}</p>
                     <DialogFooter>
                         <Button type="button" variant="ghost" size="sm" :disabled="editForm.processing" @click="editing = null">Cancel</Button>
                         <Button variant="primary" type="submit" size="sm" :disabled="editForm.processing" data-testid="changelog-edit-save">Save changes</Button>

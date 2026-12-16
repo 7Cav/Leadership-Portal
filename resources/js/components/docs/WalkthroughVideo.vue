@@ -46,8 +46,8 @@ function follow() {
 <template>
     <section id="walkthrough" class="scroll-mt-20 rounded-md border border-border bg-card" aria-labelledby="docs-walkthrough-title" data-testid="docs-walkthrough">
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-6 pt-5 pb-4">
-            <h2 id="docs-walkthrough-title" class="text-[16px] leading-6 font-semibold">Watch a leader's week</h2>
-            <p class="text-[13px] text-muted-foreground" data-testid="docs-walkthrough-length">Video, about {{ minutes }} {{ minutes === 1 ? 'minute' : 'minutes' }}</p>
+            <h2 id="docs-walkthrough-title" class="text-section leading-6 font-semibold">Watch a leader's week</h2>
+            <p class="text-compact text-muted-foreground" data-testid="docs-walkthrough-length">Video, about {{ minutes }} {{ minutes === 1 ? 'minute' : 'minutes' }}</p>
             <p class="w-full text-muted-foreground">
                 One section leader's week from Home to the sent weekly report, on practice data. It has no sound: the captions are in the picture and written out below.
             </p>
@@ -68,12 +68,12 @@ function follow() {
         </video>
 
         <div class="px-6 py-4">
-            <h3 class="mb-2 text-[13px] font-semibold text-muted-foreground">Chapters</h3>
+            <h3 class="mb-2 text-compact font-semibold text-muted-foreground">Chapters</h3>
             <ol data-testid="docs-walkthrough-chapters">
                 <li v-for="(chapter, index) in film.chapters" :key="chapter.title">
                     <button
                         type="button"
-                        class="flex h-8 w-full items-center gap-2.5 rounded-md px-1.5 text-left text-[13px] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                        class="flex h-8 w-full items-center gap-2.5 rounded-md px-1.5 text-left text-compact hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         :class="index === current ? 'font-semibold' : ''"
                         :aria-label="`Play from ${clock(chapter.start)}: ${chapter.title}`"
                         @click="jump(chapter)"
@@ -88,11 +88,11 @@ function follow() {
 
             <details class="group mt-3" data-testid="docs-walkthrough-transcript">
                 <summary
-                    class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-[13px] font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                    class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-compact font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
                 >
                     <PhCaretRight class="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />What the video says
                 </summary>
-                <div class="mt-2 space-y-3 text-[13px]">
+                <div class="mt-2 space-y-3 text-compact">
                     <section v-for="chapter in film.chapters" :key="chapter.title">
                         <h4 class="font-semibold">{{ chapter.title }}</h4>
                         <p v-for="line in chapter.captions" :key="line" class="text-muted-foreground">{{ line }}</p>

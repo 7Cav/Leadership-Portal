@@ -148,12 +148,12 @@ function submit() {
                 <PhWarning class="size-4" weight="fill" aria-hidden="true" />
             </button>
         </PopoverTrigger>
-        <PopoverContent align="start" :side-offset="6" class="w-[400px] max-w-[calc(100vw-2rem)] bg-card p-4 text-[14px]" data-testid="identity-popover">
+        <PopoverContent align="start" :side-offset="6" class="w-[400px] max-w-[calc(100vw-2rem)] bg-card p-4 text-body" data-testid="identity-popover">
             <form :aria-label="`Link a ${game} identity for ${name}`" @submit.prevent="submit">
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <p class="font-semibold">{{ name }} has no {{ game }} identity</p>
-                        <p class="text-[12px] text-muted-foreground">
+                        <p class="text-caption text-muted-foreground">
                             {{ automatic ? 'So the server cannot see them. Link one and this practice fills in.' : 'Attendance on this game is marked by hand, so nothing is missed; link one for the record.' }}
                         </p>
                     </div>
@@ -165,17 +165,17 @@ function submit() {
                 <template v-if="asking">
                     <div class="mt-3 rounded-md border border-warning/45 bg-warning/8 p-3" role="alert" data-testid="identity-replace">
                         <p class="font-semibold">Replace existing ID?</p>
-                        <p class="mt-0.5 text-[12px]">{{ name }} already holds {{ asking.platformId }} on {{ game }}. Linking {{ chosenPlayer?.playerName }} replaces it.</p>
+                        <p class="mt-0.5 text-caption">{{ name }} already holds {{ asking.platformId }} on {{ game }}. Linking {{ chosenPlayer?.playerName }} replaces it.</p>
                         <div class="mt-2 flex justify-end gap-2">
                             <Button type="button" size="sm" variant="ghost" @click="asking = null">Cancel</Button>
                             <Button type="button" size="sm" variant="primary" :disabled="busy" data-testid="identity-replace-confirm" @click="linkPlayer(asking.platformId)">Replace</Button>
                         </div>
-                        <p v-if="error" class="mt-2 text-[12px] text-destructive" role="alert" data-testid="identity-error">{{ error }}</p>
+                        <p v-if="error" class="mt-2 text-caption text-destructive" role="alert" data-testid="identity-error">{{ error }}</p>
                     </div>
                 </template>
                 <template v-else>
                     <fieldset class="mt-3">
-                        <legend class="mb-1.5 text-[12px] font-semibold text-muted-foreground">
+                        <legend class="mb-1.5 text-caption font-semibold text-muted-foreground">
                             {{ candidates.length ? 'On the server in the window, matching nobody' : 'Nobody unmatched was seen on the server' }}
                         </legend>
                         <label
@@ -188,10 +188,10 @@ function submit() {
                             <span class="min-w-0 flex-1">
                                 <span class="flex items-center justify-between gap-2">
                                     <span class="font-medium">{{ player.playerName }}</span>
-                                    <span v-if="player.minutes !== null && player.minutes !== undefined" class="text-[12px] text-muted-foreground tabular-nums">{{ onServer(player.minutes) }}</span>
+                                    <span v-if="player.minutes !== null && player.minutes !== undefined" class="text-caption text-muted-foreground tabular-nums">{{ onServer(player.minutes) }}</span>
                                 </span>
-                                <span class="block font-mono text-[12px] text-muted-foreground" :title="player.platformId">{{ tail(player.platformId) }} · {{ player.platformLabel }}</span>
-                                <span v-if="index === 0 && score >= 0.6" class="block text-[12px] text-muted-foreground" data-testid="identity-suggested">Suggested: closest to the name</span>
+                                <span class="block font-mono text-caption text-muted-foreground" :title="player.platformId">{{ tail(player.platformId) }} · {{ player.platformLabel }}</span>
+                                <span v-if="index === 0 && score >= 0.6" class="block text-caption text-muted-foreground" data-testid="identity-suggested">Suggested: closest to the name</span>
                             </span>
                         </label>
                         <label class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted has-[:checked]:bg-muted">
@@ -207,9 +207,9 @@ function submit() {
                             data-testid="identity-typed"
                         />
                     </fieldset>
-                    <p v-if="error" class="mt-2 text-[12px] text-destructive" role="alert" data-testid="identity-error">{{ error }}</p>
+                    <p v-if="error" class="mt-2 text-caption text-destructive" role="alert" data-testid="identity-error">{{ error }}</p>
                     <div class="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-                        <span class="text-[12px] text-muted-foreground">{{ choice === TYPED ? 'Saved as on Game identities, marks nothing' : 'Marks them Attended as auto' }}</span>
+                        <span class="text-caption text-muted-foreground">{{ choice === TYPED ? 'Saved as on Game identities, marks nothing' : 'Marks them Attended as auto' }}</span>
                         <span class="flex gap-2">
                             <Button type="button" size="sm" variant="ghost" @click="open = false">Cancel</Button>
                             <Button
