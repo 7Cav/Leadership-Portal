@@ -154,7 +154,7 @@ function firstDifference(a, b) {
     return index;
 }
 
-async function step(from, to) {
+async function step(from, to, fromButton) {
     if (props.disabled) return;
     // A step that would change nothing (typing that was then deleted within the same second) is passed over.
     while (from.length && from.at(-1) === props.modelValue) from.pop();
@@ -166,10 +166,12 @@ async function step(from, to) {
     const caret = firstDifference(props.modelValue, target);
     emit('update:modelValue', target);
     await nextTick();
-    // The cursor goes where the change was, in the open mode, without taking the focus from a toolbar button.
-    if (mode.value === 'source' && field()) field().setSelectionRange(inField(caret), inField(caret));
-    else surface.value?.select(caret);
     saved.value = { start: caret, end: caret };
+    // The cursor goes where the change was. From a toolbar button the focus stays on the button, so pressing it again
+    // takes the next step back rather than typing into the template: the Source tab's cursor is set without the focus,
+    // and the visual mode keeps it for the toolbar until the leader clicks in it.
+    if (mode.value === 'source' && field()) field().setSelectionRange(inField(caret), inField(caret));
+    else if (!fromButton) surface.value?.select(caret);
 }
 
 // Whether a step would change anything, as `step` passes over those that would not.
@@ -330,7 +332,7 @@ const HALF_PASTED = 'That text holds one end of a condition or a table part with
 const refuseCut = () => {
     refusal.value = SELECTION_CUTS;
 };
-const history = (direction) => (direction === 'undo' ? step(past, future) : step(future, past));
+const history = (direction, fromButton = false) => (direction === 'undo' ? step(past, future, fromButton) : step(future, past, fromButton));
 const NOT_IN_CELL = 'Put the cursor in a cell of a trooper table first.';
 const columnAdd = () => run((source, start) => addColumn(source, start), NOT_IN_CELL);
 const columnRemove = () => run((source, start) => removeColumn(source, start), `${NOT_IN_CELL} A table keeps at least one column.`);
@@ -504,10 +506,10 @@ defineExpose({ insert });
             class="flex flex-wrap items-center gap-0.5 border-b border-border py-1.5"
             data-testid="template-toolbar"
         >
-            <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Undo" title="Undo (Ctrl+Z)" :disabled="!canUndo" data-testid="tool-undo" @mousedown.prevent @click="history('undo')">
+            <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Undo" title="Undo (Ctrl+Z)" :disabled="!canUndo" data-testid="tool-undo" @mousedown.prevent @click="history('undo', true)">
                 <PhArrowUUpLeft aria-hidden="true" />
             </Button>
-            <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" :disabled="!canRedo" data-testid="tool-redo" @mousedown.prevent @click="history('redo')">
+            <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" :disabled="!canRedo" data-testid="tool-redo" @mousedown.prevent @click="history('redo', true)">
                 <PhArrowUUpRight aria-hidden="true" />
             </Button>
 
