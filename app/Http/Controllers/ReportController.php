@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Commands\Attendance\InvalidAttendanceMarkException;
+use App\Commands\Attendance\MakeupBasis;
+use App\Commands\Attendance\MakeupSources;
+use App\Commands\MasterReportSheet\SendToMasterReportSheet;
+use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\Practices\ConfirmClockChange;
 use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Practices\SectionsWithoutSlot;
@@ -24,6 +28,7 @@ use App\Commands\WeeklyReports\SetPlatoonTrainingTopic;
 use App\Commands\WeeklyReports\SetPlatoonTrainingTopicHandler;
 use App\Commands\WeeklyReports\TrainingSubjectEnforcedException;
 use App\Commands\WeeklyReports\WeeklyReportLockedException;
+use App\Jobs\SendToMasterReportSheetJob;
 use App\Kpi\AutoExcused;
 use App\Kpi\ChildReport;
 use App\Kpi\ChildReportStatus;
@@ -43,6 +48,7 @@ use App\Milpac\RosterProvenance;
 use App\Milpac\SelfReportedGame;
 use App\Milpac\StaffReportWeek;
 use App\Models\AuditLogEntry;
+use App\Models\MakeupKind;
 use App\Models\PlatoonTrainingTopic;
 use App\Models\Trooper;
 use App\Models\UnaccountedReason;
@@ -71,9 +77,11 @@ use App\Rollcall\RollcallRoster;
 use App\Support\Time\WeekOf;
 use Carbon\CarbonImmutable;
 use ErrorException;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -247,6 +255,9 @@ class ReportController extends Controller
             'baseline' => $this->baseline($snapshot, $sent ? $report : null, $history, $weekStart),
             'trend' => $this->trend($weekStart, $snapshot, $history),
             'troopers' => $isLeaf && ! $sent ? $this->trooperRows($unit, $weekStart, $roster) : null,
+            // What a make-up answered "made it up" in the send may stand for (#661), as on the roll call. Only while the
+            // send can still ask.
+            'makeupChoices' => $isLeaf && ! $sent && $canWrite ? app(MakeupSources::class)->choices($unit, $weekStart) : null,
             // A section's draft with troopers on its roll call: whether the week's practice is confirmed as held or not
             // held (#634), which the send needs. Null when nothing needs confirming.
             'practice' => $isLeaf && ! $sent && $roster->isNotEmpty() ? $this->practiceProps($unit, $weekStart) : null,
@@ -355,7 +366,7 @@ class ReportController extends Controller
         return redirect()->route('reports.show', ['unit' => $unit->id, 'week' => $weekStart->toDateString()]);
     }
 
-    public function send(Request $request, SendWeeklyReportHandler $handler, int $unit, string $week): RedirectResponse
+    public function send(Request $request, SendWeeklyReportHandler $handler, SendToMasterReportSheetHandler $masterSheet, Dispatcher $bus, int $unit, string $week): RedirectResponse
     {
         $unit = $this->unitInScope($request, $unit);
         $weekStart = $this->writableWeekStart($week);
@@ -365,6 +376,14 @@ class ReportController extends Controller
             'makeup_checks' => ['nullable', 'array', 'max:200'],
             'makeup_checks.*.trooper_id' => ['required', 'integer'],
             'makeup_checks.*.done' => ['required', 'boolean'],
+            // What a make-up stood for (#661), with a "made it up" answer: checked by the roll call's Command.
+            'makeup_checks.*.makeup' => ['nullable', 'array'],
+            'makeup_checks.*.makeup.kind' => ['required_with:makeup_checks.*.makeup', Rule::enum(MakeupKind::class)],
+            'makeup_checks.*.makeup.section_id' => ['nullable', 'integer'],
+            'makeup_checks.*.makeup.event_id' => ['nullable', 'integer'],
+            'makeup_checks.*.makeup.note' => ['nullable', 'string', 'max:500'],
+            'makeup_checks.*.makeup.confirmed' => ['nullable', Rule::in([MakeupBasis::CONFIRMED_S7, MakeupBasis::CONFIRMED_GRADUATION_POST])],
+            'makeup_checks.*.makeup.link' => ['nullable', 'string', 'max:500'],
             // Where the send started (#703), for counting how many are sent from the roll call.
             'from' => ['nullable', 'string', 'in:rollcall,report'],
         ], [
@@ -380,7 +399,11 @@ class ReportController extends Controller
             $data['notes'] ?? null,
             $data['training_subject'] ?? null,
             $data['unaccounted'] ?? [],
-            array_map(fn (array $check) => ['trooper_id' => (int) $check['trooper_id'], 'done' => (bool) $check['done']], $data['makeup_checks'] ?? []),
+            array_map(fn (array $check) => [
+                'trooper_id' => (int) $check['trooper_id'],
+                'done' => (bool) $check['done'],
+                'makeup' => (bool) $check['done'] ? MakeupBasis::fromInput($check['makeup'] ?? null) : null,
+            ], $data['makeup_checks'] ?? []),
             $data['from'] ?? null,
         )));
 
@@ -388,6 +411,12 @@ class ReportController extends Controller
         // leader learns that what they just confirmed was not what got frozen.
         if ($result->alreadySent) {
             throw ValidationException::withMessages(['report' => 'This report was already sent. It is shown as it was frozen; your latest changes were not saved.']);
+        }
+
+        // A section's report also goes to S6 HQ's Master report sheet (#185), queued and never part of the send: if it
+        // cannot even be queued, the report stands. A roll-up has no record there.
+        if ($unit->type === UnitType::Section && $masterSheet->isConfigured()) {
+            rescue(fn () => $bus->dispatch(new SendToMasterReportSheetJob(new SendToMasterReportSheet(SendToMasterReportSheet::WEEKLY_REPORT, $result->report->id))));
         }
 
         return redirect()->route('reports.show', ['unit' => $unit->id, 'week' => $weekStart->toDateString()]);
@@ -477,9 +506,12 @@ class ReportController extends Controller
         } catch (InvalidReportContentException) {
             // Most often a trooper moved out of the section since the page loaded.
             throw ValidationException::withMessages(['unaccounted' => 'A trooper you gave a reason for is no longer in this section, or the reason is not one of the listed ones. Reload the page to update the roster.']);
-        } catch (MakeupChecksIncompleteException|InvalidAttendanceMarkException) {
-            // Someone asked for a make-up, or had one recorded, since the page loaded.
-            throw ValidationException::withMessages(['makeup_checks' => 'The list of troopers who still owe a make-up has changed. Reload the page and answer for each one again.']);
+        } catch (MakeupChecksIncompleteException|InvalidAttendanceMarkException $e) {
+            // A make-up that says nothing of what it was, or one the section does not count (#661): the leader's to fix.
+            // Anything else: someone asked for a make-up, or had one recorded, since the page loaded.
+            throw ValidationException::withMessages(['makeup_checks' => $e instanceof InvalidAttendanceMarkException && in_array($e->reason, ['makeup_refused', 'makeup_incomplete'], true)
+                ? $e->getMessage()
+                : 'The list of troopers who still owe a make-up has changed. Reload the page and answer for each one again.']);
         } catch (TrainingSubjectEnforcedException) {
             // The platoon leader locked the topic after this page loaded.
             throw ValidationException::withMessages(['training_subject' => "Your platoon set this week's training topic and locked it, so it cannot be changed here. Reload the page to see it."]);

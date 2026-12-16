@@ -20,6 +20,7 @@ import { setTutorialIcons } from '@/lib/favicon';
 import { zuluTime } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
 import { postJson } from '@/lib/postJson';
+import { printedStamp, printedTitle, printLight } from '@/lib/printTheme';
 import { isActive, locate } from './navigation';
 import 'vue-sonner/style.css';
 import AppSidebar from './partials/AppSidebar.vue';
@@ -168,6 +169,20 @@ function focusMain(event) {
 }
 onMounted(() => document.addEventListener('keydown', onKeydown));
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
+
+// Printing (resources/css/print.css): the page prints light, and its first line says what it is and when it was
+// printed, read as the print starts.
+const printLine = ref('');
+const stampPrint = () => (printLine.value = [printedTitle(document.title), printedStamp()].filter(Boolean).join(' · '));
+let stopPrintLight = null;
+onMounted(() => {
+    stopPrintLight = printLight();
+    window.addEventListener('beforeprint', stampPrint);
+});
+onBeforeUnmount(() => {
+    stopPrintLight?.();
+    window.removeEventListener('beforeprint', stampPrint);
+});
 </script>
 
 <template>
@@ -185,7 +200,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
         class="flex-col"
         :style="{ '--sidebar-width': '15rem', '--shell-top': `${3 + (viewingAs ? 2.25 : 0) + (actingAs ? 2.25 : 0) + (inTutorial ? 2.25 : 0)}rem` }"
     >
-        <div class="sticky top-0 z-30 w-full">
+        <div class="sticky top-0 z-30 w-full print:hidden">
             <!-- Tutorial D: the tutorial bar slides down while the frame draws in (no edge glow: the frame stays). -->
             <ShellBarMotion :mode="inTutorial ? 'tutorial' : null">
                 <TutorialBanner v-if="inTutorial" />
@@ -238,7 +253,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
             <SidebarInset class="min-w-0">
                 <!-- Full width from the sidebar to the right edge, as the Epic 1 shell draws every page (Story 10.7 story
                      match): no centred column. A page that reads better narrow (a guide) sets its own width. -->
-                <div class="w-full px-4 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+                <div class="w-full px-4 pt-5 sm:px-6 lg:px-8 lg:pt-6 print:hidden">
                     <!-- The page's place, and its bookmark button: quiet, shown while the pointer is on this line or the
                          button has focus (always on a touch screen), so the line reads as the shell's short trail. -->
                     <div v-if="trail.length" class="group/trail flex min-h-6 items-center gap-1" data-testid="page-trail">
@@ -287,6 +302,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 <!-- In the tutorial a phone keeps room at the bottom for the coach card, so the page's last lines can scroll out
                      from under it (13DEC26). -->
                 <main id="main" ref="mainEl" class="w-full flex-1 px-4 pt-2 pb-6 outline-none sm:px-6 lg:px-8" :class="inTutorial && 'max-sm:pb-36'">
+                    <p class="mb-3 hidden border-b border-border pb-2 text-[11px] text-muted-foreground print:block" data-testid="print-line">7Cav Leadership Portal · {{ printLine }}</p>
                     <slot />
                 </main>
             </SidebarInset>

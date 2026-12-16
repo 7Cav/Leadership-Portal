@@ -1,0 +1,13 @@
+# Sample timer: one backup a day, off-peak. Copy to /etc/systemd/system/ next to portal-backup.service.
+[Unit]
+Description=Daily Leadership Portal off-host backup
+
+[Timer]
+# 04:30 UTC is late evening across the US and early morning in Europe, the unit's quietest hours.
+OnCalendar=*-*-* 04:30:00 UTC
+RandomizedDelaySec=15min
+# A run missed while the host was down starts at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

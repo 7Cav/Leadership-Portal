@@ -4,6 +4,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { PhArrowRight, PhCaretRight, PhCheck, PhGraduationCap, PhLifebuoy } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import DocsLayout from '@/components/docs/DocsLayout.vue';
+import WalkthroughVideo from '@/components/docs/WalkthroughVideo.vue';
 import { useTutorialProgress } from '@/composables/useTutorialProgress';
 import { homeGroups, initialPath, roleLabel } from '@/lib/docs';
 
@@ -140,6 +141,9 @@ function moveRole(event, index) {
                 </ol>
                 <p class="mt-3 text-[12px] text-muted-foreground tabular-nums" data-testid="docs-tutorial-progress">{{ progress.count.value }} of {{ progress.total.value }} done</p>
             </section>
+
+            <!-- The video follows a section leader's week, so it is for the readers who lead a unit. -->
+            <WalkthroughVideo v-if="audience !== 'everyone'" />
 
             <section
                 v-if="fixTutorial && !inTutorial"

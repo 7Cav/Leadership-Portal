@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
+import { useMediaQuery } from '@vueuse/core';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     PhArrowsClockwise,
@@ -65,11 +66,13 @@ import NoticeStack from '@/components/NoticeStack.vue';
 import MoreMenu from '@/components/patterns/MoreMenu.vue';
 import { Kbd } from '@/components/ui/kbd';
 import PageHeader from '@/components/patterns/PageHeader.vue';
+import MakeupSourceDialog from '@/components/rollcall/MakeupSourceDialog.vue';
 import SignMarkList from '@/components/rollcall/SignMarkList.vue';
 import MotionCheck from '@/components/motion/MotionCheck.vue';
 import MotionSparks from '@/components/motion/MotionSparks.vue';
 import { useMotion } from '@/composables/useMotion';
 import CaptureStatus from '@/components/rollcall/CaptureStatus.vue';
+import DiscordPing from '@/components/rollcall/DiscordPing.vue';
 import IdentityLinkPopover from '@/components/rollcall/IdentityLinkPopover.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
 import ClockChangeCard from '@/components/rollcall/ClockChangeCard.vue';
@@ -98,6 +101,7 @@ import {
     practiceLabel,
     practiceOf,
     signatureGroups,
+    signatureOf,
     signatureLabel,
     stepsOf,
     unlinkedLabel,
@@ -199,6 +203,10 @@ const props = defineProps({
     // The make-up finder (0.9.0, `Commands\Practices\MakeupPractices`): the other sections' practices this Cav week that
     // play the section's game, `{ state, game, week, servers, items }`, for whoever owes a make-up. Null for the picker.
     makeupPractices: { type: Object, default: null },
+    // What a make-up marked by hand may stand for this week (#661, `Commands\Attendance\MakeupSources::choices()`):
+    // `{ kinds: [{ kind, label, allowed, reason }], practices: [{ sectionId, designation }], events, game }`. Marking
+    // Make-up complete asks for one before it saves. Null for the picker.
+    makeupChoices: { type: Object, default: null },
     // Which roll call flow the week follows (#703): `{ version, created: { at, by } | null }`. Null for the picker.
     flow: { type: Object, default: null },
     // The section's report draft for the close step (#703): `{ notes, unaccounted, reasons }`. Null for the picker.
@@ -209,6 +217,8 @@ const props = defineProps({
     demoHistory: { type: Boolean, default: false },
     // cavbot2 is configured (0.9.0): the signatures step offers "Message on Discord" beside the forum PM links.
     discord: { type: Boolean, default: false },
+    // Epic 9.1: the last ping to sign per trooper and the troopers with no Discord linked, or null without CavBot.
+    discordPings: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -225,16 +235,19 @@ watch(
     () => props.troopers,
     (troopers) => {
         const shown = new Map(rows.value.map((trooper) => [trooper.id, trooper]));
+        // A class or FTX the servers saw is only offered as a make-up of a kind the section counts: the save refuses any other.
+        const counted = props.makeupChoices ? new Set((props.makeupChoices.kinds ?? []).filter((item) => item.allowed).map((item) => item.kind)) : null;
         rows.value = troopers.map((trooper) => {
             const row = { ...trooper };
+            if (counted && row.classesSeen?.length) row.classesSeen = row.classesSeen.filter((item) => counted.has(item.kind ?? 'class'));
             const mine = shown.get(trooper.id);
-            if (mine && autosave?.isPending(trooper.id, 'status')) Object.assign(row, { status: mine.status, source: mine.source });
+            if (mine && autosave?.isPending(trooper.id, 'status')) Object.assign(row, { status: mine.status, source: mine.source, makeupSource: mine.makeupSource ?? null });
             if (mine && autosave?.isPending(trooper.id, 'rollcall')) row.rollcall = mine.rollcall;
 
             return row;
         });
         baseline.value = new Map(
-            troopers.map((trooper) => [trooper.id, keptBaseline?.get(trooper.id) ?? { rollcall: trooper.rollcall, status: trooper.status, source: trooper.source }]),
+            troopers.map((trooper) => [trooper.id, keptBaseline?.get(trooper.id) ?? { rollcall: trooper.rollcall, status: trooper.status, source: trooper.source, makeupSource: trooper.makeupSource ?? null }]),
         );
     },
     { immediate: true },
@@ -348,6 +361,15 @@ const autosave = props.section
                   if (row && was) Object.assign(row, was);
               }
           },
+          // A make-up the server would not take (#661): the row takes back what it held, and the leader reads why.
+          onMakeupRefused: ({ ids, message }) => {
+              for (const id of ids) {
+                  const row = rows.value.find((t) => t.id === id);
+                  const was = baseline.value.get(id);
+                  if (row && was) Object.assign(row, { status: was.status, source: was.source, makeupSource: was.makeupSource ?? null });
+              }
+              toast.error('Make-up not saved', { description: message });
+          },
           // The report was sent while this screen was open: reload the frozen marks, and `locked`.
           onLocked: () => router.reload(),
           nameOf: (id) => displayName(rows.value.find((t) => t.id === id) ?? { cavId: id }),
@@ -369,10 +391,48 @@ const deadline = useReportDeadline(() => (props.report && !props.report.notDue &
 });
 const readOnlyReason = computed(() => previewReason.value ?? lockedReason.value);
 
+// The row's `makeupSource` for a make-up just picked, until the page next reads it from the server.
+function pendingSource(basis) {
+    const choices = props.makeupChoices ?? {};
+    // A platoon FTX is sent as `ftx_id` and listed as `ftx:{id}`.
+    const eventId = basis.ftx_id ? `ftx:${basis.ftx_id}` : basis.event_id;
+    const event = (choices.events ?? []).find((item) => item.id === eventId);
+    const section = (choices.practices ?? []).find((item) => item.sectionId === basis.section_id);
+    const kindLabel = (choices.kinds ?? []).find((item) => item.kind === basis.kind)?.label ?? 'Make-up';
+    const label = basis.kind === 'sp' ? `Practice at ${section?.designation ?? 'another section'}` : basis.kind === 'server_hour' ? `Server hour: ${basis.note}` : `${kindLabel}: ${event?.name ?? basis.note ?? ''}`;
+
+    return { kind: basis.kind, label, url: event?.url ?? null, note: null, confirmed: basis.confirmed ?? null, link: basis.link ?? null };
+}
+
+// Marking Make-up complete by hand asks what it was first (#661): the mark waits for the dialog, and cancelling leaves
+// the trooper as they were.
+const makeupAsk = ref({ open: false, trooper: null, options: {}, preset: null });
+
+function askMakeup(trooper, options = {}, preset = null) {
+    makeupAsk.value = { open: true, trooper, options, preset };
+}
+
+// "Accept make-up" on an S7 class the servers saw them at (#891): the dialog opens on that class, and still asks how
+// the leader confirmed it with S7. On a platoon FTX (13DEC26, `ftx:{id}`) it opens on that FTX.
+function acceptClass(trooper, eventId) {
+    if (!editable.value || isLocked(trooper)) return;
+    const kind = String(eventId).startsWith('ftx:') ? 'ftx' : 'class';
+    askMakeup(trooper, {}, { kind, event_id: eventId });
+}
+
+function confirmMakeup(basis) {
+    const { trooper, options } = makeupAsk.value;
+    if (trooper) set(trooper, 'practice', 'makeup', { ...options, makeup: basis });
+}
+
 function set(trooper, kind, value, options = {}) {
     if (!editable.value || isLocked(trooper)) return;
     const field = kind === 'signature' ? 'rollcall' : 'status';
-    if (trooper[field] === value) return;
+    if (field === 'status' && value === 'makeup' && !options.makeup) {
+        askMakeup(trooper, options);
+        return;
+    }
+    if (trooper[field] === value && !options.makeup) return;
 
     trooper[field] = value;
     edits++;
@@ -380,6 +440,8 @@ function set(trooper, kind, value, options = {}) {
     if (field === 'rollcall') trooper.rollcallSource = 'manual';
     if (field === 'status') {
         trooper.source = 'manual';
+        // What the make-up stands for, shown on the row until the save answers (#661).
+        trooper.makeupSource = value === 'makeup' && options.makeup ? { ...pendingSource(options.makeup), evidence: null, auto: false } : null;
         practiceEdits.set(trooper.id, (practiceEdits.get(trooper.id) ?? 0) + 1);
     }
     if (posted.value) editedSincePost.value = true;
@@ -431,6 +493,8 @@ function commitHeld() {
 }
 
 function applyMany(entries, title) {
+    // A make-up is never set in bulk: each one says what it was (#661).
+    entries = entries.filter(({ value }) => value !== 'makeup');
     if (!entries.length) return;
     const before = entries.map(({ trooper, value }) => ({ trooper, value, status: trooper.status, source: trooper.source }));
     for (const { trooper, value } of entries) set(trooper, 'practice', value, { holdMs: UNDO_MS });
@@ -1485,19 +1549,40 @@ const hasNotice = computed(() =>
 );
 
 const pickerOpen = ref(false);
+// A phone held upright, and a phone either way up: the head folds down there so the steps start on the first
+// screen. Upright, the actions share the week's line and take short labels; either way up, the training card waits for
+// Review and post, where the post uses it (the head's line already names the practice day). Desktop is unchanged.
+const phone = useMediaQuery('(max-width: 639px)');
+const compact = useMediaQuery('(max-width: 639px), (max-height: 500px) and (max-width: 1023px)');
 // The head keeps one meta line, as the story does (Story 10.12 review findings): the close time, the roster sync, the
 // practice slot and the practice confirmation fold under Details, opened from the More menu. On the three-step flow
 // the fold opens on its own when it holds something to do: no practice slot, or a practice that is over and not
 // confirmed yet. The guided flow asks for the confirmation on its Close step instead (Story 10.12 story match). It
 // never closes on its own.
 const detailsOpen = ref(false);
+// Opened by the page rather than by the reader: on a phone the fold then shows only what is asked of them.
+const detailsAuto = ref(false);
 // The slot editor lives in the fold, so anything that opens it opens the fold first.
 function editSlot() {
     detailsOpen.value = true;
     nextTick(() => slotEditor.value?.startEditing());
 }
-const detailsWanted = computed(() => !cycle.value && Boolean(slotMissing.value || (rows.value.length && !upcoming.value && !confirmation.value && practiceOver.value && editable.value)));
-watch(detailsWanted, (wanted) => wanted && (detailsOpen.value = true), { immediate: true });
+function toggleDetails() {
+    detailsOpen.value = !detailsOpen.value;
+    detailsAuto.value = false;
+}
+// On a phone a missing slot does not open the fold: the critical notice above it already asks for the slot.
+const confirmWanted = computed(() => Boolean(rows.value.length && !upcoming.value && !confirmation.value && practiceOver.value && editable.value));
+const detailsWanted = computed(() => !cycle.value && Boolean((slotMissing.value && !compact.value) || confirmWanted.value));
+watch(
+    detailsWanted,
+    (wanted) => {
+        if (!wanted || detailsOpen.value) return;
+        detailsOpen.value = true;
+        detailsAuto.value = true;
+    },
+    { immediate: true },
+);
 const practiceFilter = ref('all');
 // The Sign and mark step's folds and its More menu's toggle (Story 10.12 story match): the unmatched players' panel,
 // the guests, the counts and keys, and each row's recent weeks.
@@ -1598,7 +1683,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
         <!-- Page head (Story 10.12, story match): the section in words, its callsign as a small tag, the week and its practice
              in one line, and Switch section. The week arrows, the stage, the slot, the confirmation and the week's details
              sit in the More menu and the Details fold under the head. -->
-        <PageHeader :title="sectionTitle">
+        <PageHeader :title="sectionTitle" meta-actions>
             <template #title-suffix>
                 <span class="ml-2 align-middle font-mono text-[13px] font-normal text-muted-foreground" data-testid="section-designation">{{ section.designation }}</span>
             </template>
@@ -1611,14 +1696,14 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         <PhCircleNotch v-if="autosave.state.value === 'saving'" class="size-4 animate-spin" aria-hidden="true" />
                         <PhCloudSlash v-else-if="autosave.state.value === 'error'" class="size-4 text-destructive" aria-hidden="true" />
                         <PhCloudCheck v-else-if="autosave.state.value === 'saved'" class="size-4 text-success" aria-hidden="true" />
-                        <span>
+                        <span :class="phone && 'sr-only'">
                             <template v-if="savedClock">Saved <TimeAgo :at="autosave.savedAt.value" quiet>{{ savedClock }}</TimeAgo></template>
                             <template v-else>{{ saveLabel }}</template>
                         </span>
                     </template>
                 </span>
-                <Button variant="ghost" size="sm" data-testid="switch-section" @click="pickerOpen = true">
-                    Switch section<PhCaretDown class="text-muted-foreground" />
+                <Button variant="ghost" size="sm" :aria-label="phone ? 'Switch section' : undefined" data-testid="switch-section" @click="pickerOpen = true">
+                    {{ phone ? 'Switch' : 'Switch section' }}<PhCaretDown class="text-muted-foreground" />
                 </Button>
                 <MoreMenu label="More for this roll call" testid="rollcall-more">
                     <template #default="{ item }">
@@ -1659,7 +1744,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         <button v-if="canWrite" type="button" :class="item" :disabled="Boolean(slotDisabled)" :title="slotDisabled ?? undefined" data-testid="menu-edit-slot" @click="editSlot()">
                             <PhClock class="size-4 text-muted-foreground" aria-hidden="true" />Practice slot
                         </button>
-                        <button type="button" :class="item" :aria-expanded="detailsOpen" aria-controls="week-details" data-testid="week-details-toggle" @click="detailsOpen = !detailsOpen">
+                        <button type="button" :class="item" :aria-expanded="detailsOpen" aria-controls="week-details" data-testid="week-details-toggle" @click="toggleDetails()">
                             <PhCaretDown :class="['size-4 text-muted-foreground transition-transform', detailsOpen && 'rotate-180']" aria-hidden="true" />{{ detailsOpen ? 'Hide week details' : 'Week details' }}
                         </button>
                         <Link :href="listHref" :class="item" data-testid="choose-section">All sections</Link>
@@ -1684,10 +1769,10 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
             </template>
             <template #details>
                 <div v-show="detailsOpen" id="week-details" class="contents" data-testid="week-details">
-                    <span class="inline-flex items-center gap-1.5">
+                    <span v-if="!(compact && detailsAuto)" class="inline-flex items-center gap-1.5" data-testid="signatures-close">
                         <PhClock class="size-4" aria-hidden="true" />Signatures close {{ closesLabel }}
                     </span>
-                    <span class="inline-flex items-center gap-1.5" data-testid="roster-provenance">
+                    <span v-if="!(compact && detailsAuto)" class="inline-flex items-center gap-1.5" data-testid="roster-provenance">
                         <PhArrowsClockwise class="size-4" aria-hidden="true" />
                         <template v-if="syncedLabel">Roster from {{ roster.source }}, synced <TimeAgo :at="roster.syncedAt">{{ syncedLabel }}</TimeAgo></template>
                         <template v-else>Roster from {{ roster?.source ?? 'milpac' }}, not synced yet</template>
@@ -1706,7 +1791,8 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                     />
                     <!-- Next week has had no practice yet, so there is nothing to confirm. -->
                     <span v-if="rows.length && !upcoming" class="inline-flex flex-wrap items-center gap-2" data-testid="confirm-cluster">
-                        <Badge variant="neutral" :class="cn('font-normal', confirmation && 'border-success/35 bg-success/8 text-success')" data-testid="confirm-badge">
+                        <!-- On a phone the two buttons say it without the badge until it is confirmed, so they fit one line. -->
+                        <Badge v-if="confirmation || !phone" variant="neutral" :class="cn('font-normal', confirmation && 'border-success/35 bg-success/8 text-success')" data-testid="confirm-badge">
                             <PhCheckCircle v-if="confirmation" aria-hidden="true" />{{
                                 confirmation ? (confirmedHeld ? 'Practice took place' : 'Practice did not take place') : 'Not confirmed'
                             }}
@@ -1718,10 +1804,11 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                             :variant="confirmation ? 'ghost' : 'secondary'"
                             :disabled="!editable || confirming || !practiceOver"
                             :title="readOnlyReason ?? notOverReason ?? confirmationLabel ?? undefined"
+                            :aria-label="phone && confirmation ? 'Change to: took place' : undefined"
                             data-testid="confirm-practice"
                             @click="confirmPractice(true)"
                         >
-                            <PhCheck v-if="!confirmation" />{{ confirmation ? 'Change to: took place' : 'Confirm practice took place' }}
+                            <PhCheck v-if="!confirmation" />{{ confirmation ? (phone ? 'Change' : 'Change to: took place') : phone ? 'Practice took place' : 'Confirm practice took place' }}
                         </Button>
                         <Button
                             v-if="!confirmation || confirmedHeld"
@@ -1729,10 +1816,11 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                             variant="ghost"
                             :disabled="!editable || confirming || !practiceOver"
                             :title="readOnlyReason ?? notOverReason ?? confirmationLabel ?? undefined"
+                            :aria-label="phone && confirmation ? 'Change to: did not take place' : undefined"
                             data-testid="confirm-not-held"
                             @click="confirmPractice(false)"
                         >
-                            {{ confirmation ? 'Change to: did not take place' : 'Practice did not take place' }}
+                            {{ confirmation ? (phone ? 'Change' : 'Change to: did not take place') : phone ? 'Did not take place' : 'Practice did not take place' }}
                         </Button>
                     </span>
                 </div>
@@ -1806,9 +1894,10 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
             </template>
         </PageHeader>
 
-        <!-- The week's training (#703): on the three-step flow above the steps; on the cycle it sits on the Create step. -->
+        <!-- The week's training (#703): on the three-step flow above the steps; on the cycle it sits on the Create step. On a
+             phone it waits for Review and post, under the steps (below). -->
         <TrainingCard
-            v-if="training && !cycle"
+            v-if="training && !cycle && !compact"
             class="mb-6"
             :section-id="section.id"
             :week="week.date"
@@ -1871,6 +1960,21 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
             </nav>
 
             <div class="min-w-0">
+        <TrainingCard
+            v-if="training && !cycle && compact && panel === 'review'"
+            class="mb-6"
+            :section-id="section.id"
+            :week="week.date"
+            :training="training"
+            :start="trainingStart"
+            :editable="editable"
+            :disabled-reason="readOnlyReason"
+            :can-change-date="canWrite && Boolean(currentSlot)"
+            @updated="onTraining"
+            @dirty="(value) => (trainingDirty = value)"
+            @locked="router.reload()"
+            @change-date="editSlot()"
+        />
         <!-- The new flow's create step (#703): the form until the roll call is created, then what was created. -->
         <template v-if="panel === 'create'">
             <RollcallCreate
@@ -2064,6 +2168,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         :excusing="excusing"
                         @set="(trooper, kind, value) => set(trooper, kind, value)"
                         @count="countWeek"
+                        @accept-class="acceptClass"
                     >
                         <template #capture>
                             <CaptureStatus
@@ -2087,6 +2192,17 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                 :disabled-reason="readOnlyReason"
                                 :before-link="beforeLink"
                                 @linked="onLinked"
+                            />
+                            <DiscordPing
+                                v-if="discordPings && week.isCurrent && signatureOf(trooper) === 'unsigned'"
+                                :section-id="section.id"
+                                :trooper-id="trooper.id"
+                                reason="rollcall-sign"
+                                :week="week.date"
+                                :name="displayName(trooper)"
+                                :last="discordPings.last?.[trooper.id] ?? null"
+                                :unlinked="(discordPings.unlinked ?? []).includes(trooper.id)"
+                                :disabled-reason="readOnlyReason"
                             />
                         </template>
                         <template #after>
@@ -2398,6 +2514,7 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                     :excusing="excusing.has(trooper.id)"
                                     @set="(value) => set(trooper, 'practice', value)"
                                     @count="(count) => countWeek(trooper, count)"
+                                    @accept-class="(eventId) => acceptClass(trooper, eventId)"
                                 />
                             </div>
                         </div>
@@ -2805,5 +2922,13 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                 <Link :href="listHref" class="text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="picker-all-sections">All sections this week</Link>
             </DialogContent>
         </Dialog>
+        <MakeupSourceDialog
+            v-model:open="makeupAsk.open"
+            :trooper="makeupAsk.trooper"
+            :name="makeupAsk.trooper ? displayName(makeupAsk.trooper) : ''"
+            :choices="makeupChoices"
+            :preset="makeupAsk.preset"
+            @confirm="confirmMakeup"
+        />
     </div>
 </template>

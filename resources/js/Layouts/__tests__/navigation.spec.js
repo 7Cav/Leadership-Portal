@@ -153,6 +153,8 @@ describe('resolveLayout', () => {
 
     it('keeps the login screen outside the shell', () => {
         expect(resolveLayout('Auth/Login')).toBeNull();
+        // The error page stands outside the shell too (App\Http\ErrorPage).
+        expect(resolveLayout('Error')).toBeNull();
     });
 
     it('does not treat a page that merely starts with "Auth" as an auth page', () => {
