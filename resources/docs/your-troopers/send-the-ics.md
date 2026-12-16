@@ -82,6 +82,7 @@ The section has three messages: one for a new trooper, one for a re-enlistment a
    - `{{sptime}}`: the section's weekly practice slot, such as Thursdays 0200Z, empty when none is set
    - `{{coc}}`: the section's chain of command up to its battalion, one line per billet, each name linked to their milpac
    - `{{patch}}`: the section's unit patch as an image, or nothing when no unit up the chain has one
-4. The preview shows the message filled in for a sample trooper.
+4. The 😀 button adds an emoji the forum shows, as its forum code (`:grinning:`, `(y)`), the same as in the roll call templates.
+5. The preview shows the message filled in for a sample trooper, each emoji code as its emoji.
 
 > [!good-to-know] A section's own ICS templates are written by its SL and ASL and everyone above them. A company's are written by its command. Only Admins edit the regiment defaults. Every save, pick and mark is recorded in the audit log.

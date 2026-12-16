@@ -2,6 +2,7 @@
 import { computed, defineComponent, h } from 'vue';
 import { NO_NICKNAME } from '@/lib/bbcode';
 import { parseBbcode } from '@/lib/bbcodeRender';
+import { splitEmoji } from '@/lib/forumEmoji';
 import { INSIGNIA_BOX, insigniaPlacement, insigniaWidth } from '@/lib/rankInsignia';
 
 // A BBCode post drawn as the forum shows it (rollcall review step, Settings > Templates). `lib/bbcodeRender.js` reads the
@@ -29,15 +30,35 @@ const LIST_STYLE = { ul: 'list-disc', 1: 'list-decimal', a: 'list-[lower-alpha]'
 // An empty `{{nickname}}` reaches a preview as NO_NICKNAME (`previewContext` in `lib/bbcode.js`) and is drawn as a red note
 // that links to where the nickname is set. The copied post prints nothing there.
 function text(value, nicknameHref) {
-    if (!value.includes(NO_NICKNAME)) return value;
+    if (!value.includes(NO_NICKNAME)) return emoji(value);
 
     return value.split(NO_NICKNAME).flatMap((piece, index) => {
-        if (index === 0) return piece === '' ? [] : [piece];
+        if (index === 0) return emoji(piece);
         const note = nicknameHref
             ? h('a', { href: nicknameHref, class: 'font-semibold text-destructive underline underline-offset-2', 'data-no-nickname': '' }, 'Note: no nickname found')
             : h('span', { class: 'font-semibold text-destructive', 'data-no-nickname': '' }, 'Note: no nickname found');
 
-        return piece === '' ? [note] : [note, piece];
+        return [note, ...emoji(piece)];
+    });
+}
+
+// The forum shows a smilie's text and a known `:shortname:` as the emoji (`lib/forumEmoji.js`, #1121): a standard one as
+// its character, named for a screen reader, a custom smilie as its image, copied into the portal.
+function emoji(value) {
+    return splitEmoji(value).map((piece) => {
+        if (typeof piece === 'string') return piece;
+        if (piece.image) {
+            return h('img', {
+                src: piece.image,
+                srcset: piece.image2x ? `${piece.image2x} 2x` : undefined,
+                alt: piece.code,
+                title: piece.name,
+                class: 'inline-block h-5 w-auto align-text-bottom',
+                'data-emoji': '',
+            });
+        }
+
+        return h('span', { role: 'img', 'aria-label': piece.name, title: piece.name, 'data-emoji': '' }, piece.char);
     });
 }
 

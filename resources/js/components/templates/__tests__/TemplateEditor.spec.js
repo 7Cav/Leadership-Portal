@@ -4,6 +4,8 @@ import { nextTick } from 'vue';
 import cases from '../../../../../tests/Fixtures/bbcode-templates.json';
 import TemplateEditor from '../TemplateEditor.vue';
 import { readDom } from '@/lib/templateDom';
+import { icsGrammar } from '@/lib/icsTemplate';
+import { EMOJI_GROUPS } from '@/lib/forumEmoji';
 import { STARTER } from '@/lib/__tests__/templateStarter';
 
 // The rollcall template editor (#704): a visual mode, a Source tab, a toolbar that works in both, and the syntax checked
@@ -289,6 +291,183 @@ describe('the code picker', () => {
 
         expect(wrapper.props('modelValue')).toBe('{{#troopers}}x{{name}}{{/troopers}}');
         expect(surface().querySelector('[data-raw="{{name}}"]').textContent).toBe('Trooper name');
+    });
+});
+
+describe('the emoji picker', () => {
+    const picker = () => document.querySelector('[data-testid="emoji-picker"]');
+    const pickButton = (code) => [...picker().querySelectorAll('[data-emoji-code]')].find((button) => button.dataset.emojiCode === code);
+
+    async function openEmoji() {
+        await wrapper.get('[data-testid="tool-emoji"]').trigger('click');
+        await flushPromises();
+
+        return picker();
+    }
+
+    async function key(element, name) {
+        element.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+        await flushPromises();
+    }
+
+    it('has an Emoji button on the toolbar that opens the picker, the smilies first, then the categories', async () => {
+        editor('x');
+        const button = wrapper.get('[data-testid="template-toolbar"] [data-testid="tool-emoji"]');
+        expect(button.attributes('aria-label')).toBe('Emoji');
+        expect(button.text()).toBe('😀');
+
+        await openEmoji();
+        const headers = [...picker().querySelectorAll('h3')].map((header) => header.textContent.trim());
+        expect(headers).toEqual(['Smilies', 'People', 'Nature', 'Food', 'Activity', 'Travel', 'Objects', 'Symbols', 'Flags']);
+        expect(pickButton(':grinning:').getAttribute('aria-label')).toBe('Grinning face');
+        expect(pickButton(':grinning:').getAttribute('title')).toBe('Grinning face');
+        expect(pickButton(':cavdab:').querySelector('img').getAttribute('src')).toBe('/assets/smilies/cavdab.png');
+    });
+
+    it('filters by name and by code', async () => {
+        editor('x');
+        await openEmoji();
+        const search = picker().querySelector('[data-testid="emoji-picker-search"]');
+        search.value = 'thumbs';
+        search.dispatchEvent(new Event('input'));
+        await flushPromises();
+
+        expect([...picker().querySelectorAll('h3')].map((header) => header.textContent.trim())).toEqual(['Smilies', 'People']);
+        expect(pickButton('(y)')).not.toBeUndefined();
+        expect(pickButton(':grinning:')).toBeUndefined();
+
+        search.value = 'nothing like this';
+        search.dispatchEvent(new Event('input'));
+        await flushPromises();
+        expect(picker().querySelector('[data-testid="emoji-picker-none"]')).not.toBeNull();
+    });
+
+    it('puts the code in at the cursor in the visual mode, shown as typed text, and closes', async () => {
+        editor('Good job');
+        await selectVisual(4);
+        await openEmoji();
+        pickButton(':grinning:').click();
+        await flushPromises();
+
+        expect(wrapper.props('modelValue')).toBe('Good :grinning: job');
+        expect(surface().textContent).toContain('Good :grinning: job');
+        expect(picker()).toBeNull();
+        expect(document.activeElement).toBe(surface());
+    });
+
+    it('puts a smilie in place of the selection in the Source tab', async () => {
+        editor('a xx b');
+        await openMode('source');
+        source().focus();
+        source().setSelectionRange(2, 4);
+        source().dispatchEvent(new Event('select'));
+        await openEmoji();
+        pickButton('(y)').click();
+        await flushPromises();
+
+        expect(wrapper.props('modelValue')).toBe('a (y) b');
+        expect(source().value).toBe('a (y) b');
+    });
+
+    it('refuses the middle of a code in the Source tab, saying why, and changes nothing', async () => {
+        editor('{{display_name}}');
+        await openMode('source');
+        source().focus();
+        source().setSelectionRange(4, 4);
+        source().dispatchEvent(new Event('select'));
+        await openEmoji();
+        pickButton(':)').click();
+        await flushPromises();
+
+        expect(changes()).toHaveLength(0);
+        expect(wrapper.get('[data-testid="template-refusal"]').text()).toContain('not in the middle of a code');
+    });
+
+    it('works in an ICS template too', async () => {
+        editor('Hello {{display_name}}', { grammar: icsGrammar({ display_name: 'Short rank and username' }) });
+        await selectVisual(5);
+        await openEmoji();
+        pickButton(':cavdab:').click();
+        await flushPromises();
+
+        expect(wrapper.props('modelValue')).toBe('Hello :cavdab: {{display_name}}');
+        expect(wrapper.find('[data-testid="template-problem"]').exists()).toBe(false);
+    });
+
+    it('is one undo step', async () => {
+        editor('Good job');
+        await selectVisual(4);
+        await openEmoji();
+        pickButton(':grinning:').click();
+        await flushPromises();
+        surface().dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(wrapper.props('modelValue')).toBe('Good job');
+    });
+
+    it('counts the code against the length limit, not the one emoji it shows', async () => {
+        editor('12345', { maxLength: 10 });
+        await selectVisual(5);
+        await openEmoji();
+        pickButton(':grinning:').click();
+        await flushPromises();
+
+        expect(changes()).toHaveLength(0);
+        expect(wrapper.get('[data-testid="template-refusal"]').text()).toBe('A template can be at most 10 characters.');
+    });
+
+    it('moves through the grid with the arrow keys, puts the focused one in with Enter, and Esc goes back to the editor', async () => {
+        editor('ab');
+        await selectVisual(1);
+        await openEmoji();
+        const search = picker().querySelector('[data-testid="emoji-picker-search"]');
+
+        await key(search, 'ArrowDown');
+        expect(document.activeElement.dataset.emojiCode).toBe(':arma3:');
+        await key(document.activeElement, 'ArrowRight');
+        expect(document.activeElement.dataset.emojiCode).toBe(':)');
+        await key(document.activeElement, 'ArrowDown');
+        const below = document.activeElement.dataset.emojiCode;
+        // The next row of eight.
+        expect(below).toBe(EMOJI_GROUPS[0].entries[9].code);
+        await key(document.activeElement, 'ArrowUp');
+        expect(document.activeElement.dataset.emojiCode).toBe(':)');
+        await key(document.activeElement, 'ArrowUp');
+        expect(document.activeElement).toBe(search);
+
+        await key(search, 'Enter');
+        expect(changes()).toHaveLength(0);
+        await key(search, 'ArrowDown');
+        await key(document.activeElement, 'ArrowRight');
+        // A button's Enter is its click, as the browser makes it.
+        document.activeElement.click();
+        await flushPromises();
+        expect(wrapper.props('modelValue')).toBe('a:)b');
+
+        await openEmoji();
+        await key(picker().querySelector('[data-testid="emoji-picker-search"]'), 'Escape');
+        expect(picker()).toBeNull();
+        expect(document.activeElement).toBe(surface());
+    });
+
+    it('goes back to the Source tab on Esc, with the selection it had', async () => {
+        editor('a xx b');
+        await openMode('source');
+        source().focus();
+        source().setSelectionRange(2, 4);
+        source().dispatchEvent(new Event('select'));
+        await openEmoji();
+        await key(picker().querySelector('[data-testid="emoji-picker-search"]'), 'Escape');
+
+        expect(document.activeElement).toBe(source());
+        expect([source().selectionStart, source().selectionEnd]).toEqual([2, 4]);
+    });
+
+    it('is off while read-only', () => {
+        editor('x', { disabled: true });
+
+        expect(wrapper.get('[data-testid="tool-emoji"]').attributes('disabled')).toBeDefined();
     });
 });
 
