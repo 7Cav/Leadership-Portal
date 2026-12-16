@@ -2,8 +2,8 @@
 
 ## In short
 
-The portal is a Laravel app plus a queue worker and the scheduler. The full Docker setup, first install and updates
-are in [docker/README.md](../docker/README.md). This page covers the rest: deploying without Docker, the production
+The portal is a Laravel app plus a queue worker and the scheduler. The full Docker setup, first install, updates and
+backups are in [docker/README.md](../docker/README.md). This page covers the rest: deploying without Docker, the production
 settings, the queue and the schedule, the first install, the env keys and the optional integrations.
 
 ## Deploy
@@ -133,6 +133,12 @@ scheduler in the foreground; `composer dev` starts a queue listener but not the 
 2. Check the schedule is loaded: `php artisan schedule:list` should list the commands in the table above.
 3. If this deploy changes the org import or billet rules (as the HQ staff placement, staff portfolios and acting leads
    change did), run the import step below.
+
+## Backups
+
+The nightly backup (database and storage files, encrypted and kept off the host) and the restore steps are in
+[docker/README.md](../docker/README.md#backups). Before a risky deploy or an import, take a
+[one-off backup](../docker/README.md#one-off-backup) as well.
 
 ## Import from Cav roster
 
