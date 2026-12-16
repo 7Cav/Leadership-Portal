@@ -10,6 +10,7 @@ use App\Http\Middleware\ReadOnlyWhileViewingAs;
 use App\Http\Middleware\RecordPageVisit;
 use App\Http\Middleware\RunInTutorial;
 use App\Http\Middleware\SetSecurityHeaders;
+use App\Http\Middleware\ThrottlePublicPages;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,7 @@ use Illuminate\Foundation\Http\Middleware\TrimStrings as BaseTrimStrings;
 use Illuminate\Http\Middleware\TrustProxies as BaseTrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -89,6 +91,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // The tutorial must switch databases before route model binding reads a model, and after the session and the
         // signed-in user are known: right before SubstituteBindings, which the priority list puts after both.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: RunInTutorial::class);
+
+        // The limit on the pages anyone may open without signing in runs before the session starts, so a request over
+        // it is refused without a session write.
+        $middleware->prependToPriorityList(before: StartSession::class, prepend: ThrottlePublicPages::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A background `fetch` (the rollcall autosave, the capture retry, the trooper Sheet) asks for

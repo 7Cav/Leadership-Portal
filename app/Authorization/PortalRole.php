@@ -59,36 +59,56 @@ class PortalRole
     }
 
     /**
-     * A serving trooper whose synced billet is a leadership billet by its title alone, whatever the org import mapped it
-     * to: a command team billet of any echelon ({@see CommandRole}: SL and ASL, PL and PSG, CO, XO and 1SG, a
-     * battalion's CO, XO and SGM, ACD's and DEVCOM's command teams, the regiment's), an S6 HQ title
-     * (`portal.admin_billet_titles`), or one of `portal.sign_in_billet_titles` (DEVCOM Lead, Lead Support Coordinator,
-     * RDC Commander). The listed titles match without case, as the whole title or its first words.
+     * A serving trooper whose synced billet is a leadership billet by its title alone ({@see leadershipTitle()}),
+     * whatever the org import mapped it to.
      */
     private function holdsLeadershipBillet(User $user): bool
     {
         $trooper = $user->cav_id === null ? null : $this->troopers->byCavId([(int) $user->cav_id])->get((int) $user->cav_id);
 
-        if ($trooper === null || ! ($trooper->status?->isServing() ?? false) || blank($trooper->billet)) {
-            return false;
+        return ($trooper?->status?->isServing() ?? false) && self::leadershipTitle($trooper->billet) !== null;
+    }
+
+    /**
+     * What makes `$billet` a leadership billet by its title alone, or null when nothing does: an S6 HQ title
+     * (`portal.admin_billet_titles`, kind `s6`), one of `portal.sign_in_billet_titles` (DEVCOM Lead, Lead Support
+     * Coordinator, RDC Commander; kind `listed`), each as it is written there, or a command team billet of any echelon
+     * ({@see CommandRole}: SL and ASL, PL and PSG, CO, XO and 1SG, a battalion's CO, XO and SGM, ACD's and DEVCOM's
+     * command teams, the regiment's; kind `command`, by its short name). The one place the title rule is written, for
+     * sign-in and for Administration > Who can sign in.
+     *
+     * @return ?array{kind: string, title: string}
+     */
+    public static function leadershipTitle(?string $billet): ?array
+    {
+        if (blank($billet)) {
+            return null;
         }
 
-        $billet = mb_strtolower(trim((string) $trooper->billet));
-
-        foreach ([...(array) config('portal.admin_billet_titles', []), ...(array) config('portal.sign_in_billet_titles', [])] as $title) {
-            $title = mb_strtolower(trim((string) $title));
-
-            if ($title !== '' && ($billet === $title || str_starts_with($billet, $title.' '))) {
-                return true;
+        foreach (['s6' => 'portal.admin_billet_titles', 'listed' => 'portal.sign_in_billet_titles'] as $kind => $key) {
+            foreach ((array) config($key, []) as $title) {
+                if (self::titleMatches((string) $billet, (string) $title)) {
+                    return ['kind' => $kind, 'title' => trim((string) $title)];
+                }
             }
         }
 
         foreach ([UnitType::Section, UnitType::Platoon, UnitType::Company, UnitType::Battalion, UnitType::Regiment] as $echelon) {
-            if (CommandRole::fromBillet($trooper->billet, $echelon) !== null) {
-                return true;
+            $role = CommandRole::fromBillet($billet, $echelon);
+            if ($role !== null) {
+                return ['kind' => 'command', 'title' => $role->value];
             }
         }
 
-        return false;
+        return null;
+    }
+
+    /** Whether `$billet` is the listed `$title`: the same without case, or starting with it as its first words. */
+    public static function titleMatches(string $billet, string $title): bool
+    {
+        $billet = mb_strtolower(trim($billet));
+        $title = mb_strtolower(trim($title));
+
+        return $title !== '' && ($billet === $title || str_starts_with($billet, $title.' '));
     }
 }

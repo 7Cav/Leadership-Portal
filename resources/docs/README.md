@@ -42,6 +42,7 @@ page: /rollcall                          # optional: the portal path it explains
 weekly: true                             # optional: a weekly task, listed under "Every week" on docs home
 minutes: 5                               # optional: about how long it takes
 updated: 2026-10-31                      # optional: when it last changed in a way readers should know; shown as "Updated" on the guide
+feature: wiki_feed                       # optional: hide the guide from everyone while that portal switch is off (WIKI_FEED_ENABLED)
 ---
 ```
 
@@ -105,3 +106,8 @@ their audience, and only the guides on them they may read. A listed guide that d
 `/docs/tutorial` opens the first). Steps use the same front matter and body as a guide, plus `try`, the label of the
 button that opens the step's `page` so the reader can try it there. Steps are left out of the contents and the
 previous and next links of the guides, and the "?" help never opens one; they are in the search.
+
+## The video walkthrough
+
+Docs home's video of a leader's week is filmed by `tests/walkthrough`, on the tutorial's practice data. A change to a
+screen it shows (roll call, the report, Home) means filming it again: see `tests/walkthrough/README.md`.

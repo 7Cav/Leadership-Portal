@@ -13,7 +13,10 @@ use App\Integration\Forum\Requests\ExportCalendarRequest;
 use App\Integration\Forum\Requests\FetchProfileRequest;
 use App\Integration\Forum\Requests\FetchThreadPostsRequest;
 use App\Integration\Forum\Requests\FetchThreadRequest;
+use App\Integration\Forum\Requests\InviteToConversationRequest;
 use App\Integration\Forum\Requests\ListForumThreadsRequest;
+use App\Integration\Forum\Requests\ReplyToConversationRequest;
+use App\Integration\Forum\Requests\StartConversationRequest;
 use Carbon\CarbonImmutable;
 use JsonException;
 use Saloon\Exceptions\Request\FatalRequestException;
@@ -46,6 +49,11 @@ use TypeError;
  *
  * And it is the read path to the forum calendar (#751): {@see exportCalendar()} reads the calendar's public iCalendar
  * export, with no credential, and only that.
+ *
+ * Its one write path is the ICS forum PM (Epic 11): {@see startConversationAs()}, {@see inviteToConversationAs()} and
+ * {@see replyInConversationAs()}. They use a super user key (`pm_api_key`, env only, AD-23) with `XF-Api-User` set to
+ * the forum account of the leader who pressed Send, so the PM comes from that leader's own account (15DEC26). Every
+ * call names that account; the seam has no way to post without one.
  */
 class ForumApi
 {
@@ -253,6 +261,87 @@ class ForumApi
     public function threadUrl(int $threadId): string
     {
         return rtrim($this->config['base_url'], '/')."/threads/{$threadId}/";
+    }
+
+    /** Whether the portal may send ICS PMs (Epic 11): `portal.forum_pm` is on and the PM key is set. */
+    public function pmConfigured(): bool
+    {
+        $key = $this->config['pm_api_key'] ?? null;
+
+        return (bool) config('portal.forum_pm') && is_string($key) && trim($key) !== '';
+    }
+
+    /**
+     * Starts a forum conversation from forum user `$asUserId` with `$recipientIds` (forum user ids), titled `$title`, with `$message`
+     * (BBCode) as its first post: open for replies, closed to invites. Returns the conversation id.
+     *
+     * @param  list<int>  $recipientIds
+     *
+     * @throws ForumRequestException when no PM key is set, or the forum refuses, fails or answers with no conversation
+     */
+    public function startConversationAs(int $asUserId, array $recipientIds, string $title, string $message): int
+    {
+        $data = $this->sendForJson(
+            $this->asUser($asUserId, new StartConversationRequest(array_values(array_unique(array_map('intval', $recipientIds))), $title, $message)),
+            ForumRequestException::conversationFailed(...),
+        );
+
+        $id = $data['conversation']['conversation_id'] ?? null;
+
+        if (! is_int($id) && ! (is_string($id) && ctype_digit($id))) {
+            throw ForumRequestException::malformedConversation();
+        }
+
+        return (int) $id;
+    }
+
+    /**
+     * Has forum user `$asUserId` (the conversation's starter) invite `$recipientIds` (forum user ids) into it.
+     *
+     * @param  list<int>  $recipientIds
+     *
+     * @throws ForumRequestException when no PM key is set, or the forum refuses or fails
+     */
+    public function inviteToConversationAs(int $asUserId, int $conversationId, array $recipientIds): void
+    {
+        $this->sendForJson(
+            $this->asUser($asUserId, new InviteToConversationRequest($conversationId, array_values(array_unique(array_map('intval', $recipientIds))))),
+            ForumRequestException::conversationFailed(...),
+        );
+    }
+
+    /**
+     * Posts `$message` (BBCode) from forum user `$asUserId` in a conversation they are in.
+     *
+     * @throws ForumRequestException when no PM key is set, or the forum refuses or fails
+     */
+    public function replyInConversationAs(int $asUserId, int $conversationId, string $message): void
+    {
+        $this->sendForJson($this->asUser($asUserId, new ReplyToConversationRequest($conversationId, $message)), ForumRequestException::conversationFailed(...));
+    }
+
+    /** The forum's address of a conversation, for Open the PM. */
+    public function conversationUrl(int $conversationId): string
+    {
+        return rtrim($this->config['base_url'], '/')."/conversations/{$conversationId}/";
+    }
+
+    /**
+     * Applies the PM key with `XF-Api-User` set to `$asUserId`, so the forum runs the call as that person. Checked before
+     * sending, so a missing key fails here.
+     */
+    private function asUser(int $asUserId, Request $request): Request
+    {
+        $key = $this->config['pm_api_key'] ?? null;
+
+        if (! is_string($key) || trim($key) === '') {
+            throw ForumRequestException::pmKeyMissing();
+        }
+
+        $request->headers()->add('XF-Api-Key', $key);
+        $request->headers()->add('XF-Api-User', (string) $asUserId);
+
+        return $request;
     }
 
     /**

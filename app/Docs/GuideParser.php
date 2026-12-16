@@ -39,7 +39,13 @@ use League\CommonMark\Renderer\HtmlRenderer;
  */
 final class GuideParser
 {
-    private const KEYS = ['title', 'summary', 'section', 'order', 'audience', 'page', 'weekly', 'minutes', 'updated', 'try'];
+    private const KEYS = ['title', 'summary', 'section', 'order', 'audience', 'page', 'weekly', 'minutes', 'updated', 'try', 'feature'];
+
+    /**
+     * The switches a guide may hang on (`feature:`): the `portal.<feature>` setting. While it is off the guide is
+     * hidden from every reader, as if it did not exist.
+     */
+    public const FEATURES = ['wiki_feed'];
 
     private const REQUIRED = ['title', 'summary', 'section', 'order', 'audience'];
 
@@ -115,6 +121,7 @@ final class GuideParser
             minutes: $meta['minutes'] ?? null,
             updated: self::date($meta['updated'] ?? null),
             try: $meta['try'] ?? null,
+            feature: $meta['feature'] ?? null,
             html: $this->renderer->renderDocument($document)->getContent(),
             headings: $headings,
         );
@@ -169,6 +176,9 @@ final class GuideParser
         }
         if (array_key_exists('try', $meta) && ! array_key_exists('page', $meta)) {
             $problems[] = '`try` needs a `page` to open';
+        }
+        if (array_key_exists('feature', $meta) && ! in_array($meta['feature'], self::FEATURES, true)) {
+            $problems[] = '`feature` must be one of: '.implode(', ', self::FEATURES);
         }
 
         return $problems;

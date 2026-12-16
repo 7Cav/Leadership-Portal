@@ -5,11 +5,13 @@ use App\Http\Controllers\Auth\ForumAuthController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\DemoRecordsController;
+use App\Http\Controllers\DiscordPingController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\GameIdentityController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IcsController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PlatoonFtxController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportEditRequestController;
 use App\Http\Controllers\ReportRollupController;
@@ -28,11 +30,13 @@ use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RosterPresenceMinimumController;
 use App\Http\Controllers\ScopeUnitsController;
 use App\Http\Controllers\SecurityReportController;
+use App\Http\Controllers\ServerStatsController;
 use App\Http\Controllers\Settings\ActivityLogController;
 use App\Http\Controllers\Settings\AuditLogController;
 use App\Http\Controllers\Settings\DemoDataController;
 use App\Http\Controllers\Settings\GamesController;
 use App\Http\Controllers\Settings\LoaSyncController;
+use App\Http\Controllers\Settings\MakeupChecksController;
 use App\Http\Controllers\Settings\OrgBilletsController;
 use App\Http\Controllers\Settings\OrgStructureController;
 use App\Http\Controllers\Settings\PlacementChangesController;
@@ -41,6 +45,7 @@ use App\Http\Controllers\Settings\ServersController;
 use App\Http\Controllers\Settings\StaffGrantsController;
 use App\Http\Controllers\Settings\TemplatesController;
 use App\Http\Controllers\Settings\TrooperPlacementController;
+use App\Http\Controllers\Settings\WhoCanSignInController;
 use App\Http\Controllers\StaffPracticeController;
 use App\Http\Controllers\StaffReportController;
 use App\Http\Controllers\StaffReportsOverviewController;
@@ -54,7 +59,9 @@ use App\Http\Controllers\TutorialController;
 use App\Http\Controllers\UnitGuidonController;
 use App\Http\Controllers\UnitPatchController;
 use App\Http\Controllers\UnitRosterSyncController;
+use App\Http\Controllers\VersionController;
 use App\Http\Controllers\ViewAsController;
+use App\Http\Controllers\WikiFeedController;
 use App\Http\Middleware\ActAsUser;
 use App\Http\Middleware\BlockedWhilePreviewing;
 use App\Http\Middleware\EnsureRoadmapAccess;
@@ -63,6 +70,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreventCachingAuthenticatedResponses;
 use App\Http\Middleware\ReadOnlyWhileViewingAs;
 use App\Http\Middleware\RecordPageVisit;
+use App\Http\Middleware\ThrottlePublicPages;
 use App\Repositories\UserRepository;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -84,7 +92,7 @@ foreach (['unit', 'grant', 'trooper', 'version', 'game', 'server', 'template', '
 
 // `/` is only a doorway (Story 1.15 retired the Story 1.1 sample page): signed-in users land on
 // home, everyone else on the login screen, in one hop either way.
-Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'))->middleware('throttle:public-pages');
+Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'))->middleware(ThrottlePublicPages::class);
 
 // The roll call result images the forum post embeds in each trooper's row (#641): one trooper's mark. Public: the unit's
 // secret token in the URL is the key. Outside the session and cookie middleware so the response carries no cookie and a
@@ -126,11 +134,34 @@ Route::get('/patches/{unit}.png', [UnitPatchController::class, 'show'])
     ])
     ->name('unit.patch');
 
+// What the wiki shows from the portal (#888): a unit's guidon, and a company's, platoon's or section's order of battle as
+// JSON and as a wikitext table. Public and read-only like the patch, and 404 while `WIKI_FEED_ENABLED` is off. Outside
+// the session and cookie middleware like the patch: no cookie, and a cache may keep each answer.
+$wikiFeed = [
+    EncryptCookies::class,
+    AddQueuedCookiesToResponse::class,
+    StartSession::class,
+    ShareErrorsFromSession::class,
+    PreventRequestForgery::class,
+    ActAsUser::class,
+    HandleInertiaRequests::class,
+    BlockedWhilePreviewing::class,
+    ReadOnlyWhileViewingAs::class,
+    RecordPageVisit::class,
+    PreventCachingAuthenticatedResponses::class,
+];
+Route::get('/guidons/{unit}.png', [WikiFeedController::class, 'guidon'])
+    ->middleware('throttle:wiki-feed')->withoutMiddleware($wikiFeed)->name('wiki.guidon');
+Route::get('/orbat/{unit}.json', [WikiFeedController::class, 'orbat'])
+    ->middleware('throttle:wiki-feed')->withoutMiddleware($wikiFeed)->name('wiki.orbat');
+Route::get('/orbat/{unit}.wiki', [WikiFeedController::class, 'orbatWikitext'])
+    ->middleware('throttle:wiki-feed')->withoutMiddleware($wikiFeed)->name('wiki.orbat_wikitext');
+
 // A member's sensitive bug report: the link security.txt gives, a redirect to a prefilled 7cav.us direct message to the
 // maintainers and the current S6 1IC and 2IC (`SecurityReportController`). Public; the file itself is static. Outside
 // the session and cookie middleware like the public images above: it reads no session and sets no cookie.
 Route::get('/security/report', SecurityReportController::class)
-    ->middleware('throttle:public-pages')
+    ->middleware(ThrottlePublicPages::class)
     ->withoutMiddleware([
         EncryptCookies::class,
         AddQueuedCookiesToResponse::class,
@@ -146,12 +177,31 @@ Route::get('/security/report', SecurityReportController::class)
     ])
     ->name('security.report');
 
+// The release this copy runs, as `{"version": "0.9.1"}` (`portal.version`), for the release script's check after a
+// deploy. Public and outside the session and cookie middleware like the security report link above.
+Route::get('/version', VersionController::class)
+    ->middleware('throttle:public-pages')
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        ActAsUser::class,
+        HandleInertiaRequests::class,
+        BlockedWhilePreviewing::class,
+        ReadOnlyWhileViewingAs::class,
+        RecordPageVisit::class,
+        PreventCachingAuthenticatedResponses::class,
+    ])
+    ->name('version');
+
 // 7Cav SSO (Story 1.4). `login` is the name Laravel's auth middleware redirects to.
 // Login screen + starting the handshake are guest-only; the callback stays public so
 // it can always complete the OAuth2 round-trip. Both handshake routes run under the `login`
 // rate limiter (AppServiceProvider): each hit costs a session write or a forum token exchange.
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [ForumAuthController::class, 'show'])->middleware('throttle:public-pages')->name('login');
+    Route::get('/login', [ForumAuthController::class, 'show'])->middleware(ThrottlePublicPages::class)->name('login');
     Route::get('/auth/redirect', [ForumAuthController::class, 'redirect'])->middleware('throttle:login')->name('auth.redirect');
 });
 // Path matches the redirect URI registered for the forum OAuth client (`{APP_URL}/auth/callback`).
@@ -205,11 +255,20 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
         ->where('month', '\d{4}-\d{2}')->middleware('throttle:audited-writes')->name('training-plans.approve');
     Route::post('/reports/{unit}/plans/{month}/return', [TrainingPlanController::class, 'sendBack'])
         ->where('month', '\d{4}-\d{2}')->middleware('throttle:audited-writes')->name('training-plans.return');
+    // Platoon FTXs (13DEC26), scheduled from the platoon's training plan page. {unit} is capped globally.
+    Route::post('/reports/{unit}/ftxes', [PlatoonFtxController::class, 'store'])
+        ->middleware('throttle:audited-writes')->name('platoon-ftxes.store');
+    Route::put('/reports/{unit}/ftxes/{ftx}', [PlatoonFtxController::class, 'update'])
+        ->where('ftx', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('platoon-ftxes.update');
+    Route::delete('/reports/{unit}/ftxes/{ftx}', [PlatoonFtxController::class, 'destroy'])
+        ->where('ftx', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('platoon-ftxes.destroy');
 
     // The roster (Stories 2.8, 4.6, 4.7, 4.9): the selected unit's subtree, `?view=orbat|matrix`.
     // Scope-gated in the controller through the ScopeResolver (AD-8). A trooper opens on their own page
     // (/troopers/{trooper}); the Sheet's JSON route went with the Sheet (Story 10.10).
     // The old strength trends address: redirects to the roster with the Strength tab open.
+    // The page's table as a CSV, under the page's own gate (CsvDownload).
+    Route::get('/roster/{unit}/export', [RosterController::class, 'export'])->middleware('throttle:exports')->name('roster.export');
     Route::get('/roster/{unit}/strength', [StrengthTrendsController::class, 'show'])->name('roster.strength');
     Route::get('/roster/{unit?}', [RosterController::class, 'index'])->name('roster.index');
     // A battalion's practice presence minimum (#558): an audited Command for its HQ staff and Admins.
@@ -243,6 +302,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // `{unit?}` and the settings writes' ids below, the id is looked up in the controller after its gate, not by route
     // model binding, so a missing id and a forbidden one get the same answer.
     Route::get('/readiness/{unit}', [TrainingReadinessMatrixController::class, 'show'])->name('readiness.matrix');
+    Route::get('/readiness/{unit}/export', [TrainingReadinessMatrixController::class, 'export'])->middleware('throttle:exports')->name('readiness.export');
 
     // Weekly rollcall of one section (Stories 3.7–3.10). Scope is enforced in the controller
     // through the ScopeResolver (AD-8): an out-of-scope section is a 403, not a hidden link. Every write here is
@@ -270,6 +330,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // "Message on Discord" on the signatures step (0.9.0): one DM per unsigned trooper, or per trooper owing a make-up,
     // through cavbot2 (MessageOnDiscordHandler, audited, once an hour per kind). 404 while cavbot2 is not configured.
     Route::post('/rollcall/{unit}/discord/{kind}', RollcallDiscordController::class)->whereIn('kind', ['unsigned', 'makeup'])->middleware('throttle:audited-writes')->name('rollcall.discord');
+    // Ping one person on Discord through cavbot2 (Epic 9, 9.1): an unsigned trooper to sign, a section leader to post.
+    Route::post('/discord/ping', DiscordPingController::class)->middleware('throttle:audited-writes')->name('discord.ping');
     // Fireteams on the rollcall (the owner's order, 2026-10-16): each write is an audited Command whose handler checks
     // the actor commands the section (or, for the policy, its company); a staff grant reads, it does not write. These,
     // the unmatched dismiss and restore, the topic and the guest add and remove share one per-user throttle, since each
@@ -302,6 +364,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // checks the trooper against the viewer's scope (AD-8) — outside it is a 403. Both writes share the audited-writes
     // throttle.
     Route::get('/game-identities', [GameIdentityController::class, 'index'])->name('game-identities.index');
+
+    // Server stats: who plays on the selected game servers, public and training, from the hourly reads. Read-only, for
+    // everyone who can sign in.
+    Route::get('/server-stats', [ServerStatsController::class, 'index'])->name('server-stats');
     // An identity kept on file for a Cav name with no trooper: Admins only, checked in the Command. Before the
     // {trooper}/{platform} routes so "kept" is never read as a trooper.
     Route::delete('/game-identities/kept/{kept}', [GameIdentityController::class, 'destroyKept'])->middleware('throttle:audited-writes')->name('game-identities.kept.destroy');
@@ -406,6 +472,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // Report roll-up workspace (Story 5.8): the chain of the viewer's scope for one week
     // (`?week=YYYY-MM-DD`), scope-gated in the controller (AD-8). Read-only; each unit's own
     // report is `reports.show` at `/reports/{unit}/{week}`.
+    Route::get('/reports/{unit}/export', [ReportRollupController::class, 'export'])->middleware('throttle:exports')->name('reports.export');
     Route::get('/reports/{unit?}', [ReportRollupController::class, 'index'])->name('reports.index');
 
     // Chain of command (Story 1.8, edit/delete in 1.9). Viewing is open to any authenticated
@@ -485,6 +552,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/settings/servers', [ServersController::class, 'index'])->name('settings.servers');
     Route::post('/settings/servers/fetch', [ServersController::class, 'fetch'])->middleware('throttle:server-fetch')->name('settings.servers.fetch');
     Route::patch('/settings/servers/{server}', [ServersController::class, 'update'])->middleware('throttle:audited-writes')->name('settings.servers.update');
+    // Read an operation, FTX or class again whose servers could not be read (#891): queued, capped like a fetch.
+    Route::post('/settings/servers/event-captures/{capture}/retry', [ServersController::class, 'retryEvent'])->where('capture', '[0-9]{1,18}')->middleware('throttle:server-fetch')->name('settings.servers.event-retry');
     // A connection test (#183) reads every source of the game over HTTP on the request, like fetching the servers, so
     // it shares that per-Admin cap.
     Route::post('/settings/servers/games/{game}/test', [ServersController::class, 'test'])->middleware('throttle:server-fetch')->name('settings.servers.test');
@@ -496,6 +565,14 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // The activity log (#382): the pages each person opened, for retracing a bug report. Admin-only, gated in the
     // controller like the audit log. Read-only, so no throttle.
     Route::get('/settings/activity-log', [ActivityLogController::class, 'index'])->name('settings.activity-log');
+
+    // Who can sign in: every serving trooper checked against the sign-in rule, and why each passes. Admin-only, gated in
+    // the controller like the audit log. Read-only, so no throttle.
+    Route::get('/settings/who-can-sign-in', [WhoCanSignInController::class, 'index'])->name('settings.who-can-sign-in');
+
+    // Make-up checks (#661): hand-marked make-ups against what the game servers saw, per trooper and per leader.
+    // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.
+    Route::get('/settings/makeup-checks', [MakeupChecksController::class, 'index'])->name('settings.makeup-checks');
 
     // Placement changes: the moves the roster sync and Admins wrote, to catch a wrong milpac edit the day it happens.
     // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.
@@ -533,6 +610,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/ics/{section}/troopers/{trooper}/started', [IcsController::class, 'start'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.start');
     Route::post('/ics/{section}/troopers/{trooper}/kind', [IcsController::class, 'kind'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.kind');
     Route::post('/ics/{section}/templates', [IcsController::class, 'pick'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.pick');
+    // IMO.Bot (Epic 11): send the ICS as a forum conversation, join one, and auto-add me on a platoon or company.
+    Route::post('/ics/{section}/bot', [IcsController::class, 'bot'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.bot');
+    Route::post('/ics/{section}/troopers/{trooper}/join', [IcsController::class, 'join'])->where('section', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.join');
+    Route::post('/ics/units/{unit}/auto-add', [IcsController::class, 'autoAdd'])->where('unit', '[0-9]{1,18}')->middleware('throttle:audited-writes')->name('ics.auto-add');
 
     // Manual leave-sync trigger (Story 4.2): the same queued job the scheduler runs. Admin gate in the controller (AD-6).
     // Throttled per Admin by the `loa-sync` limiter, like the roster trigger.

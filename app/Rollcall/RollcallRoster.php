@@ -36,6 +36,7 @@ final class RollcallRoster
         private readonly CrossSectionSightingRepository $sightings,
         private readonly RollcallReplyRepository $replies,
         private readonly SectionQualifications $qualifications,
+        private readonly MakeupEvidence $makeupEvidence,
     ) {}
 
     /**
@@ -119,6 +120,16 @@ final class RollcallRoster
         $roles = $this->fireteams->roles($section, $placed);
         $guests = $this->sightings->firstGuestInWeek($placed->pluck('id')->all(), $weekStart);
         $badges = $this->qualifications->forSection($section, $placed);
+        $placedIds = $placed->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $classes = $this->makeupEvidence->classesSeen($placedIds, $weekStart);
+        // The platoon FTXs the servers saw them at (13DEC26), but not the one standing in for this section's own practice.
+        $ownFtx = $practice?->replaced_by_ftx_id;
+        $ftxes = $this->makeupEvidence->ftxesSeen($placedIds, $weekStart, $ownFtx === null ? [] : array_fill_keys($placedIds, (int) $ownFtx));
+        foreach ($ftxes as $trooperId => $items) {
+            foreach ($items as $item) {
+                $classes[$trooperId][] = ['eventId' => "ftx:{$item['ftxId']}", 'kind' => 'ftx', 'name' => $item['name'], 'url' => $item['url'], 'minutes' => $item['minutes']];
+            }
+        }
 
         $troopers = $placed->map(fn (Trooper $trooper) => [
             'id' => $trooper->id,
@@ -148,6 +159,13 @@ final class RollcallRoster
             'source' => $marks->get($trooper->id)?->source?->value,
             // An automatic make-up names the practice that earned it, and whether the game server saw them there (#558).
             'makeupFrom' => $this->makeupFrom($marks->get($trooper->id), $guests),
+            // What a make-up stands for (#661), as marked by hand or given for an operation, and whether the game servers
+            // back it; "No source recorded" on a hand-marked one from before 0.10.0. Null for any other mark.
+            'makeupSource' => $this->makeupEvidence->forMark($marks->get($trooper->id), $weekStart),
+            // The S7 classes the game servers saw them at this week (#891), while their mark is still open (none, or
+            // missed): the leader confirms with S7 or the graduation post, then marks the make-up. Empty otherwise. Platoon
+            // FTXs they were seen at (13DEC26) are listed here too, with `kind: 'ftx'` and `eventId` `ftx:{id}`.
+            'classesSeen' => in_array($marks->get($trooper->id)?->status, [null, AttendanceStatus::Missed], true) ? ($classes[$trooper->id] ?? []) : [],
             'priorStatus' => $prior->get($trooper->id)?->status->value,
             // The Cav join date, so a week before it reads "not in the unit yet" as on the roster matrix.
             'joined' => $trooper->tis?->toDateString(),
@@ -186,7 +204,8 @@ final class RollcallRoster
      */
     private function makeupFrom(?Attendance $mark, Collection $guests): ?array
     {
-        if ($mark?->status !== AttendanceStatus::Makeup || $mark->source !== AttendanceSource::Auto) {
+        // An automatic make-up for an operation (#891) names its event in `makeupSource` instead.
+        if ($mark?->status !== AttendanceStatus::Makeup || $mark->source !== AttendanceSource::Auto || $mark->makeup_kind !== null) {
             return null;
         }
 

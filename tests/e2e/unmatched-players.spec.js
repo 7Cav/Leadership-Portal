@@ -17,12 +17,13 @@ test('a section leader links unmatched players to troopers, replacing an old ID 
     const drawer = page.getByTestId('unmatched-drawer');
     await expect(drawer).toBeVisible();
 
-    // Link stays disabled until the leader picks a trooper; the closest name is offered, not chosen.
+    // Link stays disabled until the leader picks a trooper; the closest name is suggested, not chosen.
     const dubes = page.getByTestId('unmatched-76561198000009001');
     await expect(dubes.getByTestId('unmatched-link')).toBeDisabled();
     await expect(dubes.getByTestId('unmatched-trooper')).toHaveAttribute('data-value', '');
     await dubes.getByTestId('unmatched-trooper').click();
-    await page.getByRole('option', { name: 'PFC Dube.R', exact: true }).click();
+    // The closest name is offered with the reason, which is part of the option's name.
+    await page.getByRole('option', { name: 'PFC Dube.R Close to their name', exact: true }).click();
     await expect(dubes.getByTestId('unmatched-link')).toBeEnabled();
     await dubes.getByTestId('unmatched-link').click();
 
@@ -35,7 +36,7 @@ test('a section leader links unmatched players to troopers, replacing an old ID 
     // Halvorsen.K is linked to another ID: the leader is asked, and Cancel changes nothing.
     const halvo = page.getByTestId('unmatched-76561198000009003');
     await halvo.getByTestId('unmatched-trooper').click();
-    await page.getByRole('option', { name: 'SPC Halvorsen.K', exact: true }).click();
+    await page.getByRole('option', { name: 'SPC Halvorsen.K Close to their name', exact: true }).click();
     await halvo.getByTestId('unmatched-link').click();
     const question = page.getByTestId('replace-dialog');
     await expect(question).toContainText(

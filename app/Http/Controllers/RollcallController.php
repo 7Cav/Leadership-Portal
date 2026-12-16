@@ -13,6 +13,8 @@ use App\Commands\Attendance\CountExcusedWeek;
 use App\Commands\Attendance\CountExcusedWeekForbiddenException;
 use App\Commands\Attendance\CountExcusedWeekHandler;
 use App\Commands\Attendance\InvalidAttendanceMarkException;
+use App\Commands\Attendance\MakeupBasis;
+use App\Commands\Attendance\MakeupSources;
 use App\Commands\Attendance\MarkAttendance;
 use App\Commands\Attendance\MarkAttendanceForbiddenException;
 use App\Commands\Attendance\MarkAttendanceHandler;
@@ -32,6 +34,8 @@ use App\Commands\Capture\CaptureTelemetry;
 use App\Commands\Capture\PracticeTelemetry;
 use App\Commands\Capture\RequestPracticeCapture;
 use App\Commands\Capture\RequestPracticeCaptureHandler;
+use App\Commands\Discord\PingOnDiscord;
+use App\Commands\Discord\PingOnDiscordHandler;
 use App\Commands\GameIdentities\DismissUnmatchedPlayer;
 use App\Commands\GameIdentities\DismissUnmatchedPlayerHandler;
 use App\Commands\GameIdentities\GameIdentityForbiddenException;
@@ -63,8 +67,10 @@ use App\Milpac\RosterProvenance;
 use App\Models\Attendance;
 use App\Models\AttendanceStatus;
 use App\Models\CrossSectionSighting;
+use App\Models\DiscordMessage;
 use App\Models\Game;
 use App\Models\GameIdentityText;
+use App\Models\MakeupKind;
 use App\Models\PracticeCapturePlayer;
 use App\Models\RollcallPostCheck;
 use App\Models\RollcallSignature;
@@ -77,6 +83,7 @@ use App\Repositories\AttendanceRepository;
 use App\Repositories\CountingMark;
 use App\Repositories\CrossSectionSightingRepository;
 use App\Repositories\DemoHistoryRepository;
+use App\Repositories\DiscordRepository;
 use App\Repositories\GameIdentityLinkException;
 use App\Repositories\GameRepository;
 use App\Repositories\GameServerRepository;
@@ -255,6 +262,9 @@ class RollcallController extends Controller
             // The make-up finder (0.9.0): the other sections' practices this Cav week that play the section's game, for a
             // trooper who owes a make-up. Once per page, the same for every trooper on it, and not read on a partial reload that leaves it out.
             'makeupPractices' => fn () => $this->makeupPractices->forSection($section),
+            // What a make-up marked by hand may stand for this week (#661): the kinds the section's accountability options
+            // count (and why not the others), the sections whose practice counts, and the week's calendar events.
+            'makeupChoices' => fn () => app(MakeupSources::class)->choices($section, $weekStart),
             'report' => $this->reportProps($section, $weekStart),
             // Which roll call flow the week follows and whether its roll call was created (#703).
             'flow' => $this->cycle->flow($section, $weekStart),
@@ -272,6 +282,10 @@ class RollcallController extends Controller
             // Whether cavbot2 is configured (0.9.0): only then does the signatures step offer "Message on Discord" beside the
             // forum PM links. A leader without write scope never sees it either; the route refuses them the same.
             'discord' => app(MessageOnDiscordHandler::class)->available(),
+            // Pings to sign (Epic 9, 9.1): the last ping to each trooper on this week's roll call, by trooper id, and the
+            // troopers with no Discord account linked to their forum account. Null unless cavbot2 is configured, this is
+            // the running week and the viewer may write here.
+            'discordPings' => fn () => $this->discordPings($user, $section, $weekStart, $currentWeek),
             'clockChange' => ($notice = $this->clockChange->notice($section, $weekStart)) === null ? null : [...$notice, 'canConfirm' => $this->clockChange->mayConfirm($user, $section)],
             // The setup this section's roll call needs and does not have ({@see RollcallSetupGaps}), each with the code the
             // leader gives S6. Where it is fixed (`fix`) is for Admins only; everyone else gets null there.
@@ -299,6 +313,15 @@ class RollcallController extends Controller
                 AttendanceStatus::Present, AttendanceStatus::Missed, AttendanceStatus::Excused, AttendanceStatus::Makeup,
             ]))],
             'marks.*.rollcall' => ['nullable', Rule::enum(RollcallSignature::class)],
+            // What a make-up stands for (#661): required by the Command with `makeup`, checked there against the
+            // section's accountability options and the week's practices and events.
+            'marks.*.makeup' => ['nullable', 'array'],
+            'marks.*.makeup.kind' => ['required_with:marks.*.makeup', Rule::enum(MakeupKind::class)],
+            'marks.*.makeup.section_id' => ['nullable', 'integer'],
+            'marks.*.makeup.event_id' => ['nullable', 'integer'],
+            'marks.*.makeup.note' => ['nullable', 'string', 'max:500'],
+            'marks.*.makeup.confirmed' => ['nullable', Rule::in([MakeupBasis::CONFIRMED_S7, MakeupBasis::CONFIRMED_GRADUATION_POST])],
+            'marks.*.makeup.link' => ['nullable', 'string', 'max:500'],
         ]);
 
         if ($validator->fails()) {
@@ -316,6 +339,7 @@ class RollcallController extends Controller
                 trooperId: (int) $mark['trooper_id'],
                 status: isset($mark['status']) ? AttendanceStatus::from($mark['status']) : null,
                 rollcall: isset($mark['rollcall']) ? RollcallSignature::from($mark['rollcall']) : null,
+                makeup: ($mark['status'] ?? null) === AttendanceStatus::Makeup->value ? MakeupBasis::fromInput($mark['makeup'] ?? null) : null,
             ), $request->input('marks', []));
 
             // Scope is checked first, by the handler: a unit outside it — existing or not — is a
@@ -1034,6 +1058,9 @@ class RollcallController extends Controller
      */
     private function practiceStart(?SectionPractice $practice, ?array $slot, CarbonImmutable $weekStart): ?CarbonImmutable
     {
+        if ($practice?->replaced_by_ftx_id !== null && $practice->slot_moved_to !== null) {
+            return CarbonImmutable::instance($practice->slot_moved_to)->utc();
+        }
         if ($practice?->slot_cancelled === true) {
             return null;
         }
@@ -1350,6 +1377,10 @@ class RollcallController extends Controller
             'idSource' => $player->id_source,
             // Time on the server inside the practice window (#176), null when the source only knows they were seen.
             'minutes' => $player->minutes,
+            // What the source already knows about who the player is (#155, DCS Dragnet), for the drawer's suggestions
+            // only (#177): never a link on its own (AD-19).
+            'hintForumName' => $player->hint_forum_name,
+            'hintMilpacId' => $player->hint_milpac_id,
         ];
 
         $unmatched = $this->capturePlayers->unmatchedFor($practice->id)->map($shape)->values()->all();
@@ -1487,5 +1518,31 @@ class RollcallController extends Controller
         $manual = $this->sightings->forHostPractice($practice->id)->filter(fn (CrossSectionSighting $row) => $row->isManual())->pluck('trooper_id')->map(fn ($id) => (int) $id)->values()->all();
 
         return $manual === [] ? [] : $this->makeups->makeupsMissing($practice, $manual);
+    }
+
+    /**
+     * The roll call's pings to sign (Epic 9, 9.1): `{last: {trooperId: {at, by, outcome}}, unlinked: [trooperId]}`, or null
+     * when the page offers none.
+     *
+     * @return array{last: array<int, array<string, mixed>>, unlinked: list<int>}|null
+     */
+    private function discordPings(User $user, Unit $section, CarbonImmutable $weekStart, CarbonImmutable $currentWeek): ?array
+    {
+        if (! app(PingOnDiscordHandler::class)->available() || ! $weekStart->equalTo($currentWeek) || ! $this->scope->writeScope($user)->contains($section->id)) {
+            return null;
+        }
+
+        $discord = app(DiscordRepository::class);
+        $troopers = $this->troopers->onRollcall($section, $weekStart)->troopers;
+        $unlinked = $discord->unlinked($troopers->pluck('forum_user_id')->filter()->map(fn ($id) => (int) $id)->values()->all());
+
+        return [
+            'last' => $discord->latestTo($troopers->modelKeys(), PingOnDiscord::SIGN, PingOnDiscord::subject($section->id, $weekStart))
+                ->map(fn (DiscordMessage $message) => DiscordPingController::last($message))
+                ->all(),
+            // A list, not the filtered collection's keys: a gap in them would reach the page as an object (`includes` fails).
+            'unlinked' => array_values($troopers->filter(fn (Trooper $trooper) => $trooper->forum_user_id !== null && isset($unlinked[(int) $trooper->forum_user_id]))
+                ->modelKeys()),
+        ];
     }
 }
