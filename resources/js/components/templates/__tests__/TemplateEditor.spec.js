@@ -7,6 +7,7 @@ import { readDom } from '@/lib/templateDom';
 import { icsGrammar } from '@/lib/icsTemplate';
 import { EMOJI_GROUPS } from '@/lib/forumEmoji';
 import { STARTER } from '@/lib/__tests__/templateStarter';
+import { toFieldOffset } from '@/lib/templateEdits';
 
 // The rollcall template editor (#704): a visual mode, a Source tab, a toolbar that works in both, and the syntax checked
 // as the leader types.
@@ -704,6 +705,232 @@ describe('undo', () => {
         await wrapper.setProps({ modelValue: 'Xb' });
         await undo();
         expect(wrapper.props('modelValue')).toBe('X');
+    });
+});
+
+describe('the Undo and Redo buttons', () => {
+    const undoButton = () => wrapper.get('[data-testid="tool-undo"]');
+    const redoButton = () => wrapper.get('[data-testid="tool-redo"]');
+    const press = async (button) => {
+        await button.trigger('click');
+        await flushPromises();
+    };
+    const typeInSource = async (text) => {
+        source().value = text;
+        source().dispatchEvent(new Event('input'));
+        await flushPromises();
+    };
+
+    it('are on the toolbar, named and giving their shortcut, with nothing to take back yet', () => {
+        editor('a bold b');
+        const toolbar = wrapper.get('[data-testid="template-toolbar"]');
+
+        expect(toolbar.find('[data-testid="tool-undo"]').attributes('aria-label')).toBe('Undo');
+        expect(toolbar.find('[data-testid="tool-undo"]').attributes('title')).toBe('Undo (Ctrl+Z)');
+        expect(toolbar.find('[data-testid="tool-redo"]').attributes('aria-label')).toBe('Redo');
+        expect(toolbar.find('[data-testid="tool-redo"]').attributes('title')).toBe('Redo (Ctrl+Shift+Z)');
+        expect(undoButton().attributes('disabled')).toBeDefined();
+        expect(redoButton().attributes('disabled')).toBeDefined();
+    });
+
+    it('take a toolbar edit back and make it again', async () => {
+        editor('a bold b');
+        await selectVisual(2, 6);
+        await wrapper.get('[data-testid="tool-bold"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.props('modelValue')).toBe('a [b]bold[/b] b');
+        expect(undoButton().attributes('disabled')).toBeUndefined();
+
+        await press(undoButton());
+        expect(wrapper.props('modelValue')).toBe('a bold b');
+        expect(undoButton().attributes('disabled')).toBeDefined();
+        expect(redoButton().attributes('disabled')).toBeUndefined();
+
+        await press(redoButton());
+        expect(wrapper.props('modelValue')).toBe('a [b]bold[/b] b');
+        expect(redoButton().attributes('disabled')).toBeDefined();
+        expect(undoButton().attributes('disabled')).toBeUndefined();
+    });
+
+    it('take typing in the Source tab back, and leave the cursor where it was', async () => {
+        editor('Hello');
+        await openMode('source');
+        await typeInSource('Hello there');
+        expect(wrapper.props('modelValue')).toBe('Hello there');
+
+        await press(undoButton());
+        expect(wrapper.props('modelValue')).toBe('Hello');
+        expect(source().value).toBe('Hello');
+        expect(source().selectionStart).toBe(5);
+
+        await press(redoButton());
+        expect(source().value).toBe('Hello there');
+    });
+
+    it('put the Source tab\'s cursor where the change was, not at the end', async () => {
+        editor('Hello world');
+        await openMode('source');
+        await typeInSource('Hello big world');
+
+        await press(undoButton());
+        expect(source().value).toBe('Hello world');
+        expect([source().selectionStart, source().selectionEnd]).toEqual([6, 6]);
+
+        await press(redoButton());
+        expect(source().value).toBe('Hello big world');
+        expect([source().selectionStart, source().selectionEnd]).toEqual([6, 6]);
+    });
+
+    it('count the Source tab\'s cursor as the text box does, over Windows line ends', async () => {
+        editor('one\r\ntwo three');
+        // A browser's text box reads a Windows line end as one character; happy-dom's keeps both.
+        const own = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+        Object.defineProperty(source(), 'value', {
+            get: () => own.get.call(source()),
+            set: (text) => own.set.call(source(), text.replaceAll('\r\n', '\n')),
+        });
+        await openMode('source');
+        await wrapper.setProps({ modelValue: 'one\r\ntwo big three' });
+        expect(source().value).toBe('one\ntwo big three');
+
+        await press(undoButton());
+        const place = toFieldOffset('one\r\ntwo three', 'one\r\ntwo '.length);
+        expect(place).toBe('one\ntwo '.length);
+        expect(source().selectionStart).toBe(place);
+    });
+
+    it('leave the next toolbar action at the place the undo went back to', async () => {
+        editor('ab cd');
+        await openMode('source');
+        await typeInSource('ab XYZcd');
+        source().focus();
+        source().setSelectionRange(8, 8);
+        source().dispatchEvent(new Event('select'));
+        source().blur();
+
+        await press(undoButton());
+        wrapper.vm.insert({ open: '{{unit}}', close: '' });
+        await flushPromises();
+        expect(wrapper.props('modelValue')).toBe('ab {{unit}}cd');
+    });
+
+    it('take a toolbar edit in the Source tab back', async () => {
+        editor('a bold b');
+        await openMode('source');
+        source().focus();
+        source().setSelectionRange(2, 6);
+        source().dispatchEvent(new Event('select'));
+        await wrapper.get('[data-testid="tool-bold"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.props('modelValue')).toBe('a [b]bold[/b] b');
+
+        await press(undoButton());
+        expect(source().value).toBe('a bold b');
+    });
+
+    it('take back typing and a toolbar edit alike, one step each', async () => {
+        editor('one');
+        await openMode('source');
+        await typeInSource('one two');
+        source().focus();
+        source().setSelectionRange(0, 3);
+        source().dispatchEvent(new Event('select'));
+        await wrapper.get('[data-testid="tool-italic"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.props('modelValue')).toBe('[i]one[/i] two');
+
+        await press(undoButton());
+        expect(wrapper.props('modelValue')).toBe('one two');
+        await press(undoButton());
+        expect(wrapper.props('modelValue')).toBe('one');
+        expect(undoButton().attributes('disabled')).toBeDefined();
+    });
+
+    it('keep the focus, so a keyboard user can press Undo again', async () => {
+        editor('a bold b');
+        await selectVisual(2, 6);
+        await wrapper.get('[data-testid="tool-bold"]').trigger('click');
+        await flushPromises();
+        await wrapper.get('[data-testid="tool-italic"]').trigger('click');
+        await flushPromises();
+        undoButton().element.focus();
+        await press(undoButton());
+
+        expect(wrapper.props('modelValue')).toBe('a [b]bold[/b] b');
+        expect(document.activeElement).toBe(undoButton().element);
+    });
+
+    it('cannot redo once a new change is made', async () => {
+        editor('X');
+        await wrapper.setProps({ modelValue: 'Xa' });
+        await press(undoButton());
+        expect(redoButton().attributes('disabled')).toBeUndefined();
+
+        await wrapper.setProps({ modelValue: 'Xb' });
+        expect(redoButton().attributes('disabled')).toBeDefined();
+    });
+
+    it('stay off while typing has come back to the text a step would put back', async () => {
+        editor('X');
+        await wrapper.setProps({ modelValue: 'Xa' });
+        await wrapper.setProps({ modelValue: 'X' });
+
+        expect(undoButton().attributes('disabled')).toBeDefined();
+    });
+
+    it('are off in a disabled editor, history or not', async () => {
+        editor('X');
+        await wrapper.setProps({ modelValue: 'Xa' });
+        await wrapper.setProps({ disabled: true });
+
+        expect(undoButton().attributes('disabled')).toBeDefined();
+        expect(redoButton().attributes('disabled')).toBeDefined();
+    });
+
+    it('leave Ctrl+Z in a disabled editor doing nothing', async () => {
+        editor('X');
+        await wrapper.setProps({ modelValue: 'Xa' });
+        await wrapper.setProps({ disabled: true });
+        surface().dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(wrapper.props('modelValue')).toBe('Xa');
+    });
+
+    it('do not redo into the template open next', async () => {
+        editor('TEMPLATE A', { historyKey: 'a' });
+        await wrapper.setProps({ modelValue: 'TEMPLATE A edited' });
+        await press(undoButton());
+        expect(redoButton().attributes('disabled')).toBeUndefined();
+
+        await wrapper.setProps({ historyKey: 'b', modelValue: 'TEMPLATE B' });
+        expect(redoButton().attributes('disabled')).toBeDefined();
+        await press(redoButton());
+        expect(wrapper.props('modelValue')).toBe('TEMPLATE B');
+    });
+
+    it('do not reach back into the template open before', async () => {
+        editor('TEMPLATE A', { historyKey: 'a' });
+        await wrapper.setProps({ modelValue: 'TEMPLATE A edited' });
+        expect(undoButton().attributes('disabled')).toBeUndefined();
+
+        await wrapper.setProps({ historyKey: 'b', modelValue: 'TEMPLATE B' });
+        expect(undoButton().attributes('disabled')).toBeDefined();
+        await press(undoButton());
+        expect(wrapper.props('modelValue')).toBe('TEMPLATE B');
+    });
+
+    it('work the same in an ICS template', async () => {
+        editor('Hello {{display_name}}', { grammar: icsGrammar({ display_name: 'Short rank and username' }) });
+        await selectVisual(0, 5);
+        await wrapper.get('[data-testid="tool-bold"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.props('modelValue')).toBe('[b]Hello[/b] {{display_name}}');
+
+        await press(undoButton());
+        expect(wrapper.props('modelValue')).toBe('Hello {{display_name}}');
+        await press(redoButton());
+        expect(wrapper.props('modelValue')).toBe('[b]Hello[/b] {{display_name}}');
     });
 });
 

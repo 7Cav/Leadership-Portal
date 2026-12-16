@@ -1,6 +1,8 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
 import {
+    PhArrowUUpLeft,
+    PhArrowUUpRight,
     PhBracketsCurly,
     PhCode,
     PhColumns,
@@ -99,9 +101,11 @@ const clamp = ({ start, end }) => {
 };
 
 // Undo in the visual mode. The Source tab keeps the browser's own, which the toolbar's edits join there; the visual mode
-// is drawn again after an edit from outside, which the browser's undo cannot follow.
-const past = [];
-const future = [];
+// is drawn again after an edit from outside, which the browser's undo cannot follow. Every change is recorded here in
+// either mode, so the toolbar's Undo and Redo take back typing and toolbar edits alike in both. Reactive, so those
+// buttons know when there is nothing to take back.
+const past = shallowReactive([]);
+const future = shallowReactive([]);
 let lastChange = 0;
 // The text an undo or redo just put back, so its own change is not recorded as a new step.
 let restored = null;
@@ -150,7 +154,8 @@ function firstDifference(a, b) {
     return index;
 }
 
-async function step(from, to) {
+async function step(from, to, fromButton) {
+    if (props.disabled) return;
     // A step that would change nothing (typing that was then deleted within the same second) is passed over.
     while (from.length && from.at(-1) === props.modelValue) from.pop();
     if (!from.length) return;
@@ -161,8 +166,18 @@ async function step(from, to) {
     const caret = firstDifference(props.modelValue, target);
     emit('update:modelValue', target);
     await nextTick();
-    surface.value?.select(caret);
+    saved.value = { start: caret, end: caret };
+    // The cursor goes where the change was. From a toolbar button the focus stays on the button, so pressing it again
+    // takes the next step back rather than typing into the template: the Source tab's cursor is set without the focus,
+    // and the visual mode keeps it for the toolbar until the leader clicks in it.
+    if (mode.value === 'source' && field()) field().setSelectionRange(inField(caret), inField(caret));
+    else if (!fromButton) surface.value?.select(caret);
 }
+
+// Whether a step would change anything, as `step` passes over those that would not.
+const canStep = (steps) => !props.disabled && steps.some((text) => text !== props.modelValue);
+const canUndo = computed(() => canStep(past));
+const canRedo = computed(() => canStep(future));
 
 // A sentence saying why the last toolbar action did nothing, until the next one.
 const refusal = ref(null);
@@ -178,6 +193,8 @@ const editedText = () => (mode.value === 'source' && field() ? field().value : p
 // Puts an edit's result in the open mode, with its selection.
 async function put({ source, start, end }) {
     refusal.value = null;
+    // A toolbar edit is its own undo step, never joined to the typing just before it.
+    lastChange = 0;
     if (mode.value === 'source' && field()) {
         // The changed part goes in through the browser's own editing, so Ctrl+Z in the Source tab takes it back.
         const element = field();
@@ -197,7 +214,6 @@ async function put({ source, start, end }) {
         element.focus();
         element.setSelectionRange(start, end);
     } else {
-        lastChange = 0;
         emit('update:modelValue', source);
         await nextTick();
         surface.value?.select(start, end);
@@ -316,7 +332,7 @@ const HALF_PASTED = 'That text holds one end of a condition or a table part with
 const refuseCut = () => {
     refusal.value = SELECTION_CUTS;
 };
-const history = (direction) => (direction === 'undo' ? step(past, future) : step(future, past));
+const history = (direction, fromButton = false) => (direction === 'undo' ? step(past, future, fromButton) : step(future, past, fromButton));
 const NOT_IN_CELL = 'Put the cursor in a cell of a trooper table first.';
 const columnAdd = () => run((source, start) => addColumn(source, start), NOT_IN_CELL);
 const columnRemove = () => run((source, start) => removeColumn(source, start), `${NOT_IN_CELL} A table keeps at least one column.`);
@@ -490,6 +506,15 @@ defineExpose({ insert });
             class="flex flex-wrap items-center gap-0.5 border-b border-border py-1.5"
             data-testid="template-toolbar"
         >
+            <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Undo" title="Undo (Ctrl+Z)" :disabled="!canUndo" data-testid="tool-undo" @mousedown.prevent @click="history('undo', true)">
+                <PhArrowUUpLeft aria-hidden="true" />
+            </Button>
+            <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" :disabled="!canRedo" data-testid="tool-redo" @mousedown.prevent @click="history('redo', true)">
+                <PhArrowUUpRight aria-hidden="true" />
+            </Button>
+
+            <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+
             <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Bold" title="Bold (Ctrl+B)" :disabled="disabled" data-testid="tool-bold" @mousedown.prevent @click="bold">
                 <PhTextB weight="bold" aria-hidden="true" />
             </Button>
