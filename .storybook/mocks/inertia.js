@@ -41,6 +41,49 @@ export const Link = defineComponent({
     },
 });
 
+// A form as `useForm` gives one: the fields, `errors`, `processing` and `isDirty`, and a submit that shows in the
+// Actions panel instead of sending (`onSuccess` runs, as if the server took it).
+export function useForm(data = {}) {
+    const defaults = JSON.parse(JSON.stringify(data));
+    const form = reactive({
+        ...data,
+        errors: {},
+        hasErrors: false,
+        processing: false,
+        wasSuccessful: false,
+        recentlySuccessful: false,
+        get isDirty() {
+            return Object.keys(defaults).some((key) => JSON.stringify(form[key]) !== JSON.stringify(defaults[key]));
+        },
+        data: () => Object.fromEntries(Object.keys(defaults).map((key) => [key, form[key]])),
+        transform: () => form,
+        reset: (...keys) => {
+            for (const key of keys.length ? keys : Object.keys(defaults)) form[key] = JSON.parse(JSON.stringify(defaults[key]));
+            return form;
+        },
+        defaults: () => form,
+        clearErrors: () => {
+            form.errors = {};
+            form.hasErrors = false;
+            return form;
+        },
+        setError: (key, message) => {
+            form.errors = typeof key === 'object' ? { ...key } : { ...form.errors, [key]: message };
+            form.hasErrors = true;
+            return form;
+        },
+    });
+    const send = (method) => (url, options = {}) => {
+        action(`form.${method}`)(url, form.data());
+        options.onSuccess?.({});
+        options.onFinish?.();
+    };
+    for (const method of ['get', 'post', 'put', 'patch', 'delete']) form[method] = send(method);
+    form.submit = (method, url, options) => send(method)(url, options);
+
+    return form;
+}
+
 // <Head> sets the document title in the portal; a story has no title to set.
 export const Head = defineComponent({ name: 'Head', render: () => null });
 
