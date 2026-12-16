@@ -4,7 +4,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { PhCaretDown, PhCaretUp, PhCheckCircle, PhCircle } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { leaving, recordClick, useTutorial } from '@/composables/useTutorial';
-import { coachSide, onStepPage, targetCss } from '@/lib/tutorial';
+import { coachPlace, onStepPage, targetCss } from '@/lib/tutorial';
 
 // The coach card beside the page while the tutorial is on: the step's instruction, its checklist and Next/Back. The
 // checklist ticks itself from the person's practice copy: the shared `tutorialMode` prop is read again every few
@@ -78,12 +78,38 @@ function place() {
         pointed = [];
     }
     const rect = card.value.getBoundingClientRect();
-    side.value = coachSide(
-        { width: rect.width, top: rect.top, bottom: rect.bottom },
+    // Measured as the open card, even while it is folded, so folding never frees the room it is folded for.
+    if (open.value) openHeight = rect.height;
+    const placed = coachPlace(
+        { width: rect.width, top: rect.bottom - Math.max(rect.height, openHeight), bottom: rect.bottom },
         window.innerWidth,
         [...pointed, ...panels, ...document.querySelectorAll(PAGE_ACTIONS)].map((el) => el.getBoundingClientRect()),
     );
+    side.value = placed.side;
     overPanel.value = panels.length > 0;
+    // No side clear: fold to the title, and open again once a side is clear. A reader who opens it meanwhile keeps it open.
+    if (placed.crowded) {
+        if (open.value && !keptOpen) {
+            open.value = false;
+            autoFolded = true;
+        }
+    } else {
+        keptOpen = false;
+        if (autoFolded) {
+            open.value = true;
+            autoFolded = false;
+        }
+    }
+}
+
+let openHeight = 0;
+let autoFolded = false;
+let keptOpen = false;
+
+function toggle() {
+    open.value = !open.value;
+    autoFolded = false;
+    keptOpen = open.value;
 }
 
 // Back in the real portal, a later start of the tutorial refreshes again.
@@ -126,7 +152,7 @@ onBeforeUnmount(() => {
                 aria-controls="tutorial-coach-body"
                 :aria-label="open ? 'Hide the step' : 'Show the step'"
                 data-testid="tutorial-coach-toggle"
-                @click="open = !open"
+                @click="toggle"
             >
                 <PhCaretDown v-if="open" class="size-3.5" aria-hidden="true" />
                 <PhCaretUp v-else class="size-3.5" aria-hidden="true" />
