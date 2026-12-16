@@ -45,6 +45,7 @@ use App\Repositories\WeeklyReportRepository;
 use App\Rollcall\MissingGameIdentities;
 use App\Rollcall\WeekEvents;
 use App\Support\Time\WeekOf;
+use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use ErrorException;
 use Illuminate\Http\Request;
@@ -102,6 +103,7 @@ class HomeController extends Controller
         private readonly ConfirmClockChange $clockChange,
         private readonly RollcallSetupGaps $setupGaps,
         private readonly FirstWeek $firstWeek,
+        private readonly TutorialSandbox $sandbox,
     ) {}
 
     public function show(Request $request): Response
@@ -435,9 +437,10 @@ class HomeController extends Controller
         ])->unique(fn (array $row) => $row['section']->id.'|'.$row['notice']['at'])->values();
 
         // Setup a section's roll call needs and does not have ({@see RollcallSetupGaps}), one row per code with the
-        // sections it hits, for the leaders the other setup warnings are for (`$warns`). The practice slot is left out:
-        // Home already warns about it above the page, with the sections named.
-        $setupGaps = collect($warns ? $this->setupGaps->among($sections->keys()) : [])
+        // sections it hits, for the leaders the other setup warnings are for (`$warns`), never in the hands-on tutorial,
+        // whose practice game is made up. The practice slot is left out: Home already warns about it above the page, with
+        // the sections named.
+        $setupGaps = collect($warns && ! $this->sandbox->entered() ? $this->setupGaps->among($sections->keys()) : [])
             ->flatMap(fn (array $gaps, int $sectionId) => array_map(fn (array $gap) => [...$gap, 'sectionId' => $sectionId], $gaps))
             ->reject(fn (array $gap) => $gap['code'] === RollcallSetupGaps::NO_PRACTICE_SLOT)
             ->groupBy('code')

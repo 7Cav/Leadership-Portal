@@ -102,6 +102,8 @@ Under the intro of **Sign and mark** (on a week from before the new roll call, *
 
 > [!good-to-know] The same Discord message can go out once an hour for your section's week. A second try within the hour is refused and says who sent the first and when. Each send is in the audit log. The unsigned line shows only while the week's signatures are open.
 
+To nudge one trooper, use the Discord button beside their name on **Sign and mark**. It shows on this week's roll call for a trooper who is still unsigned, and sends them a Discord direct message from CavBot with a link to the roll call thread. Point at it to see when they were last pinged and by whom. Pinging the same trooper again within the hour asks you to confirm with **Ping again**, and nobody gets more than 3 pings in 24 hours. The button is greyed out when no Discord account is linked to the trooper's forum account.
+
 ## Mark section practice
 
 1. In step 2, **Section practice** (on the new roll call, **Attendance (SP)** in **Sign and mark**), mark each trooper **Attended**, **Not attended**, **Excused** or **Make-up complete**. A trooper who trained at another section's practice is **Make-up complete**.

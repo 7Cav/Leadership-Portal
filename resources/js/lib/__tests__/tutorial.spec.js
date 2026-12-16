@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coachSide, currentIndex, dotState, finishedGuides, onStepPage, stepLabel, targetCss, withClicks } from '../tutorial';
+import { coachPlace, coachSide, currentIndex, dotState, finishedGuides, onStepPage, stepLabel, targetCss, withClicks } from '../tutorial';
 
 const steps = [
     { id: 'rollcall', title: 'Run roll call', done: true, guide: 'run-roll-call' },
@@ -61,6 +61,18 @@ describe('what the coach points at, and where it sits', () => {
         expect(coachSide(card, 1920, [box(0, 900, 1920, 60)])).toBe('right');
         // Something not drawn has no size and covers nothing.
         expect(coachSide(card, 1920, [box(1600, 900, 0, 0)])).toBe('right');
+    });
+
+    it('is crowded, and folds, only when something sits under it on both sides', () => {
+        const card = { width: 352, top: 470, bottom: 880 };
+        const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+        // Roll call's step 4 tab on the left, pointed at, and its Next: close for review on the right (16DEC26).
+        const tab = box(272, 492, 200, 55);
+        const next = box(1200, 706, 200, 36);
+
+        expect(coachPlace(card, 1440, [tab, next])).toEqual({ side: 'right', crowded: true });
+        expect(coachPlace(card, 1440, [next])).toEqual({ side: 'left', crowded: false });
+        expect(coachPlace(card, 1440, [tab])).toEqual({ side: 'right', crowded: false });
     });
 
     it('ticks an item by a click in this tab, and its step once every item is done', () => {

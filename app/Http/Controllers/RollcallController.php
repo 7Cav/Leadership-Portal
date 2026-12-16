@@ -109,6 +109,7 @@ use App\Rollcall\TemplateResolver;
 use App\Rollcall\WeekEvents;
 use App\Support\Time\PracticeWindow;
 use App\Support\Time\WeekOf;
+use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -185,6 +186,7 @@ class RollcallController extends Controller
         private readonly RollcallSetupGaps $setupGaps,
         private readonly MakeupPractices $makeupPractices,
         private readonly FirstWeek $firstWeek,
+        private readonly TutorialSandbox $sandbox,
     ) {}
 
     /**
@@ -1444,12 +1446,19 @@ class RollcallController extends Controller
 
     /**
      * The section's setup gaps for the page: as {@see RollcallSetupGaps::forSection()} gives them, with `fix` kept for an
-     * Admin, who can open the screen that fixes the gap, and null for everyone else, who passes the code on to S6.
+     * Admin, who can open the screen that fixes the gap, and null for everyone else, who passes the code on to S6. None in
+     * the hands-on tutorial.
      *
      * @return list<array{code: string, short: string, title: string, message: string, replaces: ?string, fix: ?array{label: string, href: ?string}}>
      */
     private function setupGapProps(User $user, Unit $section): array
     {
+        // The tutorial's practice game is made up and its attendance comes ready in the practice world, so a gap there
+        // would only tell the leader to contact S6 about something that does not exist.
+        if ($this->sandbox->entered()) {
+            return [];
+        }
+
         $admin = $this->scope->isAdmin($user);
 
         return array_map(fn (array $gap) => [...$gap, 'fix' => $admin ? $gap['fix'] : null], $this->setupGaps->forSection($section));

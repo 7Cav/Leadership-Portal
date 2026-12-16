@@ -3,7 +3,7 @@ title: Write and send your report
 summary: Check your numbers, fill in the subject and notes, then freeze and send the report up the chain.
 section: weekly-report
 order: 1
-updated: 2026-12-11
+updated: 2026-12-16
 audience: leader
 page: /reports
 weekly: true
@@ -23,7 +23,7 @@ minutes: 10
 ## Open your report
 
 1. Choose **Reports** in the sidebar.
-2. A section leader lands on their own section's report. Above a section, you see your units for the week; choose the one to open.
+2. A section leader lands on their own section's report. Above a section, you see your units for the week; choose the one to open. **Download CSV** beside the week saves that overview as a file, one row per unit with where its report stands, who sent it and its numbers.
 3. The report is due by Saturday 2359Z, the end of the Saturday after the Cav week.
 
 ## Check the numbers
@@ -52,6 +52,8 @@ minutes: 10
 > [!good-to-know] The practice must be confirmed before the report can be sent, even with **Send anyway**. On the roll call, choose **Confirm practice took place** or **Practice did not take place** once the practice is over. A section with nobody on its roll call has nothing to confirm.
 
 > [!good-to-know] A section that plays a game also needs its practice slot, its regular practice time, before the report can be sent, even when the practice did not take place that week. Set it once on the roll call and it is kept every week.
+
+> [!good-to-know] Once sent, the report is also copied to the regiment's reports sheet. Sending it again copies the new version. To keep a copy yourself, print the report from your browser or save it as a PDF.
 
 > [!good-to-know] If a trooper asked for a make-up this week and none is recorded, the dialog lists them under **Make-ups still owed**. Answer **Made it up** or **Did not** for each before you send. **Made it up** marks them **Make-up complete** on the roll call; **Did not** leaves their mark as it is. Your answers are kept with the report.
 
