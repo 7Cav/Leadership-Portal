@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { PhCaretLeft, PhCaretRight, PhCheck, PhCheckCircle, PhCircle, PhCopy } from '@phosphor-icons/vue';
 import MotionCheck from '@/components/motion/MotionCheck.vue';
+import PostCheck from '@/components/rollcall/PostCheck.vue';
 import { Button } from '@/components/ui/button';
 import { useMotion } from '@/composables/useMotion';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,7 +20,8 @@ import { displayName, signatureOf } from '@/lib/rollcall';
 // marks (AD-12); an edit of the report reopens the roll call. As the story (Story 10.12 story match): the two numbered
 // steps, then Back and Close. The training, the notes, the checks before closing and the review fold under them.
 const props = defineProps({
-    // `{ at, by, threadUrl, canUndo }` of the latest "posted" stamp, or null.
+    // `{ at, by, threadUrl, canUndo, check }` of the latest "posted" stamp, or null; `check` is the reply reader's check of
+    // the post in the thread (`PostCheck`).
     posted: { type: Object, default: null },
     // Marks or the post changed since that stamp: the forum post needs editing again.
     editedSincePost: { type: Boolean, default: false },
@@ -39,7 +41,8 @@ const props = defineProps({
     topic: { type: String, default: null },
     // The section's platoon, for who the report goes to.
     platoon: { type: String, default: null },
-    // The section's report for the week: `{ sent, href }`.
+    // The section's report for the week: `{ sent, editing, href }`. `editing`: sent and reopened with Edit report, so the
+    // notes and reasons are the report page's to change, with its re-send (#1021).
     report: { type: Object, required: true },
     // Why nothing here can be changed, or null.
     disabledReason: { type: String, default: null },
@@ -65,6 +68,8 @@ const moreOpen = ref(false);
 
 // Who missed practice with no make-up (mockup 703-4): each is reported with a reason, as on the weekly report.
 const missed = computed(() => unaccountedTroopers(props.troopers));
+// Why the notes and reasons cannot be changed here, or null: read-only, or the reopened report takes them on its own page.
+const draftLocked = computed(() => props.disabledReason ?? (props.report.editing ? 'This report is being edited. Change the notes and reasons on the report page.' : null));
 const reasonOf = (id) => (props.draft.unaccounted ?? []).find((row) => row.trooper_id === id)?.reason ?? '';
 function setNotes(value) {
     emit('update:draft', { ...props.draft, notes: value });
@@ -125,6 +130,7 @@ function onEdited(value) {
                             Open the thread
                         </a>
                     </p>
+                    <PostCheck v-if="posted" :check="posted.check" class="mt-1" />
                     <div class="mt-2 flex flex-wrap items-center gap-4">
                         <Button variant="secondary" :disabled="!postReady" data-testid="close-copy" @click="emit('copy')">
                             <MotionCheck v-if="copyFlash" play class="size-4" data-testid="copied-check" /><PhCopy v-else />{{ copied ? 'Copy again' : 'Copy the post' }}
@@ -149,6 +155,10 @@ function onEdited(value) {
                         <h3 class="font-semibold">Why did they miss practice?</h3>
                         <p class="text-caption text-muted-foreground">Goes in the weekly report.</p>
                     </div>
+                    <p v-if="report.editing" class="text-compact text-muted-foreground" data-testid="close-editing">
+                        This report is being edited. Change its notes and reasons on the report page, then send it again there.
+                        <Link :href="report.href" class="text-foreground underline underline-offset-2">Open the weekly report</Link>
+                    </p>
                     <p v-if="!missed.length" class="text-compact text-muted-foreground" data-testid="close-no-reasons">Nobody missed practice without a make-up.</p>
                     <div v-for="trooper in missed" :key="trooper.id" class="grid gap-1.5" :data-reason-trooper="trooper.id">
                         <Label :for="`close-reason-${trooper.id}`">
@@ -157,7 +167,8 @@ function onEdited(value) {
                         <NativeSelect
                             :id="`close-reason-${trooper.id}`"
                             :model-value="reasonOf(trooper.id)"
-                            :disabled="Boolean(disabledReason)"
+                            :disabled="Boolean(draftLocked)"
+                            :title="draftLocked ?? undefined"
                             :aria-invalid="!reasonOf(trooper.id)"
                             @update:model-value="(value) => setReason(trooper.id, value)"
                         >
@@ -193,11 +204,13 @@ function onEdited(value) {
                     :model-value="draft.notes ?? ''"
                     rows="3"
                     maxlength="5000"
-                    :disabled="Boolean(disabledReason)"
+                    :disabled="Boolean(draftLocked)"
+                    :title="draftLocked ?? undefined"
                     data-testid="close-notes"
                     @update:model-value="setNotes"
                 />
-                <p class="text-caption text-muted-foreground">
+                <p v-if="report.editing" class="text-caption text-muted-foreground">Read-only while the report is being edited: change them on the report page.</p>
+                <p v-else class="text-caption text-muted-foreground">
                     The notes and reasons save as you go and are the report's own. When you close, the report opens to send, where you answer any make-up still owed.
                 </p>
             </div>

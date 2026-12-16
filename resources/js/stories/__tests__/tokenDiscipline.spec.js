@@ -47,6 +47,7 @@ describe('token discipline', () => {
     it('sizes text only with the type scale', () => {
         // One scale of seven steps (app.css @theme, Storybook Foundations, 0.11.0): no arbitrary size and none of
         // Tailwind's own. The System directions stories show the other systems as they were, so they are left out.
+        // `node scripts/type-scale.mjs` moves what this lists onto the nearest step.
         const sized = offences(/(?:^|[\s"'`:!(\[,{])text-(?:\[\d[^\]]*(?:px|rem|em)\]|xs|sm|base|lg|xl|[2-9]xl)(?=[\s"'`),\]}]|$)/).filter(
             (line) => !/stories\/rework\/(?:systems\.js|SystemDirections|SystemSpecimen)/.test(line),
         );

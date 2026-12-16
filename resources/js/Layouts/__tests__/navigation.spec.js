@@ -119,10 +119,12 @@ describe('navigation', () => {
         expect(isActive('/staff-report/12/2026-10-03', '/staff-report')).toBe(true);
     });
 
-    it('lists Roadmap under Help, for Admins and whoever canSeeRoadmap', () => {
+    it('lists Roadmap under Help only while canSeeRoadmap, which the server decides for Admins too', () => {
         const help = (isAdmin, props) => visibleGroups(isAdmin, { docs: true }, props).find((group) => group.id === 'help').items.map((item) => item.label);
 
-        expect(help(true, {})).toContain('Roadmap');
+        expect(help(true, {})).not.toContain('Roadmap');
+        expect(help(true, { canSeeRoadmap: false })).not.toContain('Roadmap');
+        expect(help(true, { canSeeRoadmap: true })).toContain('Roadmap');
         expect(help(false, { canSeeRoadmap: true })).toContain('Roadmap');
         expect(help(false, {})).not.toContain('Roadmap');
         expect(visibleGroups(true).find((group) => group.id === 'administration').items.map((item) => item.label)).not.toContain('Roadmap');
@@ -151,6 +153,8 @@ describe('resolveLayout', () => {
 
     it('keeps the login screen outside the shell', () => {
         expect(resolveLayout('Auth/Login')).toBeNull();
+        // The error page stands outside the shell too (App\Http\ErrorPage).
+        expect(resolveLayout('Error')).toBeNull();
     });
 
     it('does not treat a page that merely starts with "Auth" as an auth page', () => {

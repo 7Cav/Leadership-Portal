@@ -46,6 +46,20 @@ const show = (props = {}) =>
         props: { audience: 'leader', contents: CONTENTS, search: [], feedbackUrl: null, guide: GUIDE, previous: CONTENTS[0].guides[0], next: CONTENTS[1].guides[1], ...props },
     });
 
+describe('Docs home video walkthrough', () => {
+    it('shows the video to a reader who leads a unit', () => {
+        const home = mount(Index, { props: { audience: 'leader', contents: CONTENTS, search: [] } });
+
+        expect(home.find('[data-testid="docs-walkthrough"]').exists()).toBe(true);
+    });
+
+    it('leaves the video out for a reader who leads nothing, since it follows a section leader', () => {
+        const home = mount(Index, { props: { audience: 'everyone', contents: [CONTENTS[0]], search: [] } });
+
+        expect(home.find('[data-testid="docs-walkthrough"]').exists()).toBe(false);
+    });
+});
+
 describe('DocsTree', () => {
     it('lists each section and its guides, highlighting the open guide and opening its section', () => {
         const tree = mount(DocsTree, { props: { contents: CONTENTS, current: '/docs/weekly-rollcall/guests' } });

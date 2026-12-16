@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { STEPS, stepCells } from '@/lib/home';
 import EmptyState from '@/components/EmptyState.vue';
+import DiscordPing from '@/components/rollcall/DiscordPing.vue';
 
 // "Section progress" (shell-f.html): one row per section in scope, the week's five steps across.
 // Each step links to where it gets done: its step of the rollcall (signatures, practice, or review and
@@ -13,6 +14,10 @@ import EmptyState from '@/components/EmptyState.vue';
 // attendance and report facts), never estimated.
 const props = defineProps({
     steps: { type: Array, required: true },
+    // Epic 9.1: by section id, `{leader, last, unlinked}` where the viewer may ping the leader to post; null without CavBot.
+    postPings: { type: Object, default: null },
+    // The week's Saturday (Y-m-d), for the ping.
+    week: { type: String, default: null },
 });
 
 const ICONS = { ok: PhCheckCircle, warn: PhWarning, wait: PhClock, none: PhMinus };
@@ -64,6 +69,16 @@ const barTone = (percent) => (percent >= 90 ? 'bg-success' : percent >= 60 ? 'bg
                                     <span :class="cells[key].state === 'warn' ? TONE.warn : cells[key].state === 'ok' ? '' : 'text-muted-foreground'">{{ cells[key].text }}</span>
                                 </template>
                             </Link>
+                            <DiscordPing
+                                v-if="key === 'posted' && week && postPings?.[step.id]"
+                                class="ml-1 align-middle"
+                                :section-id="step.id"
+                                reason="rollcall-post"
+                                :week="week"
+                                :name="postPings[step.id].leader"
+                                :last="postPings[step.id].last"
+                                :unlinked="postPings[step.id].unlinked"
+                            />
                         </TableCell>
                     </TableRow>
                 </TableBody>

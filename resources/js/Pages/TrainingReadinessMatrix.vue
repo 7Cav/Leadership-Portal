@@ -2,7 +2,7 @@
 import { shownCallsign } from '@/lib/callsign';
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { PhArrowLeft, PhCaretDown, PhCheck, PhFunnel, PhUsersThree } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhCaretDown, PhCheck, PhDownloadSimple, PhFunnel, PhUsersThree } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ReadinessMark from '@/components/milpac/ReadinessMark.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
@@ -108,10 +108,13 @@ function clearFilters() {
             <Link :href="`/roster/${unit.id}`" class="inline-flex items-center gap-1 text-compact text-muted-foreground hover:text-foreground hover:underline" data-testid="back-to-roster">
                 <PhArrowLeft class="size-3.5" aria-hidden="true" />Back to roster
             </Link>
+            <Button v-if="troopers.length" variant="ghost" as-child>
+                <a :href="`/readiness/${unit.id}/export`" download data-testid="matrix-export"><PhDownloadSimple aria-hidden="true" />Download CSV</a>
+            </Button>
             <DropdownMenu v-if="unitOptions.length > 1">
                 <DropdownMenuTrigger as-child>
                     <Button variant="ghost" data-testid="matrix-unit" :aria-label="`Unit: ${unit.name}. Change unit`">
-                        <span class="max-w-40 truncate">{{ unit.name }}</span><PhCaretDown class="size-3.5" aria-hidden="true" />
+                        <span class="max-w-40 truncate max-sm:max-w-[calc(100vw-12.5rem)]">{{ unit.name }}</span><PhCaretDown class="size-3.5" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="max-h-[min(28rem,calc(100dvh-6rem))] w-72 overflow-y-auto">
@@ -152,7 +155,7 @@ function clearFilters() {
             </ul>
         </div>
 
-        <section class="overflow-hidden rounded-md border border-border bg-card" data-testid="matrix">
+        <section class="overflow-hidden rounded-md border border-border bg-card" data-testid="matrix" data-print-wide>
             <EmptyState v-if="!courses.length" :icon="PhUsersThree" title="No courses in the catalog yet" class="py-14" data-testid="matrix-no-courses">
                 Courses appear as columns once developed by S6.
             </EmptyState>

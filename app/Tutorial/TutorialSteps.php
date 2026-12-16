@@ -16,6 +16,20 @@ use Carbon\CarbonImmutable;
  */
 final class TutorialSteps
 {
+    /**
+     * Confirm practice took place: the button on Close for review, else the item in the roll call's More menu, else that
+     * menu's own button while it is shut, so something is always pointed at.
+     */
+    private const CONFIRM = '[data-testid="confirm-practice"], [data-testid="menu-confirm-practice"], '
+        .'body:not(:has([data-testid="confirm-practice"], [data-testid="menu-confirm-practice"])) [data-testid="rollcall-more"]';
+
+    /** The report's "I have read the preview" tick, on the page or in the send dialog. */
+    private const REVIEWED = '#reviewed, label[for="reviewed"], [data-testid="send-reviewed"]';
+
+    /** The tick while it is empty, then Review and send (or Send anyway) and the dialog's Send report. */
+    private const SEND = '#reviewed[data-state="unchecked"], [data-testid="send-reviewed"]:has([data-state="unchecked"]), '
+        .'body:has(#reviewed[data-state="checked"]) :is([data-testid="send-button"], [data-testid="send-anyway"], [data-testid="send-confirm"])';
+
     public function __construct(private readonly TutorialPracticeRepository $practice) {}
 
     /**
@@ -96,6 +110,8 @@ final class TutorialSteps
         // A section writes its training subject and a platoon its topic for the sections; a company's or battalion's
         // report has neither, only notes.
         $hasSubject = $reportUnit === null || in_array($reportUnit->type, [UnitType::Section, UnitType::Platoon], true);
+        // A section's report is sent from its roll call's last step, Close and send report, as in the real week.
+        $closesOnRollcall = $reportUnit === null || $reportUnit->type === UnitType::Section;
 
         $visits = collect($facts['visits']);
         $visited = fn (string $prefix) => $visits->contains(fn (string $url) => str_starts_with($url, $prefix));
@@ -109,55 +125,82 @@ final class TutorialSteps
         $steps = [
             'rollcall' => [
                 'title' => 'Run roll call',
-                'body' => 'Create this week\'s roll call, then mark it posted. The practice game server already marked who played; SPC Demo.K has not answered the roll call yet and was not on the server. Pick their answer (for example Will attend) and set their practice mark, then confirm the practice.',
+                'body' => 'Follow the blue outline. Make this week\'s roll call, post it, then choose for SPC Demo.K, who has not replied yet and was not on the game server.',
                 'href' => $rollcall,
-                'note' => 'In your real section, a mark you set by hand always wins over the game server.',
+                'note' => 'Any link works here: nothing goes to the forum. In your real section, a choice you make by hand always wins over the game server.',
                 'guide' => 'run-roll-call',
                 'nav' => self::nav('Roll call'),
-                // The next thing to do is shown in the tutorial blue, each on its own step of the new roll call (#703):
-                // Create roll call, then Mark as posted on Post, then Demo.K's signature and mark on Sign and mark, then
-                // Confirm practice took place. Closing it is the weekly report step's. A step's tab is blue only while
+                // The next thing to do is shown in the tutorial blue, each on its own step of the roll call (#703): Create
+                // roll call, then the empty thread link box and Mark as posted once it has one, then Demo.K's signing and
+                // mark on Sign and mark, then Confirm practice took place: the button on Close for review, or the item in
+                // the page's More menu, or that menu's button while the menu is shut. A step's tab is blue only while
                 // another step is open.
                 'highlight' => match (true) {
                     ! $facts['created'] => self::onRollcallStep(1, '[data-testid="create-rollcall"]'),
-                    ! $facts['posted'] => self::onRollcallStep(2, '[data-testid="mark-posted"]'),
+                    ! $facts['posted'] => self::onRollcallStep(2, '[data-testid="thread-url"]:placeholder-shown', '[data-testid="mark-posted"]:not(:disabled)'),
                     $demo !== null && ! $facts['demoSigned'] => self::onRollcallStep(3, ...self::choiceOf('signature', $demo->id)),
                     $demo !== null && ! $facts['demoMarked'] => self::onRollcallStep(3, ...self::choiceOf('practice', $demo->id)),
-                    ! $facts['confirmed'] => '[data-testid="confirm-practice"]',
+                    ! $facts['confirmed'] => self::CONFIRM,
                     default => null,
                 },
                 'checklist' => [
                     ['label' => 'Open the roll call of 1st Section', 'done' => $opened($rollcall)],
-                    ['label' => 'Create the roll call', 'done' => $facts['created']],
-                    ['label' => 'Mark the roll call posted', 'done' => $facts['posted']],
-                    ['label' => 'Pick an answer for SPC Demo.K', 'done' => $facts['demoSigned']],
-                    ['label' => 'Set the practice mark of SPC Demo.K', 'done' => $facts['demoMarked']],
-                    ['label' => 'Confirm the practice', 'done' => $facts['confirmed']],
+                    ['label' => 'Choose Create roll call', 'done' => $facts['created']],
+                    ['label' => 'Paste any link and choose Mark as posted', 'done' => $facts['posted']],
+                    ['label' => 'Choose a Roll call signing for SPC Demo.K', 'done' => $facts['demoSigned']],
+                    ['label' => 'Choose an Attendance (SP) mark for SPC Demo.K', 'done' => $facts['demoMarked']],
+                    ['label' => 'Confirm practice took place, in the ⋯ menu', 'done' => $facts['confirmed']],
                 ],
             ],
-            'weekly-report' => [
+            'weekly-report' => $closesOnRollcall ? [
+                'title' => 'Close the week and send the report',
+                'body' => 'On Close for review, open Training, notes and checks. Write the training topic and a short note, then choose Close and send report. Tick that you read the preview and send it.',
+                'href' => $rollcall.'?step=4',
+                // A section's report is sent from its roll call's last step; the send dialog opens on the report.
+                'area' => ['/rollcall', '/reports'],
+                'note' => 'A sent report can still be changed until it is due. Here it goes nowhere.',
+                'guide' => 'send-the-weekly-report',
+                'nav' => self::nav('Roll call'),
+                // On Close for review: the collapsed Training, notes and checks, then the topic, then the notes, then
+                // Close and send report. On the report (where the roll call lands, its send dialog open): the subject and
+                // notes there if still empty, the "I have read the preview" tick, then Send report.
+                'highlight' => match (true) {
+                    ! $facts['subject'] => self::onRollcallStep(4, '[data-testid="close-more-toggle"][aria-expanded="false"]', '#training-topic').', #training-subject',
+                    ! $facts['note'] => self::onRollcallStep(4, '[data-testid="close-more-toggle"][aria-expanded="false"]', '#close-notes').', #report-notes',
+                    ! $opened($report) => self::onRollcallStep(4, '[data-testid="close-send"]'),
+                    ! $facts['sent'] => self::SEND,
+                    default => null,
+                },
+                'checklist' => [
+                    ['label' => 'Write the training topic', 'done' => $facts['subject']],
+                    ['label' => 'Write a short note for command', 'done' => $facts['note']],
+                    ['label' => 'Choose Close and send report', 'done' => $opened($report)],
+                    ['label' => 'Tick I have read the preview', 'done' => $facts['sent'], 'click' => self::REVIEWED],
+                    ['label' => 'Choose Send report', 'done' => $facts['sent']],
+                ],
+            ] : [
                 'title' => 'Send the weekly report',
-                'body' => ($hasSubject ? 'Write the training subject and a short note' : 'Write a short note').', check the numbers, then send the report for '.($reportUnit?->callsign ?? 'your unit').'.',
+                'body' => ($hasSubject ? 'Open your unit\'s report, write the topic and a short note' : 'Open your unit\'s report, write a short note').', tick that you read the preview, and send.',
                 'href' => $report,
-                // Reports opens on the top of the roll-up, so the way to the report is shown there too.
                 'area' => '/reports',
-                'note' => 'A sent report can still be edited until its deadline. Here it goes nowhere.',
+                'note' => 'A sent report can still be changed until it is due. Here it goes nowhere.',
                 'guide' => 'send-the-weekly-report',
                 'nav' => self::nav('Reports'),
-                // On the roll-up, the unit's row, then Open report beside it; on the report, the subject (a section's
-                // training subject, a platoon's topic for its sections), then the notes, then Send.
+                // On the roll-up, the unit's row, then Open report beside it; on the report, the subject (a platoon's
+                // topic for its sections), the notes, the "I have read the preview" tick, Review and send, Send report.
                 'highlight' => match (true) {
                     $reportUnit !== null && ! $opened($report) => '[data-row-id="'.$reportUnit->id.'"]:not([aria-selected="true"]), [data-report-unit="'.$reportUnit->id.'"] [data-testid="open-report"], '.$this->expandTo($reportUnit),
                     $hasSubject && ! $facts['subject'] => '#training-subject, #platoon-topic',
                     ! $facts['note'] => '#report-notes',
-                    ! $facts['sent'] => '[data-testid="send-button"], [data-testid="send-anyway"]',
+                    ! $facts['sent'] => self::SEND,
                     default => null,
                 },
                 'checklist' => array_values(array_filter([
-                    ['label' => 'Open the report for this week', 'done' => $opened($report)],
-                    $hasSubject ? ['label' => 'Write the subject', 'done' => $facts['subject']] : null,
-                    ['label' => 'Write a note', 'done' => $facts['note']],
-                    ['label' => 'Send the report', 'done' => $facts['sent']],
+                    ['label' => 'Open your unit\'s report', 'done' => $opened($report)],
+                    $hasSubject ? ['label' => 'Write the training topic', 'done' => $facts['subject']] : null,
+                    ['label' => 'Write a short note for command', 'done' => $facts['note']],
+                    ['label' => 'Tick I have read the preview', 'done' => $facts['sent'], 'click' => self::REVIEWED],
+                    ['label' => 'Choose Review and send, then Send report', 'done' => $facts['sent']],
                 ])),
             ],
             'staff-report' => [
@@ -177,7 +220,7 @@ final class TutorialSteps
             ],
             'roster' => [
                 'title' => 'Read the roster',
-                'body' => 'Look at your practice unit: who is on leave, who missed practice, and how strength moved over the last weeks.',
+                'body' => 'See who is in your unit. Open the Strength tab to see how it changed over the last weeks, then open one trooper\'s page.',
                 'href' => $roster,
                 'note' => null,
                 'guide' => 'read-your-roster',
@@ -197,7 +240,7 @@ final class TutorialSteps
                 'checklist' => [
                     ['label' => 'Open the roster', 'done' => $visited('/roster')],
                     ['label' => 'Open the Strength tab', 'done' => $strength],
-                    ['label' => 'Open the milpac of a trooper', 'done' => $visited('/troopers/')],
+                    ['label' => 'Open a trooper\'s page', 'done' => $visited('/troopers/')],
                 ],
             ],
             'admin' => [
@@ -252,7 +295,7 @@ final class TutorialSteps
         };
 
         return implode(', ', array_map(
-            fn (string $callsign) => '[data-row-id="'.($this->practice->unitByCallsign($callsign)?->id ?? 0).'"][aria-expanded="false"] .rt-caret',
+            fn (string $callsign) => '[data-row-id="'.($this->practice->unitByCallsign($callsign)?->id ?? 0).'"][aria-expanded="false"] button[aria-label^="Expand"]',
             $above,
         )) ?: '[data-row-id="0"]';
     }
@@ -269,7 +312,7 @@ final class TutorialSteps
         return [
             'makeup' => [
                 'title' => 'Add a make-up',
-                'body' => 'CPL Sample.R missed this week\'s practice and made it up at another unit\'s practice. On the Sign and mark step, mark them Make-up complete.',
+                'body' => 'CPL Sample.R missed this week\'s practice and made it up at another unit\'s practice. On the Sign and mark step, mark them Make-up complete, then pick Another section\'s practice and 2/1/A/9-7, 2nd Section.',
                 'href' => $rollcall,
                 'note' => 'A mark you set by hand always wins over the game server.',
                 'guide' => null,
@@ -306,7 +349,7 @@ final class TutorialSteps
                 'guide' => null,
                 'nav' => self::nav('Reports'),
                 'highlight' => match (true) {
-                    ! $confirmed => '[data-check="confirmed"] a, [data-testid="confirm-practice"]',
+                    ! $confirmed => '[data-check="confirmed"] a, '.self::CONFIRM,
                     // Confirmed: from the roll call to Reports, on the roll-up to the section's row and Open report,
                     // on the report to Trial.B's reason first and then the send.
                     ! $facts['sectionSent'] => implode(', ', [

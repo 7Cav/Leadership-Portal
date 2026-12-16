@@ -228,6 +228,14 @@ it('lists the practice\'s guests on the rollcall, capture and manual, with their
             ->where('guests.1.section', '3/2/B/1-7'));
 });
 
+it('names the billet an Admin held when they added the guest', function () {
+    addGuest($this->leader, $this->host->id, $this->guest->id)->assertOk();
+    CrossSectionSighting::query()->sole()->forceFill(['recorded_as_unit' => $this->host->id])->save();
+
+    $this->actingAs($this->leader)->get("/rollcall/{$this->host->id}")
+        ->assertInertia(fn ($page) => $page->where('guests.0.recordedBy', 'Host.L acting as '.$this->host->billet()));
+});
+
 it('finds everyone by username but the host section\'s own serving troopers, outside the leader\'s scope, with only what the picker shows', function () {
     guestOf($this->host, ['username' => 'Visitor.Host']);
     $formerHost = guestOf($this->host, ['username' => 'Visitor.Former', 'status' => TrooperStatus::Inactive]);

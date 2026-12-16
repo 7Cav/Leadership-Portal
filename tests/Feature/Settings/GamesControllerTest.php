@@ -7,6 +7,8 @@ use App\Models\GamePlayerDismissal;
 use App\Models\GameServer;
 use App\Models\PracticeCapturePlayer;
 use App\Models\SectionPractice;
+use App\Models\SyncRun;
+use App\Models\SyncRunStatus;
 use App\Models\TelemetryInterface;
 use App\Models\TrooperGameIdentity;
 use App\Models\Unit;
@@ -45,19 +47,31 @@ it('lists every game with its id label, interface and state, and the interfaces 
         ->component('Settings/GamesAndServers')
         ->where('isAdmin', true)
         ->has('games', 5)
-        ->where('games.0', fn ($game) => collect($game)->except(['sections'])->all() == ['id' => game('hll')->id, 'identities' => 1, 'slug' => 'hll', 'name' => 'Hell Let Loose (WW2)', 'abbreviation' => 'HLL', 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID'], 'checkedKinds' => ['Steam ID', 'Epic ID'], 'interface' => 'crcon', 'eventTags' => ['[HLL]'], 'eventCalendars' => ['operation' => [15], 'class' => [20], 'ftx' => [27]], 'retired' => false, 'inUse' => true, 'accounts' => ['Steam', 'Epic'], 'pendingAccountLinks' => 0])
+        ->where('games.0', fn ($game) => collect($game)->except(['sections'])->all() == ['id' => game('hll')->id, 'identities' => 1, 'slug' => 'hll', 'name' => 'Hell Let Loose (WW2)', 'abbreviation' => 'HLL', 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID'], 'checkedKinds' => ['Steam ID', 'Epic ID'], 'interface' => 'crcon', 'eventTags' => ['[HLL]'], 'eventCalendars' => ['operation' => [15], 'class' => [20], 'ftx' => [27]], 'unreadCalendars' => [], 'retired' => false, 'inUse' => true, 'accounts' => ['Steam', 'Epic'], 'pendingAccountLinks' => 0])
         ->where('games.1.inUse', false)
-        ->where('games.3', fn ($game) => collect($game)->except(['identities', 'sections'])->all() == ['id' => game('hll-vietnam')->id, 'slug' => 'hll-vietnam', 'name' => 'Hell Let Loose: Vietnam', 'abbreviation' => 'HLLV', 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID', 'EOS ID'], 'checkedKinds' => ['Steam ID', 'Epic ID', 'EOS ID'], 'interface' => 'none', 'eventTags' => ['[HLLV]', '[HLL:Vietnam]'], 'eventCalendars' => ['operation' => [16], 'class' => [21], 'ftx' => [28]], 'retired' => false, 'inUse' => false, 'accounts' => ['Steam', 'Epic'], 'pendingAccountLinks' => 1])
+        ->where('games.3', fn ($game) => collect($game)->except(['identities', 'sections'])->all() == ['id' => game('hll-vietnam')->id, 'slug' => 'hll-vietnam', 'name' => 'Hell Let Loose: Vietnam', 'abbreviation' => 'HLLV', 'idKinds' => ['Steam ID', 'Epic ID', 'Xbox ID', 'PlayStation ID', 'EOS ID'], 'checkedKinds' => ['Steam ID', 'Epic ID', 'EOS ID'], 'interface' => 'none', 'eventTags' => ['[HLLV]', '[HLL:Vietnam]'], 'eventCalendars' => ['operation' => [16], 'class' => [21], 'ftx' => [28]], 'unreadCalendars' => [], 'retired' => false, 'inUse' => false, 'accounts' => ['Steam', 'Epic'], 'pendingAccountLinks' => 1])
         ->where('games.4', fn ($game) => $game['slug'] === 'foxhole' && $game['retired'] === true)
         ->where('interfaces', [
             ['value' => 'crcon', 'label' => 'CRCON'],
             ['value' => 'battlemetrics', 'label' => 'BattleMetrics'],
             ['value' => 'nightwatch', 'label' => 'Nightwatch'],
+            ['value' => 'dragnet', 'label' => 'DCS Dragnet'],
             ['value' => 'none', 'label' => 'None'],
             ['value' => 'impossible', 'label' => 'None (impossible)'],
         ])
         ->where('tab', 'games')
         ->where('telemetry.servers', []));
+});
+
+it('shows an Admin the forum calendars of each game the last calendar sync could not read, and nobody else', function () {
+    SyncRun::factory()->create(['source' => SyncRun::SOURCE_CALENDAR, 'status' => SyncRunStatus::Partial, 'cursor' => ['unread_calendars' => [20 => 'the forum answered HTTP 500']]]);
+
+    $this->actingAs($this->admin)->get('/settings/games')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('games.0.unreadCalendars', [['id' => 20, 'reason' => 'the forum answered HTTP 500']])
+        ->where('games.3.unreadCalendars', []));
+
+    $this->actingAs(User::factory()->serving()->create())->get('/settings/games')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('games.0.unreadCalendars', []));
 });
 
 it('counts each game\'s identities and the active sections that play it, own or inherited (Story 10.19)', function () {
@@ -125,7 +139,7 @@ it('keeps slugs unique when two names make the same one', function () {
 });
 
 it('validates the name, the id label and the interface', function () {
-    $this->actingAs($this->admin)->post('/settings/games', ['name' => '', 'id_kinds' => [], 'interface' => 'dragnet'])
+    $this->actingAs($this->admin)->post('/settings/games', ['name' => '', 'id_kinds' => [], 'interface' => 'telepathy'])
         ->assertSessionHasErrors(['name', 'id_kinds', 'interface']);
     $this->actingAs($this->admin)->post('/settings/games', addGame(['name' => 'Hell Let Loose (WW2)']))
         ->assertSessionHasErrors('name');

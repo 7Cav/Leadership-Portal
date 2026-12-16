@@ -3,6 +3,8 @@ import { router } from '@inertiajs/vue3';
 import { postJson } from '@/lib/postJson';
 
 export const DEBOUNCE_MS = 700;
+// How long a visit away waits for the save on the way out before it goes anyway (a stalled connection).
+export const LEAVE_WAIT_MS = 5000;
 
 // Autosave for the rollcall screen (3.8): every change is queued per trooper and sent in one
 // debounced batch to `rollcall.store`, which writes it through the audited MarkAttendance Command.
@@ -58,7 +60,9 @@ export const whenLeft = () => leaving;
 // turns a trooper id into a name for messages. `onLeave` hears the troopers the server says are on
 // leave this week (a leave synced after the page loaded), so the page can lock their rows. `onRejected`
 // hears the troopers whose marks were refused for good, so the page can stop showing marks that never saved.
-// `onLocked` runs once, when a save finds the week locked.
+// `onLocked` runs once, when a save finds the week locked. `onMakeupRefused` hears a make-up the server would not take
+// (#661: the section does not count it, or the practice or event is not one of the week), with the reason; that
+// trooper's practice mark is dropped and everything else saves again at once.
 export function useRollcallAutosave({
     url,
     week,
@@ -66,11 +70,12 @@ export function useRollcallAutosave({
     onLeave = () => {},
     onRejected = () => {},
     onLocked = () => {},
+    onMakeupRefused = () => {},
     nameOf = (id) => `#${id}`,
     post = postJson,
     now = () => Date.now(),
 }) {
-    // trooperId → { status?, rollcall?, notBefore }
+    // trooperId → { status?, makeup?, rollcall?, notBefore }; `makeup` is what a make-up stands for (#661).
     const pending = new Map();
     const state = ref('idle'); // idle | saving | saved | error | locked
     const savedAt = ref(null);
@@ -110,6 +115,7 @@ export function useRollcallAutosave({
         entries.map(([trooperId, entry]) => ({
             trooper_id: trooperId,
             ...(entry.status !== undefined && { status: entry.status }),
+            ...(entry.status === 'makeup' && entry.makeup && { makeup: entry.makeup }),
             ...(entry.rollcall !== undefined && { rollcall: entry.rollcall }),
         }));
 
@@ -122,11 +128,12 @@ export function useRollcallAutosave({
         timer = setTimeout(() => flush(), delay);
     }
 
-    function queue(trooperId, field, value, { holdMs = 0 } = {}) {
+    function queue(trooperId, field, value, { holdMs = 0, makeup = null } = {}) {
         if (locked.value || rejected.value.includes(trooperId)) return;
         if (field === 'status' && onLeaveIds.value.includes(trooperId)) return;
         const entry = pending.get(trooperId) ?? { notBefore: 0 };
         entry[field] = value;
+        if (field === 'status') entry.makeup = value === 'makeup' ? makeup : undefined;
         // A fresh change by hand releases any hold: the leader has decided.
         entry.notBefore = holdMs ? Math.max(entry.notBefore, now() + holdMs) : 0;
         pending.set(trooperId, entry);
@@ -182,6 +189,7 @@ export function useRollcallAutosave({
             .then((result) => {
                 const refused = result.status === 422 && Array.isArray(result.data?.rejected) ? new Set(result.data.rejected) : null;
                 const leaveCovered = refused && result.data.reason === 'loa_covered';
+                const makeupRefused = refused && result.data.reason === 'makeup_refused';
 
                 if (result.ok && result.data?.savedAt) {
                     state.value = 'saved';
@@ -209,6 +217,20 @@ export function useRollcallAutosave({
                     sync();
                     state.value = 'idle';
                     notify(onLeave, [...refused], 'onLeave');
+                } else if (makeupRefused && refused.size) {
+                    // A make-up the server would not take (#661): drop just those practice marks, send the rest again.
+                    for (const [id, entry] of ready) {
+                        const merged = { ...entry, notBefore: 0, ...(pending.get(id) ?? {}) };
+                        if (refused.has(id) && merged.status === entry.status) {
+                            delete merged.status;
+                            delete merged.makeup;
+                        }
+                        if (merged.status === undefined && merged.rollcall === undefined) pending.delete(id);
+                        else pending.set(id, merged);
+                    }
+                    sync();
+                    state.value = 'idle';
+                    notify(onMakeupRefused, { ids: [...refused], message: result.data.message }, 'onMakeupRefused');
                 } else if (refused?.size) {
                     // Drop the refused troopers for good and send everyone else again at once.
                     rejected.value = [...new Set([...rejected.value, ...refused])];
@@ -299,21 +321,55 @@ export function useRollcallAutosave({
         event.preventDefault();
         event.returnValue = '';
     };
-    // Any Inertia visit away — a link, another week, or a form such as Sign out — prompts too, and
-    // a leader who leaves anyway has their changes sent before the next page is asked for, so that
-    // page reads them. Saves themselves are fetches, and step changes client-side visits; neither
-    // reaches here. A partial reload (`only`/`except`, such as the capture retry's poll) refreshes
-    // props on this page and keeps the queue, so it is not leaving: asking there would stall the poll.
+    // Any Inertia visit away — a link, another week, or a form such as Sign out — prompts too. A
+    // leader who leaves anyway has the visit held back until their changes are saved, then made again
+    // with its method and data, so the next page reads those changes instead of racing them to the
+    // server. Saves themselves are fetches, and step changes client-side visits; neither reaches here.
+    // A partial reload (`only`/`except`, such as the capture retry's poll) refreshes props on this page
+    // and keeps the queue, so it is not leaving: asking there would stall the poll. Nor is a prefetch.
+    // The visit to make once the save on the way out has answered. Any other visit while it waits is
+    // dropped: a second click, or the page's own reload when that save finds the week locked.
+    let departure = null;
+    // The held visit being made again, which the guard lets through.
+    let departing = false;
     const visitGuard = (event) => {
-        if (!hasUnsaved.value) return;
+        if (departing) return;
         const visit = event?.detail?.visit;
-        if (visit?.only?.length || visit?.except?.length) return;
+        if (visit?.prefetch || visit?.only?.length || visit?.except?.length) return;
+        if (departure) return false;
+        if (!hasUnsaved.value) return;
 
-        const goAnyway = window.confirm('Some roll call changes are not saved yet. Leave anyway?');
-        if (goAnyway) leave();
+        if (!window.confirm('Some roll call changes are not saved yet. Leave anyway?')) return false;
+        departure = visit;
+        leaveThen();
 
-        return goAnyway;
+        return false;
     };
+    // Whatever the save answers, the leader chose to leave: a failed save stays queued, and the
+    // screen unmounting sends it once more. A save with no answer after `LEAVE_WAIT_MS` is left to
+    // finish on its own (it is `keepalive`), so a stalled connection never traps the leader here.
+    // Browser Back while waiting has already left elsewhere.
+    async function leaveThen() {
+        let waited;
+        try {
+            await Promise.race([leave(), new Promise((resolve) => (waited = setTimeout(resolve, LEAVE_WAIT_MS)))]);
+        } catch (e) {
+            console.error('Rollcall save before leaving failed', e);
+        } finally {
+            clearTimeout(waited);
+        }
+        const visit = departure;
+        departure = null;
+        if (gone || !visit) return;
+
+        const { id, cancelled, completed, interrupted, url, ...options } = visit;
+        departing = true;
+        try {
+            router.visit(url, options);
+        } finally {
+            departing = false;
+        }
+    }
     // Back online after a dropped connection: send what is waiting.
     const online = () => state.value === 'error' && retry();
     let removeVisitGuard = () => {};

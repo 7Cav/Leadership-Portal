@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Authorization\PortalRole;
 use App\Authorization\ServingSession;
 use App\Repositories\PageVisitRepository;
 use App\Repositories\TutorialPracticeRepository;
@@ -19,8 +20,9 @@ use Throwable;
  * on, reads and writes their own practice copy, with every outbound path faked ({@see TutorialSandbox}). Sits in the
  * middleware priority list right before SubstituteBindings, so nothing after it reads real data.
  *
- * Before entering it checks, on the real data, that the person may still be signed in at all, so leaving Cav ends the
- * tutorial as it ends any session. View as and act as cannot run in the tutorial: their routes are refused, and their
+ * Before entering it checks, on the real data, that the person may still be signed in at all: still serving, and still
+ * holding a role in the portal ({@see PortalRole}). Leaving Cav or losing the last role ends the tutorial, and the
+ * request then runs outside it, where {@see EnsureServingMember} ends the session as it would anywhere. View as and act as cannot run in the tutorial: their routes are refused, and their
  * session keys are dropped when the tutorial starts. The tutorial's own start, restart and exit routes run outside the
  * sandbox, as they make and remove the practice copy.
  */
@@ -36,6 +38,7 @@ class RunInTutorial
         private readonly TutorialSession $tutorial,
         private readonly TutorialPracticeRepository $practice,
         private readonly ServingSession $serving,
+        private readonly PortalRole $role,
         private readonly PageVisitRepository $visits,
     ) {}
 
@@ -49,7 +52,7 @@ class RunInTutorial
         }
 
         $userId = (int) $user->getAuthIdentifier();
-        if ($this->serving->mustEnd($user) || ! $this->sandbox->exists($userId)) {
+        if ($this->serving->mustEnd($user) || $this->role->refuses($user) || ! $this->sandbox->exists($userId)) {
             $this->tutorial->stop();
 
             return $next($request);

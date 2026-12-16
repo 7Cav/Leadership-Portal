@@ -50,6 +50,7 @@ final class BookmarkablePages
         'settings.activity-log' => 'Activity log',
         'settings.placement-changes' => 'Placement changes',
         'settings.roster-sync' => 'Roster sync',
+        'settings.who-can-sign-in' => 'Who can sign in',
         'settings.demo-data' => 'Demo data',
     ];
 
@@ -179,6 +180,22 @@ final class BookmarkablePages
     }
 
     /**
+     * Whether `$route` with `$params` is a page that is only switched off for now, for everyone: the docs while
+     * DOCS_ENABLED is off, or a guide whose portal switch (`feature:`) is off. Its bookmarks are hidden, not dropped,
+     * and show again once it is switched back on.
+     *
+     * @param  array<string, int|string>  $params
+     */
+    public function switchedOff(string $route, array $params): bool
+    {
+        return match ($route) {
+            'docs.index' => ! DocsPages::enabled(),
+            'docs.show' => $this->docs->switchedOff((string) $params['section'], (string) $params['slug']),
+            default => false,
+        };
+    }
+
+    /**
      * Each bookmarkable route's rule: the page's label while `$user` may open it, else null. Every one asks the rule
      * the page's controller enforces and decides nothing of its own.
      *
@@ -219,6 +236,7 @@ final class BookmarkablePages
             'settings.activity-log' => $fixed('settings.activity-log', fn () => $this->access->adminSetting($user)),
             'settings.placement-changes' => $fixed('settings.placement-changes', fn () => $this->access->adminSetting($user)),
             'settings.roster-sync' => $fixed('settings.roster-sync', fn () => $this->access->adminSetting($user)),
+            'settings.who-can-sign-in' => $fixed('settings.who-can-sign-in', fn () => $this->access->adminSetting($user)),
             'settings.demo-data' => $fixed('settings.demo-data', fn () => $this->access->demoData($user)),
         ];
     }

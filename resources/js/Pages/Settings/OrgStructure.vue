@@ -14,6 +14,8 @@ import PageHeader from '@/components/patterns/PageHeader.vue';
 import SearchSelect from '@/components/SearchSelect.vue';
 import ReasonDialog from '@/components/ReasonDialog.vue';
 import { onHttpException } from '@/lib/httpError';
+import { MAX_CHARS } from '@/composables/useTrooperSearch';
+import { useRemoteSearch } from '@/composables/useRemoteSearch';
 import { ancestorIds, searchUnits } from '@/lib/orgSearch';
 import { moveOutcome, movePreview, ordinalOptions, ordinalWord } from '@/lib/unitDesignation';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -245,10 +247,15 @@ const gameOptions = computed(() =>
     props.games.filter((game) => !game.retired || game.id === selectedUnit.value?.game_id),
 );
 
+// Serving troopers whose name matches, for the acting lead and oversight pickers: the shell's search, so it waits for
+// a pause in typing and keeps only the newest answer (a late answer for "sm" cannot put the wrong trooper in front of
+// an audited grant), and says so when the search limit is hit or the search fails. A departed trooper cannot lead or
+// oversee, so is not offered.
+const trooperPicker = () => useRemoteSearch((q) => `/troopers/search?q=${q}`, { map: (body) => (body.troopers ?? []).filter((trooper) => !trooper.departed) });
+
 // Acting lead (Admin): a serving trooper who leads a unit the roster names no lead for, such as a DEVCOM starter
 // platoon run by a DEVCOM Lead. One per unit; audited with a required reason on the server.
-const actingQuery = ref('');
-const actingResults = ref([]);
+const { query: actingQuery, status: actingStatus, results: actingResults, more: actingMore, retry: retryActing, fill: fillActing } = trooperPicker();
 const actingPick = ref(null);
 const actingReason = ref('');
 const actingError = ref(null);
@@ -258,8 +265,7 @@ const canTakeActingLead = computed(() => selectedUnit.value !== null && selected
 
 // Oversight (Admin): the regimental staff officer who oversees a battalion or the Reservists. Read-only scope over it
 // for them while they serve; audited with a required reason on the server.
-const oversightQuery = ref('');
-const oversightResults = ref([]);
+const { query: oversightQuery, status: oversightStatus, results: oversightResults, more: oversightMore, retry: retryOversight, fill: fillOversight } = trooperPicker();
 const oversightPick = ref(null);
 const oversightReason = ref('');
 const oversightError = ref(null);
@@ -267,7 +273,6 @@ const oversightBusy = ref(false);
 
 watch(selectedUnit, () => {
     oversightQuery.value = '';
-    oversightResults.value = [];
     oversightPick.value = null;
     oversightReason.value = '';
     oversightError.value = null;
@@ -276,13 +281,7 @@ watch(selectedUnit, () => {
 // Picking a match puts its name in the box, as a combobox does, so the choice shows; typing again drops it.
 function pickOversight(result) {
     oversightPick.value = result;
-    oversightQuery.value = result.displayName;
-    oversightResults.value = [];
-}
-
-async function searchOversight() {
-    oversightPick.value = null;
-    oversightResults.value = await searchTroopers(oversightQuery.value);
+    fillOversight(result.displayName);
 }
 
 function oversightOptions(onError) {
@@ -294,7 +293,6 @@ function oversightOptions(onError) {
             oversightPick.value = null;
             oversightReason.value = '';
             oversightQuery.value = '';
-            oversightResults.value = [];
         },
     };
 }
@@ -318,24 +316,8 @@ function clearOversight() {
     });
 }
 
-// Serving troopers whose name matches, for the acting lead and oversight pickers.
-async function searchTroopers(query) {
-    const q = query.trim();
-    if (q.length < 2) return [];
-    try {
-        const response = await fetch(`/troopers/search?q=${encodeURIComponent(q)}`, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin',
-        });
-        return response.ok ? ((await response.json()).troopers ?? []).filter((t) => !t.departed) : [];
-    } catch {
-        return [];
-    }
-}
-
 watch(selectedUnit, () => {
     actingQuery.value = '';
-    actingResults.value = [];
     actingPick.value = null;
     actingReason.value = '';
     actingError.value = null;
@@ -343,13 +325,7 @@ watch(selectedUnit, () => {
 
 function pickActing(result) {
     actingPick.value = result;
-    actingQuery.value = result.displayName;
-    actingResults.value = [];
-}
-
-async function searchActing() {
-    actingPick.value = null;
-    actingResults.value = await searchTroopers(actingQuery.value);
+    fillActing(result.displayName);
 }
 
 function actingOptions(onError) {
@@ -361,7 +337,6 @@ function actingOptions(onError) {
             actingPick.value = null;
             actingReason.value = '';
             actingQuery.value = '';
-            actingResults.value = [];
         },
     };
 }
@@ -1349,8 +1324,32 @@ function confirmDelete() {
                             <p v-if="selectedUnit.acting_lead" data-testid="acting-lead-current" class="mt-2 text-compact">{{ selectedUnit.acting_lead.displayName }}</p>
                             <div v-else class="mt-2 grid gap-1.5">
                                 <Label for="acting-search">Trooper</Label>
-                                <Input id="acting-search" v-model="actingQuery" data-testid="acting-search" type="text" placeholder="Search by username" @input="searchActing" />
-                                <ul v-if="actingResults.length" class="max-h-40 overflow-y-auto text-compact">
+                                <Input
+                                    id="acting-search"
+                                    v-model="actingQuery"
+                                    data-testid="acting-search"
+                                    type="text"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    :maxlength="MAX_CHARS"
+                                    placeholder="Search by username"
+                                    @input="actingPick = null"
+                                />
+                                <p v-if="actingStatus === 'loading'" class="text-caption text-muted-foreground" aria-busy="true" data-testid="acting-search-loading">Searching</p>
+                                <p v-else-if="actingStatus === 'error'" role="alert" class="text-caption text-destructive" data-testid="acting-search-error">
+                                    The search did not load.
+                                    <Button type="button" variant="link" size="sm" class="h-auto p-0 text-caption" data-testid="acting-search-retry" @click="retryActing">Try again</Button>
+                                </p>
+                                <p v-else-if="actingStatus === 'throttled'" role="alert" class="text-caption text-muted-foreground" data-testid="acting-search-throttled">
+                                    Too many searches in a short time. Wait a moment, then keep typing.
+                                </p>
+                                <p v-else-if="actingStatus === 'tooLong'" class="text-caption text-muted-foreground" data-testid="acting-search-too-long">
+                                    That is longer than any name. Search with at most {{ MAX_CHARS }} characters.
+                                </p>
+                                <p v-else-if="actingStatus === 'ready' && !actingResults.length" class="text-caption text-muted-foreground" data-testid="acting-search-empty">
+                                    No serving trooper matches "{{ actingQuery.trim() }}".
+                                </p>
+                                <ul v-else-if="actingResults.length" class="max-h-40 overflow-y-auto text-compact">
                                     <li v-for="result in actingResults" :key="result.id">
                                         <button
                                             type="button"
@@ -1363,6 +1362,9 @@ function confirmDelete() {
                                         </button>
                                     </li>
                                 </ul>
+                                <p v-if="actingStatus === 'ready' && actingMore && actingResults.length" class="text-caption text-muted-foreground" data-testid="acting-search-more">
+                                    Showing the first {{ actingResults.length }}. Type more of the name to narrow it down.
+                                </p>
                             </div>
                             <div class="mt-2 grid gap-1.5">
                                 <Label for="acting-reason">Reason</Label>
@@ -1414,8 +1416,32 @@ function confirmDelete() {
                             </p>
                             <div class="mt-2 grid gap-1.5">
                                 <Label for="oversight-search">{{ selectedUnit.oversight ? 'Change to' : 'Trooper' }}</Label>
-                                <Input id="oversight-search" v-model="oversightQuery" data-testid="oversight-search" type="text" placeholder="Search by username" @input="searchOversight" />
-                                <ul v-if="oversightResults.length" class="max-h-40 overflow-y-auto text-compact">
+                                <Input
+                                    id="oversight-search"
+                                    v-model="oversightQuery"
+                                    data-testid="oversight-search"
+                                    type="text"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    :maxlength="MAX_CHARS"
+                                    placeholder="Search by username"
+                                    @input="oversightPick = null"
+                                />
+                                <p v-if="oversightStatus === 'loading'" class="text-caption text-muted-foreground" aria-busy="true" data-testid="oversight-search-loading">Searching</p>
+                                <p v-else-if="oversightStatus === 'error'" role="alert" class="text-caption text-destructive" data-testid="oversight-search-error">
+                                    The search did not load.
+                                    <Button type="button" variant="link" size="sm" class="h-auto p-0 text-caption" data-testid="oversight-search-retry" @click="retryOversight">Try again</Button>
+                                </p>
+                                <p v-else-if="oversightStatus === 'throttled'" role="alert" class="text-caption text-muted-foreground" data-testid="oversight-search-throttled">
+                                    Too many searches in a short time. Wait a moment, then keep typing.
+                                </p>
+                                <p v-else-if="oversightStatus === 'tooLong'" class="text-caption text-muted-foreground" data-testid="oversight-search-too-long">
+                                    That is longer than any name. Search with at most {{ MAX_CHARS }} characters.
+                                </p>
+                                <p v-else-if="oversightStatus === 'ready' && !oversightResults.length" class="text-caption text-muted-foreground" data-testid="oversight-search-empty">
+                                    No serving trooper matches "{{ oversightQuery.trim() }}".
+                                </p>
+                                <ul v-else-if="oversightResults.length" class="max-h-40 overflow-y-auto text-compact">
                                     <li v-for="result in oversightResults" :key="result.id">
                                         <button
                                             type="button"
@@ -1428,6 +1454,9 @@ function confirmDelete() {
                                         </button>
                                     </li>
                                 </ul>
+                                <p v-if="oversightStatus === 'ready' && oversightMore && oversightResults.length" class="text-caption text-muted-foreground" data-testid="oversight-search-more">
+                                    Showing the first {{ oversightResults.length }}. Type more of the name to narrow it down.
+                                </p>
                             </div>
                             <div class="mt-2 grid gap-1.5">
                                 <Label for="oversight-reason">Reason</Label>

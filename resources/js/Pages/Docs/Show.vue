@@ -7,6 +7,7 @@ import DocsLayout from '@/components/docs/DocsLayout.vue';
 import GuideFeedback from '@/components/docs/GuideFeedback.vue';
 import OnThisPage from '@/components/docs/OnThisPage.vue';
 import { locate } from '@/Layouts/navigation';
+import { usePageTrail } from '@/composables/usePageTrail';
 import { audienceLabel, cameFrom, cavDate, openablePage } from '@/lib/docs';
 
 // One guide (#410, agreed design): the contents on the left, the guide in the middle, and "On this page" with "Open
@@ -31,6 +32,8 @@ const props = defineProps({
 });
 
 const page = usePage();
+// One breadcrumb, the shell's: Docs › the guide's section › the guide.
+usePageTrail(computed(() => [{ label: props.guide.section.title, href: null }]));
 
 // "You opened this from Rollcall": set by the "?" help (#411) as `?from=/rollcall`.
 const from = computed(() => cameFrom(page.url));
@@ -55,13 +58,6 @@ const open = computed(() => {
                 </Link>
             </div>
 
-            <nav aria-label="Breadcrumb" class="mb-2 text-caption text-muted-foreground" data-testid="guide-breadcrumb">
-                <ol class="flex flex-wrap items-center gap-1.5">
-                    <li><Link href="/docs" class="hover:text-foreground hover:underline">Docs</Link></li>
-                    <li aria-hidden="true">/</li>
-                    <li>{{ guide.section.title }}</li>
-                </ol>
-            </nav>
             <h1 class="text-page-title leading-8 font-semibold">{{ guide.title }}</h1>
             <p class="mt-1 mb-4 max-w-[60ch] text-muted-foreground">{{ guide.summary }}</p>
 

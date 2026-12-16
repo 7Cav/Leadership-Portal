@@ -179,9 +179,13 @@ it('refuses a unit outside the viewer\'s scope, or one that does not exist, with
     expect(WeeklyReport::query()->exists())->toBeFalse();
 });
 
-it('answers 404 for a week that is not a Saturday, not a date, or still in the future', function (string $week) {
+it('answers 404 for a week that is not a date or still in the future', function (string $week) {
     $this->actingAs($this->leader)->get(reportUrl($this->section, $week))->assertNotFound();
-})->with(['2026-10-04', '2026-02-30', '2026-10-10']);
+})->with(['2026-02-30', '2026-10-10']);
+
+it('opens the week for a link with another day of it', function (string $day) {
+    $this->actingAs($this->leader)->get(reportUrl($this->section, $day))->assertRedirect(reportUrl($this->section, '2026-10-03'));
+})->with(['the Sunday' => ['2026-10-04'], 'the Friday' => ['2026-10-09']]);
 
 it('saves the draft\'s notes, subject and unaccounted reasons through the audited command', function () {
     $this->actingAs($this->leader)->put(reportUrl($this->section, $this->week), [
@@ -276,6 +280,11 @@ it('lets a platoon leader send with a child missing, freezing who was missing', 
 
     $report = WeeklyReport::query()->where('unit_id', $this->platoon->id)->sole();
     expect(ReportSnapshot::fromArray($report->kpis)->missingChildren)->toBe([$this->section->id, $this->sibling->id]);
+});
+
+it('answers an Admin 404 for a unit that does not exist, where a leader gets 403', function () {
+    $this->actingAs(User::factory()->admin()->create())->get("/reports/999999/{$this->week}")->assertNotFound();
+    $this->actingAs($this->leader)->get("/reports/999999/{$this->week}")->assertForbidden();
 });
 
 it('lets an admin open any unit\'s report', function () {

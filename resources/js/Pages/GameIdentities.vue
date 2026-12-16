@@ -1,7 +1,7 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { PhGameController, PhLockSimple, PhPlus, PhUploadSimple } from '@phosphor-icons/vue';
+import { PhGameController, PhLockSimple, PhMagnifyingGlass, PhPlus, PhUploadSimple } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,6 +43,9 @@ const props = defineProps({
     canImport: { type: Boolean, default: false },
     // Kept identities for Cav names with no trooper in the portal: a list for Admins, null for everyone else.
     kept: { type: Array, default: null },
+    // The latest Find missing IDs run the viewer started in the last day (#1002): `{ status: 'queued' | 'done' | 'failed', at,
+    // summary, linked: [{ trooper, game, platformId, sessions }], doubtful: [{ trooper, game, reason }], failures }`, or null.
+    autoLink: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -99,6 +102,14 @@ const mainMissing = computed(() => props.troopers.filter((trooper) => mainOf(tro
 const otherLinked = (trooper) => linkedOf(trooper).filter((p) => !p.retired && p.value !== trooper.mainGame);
 const short = (p) => p.abbreviation || p.label;
 const queue = computed(() => ({ needs: needsLink.value, main: mainMissing.value, none: noIdentity.value })[view.value] ?? props.troopers);
+
+// The table draws the queue a page at a time (13DEC26): a regiment's few hundred troopers times every game's column drew
+// some 25,000 elements at once. The counts and coverage still read every trooper; only the rows on screen are capped.
+const PAGE = 100;
+const shownRows = ref(PAGE);
+watch(view, () => (shownRows.value = PAGE));
+const visibleQueue = computed(() => queue.value.slice(0, shownRows.value));
+const hiddenRows = computed(() => Math.max(0, queue.value.length - shownRows.value));
 
 // Coverage counts troopers, not game slots: each one whose unit plays a game, and whether they are linked on it. Other games
 // are optional, so a trooper missing only those is not counted against the leader (C/ACD feedback, 59 of 576).
@@ -185,7 +196,11 @@ const gamertagLabel = (identity) => (identity.gamertagFromServer ? 'Gamertag (fr
 
 // How each identity was made (#174).
 const TH = 'h-10 border-b border-border px-4 text-caption font-semibold whitespace-nowrap text-muted-foreground';
-const SOURCES = { typed: 'Typed', from_account: 'From account', from_rollcall: 'From rollcall', imported: 'Imported' };
+// On a phone the trooper stays pinned on the left while the game columns scroll past, with their section under the name
+// instead of in a column of its own: the games were off the right edge, with nothing on screen saying whose row it was
+// once scrolled (13DEC26).
+const PIN = 'max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:max-w-[11rem] max-sm:bg-card max-sm:shadow-[1px_0_0_var(--border)]';
+const SOURCES = { typed: 'Typed', from_account: 'From account', from_rollcall: 'From rollcall', imported: 'Imported', auto: 'Auto' };
 const sourceLabel = (source) => SOURCES[source] ?? SOURCES.typed;
 
 // The shared account (`steam` or `epic`) the chosen kind is, or null for a kind entered per game.
@@ -215,6 +230,7 @@ function fill(trooper, value) {
     platform.value = value;
     removing.value = null;
     removingAccount.value = null;
+    undoing.value = null;
     everyGame.value = false;
     form.clearErrors();
     form.platform_id = trooper.identities[value]?.platformId ?? '';
@@ -424,6 +440,43 @@ function removeAccount(value) {
     });
 }
 
+
+// Find missing IDs (#1002): queue the link of the troopers in scope to the IDs their training server sessions name beyond
+// doubt. It runs for minutes, so the page only says it is queued; the result waits here on the next visit.
+const autoLinkProcessing = ref(false);
+function findMissing() {
+    if (autoLinkProcessing.value) return;
+    autoLinkProcessing.value = true;
+    router.post('/game-identities/auto-link', {}, {
+        preserveScroll: true,
+        onSuccess: () => (notice.value = null),
+        onHttpException: onHttpException('Could not start the search', (message) => (notice.value = message)),
+        onFinish: () => (autoLinkProcessing.value = false),
+    });
+}
+
+// Undo an automatic link (#1002): the link goes, and the automatic search never makes it again. A leader can still link
+// the same ID by hand.
+const undoing = ref(null);
+function undoAuto(value) {
+    const trooper = selected.value;
+    if (!trooper || !editable.value || removeProcessing.value) return;
+    removeProcessing.value = true;
+    const index = rowIndex(trooper.id);
+
+    router.delete(`/game-identities/${trooper.id}/${value}/auto`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            notice.value = null;
+            undoing.value = null;
+            const fresh = props.troopers.find((t) => t.id === trooper.id);
+            if (fresh) fill(fresh, value);
+            else gone(index);
+        },
+        onError: (errors) => (notice.value = errors.undo ?? 'Could not undo the automatic link. Reload the page and try again.'),
+        onFinish: () => (removeProcessing.value = false),
+    });
+}
 </script>
 
 <template>
@@ -433,11 +486,39 @@ function removeAccount(value) {
     <PageHeader title="Game identities">
         <template #meta>Link each trooper's in-game ID once, so attendance at practice can be read from the server.</template>
         <template #actions>
+            <Button v-if="canImport && !viewAs" variant="secondary" data-testid="find-missing" :disabled="autoLinkProcessing || autoLink?.status === 'queued'" @click="findMissing">
+                <PhMagnifyingGlass aria-hidden="true" />Find missing IDs
+            </Button>
             <Button v-if="canImport && !viewAs" variant="secondary" data-testid="identity-import-open" @click="importOpen = true">
                 <PhUploadSimple aria-hidden="true" />Import identities
             </Button>
         </template>
     </PageHeader>
+
+    <!-- The latest Find missing IDs run the viewer started (#1002). -->
+    <section v-if="autoLink" class="mb-4 rounded-md border border-border bg-card px-3 py-2.5 text-compact" data-testid="auto-link-result" aria-live="polite">
+        <p v-if="autoLink.status === 'queued'" class="text-muted-foreground">
+            Looking for missing IDs on the training servers. This takes a few minutes: reload the page to see what was found.
+        </p>
+        <p v-else-if="autoLink.status === 'failed'" class="text-destructive">The search for missing IDs failed. Try again later.</p>
+        <template v-else>
+            <p class="font-medium" data-testid="auto-link-summary">{{ autoLink.summary }}</p>
+            <details v-if="autoLink.linked?.length" class="mt-1.5" data-testid="auto-link-linked">
+                <summary class="cursor-pointer text-muted-foreground">Linked</summary>
+                <ul class="mt-1 grid gap-0.5">
+                    <li v-for="row in autoLink.linked" :key="`${row.trooperId}-${row.game}`">
+                        {{ row.trooper }} on {{ row.game }}: <span class="font-mono break-all">{{ row.platformId }}</span>
+                    </li>
+                </ul>
+            </details>
+            <details v-if="autoLink.doubtful?.length" class="mt-1.5" data-testid="auto-link-doubtful">
+                <summary class="cursor-pointer text-muted-foreground">Left for you to check</summary>
+                <ul class="mt-1 grid gap-0.5">
+                    <li v-for="row in autoLink.doubtful" :key="`${row.trooperId}-${row.game}`">{{ row.trooper }} on {{ row.game }}: {{ row.reason }}</li>
+                </ul>
+            </details>
+        </template>
+    </section>
 
     <IdentityImportDialog v-if="canImport && !viewAs" v-model:open="importOpen" :platforms="platforms" />
 
@@ -474,19 +555,19 @@ function removeAccount(value) {
                 <table class="w-full border-collapse text-left text-body">
                     <thead>
                         <tr class="bg-muted">
-                            <th scope="col" :class="TH">Trooper</th>
-                            <th scope="col" :class="TH">Section</th>
+                            <th scope="col" :class="[TH, PIN, 'max-sm:bg-muted']">Trooper</th>
+                            <th scope="col" :class="[TH, 'max-sm:hidden']">Section</th>
                             <th v-for="p in shown" :key="p.value" scope="col" :class="TH" :data-testid="`column-${p.value}`">{{ p.label }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr
-                            v-for="trooper in queue"
+                            v-for="trooper in visibleQueue"
                             :key="trooper.id"
                             :data-testid="`row-${trooper.id}`"
                             :class="cn('h-11 border-b border-border last:border-b-0 hover:bg-muted/50', selectedId === trooper.id && 'bg-primary/8 hover:bg-primary/8')"
                         >
-                            <td class="px-4 align-middle">
+                            <td :class="['px-4 align-middle max-sm:py-2', PIN]">
                                 <button
                                     type="button"
                                     class="rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -496,9 +577,10 @@ function removeAccount(value) {
                                 >
                                     {{ trooper.displayName }}
                                 </button>
-                                <span v-if="trooper.billet" class="ml-1.5 text-caption text-muted-foreground">{{ trooper.billet }}</span>
+                                <span v-if="trooper.billet" class="ml-1.5 text-caption text-muted-foreground max-sm:ml-0 max-sm:block max-sm:truncate">{{ trooper.billet }}</span>
+                                <span class="block truncate font-mono text-caption text-muted-foreground sm:hidden" aria-hidden="true">{{ trooper.section ?? trooper.sectionName }}</span>
                             </td>
-                            <td class="px-4 align-middle text-muted-foreground" data-testid="section-cell">
+                            <td class="px-4 align-middle text-muted-foreground max-sm:hidden" data-testid="section-cell">
                                 <template v-if="trooper.sectionName && trooper.section && trooper.section !== trooper.sectionName">{{ trooper.sectionName }} <span class="font-mono text-caption">{{ trooper.section }}</span></template>
                                 <template v-else>{{ trooper.sectionName ?? trooper.section }}</template>
                             </td>
@@ -530,6 +612,11 @@ function removeAccount(value) {
                         </tr>
                     </tbody>
                 </table>
+                <div v-if="hiddenRows" class="flex items-center gap-3 border-t border-border px-4 py-2.5 text-compact text-muted-foreground" data-testid="queue-more">
+                    Showing {{ visibleQueue.length }} of {{ queue.length }}.
+                    <Button variant="secondary" size="sm" data-testid="queue-show-more" @click="shownRows += PAGE">Show {{ Math.min(PAGE, hiddenRows) }} more</Button>
+                    <Button v-if="hiddenRows > PAGE" variant="ghost" size="sm" data-testid="queue-show-all" @click="shownRows = queue.length">Show all</Button>
+                </div>
             </div>
         </template>
     </div>
@@ -643,7 +730,7 @@ function removeAccount(value) {
                                     {{ gamertagLabel(selected.identities[p.value]) }}: <bdi class="text-foreground">{{ selected.identities[p.value].gamertag }}</bdi>
                                 </p>
                             </div>
-                            <div v-if="removing !== p.value && removingAccount !== p.value" class="flex shrink-0 flex-wrap gap-1">
+                            <div v-if="removing !== p.value && removingAccount !== p.value && undoing !== p.value" class="flex shrink-0 flex-wrap gap-1">
                                 <Button v-if="!p.retired" variant="secondary" size="xs" :data-testid="`edit-${p.value}`" @click="edit(selected, p.value)">Edit</Button>
                                 <Button
                                     v-if="canFill(p, selected.identities[p.value])"
@@ -666,6 +753,17 @@ function removeAccount(value) {
                                     Remove
                                 </Button>
                                 <Button
+                                    v-if="selected.identities[p.value].source === 'auto'"
+                                    variant="secondary"
+                                    size="xs"
+                                    class="text-destructive hover:text-destructive"
+                                    :data-testid="`undo-auto-${p.value}`"
+                                    :disabled="!editable"
+                                    @click="undoing = p.value"
+                                >
+                                    Undo automatic link
+                                </Button>
+                                <Button
                                     v-if="accountGames(selected, p.value).length > 1"
                                     variant="secondary"
                                     size="xs"
@@ -682,6 +780,11 @@ function removeAccount(value) {
                             <span class="text-muted-foreground">Remove this link? Past attendance is unchanged.</span>
                             <Button variant="danger" size="xs" :data-testid="`confirm-remove-${p.value}`" :disabled="removeProcessing" @click="remove(p.value)">Remove</Button>
                             <Button variant="secondary" size="xs" @click="removing = null">Keep</Button>
+                        </div>
+                        <div v-if="undoing === p.value" class="mt-2 flex flex-wrap items-center gap-2 text-caption" data-testid="undo-auto-confirm">
+                            <span class="text-muted-foreground">Undo this automatic link? It will not be made automatically again; you can still link it by hand.</span>
+                            <Button variant="danger" size="xs" :data-testid="`confirm-undo-auto-${p.value}`" :disabled="removeProcessing" @click="undoAuto(p.value)">Undo</Button>
+                            <Button variant="secondary" size="xs" @click="undoing = null">Keep</Button>
                         </div>
                         <div v-if="removingAccount === p.value" class="mt-2 grid gap-2 text-caption" data-testid="remove-account-confirm">
                             <span class="text-muted-foreground">

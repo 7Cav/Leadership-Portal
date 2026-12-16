@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Authorization\DemoModeState;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
+use App\Commands\MasterReportSheet\SendToMasterReportSheet;
+use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\StaffReports\PushStaffReportToSheet;
 use App\Commands\StaffReports\PushStaffReportToSheetHandler;
 use App\Commands\StaffReports\SendStaffReport;
@@ -13,6 +15,8 @@ use App\Commands\StaffReports\StaffReportForbiddenException;
 use App\Commands\StaffReports\StaffReportRefusedException;
 use App\Commands\Units\AccountabilityRules;
 use App\Jobs\PushStaffReportToSheetJob;
+use App\Jobs\SendToMasterReportSheetJob;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\StaffHqHealth;
@@ -65,6 +69,7 @@ class StaffReportController extends Controller
         private readonly StaffHqHealth $health,
         private readonly AccountabilityRules $accountability,
         private readonly SectionPracticeRepository $practices,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     /**
@@ -81,8 +86,13 @@ class StaffReportController extends Controller
         ]);
     }
 
-    public function show(Request $request, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, StaffReportOwed $owed, WeekEvents $weekEvents, int $trooper, string $week): Response
+    public function show(Request $request, AuditLogRepository $audit, ReportEditProps $editProps, SelfReportedGame $selfReported, StaffReportOwed $owed, WeekEvents $weekEvents, int $trooper, string $week): Response|RedirectResponse
     {
+        // A link with another day of the week opens the week (its Saturday), before anything else is read.
+        if (($opens = WeekOf::otherDayOf($week)) !== null) {
+            return redirect()->route('staff-report.show', ['trooper' => $trooper, 'week' => $opens->toDateString()]);
+        }
+
         $trooper = $this->troopers->find($trooper) ?? abort(404);
         $weekStart = $this->weekStart($week);
         $user = $request->user();
@@ -118,6 +128,8 @@ class StaffReportController extends Controller
                 'previous' => $weekStart->subWeek()->toDateString(),
                 'next' => $weekStart->addWeek()->lessThanOrEqualTo($current) ? $weekStart->addWeek()->toDateString() : null,
                 'beforeFloor' => $beforeFloor,
+                // Before the portal was in use ({@see FirstWeek}): never due, so no deadline, countdown or overdue notice.
+                'notDue' => $this->firstWeek->isBefore($weekStart),
                 // The week before, while the staff member still owes its report (not on leave that week): the page
                 // warns and links to it. Their own page only.
                 'owed' => $self ? $owed->previousWeek($trooper, $weekStart) : null,
@@ -168,7 +180,7 @@ class StaffReportController extends Controller
         ]);
     }
 
-    public function send(Request $request, SendStaffReportHandler $handler, Dispatcher $bus, int $trooper, string $week): RedirectResponse
+    public function send(Request $request, SendStaffReportHandler $handler, SendToMasterReportSheetHandler $masterSheet, Dispatcher $bus, int $trooper, string $week): RedirectResponse
     {
         $found = $this->troopers->find($trooper);
         abort_unless($found !== null && ($this->scope->isOwnTrooper($request->user(), $found) || $this->scope->canSee($request->user(), $found)), 404);
@@ -223,9 +235,12 @@ class StaffReportController extends Controller
             throw ValidationException::withMessages([$e->field => $e->getMessage()]);
         }
 
-        // The copy to the reports Google Sheet is queued and never part of the send: if it cannot even be queued, the
-        // report stands and reads "Not sent to the sheet yet".
-        if ($this->sheet->sheetConfigured()) {
+        // The copy to the reports sheet is queued and never part of the send: if it cannot even be queued, the report
+        // stands and reads "Not sent to the sheet yet". S6 HQ's Master report sheet endpoint (#185) takes it when set
+        // up, else the Google Sheets copy does.
+        if ($masterSheet->isConfigured()) {
+            rescue(fn () => $bus->dispatch(new SendToMasterReportSheetJob(new SendToMasterReportSheet(SendToMasterReportSheet::STAFF_REPORT, $report->id))));
+        } elseif ($this->sheet->copies()) {
             rescue(fn () => $bus->dispatch(new PushStaffReportToSheetJob(new PushStaffReportToSheet($report->id))));
         }
 

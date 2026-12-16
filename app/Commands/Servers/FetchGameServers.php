@@ -7,6 +7,9 @@ use App\Integration\BattleMetrics\BattleMetricsApi;
 use App\Integration\BattleMetrics\BattleMetricsUnavailable;
 use App\Integration\Crcon\CrconApi;
 use App\Integration\Crcon\CrconUnavailable;
+use App\Integration\Dragnet\DragnetApi;
+use App\Integration\Dragnet\DragnetRequestRefused;
+use App\Integration\Dragnet\DragnetUnavailable;
 use App\Integration\ListedServer;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Nightwatch\NightwatchRequestRefused;
@@ -34,6 +37,7 @@ class FetchGameServers
         private readonly NightwatchApi $nightwatch,
         private readonly TelemetryCredentials $credentials,
         private readonly GameServerRepository $servers,
+        private readonly ?DragnetApi $dragnet = null,
     ) {}
 
     /**
@@ -58,7 +62,7 @@ class FetchGameServers
 
             try {
                 $listed = $list();
-            } catch (CrconUnavailable|BattleMetricsUnavailable|NightwatchUnavailable|NightwatchRequestRefused $e) {
+            } catch (CrconUnavailable|BattleMetricsUnavailable|NightwatchUnavailable|NightwatchRequestRefused|DragnetUnavailable|DragnetRequestRefused $e) {
                 Log::warning('Game server listing unavailable.', ['interface' => $value, 'reason' => $e->getMessage()]);
                 $outcomes[] = ['interface' => $value, 'status' => 'failed', 'message' => $e->getMessage()];
 
@@ -99,6 +103,7 @@ class FetchGameServers
                 TelemetryInterface::Crcon => fn () => $this->crcon->listServers(),
                 TelemetryInterface::BattleMetrics => fn () => $this->battleMetrics->listServers(),
                 TelemetryInterface::Nightwatch => fn () => $this->nightwatch->listServers(),
+                TelemetryInterface::Dragnet => $this->dragnet === null ? null : fn () => $this->dragnet->listServers(),
                 TelemetryInterface::None, TelemetryInterface::Impossible => null,
             };
 

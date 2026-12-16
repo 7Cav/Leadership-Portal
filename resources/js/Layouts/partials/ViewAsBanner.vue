@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { useMediaQuery } from '@vueuse/core';
 import { PhEye } from '@phosphor-icons/vue';
 import { toast } from 'vue-sonner';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -35,6 +36,8 @@ const canActAs = computed(
     () => viewAs.value?.actAs === true && (viewAs.value?.kind === 'user' || viewAs.value?.kind === 'unit' || (throughBillet.value && Boolean(viewAs.value.designation))),
 );
 const actLabel = computed(() => (throughBillet.value ? 'Act as their billet' : actsOnBillet.value ? 'Act as this billet' : 'Act as them'));
+// On a phone the bar's buttons say less, so the name beside them has room.
+const phone = useMediaQuery('(max-width: 639px)');
 const confirming = ref(false);
 const starting = ref(false);
 const actError = ref(null);
@@ -60,15 +63,15 @@ function actAs() {
         You are viewing as <strong class="font-semibold">{{ subject }}</strong>
         <!-- A person is named with their billet (Chief of Staff), or the callsign of the unit they lead without one. -->
         <template v-if="viewAs.kind !== 'unit' && (viewAs.billet || viewAs.designation)">
-            <span data-testid="view-as-billet"> ({{ viewAs.billet ?? viewAs.designation }})</span>
+            <span class="max-sm:hidden" data-testid="view-as-billet"> ({{ viewAs.billet ?? viewAs.designation }})</span>
         </template>
         <template v-else-if="viewAs.kind === 'unit' && viewAs.unitName !== viewAs.designation">
             <span class="hidden sm:inline"> ({{ viewAs.unitName }})</span>
         </template>
-        <span data-testid="view-as-read-only">. Changes are disabled.</span>
+        <span class="max-sm:hidden" data-testid="view-as-read-only">. Changes are disabled.</span>
         <template #actions>
-            <button v-if="canActAs" type="button" data-testid="act-as-open" @click="confirming = true">{{ actLabel }}</button>
-            <button type="button" data-testid="view-as-exit" :disabled="leaving" @click="leave">Exit view</button>
+            <button v-if="canActAs" type="button" data-testid="act-as-open" @click="confirming = true">{{ phone ? 'Act as' : actLabel }}</button>
+            <button type="button" data-testid="view-as-exit" :disabled="leaving" @click="leave">{{ phone ? 'Exit' : 'Exit view' }}</button>
         </template>
     </ShellBar>
 

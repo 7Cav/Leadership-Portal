@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import './motion.css';
+@import './print.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -667,5 +668,17 @@
     [data-wave],
     [data-wave] [aria-checked='true'] {
         animation: none;
+    }
+}
+
+/* iPhone Safari zooms the whole page in when a field whose text is under 16px takes focus, and leaves it zoomed, so
+   every search box, select and note field threw the layout off the side of the screen (phone pass 13DEC26). On iOS only
+   (the touch-callout test) a field's text is 16px; everywhere else keeps the design's 13-14px. Unlayered, so it wins
+   over the size utilities on the fields themselves. */
+@supports (-webkit-touch-callout: none) {
+    input:not([type='checkbox'], [type='radio'], [type='range']),
+    select,
+    textarea {
+        font-size: max(16px, 1em);
     }
 }

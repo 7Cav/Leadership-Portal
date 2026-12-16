@@ -16,7 +16,8 @@ import { localLabel, minuteToTime, slotLabel, startInWeek, timeToMinute, WEEKDAY
 // practice only. The topic is the weekly report's training subject as it stands (the section's own, else the
 // platoon's), locked when the platoon enforces it or the viewer may not change it. "Practice will not take place"
 // cancels this week's practice and creates the roll call. A week with no practice to move (no slot, or one that only
-// starts later) is created without a date.
+// starts later) is created without a date. A weekly class keeps its topic from week to week: the topic of the section's
+// last week that had one is offered under the field, and fills it only when the leader picks it.
 const props = defineProps({
     sectionId: { type: Number, required: true },
     // The roll call's week, `YYYY-MM-DD` (its Saturday).
@@ -25,6 +26,8 @@ const props = defineProps({
     slot: { type: Object, default: null },
     // The `training` prop: `{ subject, enforced, platoon, canEdit }`.
     training: { type: Object, required: true },
+    // The `lastTopic` prop: `{ subject, week }`, the topic of the section's last week that had one, or null.
+    lastTopic: { type: Object, default: null },
     editable: { type: Boolean, default: false },
     // Why nothing here can be changed, or null.
     disabledReason: { type: String, default: null },
@@ -67,6 +70,15 @@ watch(
     ([subject, locked], [before]) => {
         if (locked || topic.value.trim() === before.trim()) topic.value = subject;
     },
+);
+// Last week's topic is offered while the field is editable and does not already hold it, worded like the weekly report's
+// "Last week" suggestion; "Use it again" replaces what is in the field. An older week (a week off in between) is named
+// by its date.
+const offerLastTopic = computed(() => Boolean(props.lastTopic?.subject) && !topicLocked.value && topic.value.trim() !== props.lastTopic.subject);
+const lastTopicLabel = computed(() =>
+    Date.parse(`${props.week}T00:00:00Z`) - Date.parse(`${props.lastTopic?.week}T00:00:00Z`) === 7 * DAY_MS
+        ? 'Last week'
+        : `Week of ${forumDate(`${props.lastTopic?.week}T00:00:00Z`)}`,
 );
 const creating = ref(false);
 const disabled = computed(() => !props.editable || creating.value);
@@ -158,6 +170,10 @@ async function create(notHeld = false) {
                     <p v-if="training.enforced" class="text-caption text-muted-foreground" data-testid="create-topic-source">Set by {{ training.platoon }}, which enforces it, so it can't be changed here.</p>
                     <p v-else-if="training.platoon" class="text-caption text-muted-foreground">From {{ training.platoon }}. You can change it for your section.</p>
                     <p v-else class="text-caption text-muted-foreground" data-testid="create-no-topic">No topic from the platoon yet. Type your own; Platoon Staff see it in the report.</p>
+                    <p v-if="offerLastTopic" class="text-caption text-muted-foreground" data-testid="create-last-topic">
+                        {{ lastTopicLabel }}: {{ lastTopic.subject }}.
+                        <button type="button" class="font-medium text-foreground underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60" :disabled="disabled" @click="topic = lastTopic.subject">Use it again</button>
+                    </p>
                 </div>
             </div>
 

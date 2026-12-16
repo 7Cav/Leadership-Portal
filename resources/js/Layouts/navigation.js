@@ -1,6 +1,7 @@
 import {
     PhArrowsClockwise,
     PhBookOpenText,
+    PhChartBar,
     PhClockCounterClockwise,
     PhClipboardText,
     PhEnvelopeSimple,
@@ -14,6 +15,8 @@ import {
     PhKanban,
     PhKey,
     PhListMagnifyingGlass,
+    PhSealQuestion,
+    PhSignIn,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -48,6 +51,8 @@ export const NAV_GROUPS = [
             { label: 'Staff reports', href: '/staff-reports', icon: PhUserCheck, feature: 'staffReports', featureValue: 'overview' },
             { label: 'Roster', href: '/roster', icon: PhUsersThree },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
+            // Who plays on the selected game servers, public and training, from the hourly reads.
+            { label: 'Server stats', href: '/server-stats', icon: PhChartBar },
             // ICS: the welcome message a section sends each new trooper, and who has had it.
             { label: 'ICS', title: 'Initial Counseling Statement', href: '/ics', icon: PhEnvelopeSimple },
         ],
@@ -68,11 +73,15 @@ export const NAV_GROUPS = [
             // `count` names a shared prop whose number the sidebar shows beside the item while it is above zero: here the
             // Regimental HQ billets waiting for an Admin to confirm them.
             { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },
+            // Every serving trooper checked against the sign-in rule, and why each passes.
+            { label: 'Who can sign in', href: '/settings/who-can-sign-in', icon: PhSignIn, sensitive: true },
             // Games and servers (Story 10.19): the servers are its second tab; /settings/servers redirects there.
             { label: 'Games and servers', href: '/settings/games', icon: PhJoystick, sensitive: true },
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
             { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass, sensitive: true },
             { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints, sensitive: true },
+            // Hand-marked make-ups against what the game servers saw, per trooper and per leader (#661).
+            { label: 'Make-up checks', href: '/settings/makeup-checks', icon: PhSealQuestion, sensitive: true },
         ],
     },
     {
@@ -92,8 +101,9 @@ export const NAV_GROUPS = [
         crumb: null,
         items: [
             { label: 'Docs', href: '/docs', icon: PhBookOpenText, feature: 'docs' },
-            // The roadmap board: Admins, and the roadmap editors and S6 HQ who are not Admins (`allow`).
-            { label: 'Roadmap', href: '/roadmap', icon: PhKanban, allow: 'canSeeRoadmap' },
+            // The roadmap board: only while `canSeeRoadmap` (Admins, the roadmap editors and S6 HQ, signed in as themselves),
+            // which the server decides for Admins too (`strict`), so a preview or acting as someone hides it.
+            { label: 'Roadmap', href: '/roadmap', icon: PhKanban, allow: 'canSeeRoadmap', strict: true },
             // `dot` names a shared prop that, while true, puts a dot beside the item: here an entry newer than when the
             // viewer last opened the changelog.
             { label: 'Changelog', href: '/changelog', icon: PhClockCounterClockwise, dot: 'changelogUnseen' },
@@ -114,14 +124,14 @@ export function navTooltip(item, props = {}) {
 }
 
 // The groups and items this viewer sees: admin-only groups for an Admin, and for anyone else only their items whose
-// `allow` prop is true in `props` (the page's shared props), so no empty Administration heading is ever drawn; an item that needs an optional feature only while the
+// `allow` prop is true in `props` (the page's shared props); a `strict` item follows its `allow` prop for Admins too, so no empty Administration heading is ever drawn; an item that needs an optional feature only while the
 // shared `features` prop switches it on (is true, or equals the item's `featureValue`).
 // While viewing as someone the Administration group hides whole (`viewing`), as the preview is read only.
 export function visibleGroups(isAdmin, features = {}, props = {}, viewing = false) {
     return NAV_GROUPS.filter((group) => !(viewing && group.adminOnly)).map((group) => ({
         ...group,
         items: group.items
-            .filter((item) => isAdmin || !(group.adminOnly || item.admin || item.allow) || (item.allow && props[item.allow] === true))
+            .filter((item) => (isAdmin && !item.strict) || !(group.adminOnly || item.admin || item.allow) || (item.allow && props[item.allow] === true))
             .filter((item) => !(viewing && item.admin))
             .filter((item) => !item.feature || features[item.feature] === (item.featureValue ?? true))
             // Demo mode (a screenshare): the pages with sign-in, feed and server details leave the sidebar; their URLs still work.

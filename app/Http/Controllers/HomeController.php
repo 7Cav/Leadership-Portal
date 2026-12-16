@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Authorization\ScopeResolver;
 use App\Authorization\StaffReportAccess;
 use App\Commands\Capture\AutomaticAttendance;
+use App\Commands\Discord\PingOnDiscord;
+use App\Commands\Discord\PingOnDiscordHandler;
 use App\Commands\Practices\ConfirmClockChange;
 use App\Commands\Practices\PracticeSchedule;
+use App\Commands\Practices\RollcallSetupGaps;
 use App\Commands\Practices\SectionsWithoutSlot;
 use App\Kpi\AutoExcused;
 use App\Kpi\ChainNode;
 use App\Kpi\ChildReport;
 use App\Kpi\ChildReportStatus;
+use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
 use App\Kpi\KpiService;
 use App\Kpi\ReportChain;
@@ -22,16 +26,20 @@ use App\Loa\LoaCoverage;
 use App\Loa\LoaProvenance;
 use App\Loa\LoaReviewQueue;
 use App\Milpac\RosterProvenance;
+use App\Models\DiscordMessage;
 use App\Models\Unit;
 use App\Models\UnitType;
+use App\Models\User;
 use App\Models\WeeklyReport;
 use App\Models\WeeklyReportStatus;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\DemoHistoryRepository;
+use App\Repositories\DiscordRepository;
 use App\Repositories\SectionPracticeRepository;
 use App\Repositories\StaffReportRepository;
 use App\Repositories\TrooperRepository;
 use App\Repositories\UnitGuidonRepository;
+use App\Repositories\UnitLeadRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\WeeklyReportRepository;
 use App\Rollcall\MissingGameIdentities;
@@ -92,13 +100,16 @@ class HomeController extends Controller
         private readonly PracticeSchedule $schedule,
         private readonly SectionsWithoutSlot $sectionsWithoutSlot,
         private readonly ConfirmClockChange $clockChange,
+        private readonly RollcallSetupGaps $setupGaps,
+        private readonly FirstWeek $firstWeek,
     ) {}
 
     public function show(Request $request): Response
     {
         // The week whose report cycle is running: the closing week stays current until its report
-        // deadline passes, so the deadline counted down is never one that already went by.
-        $weekStart = WeekOf::reporting(CarbonImmutable::now());
+        // deadline passes, so the deadline counted down is never one that already went by. A week before the portal was
+        // in use is never due, so on its first days Home opens on the running week instead.
+        $weekStart = $this->firstWeek->clamp(WeekOf::reporting(CarbonImmutable::now()));
         $scope = $this->scope->resolve($request->user());
         $tree = $this->units->tree();
         // The week's reports across the scope, read once: which units sent decides which take part in the week.
@@ -140,8 +151,12 @@ class HomeController extends Controller
             // Demo history is held (#115): the page says its figures include demo weeks (11DEC26).
             'demoHistory' => fn () => app(DemoHistoryRepository::class)->any(),
             'kpis' => $roots->isEmpty() ? null : $this->kpiProps($attendance, $roots, $scope, $weekStart),
-            'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart, $tree),
+            'attention' => $roots->isEmpty() ? null : $this->attentionProps($attendance, $chains, $scope, $weekStart, $tree, $warns),
             'steps' => $this->stepProps($scope, $weekStart, $reports, $sent),
+            // Pings to post (Epic 9, 9.1), by section id: for each section in the step matrix whose roll call is not posted
+            // and whose platoon the viewer may write, its leader, the last ping to them and whether they can be reached on
+            // Discord. Null unless cavbot2 is configured and the matrix shows the running week.
+            'discordPostPings' => fn () => $this->discordPostPings($request->user(), $scope, $weekStart),
             'staffReport' => $this->staffReportProps($request),
             // Troopers in scope with no identity linked for the game their unit plays, by game (read-only). Leaders only
             // (a synced billet, an acting lead or Admin; a preview shows what its target would see): a staff grant reads
@@ -184,7 +199,7 @@ class HomeController extends Controller
         $now = CarbonImmutable::now();
         $weekStart = WeekOf::lastEnded($now);
 
-        if ($now->greaterThan(WeekOf::reportDue($weekStart))) {
+        if ($now->greaterThan(WeekOf::reportDue($weekStart)) || $this->firstWeek->isBefore($weekStart)) {
             return null;
         }
 
@@ -357,13 +372,17 @@ class HomeController extends Controller
      * (`TrooperAttendance::$makeupOwedWeeks`, 2026-10-30) is a `makeup_owed` item, linked to their card on the roll call
      * of the latest week they owe, until a make-up is recorded from a capture, a guest entry or by hand.
      *
+     * A setup gap ({@see RollcallSetupGaps}, milestone 0.9.0) is a `setup_gap` item per code, naming every section in
+     * scope it hits and linked to the first one's roll call, which says it in full. Only with `$warns`: a leader at
+     * battalion level or below, as for the missing identity and practice slot warnings.
+     *
      * @param  Collection<int, Collection<int, TrooperAttendance>>  $attendance  each root's per-trooper rows
      * @param  Collection<int, ChainNode>  $chains
      * @param  Collection<int, int>  $scope
      * @param  Collection<int, Unit>  $tree
-     * @return array{groups: list<array<string, mixed>>, items: list<array<string, mixed>>, totals: array{holding: int, atRisk: int, loaReview: int, makeupOwed: int, clockChange: int}}
+     * @return array{groups: list<array<string, mixed>>, items: list<array<string, mixed>>, totals: array{holding: int, atRisk: int, loaReview: int, makeupOwed: int, clockChange: int, setupGap: int}}
      */
-    private function attentionProps(Collection $attendance, Collection $chains, Collection $scope, CarbonImmutable $weekStart, Collection $tree): array
+    private function attentionProps(Collection $attendance, Collection $chains, Collection $scope, CarbonImmutable $weekStart, Collection $tree, bool $warns = false): array
     {
         // Each unit with the name of the unit above it, so a line names it in words ("2nd Section, 1st Platoon", Story
         // 10.15): two sections share a name across platoons. Read off the tree, never a lazy load.
@@ -414,6 +433,15 @@ class HomeController extends Controller
             ...array_map(fn (array $row) => [...$row, 'week' => $weekStart], $this->clockChange->pendingAmong($sections->values(), $weekStart)),
             ...($current->equalTo($weekStart) ? [] : array_map(fn (array $row) => [...$row, 'week' => $current], $this->clockChange->pendingAmong($sections->values(), $current))),
         ])->unique(fn (array $row) => $row['section']->id.'|'.$row['notice']['at'])->values();
+
+        // Setup a section's roll call needs and does not have ({@see RollcallSetupGaps}), one row per code with the
+        // sections it hits, for the leaders the other setup warnings are for (`$warns`). The practice slot is left out:
+        // Home already warns about it above the page, with the sections named.
+        $setupGaps = collect($warns ? $this->setupGaps->among($sections->keys()) : [])
+            ->flatMap(fn (array $gaps, int $sectionId) => array_map(fn (array $gap) => [...$gap, 'sectionId' => $sectionId], $gaps))
+            ->reject(fn (array $gap) => $gap['code'] === RollcallSetupGaps::NO_PRACTICE_SLOT)
+            ->groupBy('code')
+            ->sortKeys();
 
         return [
             'groups' => $this->holdingGroups($holding, $chains, $byId, $named),
@@ -502,8 +530,17 @@ class HomeController extends Controller
                             : route('roster.index', ['trooper' => $trooper->id]),
                     ];
                 })->all(),
+                ...$setupGaps->take(self::WORKLIST_LIMIT)->map(fn (Collection $rows, string $code) => [
+                    'kind' => 'setup_gap',
+                    'id' => "setup-gap-{$code}",
+                    'code' => $code,
+                    'short' => $rows->first()['short'],
+                    'sections' => $rows->map(fn (array $row) => $named($sections->get($row['sectionId'])))->values()->all(),
+                    // The roll call of the first section it hits, which says it in full.
+                    'href' => route('rollcall.show', ['unit' => $rows->first()['sectionId']]),
+                ])->values()->all(),
             ],
-            'totals' => ['holding' => $holding->count(), 'atRisk' => $atRisk->count(), 'loaReview' => $review->count(), 'makeupOwed' => $owed->count(), 'clockChange' => $clockChanges->count()],
+            'totals' => ['holding' => $holding->count(), 'atRisk' => $atRisk->count(), 'loaReview' => $review->count(), 'makeupOwed' => $owed->count(), 'clockChange' => $clockChanges->count(), 'setupGap' => $setupGaps->count()],
         ];
     }
 
@@ -731,5 +768,53 @@ class HomeController extends Controller
             'onLoa' => $kpis->onLoa,
             'makeups' => $kpis->makeups,
         ];
+    }
+
+    /**
+     * Home's pings to post (Epic 9, 9.1), by section id: `{leader, last, unlinked}` for each section in scope whose roll
+     * call for the running week is not posted, has a leader, and sits under a unit the viewer may write. Null when the page
+     * offers none.
+     *
+     * @param  Collection<int, int>  $scope
+     * @return array<int, array{leader: string, last: array<string, mixed>|null, unlinked: bool}>|null
+     */
+    private function discordPostPings(User $user, Collection $scope, CarbonImmutable $weekStart): ?array
+    {
+        if (! app(PingOnDiscordHandler::class)->available() || ! $weekStart->equalTo(WeekOf::start(CarbonImmutable::now()))) {
+            return null;
+        }
+
+        $write = $this->scope->writeScope($user);
+        $sections = $this->units->sectionsAmong($scope)
+            ->filter(fn (Unit $section) => $section->parent_id !== null && $write->contains($section->parent_id))
+            ->keyBy('id');
+        $posted = $this->practices->forSections($sections->keys()->all(), $weekStart)
+            ->filter(fn ($practice) => $practice->rollcall_posted_at !== null)
+            ->keys()
+            ->all();
+        $sections = $sections->except($posted);
+        $leads = app(UnitLeadRepository::class)->leadsOf($sections->keys()->all());
+        $discord = app(DiscordRepository::class);
+        $latest = $discord->latestFor(PingOnDiscord::POST, $sections->map(fn (Unit $section) => PingOnDiscord::subject($section->id, $weekStart))->values()->all());
+        $unlinked = $discord->unlinked($leads->map(fn ($lead) => $lead->trooper->forum_user_id)->filter()->map(fn ($id) => (int) $id)->values()->all());
+
+        $pings = [];
+
+        foreach ($sections as $section) {
+            $leader = $leads->get($section->id)?->trooper;
+
+            if ($leader === null) {
+                continue;
+            }
+
+            $last = $latest->get(PingOnDiscord::subject($section->id, $weekStart));
+            $pings[$section->id] = [
+                'leader' => $leader->display_name,
+                'last' => $last instanceof DiscordMessage ? DiscordPingController::last($last) : null,
+                'unlinked' => $leader->forum_user_id !== null && isset($unlinked[(int) $leader->forum_user_id]),
+            ];
+        }
+
+        return $pings;
     }
 }

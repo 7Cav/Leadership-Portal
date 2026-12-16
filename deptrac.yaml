@@ -15,7 +15,7 @@
 #   Kpi            → Repository, Model, Support\Time, Loa  # the one shared KPI service (AD-21)
 #   Milpac         → Repository, Model                     # what the Epic 6 pages show: the milpac and the readiness matrix
 #   Loa            → Repository, Model, Support\Time       # LOA source/staleness reader and week coverage (Epic 4)
-#   Rollcall       → Repository, Model                     # the template a unit resolves to (Epic 3)
+#   Rollcall       → Repository, Model, Support\Time       # the template a unit resolves to (Epic 3)
 #   Docs           → Authorization, Model                  # the in-portal guides, read from resources/docs (#408); Controller reaches it (#409)
 #   Bookmarks      → Authorization, Repository, Model, Docs  # the sidebar's bookmarks: which pages may be bookmarked and still opened
 #   Notification   → (nothing)                             # the bell's notification classes, sent from CommandHandler
@@ -31,6 +31,7 @@
 #   Provider       → Controller, CommandHandler, Repository, Model, Integration, Authorization, DB, Kpi  # DI composition root
 #   Tutorial       → Repository, Model, CommandHandler, Authorization, Support\Time, DB, External  # the hands-on tutorial's sandbox: switches the database and fakes the way out
 #   Middleware     → Authorization, Support\Audit, Support\Text, Repository, Bookmarks  # shares + guards the view-as preview (Story 1.13); runs a request as the person an Admin acts as (#379); logs page visits (#382)
+#   ErrorPage      → (nothing)                             # the portal's own error page, from the exception handler
 # Integration is reached from CommandHandler and Sync (and wired by Provider), nothing else.
 # Everything else is forbidden: Controller → Integration (external calls stay out of
 # controllers), Controller → DB, and any reverse edge all fail the build.
@@ -160,6 +161,12 @@ deptrac:
       collectors:
         - type: directory
           value: app/Http/Middleware/.*
+    # The portal's own error page (App\Http\ErrorPage): picked by the exception handler in bootstrap/app.php for a page
+    # opened directly that ends in an error. It reads nothing of the app's own, only the request and Inertia.
+    - name: ErrorPage
+      collectors:
+        - type: classNameRegex
+          value: '#^App\\Http\\ErrorPage$#'
 
   ruleset:
     # The graph, encoded exactly.
@@ -229,9 +236,11 @@ deptrac:
       - Support\Time
     # What the rollcall screen shows and renders from (Epic 3): the template a unit resolves to, and later the
     # roster pre-filled for a week and the BBCode. Read-only. Controller reaches it from the rollcall page (Story 3.11).
+    # Support\Time because a late signature is one given after its Cav week ended (`LateSignature`, `WeekOf`, AD-11).
     Rollcall:
       - Repository
       - Model
+      - Support\Time
     # The in-portal guides (#408): markdown files in resources/docs, not database rows, so not a Repository. Reads only
     # those files and public/guide-img; never the DB or an external system. Authorization because which guides a
     # viewer may read follows their real authority (AD-8) and view-as (AD-9), through the ScopeResolver only.
@@ -333,3 +342,5 @@ deptrac:
       - Support\Time
       # The sidebar's bookmarks, shared with every page.
       - Bookmarks
+    # The error page reaches no other layer.
+    ErrorPage: ~

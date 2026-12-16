@@ -10,6 +10,7 @@ use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitLead;
 use App\Repositories\UnitLeadRepository;
 use App\Repositories\UnitRepository;
+use Illuminate\Support\Collection;
 
 /**
  * A section's chain of command, for the rollcall template's `{{coc}}` code: the command billets of the section and of
@@ -104,6 +105,38 @@ final class ChainOfCommand
         }
 
         return $lines;
+    }
+
+    /**
+     * Every serving trooper who leads `$section` or a unit above it, for the reply reader's check of who opened the roll
+     * call thread: the lead of each unit (an acting lead included) and everyone whose billet maps to it, all the way up
+     * to the regiment. Wider than {@see lines()}, which stops at the battalion and names only the post's billets: a
+     * regimental officer, or a staff billet mapped to a unit in the chain, who posts a section's roll call is still one
+     * of its leaders. Keyed by trooper id.
+     *
+     * @return Collection<int, Trooper>
+     */
+    public function leaders(Unit $section): Collection
+    {
+        $ids = $this->units->chainOf($section)->map(fn (Unit $unit) => $unit->id)->values()->all();
+
+        if ($ids === []) {
+            return new Collection;
+        }
+
+        $leaders = new Collection;
+
+        foreach ($this->commands->teamsOf($ids) as $team) {
+            foreach ($team as $trooper) {
+                $leaders->put($trooper->id, $trooper);
+            }
+        }
+
+        foreach ($this->leads->leadsOf($ids) as $lead) {
+            $leaders->put($lead->trooper->id, $lead->trooper);
+        }
+
+        return $leaders;
     }
 
     /**

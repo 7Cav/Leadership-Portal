@@ -216,9 +216,9 @@ const chip = 'h-8 bg-card px-2.5 text-compact font-normal';
                 <Table class="text-body">
                     <TableHeader>
                         <TableRow class="hover:bg-transparent">
-                            <TableHead class="w-[76px] text-caption">Time</TableHead>
+                            <TableHead class="w-[76px] text-caption max-sm:w-[60px] max-sm:pr-0">Time</TableHead>
                             <TableHead class="text-caption">What happened</TableHead>
-                            <TableHead class="w-[34%] text-caption">Reason</TableHead>
+                            <TableHead class="w-[34%] text-caption max-sm:hidden">Reason</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody v-for="group in groups" :key="group.day" :data-testid="`day-${group.day}`">
@@ -233,7 +233,7 @@ const chip = 'h-8 bg-card px-2.5 text-compact font-normal';
                             :data-testid="`entry-row-${entry.id}`"
                             @click="open(entry)"
                         >
-                            <TableCell class="px-4 py-2.5 align-top font-mono text-caption text-muted-foreground">{{ zuluTime(entry.created_at) }}</TableCell>
+                            <TableCell class="px-4 py-2.5 align-top font-mono text-caption text-muted-foreground max-sm:pr-0">{{ zuluTime(entry.created_at) }}</TableCell>
                             <TableCell class="px-4 py-2.5 whitespace-normal">
                                 <button type="button" class="rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" :data-testid="`open-entry-${entry.id}`" @click.stop="open(entry)">
                                     <span :class="entry.actor === 'System' ? 'text-muted-foreground' : 'font-medium'">{{ entry.actor }}</span>
@@ -241,8 +241,10 @@ const chip = 'h-8 bg-card px-2.5 text-compact font-normal';
                                 </button>
                                 <span v-if="entry.onBehalfOf" class="ml-1.5 text-caption text-destructive" data-testid="on-behalf-of">acting as {{ entry.onBehalfOf }}</span>
                                 <span class="block text-compact text-muted-foreground" :data-testid="`subject-${entry.id}`">{{ target(entry) }}</span>
+                                <!-- On a phone the reason goes under the entry, in place of its own column. -->
+                                <span v-if="entry.reason" class="mt-0.5 block text-compact sm:hidden">Reason: {{ entry.reason }}</span>
                             </TableCell>
-                            <TableCell class="px-4 py-2.5 text-compact whitespace-normal">
+                            <TableCell class="px-4 py-2.5 text-compact whitespace-normal max-sm:hidden">
                                 <template v-if="entry.reason">{{ entry.reason }}</template>
                                 <span v-else class="text-muted-foreground"><span aria-hidden="true">–</span><span class="sr-only">None given</span></span>
                             </TableCell>

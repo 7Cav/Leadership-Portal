@@ -9,17 +9,20 @@ use App\Models\CavBillet;
 use App\Models\CavBilletAcknowledgement;
 use App\Models\ChangelogEntry;
 use App\Models\ChangelogState;
-use App\Models\CounselingRecord;
 use App\Models\Course;
 use App\Models\CrossSectionSighting;
+use App\Models\ExcusedWeekOverride;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
 use App\Models\Game;
 use App\Models\GameServer;
+use App\Models\IcsAutoAdd;
+use App\Models\IcsBotSend;
 use App\Models\IcsKindOverride;
 use App\Models\IcsRecord;
 use App\Models\IdentitySource;
 use App\Models\Loa;
+use App\Models\PlatoonFtx;
 use App\Models\PlatoonTrainingTopic;
 use App\Models\PortalRoleGrant;
 use App\Models\ReportEditRequest;
@@ -60,7 +63,7 @@ use Illuminate\Support\Str;
  * and worked out again from the stored target for an older entry that has none.
  *
  * Reads only relations already loaded (see {@see RELATIONS}), so it never queries on its own. Only the fields listed in
- * {@see FIELDS} are ever shown as changes: free text such as a counseling reason or a report's notes stays out.
+ * {@see FIELDS} are ever shown as changes: free text such as a report's notes stays out.
  */
 final class AuditSubject
 {
@@ -73,16 +76,19 @@ final class AuditSubject
         SectionPracticeSlot::class => ['section'],
         BattalionSetting::class => ['unit'],
         UnitAccountabilitySetting::class => ['unit'],
-        CounselingRecord::class => ['trooper'],
         UnitGuidon::class => ['unit'],
         UnitPatch::class => ['unit'],
         IcsRecord::class => ['trooper', 'unit'],
         IcsKindOverride::class => ['trooper', 'unit'],
+        IcsBotSend::class => ['trooper', 'unit'],
+        IcsAutoAdd::class => ['unit'],
+        ExcusedWeekOverride::class => ['trooper', 'section'],
         Template::class => ['company', 'section'],
         TemplateVersion::class => ['template.company', 'template.section'],
         UnitTemplateChoice::class => ['unit', 'template'],
         PlatoonTrainingTopic::class => ['unit'],
         TrainingPlan::class => ['unit'],
+        PlatoonFtx::class => ['platoon'],
         CrossSectionSighting::class => ['trooper', 'practice.section'],
         TrooperCourse::class => ['trooper', 'course'],
         TrooperGameIdentity::class => ['trooper', 'game'],
@@ -103,7 +109,6 @@ final class AuditSubject
         WeeklyReport::class => ['status' => 'Status', 'unlocked_until' => 'Unlocked until'],
         StaffReport::class => ['attended' => 'Attended', 'practice_type' => 'Practice type', 'ftx_date' => 'FTX date', 'presence_type' => 'Presence', 'office_hour_date' => 'Office hour', 'public_server_check' => 'Public server check', 'public_server_minutes' => 'Public server minutes', 'public_server_reason' => 'Public server reason', 'unlocked_until' => 'Unlocked until'],
         BattalionSetting::class => ['presence_minimum_minutes' => 'Presence minimum'],
-        CounselingRecord::class => ['type' => 'Type', 'kind' => 'For', 'counseled_on' => 'Dated'],
         ChangelogEntry::class => ['date' => 'Date', 'body' => 'Text', 'major' => 'Major', 'technical' => 'Technical'],
         ChangelogState::class => ['technical_enabled' => 'Technical entries'],
         RoadmapItem::class => ['title' => 'Title', 'month' => 'Month', 'status' => 'Status', 'epic_id' => 'Epic', 'issue_number' => 'Issue'],
@@ -111,8 +116,10 @@ final class AuditSubject
         UnitGuidon::class => ['format' => 'Format', 'primary_color' => 'Primary color', 'secondary_color' => 'Secondary color', 'top_left_text' => 'Top text', 'bottom_right_text' => 'Bottom text', 'large_text' => 'Large text'],
         UnitPatch::class => ['width' => 'Width', 'height' => 'Height', 'source' => 'Source', 'source_url' => 'From'],
         IcsKindOverride::class => ['type' => 'ICS', 'from_unit' => 'From'],
+        IcsBotSend::class => ['status' => 'Forum PM', 'error' => 'Why not sent'],
         Template::class => ['name' => 'Name', 'enabled' => 'Switched on'],
         TrainingPlan::class => ['status' => 'Status'],
+        PlatoonFtx::class => ['title' => 'Name', 'starts_at' => 'Starts', 'ends_at' => 'Ends'],
         ReportEditRequest::class => ['status' => 'Edit request'],
         PlatoonTrainingTopic::class => ['subject' => 'Topic', 'enforced' => 'Enforced'],
         TrooperCourse::class => ['status' => 'Status'],
@@ -203,8 +210,6 @@ final class AuditSubject
             $target instanceof SectionPracticeSlot => 'Practice slot '.$unit($rel($target, 'section')),
             $target instanceof BattalionSetting => 'Presence minimum '.$unit($rel($target, 'unit')),
             $target instanceof UnitAccountabilitySetting => 'Accountability options '.$unit($rel($target, 'unit')),
-            $target instanceof CounselingRecord => ($target->type?->short() ?? 'Counseling record').' for '.$trooper($rel($target, 'trooper'))
-                .($target->counseled_on !== null ? ' dated '.WeekLabel::date($target->counseled_on) : ''),
             $target instanceof ChangelogEntry => 'Changelog entry '.($target->date !== null ? WeekLabel::date($target->date).' ' : '')
                 .'"'.Str::limit(ChangelogEntry::plainText((string) $target->body), 60).'"',
             $target instanceof ChangelogState => 'Changelog settings',
@@ -213,13 +218,18 @@ final class AuditSubject
             $target instanceof UnitGuidon => 'Guidon of '.$unit($rel($target, 'unit')),
             $target instanceof UnitPatch => 'Patch of '.$unit($rel($target, 'unit')),
             $target instanceof IcsRecord => 'ICS for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
+            $target instanceof IcsBotSend => 'ICS PM for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
+            $target instanceof IcsAutoAdd => 'Auto-add to new ICS PMs, '.$unit($rel($target, 'unit')),
             $target instanceof IcsKindOverride => 'ICS kind for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'unit')),
+            $target instanceof ExcusedWeekOverride => 'Counted week of '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'section')).$week($target->week_start),
             $target instanceof TemplateVersion => self::template($rel($target, 'template'), $unit).', version '.$target->version,
             $target instanceof Template => self::template($target, $unit),
             $target instanceof UnitTemplateChoice => 'Template pick of '.$unit($rel($target, 'unit'))
                 .($rel($target, 'template') !== null ? ': "'.$rel($target, 'template')->name.'"' : ''),
             $target instanceof PlatoonTrainingTopic => 'Training topic '.$unit($rel($target, 'unit')).$week($target->week_start),
             $target instanceof TrainingPlan => 'Training plan '.$unit($rel($target, 'unit')).', '.$target->month,
+            $target instanceof PlatoonFtx => 'Platoon FTX '.$unit($rel($target, 'platoon')).' "'.Str::limit((string) $target->title, 60).'"'
+                .($target->starts_at !== null ? ', '.WeekLabel::date($target->starts_at) : ''),
             $target instanceof CrossSectionSighting => $trooper($rel($target, 'trooper')).' at '.$unit($rel($target, 'practice.section')).$week($target->week_start),
             $target instanceof TrooperCourse => ($rel($target, 'course')?->name ?? 'A course').' for '.$trooper($rel($target, 'trooper')),
             $target instanceof TrooperGameIdentity => ($rel($target, 'game')?->name ?? 'Game').' identity of '.$trooper($rel($target, 'trooper')),

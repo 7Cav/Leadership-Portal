@@ -4,6 +4,13 @@
 # Fixed, so the volumes keep their names when the stack directory is renamed.
 name: portal
 
+# Rotated by size so the logs cannot fill the host disk: at most 5 files of 10 MB per container (docker/README.md).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 x-app: &app
   image: 7cav/leadership-portal:${IMAGE_TAG:?set IMAGE_TAG in .env}
   restart: unless-stopped
@@ -12,13 +19,25 @@ x-app: &app
     DB_CONNECTION: mysql
     DB_HOST: portal-db
     DB_PORT: 3306
-    # .env also supplies Compose's MYSQL_ROOT_PASSWORD, but app processes never need it.
+    # .env also supplies Compose's MYSQL_ROOT_PASSWORD and the migration account, but app processes never need them.
     DB_ROOT_PASSWORD: ""
-    LOG_CHANNEL: stderr
+    DB_MIGRATE_USERNAME: ""
+    DB_MIGRATE_PASSWORD: ""
+    # stderr, plus Slack once .env sets LOG_SLACK_WEBHOOK_URL (config/logging.php).
+    LOG_CHANNEL: container
+  logging: *logging
   volumes:
     # A folder next to this file, not a named volume, so a backup of the stack directory holds the uploads.
     - ./data/storage:/var/www/html/storage/app
   networks: [internal]
+  # The image runs as www-data (uid 33) and nginx listens on 8080, so no process needs a capability or a setuid
+  # binary. s6-overlay starts without either.
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  # Per container, so a runaway job or request can't starve the host. Size them from `docker stats` (docker/README.md).
+  mem_limit: ${APP_MEM_LIMIT:-1g}
+  cpus: ${APP_CPUS:-1}
+  pids_limit: ${APP_PIDS_LIMIT:-512}
   depends_on:
     mysql:
       condition: service_healthy
@@ -30,8 +49,11 @@ services:
     container_name: portal-app
     environment:
       <<: *app-env
-      # Runs migrate --force and config/route/view/event caching on every start.
+      # Runs migrate --force and config/route/view/event caching on every start. Once the app runs with a DML-only
+      # account (docker/mysql/create-app-user.sql), set AUTORUN_LARAVEL_MIGRATION=false in .env and migrate with
+      # the `migrate` service below instead, which uses the full-rights account.
       AUTORUN_ENABLED: "true"
+      AUTORUN_LARAVEL_MIGRATION: ${AUTORUN_LARAVEL_MIGRATION:-true}
       AUTORUN_LARAVEL_STORAGE_LINK: "false"
       # The image's nginx would otherwise put the Cloudflare client address in REMOTE_ADDR. Laravel then sees
       # no trusted proxy, ignores X-Forwarded-Proto and builds http:// URLs. Laravel alone reads the proxy
@@ -73,18 +95,37 @@ services:
       portal-app:
         condition: service_healthy
 
+  # A one-off: `docker compose run --rm migrate`, before `up`. It uses DB_MIGRATE_USERNAME, the account that may
+  # change the schema, and falls back to DB_USERNAME while that is unset.
+  migrate:
+    <<: *app
+    profiles: [migrate]
+    restart: "no"
+    command: ["php", "/var/www/html/artisan", "migrate", "--force"]
+    environment:
+      <<: *app-env
+      DB_USERNAME: ${DB_MIGRATE_USERNAME:-${DB_USERNAME}}
+      DB_PASSWORD: ${DB_MIGRATE_PASSWORD:-${DB_PASSWORD}}
+
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
     container_name: portal-db
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:?set DB_DATABASE in .env}
-      MYSQL_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      # The image gives this account every privilege on the database, on the first start only, so it is the
+      # migration account when one is set.
+      MYSQL_USER: ${DB_MIGRATE_USERNAME:-${DB_USERNAME:?set DB_USERNAME in .env}}
+      MYSQL_PASSWORD: ${DB_MIGRATE_PASSWORD:-${DB_PASSWORD:?set DB_PASSWORD in .env}}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
     volumes:
       - mysql:/var/lib/mysql
     networks: [internal]
+    logging: *logging
+    # The entrypoint starts as root and drops to the mysql user with gosu, so the default capabilities stay.
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${MYSQL_MEM_LIMIT:-1g}
+    pids_limit: ${MYSQL_PIDS_LIMIT:-512}
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s

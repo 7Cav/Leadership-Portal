@@ -21,7 +21,8 @@ use TypeError;
  * `parent_id` (AD-18). It composes the shared pieces rather than re-deriving anything (AD-21):
  * a sent unit shows its frozen `ReportSnapshot`, an unsent leaf its live `KpiService` figures, an
  * unsent non-leaf `RollupKpis`' sum of its children's sent snapshots (AD-13), and the delta comes
- * from `KpiDelta` against the prior week's sent snapshot, as `WeeklyReportKpis` computes it.
+ * from `KpiDelta` against the prior week's sent snapshot, as `WeeklyReportKpis` computes it: none while
+ * either week is a roll-up short of a child's report (#625).
  *
  * A line unit with no report to roll up is not in the chain (#442, #478, the one test in
  * {@see Headcount::reportingLineUnits()}): an empty section, or a unit with no section under it that
@@ -106,7 +107,10 @@ final class ReportChain
         // a leaf its live KPIs, `none()` when nobody is assigned to it (`forSectionsWithin`).
         $kpis = $children->isEmpty() ? $liveSections->get($unit->id, UnitKpis::none()) : $rollup?->kpis;
         $prior = $priorFrozen[$unit->id] ?? null;
-        $delta = $kpis !== null && $prior !== null ? KpiDelta::between($kpis, $prior->kpis) : null;
+        // As the report page does (#625, `WeeklyReportKpis`): no change while either week is a roll-up short of a
+        // child's report, since the two weeks would sum different units and the change would only be the missing ones.
+        $comparable = $prior !== null && ($rollup?->isComplete() ?? true) && $prior->missingChildren === [];
+        $delta = $kpis !== null && $comparable ? KpiDelta::between($kpis, $prior->kpis) : null;
 
         return new ChainNode($unit, $report, $kpis, $delta, $rollup, $childNodes);
     }

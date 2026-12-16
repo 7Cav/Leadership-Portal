@@ -10,7 +10,7 @@ import { focusNextAfter, isPlainTab } from '@/lib/listboxTab';
 // you type. The search ignores case, and a Cav name's dot also matches a space ("pike s" finds Pike.S). Enter or Tab
 // in the search box picks the top row; Tab then moves on to the next field.
 //
-// `options` are `{ value, label, keywords?, group?, depth?, disabled? }`, listed in the order given (rows sharing a
+// `options` are `{ value, label, description?, keywords?, group?, depth?, disabled? }` (`description` is a muted line under the label), listed in the order given (rows sharing a
 // `group` sit under that heading; `depth` indents a row under its parent, for a unit tree). `anyLabel` adds a first row that sets `anyValue` (a filter's "Any user", a form's "No
 // game"). With `name`, a hidden input carries the value for a plain form submit.
 defineOptions({ inheritAttrs: false });
@@ -149,7 +149,11 @@ function onCloseAutoFocus(event) {
                             :style="option.depth ? { paddingLeft: `${0.5 + option.depth * 0.875}rem` } : undefined"
                             @select="pick(option.value)"
                         >
-                            <span data-name>{{ option.label }}</span>
+                            <span v-if="option.description" class="flex min-w-0 flex-col">
+                                <span data-name>{{ option.label }}</span>
+                                <span class="text-caption text-muted-foreground" data-description>{{ option.description }}</span>
+                            </span>
+                            <span v-else data-name>{{ option.label }}</span>
                             <span v-if="extra(option)" hidden aria-hidden="true">{{ extra(option) }}</span>
                             <PhCheck v-if="selected && same(option.value, selected.value)" class="ml-auto" aria-label="Selected" />
                         </CommandItem>

@@ -45,6 +45,7 @@ class TrainingPlanController extends Controller
         private readonly TrainingPlanRepository $plans,
         private readonly TrainingPlanRules $rules,
         private readonly TrooperRepository $troopers,
+        private readonly PlatoonFtxController $ftxes,
     ) {}
 
     public function show(Request $request, int $unit, ?string $month = null): Response
@@ -89,6 +90,8 @@ class TrainingPlanController extends Controller
             'canEdit' => ! $previewing && $this->rules->mayWrite($request->user(), $unit),
             'canReview' => ! $previewing && $this->rules->mayReview($request->user(), $unit),
             'company' => ($company = $this->units->owningCompany($unit)) === null ? null : $this->unitProps($company),
+            // The platoon's FTXs this month (13DEC26), and what scheduling a new one offers.
+            ...$this->ftxes->props($request->user(), $unit, $weeks, $previewing),
         ]);
     }
 
@@ -155,6 +158,8 @@ class TrainingPlanController extends Controller
         $unit = $this->scope->resolve($request->user())->contains($unitId) ? $this->units->find($unitId) : null;
 
         if ($unit === null) {
+            // Every unit is in an Admin's scope: to them a missing unit is a 404, not "outside your scope".
+            abort_if($this->scope->isAdmin($request->user()) && $this->units->find($unitId) === null, 404);
             abort(403, 'That unit is outside your scope.');
         }
 

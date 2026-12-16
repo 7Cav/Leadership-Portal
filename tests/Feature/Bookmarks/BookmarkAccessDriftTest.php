@@ -44,6 +44,7 @@ function driftPages(array $tree): array
         ['settings.activity-log', []],
         ['settings.placement-changes', []],
         ['settings.roster-sync', []],
+        ['settings.who-can-sign-in', []],
         ['settings.demo-data', []],
     ];
 }

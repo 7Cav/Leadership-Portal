@@ -6,14 +6,18 @@ use App\Commands\Capture\CaptureSources;
 use App\Commands\Capture\TelemetryCredentials;
 use App\Integration\BattleMetrics\BattleMetricsApi;
 use App\Integration\Cav\CavApi;
+use App\Integration\Cavbot\CavbotApi;
 use App\Integration\Crcon\CrconApi;
+use App\Integration\Dragnet\DragnetApi;
 use App\Integration\Forum\ForumApi;
 use App\Integration\GoogleDrive\GoogleDriveApi;
 use App\Integration\GoogleSheets\GoogleSheetsApi;
 use App\Integration\GoogleSheets\SheetsClient;
+use App\Integration\MasterReportSheet\MasterReportSheetApi;
 use App\Integration\Nightwatch\NightwatchApi;
 use App\Integration\Steam\SteamApi;
 use App\Kpi\EchelonReportKpiSource;
+use App\Kpi\FirstWeek;
 use App\Kpi\ReportKpiSource;
 use App\Models\TelemetryInterface;
 use App\Repositories\GameServerRepository;
@@ -38,6 +42,8 @@ class AppServiceProvider extends ServiceProvider
         // terminating callback below see the same state.
         $this->app->singleton(TutorialSandbox::class);
         $this->app->terminating(fn () => $this->app->make(TutorialSandbox::class)->leave());
+        // The first week the portal was in use, read once per request (or job) however many pages and props ask.
+        $this->app->scoped(FirstWeek::class);
         $this->separateSessionAndCacheConnection();
 
         // The Forum OAuth2 seam (AD-3). Config carries the client secret from env only
@@ -49,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(CavApi::class, fn () => new CavApi(config('services.cav')));
 
         // The CRCON presence seam (AD-3, Story 7.3). Key and URL come from config (env only, AD-23).
+        $this->app->singleton(CavbotApi::class, fn () => new CavbotApi(config('services.cavbot')));
         $this->app->singleton(CrconApi::class, fn () => new CrconApi(config('services.crcon')));
 
         // The BattleMetrics presence seam (AD-3, Story 7.4). Key and server id come from config (env only, AD-23).
@@ -62,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
             TelemetryInterface::Crcon->value => config('services.crcon'),
             TelemetryInterface::BattleMetrics->value => config('services.battlemetrics'),
             TelemetryInterface::Nightwatch->value => config('services.nightwatch'),
+            TelemetryInterface::Dragnet->value => config('services.dragnet'),
         ]));
 
         // Which servers a practice capture reads (Story 7.5, #388, #389): a game's selected training servers, each by
@@ -77,18 +85,26 @@ class AppServiceProvider extends ServiceProvider
             config('services.nightwatch'),
             $app->make(GameServerRepository::class),
             $app->make(TelemetryCredentials::class),
+            $app->make(DragnetApi::class),
         ));
+
+        // The DCS Dragnet presence seam (AD-3, #155). Key and URL come from config (env only, AD-23).
+        $this->app->singleton(DragnetApi::class, fn () => new DragnetApi(config('services.dragnet')));
 
         // The Nightwatch WARDOGS presence seam (AD-3, Story 7.10). Key and server ids come from config (env only, AD-23).
         $this->app->singleton(NightwatchApi::class, fn () => new NightwatchApi(config('services.nightwatch')));
 
-        // The Google Drive seam for counseling documents (AD-3, #381). The service account's email, key and the folder
-        // id come from config (env only, AD-23).
+        // The Google service account seam (AD-3) the Sheets push below signs in through. Its email and key come from
+        // config (env only, AD-23).
         $this->app->singleton(GoogleDriveApi::class, fn () => new GoogleDriveApi(config('services.google_drive')));
 
         // The reports Google Sheet the weekly staff reports are copied to, signed in as the same service account. The
         // spreadsheet id and tab names come from config (env only, AD-23).
         $this->app->singleton(SheetsClient::class, fn ($app) => new GoogleSheetsApi($app->make(GoogleDriveApi::class), config('services.google_sheets')));
+
+        // S6 HQ's endpoint for the Master report sheet (#185): every sent staff report and section report is posted to it.
+        // The URL and API key come from config (env only, AD-23).
+        $this->app->singleton(MasterReportSheetApi::class, fn () => new MasterReportSheetApi(config('services.master_report_sheet')));
 
         // Repository contracts (AD-2), each with exactly one implementation registered today,
         // bound by convention — see RepositoryServiceBinder.
@@ -149,12 +165,16 @@ class AppServiceProvider extends ServiceProvider
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // The shell's trooper search: the client waits for a pause in typing, so a person searching stays far below this.
+        // CSV exports (roster, readiness matrix, roll-up): each builds a whole page's table, so a user gets a few a minute.
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         RateLimiter::for('trooper-search', fn (Request $request) => Limit::perMinute(60)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // Every audited write without a bucket of its own below (#453): rollcall fireteams, unmatched players, confirming
         // and marking posted, guests, the platoon topic, training plans, game identities, templates, view as and act as,
-        // counseling corrections, and the Admin settings writes. Each request writes an audit row, so one account
+        // and the Admin settings writes. Each request writes an audit row, so one account
         // looping them could flood the log. One bucket per user across all of them; a leader working through a rollcall
         // or an Admin through the settings stays far below this. AuditedWriteThrottleTest fails on a write route
         // without a throttle.
@@ -181,12 +201,6 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('report-sends', fn (Request $request) => Limit::perMinute(10)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
-        // Filing a DCS or LOR (#381) stores a PDF of up to 10 MB on the server's own disk, so it has a bucket of its own,
-        // far below the shared one: 10 a minute per user still covers a leader filing a stack of old paperwork, and keeps
-        // one account from filling the disk at 600 MB a minute.
-        RateLimiter::for('counseling-uploads', fn (Request $request) => Limit::perMinute(10)
-            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
-
         // Fetching the game servers (#389) asks every telemetry interface over HTTP on the request, so it is capped
         // per Admin like the manual syncs.
         RateLimiter::for('server-fetch', fn (Request $request) => Limit::perMinute(5)
@@ -195,6 +209,11 @@ class AppServiceProvider extends ServiceProvider
         // "Fill in from game server" on Game identities asks the game's CRCON servers on the request, one player at a
         // time, so it is capped per user: 20 a minute is far above filling in identities by hand.
         RateLimiter::for('platform-lookup', fn (Request $request) => Limit::perMinute(20)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        // "Find missing IDs" on Game identities (#1002) queues a run that reads every training server over weeks, so
+        // it is capped per user: a few an hour is plenty, since the run takes minutes and the result waits on the page.
+        RateLimiter::for('game-identity-auto-link', fn (Request $request) => Limit::perHour(4)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // Manual leave sync (Story 4.2), on the same terms. SyncLoasJob is unique too, but a full
@@ -218,9 +237,23 @@ class AppServiceProvider extends ServiceProvider
         // The public unit patches (#757): a page of forum posts or a wiki table shows many at once, cached for an hour.
         RateLimiter::for('unit-patches', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
 
+        // What the wiki shows from the portal (#888): a wiki page shows several guidons and an order of battle at once,
+        // and each answer is cached, so the bucket is as generous as the patches'.
+        RateLimiter::for('wiki-feed', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+
         // Patch uploads (#757): each one is decoded and redrawn, and a unit changes its patch rarely, so one a minute per
         // person (07DEC26).
         RateLimiter::for('patch-uploads', fn (Request $request) => Limit::perMinute(1)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        // The pages anyone may open without signing in (`/`, the login screen, the security report link), keyed by
+        // address like the sign-in handshake next to them. A person opens each a few times a visit. Applied by
+        // ThrottlePublicPages, which runs before the session starts.
+        RateLimiter::for('public-pages', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+
+        // Starting the tutorial, or starting it over, builds a fresh practice copy each time, so the two share a small
+        // bucket of their own per person rather than the general one.
+        RateLimiter::for('tutorial-starts', fn (Request $request) => Limit::perMinute(6)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('practice-capture', fn (Request $request) => Limit::perMinute(10)
