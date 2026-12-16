@@ -5,6 +5,7 @@ import cases from '../../../../../tests/Fixtures/bbcode-templates.json';
 import TemplateEditor from '../TemplateEditor.vue';
 import { readDom } from '@/lib/templateDom';
 import { icsGrammar } from '@/lib/icsTemplate';
+import { EMOJI_GROUPS } from '@/lib/forumEmoji';
 import { STARTER } from '@/lib/__tests__/templateStarter';
 
 // The rollcall template editor (#704): a visual mode, a Source tab, a toolbar that works in both, and the syntax checked
@@ -348,9 +349,10 @@ describe('the emoji picker', () => {
         pickButton(':grinning:').click();
         await flushPromises();
 
-        expect(wrapper.props('modelValue')).toBe('Good:grinning: job');
-        expect(surface().textContent).toContain('Good:grinning: job');
+        expect(wrapper.props('modelValue')).toBe('Good :grinning: job');
+        expect(surface().textContent).toContain('Good :grinning: job');
         expect(picker()).toBeNull();
+        expect(document.activeElement).toBe(surface());
     });
 
     it('puts a smilie in place of the selection in the Source tab', async () => {
@@ -388,7 +390,7 @@ describe('the emoji picker', () => {
         pickButton(':cavdab:').click();
         await flushPromises();
 
-        expect(wrapper.props('modelValue')).toBe('Hello:cavdab: {{display_name}}');
+        expect(wrapper.props('modelValue')).toBe('Hello :cavdab: {{display_name}}');
         expect(wrapper.find('[data-testid="template-problem"]').exists()).toBe(false);
     });
 
@@ -427,7 +429,8 @@ describe('the emoji picker', () => {
         expect(document.activeElement.dataset.emojiCode).toBe(':)');
         await key(document.activeElement, 'ArrowDown');
         const below = document.activeElement.dataset.emojiCode;
-        expect(below).not.toBe(':)');
+        // The next row of eight.
+        expect(below).toBe(EMOJI_GROUPS[0].entries[9].code);
         await key(document.activeElement, 'ArrowUp');
         expect(document.activeElement.dataset.emojiCode).toBe(':)');
         await key(document.activeElement, 'ArrowUp');
@@ -446,6 +449,19 @@ describe('the emoji picker', () => {
         await key(picker().querySelector('[data-testid="emoji-picker-search"]'), 'Escape');
         expect(picker()).toBeNull();
         expect(document.activeElement).toBe(surface());
+    });
+
+    it('goes back to the Source tab on Esc, with the selection it had', async () => {
+        editor('a xx b');
+        await openMode('source');
+        source().focus();
+        source().setSelectionRange(2, 4);
+        source().dispatchEvent(new Event('select'));
+        await openEmoji();
+        await key(picker().querySelector('[data-testid="emoji-picker-search"]'), 'Escape');
+
+        expect(document.activeElement).toBe(source());
+        expect([source().selectionStart, source().selectionEnd]).toEqual([2, 4]);
     });
 
     it('is off while read-only', () => {

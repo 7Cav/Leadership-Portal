@@ -51,17 +51,41 @@ const SMILIE = new RegExp(
         .join('|'),
     'g',
 );
-// The shortname pattern of the forum's emoji library (JoyPixels' `shortcodeRegexp`).
-const SHORTNAME = /:[-+\w]+:/g;
+// A shortname as the forum reads it when a post is saved (`XF\Str\EmojiFormatter::formatShortnameToEmojiExceptions`):
+// not against a letter, digit or underscore on either side (`\B`), in any case. Its pattern is Unicode (`/u`), so a
+// word character is any letter or digit, as in `:piñata:`.
+const WORD = '[\\p{L}\\p{N}\\p{Mn}\\p{Pc}]';
+const SHORTNAME = new RegExp(`(?<!${WORD}):(?:[-+]|${WORD})+:(?!${WORD})`, 'gu');
+/** Whether `code` has the shape of a `:shortname:`, which the forum reads only apart from a letter or digit. */
+export const isShortname = (code) => new RegExp(`^:(?:[-+]|${WORD})+:$`, 'u').test(code);
+/** Whether `character` is one the forum counts as part of a word, beside which a `:shortname:` is not read. */
+export const isWordCharacter = (character) => new RegExp(`^${WORD}$`, 'u').test(character ?? '');
+// A shortname that is a smilie text in any case stays text then, for the smilie pass (`ShortToEmoji`'s exceptions).
+const SMILIE_SHORTNAMES = new Set([...SMILIE_TEXTS.keys()].map((text) => text.toLowerCase()));
 
 function shortnames(text) {
     const out = [];
     let last = 0;
     for (const match of text.matchAll(SHORTNAME)) {
-        const known = SHORTNAMES.get(match[0]);
+        const lower = match[0].toLowerCase();
+        const known = SMILIE_SHORTNAMES.has(lower) ? null : SHORTNAMES.get(lower);
         if (!known) continue;
-        if (match.index > last) out.push(text.slice(last, match.index));
+        if (match.index > last) out.push(...smilies(text.slice(last, match.index)));
         out.push({ code: match[0], ...known });
+        last = match.index + match[0].length;
+    }
+    if (last < text.length) out.push(...smilies(text.slice(last)));
+
+    return out;
+}
+
+function smilies(text) {
+    const out = [];
+    let last = 0;
+    for (const match of text.matchAll(SMILIE)) {
+        if (match.index > last) out.push(text.slice(last, match.index));
+        const { code: _code, texts: _texts, ...smilie } = SMILIE_TEXTS.get(match[0]);
+        out.push({ code: match[0], ...smilie });
         last = match.index + match[0].length;
     }
     if (last < text.length) out.push(text.slice(last));
@@ -70,24 +94,15 @@ function shortnames(text) {
 }
 
 /**
- * Text split into plain pieces and the emoji the forum would show in it, in order. As XenForo renders a post: every
- * smilie text is replaced first, wherever it is (so `:cool:` is the smilie 😎), then each known `:shortname:` in what is
- * left. An unknown `:word:` stays text.
+ * Text split into plain pieces and the emoji the forum would show in it, in order. As the forum does it: when a post is
+ * saved, each known `:shortname:` that is not itself a smilie text becomes its emoji (so `:ok_hand:` is 👌, not the `:o`
+ * smilie and text); when it is shown, every smilie text left is replaced, wherever it is (so `:cool:` is the smilie 😎).
+ * An unknown `:word:` stays text.
  *
  * @returns {(string | Emoji)[]}
  */
 export function splitEmoji(text) {
-    const out = [];
-    let last = 0;
-    for (const match of String(text ?? '').matchAll(SMILIE)) {
-        if (match.index > last) out.push(...shortnames(text.slice(last, match.index)));
-        const { code: _code, texts: _texts, ...smilie } = SMILIE_TEXTS.get(match[0]);
-        out.push({ code: match[0], ...smilie });
-        last = match.index + match[0].length;
-    }
-    if (last < String(text ?? '').length) out.push(...shortnames(text.slice(last)));
-
-    return out;
+    return shortnames(String(text ?? ''));
 }
 
 const ROW_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
@@ -95,9 +110,9 @@ const ROW_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
 /**
  * Where a key moves the focus in the picker's grid: groups of `sizes` entries, each laid out in rows of `columns` from
  * its own first row. Left and right go along the entries in order, across groups; up and down go to the row above or
- * below, its own group's or the next one's, at the same column or the nearest place in that row. Home and End go to the
- * first and the last entry. Null for up from the first row, which leaves the grid (back to the search); undefined for a
- * key that does not move.
+ * below, its own group's or the neighbouring one's, at the same column or the nearest place in that row. Home and End
+ * go to the first and the last entry. Null for up from the first row, which leaves the grid (back to the search); down
+ * from the last row stays where it is; undefined for a key that does not move.
  *
  * @param {number[]} sizes
  * @param {number} columns

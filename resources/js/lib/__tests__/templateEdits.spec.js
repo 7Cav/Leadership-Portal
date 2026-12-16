@@ -90,8 +90,19 @@ describe('the code picker', () => {
 
 describe('the emoji picker', () => {
     it('puts the code in at the cursor, the cursor after it', () => {
-        expect(insertEmoji('Good job', 4, 4, ':grinning:')).toEqual({ source: 'Good:grinning: job', start: 14, end: 14 });
+        expect(insertEmoji('Good  job', 5, 5, ':grinning:')).toEqual({ source: 'Good :grinning: job', start: 15, end: 15 });
         expect(insertEmoji('ok', 2, 2, '(y)')).toEqual({ source: 'ok(y)', start: 5, end: 5 });
+    });
+
+    it('keeps a space between a :shortname: and a letter or digit, which the forum would not read it beside', () => {
+        expect(insertEmoji('Good job', 4, 4, ':grinning:')).toEqual({ source: 'Good :grinning: job', start: 15, end: 15 });
+        expect(insertEmoji('ab', 1, 1, ':grinning:')).toEqual({ source: 'a :grinning: b', start: 13, end: 13 });
+        expect(insertEmoji('(x)', 1, 2, ':grinning:')).toEqual({ source: '(:grinning:)', start: 11, end: 11 });
+        expect(insertEmoji('señor', 5, 5, ':grinning:').source).toBe('señor :grinning:');
+    });
+
+    it('puts a smilie such as :) in as it is, since the forum reads it anywhere', () => {
+        expect(insertEmoji('ab', 1, 1, ':)')).toEqual({ source: 'a:)b', start: 3, end: 3 });
     });
 
     it('puts it in place of a selection, inside formatting too', () => {

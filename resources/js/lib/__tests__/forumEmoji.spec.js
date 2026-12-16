@@ -68,6 +68,35 @@ describe('finding codes in text', () => {
         expect(splitEmoji('Time :notanemoji: here')).toEqual(['Time :notanemoji: here']);
     });
 
+    it('reads every code the picker offers as that one emoji', () => {
+        for (const entry of EMOJI_GROUPS.flatMap((group) => group.entries)) {
+            const pieces = splitEmoji(entry.code);
+
+            expect(pieces, entry.code).toHaveLength(1);
+            expect(pieces[0].char ?? pieces[0].image, entry.code).toBe(entry.char ?? entry.image);
+        }
+    });
+
+    it('reads a shortname whole, before the smilies, so :pray: is not :p and "ray:"', () => {
+        expect(splitEmoji('Use :pray: and :ok_hand: here')).toEqual([
+            'Use ',
+            expect.objectContaining({ code: ':pray:', char: '🙏' }),
+            ' and ',
+            expect.objectContaining({ code: ':ok_hand:', char: '👌' }),
+            ' here',
+        ]);
+    });
+
+    it('reads a shortname in any case, as the forum does on save', () => {
+        expect(splitEmoji(':Grinning:')).toEqual([expect.objectContaining({ char: '😀' })]);
+    });
+
+    it('leaves a shortname against a letter or digit as text, as the forum does', () => {
+        expect(splitEmoji('Good:grinning:')).toEqual(['Good:grinning:']);
+        expect(splitEmoji(':grinning:2')).toEqual([':grinning:2']);
+        expect(splitEmoji('(:grinning:)')).toEqual(['(', expect.objectContaining({ char: '😀' }), ')']);
+    });
+
     it('reads :cool: as the smilie, not the Symbols emoji', () => {
         expect(splitEmoji(':cool:')).toEqual([expect.objectContaining({ char: '😎' })]);
     });
