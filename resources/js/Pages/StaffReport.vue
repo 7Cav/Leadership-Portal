@@ -417,10 +417,10 @@ function submit() {
 
 const weekUrl = (date) => `/staff-report/${props.trooper.id}/${date}`;
 // The report-deadline notice, for the one who can send this report.
-const deadline = useReportDeadline(() => (props.canSend ? props.week.due : null), { sent: () => !!props.report, overdueUntil: () => props.week.overdueUntil ?? null });
+const deadline = useReportDeadline(() => (props.canSend && !props.week.notDue ? props.week.due : null), { sent: () => !!props.report, overdueUntil: () => props.week.overdueUntil ?? null });
 
 // The deadline notice already says overdue when it shows, so the Due line only does without it.
-const dueNote = useDueCountdown(() => props.week.due, { sent: () => !!props.report, showOverdue: () => !props.canSend });
+const dueNote = useDueCountdown(() => (props.week.notDue ? null : props.week.due), { sent: () => !!props.report, showOverdue: () => !props.canSend });
 
 const hqLabel = computed(() => (props.hq ? `${props.hq.label} HQ` : null));
 // The picked report (Story 10.18, Staff report variant B "Guided"): your own is "Your staff report", someone else's is
@@ -485,6 +485,7 @@ async function demoDelete() {
                     <template v-if="hq">
                         <span aria-hidden="true">·</span>
                         <span v-if="report" data-testid="sent-line">Sent {{ stamp(report.sentAt) }}</span>
+                        <span v-else-if="week.notDue" data-testid="not-due-line">Not due, before the portal was in use</span>
                         <span v-else data-testid="due-line">
                             Due <span class="font-medium text-foreground tabular-nums">{{ stamp(week.due) }}</span>
                             <span v-if="dueNote" data-testid="due-countdown"> ({{ dueNote }})</span>

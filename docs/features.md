@@ -181,13 +181,25 @@ whose practice is early in the week can post its roll call days before: create i
 mark it posted with its thread link. The hourly reply reader reads that thread from then on. Signing and marking,
 practice confirmation, capture, guests and the report stay closed until the week starts; the page says so.
 
+A weekly class keeps its topic, so until a week's roll call is created its Create step offers the topic of the section's
+most recent earlier week that had one (up to four weeks back), under the topic field with "Use it again". It never fills
+the field on its own, and only the topic carries over: the date comes from the practice slot.
+
 1. Signatures: for each trooper, Will attend, Will not attend, Make-up requested, Excused or Unsigned, as signed on the
    forum's roll call thread. Make-up requested counts as signed; Excused takes the week out of RC. Once the roll call
    is marked posted with its thread link, the replies in that thread are read every hour and each trooper is signed
    from their latest reply (see "Roll call replies" under "Background jobs"). A card signed that way says "Signed in
    the thread". A reply with no answer recognised stays unsigned and is listed under "Replied, but no answer
    recognised" with a link to the post. A signature a leader sets by hand is never overwritten by a reply; when the
-   reply says something else, the card shows "Reply says" and the reply's answer, with a link.
+   reply says something else, the card shows "Reply says" and the reply's answer, with a link. When a read finds a
+   trooper's latest reply newly saying they cannot attend or asking for a make-up (a new post, or a new answer), the
+   section's SL and ASL with a portal account get a bell notification linked to the trooper's card; a section with
+   neither tells its PL and PSG. A re-read never tells twice, and demo practices tell no one. With CavBot set up
+   (`CAVBOT_BASE_URL`, `CAVBOT_API_KEY`), each of those leaders also gets one Discord direct message per read listing
+   every such reply; a CavBot that is down is logged and never fails the read. A signature a reply gave after the Cav
+   week ended (posted from 0000Z on the next Saturday) shows a "Late" badge with when it was signed, on the roll call and in the trooper table of the section's report draft. Leadership only: never in the forum post,
+   the result images or a template, and it still counts as signed for RC. A signature set by hand is not judged, since
+   the portal keeps no time for it. The rule is one class, `App\Rollcall\LateSignature`.
 2. Section practice: Attended, Not attended, Excused or Make-up complete. Make-up complete also covers a practice
    attended at another section (the old "Attached", merged into it). "Mark all attended", "Mark the rest not attended"
    and "use last week's marks" fill many rows at once, with Undo, and leave an excused first week alone. Number keys
@@ -211,6 +223,9 @@ On the same page:
   them with `{{events}}` (one line each, start then name), or one by one with `{{#events}}...{{/events}}` and its
   `{{event_name}}` and `{{event_start}}`. Once the week's report is sent, it keeps the events it had and the page shows
   those, whatever the calendar says later. Events are only listed: nothing marks anyone as having been at one.
+  Classes (filed in the game's Classes calendar) are kept apart since 14DEC26: Home lists them under their own heading
+  in each game's box, `{{events}}` leaves them out, and `{{classes}}` (or `{{#classes}}...{{/classes}}` with the same
+  event values) prints them. A migration gave every template that printed `{{events}}` a `Classes this week` block after it.
 - LOA: a trooper whose leave covers the week is locked, shows the LOA button pressed on both tabs (every other card shows it unpressed and disabled: it is set only from the LOA thread), is listed under "On LOA", and posts as `LOA`. A leave post the
   sync could not read shows a "needs review" badge but stays markable. An LOA posted in the wrong LOA forum shows an
   "LOA in wrong forum" badge naming where it belongs (see the LOA sync below), stays markable and excuses nothing. A trooper whose cleanly read leave starts the
@@ -218,8 +233,11 @@ On the same page:
 - Excused: like LOA, the week counts for nothing (out of RC or SP, accounted on the report), in the same yellow. A
   section's leader can set it on the signature, the practice mark or both. A trooper's first Cav week after being
   placed into a section (from the placement history) and a new recruit's first week (from the join date) are excused
-  automatically: the card shows Excused pressed with an "Excused, automatic" badge on each half nobody has recorded,
-  and any button a leader picks overrides it. The post prints `EX`.
+  automatically: the card shows Excused pressed on each half nobody has recorded, with why ("Excused: joined this
+  week", "Excused: transferred in this week", the date in its hover), and any button a leader picks overrides it. The
+  post prints `EX`. "Count this week" makes the whole week count like any other (the KPIs, the post, the roster and
+  the report all follow), and "Excuse again" undoes it. Both are audited, for the section's leaders and anyone above,
+  and refused once the week's report is sent. The roster's week hover names the reason, or that the week was counted.
 - Owes a make-up: a trooper signed Make-up requested shows "Owes a make-up" on their card, in the review step's
   "Owes a make-up" list (with the window weeks still owed) and on Home's Needs attention, until a Make-up complete is
   recorded for that week, from a guest entry or by hand. Attended, Excused or LOA for the week settle it too.
@@ -228,6 +246,27 @@ On the same page:
   will not send until the leader answers "Made it up" or "Did not" for each. "Made it up" records Make-up complete
   (an audited mark, in the sender's name) before the numbers freeze; "Did not" leaves the mark. The answers are frozen
   with the report and shown on it as "Make-ups checked at send".
+- PM the unsigned (0.9.0): on the signatures step (Sign and mark, or Signatures on the three-step roll call) a line
+  names how many are still unsigned this week (no signature, not on LOA, not excused automatically) with "PM on the
+  forum", a link to the forum's own new conversation form (`conversations/add`, like the make-up PM) with all of them
+  as recipients and the title "Roll call: please sign, Week Ending 18DEC26". A second line does the same for everyone
+  who owes a make-up, titled for the weeks owed. A list longer than 5, XenForo's default cap on members one
+  conversation invites, splits into "PM 1 to 5", "PM 6 to 10" and so on. A trooper with no forum account is left out
+  and named. The unsigned line shows only for the running week. Only while CavBot is configured (`CAVBOT_BASE_URL` and
+  `CAVBOT_API_KEY`), "Message on Discord" beside each line sends each of them a Discord direct message from cavbot2
+  with a link to the roll call thread (or the portal roll call while it has none); the recipients are worked out again
+  on the server. Section write scope; audited on the week's practice as `rollcall.discord.unsigned` or
+  `rollcall.discord.makeup` with the outcome ("Sent to 8. 2 have no Discord linked: A, B."); refused for an hour after
+  the same message went out for the section-week, naming who sent it and when. When CavBot cannot be reached the
+  leader reads "CavBot could not be reached. Nothing was sent." and nothing is audited. Without CavBot the route
+  answers 404.
+- Find a make-up (0.9.0): each trooper in the review step's "Owes a make-up" list has **Find a make-up**, a popover
+  of the other sections' practices this Cav week that play the section's game (its own or the nearest unit's above),
+  in any battalion: designation, day and Zulu time ("Thu 17DEC26 0200Z") and the game's selected training servers.
+  A practice moved this week shows at its moved time, a cancelled one and a section with no slot or nobody serving are
+  left out. Practices still to come are listed first and the ones whose hour ended after them, dimmed; once every
+  practice this week has ended it lists next week's. A section with no game says so instead. Picking a practice puts
+  it in the makeup PM's title. The list is read once per page load (`Commands/Practices/MakeupPractices`).
 - Practice slot: the header shows the section's weekly practice slot ("Practice Thu 02 00Z") with the viewer's own
   time beside it as a hint. A section practice is always one hour, so the slot is a weekday and a start time in Zulu,
   placed in the Cav week of its start (a Wednesday 2359Z practice ends on Thursday, a Friday 2330Z one still belongs
@@ -251,6 +290,14 @@ On the same page:
   interface other than none and a training server, or the legacy env server, with credentials). For a game that is
   not, attendance is marked by hand, so the warning leaves out the line about captures and make-ups (Home and the
   roster when no listed section's game is read; the roll call for its own section).
+- Setup gaps (0.9.0): a line section with someone serving in it that lacks setup its roll call needs says so once,
+  at the top of its roll call, with a stable code to give S6 ("This section has no game set. Contact S6 with code
+  RC-101."): no game, a retired game, game reading not set up, no game server selected, server keys not set, no
+  practice slot (which its SL or ASL can set themselves, so the slot warning carries the code), no roll call template,
+  or no company above it. One class works them out (`RollcallSetupGaps`). A gap replaces the practice step's "capture
+  is not set up" notice and gives the empty forum post area its words. Admins also see where each is fixed. Leaders at
+  battalion level or below get one Needs you row per code on Home, naming the sections it hits (the slot has its own
+  Home warning). The codes are listed for S6 in docs/operations.md.
 - Capture review: when game-server data was captured for the practice, marks it made show their source.
 - Practice confirmation: on any section with troopers on its roll call, the leader confirms the week's practice as held
   ("Confirm practice took place", every trooper marked; leave and an automatic Excused count as marked) or as not held ("Practice did not take place",
@@ -285,13 +332,23 @@ On the same page:
   it gave. Operators can run `php artisan portal:backfill-practice-captures` to capture past practices in unlocked weeks
   again over their slot's hour; `--dry-run` lists who would be marked and writes nothing.
 - Unmatched players: players the capture saw that no trooper is linked to. Link one to a trooper (this also saves their
-  game identity and marks them attended), dismiss them, or restore a dismissed one. An ID the server reports in two letter cases is one
+  game identity and marks them attended), dismiss them, or restore a dismissed one. A player may also be linked to any
+  serving trooper outside the section (0.9.0): they are listed as a guest at the practice (a staff guest under their own
+  HQ) with the make-up their own roll call takes, and a staff member's staff report and milpac see the server read through
+  the linked ID. A trooper outside the leader's scope only gets a first ID on that game, never a replace; a player under
+  the presence minimum is linked but not listed; Undo takes back the ID and the guest entry the link added. An ID the server reports in two letter cases is one
   player (an Epic ID is taken in lower case). A player linked to a trooper who has left is listed
   under "Departed", with the trooper named; they are not marked and there is nothing to link. A player of a retired game
   has no Link, since a retired game takes no new links; they can still be dismissed. A player seen through
   BattleMetrics while CRCON could not be read, for whom BattleMetrics had only its own player number, says so and has
   no Link either: that number is not their game ID. Linking never swaps a trooper's Steam or Epic ID for an ID of
   another kind; change that on the Game identities page if they really changed platform.
+- Squad (#178): read through BattleMetrics from its selected training servers, by each player's EOS ID. When Squad also
+  asks for a Steam ID, a player BattleMetrics knows only by a Steam ID is read by it, so a trooper who linked that Steam
+  ID is found; a player with neither keeps the BattleMetrics number and is listed as unmatched. Hell Let Loose: Vietnam
+  on a BattleMetrics server of its own reads the same way; a CRCON server's BattleMetrics twin keeps the EOS ID alone.
+- DCS Dragnet (#155): DCS practices are read from a selected Dragnet server by UCID, with minutes. A pilot Dragnet already ties to a forum name or milpac is shown with that hint. A window Dragnet has not caught up with fails as `behind` instead of reading empty.
+- Likely troopers (#177): the unmatched drawer suggests up to three troopers, each with why: the game server ties the player to their milpac or forum name (DCS Dragnet), or the name is close. The leader still picks; nothing links on its own.
 - Telemetry banner: says when the section's game (the game it plays, else the one most of it has linked) has no capture source set up (or no training server selected), or
   when the last capture failed, naming the feeds tried. A capture that broke on an error inside the portal says so
   instead of blaming a feed. "Try again" queues a new capture of the practice's hour when the section has a practice
@@ -361,6 +418,17 @@ leaves the Cav; one who left before it began doing so has no date and is on no p
     leaves a week blank clears the topic an earlier approval of the same plan wrote there (a topic set by hand stays).
     A week whose platoon report is sent, or that is before the week floor, keeps its subject. Above a platoon, the same address lists every
     platoon's plan for the month and where it stands.
+  - Platoon FTXs (0.10.0): a platoon FTX is posted in the platoon forum, not on the calendar, so the platoon's chain
+    of command (PL, PSG, anyone above them, Admins) schedules it on the training plan page with a name, start, end
+    and an optional forum link (30 minutes to 12 hours, up to 12 months ahead, or after the fact for a week whose
+    reports are not sent). They tick which of the platoon's sections' practices that Cav week it replaces (none by
+    default). A replaced section's practice is read over the FTX window (`section_practices.replaced_by_ftx_id`,
+    `slot_moved_to`/`slot_moved_until`), Present at the presence minimum, and the roll call says "Platoon FTX in place
+    of SP". A section whose report is sent or whose practice was read cannot be ticked or unticked. After it ends,
+    `portal:capture-events` reads the game's training and public servers over it (`event_captures.platoon_ftx_id`).
+    Platoon members whose practice was not replaced and who were seen for at least an hour get an automatic FTX
+    make-up; troopers outside the platoon get a "Seen at platoon FTX" hint their leader can accept. Change and delete
+    stop once it is read. Audited as `platoon_ftx.saved` / `platoon_ftx.deleted`.
   - Send: freezes the KPIs, notes, subject and reasons with a reason for the record. When checks are open or children
     have not sent, the button becomes "Send anyway"; missing children are recorded and their numbers stay out.
   - A sent report is read back exactly as frozen and never recalculated. Sending a section's report locks that week's
@@ -641,85 +709,21 @@ above pick any section in their scope, and a section outside it answers 404.
   row has Copy message (the filled-in text), Open forum PM (a new conversation to the trooper with the title "ICS:
   {section}") and Mark sent. A mark is per trooper and section, so a trooper who moves to another section shows as not
   sent there. Marked as `ics.marked_sent`, taken back as `ics.unmarked`.
-- The portal sends nothing itself: the leader sends the forum PM.
-
-### Counseling (DCS and LOR)
-
-Switched off unless `COUNSELING_ENABLED` is true (decided 2026-12-05: counseling is outside the scope S6 HQ set for
-the portal). While off, the panel is not sent, every counseling route answers 404 and the guide is hidden from everyone;
-records already filed stay in the database and come back as they were when it is switched on.
-
-On a trooper's milpac page, the Counseling panel holds their Developmental Counseling Statements (DCS) and Letters of
-Reprimand (LOR), newest first. Who may file and see which is in [permissions.md](permissions.md#counseling-dcs-and-lor).
-A trooper sees their own records on their own page and downloads them, read only: nobody files on, corrects or deletes
-their own (an Admin by the flag excepted). Acting as someone never shows their records through this: only what the
-acting identity's command shows.
-
-- File a record: the type, what it is for (a missed section practice or roll call, or other conduct), the date it was
-  given, the reason and the signed document, a PDF of 10 MB or less. What it is for is required, and stays as filed
-  like the type; a record filed before the portal asked has none and is ruled as other conduct. Instead of uploading,
-  the leader can fill in the regiment's form in the portal (7CAV-R-042 for a DCS, 7CAV-R-043 for an LOR): section 1
-  (date, and the rank, name and billet of the trooper and the issuer) comes from the roster, read only; section 2 asks
-  for the infraction, the regulation, the notes of discussion and the authority's plan of action (the trooper's and
-  other plan columns and the comments are optional); an LOR also asks for at least one recommended consequence (a
-  removal names its position), any special punishments and whether the trooper wishes to appeal. The appeal outcome
-  stays blank, for the appeal authority later. **Preview** shows the page the PDF is made from. The portal renders
-  an A4 PDF on the server (dompdf, nothing loaded from anywhere, every field printed as text; a long answer runs
-  over several pages as several rows, with the table header repeated), then files
-  it exactly as an upload: the same checks, storage, Drive copy and `counseling.filed` audit entry, with the reason
-  "Generated in the portal." The form is kept on the record (`form_data`), and the list says the record was made
-  from it. A repeat is judged on the form, since two renders of one form differ byte for byte. The file
-  is checked by its content and must also end in `.pdf`; a PDF with a password, without its end marker, or with
-  scripts, automatic actions, attachments, embedded media or XML forms is refused, with a plain reason and the advice to
-  print it to a new PDF (web links are fine). It is kept on the portal's private disk under a name the portal makes up. It downloads only from the record,
-  for someone who may see it, named after the record (`LOR 2026-10-20 Novak.E.pdf`). Filing the same record again
-  (same type, date, reason and document) within 10 minutes is refused as already filed, so a double click never
-  counts twice.
-- Google Drive: when the service account is set up (see [operations.md](operations.md#env-keys-that-matter)), a queued
-  job copies the document to the 7Cav Google Drive folder and retries on failure. Each record shows "Drive copy
-  pending", "Copied to Drive", "Drive copy failed" or "Portal only" (Drive not set up; the record is kept anyway).
-- The regulations' rules, measured between records by their dates as the 7Cav wiki does: each record is weighed
-  against the ones dated before it, and a record that crossed a threshold shows the flag it earned, which stays with
-  it as time passes. Other conduct: a repeat within 90 days of a DCS (an LOR is next if it was for the same issue), and
-  an LOR within 30 days of another (the one repeat LOR, an Article 15, if it was for the same issue); a DCS within 30
-  days of an LOR is flagged too, since the regulation calls for that repeat LOR instead if it is for the same issue
-  (the filing form warns before one is filed in that window). Missed section
-  practice or roll call: a second miss within 30 days of the last (an LOR is called for; from 31 days, another DCS), a
-  miss within 60 days of an LOR (a second LOR), and a second LOR within 60 days of the first (an Article 15, company
-  then battalion). LORs on any matter: a 2nd within 90 days (removal as SL or ASL is authorized) and a 3rd (an Article
-  15). "Within" includes the last day, and records on the same date count in the order they were filed. For 30 days
-  after an LOR the panel shows "No favorable action until" the date. The filing form says what flags the new record
-  would earn, from its date and what it is for, against the records dated before it. Flags are worked out from the
-  records the viewer sees.
-- A trooper who has left the Cav: their records are read-only for everyone, Admins included. Nothing can be filed,
-  corrected or deleted, and the panel says why; whoever saw the records still sees and downloads them. If the trooper
-  serves again, the records can be changed again.
-- Correct or delete: the date and reason can be corrected, never the type or the document; a record can be deleted
-  with its document. Both need a reason and are audited, as is filing. A copy already on Google Drive stays there.
-- A DCS or LOR is frozen 72 hours after it is filed. Until then the issuer's chain (and Admins) can correct or
-  delete it as above, and the record shows "Can be corrected until <date>Z" to them. From then on nobody corrects or
-  deletes it, Admins included: the record carries a "Frozen <date>Z" badge and the server refuses with "This LOR was
-  filed more than 72 hours ago, so it can no longer be changed. The Regimental Executive Officer can overturn it." (on
-  a DCS: "This DCS was filed more than 72 hours ago, so it can no longer be changed."). The 72 hours run from when it
-  was filed, not the date it carries. Only an LOR can be overturned; a frozen DCS still expires after 90 days.
-- Appeal: within those 72 hours the trooper, on their own milpac page and signed in as themselves (never through act
-  as or view as), may file one statement per record (required, up to 2000 characters): **Appeal** on an LOR,
-  **Comment or dispute** on a DCS, which the regiment's DCS form says is not subject to appeal. They see "Appeal until
-  <date>Z" (or "Comment or dispute until"). It is stored on the record with the time and who filed it, audited as
-  `counseling.appealed` with the statement as the reason, and shown to whoever sees the record, flagged "Appeal filed"
-  (or "Comment or dispute filed"). On an LOR made from the portal's form, the form's appeal answer becomes "do wish to
-  appeal". The stored PDF is not made again.
-- Overturn: the Regimental Executive Officer, signed in as themselves (never through act as), may overturn a frozen
-  LOR, with a reason (audited as `counseling.overturned`). It is never deleted: it stays in the list, muted, with "Overturned on <date> by <name>:
-  <reason>", its document still downloads for whoever could see it, and it no longer counts toward any flag, the no
-  favorable action notice or the filing form's forecast. A departed trooper's LOR can be overturned too.
-- A DCS expires 90 days after the date it was counseled (`counseled_on`): day 90 is still active, from day 91 it has
-  expired. It is worked out from the date on every read (`CounselingRecord::isExpired()`), with no job. It is never
-  deleted: the row, its PDF and its Google Drive copy stay. Leaders and the trooper no longer see it, its document
-  included; Admins see it marked "Expired" with the date, read only on the page, and download its PDF. Leaders cannot
-  correct or delete it; Admins keep their rights. Every rule window is 90 days or shorter, so it never counts toward
-  a record dated today; it still counts for a record dated within its window (the repeat DCS within 90 days, the
-  second miss within 30), so those flags stay. An LOR never expires.
+- The portal sends nothing itself unless Send PM is switched on: the leader sends the forum PM.
+- Send PM (Epic 11, sent as the leader since 15DEC26): off unless `FORUM_PM_ENABLED` is true and `FORUM_PM_API_KEY`
+  holds a forum super user key with the conversation scopes. Each call sends `XF-Api-User` with the forum account of the
+  leader who pressed Send, so the PM comes from their own account. *Send PM* above the list lets a leader with the
+  section in their write scope pick troopers, preview each message and, when sending one, edit it, then press Send. Not
+  while acting as someone. A queued job (`SendIcsViaBotJob`) starts a forum conversation titled "ICS: {section}" with
+  the trooper and whoever holds the section's SL and ASL billets at that moment. A PSG, PL or anyone above can turn on
+  *Always add me to new ICS PMs* for a unit they command; it is kept per person and ends when they no longer command
+  that unit (reassigned or discharged), audited `ics.auto_add_ended`. Invites are closed; the sender can invite, and
+  leaders not on it get *Join the PM*. On success the trooper is marked sent by the sender, with *Open conversation*.
+  One portal PM per trooper and section unless the first failed; a trooper marked sent by hand is not sent one. Only a
+  request that never reached the forum is retried (up to 4 tries), so a trooper is never sent it twice; anything else
+  fails with the reason on the row. A trooper with no forum account shows "No forum account". A leader may send 60 an
+  hour. Audited: `ics.bot_queued`, `ics.bot_sent`, `ics.bot_failed`, `ics.bot_joined`, `ics.auto_add_on`,
+  `ics.auto_add_off`, `ics.auto_add_ended`.
 
 ### Staff practices
 
@@ -863,6 +867,12 @@ not a line in the unit's report. It replaces the regiment's Weekly Staff Report 
   the battalion tab. The push never blocks or fails the send. The report page and the overview say "Sent to the sheet"
   once it is there, or "Not sent to the sheet yet" while the sheet is set up and the row is pending. Without the env
   key nothing is pushed and no marker shows. See [operations.md](operations.md#weekly-staff-reports-and-google-sheets).
+- Master report sheet (#185): when the env names S6 HQ's endpoint (`MASTER_REPORT_SHEET_URL` and
+  `MASTER_REPORT_SHEET_API_KEY`), each sent staff report, and each sent section report, is posted to it as one record
+  (`battalion`, `staff` or `section`) by a queued job (`SendToMasterReportSheetJob`, up to 5 tries), and the Google
+  Sheets copy above sends nothing. The markers read the same. A report sent again unchanged is not posted twice; an
+  edited one is posted as its new version. `portal:send-to-master-sheet` sends those that never went. See
+  [operations.md](operations.md#reports-to-the-master-report-sheet-s6-hq-endpoint).
 
 ## Tutorial
 
@@ -919,6 +929,18 @@ would have to get past the swap rather than slip through a missed check.
 Tests in `tests/Feature/Tutorial/TutorialSandboxTest.php` prove the real tables and audit log stay unchanged, the guard
 throws, jobs and connector calls go nowhere, one person cannot see another's copy, exit restores the real portal, and
 the step list per echelon.
+
+### Video walkthrough
+
+Docs home shows leaders (not readers who lead nothing) a two minute video of one section leader's week, from Home to
+the sent weekly report: **Watch a leader's week**, with its chapters to jump to and every caption written out under
+**What the video says**. It has no sound; the captions are in the picture. Each tutorial step links it from beside the
+step list (**Watch it as a video**, to `/docs#walkthrough`).
+
+It is filmed by a script, not by hand: `tests/walkthrough` drives the hands-on tutorial as SGT Narrator.S, a made-up
+leader, so every trooper on screen is a practice one. Film it again when a screen it shows changes (see
+`tests/walkthrough/README.md`). The video, its poster and its chapter list are `public/guide-img/walkthrough/` and
+`resources/js/lib/walkthrough.json`.
 
 ## Changelog
 
@@ -984,8 +1006,10 @@ the step list per echelon.
 
 ## Roadmap
 
-- `/roadmap`, under Settings in the sidebar: what is planned for the portal, laid out by month like a Trello board
-  (decided 06DEC26). Admins, the roadmap editors and S6 HQ open it; everyone else gets a 403 and no sidebar link.
+- `/roadmap`, under Help in the sidebar: what is planned for the portal, laid out by month like a Trello board
+  (decided 06DEC26). Admins (read only, while `roadmap_open_to_admins` is on), the roadmap editors and S6 HQ open it,
+  signed in as themselves; everyone else, and anyone acted as or in View as, gets a 403 on the page and on every write
+  route, and no sidebar link.
 - A Topics (not planned) column first, then one column per month (`YYYY-MM`) from the earliest month anything is planned
   or an epic starts in (or this month) to the latest (at least five months on), at most 36 columns. The current month is
   marked. A card shows only its title and status: Idea, Planned, In pre-development, In development, Development
@@ -1011,9 +1035,10 @@ the step list per echelon.
 | --- | --- |
 | Org structure | Two cards: the chain of command (the regiment, its battalions including ACD and DEVCOM, and everything below) and the regimental staff (the portfolios, their departments and the holding groups, New Recruits behind "Show New Recruits"), each unit with its callsign (sister units' callsigns line up in one column; an HQ row keeps its own spacing), its lead (commanding billet holder, portfolio officer, DEVCOM's 1IC or acting lead, or vacant) and headcount. Line units with nobody in them or under them are hidden until "Show empty units" is ticked. ACD and DEVCOM also show under Reserve & Development Command in the staff card (1-7 under the Chief of Staff, 3-7 and 2-7 under Deputy Chief of Staff 1 and 2), and DEVCOM Staff under DEVCOM in the chain of command, as reference rows that open the unit where it really sits; nothing moves. Each battalion and the Reservists show who oversees them ("Oversight vacant" for a battalion with nobody, said together with a vacant lead as "Oversight & CO vacant" or "Oversight & HQ vacant"; a vacant lead alone reads "CO vacant", "PL vacant", "SL vacant" or "HQ vacant" when nobody stands in, and the stand-in is named only in the details panel, such as "Lead: MAJ Dread.M (XO, acting CO)", the first serving holder in order: CO, XO, SGM on a battalion, Commander, XO, 1SG on a company, PL, PSG on a platoon, SL, ASL on a section; display only, the stand-in gets no extra rights); the overseer reads that unit and everything under it, read only, while they serve. Admins can set, change or clear an overseer (reason required; only a trooper on the active duty roster). The roster sync removes an overseer who left active duty (ELOA, the Reservists, discharged), audited as System with the reason "No longer found on active duty roster (ELOA, discharge, etc.)". Admins can add units anywhere; for now only Admins add (the scoped rule, Regimental HQ staff any unit below the regiment including battalions and a leader or overseer inside their own unit at least two echelons below it, is kept behind the `portal.unit_add_scope` setting, 'admin' by default, 'leaders' to switch it on) (a button such as "Add a platoon under Alpha Company", or "Add a battalion" with nothing selected, opens an "Add a unit" dialog, apart from the details panel, one echelon below the selected unit: Echelon, then the parent read-only, then a pick of the ordinals still free under that parent, 1st to 9th for battalions, platoons and sections and A to Z for companies, gaps included; the name and callsign are derived from the pick and the parent's callsign as the import does, such as "2nd Section" 2/1/A/3-7 or "Bravo Company" B/3-7, shown read-only and derived again on the server, which refuses a taken one), rename, move and delete them (a moved unit rebuilds its callsign from its new parent and keeps its number or letter, and everything under it follows, so platoon 1/A/1-7 moved under G/1-7 becomes 1/G/1-7 and its sections 1/1/G/1-7; a name that was the derived one follows the new number, a chosen name is kept; a "Move" dialog lists what changes as a short list: the troopers that move with it, then each unit with its name, parent and callsign, such as "1st Platoon, Alpha Company 1/A/1-7 becomes 1st Platoon, Golf Company 1/G/1-7", and the units under it behind an "Its 2 sections" link with each callsign before and after; when the new parent already holds the callsign it says so, such as "Golf Company already has a 1st Platoon (1/G/1-7)", and offers "Swap the two platoons" (the unit there takes the moved unit's old place and callsign), "Renumber the platoon already in Golf Company" or "Give the moved platoon a different number" (letter for a company), the After rows following the option and the free number picked, the swap and the first renumber only when the unit there is in the Admin's write scope; the server derives and checks every callsign again under lock and writes the move and every renumber in one audited entry listing each callsign before and after, or nothing; the import from the Cav roster matches units by callsign, so a renumber Cav does not also make is undone in effect by the next import, which adds the old designation again; a unit with anything attached cannot be deleted; while the add scope is 'leaders', a leader who added a unit may undo the add for 60 minutes while it is still empty, from Undo on the confirmation message or Undo add with the minutes left in its details panel, refused once anything happened in it, audited as a delete with the reason "Undo of an add"; with adding Admin only nobody gets the undo, since Admins delete), run Import from Cav roster (it names a new DEVCOM battalion Development Command), set the game a unit plays by picking it from the Games list (any unit while no unit above it has one; every unit under it inherits it and shows its game locked in the details panel, such as "Hell Let Loose: Vietnam (from 2-7)"; a game set on a unit under one with a game shows there and can be cleared, and no new one can be set; a unit with units under it that have their own is refused, naming them, until those are cleared; Admins and Regimental HQ staff may change any unit's game, an overseer the games of the units they oversee and those under them, and DEVCOM's 1IC and 2IC those of DEVCOM and its units; the tree shows the game only on the row of the unit that set it, as a chip with its abbreviation such as "HLLV", with no nickname in the tree), set a free-text nickname on a unit such as "Jaegers" (shown, muted, after its name in that unit's roster header and on its rows in a company, platoon or section roster, such as "2nd Platoon 2/A/3-7 · Jaegers", never in the tree, a battalion or regiment roster or the unit picker; the details panel lists name, callsign and parent first, then Nickname, then Game), assign or remove an acting lead (reason required; only on a line unit below the regiment or a staff portfolio, such as a Deputy Chief of Staff's, whose commanding billet nobody serving holds, and never themselves; the form is hidden on a unit a serving billet holder or portfolio officer leads), picking the trooper from a search whose box then shows the picked name, and place a trooper the sync could not place. Staff groups list their members; ELOA shows each trooper's last line unit ("was"). |
 | Staff grants | Grant a non-Admin user read access to a unit and everything under it, or revoke it, with a reason. Lapsed grants (holder no longer serving) are flagged. A grant can have an end date (quick picks for 7, 30 or 90 days, or any date): it either ends there for good (revoked automatically, audited, by the scheduled `portal:expire-staff-grants` every five minutes) or needs renewing by then (it stops working until an Admin renews it, by the same period or to a new date). It gives no scope from the moment its date has passed (after 23 59Z on that day). Each grant shows its status (Ends 30NOV26, Renew by 30NOV26, Lapsed since 02NOV26, Ended), and grants ending or lapsing within 7 days are listed first with a warning. Admins can change or clear the end date, with a reason. Every billet in the Regimental HQ Cav group, and the S6 1IC and S6 2IC billets by title (the lists are `admin_billet_groups` and `admin_billet_titles` in `config/portal.php`), makes its holders Admins by billet once an Admin approves it, while they serve and hold it, wherever they are placed. Staff grants lists everyone with access beyond their billet by person (grant holders, Admins by billet with a shield, Regimental HQ staff), searchable, with a dot on anyone needing a look (including the holder of an Admin billet waiting for a decision), the Admins and Regimental HQ first, then the grant holders with those due within a week first; one person's access opens beside the list, each grant a card with Renew, Change end and Revoke opening in place with a reason. The Admin billets entry under the people (with its waiting count) shows Admins by billet, which lists the approved billets with their holders and who approved them when, each with Revoke (a reason is required); Waiting for a decision above it lists the waiting and rejected ones to approve or reject, with a reason. A billet whose title or group Cav changes waits for approval again, shows the names it was approved as, and its holder is not an Admin meanwhile. A billet moved out of Regimental HQ, or an S6 billet renamed to another title, is marked and cannot be approved. Nobody decides on their own billet. Regimental HQ staff placed on the regiment read the whole regiment without a grant while their billet is still in Regimental HQ, listed among the people with that read under what their billet gives. The sidebar shows Admins how many billets wait. |
+| Who can sign in | Every serving trooper checked against the sign-in rule, by the roster the portal holds now, with each role that lets them in (Admin, Admin by billet, leads a unit, acting lead, Regimental HQ, battalion HQ, staff grant, oversight, leadership billet by title, S6 HQ, HQ staff who send a staff report), and Admins by the flag with no serving milpac. Searchable by name or billet, filtered by who can or cannot sign in and by role. Above the list, the titles that count by name (`portal.admin_billet_titles` and `portal.sign_in_billet_titles`) with who holds each now, and a warning for a title nobody serving holds. Admins only, read only; says so when `SIGN_IN_REQUIRES_ROLE` is off. |
 | Templates | Roll call BBCode templates. A company keeps named templates of its own, and the regiment default (edited by Admins only) shows in every company's list. A company's command (CO, XO, 1SG, the battalion and regiment command above, an acting lead of the company) and Admins can add a template, edit it, roll it back, switch it on or off for the company's sections, and make a switched-on one the company default. A section can keep named templates of its own the same way: choose the section under "Templates of" to list them; its command (SL, ASL, the platoon, company, battalion and regiment command above, an acting lead) and Admins can add, edit and roll them back, and only that section's roll call can use them. A section uses its leader's pick (one of its own, a switched-on company template or the regiment default), else the company default while it is switched on, else the regiment default, so a section always has a post. A platoon moved to another company gets copies of the company templates its sections used, owned and managed by the new company (named like "Training (from A/1-7)"), so its posts read the same and the old company's later edits never reach them; if the new company later switches a copy off, the roll call says which template the post now uses. A section's own templates move with it and are not copied. A non-Admin sees only the companies in their scope, opening on their own, and only the sections in their scope. Each save is a new version with a reason, listed with who saved it ("Hale.S for Pike.S" when an Admin acted as them, "Hale.S acting as Company Commander A/1-7" when an Admin held the billet); any older version can be activated again. The preview fills itself from the company's first section in your scope (sample data when there is none), or any other section you pick. The editor has a Visual mode (formatted text, each code a chip that cannot be half deleted, the trooper loop a marked block of rows, a toolbar for bold, italic, underline, size, colour, centre, link, image, a trooper table and its columns, and a code picker offering only the codes valid at the cursor) and a Source tab with the template as written; both edit the same text, so switching changes nothing. The page is a list and detail: the company, whose templates and the list on the left (the regiment default marked Default, the company default Company's, New template and Start from the default under it), and the open template on the right with Offer to sections and Make company default beside its name and two tabs, Edit (the editor, the preview beside it filled with a chosen section and following the typing, the template codes folded under them, a reason and Save as version N) and Versions (View, Compare with active, and Make active with its reason asked for in place). The template language is a small Mustache subset (`{{name}}`, repeated and conditional blocks, `upper` and `lower`); a mistake shows under the editor as it is typed, in the words the save would be refused with, and is refused on save. |
 | Games | The games the regiment plays: name, abbreviation (2 to 6 uppercase letters or digits, unique, shown as the game chip on Org structure; made from the name when left blank), the kinds of player ID it asks for (the first is the default), and which telemetry interface reads its attendance (CRCON, BattleMetrics, Nightwatch or none). Add, edit, retire or reinstate a game; delete one only while nothing uses it. The kinds whose ID shape is checked are marked. A game that asks for a Steam or Epic ID offers Admins "Apply existing Steam links" (or Epic) while troopers have that account linked on another game. Admins also see "Identities to check": saved identities that break the ID shape or name rules, with what to check; nothing in it is changed, fix each on Game identities. Each game names its forum calendars, the 7Cav calendars its operations, classes and FTXs are filed in (Operations / Battlefield 6), each given as its link or id; an event filed there is the game's whatever its title says. The games the migrations create start with their calendars as the forum listed them on 16NOV26. Each game also has calendar tags, the fallback for events filed elsewhere: text in a 7Cav calendar event's title that marks it as the game's, such as `[HLL]` or `SQUAD |`, matched anywhere in the title, ignoring case. The games the migrations create start with the tags their events carried on 14NOV26: `[HLL]`; `[HLLV]` and `[HLL:Vietnam]`; `Arma Reforger`; `Wardogs`. Changing the calendars or the tags is audited. |
-| Servers | The game servers the telemetry APIs list (#389) and how the portal last read them (#183), Admins only. Fetch servers asks each interface with credentials which servers it can see; an Admin selects a server, sets its game, marks it training or public and, for CRCON, a BattleMetrics fallback (audited). Only selected training servers are read. Per game, the page shows its telemetry interface (CRCON, BattleMetrics, Nightwatch or none), whether it is configured (`CaptureSources::isConfigured()`), its selected servers, and each server a capture reads (the selected training servers and their fallback, or the server set in env) with whether its credentials are set, when it was last read and when and why it last failed, with the typed reason such as "crcon: unreachable"; a failure newer than the last read is red. Those times are recorded by every capture run and every Test connection, never probed when the page opens. Test connection reads each server of one game over the last ten minutes through the same sources as a capture, writes nothing to a game server, keeps the outcome and lists it under the game; it is not audited, like fetching the servers, and is on the same per-Admin cap. A game read by none says its leaders mark attendance by hand. Credentials and server addresses are never shown. |
+| Servers | The game servers the telemetry APIs list (#389) and how the portal last read them (#183), Admins only. Fetch servers asks each interface with credentials which servers it can see; an Admin selects a server, sets its game, marks it training or public and, for CRCON, a BattleMetrics fallback (audited). Only selected training servers are read. Per game, the page shows its telemetry interface (CRCON, BattleMetrics, Nightwatch or none), whether it is configured (`CaptureSources::isConfigured()`), its selected servers, and each server a capture reads (the selected training servers and their fallback, or the server set in env) with whether its credentials are set, when it was last read and when and why it last failed, with the typed reason such as "crcon: unreachable"; a failure newer than the last read is red. Those times are recorded by every capture run and every Test connection, never probed when the page opens. Test connection reads each server of one game over the last ten minutes through the same sources as a capture, writes nothing to a game server, keeps the outcome and lists it under the game; it is not audited, like fetching the servers, and is on the same per-Admin cap. A game read by none says its leaders mark attendance by hand. Credentials and server addresses are never shown. Feed failure alert: every read a capture or Test connection records also counts the source's failed reads in a row (`telemetry_connections.consecutive_failures`, from `failing_since`); when a run reaches `FEED_ALERT_AFTER_FAILURES` (3; 0 turns it off) the serving holders of `portal.feed_alerts.billets` (S6 1IC, S6 2IC) with a portal account get a bell notification linked to this tab, naming the game, the interface, the server, since when and the typed reason, once per run (`alerted_at`), and another when the source answers again. One answer ends the run. |
 | Audit log | Every audited change (and every view as start and stop): who (System for an entry the portal wrote itself, with no person), what, when, the reason, filterable by user (a searchable list), action, target, date and unit (including everything under it). Each entry names its subject with its week or date ("Weekly report 1/1/A/1-7, week 24OCT26 to 30OCT26") and lists before and after values of the fields it changed; both are stored with the entry when written, free text is never stored, and older entries are named from their target in one query per type. |
 | Activity log | The pages each user opened and when, newest first, filterable by user (a searchable list) and date range, to retrace a bug report. Shows when an Admin was acting as or viewing as someone. Addresses and times only (sensitive query values and every sign-in query are dropped), never form contents. Kept 30 days. |
 | Placement changes (linked from Org structure's title line, Admins only) | Every move between units the roster sync or an Admin wrote over the last 7, 14 or 30 days, newest first, with who moved, from where to where and by what. A trooper moved and put straight back has both moves marked as a likely wrong milpac edit. A round trip inside one Cav week is not a transfer: it excuses nobody and the milpac page leaves it out; one undone in a later week stays on the milpac page, marked. |
@@ -1029,9 +1054,8 @@ All run on the queue; a queue worker must be running. Times are Zulu.
 | --- | --- | --- | --- |
 | Roster sync | Hourly on the hour; Admin "Sync now"; leader unit sync | Reads the Cav roster, updates troopers (rank, billet, status), places each trooper by billet, marks leavers departed. A unit sync only writes that unit's troopers. | `CAV_API_KEY`, `CAV_API_BASE_URL` |
 | LOA sync | Hourly at :15 (the last two weeks of LOA, new ELOA threads), daily at 03:30 (the whole year, and removal of leave whose thread is gone) | Reads dated leave (LOA) from the roster API (`GET /api/v1/loas`), which reads the forum live and has already matched each post to a member; ELOA, which that API does not list, is read from the configured forum section. ELOA start and end dates come from the linked PAF thread. Posts that cannot be read are stored as "needs review", never guessed: the roster API says which, and so does the portal for a member it does not know. An LOA posted in another LOA forum than the one the trooper's primary billet belongs in (the line battalion's, 1-7, 2-7, 3-7 or ACD, for a billet under one; Regimental for any other primary billet; a trooper on ELOA by the line unit they left) is stored as "needs review" too, naming the right forum. Unlike other posts that need review it excuses nothing and keeps no week out of RC or SP until it is reposted where it belongs. The first run, and the daily one, ask for the whole year; an hourly run for the last two weeks. ELOA's first run reads a year back, newest first, a share each hourly run (40 pages, ten minutes in all), carrying on next run where it stopped; until it is done, the leave note on the pages says how far back it has got. A forum thread that fails to read is kept and read again by id next run, so the rest moves on. A manual sync asked for while one of the same kind is queued or running queues one follow-up run after it, and the page says so in a notice. When the daily full read finishes cleanly, a stored leave whose thread is gone (deleted, hidden or moved out of the leave sections) is **deleted**, and stored again if the thread comes back. A record the API sent that cannot be used makes the run partial and deletes nothing, and an unclear answer from the forum about an ELOA thread deletes nothing that run. | `CAV_API_KEY` (with the `read:loas` scope) for LOA; `SEVENCAV_FORUM_API_KEY`, `SEVENCAV_FORUM_LOA_NODES`, `SEVENCAV_FORUM_PAF_NODE`, `LOA_SYNC_REQUEST_DELAY_MS` for ELOA. The whole sync is skipped while `CAV_API_KEY` is unset; ELOA is skipped while the forum key or section is unset. |
-| Roll call replies | Hourly at :45; `portal:read-rollcall-replies --now` in the foreground | For each section week marked posted with a thread link, from the running week back four weeks (not before the week floor), whose report is not sent, reads the thread's replies through the forum API. A reply's author is matched to a trooper on that section's roll call by forum user id, or by their whole username while their forum id is not synced; anyone else is ignored, and so are the opening post and deleted replies. A trooper's latest reply counts. Keywords, any case, anywhere in the reply, quoted text left out: "makeup" or "make-up" is Make-up requested; "cannot attend", "can't attend" or "unable" is Will not attend; "will attend", "attending" or "present" is Will attend, checked in that order. A keyword with "not", "no", "never" or a word ending in "n't" just before it does not count. A signature a leader set by hand is never overwritten; one a reply set follows the latest reply, and goes back to Unsigned when that reply says nothing recognised or is deleted. The latest reply of each trooper is kept (the post, its date and the answer, not its text) for the roll call page. A week whose thread cannot be read (a link that is not a thread, the forum refusing it, over 20 pages) writes nothing and makes the run partial. Recorded in the sync runs as `rollcall-replies`. A leader can also read one posted week's thread at once with Read replies now on the Sign and mark step (their write scope, throttled, audited as `rollcall.replies.read`, recorded as its own `rollcall-replies` run for that practice; refused while another read runs). Demo mode, an Admin's switch on Settings > Demo data (only with the demo tools on, off until turned on, audited as `demo-mode.on` and `demo-mode.off`), lets an Admin set a test signer on a posted roll call: their own replies in that thread are read as one chosen trooper's on it, for 24 hours or until cleared (audited as `rollcall.test-signer.set` and `rollcall.test-signer.cleared`). While demo mode is on, Sign and mark also reads the thread by itself every 10 seconds; such a read leaves a sync run and an audit entry only when it changed a signature. For a screenshare, demo mode also takes Roster sync, Games and servers, Audit log and Activity log out of the sidebar (the pages still open by URL) and leaves the sign-in source line out of the account menu. Staff reports also leaves out the call-outs naming staff who have not sent last week's report. In demo mode an Admin can also make up a server read from a roll call's More menu: they type who was seen and for how many minutes ("Alpha.A 60, Staff.S 45"), and the capture runs on that list in place of the game server, so the marks, make-ups and staff checks after it are the real ones (only for a week whose report is not sent, every name needs an identity on the section's game, audited as `demo-mode.server-faked`, captured as `demo`). And an Admin gets delete buttons, one record at a time, for what the demo made: the roll call (the practice, its marks, replies and guests, the make-ups they gave and the week's report), the week's report, the made-up server read (its automatic marks and make-ups; a leader's own marks stay) on the roll call's More menu, and a staff report on its page. A record from before demo mode went on stays. Audited as `demo-mode.rollcall-deleted`, `demo-mode.report-deleted`, `demo-mode.server-read-deleted` and `demo-mode.staff-report-deleted`. | `SEVENCAV_FORUM_API_KEY`. Skipped while it is unset. |
-| Calendar sync | Hourly at :50 | Reads the 7Cav calendar's public iCalendar export (`GET /events/export` on the forum, no key) and stores when each event takes place from a week before the read to two weeks after, for the roll call's events. Then it reads the export of each forum calendar a game still played names (`GET /calendar/{id}/export`) to learn which calendar each event is filed in, which the whole export does not say, and stores an event only a calendar lists too. The export lists a weekly event once, with the date it first took place, and leaves out events that are over, so an event still listed more than a day after it ended is taken as weekly, on its weekday and at its time; a `RRULE` the export does give (daily or weekly) is followed. What took place before the read is kept; what is still to come and was not read again is deleted. A failed read changes nothing; an export with no event deletes nothing and makes the run partial. `portal:sync-calendar --now` runs it in the foreground. | `SEVENCAV_FORUM_BASE_URL` |
-| Counseling document copy | When a DCS or LOR is filed with Google Drive set up | Copies the document to the 7Cav Google Drive folder. Tried up to 5 times, with pauses of 1, 5, 15 and 60 minutes; the record shows the outcome. | `GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY`, `GOOGLE_DRIVE_FOLDER_ID`. Skipped (record kept, "Portal only") while any is unset. |
+| Roll call replies | Hourly at :45; `portal:read-rollcall-replies --now` in the foreground | For each section week marked posted with a thread link, from the running week back four weeks (not before the week floor), whose report is not sent, reads the thread's replies through the forum API. A reply's author is matched to a trooper on that section's roll call by forum user id, or by their whole username while their forum id is not synced; anyone else is ignored, and so are the opening post and deleted replies. A trooper's latest reply counts. Keywords, any case, anywhere in the reply, quoted text left out: "makeup" or "make-up" is Make-up requested; "cannot attend", "can't attend" or "unable" is Will not attend; "will attend", "attending" or "present" is Will attend, checked in that order. A keyword with "not", "no", "never" or a word ending in "n't" just before it does not count. A signature a leader set by hand is never overwritten; one a reply set follows the latest reply, and goes back to Unsigned when that reply says nothing recognised or is deleted. The latest reply of each trooper is kept (the post, its date and the answer, not its text) for the roll call page. A week whose thread cannot be read (a link that is not a thread, the forum refusing it, over 20 pages) writes nothing and makes the run partial. The same read checks the roll call post itself, with no extra call to the forum: the thread's opening post has to be visible and written by a leader of the section or of a unit above it, up to the regiment (matched by forum user id, or by whole username while the forum id is not synced), or by the user who marked it posted. Otherwise the week is flagged: no opening post, one deleted or awaiting moderation, one by someone else (named), or a thread also linked as another section's or another week's roll call (named). A link that is not a thread, a thread over 20 pages and a thread the forum refuses for good are flagged too; a forum that does not answer leaves the last result. The result and when it was read are kept on the practice and cleared when the leader links another thread or undoes the posted mark. The roll call's post and close steps show it under the posted stamp ("Post found in the thread, checked ...", "Not checked yet", or "Check the roll call thread" with the reason), and the week list marks a flagged section with "Check the thread". Recorded in the sync runs as `rollcall-replies`. A leader can also read one posted week's thread at once with Read replies now on the Sign and mark step (their write scope, throttled, audited as `rollcall.replies.read`, recorded as its own `rollcall-replies` run for that practice; refused while another read runs). Demo mode, an Admin's switch on Settings > Demo data (only with the demo tools on, off until turned on, audited as `demo-mode.on` and `demo-mode.off`), lets an Admin set a test signer on a posted roll call: their own replies in that thread are read as one chosen trooper's on it, for 24 hours or until cleared (audited as `rollcall.test-signer.set` and `rollcall.test-signer.cleared`). While demo mode is on, Sign and mark also reads the thread by itself every 10 seconds; such a read leaves a sync run and an audit entry only when it changed a signature. For a screenshare, demo mode also takes Roster sync, Games and servers, Audit log, Activity log and Who can sign in out of the sidebar (the pages still open by URL) and leaves the sign-in source line out of the account menu. Staff reports also leaves out the call-outs naming staff who have not sent last week's report. In demo mode an Admin can also make up a server read from a roll call's More menu: they type who was seen and for how many minutes ("Alpha.A 60, Staff.S 45"), and the capture runs on that list in place of the game server, so the marks, make-ups and staff checks after it are the real ones (only for a week whose report is not sent, every name needs an identity on the section's game, audited as `demo-mode.server-faked`, captured as `demo`). And an Admin gets delete buttons, one record at a time, for what the demo made: the roll call (the practice, its marks, replies and guests, the make-ups they gave and the week's report), the week's report, the made-up server read (its automatic marks and make-ups; a leader's own marks stay) on the roll call's More menu, and a staff report on its page. A record from before demo mode went on stays. Audited as `demo-mode.rollcall-deleted`, `demo-mode.report-deleted`, `demo-mode.server-read-deleted` and `demo-mode.staff-report-deleted`. | `SEVENCAV_FORUM_API_KEY`. Skipped while it is unset. |
+| Calendar sync | Hourly at :50 | Reads the 7Cav calendar's public iCalendar export (`GET /events/export` on the forum, no key) and stores when each event takes place from a week before the read to two weeks after, for the roll call's events. Then it reads the export of each forum calendar a game still played names (`GET /calendar/{id}/export`) to learn which calendar each event is filed in, which the whole export does not say, and stores an event only a calendar lists too. The export lists a weekly event once, with the date it first took place, and leaves out events that are over, so an event still listed more than a day after it ended is taken as weekly, on its weekday and at its time; a `RRULE` the export does give (daily or weekly) is followed. What took place before the read is kept; what is still to come and was not read again is deleted. A failed read of the whole calendar changes nothing; an export with no event deletes nothing and makes the run partial. A game calendar the forum has no event in answers with its "There are no events to export." page, which is read as an empty calendar. A game calendar that cannot be read for any other reason is skipped: the rest are stored, nothing filed in it is deleted or loses its calendar, and the run is partial, naming the calendar and why. Settings > Games and servers shows an Admin those calendars by the game that names them. `portal:sync-calendar --now` runs it in the foreground. | `SEVENCAV_FORUM_BASE_URL` |
 | Practice capture | When a leader clicks "Try again" on the roll call. That button only shows after a failed capture, and nothing in the code schedules a first capture. | Reads who was on the game server during the Cav week so far, pre-marks linked troopers in the section as Attended (a leader's mark always wins), lists unmatched players. | Each game's telemetry interface, picked on the Games page. CRCON (`CRCON_SERVERS` or `CRCON_BASE_URL`, `CRCON_API_KEY`; one CRCON per game server) falls back to BattleMetrics; BattleMetrics (`BATTLEMETRICS_API_KEY`, `BATTLEMETRICS_SERVER_ID`); Nightwatch (`NIGHTWATCH_API_KEY`, `NIGHTWATCH_SERVER_IDS`). A game reads the training servers an Admin selected for it on the Servers page. With none selected, Hell Let Loose (WW2) on CRCON, Arma Reforger on BattleMetrics and WARDOGS on Nightwatch read the server set in env; any other game, or one of those switched to another interface, reads nothing until a server is selected, and its roll call says so. A game with no keys, or interface "none", shows "not configured". |
 
 A capture over a practice's slot hour records other sections' troopers who were on the server for the presence
@@ -1080,6 +1104,23 @@ cannot add one of its own troopers of that week as a guest.
   own section does not practise in the same window on that server. The host practice lists them as a guest seen on the game server,
   which no leader can remove. Their own roll call row says which practice the makeup came from and whether the server
   saw them or a host leader added them.
+- A makeup marked by hand says what it was (#661): another section's practice, an operation, an S7 class or an FTX from
+  the section's game calendar that week, another official event (calendar or note), or a server hour with a leader
+  present (note). Only what the section's accountability options count is offered; the rest is shown with the reason,
+  and the server refuses it too. A class also records how the leader confirmed it (with S7, or the graduation post and
+  its link). The row then names the source and, where the portal read the servers for it, whether they saw the trooper
+  there. The leader's word stands either way. A makeup marked before 0.10.0 reads "No source recorded".
+- Every hand-marked makeup is also kept in `makeup_checks`, as entered, for Administration > Make-up checks (Admins
+  only): per trooper and per leader who marked it, how many the servers did not back over the last 4, 12 or 26 weeks.
+- Operations, FTXs and S7 classes (#891): once a calendar event filed in a game's operation, FTX or class calendar has
+  ended, `portal:capture-events` (hourly) reads every training and public server of that game over the event's own
+  length on the calendar (an event with no end time, or one only a title tag ties to the game, is not read) and keeps
+  who was seen, with their minutes, in `event_captures` / `event_sightings`. A trooper seen at an operation or FTX for
+  at least an hour gets an automatic makeup on their own roll call that names the event, under the same guards as a
+  guest's makeup and only where their section counts that kind. A class gives none: the trooper's open row says
+  "Seen during S7 class ...", and the leader confirms with S7 or the graduation post, then accepts it. A read that
+  fails is kept with the reason, shown to Admins on Games and servers with Retry, and tried again hourly for 8 days.
+  A guest's Undo never takes back an operation's makeup.
 - A makeup counts for the trooper's SP. An automatic makeup alone does not make their own section's practice "held".
 
 ## KPIs
@@ -1087,7 +1128,10 @@ cannot add one of its own troopers of that week as a guest.
 One definition, used by Home, the roster, the reports and the roll-ups. The window is the last 4 whole Cav weeks
 including the current one. Only troopers placed in a section are measured: for the running week, those placed now; for
 a week that has ended, those on that week's roll call (placed in the section when the week ended, departed ones
-included).
+included). A deactivated section, or a section under a deactivated unit, counts nowhere for the weeks that had not
+ended when it was deactivated, the running one included, so a week reads the same population while it runs and once it
+has ended. It still counts for the weeks that ended before it was deactivated. Reactivating a unit makes it count for
+every week again. Reports already sent keep what they froze.
 
 | KPI | Definition |
 | --- | --- |
@@ -1118,10 +1162,10 @@ the sum of its direct children's sent reports.
 | Roster sync and placement | `app/Sync/SyncRosterHandler.php`, `RosterSyncScope*`, `app/Jobs/SyncRosterJob.php` |
 | Capture | `app/Commands/Capture/` (`CaptureSources` maps each telemetry interface to its sources), `app/Commands/Games/`, `app/Jobs/CaptureSectionPracticeJob.php`, `app/Integration/` |
 | Reports | `app/Commands/WeeklyReports/`, `app/Kpi/RollupKpis.php`, `ReportChain.php`, `resources/js/lib/report.js` |
+| Master report sheet | `app/Commands/MasterReportSheet/`, `app/Integration/MasterReportSheet/`, `app/Jobs/SendToMasterReportSheetJob.php` |
 | Training plans | `app/Commands/TrainingPlans/`, `TrainingPlanController`, `resources/js/Pages/Reports/TrainingPlan.vue`, `resources/js/lib/trainingPlan.js` |
 | Staff practices | `app/Commands/StaffPractices/`, `app/Authorization/StaffPracticeAccess.php`, `app/Milpac/StaffPracticeHistory.php`, `resources/js/components/milpac/StaffPracticesPanel.vue` (stored in `cross_section_sightings` with source `staff`) |
 | Accountability options | `app/Commands/Units/AccountabilityRules.php`, `SetAccountabilityOptions`, `AccountabilityChangeNotifier`, `RosterAccountabilityController`, `NotificationController`, `resources/js/components/roster/AccountabilityPanel.vue`, `resources/js/Layouts/partials/NotificationBell.vue` |
 | Staff report | `app/Commands/StaffReports/`, `app/Authorization/StaffReportAccess.php`, `app/Milpac/StaffReportWeek.php`, `StaffReportController`, `resources/js/Pages/StaffReport.vue`, `resources/js/components/reports/StaffReportsPanel.vue` (`staff_reports`; the practices picked are `cross_section_sightings` rows with source `staff`) |
-| Counseling | `app/Commands/Counseling/`, `app/Authorization/CounselingAccess.php`, `app/Milpac/CounselingHistory.php`, `app/Milpac/CounselingStanding.php`, `app/Integration/GoogleDrive/`, `app/Jobs/UploadCounselingDocumentJob.php`, `resources/js/components/milpac/CounselingPanel.vue` |
 | Tutorial | `app/Tutorial/` (`TutorialSandbox`, `PracticeWorld`, `TutorialSteps`, `TutorialSession`, `TutorialPersonaResolver`), `app/Http/Middleware/RunInTutorial.php`, `TutorialController`, `TutorialPracticeRepository`, `resources/js/Layouts/partials/TutorialBanner.vue`, `TutorialCoach.vue`, `resources/js/composables/useTutorial.js`, `resources/js/lib/tutorial.js` |
 | Units with no troopers | `app/Kpi/Headcount.php` (`withoutEmptyLineUnits` for the roster and Home, `reportingLineUnits` for the report chain) |

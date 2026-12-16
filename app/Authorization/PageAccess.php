@@ -28,14 +28,24 @@ final class PageAccess
 
     /**
      * A unit's roster (`/roster/{unit}`): any unit in scope. Out of scope and missing are the same 403, so ids cannot
-     * be probed.
+     * be probed, except for an Admin, whose scope is every unit: a missing one is a 404 to them.
      *
      * @param  ?Collection<int, int>  $scope
      * @return PageDecision<Unit>
      */
     public function roster(User $user, int $unitId, ?Collection $scope = null): PageDecision
     {
-        return $this->unitInScope($user, $unitId, $scope) ?? PageDecision::deny(403, 'That unit is outside your scope.');
+        return $this->unitInScope($user, $unitId, $scope)
+            ?? ($this->missingForAdmin($user, $unitId) ? PageDecision::deny(404) : PageDecision::deny(403, 'That unit is outside your scope.'));
+    }
+
+    /**
+     * Whether `$unitId` names no unit and the viewer is an Admin. Every unit is in an Admin's scope, so telling them
+     * "outside your scope" for a unit that does not exist is wrong, and there is nothing to probe.
+     */
+    public function missingForAdmin(User $user, int $unitId): bool
+    {
+        return $this->scope->isAdmin($user) && $this->units->find($unitId) === null;
     }
 
     /**
@@ -70,7 +80,7 @@ final class PageAccess
 
     /**
      * A section's roll call (`/rollcall/{unit}`): scope first, so a unit outside it is a 403 whether or not it exists
-     * (AD-8); then a 404 for anything but a section.
+     * (AD-8), but a missing one is a 404 to an Admin ({@see missingForAdmin()}); then a 404 for anything but a section.
      *
      * @param  ?Collection<int, int>  $scope
      * @return PageDecision<Unit>
@@ -78,7 +88,7 @@ final class PageAccess
     public function rollcall(User $user, int $unitId, ?Collection $scope = null): PageDecision
     {
         if (! ($scope ?? $this->scope->resolve($user))->contains($unitId)) {
-            return PageDecision::deny(403, 'This section is outside your scope.');
+            return $this->missingForAdmin($user, $unitId) ? PageDecision::deny(404) : PageDecision::deny(403, 'This section is outside your scope.');
         }
 
         $section = $this->units->find($unitId);

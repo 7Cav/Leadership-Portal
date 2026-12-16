@@ -36,7 +36,7 @@ export const rollcallStep = {
             heading: 'Post it',
             items: [
                 'In step 2, Post, pick your Template and choose Copy BBCode.',
-                'Paste it as a reply in the forum’s roll call thread. The portal never posts to the forum for you.',
+                'Start this week’s thread in the section’s roll call forum and paste it there. The portal never posts to the forum for you.',
                 'Paste the thread’s link under Forum thread link, then choose Mark as posted, continue.',
             ],
         },

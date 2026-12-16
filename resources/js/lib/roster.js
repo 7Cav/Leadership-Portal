@@ -4,6 +4,7 @@
 // marks render as a cell, how rows sort, and how a search matches.
 
 import { forumDate, zuluTime } from './forumDate';
+import { percent as ratioPercent } from './report';
 
 // Junior to senior; anything unknown sorts below the known ranks.
 export const RANK_ORDER = [
@@ -125,11 +126,12 @@ export function compareBillet(a, b) {
     );
 }
 
-/** A KPI ratio `[numerator, denominator]` as a whole percentage, or null when nothing was eligible. */
+/**
+ * A KPI ratio `[numerator, denominator]` as a whole percentage, or null when nothing was eligible. Rounded as the report
+ * rounds it.
+ */
 export function percent(ratio) {
-    if (!ratio || !ratio[1]) return null;
-
-    return Math.round((ratio[0] / ratio[1]) * 100);
+    return ratio ? ratioPercent({ numerator: ratio[0], denominator: ratio[1] }) : null;
 }
 
 export function percentLabel(ratio) {
@@ -225,6 +227,22 @@ export function trooperWeekCell(trooper, index, weekStart, currentWeek) {
         excused: trooper.excusedWeeks?.[weekStart] ?? null,
         loa: !!trooper.loaWeeks?.includes(weekStart),
     });
+}
+
+/**
+ * Why a roster week is excused automatically, as the cell's hover row (13DEC26): `['Excused', 'Joined the Cav 05OCT26',
+ * hint]`, or `['Counted', ...]` once a leader chose Count this week on the roll call. Read from the row's `autoExcused`
+ * (`RosterController::trooperRow`, `Y-m-d` => { reason, on, counted, countedBy }). An excused week shows only while the
+ * cell `c` reads Excused on a half; null when there is nothing to say.
+ */
+export function excusedWeekRow(trooper, weekStart, c) {
+    const detail = trooper.autoExcused?.[weekStart];
+    if (!detail || (!detail.counted && c?.rc !== 'ex' && c?.sp !== 'ex')) return null;
+    const event = `${detail.reason === 'recruit' ? 'Joined the Cav' : 'Transferred in'}${detail.on ? ` ${forumDate(`${detail.on}T00:00:00Z`)}` : ''}`;
+
+    return detail.counted
+        ? ['Counted', event, `Counts like any other week${detail.countedBy ? `, set by ${detail.countedBy}` : ''}`]
+        : ['Excused', event, 'First week, excused automatically. Count this week on the roll call'];
 }
 
 /** Why a recorded SP mark shows dimmed (#634): it counts only once its practice is over. */

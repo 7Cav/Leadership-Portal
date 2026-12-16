@@ -29,11 +29,6 @@ const WRITTEN = [
         'changelog.restored',
         'changelog.technical_setting_changed',
         'changelog.updated',
-        'counseling.appealed',
-        'counseling.corrected',
-        'counseling.deleted',
-        'counseling.filed',
-        'counseling.overturned',
         'course.created',
         'demo_history.generated',
         'demo_history.purged',
@@ -53,6 +48,7 @@ const WRITTEN = [
         'game_identity.account_backfilled',
         'game_identity.account_linked',
         'game_identity.account_removed',
+        'game_identity.auto_rejected',
         'game_identity.imported',
         'game_identity.linked',
         'game_identity.removed',
@@ -62,6 +58,13 @@ const WRITTEN = [
         'game_server.updated',
         'guest.recorded',
         'guest.removed',
+        'ics.auto_add_ended',
+        'ics.auto_add_off',
+        'ics.auto_add_on',
+        'ics.bot_failed',
+        'ics.bot_joined',
+        'ics.bot_queued',
+        'ics.bot_sent',
         'ics.kind_cleared',
         'ics.kind_set',
         'ics.marked_sent',
@@ -86,6 +89,7 @@ const WRITTEN = [
         'report_edit.approved',
         'report_edit.denied',
         'report_edit.requested',
+        'retention.purged',
         'roadmap.epic_created',
         'roadmap.epic_deleted',
         'roadmap.epic_updated',
@@ -94,8 +98,12 @@ const WRITTEN = [
         'roadmap.topic_moved',
         'roadmap.topic_updated',
         'rollcall.created',
+        'rollcall.discord.makeup',
+        'rollcall.discord.unsigned',
         'rollcall.post_undone',
         'rollcall.posted',
+        'rollcall.week_counted',
+        'rollcall.week_excused',
         'staff_practice.recorded',
         'staff_practice.removed',
         'staff_report.edited',
@@ -150,6 +158,14 @@ describe('auditActions', () => {
 
         expect(missing).toEqual([]);
         for (const key of WRITTEN) expect(actionLabel(key)).not.toBe(key);
+    });
+
+    it('still reads the counseling entries written before counseling was removed (#1091)', () => {
+        for (const key of ['counseling.appealed', 'counseling.corrected', 'counseling.deleted', 'counseling.filed', 'counseling.overturned']) {
+            expect(actionLabel(key)).not.toBe(key);
+        }
+        expect(actionLabel('counseling.filed')).toBe('Filed a counseling record');
+        expect(actionPhrase('counseling.overturned')).toBe('overturned a counseling record');
     });
 
     it('labels no key twice the same way, so the Action filter never lists two alike', () => {

@@ -11,7 +11,10 @@ import { coachSide, onStepPage, targetCss } from '@/lib/tutorial';
 // seconds, and soon after each click, as some actions (the roll call autosave) are not page visits.
 const { active, steps, index, step, stepDone, next, skip, back } = useTutorial();
 const page = usePage();
-const open = ref(true);
+// On a phone the card starts folded to its title: open, it covered most of the screen and the page under it could not be
+// used for the step it describes (13DEC26). Opened there, its body scrolls inside a capped height.
+const phone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)').matches;
+const open = ref(!phone);
 const doneCount = computed(() => step.value?.checklist?.filter((item) => item.done).length ?? 0);
 const card = ref(null);
 
@@ -57,11 +60,13 @@ watch(
     { immediate: true },
 );
 
-// The card keeps clear of what the step points at and of an open side panel (a trooper's panel on the roster): it
+// The card keeps clear of what the step points at, of the page's main buttons and of an open side panel (a trooper's panel on the roster): it
 // moves to the bottom left while either is under it, and above the panel's backdrop while one is open.
 const side = ref('right');
 const overPanel = ref(false);
 const PANELS = '[data-slot="sheet-content"]';
+// The page's own main buttons (such as roll call's "Next: sign and mark") are never hidden under the card.
+const PAGE_ACTIONS = 'main [data-slot="button"][data-variant="primary"]';
 
 function place() {
     if (!card.value) return;
@@ -76,7 +81,7 @@ function place() {
     side.value = coachSide(
         { width: rect.width, top: rect.top, bottom: rect.bottom },
         window.innerWidth,
-        [...pointed, ...panels].map((el) => el.getBoundingClientRect()),
+        [...pointed, ...panels, ...document.querySelectorAll(PAGE_ACTIONS)].map((el) => el.getBoundingClientRect()),
     );
     overPanel.value = panels.length > 0;
 }
@@ -106,8 +111,8 @@ onBeforeUnmount(() => {
         ref="card"
         :data-side="side"
         :class="[
-            'pointer-events-auto fixed bottom-5 w-[min(352px,calc(100vw-2rem))] overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-floating',
-            side === 'left' ? 'left-5' : 'right-5',
+            'pointer-events-auto fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] w-[min(352px,calc(100vw-2rem))] overflow-hidden max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-md border border-border bg-card text-card-foreground shadow-floating',
+            side === 'left' ? 'left-5 max-sm:left-4' : 'right-5 max-sm:right-4',
             overPanel ? 'z-[60]' : 'z-40',
         ]"
     >
@@ -116,7 +121,7 @@ onBeforeUnmount(() => {
             <p class="text-caption text-muted-foreground tabular-nums" data-testid="tutorial-coach-count">· {{ doneCount }} of {{ step.checklist?.length ?? 0 }} done</p>
             <button
                 type="button"
-                class="ml-auto grid size-6 place-items-center rounded text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                class="ml-auto grid size-6 place-items-center rounded max-sm:-my-1.5 max-sm:size-9 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 :aria-expanded="open"
                 aria-controls="tutorial-coach-body"
                 :aria-label="open ? 'Hide the step' : 'Show the step'"
@@ -129,7 +134,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="px-4 pt-3 pb-4">
             <h2 id="tutorial-coach-title" class="text-section leading-[22px] font-semibold">{{ step.title }}</h2>
-            <div v-show="open" id="tutorial-coach-body">
+            <div v-show="open" id="tutorial-coach-body" class="max-sm:max-h-[40vh] max-sm:overflow-y-auto">
                 <p class="mt-1 text-compact leading-[19px] text-muted-foreground">{{ step.body }}</p>
                 <ol class="mt-3 space-y-1.5 text-compact" data-testid="tutorial-checklist">
                     <li v-for="item in step.checklist" :key="item.label" class="flex items-start gap-2" :data-done="item.done">

@@ -4,6 +4,7 @@ import {
     billetLabel,
     compareBillet,
     compareOrbat,
+    excusedWeekRow,
     FILTERS,
     highlightParts,
     historyCell,
@@ -303,6 +304,31 @@ describe('aggregateWeek', () => {
         ];
 
         expect(aggregateWeek(members, 0, '2026-09-26', false)).toMatchObject({ signed: 1, due: 2, attended: 1, marked: 2 });
+    });
+});
+
+describe('why a roster week is excused automatically (13DEC26)', () => {
+    const detail = (extra = {}) => ({ reason: 'recruit', on: '2026-10-05', counted: false, countedBy: null, ...extra });
+
+    it('names the reason and the day while the cell reads Excused, with where to count it', () => {
+        const trooper = { autoExcused: { '2026-10-03': detail() } };
+
+        expect(excusedWeekRow(trooper, '2026-10-03', { rc: 'ex', sp: 'ok' })).toEqual(['Excused', 'Joined the Cav 05OCT26', 'First week, excused automatically. Count this week on the roll call']);
+        expect(excusedWeekRow({ autoExcused: { '2026-10-03': detail({ reason: 'transfer' }) } }, '2026-10-03', { rc: 'ex', sp: 'ex' })[1]).toBe('Transferred in 05OCT26');
+    });
+
+    it('says nothing once a leader recorded both halves, or for a week not excused', () => {
+        expect(excusedWeekRow({ autoExcused: { '2026-10-03': detail() } }, '2026-10-03', { rc: 'ok', sp: 'ok' })).toBeNull();
+        expect(excusedWeekRow({ autoExcused: {} }, '2026-10-03', { rc: 'ex', sp: 'ex' })).toBeNull();
+        expect(excusedWeekRow({}, '2026-10-03', { rc: 'ex', sp: 'ex' })).toBeNull();
+    });
+
+    it('says a counted week counts like any other, and who counted it', () => {
+        const trooper = { autoExcused: { '2026-10-03': detail({ counted: true, countedBy: 'Vasquez.R' }) }, excusedWeeks: {} };
+
+        expect(excusedWeekRow(trooper, '2026-10-03', { rc: 'bad', sp: 'nil' })).toEqual(['Counted', 'Joined the Cav 05OCT26', 'Counts like any other week, set by Vasquez.R']);
+        // The cell itself no longer reads Excused: `excusedWeeks` leaves a counted week out.
+        expect(trooperWeekCell({ ...trooper, weeks: [null] }, 0, '2026-10-03', '2026-10-10')).toEqual({ rc: 'nil', sp: 'nil' });
     });
 });
 

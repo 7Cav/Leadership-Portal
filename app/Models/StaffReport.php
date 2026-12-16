@@ -15,8 +15,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * or none), the other events they attended and their notes, and what the game servers said at send (`presence_check`,
  * `presence_source` for the section practice, `public_server_check` and `public_server_minutes` for a public server hour), all frozen as sent. UNIQUE on `(trooper_id, week_start)`. A row exists only once the report is sent. The staff member
  * may send it again, with a reason, until it locks at its deadline (`WeekOf::reportDue()`): the row is rewritten and
- * the version it replaces is appended to `revisions`. Otherwise only `sheet_pushed_at` and `sheet_range`, the Google Sheet
- * push's own bookkeeping, change. Written only by
+ * the version it replaces is appended to `revisions`. Otherwise only `sheet_pushed_at`, `sheet_range` and
+ * `master_sheet_digest`, the sheet push's own bookkeeping, change: `sheet_pushed_at` is when it last went to the reports
+ * sheet by either route (the Google Sheets copy, or S6 HQ's Master report sheet endpoint, #185), `master_sheet_digest` a
+ * digest of the record the endpoint was sent. Written only by
  * `StaffReportRepository`, from the audited `SendStaffReport` Command and the queued sheet push.
  */
 #[Fillable(['trooper_id', 'unit_id', 'week_start', 'attended', 'practice_type', 'ftx_name', 'ftx_date', 'office_hour_date', 'office_hour_note', 'presence_type', 'practices', 'other_events', 'notes', 'presence_check', 'presence_source', 'public_server_check', 'public_server_minutes', 'public_server_reason', 'sent_at', 'sent_by'])]

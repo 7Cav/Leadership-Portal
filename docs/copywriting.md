@@ -355,6 +355,8 @@ says what changed for the reader: what they can now do or see, and where. Not ho
 - Dates in capitals, such as 24OCT26. Week ranges as "24OCT26 to 30OCT26".
 - Use the on-screen names of pages and buttons, written as they appear: Roll call, Roster, Reports, Org structure,
   Mark the rest missed. No bold in entries.
+- A template code or anything else typed exactly as written goes in backticks, which the page shows as code:
+  "Added: The `{{classes}}` template code lists the week's classes."
 - Plain everyday words. No internal terms: sync, API, endpoint, cache, scope, billet mapping, seed, CRCON (write "game
   server data"). "Audit log" is fine, Admins see it.
 - Abbreviations: only the ones common in the Cav (LOA, ELOA, DCS, LOR, SL, PL, CO, XO, HQ, SP, JSAM). Spell out the rest, such
@@ -394,7 +396,7 @@ tests and comments. They include some route and key names, so read them as rough
 | section practice, SP | The section's weekly practice, and its attendance | Roll call step 2, KPIs | "section practice" 11, SP 42 | Section Practice mid-sentence, drill, training night |
 | mark, practice mark | The recorded SP result for one trooper | Roll call, roster | mark used throughout | status (UI), grade |
 | Attended / Not attended / Excused / Make-up complete / LOA / Not marked | The practice marks. LOA comes from the LOA data, never set by hand. Make-up complete covers a practice made up at another section's practice (the old "Attached") or otherwise | Roll call cards, legend, report | Not marked | Present, Missed, Makeup, Attached (retired labels), Absent, Unmarked |
-| Excused | A week that counts for nothing, like LOA: out of the RC or SP rate, accounted on the report. Set by a leader, or automatically ("Excused, automatic") for a trooper's first week after a transfer into the section or after joining. Shares the yellow warning tone with LOA | Roll call cards, legend, report, roster | Excused, "Excused, automatic" | excuse (as a reason on the report), exempt, waived |
+| Excused | A week that counts for nothing, like LOA: out of the RC or SP rate, accounted on the report. Set by a leader, or automatically for a trooper's first week after a transfer into the section or after joining, which names why ("Excused: joined this week", "Excused: transferred in this week") and can be counted ("Count this week", "Excuse again", "Counted: joined this week"). Shares the yellow warning tone with LOA | Roll call cards, legend, report, roster | Excused, "Excused: joined this week", "Count this week" | excuse (as a reason on the report), exempt, waived |
 | make-up | A practice made up, counted for the trooper's own section. As a status: "Make-up requested" (signature) and "Make-up complete" (practice). In new prose the noun is "make-up"; verb "make up". Older strings still saying "makeup" (the makeup PM, the Makeups KPI) move over when next touched | Roll call, KPIs, guests | Make-up complete, Make-up requested, "owes a make-up" | makeup in new copy, make up (as a noun) |
 | unaccounted trooper | Not attended with no make-up, needs a reason on the report. Excused and LOA are accounted | Section report | Unaccounted 17 / 13 | unexcused |
 | reason | Fixed list reason for an unaccounted trooper; also the audit reason on Admin actions | Report, Settings | | excuse |
@@ -429,10 +431,6 @@ tests and comments. They include some route and key names, so read them as rough
 | user | A portal account (sign-in, staff grant holder) | Staff grants, menus | user 19 / 37 | member |
 | milpac | A trooper's 7Cav personnel record and page | Trooper sheet, milpac page | milpac 10 / 14, "Milpac ID" at sentence start | MILPAC, Milpac mid-sentence, profile |
 | billet | A trooper's position on the Cav roster | Roster, Org structure | billet 37 / 16, position 1 UI | position, role, job |
-| Developmental Counseling Statement, DCS | A written counseling of a trooper, filed with its signed PDF (#381). Spell it out in labels and headings; "DCS" on badges and in counts. Plural "DCSs" | Milpac counseling panel | new | counseling form, write-up |
-| Letter of Reprimand, LOR | A written reprimand, filed with its signed PDF (#381). Spell it out in labels and headings; "LOR" on badges and in counts. Plural "LORs" | Milpac counseling panel | new | reprimand letter, write-up |
-| overturn, overturned | The Regimental Executive Officer setting aside an LOR after its 72-hour appeal window. The LOR stays on file, marked "Overturned on <date> by <name>: <reason>", and no longer counts toward the rules | Milpac counseling panel | new | revoke, void, rescind, cancel |
-| appeal window | The 72 hours after an LOR is filed, in which it can still be corrected or deleted | Counseling refusals, guide | new | grace period, edit window |
 | scope | The units you can see; "write scope" the ones you can change | Empty states, errors | 32 / 18 | access, permissions (in UI) |
 | staff grant | Admin-given read access to a unit and everything under it | Settings, read-only reasons | staff grant 7 / 7, grant 43 | permission, role |
 | view as | Read-only preview as a unit or (Admins) a person | User menu, banner | view as 15, "viewing as" 4 | impersonate, act as (planned feature, see features.md) |

@@ -3,6 +3,7 @@
 use App\Http\Controllers\TrooperSearchController;
 use App\Models\PortalRoleGrant;
 use App\Models\Trooper;
+use App\Models\TrooperGameIdentity;
 use App\Models\TrooperStatus;
 use App\Models\Unit;
 use App\Models\UnitCommandMapping;
@@ -89,7 +90,7 @@ describe('who it offers', function () {
     it('leaves out-of-scope troopers out of the response body entirely', function () {
         $body = searchFor($this, $this->viewers['section leader'], 'xqz.other')->assertOk()->getContent();
 
-        expect(json_decode($body, true))->toBe(['troopers' => [], 'more' => false, 'scoped' => true])
+        expect(json_decode($body, true))->toBe(['troopers' => [], 'more' => false, 'units' => [], 'identities' => [], 'scoped' => true])
             ->and($body)->not->toContain('Xqz.Other')
             ->and($body)->not->toContain('1/2/A/1-7');
     });
@@ -253,5 +254,43 @@ describe('limits', function () {
 
         searchFor($this, $this->viewers['admin'], 'xqz')->assertTooManyRequests();
         searchFor($this, $this->viewers['platoon staff'], 'xqz')->assertOk();
+    });
+});
+
+describe('units and game names', function () {
+    it('finds the units in scope by callsign or name, an exact callsign first, with the pages each has', function () {
+        $units = searchFor($this, $this->viewers['platoon staff'], '1/A/1-7')->assertOk()->json('units');
+
+        expect(collect($units)->pluck('designation')->all())->toBe(['1/A/1-7', '1/1/A/1-7', '2/1/A/1-7'])
+            ->and($units[0])->toMatchArray(['type' => 'platoon', 'rollcall' => false, 'report' => true])
+            ->and($units[1])->toMatchArray(['type' => 'section', 'rollcall' => true, 'report' => true]);
+
+        expect(collect(searchFor($this, $this->viewers['platoon staff'], '2nd platoon')->json('units'))->pluck('designation')->all())->toBe([])
+            ->and(collect(searchFor($this, $this->viewers['admin'], '2nd platoon')->json('units'))->pluck('designation')->all())
+            ->toBe(['2/A/1-7', '1/2/A/1-7'])
+            ->and(searchFor($this, $this->viewers['no scope'], 'section')->json('units'))->toBe([]);
+    });
+
+    it('finds a trooper in scope by a linked in-game name or exact ID, and never one outside it', function () {
+        TrooperGameIdentity::factory()->create(['trooper_id' => $this->troopers['sibling section']->id, 'platform_id' => '76561190000000001', 'gamertag' => 'NightOwl77']);
+        TrooperGameIdentity::factory()->create(['trooper_id' => $this->troopers['other platoon']->id, 'platform_id' => '76561190000000002', 'gamertag' => 'NightOwl88']);
+
+        $staff = searchFor($this, $this->viewers['platoon staff'], 'nightowl')->assertOk();
+        expect($staff->json('identities'))->toHaveCount(1)
+            ->and($staff->json('identities.0'))->toMatchArray(['name' => 'Xqz.Sibling', 'identity' => 'NightOwl77'])
+            ->and($staff->getContent())->not->toContain('NightOwl88');
+
+        expect(searchFor($this, $this->viewers['admin'], '76561190000000002')->json('identities.0'))
+            ->toMatchArray(['name' => 'Xqz.Other', 'identity' => '76561190000000002'])
+            ->and(searchFor($this, $this->viewers['admin'], '7656119000000000')->json('identities'))->toBe([]);
+    });
+
+    it('does not list a trooper twice when the username already matched', function () {
+        TrooperGameIdentity::factory()->create(['trooper_id' => $this->troopers['own section']->id, 'gamertag' => 'Xqz Gaming']);
+
+        $response = searchFor($this, $this->viewers['section leader'], 'xqz')->assertOk();
+
+        expect(collect($response->json('troopers'))->pluck('name'))->toContain('Xqz.Own')
+            ->and($response->json('identities'))->toBe([]);
     });
 });

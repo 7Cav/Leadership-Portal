@@ -5,6 +5,7 @@ namespace App\Repositories\AttendanceRepository;
 use App\Models\Attendance;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
+use App\Models\MakeupKind;
 use App\Models\RollcallSignature;
 use App\Models\RollcallSource;
 use App\Models\SectionPractice;
@@ -29,6 +30,24 @@ use Illuminate\Support\Facades\DB;
 
 class Eloquent implements AttendanceRepository
 {
+    /** The columns that say what a make-up stands for (#661), cleared: any mark but a make-up. */
+    private const NO_MAKEUP = [
+        'makeup_kind' => null,
+        'makeup_section_id' => null,
+        'makeup_event_id' => null,
+        'makeup_ftx_id' => null,
+        'makeup_note' => null,
+        'makeup_confirmed' => null,
+        'makeup_link' => null,
+        'makeup_marked_by' => null,
+    ];
+
+    /** Only the make-up columns of `$makeup`, each defaulting to null. */
+    private static function makeupColumns(array $makeup): array
+    {
+        return array_intersect_key($makeup, self::NO_MAKEUP) + self::NO_MAKEUP;
+    }
+
     public function __construct(
         private readonly TrooperPlacementRepository $placements,
     ) {}
@@ -51,14 +70,18 @@ class Eloquent implements AttendanceRepository
         int $trooperId,
         AttendanceStatus $status,
         AttendanceSource $source,
+        ?array $makeup = null,
     ): Attendance {
-        return $this->upsert($practice, $trooperId, ['status' => $status, 'source' => $source]);
+        // What a make-up stands for goes with it (#661); any other mark clears it.
+        $basis = $status === AttendanceStatus::Makeup && $makeup !== null ? self::makeupColumns($makeup) : self::NO_MAKEUP;
+
+        return $this->upsert($practice, $trooperId, ['status' => $status, 'source' => $source] + $basis);
     }
 
     public function markPracticeAuto(SectionPractice $practice, int $trooperId): ?Attendance
     {
         $key = ['trooper_id' => $trooperId, 'section_practice_id' => $practice->id];
-        $values = ['status' => AttendanceStatus::Present, 'source' => AttendanceSource::Auto];
+        $values = ['status' => AttendanceStatus::Present, 'source' => AttendanceSource::Auto] + self::NO_MAKEUP;
 
         return DB::transaction(function () use ($key, $values) {
             $row = Attendance::query()->where($key)->lockForUpdate()->first();
@@ -82,17 +105,19 @@ class Eloquent implements AttendanceRepository
         });
     }
 
-    public function markMakeupAuto(SectionPractice $practice, int $trooperId): ?Attendance
+    public function markMakeupAuto(SectionPractice $practice, int $trooperId, ?array $makeup = null): ?Attendance
     {
         $key = ['trooper_id' => $trooperId, 'section_practice_id' => $practice->id];
         $values = ['status' => AttendanceStatus::Makeup, 'source' => AttendanceSource::Auto];
+        // Another section's practice is read from the guest sightings, as before; an operation names its event (#891).
+        $basis = $makeup === null ? self::NO_MAKEUP : self::makeupColumns($makeup);
 
-        return DB::transaction(function () use ($key, $values) {
+        return DB::transaction(function () use ($key, $values, $basis) {
             $row = Attendance::query()->where($key)->lockForUpdate()->first();
 
             if ($row === null) {
                 try {
-                    return $this->realise(Attendance::query()->create($key + $values));
+                    return $this->realise(Attendance::query()->create($key + $values + $basis));
                 } catch (UniqueConstraintViolationException $e) {
                     // A racing writer inserted the row first; a locking read sees it (cf. upsert()).
                     $row = Attendance::query()->where($key)->lockForUpdate()->first() ?? throw $e;
@@ -108,7 +133,8 @@ class Eloquent implements AttendanceRepository
                 return null;
             }
 
-            $row->fill($values)->save();
+            // An automatic make-up already there keeps what it stands for: the first one to be given stands.
+            $row->fill($row->status === AttendanceStatus::Makeup && $row->source === AttendanceSource::Auto ? $values : $values + $basis)->save();
 
             return $this->realise($row);
         });
@@ -127,6 +153,11 @@ class Eloquent implements AttendanceRepository
                 return null;
             }
 
+            // An operation's make-up (#891) stands on the event, not on a guest sighting: a guest's Undo leaves it.
+            if (! in_array($row->makeup_kind?->value, [null, MakeupKind::Practice->value], true)) {
+                return null;
+            }
+
             // A row the makeup itself created, with no signature on it, goes again: Undo leaves no row behind (#628).
             if ($row->rollcall === RollcallSignature::Unsigned) {
                 $row->delete();
@@ -134,7 +165,7 @@ class Eloquent implements AttendanceRepository
                 return $row;
             }
 
-            $row->fill(['status' => null, 'source' => null])->save();
+            $row->fill(['status' => null, 'source' => null] + self::NO_MAKEUP)->save();
 
             return $this->realise($row);
         });
@@ -154,7 +185,7 @@ class Eloquent implements AttendanceRepository
             }
 
             if ($restoreMissed) {
-                $row->fill(['status' => AttendanceStatus::Missed, 'source' => AttendanceSource::Auto])->save();
+                $row->fill(['status' => AttendanceStatus::Missed, 'source' => AttendanceSource::Auto] + self::NO_MAKEUP)->save();
 
                 return $this->realise($row);
             }
@@ -165,7 +196,7 @@ class Eloquent implements AttendanceRepository
                 return $row;
             }
 
-            $row->fill(['status' => null, 'source' => null])->save();
+            $row->fill(['status' => null, 'source' => null] + self::NO_MAKEUP)->save();
 
             return $this->realise($row);
         });
@@ -179,7 +210,8 @@ class Eloquent implements AttendanceRepository
                 ->whereColumn('attendance.section_practice_id', 'section_practices.id')
                 ->where('attendance.trooper_id', $trooperId)
                 ->where('attendance.status', AttendanceStatus::Makeup->value)
-                ->where('attendance.source', AttendanceSource::Auto->value))
+                ->where('attendance.source', AttendanceSource::Auto->value)
+                ->where(fn ($kind) => $kind->whereNull('attendance.makeup_kind')->orWhere('attendance.makeup_kind', MakeupKind::Practice->value)))
             ->orderBy('id')
             ->get()
             ->toBase();
@@ -249,11 +281,19 @@ class Eloquent implements AttendanceRepository
 
     public function countingWindow(Unit $unit, CarbonInterface $firstWeek, CarbonInterface $lastWeek, bool $includeDeparted = false): CountingWindow
     {
-        $population = $includeDeparted
-            ? Trooper::query()->whereIn('troopers.primary_section_id', Unit::query()->active()->select('id')->where('path', 'like', "{$unit->path}%"))
-            : Trooper::query()->assignedWithin($unit);
+        if (! $includeDeparted) {
+            return $this->countingMarksFor(Trooper::query()->assignedWithin($unit), $firstWeek, $lastWeek);
+        }
 
-        return $this->countingMarksFor($population, $firstWeek, $lastWeek);
+        $population = Trooper::query()->onRosterWithin($unit, WeekOf::requireStart($firstWeek));
+        // The week each departed trooper of the population left in (#1026): no mark is built for a week after it.
+        $leftIn = (clone $population)
+            ->whereNotIn('troopers.status', TrooperStatus::servingValues())
+            ->pluck('troopers.departed_at', 'troopers.id')
+            ->map(fn ($at) => WeekOf::start(CarbonImmutable::parse($at, 'UTC'))->toDateString())
+            ->all();
+
+        return $this->countingMarksFor($population, $firstWeek, $lastWeek, $leftIn);
     }
 
     public function countingWindowAsPlaced(Unit $unit, CarbonInterface $firstWeek, CarbonInterface $lastWeek): CountingWindow
@@ -301,22 +341,24 @@ class Eloquent implements AttendanceRepository
      * either section counts as signed.
      *
      * @param  Builder<Trooper>  $population
+     * @param  array<int, string>  $leftIn  trooper id => the week start (`Y-m-d`) a departed trooper left in: no mark after it
      */
-    private function countingMarksFor(Builder $population, CarbonInterface $firstWeek, CarbonInterface $lastWeek): CountingWindow
+    private function countingMarksFor(Builder $population, CarbonInterface $firstWeek, CarbonInterface $lastWeek, array $leftIn = []): CountingWindow
     {
         $from = WeekOf::requireStart($firstWeek);
         $to = WeekOf::requireStart($lastWeek);
         $placements = $this->placements->sectionsByWeek($population, $from, $to);
 
-        return $this->countingMarksFrom($placements, $from, $to, $placements->current);
+        return $this->countingMarksFrom($placements, $from, $to, $placements->current, $leftIn);
     }
 
     /**
      * The marks half of {@see countingMarksFor()}, for placements already read.
      *
      * @param  array<int, int>  $countIn  trooper id => the section they count in, for the window's `sections`
+     * @param  array<int, string>  $leftIn  trooper id => the week start (`Y-m-d`) a departed trooper left in: no mark after it
      */
-    private function countingMarksFrom(PlacementWeeks $placements, CarbonImmutable $from, CarbonImmutable $to, array $countIn): CountingWindow
+    private function countingMarksFrom(PlacementWeeks $placements, CarbonImmutable $from, CarbonImmutable $to, array $countIn, array $leftIn = []): CountingWindow
     {
         $sectionIds = $placements->sectionIds();
 
@@ -365,11 +407,21 @@ class Eloquent implements AttendanceRepository
                 ...self::timingColumns(),
             ]);
 
-        $practices = $found->keyBy(fn (object $row) => $row->section_id.'|'.CarbonImmutable::parse($row->week_start, 'UTC')->toDateString());
+        // A regiment's window is tens of thousands of trooper-weeks over a few thousand practices, so what depends only
+        // on the practice or the week is worked out once each (13DEC26: the regiment roster spent seconds here).
+        $days = [];
+        $dayOf = function (string $raw) use (&$days): string {
+            return $days[$raw] ??= CarbonImmutable::parse($raw, 'UTC')->toDateString();
+        };
+        $practices = $found->keyBy(fn (object $row) => $row->section_id.'|'.$dayOf((string) $row->week_start));
         $rows = $found->whereNotNull('trooper_id')->keyBy(fn (object $row) => $row->trooper_id.'|'.$row->id);
         // A practice still to come, and not confirmed, holds nothing and its marks wait (#634).
         $now = CarbonImmutable::now();
-        $stateOf = fn (object $practice) => self::timingState($practice, $now);
+        $states = [];
+        $stateOf = function (object $practice) use (&$states, $now): string {
+            return $states[$practice->id] ??= self::timingState($practice, $now);
+        };
+        $weekStarts = [];
 
         $statusOf = fn (array $option) => $option['row']?->status === null
             ? null
@@ -381,21 +433,49 @@ class Eloquent implements AttendanceRepository
             ksort($weeks);
 
             foreach ($weeks as $week => $sections) {
-                $options = collect($sections)
-                    ->map(fn (int $sectionId) => $practices->get($sectionId.'|'.$week))
-                    ->filter()
-                    ->map(fn (object $practice) => ['practice' => $practice, 'row' => $rows->get($trooperId.'|'.$practice->id)])
-                    ->values();
+                // A week that opened after the one they left in has no mark, nor does any later one (sorted above).
+                if (isset($leftIn[$trooperId]) && $week > $leftIn[$trooperId]) {
+                    break;
+                }
+
+                // Plain arrays, not collections: this runs once per trooper-week.
+                $options = [];
+                foreach ($sections as $sectionId) {
+                    $practice = $practices->get($sectionId.'|'.$week);
+                    if ($practice !== null) {
+                        $options[] = ['practice' => $practice, 'row' => $rows->get($trooperId.'|'.$practice->id)];
+                    }
+                }
 
                 // No practice row that week at any section they were in: no counting mark, as before.
-                if ($options->isEmpty()) {
+                if ($options === []) {
                     continue;
                 }
 
-                $chosen = $options->last(fn (array $option) => $statusOf($option)?->attended() ?? false)
-                    ?? $options->last(fn (array $option) => $statusOf($option) !== null)
-                    ?? $options->last();
-                $signedAt = $signed($chosen) ? $chosen : $options->first($signed);
+                // The last option they attended, else the last one with a mark, else the last one.
+                $attendedAt = null;
+                $markedAt = null;
+                foreach ($options as $option) {
+                    $status = $statusOf($option);
+                    if ($status !== null) {
+                        $markedAt = $option;
+                        if ($status->attended()) {
+                            $attendedAt = $option;
+                        }
+                    }
+                }
+                $chosen = $attendedAt ?? $markedAt ?? $options[array_key_last($options)];
+                $signedAt = null;
+                if ($signed($chosen)) {
+                    $signedAt = $chosen;
+                } else {
+                    foreach ($options as $option) {
+                        if ($signed($option)) {
+                            $signedAt = $option;
+                            break;
+                        }
+                    }
+                }
                 $row = $chosen['row'];
                 $recorded = $row?->status === null ? null : AttendanceStatus::from($row->status);
                 // A mark held back only because the practice is still to come: the roster shows it as pending.
@@ -404,7 +484,7 @@ class Eloquent implements AttendanceRepository
 
                 $marks[] = new CountingMark(
                     trooperId: (int) $trooperId,
-                    weekStart: CarbonImmutable::parse($week, 'UTC'),
+                    weekStart: $weekStarts[$week] ??= CarbonImmutable::parse($week, 'UTC'),
                     status: $statusOf($chosen),
                     // Unsigned when they have no row, or signed at none of the week's practices.
                     rollcall: $signedAt === null ? RollcallSignature::Unsigned : RollcallSignature::from($signedAt['row']->rollcall),
@@ -579,7 +659,7 @@ class Eloquent implements AttendanceRepository
     }
 
     /** The practice and slot columns {@see timingState()} reads, joined in by the query that needs them (#634). */
-    private const TIMING_PRACTICE = ['week_start', 'confirmed_at', 'not_held', 'captured_at', 'window_end', 'slot_moved_to', 'slot_cancelled'];
+    private const TIMING_PRACTICE = ['week_start', 'confirmed_at', 'not_held', 'captured_at', 'window_end', 'slot_moved_to', 'slot_moved_until', 'slot_cancelled', 'replaced_by_ftx_id'];
 
     private const TIMING_SLOT = ['weekday', 'start_minute', 'effective_from', 'previous_weekday', 'previous_start_minute'];
 

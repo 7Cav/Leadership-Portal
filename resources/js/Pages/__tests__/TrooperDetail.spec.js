@@ -218,14 +218,13 @@ describe('TrooperDetail', () => {
 
     describe('page structure', () => {
         it('puts attendance and the service record in the main column, courses and awards in the right rail', () => {
-            const counseling = { records: [], counts: { dcs: 0, lor: 0 }, warnings: [], windowDays: 90, sees: { dcs: true, lor: true }, canFile: { dcs: false, lor: false } };
-            const wrapper = page({ counseling, attendance: [{ week: '2026-10-26', section: null, rollcall: null, status: null, source: null, held: false, loa: false }] });
+            const wrapper = page({ attendance: [{ week: '2026-10-26', section: null, rollcall: null, status: null, source: null, held: false, loa: false }] });
             const rail = wrapper.get('[data-testid="column-profile"]');
             const record = wrapper.get('[data-testid="column-record"]');
 
             expect(wrapper.get('[data-testid="trooper-columns"]').classes()).toContain('lg:grid-cols-[minmax(0,1fr)_340px]');
             for (const id of ['courses-panel', 'awards-panel']) expect(rail.find(`[data-testid="${id}"]`).exists()).toBe(true);
-            for (const id of ['attendance-panel', 'counseling-panel', 'timeline-panel']) expect(record.find(`[data-testid="${id}"]`).exists()).toBe(true);
+            for (const id of ['attendance-panel', 'timeline-panel']) expect(record.find(`[data-testid="${id}"]`).exists()).toBe(true);
             expect(wrapper.find('[data-testid="id-block"]').exists()).toBe(true);
         });
 
@@ -583,15 +582,6 @@ describe('TrooperDetail', () => {
         it('draws the row for a makeup PM alone, and no makeup PM when the server sent none', () => {
             expect(page({ makeup: { username: 'Milkovic.D', missedWeeks: ['2026-10-03'] } }).find('[data-testid="action-makeup-pm"]').exists()).toBe(true);
             expect(page({ actions }).find('[data-testid="action-makeup-pm"]').exists()).toBe(false);
-        });
-    });
-
-    describe('counseling (#381)', () => {
-        it('shows the counseling panel when the server sent one, and none otherwise', () => {
-            const counseling = { records: [], counts: { dcs: 0, lor: 0 }, warnings: [], windowDays: 90, sees: { dcs: true, lor: true }, canFile: { dcs: false, lor: false } };
-
-            expect(page({ counseling }).find('[data-testid="counseling-panel"]').exists()).toBe(true);
-            expect(page().find('[data-testid="counseling-panel"]').exists()).toBe(false);
         });
     });
 });

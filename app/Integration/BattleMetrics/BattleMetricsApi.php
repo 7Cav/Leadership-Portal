@@ -2,6 +2,7 @@
 
 namespace App\Integration\BattleMetrics;
 
+use App\Integration\BattleMetrics\Requests\FetchPlayerRequest;
 use App\Integration\BattleMetrics\Requests\FetchServerSessionsRequest;
 use App\Integration\BattleMetrics\Requests\ListRconServersRequest;
 use App\Integration\Crcon\Data\CrconPlayer;
@@ -11,6 +12,7 @@ use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use Illuminate\Support\Facades\Log;
 use Saloon\Http\Request;
 use Throwable;
 
@@ -23,8 +25,8 @@ use Throwable;
  * {@see CrconPlayer}) so the capture run treats both sources uniformly with no per-source
  * branch. Which source an HLL practice uses is the orchestrator's choice, not this seam's.
  *
- * **Read-only by construction** (proposal §9.4): the request classes are a session-history GET and
- * the listing of the key's own servers (#389). The key reaches this class only via injected config (AD-23).
+ * **Read-only by construction** (proposal §9.4): the request classes are a session-history GET, one player's record
+ * (#1004) and the listing of the key's own servers (#389). The key reaches this class only via injected config (AD-23).
  *
  * **Every failure leaves through {@see BattleMetricsUnavailable}** — unreachable, timeout, HTTP
  * error, bad key, malformed body, missing config. An empty presence therefore always means
@@ -36,12 +38,36 @@ class BattleMetricsApi
     private const MAX_PAGES = 50;
 
     /**
-     * Identifier types, in order of preference, that make a stable platform id. Anything else
-     * falls back to the BattleMetrics player id, which is stable but BattleMetrics-specific: that player is marked
-     * {@see CrconPlayer::BATTLEMETRICS_PLAYER}, since the number is not the ID CRCON reports for them (an Epic or Xbox
-     * player of HLL, read here while CRCON is down).
+     * The identifier types that are a game ID, in the order a read takes them when its caller names none (#1004): the
+     * Steam ID, the Reforger ID, the BattlEye ID, the PlayFab ID. A caller narrows this to the types its game can hold
+     * (`$idTypes`, an EOS ID for a game read by it). A player with none of the types asked for falls back to the
+     * BattleMetrics player id, which is stable but BattleMetrics-specific: that player is marked
+     * {@see CrconPlayer::BATTLEMETRICS_PLAYER}, since the number is not a game ID.
      */
-    private const PLATFORM_ID_TYPES = ['reforgerUUID', 'steamID', 'playFabID'];
+    public const DEFAULT_ID_TYPES = ['steamID', 'reforgerUUID', 'BEGUID', 'playFabID'];
+
+    /** Every identifier type a caller may ask for. */
+    public const ID_TYPES = ['steamID', 'reforgerUUID', 'eosID', 'BEGUID', 'playFabID'];
+
+    /** The most players whose looked-up IDs are kept; past it the cache starts again, so a worker never grows without end. */
+    private const MAX_CACHED_PLAYERS = 5000;
+
+    /** How long a player looked up with no game ID is not asked about again, in seconds: their record may gain one. */
+    private const NO_ID_TTL = 6 * 3600;
+
+    /** How long lookups stay off after BattleMetrics was down, limited the key or refused it, in seconds. */
+    private const LOOKUP_PAUSE = 600;
+
+    /**
+     * The game IDs each looked-up player's own record gave (#1004), type => ID, null for none, with when it was asked.
+     * Kept on the singleton, so a run that reads a server day by day asks about a player once.
+     *
+     * @var array<string, array{0: array<string, string>|null, 1: int}>
+     */
+    private array $lookedUp = [];
+
+    /** Until when no player is looked up (a Unix time): the session reads, which must answer, keep the key's quota. */
+    private int $lookupsPausedUntil = 0;
 
     private ?BattleMetricsConnector $connector = null;
 
@@ -57,9 +83,16 @@ class BattleMetricsApi
      * Who was on the server at any point in `[$start, $end]`, one entry per platform id. `$serverId` names the server
      * (one an Admin selected, #389); omitted, it is the env's `BATTLEMETRICS_SERVER_ID`.
      *
+     * `$idTypes` are the identifier types a player is read by, in order ({@see self::ID_TYPES}; null for
+     * {@see self::DEFAULT_ID_TYPES}): only those the caller's game can hold, so no ID of another kind is ever taken for
+     * one of its own (#1004). `$lookUp` false never asks a player's own record, for a caller that has no use for an ID
+     * found there.
+     *
+     * @param  list<string>|null  $idTypes
+     *
      * @throws BattleMetricsUnavailable when BattleMetrics cannot be read for any reason
      */
-    public function fetchPresence(DateTimeInterface $start, DateTimeInterface $end, ?string $serverId = null): CrconPresence
+    public function fetchPresence(DateTimeInterface $start, DateTimeInterface $end, ?string $serverId = null, ?array $idTypes = null, bool $lookUp = true): CrconPresence
     {
         $windowStart = DateTimeImmutable::createFromInterface($start)->setTimezone(new DateTimeZone('UTC'));
         $windowEnd = DateTimeImmutable::createFromInterface($end)->setTimezone(new DateTimeZone('UTC'));
@@ -134,8 +167,19 @@ class BattleMetricsApi
         /** @var array<string, CrconPlayer> $byPlatformId */
         $byPlatformId = [];
 
+        // BattleMetrics does not always include a player's game ID with their sessions (#1004), while the player's own
+        // record has it: ask that record, once per player, before falling back to the BattleMetrics number.
+        $order = array_values(array_intersect($idTypes ?? self::DEFAULT_ID_TYPES, self::ID_TYPES));
+
         foreach ($names as $playerId => $name) {
-            $platformId = $this->platformId($identifiers[$playerId] ?? [], (string) $playerId);
+            $playerId = (string) $playerId;
+
+            if ($lookUp && $order !== [] && $this->gameId($identifiers[$playerId] ?? [], $order) === null
+                && ($found = $this->lookUpGameIds($baseUrl, $apiKey, $playerId)) !== null) {
+                $identifiers[$playerId] = [...($identifiers[$playerId] ?? []), ...$found];
+            }
+
+            $platformId = $this->gameId($identifiers[$playerId] ?? [], $order) ?? $playerId;
             $idSource = $platformId === (string) $playerId ? CrconPlayer::BATTLEMETRICS_PLAYER : null;
             $byPlatformId[$platformId] ??= new CrconPlayer($name !== '' ? $name : $platformId, $platformId, $idSource);
         }
@@ -311,17 +355,91 @@ class BattleMetricsApi
     }
 
     /**
+     * The first game ID among one player's identifiers, in `$order`, or null for none.
+     *
      * @param  array<string, string>  $identifiers  type => identifier for one player
+     * @param  list<string>  $order  identifier types, from {@see self::ID_TYPES}
      */
-    private function platformId(array $identifiers, string $playerId): string
+    private function gameId(array $identifiers, array $order): ?string
     {
-        foreach (self::PLATFORM_ID_TYPES as $type) {
+        foreach ($order as $type) {
             if (isset($identifiers[$type])) {
                 return $identifiers[$type];
             }
         }
 
-        return $playerId;
+        return null;
+    }
+
+    /**
+     * The game IDs on one player's own record (#1004), type => ID for every type in {@see self::ID_TYPES}, or null for
+     * none. Only identifiers that name this player count. A found set is kept until the cache starts again, none for
+     * {@see self::NO_ID_TTL}. A lookup that could not be made is logged and answers null: when BattleMetrics was down,
+     * limited the key or refused it, every lookup stops for {@see self::LOOKUP_PAUSE}, so the session reads keep the
+     * quota; a failure of this one player's record (gone, or answered for another player) is kept as none.
+     *
+     * @return array<string, string>|null
+     */
+    private function lookUpGameIds(string $baseUrl, #[\SensitiveParameter] string $apiKey, string $playerId): ?array
+    {
+        $now = CarbonImmutable::now()->getTimestamp();
+        $cached = $this->lookedUp[$playerId] ?? null;
+
+        if ($cached !== null && ($cached[0] !== null || $now - $cached[1] < self::NO_ID_TTL)) {
+            return $cached[0];
+        }
+
+        if ($now < $this->lookupsPausedUntil) {
+            return null;
+        }
+
+        try {
+            $payload = $this->fetchPage($baseUrl, $apiKey, new FetchPlayerRequest($playerId));
+        } catch (BattleMetricsUnavailable $e) {
+            $pause = $e->reason === BattleMetricsFailureReason::Unreachable
+                || in_array($e->status, [401, 403, 429], true) || ($e->status ?? 0) >= 500;
+
+            Log::warning('A BattleMetrics player lookup failed; the player keeps the BattleMetrics number.', [
+                'player' => $playerId, 'reason' => $e->reason->value, 'status' => $e->status, 'lookups_paused' => $pause,
+            ]);
+
+            if ($pause) {
+                $this->lookupsPausedUntil = $now + self::LOOKUP_PAUSE;
+
+                return null;
+            }
+
+            return $this->remember($playerId, null, $now);
+        }
+
+        $answered = $payload['data']['id'] ?? null;
+
+        if ((! is_string($answered) && ! is_int($answered)) || (string) $answered !== $playerId) {
+            Log::warning('BattleMetrics answered a player lookup for another player; the player keeps the BattleMetrics number.', [
+                'player' => $playerId, 'answered' => is_scalar($answered) ? (string) $answered : null,
+            ]);
+
+            return $this->remember($playerId, null, $now);
+        }
+
+        $own = $this->identifiersByPlayer($payload['included'] ?? [])[$playerId] ?? [];
+
+        return $this->remember($playerId, array_intersect_key($own, array_flip(self::ID_TYPES)) ?: null, $now);
+    }
+
+    /**
+     * @param  array<string, string>|null  $found
+     * @return array<string, string>|null
+     */
+    private function remember(string $playerId, ?array $found, int $now): ?array
+    {
+        if (count($this->lookedUp) >= self::MAX_CACHED_PLAYERS) {
+            $this->lookedUp = [];
+        }
+
+        $this->lookedUp[$playerId] = [$found, $now];
+
+        return $found;
     }
 
     /**

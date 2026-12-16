@@ -49,7 +49,8 @@ interface TrooperRepository
      * goes for the forum identity and short rank (`username`, `forum_user_id`, `rank_short`,
      * 2.10), so a forum rename follows, the billet title (`billet`, 2.8) and the rank insignia (`rank_image_url`, 3.10).
      * A row without one of these optional keys writes null. A status that leaves the serving ones stamps
-     * `departed_at` (when it is not already set), and one that returns to them clears it and stamps `returned_at`.
+     * `departed_at` (when it is not already set), and one that returns to them clears it and stamps `returned_at` —
+     * unless it left less than a day ago, which is a roster blip rather than a re-enlistment (#1020).
      *
      * @param  list<array{cav_id: int, rank: ?string, rank_short?: ?string, rank_image_url?: ?string, username?: ?string, forum_user_id?: ?int, billet?: ?string, mos: ?string, tis: mixed, tig: mixed, status: string, cav_position_id?: ?int}>  $rows
      * @return array{inserted: int, updated: int}
@@ -227,6 +228,14 @@ interface TrooperRepository
     public function servingCount(): int;
 
     /**
+     * The forum user id of every serving trooper who has one, once each, in id order: whom the Discord link check asks
+     * cavbot2 about (Epic 9).
+     *
+     * @return list<int>
+     */
+    public function servingForumUserIds(): array;
+
+    /**
      * The cached troopers with these `cav_id`s, keyed by `cav_id` — how a portal user is shown by
      * their roster name (e.g. a report's sender). Unknown ids are simply absent.
      *
@@ -295,14 +304,16 @@ interface TrooperRepository
     public function idsByCavId(array $cavIds): array;
 
     /**
-     * Every trooper placed within `$unit`'s subtree — departed (`inactive`) troopers included, so
-     * a roster can show them as departed rather than silently drop them (2.8, AD-21) — ordered by
-     * id. One query, however large the subtree. Unplaced troopers (no `primary_section_id`) never
-     * appear: they are surfaced for placement elsewhere (AD-18).
+     * Every trooper placed within `$unit`'s subtree — departed (`inactive`) troopers who left on or
+     * after `$since` included, so a roster can show them as departed rather than silently drop them
+     * (2.8, AD-21), and those who left before it, or before the date was recorded, left out (#1026,
+     * {@see Trooper::onRosterWithin()}) — ordered by id. One query, however large the subtree.
+     * Unplaced troopers (no `primary_section_id`) never appear: they are surfaced for placement
+     * elsewhere (AD-18).
      *
      * @return EloquentCollection<int, Trooper>
      */
-    public function placedWithin(Unit $unit): EloquentCollection;
+    public function placedWithin(Unit $unit, CarbonInterface $since): EloquentCollection;
 
     /**
      * The serving troopers placed anywhere in `$unit`'s subtree, HQ staff and groups included (not `Inactive`; LOA and
@@ -342,6 +353,23 @@ interface TrooperRepository
      */
     public function servingUsernamesByBillet(array $titles): array;
 
+    /**
+     * Every serving trooper (`TrooperStatus::serving()`), placed or not, by username: the people Administration > Who can
+     * sign in checks against the sign-in rule. One query.
+     *
+     * @return EloquentCollection<int, Trooper>
+     */
+    public function serving(): EloquentCollection;
+
+    /**
+     * The `cav_id`s of the serving troopers whose synced billet title is one of `$titles`, compared trimmed and ignoring
+     * case, ascending: who holds S6 1IC and S6 2IC now, for the feed failure alert. One query, none for an empty list.
+     *
+     * @param  list<string>  $titles
+     * @return list<int>
+     */
+    public function servingCavIdsByBillet(array $titles): array;
+
     public function find(int $id): ?Trooper;
 
     /**
@@ -367,6 +395,16 @@ interface TrooperRepository
      * @return EloquentCollection<int, Trooper>
      */
     public function searchByUsername(array $terms, ?int $cavId, iterable $sectionIds, bool $withUnplaced, int $limit, ?int $ownCavId = null): EloquentCollection;
+
+    /**
+     * The troopers with a linked game identity whose in-game name contains `$term`, or whose ID is exactly `$term`,
+     * ignoring case, for the shell's search: the same scope as {@see searchByUsername()}. Each carries the name or ID
+     * that matched as `matched_identity`. Serving troopers first, then by username. At most `$limit` troopers.
+     *
+     * @param  iterable<int>  $sectionIds
+     * @return EloquentCollection<int, Trooper>
+     */
+    public function searchByGameIdentity(string $term, iterable $sectionIds, bool $withUnplaced, int $limit, ?int $ownCavId = null): EloquentCollection;
 
     /**
      * The rollcall's guest picker (2026-10-23): every trooper, whatever their standing or placement (HQ staff, a group such
@@ -427,4 +465,13 @@ interface TrooperRepository
      * @param  list<int>  $activeCavIds
      */
     public function countDepartingWithStatus(TrooperStatus $status, array $activeCavIds): int;
+
+    /**
+     * How many serving cached troopers are missing from `$activeCavIds`, i.e. how many {@see markDepartedExcept()}
+     * would take off active duty. The sync handler weighs this against {@see servingCount()} before believing a
+     * roster answer: one that would depart an unusual share of the regiment reads as a partial response (#1020).
+     *
+     * @param  list<int>  $activeCavIds
+     */
+    public function countServingDeparting(array $activeCavIds): int;
 }

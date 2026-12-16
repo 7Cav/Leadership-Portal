@@ -36,7 +36,9 @@ use Throwable;
  * whole year (a full one, or the first) and read everything cleanly, a stored LOA the list left out is deleted (see
  * {@see LoaRepository::deleteUnlisted()}). A record the API sent that cannot be used, a state or dates it contradicts
  * itself on among them, makes the run `partial` and stops it deleting anything; so does an empty list when that would
- * delete stored leave. A failed call fails the run, but only after the ELOA half has had its turn.
+ * delete stored leave, and a list that would delete more than a few withdrawn LOAs (see {@see self::DELETE_ALWAYS}):
+ * the API can answer with one forum's leave missing when its read of that forum failed (#1027). A failed call fails
+ * the run, but only after the ELOA half has had its turn.
  *
  * ELOA, from the forum (below): open-ended leave is not in the roster API's list, so it is still read from the forum,
  * through {@see ForumApi} and {@see LoaPostParser}, a section (or, going back through history, a page) at a time.
@@ -98,6 +100,21 @@ class SyncLoasHandler
     private const API_HISTORY_DAYS = 364;
 
     /**
+     * How many stored LOAs a full run may delete (#1027). The API reads each LOA forum live, and an answer missing one
+     * forum's leave because that read failed still comes back whole; deleting on it would take a year of that forum's
+     * leave out of the coverage until the next full run. A day's genuinely withdrawn LOAs are a handful, so a run
+     * deletes up to `DELETE_ALWAYS` whatever the total, up to one in `DELETE_ONE_IN` of the year's LOAs (the listed and
+     * the unlisted), and never more than `DELETE_MOST`. Past that it deletes nothing and says so, as it does for an empty
+     * list. If that many threads really are gone, one full run with `$acceptDeletes`
+     * (`portal:sync-loas --full --now --accept-deletes`) deletes them.
+     */
+    private const DELETE_ALWAYS = 3;
+
+    private const DELETE_ONE_IN = 10;
+
+    private const DELETE_MOST = 25;
+
+    /**
      * Added back onto the start of the run that last read a section's new posts, so a thread posted while it
      * ran (or a little clock skew) is not missed. Kept short on purpose: every thread inside the window is fetched again, so a long overlap
      * is a forum request per recent thread every run. The daily full run is what catches a later edit.
@@ -142,7 +159,7 @@ class SyncLoasHandler
     /**
      * @throws Throwable the failure that stopped the run, after it has been recorded
      */
-    public function handle(int|string $triggeredBy = 'system', bool $full = false): void
+    public function handle(int|string $triggeredBy = 'system', bool $full = false, bool $acceptDeletes = false): void
     {
         // Runs are serialized by the job's lock, so any run still `in_progress` now was killed before it could
         // record itself. Closing it keeps the sync's state honest instead of showing it running for ever.
@@ -162,7 +179,7 @@ class SyncLoasHandler
             // not stop the other from reading. The first failure is thrown once both have had their turn.
             if ($this->cav->isConfigured()) {
                 try {
-                    $deleted += $this->rosterRun($now, $full, $problems, $tally);
+                    $deleted += $this->rosterRun($now, $full, $problems, $tally, $acceptDeletes);
                 } catch (Throwable $e) {
                     $failure = $e;
                 }
@@ -269,13 +286,14 @@ class SyncLoasHandler
     /**
      * The LOA half: one read of the roster API's list, stored, and, after a clean read of the whole year, the removal
      * of the stored LOAs the list no longer has (their thread is gone). A call that fails is not caught: the run
-     * fails, with nothing of this half stored.
+     * fails, with nothing of this half stored. `$acceptDeletes` lifts the short-list limit on deletes, not the
+     * empty-list one.
      *
      * @param  list<string>  $problems
      * @param  array{created: int, updated: int, needsReview: int}  $tally
      * @return int how many rows were deleted
      */
-    private function rosterRun(CarbonImmutable $now, bool $full, array &$problems, array &$tally): int
+    private function rosterRun(CarbonImmutable $now, bool $full, array &$problems, array &$tally, bool $acceptDeletes = false): int
     {
         // A portal that has never synced leave reads the whole year, whatever kind of run it is, so it does not wait
         // for the daily one to fill it.
@@ -305,7 +323,16 @@ class SyncLoasHandler
         // A list with nothing in it that would have the portal delete leave is far more likely a key that sees nothing,
         // or a broken answer, than every trooper's leave being cancelled at once, and a delete cannot be undone.
         if ($listed === [] && ($stale = $this->loas->unlistedThreadIds([], $since)) !== []) {
-            $problems[] = 'The roster API listed no leave for the year, but '.count($stale).' stored LOA(s) would be deleted; nothing was deleted. Check the CAV_API_KEY (read:loas scope).';
+            $problems[] = 'The roster API listed no leave for the year, but '.count($stale).' stored LOA(s) would be deleted, so nothing was deleted. Check the CAV_API_KEY (read:loas scope).';
+
+            return 0;
+        }
+
+        $stale = $this->loas->unlistedThreadIds($listed, $since);
+        $limit = min(self::DELETE_MOST, max(self::DELETE_ALWAYS, intdiv(count($listed) + count($stale), self::DELETE_ONE_IN)));
+
+        if (! $acceptDeletes && count($stale) > $limit) {
+            $problems[] = 'The roster API\'s list for the year leaves out '.count($stale).' stored LOA(s), more than the '.$limit.' a run deletes at once, so nothing was deleted. Its read of an LOA forum may have failed. If those threads really are gone, run php artisan portal:sync-loas --full --now --accept-deletes once.';
 
             return 0;
         }

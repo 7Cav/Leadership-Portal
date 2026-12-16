@@ -15,6 +15,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { KPIS, formatKpi, kpiChange, stamp, unitLabel } from '@/lib/report';
 import Delta from '@/components/patterns/Delta.vue';
+import MakeupSourceForm from '@/components/rollcall/MakeupSourceForm.vue';
+import { emptyBasis, missing, payload } from '@/lib/makeups';
 
 // The pre-send overview (Story 10.17, the picked Epic 5 variant A "Send the 2nd Section report?"; 5.5 before it): exactly
 // what will freeze, the six KPIs with their change, the training subject and a notes excerpt, then the make-up answers,
@@ -31,6 +33,8 @@ const props = defineProps({
     missingUnits: { type: Array, default: () => [] },
     // `[{ trooperId, name }]`: asked for a make-up on this week's roll call and none recorded. Each needs an answer.
     makeupOwed: { type: Array, default: () => [] },
+    // What a "Made it up" may stand for (#661, `MakeupSources::choices()`): each yes says what the make-up was.
+    makeupChoices: { type: Object, default: null },
     defaultReason: { type: String, required: true },
     // The report's deadline: until then a sent report can still be edited. `again` when this send replaces an edited one.
     due: { type: String, default: null },
@@ -46,27 +50,37 @@ const emit = defineEmits(['update:open', 'update:reviewed', 'confirm']);
 const reason = ref(props.defaultReason);
 // The leader's answer per owed trooper: true made it up, false did not. Asked fresh each time the dialog opens.
 const answers = ref({});
+// What each "Made it up" stood for (#661), the form state per trooper.
+const sources = ref({});
 watch(
     () => props.open,
     (isOpen) => {
         if (isOpen) {
             reason.value = props.defaultReason;
             answers.value = {};
+            sources.value = {};
         }
     },
 );
 
 const unanswered = computed(() => props.makeupOwed.filter((row) => typeof answers.value[row.trooperId] !== 'boolean').length);
+// A yes whose make-up does not yet say what it was.
+const unsourced = computed(() => props.makeupOwed.filter((row) => answers.value[row.trooperId] === true && missing(sources.value[row.trooperId])).length);
 
 function answer(trooperId, done) {
     answers.value = { ...answers.value, [trooperId]: done };
+    if (done && !sources.value[trooperId]) sources.value = { ...sources.value, [trooperId]: emptyBasis() };
 }
 
 function confirm() {
     emit(
         'confirm',
         reason.value.trim(),
-        props.makeupOwed.map((row) => ({ trooper_id: row.trooperId, done: answers.value[row.trooperId] })),
+        props.makeupOwed.map((row) => ({
+            trooper_id: row.trooperId,
+            done: answers.value[row.trooperId],
+            ...(answers.value[row.trooperId] === true && sources.value[row.trooperId] && { makeup: payload(sources.value[row.trooperId]) }),
+        })),
     );
 }
 
@@ -131,10 +145,21 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
                                     {{ choice.label }}
                                 </button>
                             </span>
+                            <MakeupSourceForm
+                                v-if="answers[row.trooperId] === true && makeupChoices && sources[row.trooperId]"
+                                v-model="sources[row.trooperId]"
+                                class="mt-1 w-full rounded-md bg-muted/40 p-3"
+                                :choices="makeupChoices"
+                                :name="row.name"
+                                :id-prefix="`send-makeup-${row.trooperId}`"
+                            />
                         </li>
                     </ul>
                     <p v-if="unanswered" class="mt-2 text-caption text-muted-foreground" data-testid="makeup-unanswered">
                         Answer for {{ unanswered === 1 ? 'one more trooper' : `${unanswered} more troopers` }} to send.
+                    </p>
+                    <p v-else-if="unsourced" class="mt-2 text-caption text-muted-foreground" data-testid="makeup-unsourced">
+                        Say what the make-up was for {{ unsourced === 1 ? 'one more trooper' : `${unsourced} more troopers` }} to send.
                     </p>
                 </fieldset>
 
@@ -162,7 +187,7 @@ const unitName = computed(() => props.unit.name || unitLabel(props.unit));
 
             <AlertDialogFooter class="mt-1 flex-row flex-wrap justify-end gap-2 border-t border-border px-6 py-3">
                 <CancelPrimitive as-child :disabled="processing"><Button variant="ghost" :disabled="processing">Keep as draft</Button></CancelPrimitive>
-                <Button variant="primary" :disabled="blank || processing || unanswered > 0" data-testid="send-confirm" @click="confirm">
+                <Button variant="primary" :disabled="blank || processing || unanswered > 0 || unsourced > 0" data-testid="send-confirm" @click="confirm">
                     <PhCircleNotch v-if="processing" class="animate-spin" aria-hidden="true" />
                     <PhCheck v-else aria-hidden="true" />
                     {{ processing ? 'Freezing' : anyway ? 'Send anyway' : 'Send report' }}

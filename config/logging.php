@@ -58,6 +58,14 @@ return [
             'ignore_exceptions' => false,
         ],
 
+        // The production stack's channel (docker-compose.yml): stderr as always, plus the Slack channel once
+        // LOG_SLACK_WEBHOOK_URL is set. A Slack failure is swallowed, so it never fails the request it logs.
+        'container' => [
+            'driver' => 'stack',
+            'channels' => env('LOG_SLACK_WEBHOOK_URL') ? ['stderr', 'slack'] : ['stderr'],
+            'ignore_exceptions' => true,
+        ],
+
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
@@ -78,7 +86,10 @@ return [
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
             'username' => env('LOG_SLACK_USERNAME', env('APP_NAME', 'Laravel')),
             'emoji' => env('LOG_SLACK_EMOJI', ':boom:'),
-            'level' => env('LOG_LEVEL', 'critical'),
+            // Its own level: LOG_LEVEL is info in production, which would post every routine line.
+            'level' => env('LOG_SLACK_LEVEL', 'warning'),
+            // The message only: the context carries user ids and exception details, which stay in the host logs.
+            'context' => false,
             'replace_placeholders' => true,
         ],
 
@@ -121,6 +132,15 @@ return [
         'null' => [
             'driver' => 'monolog',
             'handler' => NullHandler::class,
+        ],
+
+        // Refused access (#1081). A stack over the app's default channel, so it lands wherever the rest of the log
+        // does (stderr in the container) with no new setting. It is written while an error page renders, so a failing
+        // write is ignored rather than turning a 403 into a 500.
+        'security' => [
+            'driver' => 'stack',
+            'channels' => [env('LOG_CHANNEL', 'stack')],
+            'ignore_exceptions' => true,
         ],
 
         'emergency' => [

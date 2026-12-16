@@ -49,6 +49,8 @@ const props = defineProps({
     ownSection: { type: Boolean, default: null },
     // The week's five steps per section in scope (the step lanes and matrix).
     steps: { type: Array, default: () => [] },
+    // Epic 9.1: pings to post on Discord by section id, or null.
+    discordPostPings: { type: Object, default: null },
     // The viewer's own staff report while it is due and not sent, `{ week, due, href }`, or null.
     staffReport: { type: Object, default: null },
     // Troopers under the viewer's lead with no identity for their unit's game, `[{ game, count, troopers }]`.
@@ -321,7 +323,7 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                         <WeekEvents v-for="listing in events" :key="listing.game" :events="listing" :title="`${listing.game} events this week`" hide-stale />
                     </div>
 
-                    <StepMatrix :steps="steps" />
+                    <StepMatrix :steps="steps" :post-pings="discordPostPings" :week="week.start.slice(0, 10)" />
                 </div>
             </section>
         </div>

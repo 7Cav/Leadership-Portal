@@ -75,6 +75,11 @@ class ChangePracticeWeek
             throw InvalidPracticeSlotException::alreadyCaptured();
         }
 
+        // A week a platoon FTX stands in for (13DEC26) is changed on the FTX.
+        if ($existing?->replaced_by_ftx_id !== null) {
+            throw InvalidPracticeSlotException::replacedByFtx();
+        }
+
         // Putting back a week that was never changed changes nothing, and no practice row is made for it.
         if ($existing === null && $movedTo === null && ! $cancelled) {
             return;

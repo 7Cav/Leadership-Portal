@@ -50,7 +50,9 @@ use Throwable;
  *
  * A serving roster that comes back empty while the cache still holds troopers on it is refused
  * the same way a fetch failure is: the run is recorded as failed and nothing is written (see
- * {@see refuseEmptyRosterExodus()}).
+ * {@see refuseEmptyRosterExodus()}). So is an answer that leaves out more serving troopers than a sync may depart, as when
+ * Cav answers Combat with 40 of 2,000 profiles (#1020, {@see refusePartialRosterExodus()}), unless the caller passes
+ * `$acceptDepartures` because the departures are real.
  *
  * An echelon leader's manual sync passes `$unitId`: Cav only serves whole rosters, so the fetch and the
  * empty-roster guard are the same, but the write is cut down to that unit's subtree by a {@see RosterSyncScope} —
@@ -67,6 +69,12 @@ class SyncRosterHandler
 {
     /** How many troopers an empty roster may depart before the run is refused as a broken response. */
     private const EMPTY_ROSTER_TOLERANCE = 3;
+
+    /** How many serving troopers one sync may always depart, however small the cache (#1020). */
+    private const EXODUS_FLOOR = 10;
+
+    /** The share of the serving troopers one sync may depart, when that is more than the floor (#1020). */
+    private const EXODUS_SHARE = 0.05;
 
     public function __construct(
         private readonly CavApi $cavApi,
@@ -85,7 +93,7 @@ class SyncRosterHandler
     /**
      * @throws UnitNoLongerExistsException before any run is opened, when `$unitId` has been deleted
      */
-    public function handle(int|string $triggeredBy = 'system', ?int $unitId = null): void
+    public function handle(int|string $triggeredBy = 'system', ?int $unitId = null, bool $acceptDepartures = false): void
     {
         // Looked up before the run is opened: a unit deleted since the click is permanent, not a failed run.
         $sectionIds = $unitId === null ? null : $this->scopes->sectionIdsOf($unitId);
@@ -115,6 +123,10 @@ class SyncRosterHandler
             // Judged on the whole response whatever the scope: whether Cav's answer is believable does not depend
             // on which echelon asked, and counting against an echelon's slice alone would refuse a good sync.
             $this->refuseEmptyRosterExodus($result->emptyRosters, $activeCavIds);
+            // A real mass departure (a purge bigger than the limit) goes through once with `--accept-departures`.
+            if (! $acceptDepartures) {
+                $this->refusePartialRosterExodus($activeCavIds);
+            }
 
             $sections = $this->resolveSections($result->troopers);
             $scope = $this->scopes->build($sectionIds, $sections);
@@ -193,7 +205,8 @@ class SyncRosterHandler
     private function recordFailure(SyncRun $run, Throwable $e): void
     {
         try {
-            $this->syncRuns->fail($run, $e::class.': '.$e->getMessage());
+            // A refused answer is a problem to show on the sync page in its own words; anything else stays internal.
+            $this->syncRuns->fail($run, $e instanceof RefusedRosterException ? $e->getMessage() : $e::class.': '.$e->getMessage());
         } catch (Throwable $recording) {
             report($recording);
         }
@@ -233,6 +246,39 @@ class SyncRosterHandler
             if ($departing > ($everyRosterEmpty ? 0 : self::EMPTY_ROSTER_TOLERANCE)) {
                 throw EmptyRosterException::wouldDepart($roster->label(), $departing);
             }
+        }
+    }
+
+    /**
+     * Refuse a run that would take more serving troopers off active duty than one sync ever really does: more than
+     * `EXODUS_FLOOR`, or `EXODUS_SHARE` of the serving cache when that is larger. A partial answer (a roster cut short,
+     * no roster empty) slips past {@see refuseEmptyRosterExodus()}, and believing it would mark the missing troopers
+     * inactive, end their oversight for good, and read them all as re-enlisted once a later sync brought them back.
+     *
+     * Judged on the whole response, like the empty-roster guard. A trooper moving between serving rosters, or already
+     * departed, is not counted. A real departure bigger than the limit (a mass discharge) is refused as well, until an operator
+     * runs `portal:sync-roster --accept-departures` once; the failed run's `sync_runs.error` says how many it would have
+     * departed and how to let it through.
+     *
+     * Thrown before any write, so `handle()` records the run as failed and the cache is untouched.
+     *
+     * @param  list<int>  $activeCavIds
+     *
+     * @throws RosterExodusException
+     */
+    private function refusePartialRosterExodus(array $activeCavIds): void
+    {
+        $departing = $this->troopers->countServingDeparting($activeCavIds);
+
+        if ($departing <= self::EXODUS_FLOOR) {
+            return;
+        }
+
+        $serving = $this->troopers->servingCount();
+        $limit = max(self::EXODUS_FLOOR, (int) floor($serving * self::EXODUS_SHARE));
+
+        if ($departing > $limit) {
+            throw RosterExodusException::wouldDepart($departing, $serving, $limit);
         }
     }
 

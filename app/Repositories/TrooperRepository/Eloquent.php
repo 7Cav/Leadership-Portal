@@ -66,10 +66,12 @@ class Eloquent implements TrooperRepository
             // When they left every serving roster, for a past week's rollcall (2026-10-29): set as the status leaves
             // the serving ones, cleared when it returns. A trooper first seen already departed has no known date.
             // A trooper whose status comes back to a serving one from one that is not re-enlisted (06DEC26): when, for the
-            // ICS page to send them the re-enlistment message.
+            // ICS page to send them the re-enlistment message. Back within a day of leaving is a roster blip, not a return
+            // (#1020): the departure is cleared and nothing is stamped. Without a departure date it is a return.
             if (! $trooper->wasRecentlyCreated && $trooper->wasChanged('status')) {
                 $before = TrooperStatus::tryFrom((string) ($trooper->getPrevious()['status'] ?? ''));
-                $returned = $trooper->status->isServing() && $before !== null && ! $before->isServing();
+                $returned = $trooper->status->isServing() && $before !== null && ! $before->isServing()
+                    && ($trooper->departed_at === null || $trooper->departed_at->lessThanOrEqualTo(CarbonImmutable::now()->subDay()));
                 $trooper->forceFill([
                     'departed_at' => $trooper->status->isServing() ? null : ($trooper->departed_at ?? CarbonImmutable::now()),
                     ...($returned ? ['returned_at' => CarbonImmutable::now()] : []),
@@ -106,6 +108,14 @@ class Eloquent implements TrooperRepository
             ->count();
     }
 
+    public function countServingDeparting(array $activeCavIds): int
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->whereNotIn('cav_id', $activeCavIds)
+            ->count();
+    }
+
     public function updatePrimarySections(array $cavIdToSectionId, array $eloaUnitIds = []): int
     {
         return DB::transaction(fn () => $this->applyPrimarySections($cavIdToSectionId, $eloaUnitIds));
@@ -120,6 +130,8 @@ class Eloquent implements TrooperRepository
         $updated = 0;
         $at = CarbonImmutable::now();
         $lineUnits = Unit::query()->select('id')->where('kind', UnitKind::Line->value);
+        // Read once, before the first section is placed: the whole first sync on a new install starts the history.
+        $beforeHistory = (bool) config('portal.placement_history_bootstrap') && $this->placements->isEmpty();
 
         // Grouped by target unit rather than one UPDATE per trooper: a full-roster sync can
         // resolve several hundred troopers into a handful of units, and this turns that into
@@ -151,6 +163,7 @@ class Eloquent implements TrooperRepository
                 $moving->map(fn (?int $from) => [$from, (int) $sectionId])->all(),
                 PlacementSource::Sync,
                 $at,
+                beforeHistory: $beforeHistory,
             );
         }
 
@@ -395,6 +408,19 @@ class Eloquent implements TrooperRepository
         return Trooper::query()->whereIn('status', TrooperStatus::servingValues())->count();
     }
 
+    public function servingForumUserIds(): array
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->whereNotNull('forum_user_id')
+            ->orderBy('forum_user_id')
+            ->distinct()
+            ->pluck('forum_user_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
     /**
      * @return Builder<Trooper>
      */
@@ -488,11 +514,11 @@ class Eloquent implements TrooperRepository
         return $found;
     }
 
-    public function placedWithin(Unit $unit): EloquentCollection
+    public function placedWithin(Unit $unit, CarbonInterface $since): EloquentCollection
     {
         return Trooper::query()
             ->with('lastLineUnit')
-            ->whereIn('primary_section_id', Unit::query()->active()->select('id')->where('path', 'like', "{$unit->path}%"))
+            ->onRosterWithin($unit, $since)
             ->orderBy('id')
             ->get();
     }
@@ -575,6 +601,36 @@ class Eloquent implements TrooperRepository
         return $found;
     }
 
+    public function serving(): EloquentCollection
+    {
+        return Trooper::query()
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->orderByRaw('username is null')
+            ->orderBy('username')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function servingCavIdsByBillet(array $titles): array
+    {
+        $wanted = array_values(array_unique(array_filter(array_map(fn ($title) => mb_strtolower(trim((string) $title)), $titles), fn (string $title) => $title !== '')));
+
+        if ($wanted === []) {
+            return [];
+        }
+
+        return Trooper::query()
+            ->whereIn(DB::raw('LOWER(TRIM(billet))'), $wanted)
+            ->whereIn('status', TrooperStatus::servingValues())
+            ->whereNotNull('cav_id')
+            ->orderBy('cav_id')
+            ->pluck('cav_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function servingWithoutAccount(): EloquentCollection
     {
         return Trooper::query()
@@ -614,6 +670,45 @@ class Eloquent implements TrooperRepository
             ->orderBy('id')
             ->limit($limit)
             ->get();
+    }
+
+    public function searchByGameIdentity(string $term, iterable $sectionIds, bool $withUnplaced, int $limit, ?int $ownCavId = null): EloquentCollection
+    {
+        $lower = mb_strtolower(trim($term));
+
+        if ($lower === '') {
+            return new EloquentCollection;
+        }
+
+        $escaped = strtr($lower, ['!' => '!!', '%' => '!%', '_' => '!_']);
+
+        $rows = Trooper::query()
+            ->select('troopers.*', 'identities.gamertag as matched_gamertag', 'identities.platform_id as matched_platform_id')
+            ->join('trooper_game_identities as identities', 'identities.trooper_id', '=', 'troopers.id')
+            ->where(fn (Builder $scope) => $scope
+                ->whereIn('troopers.primary_section_id', collect($sectionIds)->all())
+                ->when($withUnplaced, fn (Builder $q) => $q->orWhereNull('troopers.primary_section_id'))
+                ->when($ownCavId !== null, fn (Builder $q) => $q->orWhere('troopers.cav_id', $ownCavId)))
+            ->where(fn (Builder $match) => $match
+                ->whereRaw("LOWER(identities.gamertag) LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                ->orWhereRaw('LOWER(identities.platform_id) = ?', [$lower]))
+            ->orderByRaw('CASE WHEN troopers.status IN ('.implode(', ', array_fill(0, count(TrooperStatus::serving()), '?')).') THEN 0 ELSE 1 END', TrooperStatus::servingValues())
+            ->orderBy('troopers.username')
+            ->orderBy('troopers.id')
+            // A trooper can match through several games: enough rows to still fill the limit after keeping one each.
+            ->limit($limit * 4)
+            ->get();
+
+        return new EloquentCollection($rows
+            ->unique('id')
+            ->take($limit)
+            ->each(function (Trooper $trooper) use ($lower) {
+                $platformId = (string) $trooper->getAttribute('matched_platform_id');
+                $gamertag = $trooper->getAttribute('matched_gamertag');
+                $trooper->setAttribute('matched_identity', mb_strtolower($platformId) === $lower || ! is_string($gamertag) ? $platformId : $gamertag);
+            })
+            ->values()
+            ->all());
     }
 
     public function searchGuests(string $term, int $hostSectionId, int $limit): EloquentCollection

@@ -16,6 +16,37 @@ return [
 
     'demo_tools' => (bool) env('DEMO_TOOLS', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Version
+    |--------------------------------------------------------------------------
+    |
+    | The release this copy of the portal runs, such as `0.9.1`. The release build bakes it into the Docker image
+    | (`PORTAL_VERSION`), and `/version` reports it so a release can check the live site took it. Null outside an
+    | image built from a release.
+    |
+    */
+
+    'version' => env('PORTAL_VERSION') ?: null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sign-in needs a role
+    |--------------------------------------------------------------------------
+    |
+    | The portal is for leadership (13DEC26): a serving trooper gets a session only with a role in it (an Admin, a
+    | leader by billet or acting lead, Regimental or battalion HQ staff, S6 HQ, a staff grant or oversight, or HQ staff
+    | who send a staff report; `Authorization\PortalRole`). On by default. False lets every serving trooper sign in,
+    | as before.
+    |
+    */
+
+    'sign_in_requires_role' => (bool) env('SIGN_IN_REQUIRES_ROLE', true),
+
+    // Billets that count as leadership for sign-in by their Cav title alone (13DEC26), on top of every command team
+    // billet and the S6 HQ titles below. Compared without case; a title also matches when the billet starts with it.
+    'sign_in_billet_titles' => ['DEVCOM Lead', 'Lead Support Coordinator', 'RDC Commander'],
+
     // Random per Playwright run. Even if an e2e route table reaches a public server, the
     // browser-test sign-in cannot be used without the local test browser's scoped cookie.
     'e2e_login_token' => env('E2E_LOGIN_TOKEN', ''),
@@ -37,10 +68,10 @@ return [
 
     'docs' => (bool) env('DOCS_ENABLED', false),
 
-    // DCS and LOR filing on the milpac page (#381). Off by default: counseling is outside the scope S6 HQ set for the
-    // portal, so the panel, its routes and its guide stay hidden until the regiment decides to use it. The code and any
-    // records already filed are kept; switching it on brings everything back as it was.
-    'counseling' => (bool) env('COUNSELING_ENABLED', false),
+    // ICS forum PMs (Epic 11): the ICS page's Send PM, Join the PM and Always add me. Off by default. On, it works only
+    // once the PM key is set too (`services.sevencav.pm_api_key`); without it the button stays greyed out. Turning it off
+    // hides every option at once without a deploy; what was sent stays sent.
+    'forum_pm' => (bool) env('FORUM_PM_ENABLED', false),
 
     // Where "Was this helpful? No" sends a reader: a forum thread or a mailto: link. Empty hides the link and the
     // page only thanks them; nothing is stored either way (#410).
@@ -49,6 +80,11 @@ return [
     // The folder the guides are read from. Empty means resources/docs; the browser tests point it at a fixed set of
     // guides so they do not change whenever a real guide is edited.
     'docs_path' => env('DOCS_PATH', ''),
+
+    // What the wiki shows from the portal (#888): `/guidons/{unit}.png` and a unit's order of battle at
+    // `/orbat/{unit}.json` and `.wiki`. Off by default: every one of those addresses answers 404 until S6 has the wiki
+    // ready to show them. The unit patch (`/patches/{unit}.png`) is not behind this switch.
+    'wiki_feed' => (bool) env('WIKI_FEED_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -79,6 +115,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | First week the portal was in use
+    |--------------------------------------------------------------------------
+    |
+    | A date (Y-m-d) in the first Cav week the portal was used. Nothing before that week is due:
+    | no weekly report, staff report or roll call is overdue, owed or counted as missed for it.
+    | Left empty, it is the week of the first roster sync that succeeded.
+    |
+    */
+
+    'first_week' => env('PORTAL_FIRST_WEEK'),
+
+    /*
+    |--------------------------------------------------------------------------
     | First week of staff reports
     |--------------------------------------------------------------------------
     |
@@ -89,6 +138,21 @@ return [
     */
 
     'staff_reports_start' => env('PORTAL_STAFF_REPORTS_START', '2026-10-31'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The first roster sync starts the placement history
+    |--------------------------------------------------------------------------
+    |
+    | On a new install the placement history is empty when the first roster sync places everyone.
+    | On, those first placements start before the history began (`placed_from` null), as the
+    | placements migration backfilled them on an install that already had troopers, so nobody is
+    | excused as a transfer, listed as new for the ICS or missing from earlier weeks. Off only for
+    | the test suite, whose empty database would otherwise read every first placement that way.
+    |
+    */
+
+    'placement_history_bootstrap' => (bool) env('PORTAL_PLACEMENT_HISTORY_BOOTSTRAP', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -121,6 +185,19 @@ return [
     */
 
     'rollcall_flow_v2_from' => env('APP_ENV') === 'e2e' ? false : null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | A new install starts on the new roll call flow
+    |--------------------------------------------------------------------------
+    |
+    | With the recorded cutover (the setting above null), an install where no section has a practice row from before
+    | the recorded Saturday has no week to finish on the three steps, so every week takes the new flow, the week
+    | running at install included. Off only for the test suite, whose empty database would otherwise read that way.
+    |
+    */
+
+    'rollcall_flow_new_install' => (bool) env('PORTAL_ROLLCALL_FLOW_NEW_INSTALL', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -207,7 +284,10 @@ return [
     | They add, plan, edit and remove topics and write the epics, only while signed in as themselves.
     |
     | `roadmap_contributor_billets`: S6 HQ, by exact Cav billet title (compared without case). A serving trooper on one
-    | of them may add a topic, which lands in Topics for an editor to plan. Admins and both of these see the board.
+    | of them may add a topic, which lands in Topics for an editor to plan.
+    |
+    | `roadmap_open_to_admins`: whether Admins may also read the board (never write it). Off: only the editors and S6 HQ
+    | see it. Nobody else ever does.
     |
     */
 
@@ -217,6 +297,8 @@ return [
     ],
 
     'roadmap_contributor_billets' => ['S6 1IC', 'S6 2IC'],
+
+    'roadmap_open_to_admins' => true,
 
     'changelog_deploy_marker' => public_path('build/manifest.json'),
 
@@ -235,6 +317,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Feed failure alerts
+    |--------------------------------------------------------------------------
+    |
+    | When an attendance feed (a CRCON, BattleMetrics or Nightwatch source of a game) fails this many reads in a row, the
+    | holders of `billets` (S6 1IC, S6 2IC, by exact Cav billet title, compared without case) are told in the bell, once
+    | for that run of failures, and again when it answers. Every read counts: a capture after a practice and an Admin's
+    | Test connection. 0 turns the alert off.
+    |
+    */
+
+    'feed_alerts' => [
+        'after_failures' => (int) env('FEED_ALERT_AFTER_FAILURES', 3),
+        'billets' => ['S6 1IC', 'S6 2IC'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Sensitive bug reports
     |--------------------------------------------------------------------------
     |
@@ -248,6 +347,53 @@ return [
     'security' => [
         'contacts' => ['Grayson.J', 'Laui.M'],
         'contact_billets' => ['S6 1IC', 'S6 2IC'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Server statistics
+    |--------------------------------------------------------------------------
+    |
+    | `portal:collect-server-stats` reads every selected game server, public and training, once an hour and keeps who
+    | was on it for the Server stats page. `enabled` false stops the hourly read (the page keeps what it has).
+    | `catch_up_hours`: how many past hours a run fills in when a read failed or the scheduler was down (Nightwatch
+    | keeps 48 hours, so more than 47 cannot be read there). `retention_days`: hours older than this are deleted daily.
+    |
+    */
+
+    'server_stats' => [
+        'enabled' => (bool) env('SERVER_STATS_ENABLED', true),
+        'catch_up_hours' => (int) env('SERVER_STATS_CATCH_UP_HOURS', 6),
+        'retention_days' => (int) env('SERVER_STATS_RETENTION_DAYS', 365),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retention of departed troopers' data (#1089)
+    |--------------------------------------------------------------------------
+    |
+    | How many days after a trooper left every serving roster (`troopers.departed_at`) the daily `portal:purge-departed`
+    | removes each kind of their data. Every period is unset until S1 agrees it, and unset means never: with nothing set
+    | the command removes nothing. A value that is not a whole number of days (or below the minimum) is refused: that
+    | kind is never removed, and the command says so and exits with an error (PurgeDepartedDataHandler::periods()).
+    |
+    | `game_identities_days`: game IDs linked to the trooper, and the IDs a leader rejected for them. Deleted.
+    | `loa_details_days`: the forum text an LOA was read from (excerpt, username, dates as written). The LOA's dates stay:
+    |     past weeks' KPIs read them.
+    | `identity_days`: the trooper's name, forum account, rank, billet and MOS. The row and its milpac id stay, with the
+    |     attendance, placements and staff reports the past weeks' totals count, under `#<milpac id>`.
+    | `loa_details_days` and `identity_days` are at least 366: the daily full LOA sync re-reads a year of leave threads,
+    |     and would write the forum text of a newer thread back, or lose its link to a trooper whose name was cleared.
+    | `unadmitted_users_days`: portal accounts with no Cav profile linked and no Admin flag, whose last sign-in (or
+    |     refusal) is older than this. Deleted.
+    |
+    */
+
+    'retention' => [
+        'game_identities_days' => env('RETENTION_GAME_IDENTITIES_DAYS'),
+        'loa_details_days' => env('RETENTION_LOA_DETAILS_DAYS'),
+        'identity_days' => env('RETENTION_IDENTITY_DAYS'),
+        'unadmitted_users_days' => env('RETENTION_UNADMITTED_USERS_DAYS'),
     ],
 
 ];

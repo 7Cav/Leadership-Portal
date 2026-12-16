@@ -43,8 +43,8 @@ function audited(User $actor, string $action, ?User $onBehalfOf = null): void
         ->forceFill(['on_behalf_of_id' => $onBehalfOf?->id])->save();
 }
 
-it('ticks only signing in for a leader who has done nothing yet', function () {
-    expect(portalDone($this, $this->leader))->toBe(['sign-in-and-find-your-unit']);
+it('ticks only Home for a leader who has done nothing yet', function () {
+    expect(portalDone($this, $this->leader))->toBe(['your-week-on-home']);
 });
 
 it('ticks reading the roster once the reader opened it', function () {
@@ -90,13 +90,13 @@ it('ticks the staff report when one was sent for the reader', function () {
     expect(portalDone($this, $this->leader))->toContain('send-a-staff-report');
 });
 
-it('never ticks where to get help, and ignores what someone else did', function () {
+it('ignores what someone else did', function () {
     $other = User::factory()->create();
     foreach (['attendance.marked', 'practice_slot.set', 'game_identity.linked', 'weekly_report.sent', 'staff_report.sent'] as $action) {
         audited($other, $action);
     }
 
-    expect(portalDone($this, $this->leader))->toBe(['sign-in-and-find-your-unit']);
+    expect(portalDone($this, $this->leader))->toBe(['your-week-on-home']);
 });
 
 it('credits an act-as write to the person acted as, not the Admin', function () {

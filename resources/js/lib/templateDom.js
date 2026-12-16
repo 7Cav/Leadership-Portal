@@ -26,12 +26,15 @@ const LOOP_LABELS = {
     notroopers: 'When the section has no troopers',
     events: 'Repeats for each event',
     noevents: 'When the week has no events',
+    classes: 'Repeats for each class',
+    noclasses: 'When the week has no classes',
 };
 
 /** What a section is called on its chip: "Each trooper", "Each event", "If Rank insignia", "If not Will attend". */
 export function sectionLabel(name, inverted) {
     if (name === 'troopers') return inverted ? 'No troopers' : 'Each trooper';
     if (name === 'events') return inverted ? 'No events' : 'Each event';
+    if (name === 'classes') return inverted ? 'No classes' : 'Each class';
 
     return `${inverted ? 'If not' : 'If'} ${codeLabel(name)}`;
 }
