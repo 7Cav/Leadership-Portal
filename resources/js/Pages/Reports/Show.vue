@@ -789,6 +789,7 @@ function useSuggestion() {
                         :trend="trend"
                         :highlights="highlightItems"
                         :troopers="troopers"
+                        :week-troopers="rollcall?.troopers ?? null"
                         :children="children"
                         :missing-children="missingChildren"
                         :content="sent ? { ...content, makeupChecks: report.makeupChecks ?? [] } : chosen"
