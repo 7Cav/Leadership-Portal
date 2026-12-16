@@ -576,6 +576,26 @@ describe('Reports/Show', () => {
         expect(wrapper.get('[data-testid="sent-panel"]').text()).toContain('Sent and frozen');
     });
 
+    it('says who attended on a sent report from its locked roll call, not "No attendance marked yet"', () => {
+        const wrapper = mountShow({
+            report: { status: 'sent', notes: 'Good.', trainingSubject: 'Land nav', unaccounted: [], savedAt: null, sentAt: '2026-10-08T16:24:00+00:00', sentBy: 'SGT Vasquez.R' },
+            troopers: null,
+            rollcall: {
+                trainingStart: null,
+                threadUrl: null,
+                href: '/rollcall/5',
+                troopers: [
+                    { id: 1, rollcall: 'will_attend', status: 'present', loa: null, excused: null },
+                    { id: 2, rollcall: 'will_attend', status: 'missed', loa: null, excused: null },
+                    { id: 3, rollcall: 'unsigned', status: null, loa: { state: 'covered' }, excused: null },
+                ],
+            },
+        });
+
+        expect(wrapper.get('#preview').text()).toContain('Attended: 1 of 2 who had to attend');
+        expect(wrapper.get('#preview').text()).not.toContain('No attendance marked yet');
+    });
+
     it('shows no live roll call card beside a sent report, as the picked console (10.17 story match)', () => {
         const wrapper = mountShow({
             report: { status: 'sent', notes: 'Good.', trainingSubject: 'Land nav', unaccounted: [], savedAt: null, sentAt: '2026-10-08T16:24:00+00:00', sentBy: 'SGT Vasquez.R' },

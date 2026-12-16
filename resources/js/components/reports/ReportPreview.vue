@@ -36,6 +36,9 @@ const props = defineProps({
     trend: { type: Array, required: true },
     highlights: { type: Array, required: true },
     troopers: { type: Array, default: null },
+    // The section's roll call rows for the week (`{ id, status, loa, excused }`), for the Attended line when `troopers`
+    // is not sent, as on a sent report, whose roll call is locked with it.
+    weekTroopers: { type: Array, default: null },
     children: { type: Array, default: null },
     missingChildren: { type: Array, default: () => [] },
     content: { type: Object, required: true },
@@ -56,7 +59,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const practiceText = computed(() => (props.practiceAt ? `${WEEKDAYS[new Date(props.practiceAt).getUTCDay()]} ${forumDateTime(props.practiceAt)}Z` : null));
 // "5 of 7 who had to attend": present or made up, of everyone not on leave and not excused from the practice.
 const attended = computed(() => {
-    const rows = (props.troopers ?? []).filter((t) => !onLeave(t) && practiceOf(t) !== 'excused');
+    const rows = (props.troopers ?? props.weekTroopers ?? []).filter((t) => !onLeave(t) && practiceOf(t) !== 'excused');
     if (!rows.some((t) => practiceOf(t))) return null;
 
     return `${rows.filter((t) => ['present', 'makeup'].includes(practiceOf(t))).length} of ${rows.length} who had to attend`;
