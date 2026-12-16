@@ -60,37 +60,6 @@
     animation-delay: calc(var(--wave-delay, 0ms) * 1.6);
 }
 
-/* Closed A: the stamp's look. */
-.anim-stamp {
-    position: absolute;
-    top: 1.25rem;
-    right: 1.5rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    border: 2px solid var(--success);
-    border-radius: 0.25rem;
-    padding: 0.125rem 0.5rem;
-    color: var(--success);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    transform: rotate(-8deg);
-}
-
-/* Closed C: the card settles into green. */
-.anim-close-c .anim-close-card {
-    border-color: color-mix(in srgb, var(--success) 55%, var(--border));
-}
-@keyframes anim-settle {
-    0% { border-color: var(--border); background-color: var(--card); }
-    40% { border-color: var(--success); background-color: color-mix(in srgb, var(--success) 10%, var(--card)); }
-    100% { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); background-color: var(--card); }
-}
-.anim-close-c.anim-playing .anim-close-card {
-    animation: anim-settle 1400ms ease-out;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .anim-playing *,
     .anim-playing *::before,

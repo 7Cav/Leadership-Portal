@@ -1,4 +1,5 @@
 import Animations from './Animations.vue';
+import RollcallClosed from './RollcallClosed.vue';
 
 // UI rework: animation variants for the roll call's moments, to pick one per moment before any goes live (11 December
 // 2026). Each story is the real Sign and mark list; press the buttons yourself or use Replay. With motion reduced
@@ -14,7 +15,16 @@ const variant = (moment, key, hint) => ({
 const MARK = 'Press Attended at SP on any trooper.';
 const ALL = 'Press Attended at SP for PV2 S. Haines, the last trooper not on leave.';
 const DONE = 'Press Attended at SP for PV2 S. Haines: every trooper then has both choices and Next opens.';
-const CLOSE = 'Press Close and send report.';
+const CLOSE = 'Press Close and send report (on the page its send dialog opens first). The close step and stepper are the real ones.';
+
+// Closed (0.11.0): on the real close step, RollcallClose, which plays the picked D. A to C and E were dropped at the pick.
+const closed = () => ({
+    render: () => ({
+        components: { RollcallClosed },
+        setup: () => ({ hint: CLOSE }),
+        template: '<RollcallClosed><template #hint>{{ hint }}</template></RollcallClosed>',
+    }),
+});
 
 export default {
     title: 'Rework/Animations/Roll call',
@@ -44,6 +54,4 @@ export const DoneA = { name: 'Every choice made · A Next pulses, Ready to close
 export const DoneB = { name: 'Every choice made · B Check and Ready', ...variant('done', 'b', DONE) };
 export const DoneC = { name: 'Every choice made · C None (live today)', ...variant('done', 'c', DONE) };
 
-export const CloseA = { name: 'Closed · A Stamp', ...variant('close', 'a', CLOSE) };
-export const CloseB = { name: 'Closed · B Ring and count', ...variant('close', 'b', CLOSE) };
-export const CloseC = { name: 'Closed · C Settle and seal', ...variant('close', 'c', CLOSE) };
+export const CloseD = { name: 'Closed · D Ring and sparks (picked)', ...closed() };

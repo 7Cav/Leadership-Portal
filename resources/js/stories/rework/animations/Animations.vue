@@ -1,11 +1,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { PhArrowClockwise, PhArrowRight, PhCheck, PhCheckCircle } from '@phosphor-icons/vue';
+import { PhArrowClockwise, PhArrowRight } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import SignMarkList from '@/components/rollcall/SignMarkList.vue';
 import MotionCheck from '@/components/motion/MotionCheck.vue';
 import MotionSparks from '@/components/motion/MotionSparks.vue';
-import { replay as replayClass, useMotion } from '@/composables/useMotion';
+import { replay as replayClass } from '@/composables/useMotion';
 import { isLocked, needsChoice, practiceOf } from '@/lib/rollcall';
 import './animations.css';
 
@@ -14,7 +14,8 @@ import './animations.css';
 // the Choice control), so what plays here is what the page would play. Press the buttons yourself, or Replay.
 //
 // Moments: `mark` (one trooper marked Attended), `all` (the last trooper not on leave marked Attended), `done` (every
-// trooper has a signing and an SP mark, Next opens) and `close` (Close and send report pressed).
+// trooper has a signing and an SP mark, Next opens). The Closed moment has its own stories, on the real close step
+// (RollcallClosed.vue).
 // Every variant stops under prefers-reduced-motion and keeps only its colour change.
 const props = defineProps({
     moment: { type: String, required: true },
@@ -43,10 +44,8 @@ function start() {
     return rows;
 }
 
-const { reduced } = useMotion();
 const troopers = ref(start());
 const listKey = ref(0);
-const closed = ref(false);
 const playing = ref(false);
 let timer = null;
 onBeforeUnmount(() => window.clearTimeout(timer));
@@ -108,43 +107,21 @@ const heading = computed(() => {
     return 'Everyone has a signing and an SP mark';
 });
 
-function closeReport() {
-    closed.value = true;
-    play(2600);
-}
-
 function replay() {
     window.clearTimeout(timer);
     playing.value = false;
-    closed.value = false;
     troopers.value = start();
     listKey.value += 1;
     // The moment plays by itself a beat after reset, as if the last press was made.
     window.setTimeout(() => {
         if (props.moment === 'mark') {
             document.querySelector('[data-trooper="3"] [data-kind="practice"] button[data-value="present"]')?.click();
-        } else if (props.moment === 'all' || props.moment === 'done') {
-            document.querySelector('[data-trooper="6"] [data-kind="practice"] button[data-value="present"]')?.click();
         } else {
-            closeReport();
+            document.querySelector('[data-trooper="6"] [data-kind="practice"] button[data-value="present"]')?.click();
         }
     }, 450);
 }
 
-const counts = computed(() => ({ present: 5, missed: 1, loa: 1 }));
-const tick = ref(counts.value);
-watch(playing, (now) => {
-    if (!now || props.moment !== 'close' || props.variant !== 'b' || reduced.value) return;
-    const goal = counts.value;
-    let frame = 0;
-    const step = () => {
-        frame += 1;
-        const k = Math.min(1, frame / 24);
-        tick.value = { present: Math.round(goal.present * k), missed: Math.round(goal.missed * k), loa: Math.round(goal.loa * k) };
-        if (k < 1) window.requestAnimationFrame(step);
-    };
-    step();
-});
 </script>
 
 <template>
@@ -155,81 +132,37 @@ watch(playing, (now) => {
         </div>
 
         <!-- Sign and mark: one press, everyone attended, every choice made -->
-        <template v-if="moment !== 'close'">
-            <div class="relative flex items-start justify-between gap-4">
-                <div class="relative">
-                    <h2 class="anim-heading flex items-center gap-2 text-heading font-semibold" data-testid="heading">
-                        <span
-                            v-if="(moment === 'all' && allAttended) || (moment === 'done' && !left)"
-                            class="anim-badge relative grid size-6 place-items-center rounded-full bg-success text-white"
-                            :class="playing && (moment === 'all' && ['c', 'd'].includes(variant) ? 'animate-motion-burst' : 'animate-motion-badge')"
-                        >
-                            <MotionCheck class="size-4" :play="playing" />
-                            <MotionSparks v-if="moment === 'all' && ['c', 'd'].includes(variant)" :play="playing" :reach="56" :delay="216" />
-                        </span>
-                        <span :key="heading" class="anim-heading-text" :class="playing && riseHeading && 'animate-motion-rise'">{{ heading }}</span>
-                    </h2>
-                    <p class="mt-1 text-muted-foreground">Signings come from the thread and SP from the server. Change any that are wrong.</p>
-                </div>
-            </div>
-
-            <div class="anim-list relative">
-                <SignMarkList :key="listKey" :troopers="troopers" editable :wave-order="waveOrder" @set="set" />
-                <span class="anim-sweep pointer-events-none" aria-hidden="true" />
-            </div>
-
-            <div class="mt-10 flex items-center justify-between gap-4 border-t border-border pt-4">
-                <Button variant="ghost">Post to the forum</Button>
-                <div class="flex items-center gap-3">
-                    <span v-if="left" class="text-caption text-muted-foreground">Choose a signing and an SP mark for {{ left }} more first</span>
-                    <span v-else-if="moment === 'done'" class="anim-ready text-caption font-semibold text-success" :class="['a', 'b'].includes(variant) && playing && 'animate-motion-rise'">Ready to close</span>
-                    <span class="anim-next relative inline-flex rounded-md [--motion-tone:var(--primary)]" :class="variant === 'a' && playing && 'animate-motion-pulse'">
-                        <Button variant="primary" :disabled="left > 0">Next: close for review<PhArrowRight class="size-4" aria-hidden="true" /></Button>
-                    </span>
-                </div>
-            </div>
-        </template>
-
-        <!-- Close for review, then closed -->
-        <template v-else>
-            <div class="anim-close-card relative overflow-hidden rounded-md border border-border bg-card px-6 py-6">
-                <template v-if="!closed">
-                    <h2 class="text-heading font-semibold">Close for review</h2>
-                    <p class="mt-1 text-muted-foreground tabular-nums">5 attended · 1 not attended · 1 on LOA. Both steps are done.</p>
-                    <div class="mt-8 flex justify-end">
-                        <Button variant="primary" size="lg" data-testid="close" @click="closeReport">Close and send report</Button>
-                    </div>
-                </template>
-                <template v-else>
-                    <div class="flex items-start gap-4">
-                        <MotionCheck v-if="variant === 'b'" ring class="size-12 shrink-0 text-success" :play="playing" />
-                        <PhCheckCircle v-else-if="variant !== 'a'" class="size-10 shrink-0 text-success" :class="variant === 'c' && playing && 'animate-motion-badge'" weight="fill" aria-hidden="true" />
-                        <div>
-                            <h2 class="text-heading font-semibold">Closed · sent for review</h2>
-                            <p class="mt-1 text-muted-foreground tabular-nums">
-                                <template v-if="variant === 'b'">{{ tick.present }} attended · {{ tick.missed }} not attended · {{ tick.loa }} on LOA.</template>
-                                <template v-else>5 attended · 1 not attended · 1 on LOA.</template>
-                                The weekly report has the marks.
-                            </p>
-                        </div>
-                    </div>
-                    <span v-if="variant === 'a'" class="anim-stamp" :class="playing && 'animate-motion-stamp'" aria-hidden="true"><PhCheck class="size-4" weight="bold" />Closed</span>
-                    <div class="mt-6 flex justify-end gap-2">
-                        <Button variant="secondary">Open the report</Button>
-                    </div>
-                </template>
-            </div>
-            <ol v-if="variant === 'c'" class="mt-4 flex items-center gap-2 text-caption text-muted-foreground" aria-label="Steps">
-                <li v-for="(s, i) in ['Create', 'Post', 'Sign and mark', 'Close']" :key="s" class="flex items-center gap-2">
+        <div class="relative flex items-start justify-between gap-4">
+            <div class="relative">
+                <h2 class="anim-heading flex items-center gap-2 text-heading font-semibold" data-testid="heading">
                     <span
-                        class="grid size-5 place-items-center rounded-full border text-micro font-semibold"
-                        :class="[i < 3 || closed ? 'border-success bg-success text-white' : 'border-border', i === 3 && closed && playing && 'animate-motion-badge']"
+                        v-if="(moment === 'all' && allAttended) || (moment === 'done' && !left)"
+                        class="anim-badge relative grid size-6 place-items-center rounded-full bg-success text-white"
+                        :class="playing && (moment === 'all' && ['c', 'd'].includes(variant) ? 'animate-motion-burst' : 'animate-motion-badge')"
                     >
-                        <PhCheck v-if="i < 3 || closed" class="size-3" weight="bold" aria-hidden="true" /><template v-else>{{ i + 1 }}</template>
+                        <MotionCheck class="size-4" :play="playing" />
+                        <MotionSparks v-if="moment === 'all' && ['c', 'd'].includes(variant)" :play="playing" :reach="56" :delay="216" />
                     </span>
-                    {{ s }}<span v-if="i < 3" class="mx-1 h-px w-6 bg-border" />
-                </li>
-            </ol>
-        </template>
+                    <span :key="heading" class="anim-heading-text" :class="playing && riseHeading && 'animate-motion-rise'">{{ heading }}</span>
+                </h2>
+                <p class="mt-1 text-muted-foreground">Signings come from the thread and SP from the server. Change any that are wrong.</p>
+            </div>
+        </div>
+
+        <div class="anim-list relative">
+            <SignMarkList :key="listKey" :troopers="troopers" editable :wave-order="waveOrder" @set="set" />
+            <span class="anim-sweep pointer-events-none" aria-hidden="true" />
+        </div>
+
+        <div class="mt-10 flex items-center justify-between gap-4 border-t border-border pt-4">
+            <Button variant="ghost">Post to the forum</Button>
+            <div class="flex items-center gap-3">
+                <span v-if="left" class="text-caption text-muted-foreground">Choose a signing and an SP mark for {{ left }} more first</span>
+                <span v-else-if="moment === 'done'" class="anim-ready text-caption font-semibold text-success" :class="['a', 'b'].includes(variant) && playing && 'animate-motion-rise'">Ready to close</span>
+                <span class="anim-next relative inline-flex rounded-md [--motion-tone:var(--primary)]" :class="variant === 'a' && playing && 'animate-motion-pulse'">
+                    <Button variant="primary" :disabled="left > 0">Next: close for review<PhArrowRight class="size-4" aria-hidden="true" /></Button>
+                </span>
+            </div>
+        </div>
     </div>
 </template>
