@@ -97,9 +97,17 @@ export function onStepPage(url, href) {
  * @param {Array<{left: number, right: number, top: number, bottom: number, width: number, height: number}>} obstacles
  */
 export function coachSide(card, viewportWidth, obstacles, margin = 16) {
+    return coachPlace(card, viewportWidth, obstacles, margin).side;
+}
+
+// Where the coach card goes, and whether it is `crowded`: something it must keep clear of sits under it on both sides,
+// so it folds to its title until one side is clear again (16DEC26: open, it covered roll call's "Next: close for review").
+export function coachPlace(card, viewportWidth, obstacles, margin = 16) {
     const at = (left) => ({ left, right: left + card.width, top: card.top, bottom: card.bottom });
     const covers = (box) =>
         obstacles.some((o) => o.width > 0 && o.height > 0 && o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top);
+    const right = covers(at(viewportWidth - margin - card.width));
+    const left = covers(at(margin));
 
-    return covers(at(viewportWidth - margin - card.width)) && !covers(at(margin)) ? 'left' : 'right';
+    return { side: right && !left ? 'left' : 'right', crowded: right && left };
 }

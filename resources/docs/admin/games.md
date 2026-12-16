@@ -3,7 +3,7 @@ title: Games and servers
 summary: Add, edit and retire the games the regiment plays, and what reads their attendance.
 section: admin
 order: 4
-updated: 2026-12-10
+updated: 2026-12-16
 audience: admin
 page: /settings/games
 ---
@@ -18,9 +18,9 @@ page: /settings/games
 
 ## Pick what reads its attendance
 
-1. **CRCON**, **BattleMetrics** or **Nightwatch** reads the game's servers. Pick its servers on the **Servers** tab ([Servers](/docs/admin/servers)).
+1. **CRCON**, **BattleMetrics**, **Nightwatch** or **DCS Dragnet** reads the game's servers. Pick its servers on the **Servers** tab ([Servers](/docs/admin/servers)). **DCS Dragnet** is for DCS World: it has no server set in env, so fetch its servers on the **Servers** tab and select the training one.
 2. **None** means reading is not set up yet. Leaders mark attendance by hand, and reports show **No game server data** where a check could not be made.
-3. **None (impossible)** is for a game whose attendance can never be read automatically, such as Battlefield 6, DCS World, Foxhole or Star Citizen. Leaders mark attendance by hand. Staff reports for its units show no **No game server data** alerts. Instead, each report says once: "Server data can't be read automatically for Battlefield 6. All attendance is self-reported." The weekly reports of those units say the same once near the top, and so does each one's panel on the **Reports** overview.
+3. **None (impossible)** is for a game whose attendance can never be read automatically, such as Battlefield 6, Foxhole or Star Citizen. Leaders mark attendance by hand. Staff reports for its units show no **No game server data** alerts. Instead, each report says once: "Server data can't be read automatically for Battlefield 6. All attendance is self-reported." The weekly reports of those units say the same once near the top, and so does each one's panel on the **Reports** overview.
 4. Existing games keep **None** until an Admin switches them. Troopers still link identities for either kind of game.
 
 ## See whether its attendance is read
@@ -28,7 +28,8 @@ page: /settings/games
 On the **Games** tab, **Reading** says how each game stands:
 
 - **Reading**: its servers answered, with when it was last read.
-- **Failing**: the last read failed and nothing answered since. A red notice at the top of the page says since when and why. **On the fallback meanwhile** means its BattleMetrics fallback still answers.
+- **Stale**: its servers answered once, but the last good read is more than 8 days old. A game read at practice reads at least weekly, so check its connections.
+- **Failing**: the last read failed and nothing answered since. A red notice at the top of the page says since when and why. When a server's BattleMetrics fallback still answers, the notice says the game's roll calls are read from it until the server is fixed.
 - **No server selected**: pick a training server for it on the **Servers** tab.
 - **Not set up**: it is read by **None**, or the key for its interface is not set in env.
 - **Not applicable**: it is set to **None (impossible)**, for a game with no server the portal can read. Leaders mark it by hand.
