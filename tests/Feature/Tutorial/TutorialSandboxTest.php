@@ -100,6 +100,17 @@ it('runs every tutorial write on the practice copy, leaving the real audit log o
     expect($practice)->toBe(['created' => 1, 'confirmed' => 1, 'posted' => 1, 'units' => 6]);
 });
 
+it('tells nobody in the tutorial to contact S6 about the made-up practice game', function () {
+    $leader = User::factory()->commanding($this->section)->create();
+
+    $this->actingAs($leader)->post('/tutorial')->assertRedirect();
+    $section = practiceSectionId($leader->id);
+    $week = WeekOf::reporting(CarbonImmutable::now())->toDateString();
+
+    $this->get("/rollcall/{$section}?week={$week}")->assertOk()->assertInertia(fn ($page) => $page->where('setupGaps', []));
+    $this->get('/home')->assertOk()->assertInertia(fn ($page) => $page->where('attention.totals.setupGap', 0));
+});
+
 it('never shows a changelog editor the "Changelog outdated" bar in the tutorial', function () {
     config(['portal.changelog_editors' => ['Editor.E'], 'portal.changelog_deploy_id' => 'build-1']);
     $editor = User::factory()->commanding($this->section)->create(['username' => 'Editor.E']);
