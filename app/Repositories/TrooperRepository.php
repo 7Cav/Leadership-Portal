@@ -397,6 +397,16 @@ interface TrooperRepository
     public function searchByUsername(array $terms, ?int $cavId, iterable $sectionIds, bool $withUnplaced, int $limit, ?int $ownCavId = null): EloquentCollection;
 
     /**
+     * The troopers with a linked game identity whose in-game name contains `$term`, or whose ID is exactly `$term`,
+     * ignoring case, for the shell's search: the same scope as {@see searchByUsername()}. Each carries the name or ID
+     * that matched as `matched_identity`. Serving troopers first, then by username. At most `$limit` troopers.
+     *
+     * @param  iterable<int>  $sectionIds
+     * @return EloquentCollection<int, Trooper>
+     */
+    public function searchByGameIdentity(string $term, iterable $sectionIds, bool $withUnplaced, int $limit, ?int $ownCavId = null): EloquentCollection;
+
+    /**
      * The rollcall's guest picker (2026-10-23): every trooper, whatever their standing or placement (HQ staff, a group such
      * as ELOA or Reservists, unplaced, no longer serving; 2026-11-15), but a serving trooper placed in `$hostSectionId`
      * (already on its rollcall), whose username contains `$term` (ignoring case, `%` and `_` matching themselves), for a host leader saying "X from another

@@ -1,10 +1,10 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import RankInsignia from '@/components/RankInsignia.vue';
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { ListboxFilter } from 'reka-ui';
 import { selectTopOnTab } from '@/lib/listboxTab';
-import { PhMagnifyingGlass, PhSignOut, PhWarningCircle } from '@phosphor-icons/vue';
+import { PhGameController, PhMagnifyingGlass, PhSignOut, PhTreeStructure, PhWarningCircle } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
@@ -14,22 +14,39 @@ import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import { rankStatus } from '@/lib/roster';
 import { MAX_CHARS, MIN_CHARS, useTrooperSearch } from '@/composables/useTrooperSearch';
 import { useRemoteSearch } from '@/composables/useRemoteSearch';
+import { useIdentity } from '@/composables/useIdentity';
+import { useViewAs } from '@/composables/useViewAs';
+import { visibleGroups } from '../navigation';
 
-// The shell's trooper search: type part of a username (a leading rank and a space for the dot are fine, and a number
-// finds that milpac id), pick a trooper, land on their milpac. The server answers with only
+// The shell's search (Ctrl K or /): type part of a username (a leading rank and a space for the dot are fine, and a number
+// finds that milpac id), pick a trooper, land on their milpac. The same box finds the menu's pages by name (here, from the
+// sidebar's own list for this viewer), the units in scope by callsign or name, and troopers by a linked in-game name. The server answers with only
 // the troopers in the viewer's scope (the milpac's own rule), so nothing here decides who may be seen. The list is
 // the server's, not filtered again here, which is why the input is a bare ListboxFilter and not CommandInput (that
 // one would also filter the rows by their text).
 const { searchOpen } = useTrooperSearch();
 
+const units = ref([]);
+const identities = ref([]);
 // Whether the server limited the answer to the viewer's units (anyone but an acting Admin), so an empty list can say so.
 const scoped = ref(true);
 
 const { query, status, results, more, retry } = useRemoteSearch((q) => `/troopers/search?q=${q}`, {
     map: (body) => {
         scoped.value = body.scoped !== false;
+        units.value = body.units ?? [];
+        identities.value = body.identities ?? [];
         return body.troopers;
     },
+});
+
+// The units and game names go with the troopers: whenever the search drops its list (too short, too long, throttled,
+// an error), they go too.
+watch(status, (value) => {
+    if (value !== 'ready' && value !== 'loading') {
+        units.value = [];
+        identities.value = [];
+    }
 });
 
 // Each opening starts blank: an old search would show troopers from a scope the viewer may since have left.
@@ -37,9 +54,33 @@ watch(searchOpen, (open) => {
     if (!open) query.value = '';
 });
 
-function choose(trooper) {
+// Characters as the server counts them (`mb_strlen`, one per code point), not as `String.length` does.
+const charCount = (text) => [...text].length;
+
+// The menu's pages this viewer has in the sidebar, by label or full title. Found here, not on the server: the sidebar
+// already knows which ones the viewer sees.
+const PAGE_LIMIT = 5;
+const page = usePage();
+const { isAdmin } = useIdentity();
+const { active: viewingAs } = useViewAs();
+const pages = computed(() => {
+    const q = query.value.trim().toLowerCase();
+    if (charCount(q) < MIN_CHARS) return [];
+
+    return visibleGroups(isAdmin.value, page.props?.features ?? {}, page.props ?? {}, viewingAs.value)
+        .flatMap((group) => group.items.filter((item) => item.href).map((item) => ({ ...item, group: group.label })))
+        .filter((item) => [item.label, item.title].some((text) => text?.toLowerCase().includes(q)))
+        .slice(0, PAGE_LIMIT);
+});
+const found = computed(() => results.value.length + units.value.length + identities.value.length + pages.value.length > 0);
+
+function go(href) {
     searchOpen.value = false;
-    router.visit(`/troopers/${trooper.id}`);
+    router.visit(href);
+}
+
+function choose(trooper) {
+    go(`/troopers/${trooper.id}`);
 }
 </script>
 
@@ -50,8 +91,8 @@ function choose(trooper) {
             :show-close-button="false"
             class="top-[12vh] translate-y-0 gap-0 overflow-hidden rounded-lg bg-popover p-0 shadow-floating sm:max-w-[560px]"
         >
-            <DialogTitle class="sr-only">Find a trooper</DialogTitle>
-            <DialogDescription class="sr-only">Search the troopers in your units by username, then open their page.</DialogDescription>
+            <DialogTitle class="sr-only">Search</DialogTitle>
+            <DialogDescription class="sr-only">Search the troopers in your units by username or game name, your units, and the pages in the menu.</DialogDescription>
 
             <Command class="rounded-none bg-transparent">
                 <div class="flex h-12 items-center gap-2 border-b px-3">
@@ -60,8 +101,8 @@ function choose(trooper) {
                         v-model="query"
                         auto-focus
                         :maxlength="MAX_CHARS"
-                        placeholder="Find a trooper by username, such as SGT Vasquez.R"
-                        aria-label="Search troopers by username"
+                        placeholder="Find a trooper, unit or page, such as SGT Vasquez.R or 1/A/1-7"
+                        aria-label="Search troopers, units and pages"
                         autocomplete="off"
                         spellcheck="false"
                         data-testid="trooper-search-input"
@@ -71,7 +112,7 @@ function choose(trooper) {
                 </div>
 
                 <p v-if="status === 'idle'" class="px-4 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-hint">
-                    Type at least {{ MIN_CHARS }} letters of a username.
+                    Type at least {{ MIN_CHARS }} letters of a username, unit or page.
                 </p>
 
                 <div v-else-if="status === 'loading'" class="space-y-1 p-2" aria-busy="true" data-testid="trooper-search-loading">
@@ -97,15 +138,68 @@ function choose(trooper) {
                     Too many searches in a short time. Wait a moment, then keep typing.
                 </p>
 
-                <div v-else-if="!results.length" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-empty">
-                    <p>No trooper in your scope matches "{{ query.trim() }}".</p>
+                <div v-else-if="!found" class="px-6 py-8 text-center text-[13px] text-muted-foreground" data-testid="trooper-search-empty">
+                    <p>Nothing in your scope matches "{{ query.trim() }}".</p>
                     <p v-if="scoped" class="mx-auto mt-1 max-w-[46ch] text-[12px]" data-testid="trooper-search-scope-note">
                         Only troopers in your units are shown.
                     </p>
                 </div>
 
                 <CommandList v-else class="max-h-[min(420px,60vh)] p-1" data-testid="trooper-search-results">
-                    <CommandGroup heading="Troopers">
+                    <CommandGroup v-if="pages.length" heading="Pages">
+                        <CommandItem
+                            v-for="item in pages"
+                            :key="item.href"
+                            :value="`page:${item.href}`"
+                            :data-testid="`search-page-${item.href}`"
+                            class="gap-2.5 py-2 text-[13.5px]"
+                            @select="go(item.href)"
+                        >
+                            <component :is="item.icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <span class="min-w-0 truncate font-medium">{{ item.title ?? item.label }}</span>
+                            <span v-if="item.group" class="ml-auto shrink-0 text-[12px] text-muted-foreground">{{ item.group }}</span>
+                        </CommandItem>
+                    </CommandGroup>
+                    <CommandGroup v-if="units.length" heading="Units">
+                        <CommandItem
+                            v-for="unit in units"
+                            :key="unit.id"
+                            :value="`unit:${unit.id}`"
+                            :data-testid="`search-unit-${unit.id}`"
+                            class="gap-2.5 py-2 text-[13.5px]"
+                            @select="go(`/roster/${unit.id}`)"
+                        >
+                            <PhTreeStructure class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <span class="shrink-0 font-mono text-[12.5px] font-medium">{{ unit.designation }}</span>
+                            <span v-if="unit.name !== unit.designation" class="min-w-0 truncate text-muted-foreground">{{ unit.name }}</span>
+                            <span class="ml-auto flex shrink-0 items-center gap-1">
+                                <Button
+                                    v-if="unit.rollcall"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="h-6 px-2 text-[12px]"
+                                    tabindex="-1"
+                                    :data-testid="`search-unit-rollcall-${unit.id}`"
+                                    @click.stop="go(`/rollcall/${unit.id}`)"
+                                    @pointerdown.stop
+                                    >Roll call</Button
+                                >
+                                <Button
+                                    v-if="unit.report"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="h-6 px-2 text-[12px]"
+                                    tabindex="-1"
+                                    :data-testid="`search-unit-reports-${unit.id}`"
+                                    @click.stop="go(`/reports/${unit.id}`)"
+                                    @pointerdown.stop
+                                    >Reports</Button
+                                >
+                                <span class="px-1 text-[12px] text-muted-foreground">Roster</span>
+                            </span>
+                        </CommandItem>
+                    </CommandGroup>
+                    <CommandGroup v-if="results.length" heading="Troopers">
                         <CommandItem
                             v-for="trooper in results"
                             :key="trooper.id"
@@ -118,6 +212,22 @@ function choose(trooper) {
                             <StatusLabel v-bind="rankStatus(trooper.rank, trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
                             <span class="min-w-0 truncate font-medium" :class="trooper.departed && 'text-muted-foreground'">{{ trooper.name }}</span>
                             <Badge v-if="trooper.departed" variant="neutral" class="shrink-0 text-[11px]"><PhSignOut />Departed</Badge>
+                            <span class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
+                        </CommandItem>
+                    </CommandGroup>
+                    <CommandGroup v-if="identities.length" heading="By game name">
+                        <CommandItem
+                            v-for="trooper in identities"
+                            :key="`identity-${trooper.id}`"
+                            :value="`identity:${trooper.id}`"
+                            :data-testid="`search-identity-${trooper.id}`"
+                            class="gap-2.5 py-2 text-[13.5px]"
+                            @select="choose(trooper)"
+                        >
+                            <RankInsignia :rank="trooper.rank" />
+                            <StatusLabel v-bind="rankStatus(trooper.rank, trooper.rankFull)" class="w-12 justify-center tabular-nums">{{ trooper.rank || '?' }}</StatusLabel>
+                            <span class="min-w-0 truncate font-medium" :class="trooper.departed && 'text-muted-foreground'">{{ trooper.name }}</span>
+                            <span class="flex min-w-0 items-center gap-1 truncate text-[12px] text-muted-foreground"><PhGameController class="size-3.5 shrink-0" aria-hidden="true" />{{ trooper.identity }}</span>
                             <span class="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{{ trooper.section?.designation ?? 'Not placed' }}</span>
                         </CommandItem>
                     </CommandGroup>

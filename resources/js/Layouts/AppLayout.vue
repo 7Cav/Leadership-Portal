@@ -228,7 +228,7 @@ onBeforeUnmount(() => {
                     @click="openSearch"
                 >
                     <PhMagnifyingGlass class="size-4 shrink-0" aria-hidden="true" />
-                    <span class="min-w-0 flex-1 truncate">Find a trooper</span>
+                    <span class="min-w-0 flex-1 truncate">Find a trooper, unit or page</span>
                     <kbd class="hidden rounded-sm border border-border bg-muted px-1 font-mono text-[11px] leading-4 sm:inline" aria-hidden="true">{{
                         isMac ? '⌘K' : 'Ctrl K'
                     }}</kbd>
