@@ -80,12 +80,10 @@ function place() {
     const rect = card.value.getBoundingClientRect();
     // Measured as the open card, even while it is folded, so folding never frees the room it is folded for.
     if (open.value) openHeight = rect.height;
-    const placed = coachPlace(
-        { width: rect.width, top: rect.bottom - Math.max(rect.height, openHeight), bottom: rect.bottom },
-        window.innerWidth,
-        [...pointed, ...panels, ...document.querySelectorAll(PAGE_ACTIONS)].map((el) => el.getBoundingClientRect()),
-    );
-    side.value = placed.side;
+    const obstacles = [...pointed, ...panels, ...document.querySelectorAll(PAGE_ACTIONS)].map((el) => el.getBoundingClientRect());
+    const placed = coachPlace({ width: rect.width, top: rect.bottom - Math.max(rect.height, openHeight), bottom: rect.bottom }, window.innerWidth, obstacles);
+    // Folded, it takes the side where the folded card itself covers nothing, if there is one.
+    side.value = placed.crowded && !open.value ? coachPlace({ width: rect.width, top: rect.top, bottom: rect.bottom }, window.innerWidth, obstacles).side : placed.side;
     overPanel.value = panels.length > 0;
     // No side clear: fold to the title, and open again once a side is clear. A reader who opens it meanwhile keeps it open.
     if (placed.crowded) {
