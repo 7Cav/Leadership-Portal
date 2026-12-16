@@ -3,7 +3,7 @@ title: Read the roster
 summary: See your units and troopers by order of battle, by their attendance week by week, or your unit's strength over time.
 section: basics
 order: 3
-updated: 2026-11-13
+updated: 2026-12-16
 audience: everyone
 page: /roster
 ---
@@ -29,6 +29,11 @@ page: /roster
 7. A warning icon next to a section means it has no practice slot set (point at it to read why). When a unit you lead has such sections, a warning above the views lists them, each linking to its roll call where the slot is set.
 
 > [!good-to-know] A warning icon by a name means the trooper has no identity for their unit's game; the warning at the top of the page lists them all.
+
+## Download or print it
+
+1. Open the **⋯** menu at the top right of the roster and choose **Download CSV**. The file has one row per trooper in the unit: unit, rank, name, billet, role, status, the date they joined, RC and SP over 30 days, practices missed, and their mark for each of the last weeks. It opens in Excel or Google Sheets.
+2. To print the page or save it as a PDF, use your browser's print. The sidebar and top bar are left off the page.
 
 ## Read HQ staff attendance
 
@@ -76,6 +81,7 @@ The presence minimum is how many minutes a trooper must be on the practice's ser
 
 1. Choose a trooper's name to open their page: their section, leader, numbers and 20 weeks of marks, with where each mark came from.
 2. From there, open their milpac page, or their section's roll call when they are placed in a section.
-3. **Leave from** and a date under their name means their leave starts next Cav week.
+3. **Game connections** shows each game with the ID the trooper is linked by, or **Not linked**, and the last week a practice capture saw them in it. As their leader you can **Link**, **Change** or **Remove** an ID there, the same as on [Game identities](/docs/your-troopers/game-identities).
+4. **Leave from** and a date under their name means their leave starts next Cav week.
 
 > [!good-to-know] The roster is refreshed from the Cav roster by a scheduled sync. The page says when it last ran. If someone moved units today, their new place may not show until the next sync.

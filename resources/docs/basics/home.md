@@ -3,7 +3,7 @@ title: Home
 summary: See where your units stand this week, what needs you, and how your numbers are trending.
 section: basics
 order: 6
-updated: 2026-12-10
+updated: 2026-12-16
 audience: everyone
 page: /home
 ---
@@ -16,7 +16,7 @@ Under the heading, a label says where this week's report stands (*Holding*, *Dra
 
 ## Act on what needs you
 
-1. **Needs you** numbers the first four things to act on: practice slots to confirm for a clock change, reports holding up the chain, troopers at risk, LOA posts that need review, and troopers who owe a make-up. Each one links to where you fix it.
+1. **Needs you** numbers the first four things to act on: practice slots to confirm for a clock change, reports holding up the chain, troopers at risk, LOA posts that need review, troopers who owe a make-up, and setup a section's roll call is missing, such as attendance reading not set up for its game. Each one links to where you fix it. A setup line ends with a code, such as RC-103: S6 fixes it, so open a ticket for S6 with that code.
 2. For a trooper at risk, use the envelope beside the row to send them a message about a make-up practice.
 3. An LOA post that needs review is one the leave sync could not read. Choose the trooper to mark them on your roll call, or open the post on the forum and ask them to fix it. For the week it was posted and the week after, the portal neither counts them as on leave nor flags them at risk.
 4. An LOA post marked *Wrong forum* was posted in another LOA forum than the one the trooper's primary billet belongs in: their battalion's for a line billet, Regimental for any other. Ask them to repost it there. Until they do, it does not count as leave.
@@ -54,5 +54,6 @@ Both warnings are for leaders at battalion level and below. If you lead the regi
 3. **Roll call signed** counts only troopers who signed. Troopers on leave, or excused in their first week after joining or a transfer, have nothing to sign: they are left out of both numbers and named after them, as in "3 of 5 signed, 2 on LOA". That is how RC leaves them out on the reports.
 4. Below the bar, one box per game your units play lists that game's events on the 7Cav calendar starting this week, with the start in Zulu and the name linked to the calendar. Classes are listed apart under **Classes** in the same box. A unit with no game set has none. Your roll call post can still print them with `{{events}}` and `{{classes}}`.
 5. The table under it has a row per section. Choose a section's step to go to the place where it gets done.
+6. As a Platoon Leader or above, a section that has not posted this week's roll call has a Discord button in its **Roll call posted** cell, when CavBot is set up for the portal. It sends the section's leader a Discord direct message with a link to their roll call. Point at it to see when they were last pinged and by whom.
 
 > [!good-to-know] Home counts the line units only: sections, platoons, companies, battalions and the regiment. Staff groups have no report chain, and a unit with nobody in it is left out until someone is placed there. The week shown stays the closing one until its report is due, 2359Z on the Saturday after it ends.
