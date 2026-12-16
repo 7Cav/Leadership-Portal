@@ -101,6 +101,12 @@ describe('the emoji picker', () => {
         expect(insertEmoji('señor', 5, 5, ':grinning:').source).toBe('señor :grinning:');
     });
 
+    it('counts a code that prints a value as a word, since the forum sees what it prints; a condition prints nothing', () => {
+        expect(insertEmoji('Hi {{name}} there', 11, 11, ':grinning:').source).toBe('Hi {{name}} :grinning: there');
+        expect(insertEmoji('{{week}}', 0, 0, ':grinning:').source).toBe(':grinning: {{week}}');
+        expect(insertEmoji('{{#rc_yes}}{{/rc_yes}}', 11, 11, ':grinning:').source).toBe('{{#rc_yes}}:grinning:{{/rc_yes}}');
+    });
+
     it('puts a smilie such as :) in as it is, since the forum reads it anywhere', () => {
         expect(insertEmoji('ab', 1, 1, ':)')).toEqual({ source: 'a:)b', start: 3, end: 3 });
     });

@@ -287,14 +287,16 @@ export function insertCode(source, start, end, entry) {
 /**
  * An emoji from the picker (#1121): its forum code (`:grinning:`, `(y)`) in place of the selection, as text, since the
  * code is what the forum takes and turns into the emoji. The forum does not read a `:shortname:` against a letter, digit
- * or underscore (`lib/forumEmoji.js`), so a space goes between them.
+ * or underscore (`lib/forumEmoji.js`), so a space goes between them, and between it and a code that prints a value.
  *
  * @returns {Edited | null}
  */
 export function insertEmoji(source, start, end, code) {
+    // A code that prints a value is a word on the forum too, once filled in; a condition's ends print nothing.
+    const values = tokenize(source).filter((token) => token.kind === 'code' && token.mark === '');
     const apart = isShortname(code);
-    const before = apart && isWordCharacter([...source.slice(0, start)].at(-1)) ? ' ' : '';
-    const after = apart && isWordCharacter([...source.slice(end)][0]) ? ' ' : '';
+    const before = apart && (isWordCharacter([...source.slice(0, start)].at(-1)) || values.some((token) => token.end === start)) ? ' ' : '';
+    const after = apart && (isWordCharacter([...source.slice(end)][0]) || values.some((token) => token.start === end)) ? ' ' : '';
 
     return replace(source, start, end, before + code + after);
 }
