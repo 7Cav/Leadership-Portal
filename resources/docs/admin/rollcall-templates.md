@@ -41,11 +41,12 @@ The regiment default is only a starting point, so that no section is ever left w
 1. Choose the template in the list. **Edit** opens the editor in **Visual**: the text formatted as the forum shows it, each code as a gold chip named for what it prints (**Trooper name**, **Roll call mark**), and the trooper loop as a row marked **Repeats for each trooper**.
 2. Type into it as into any text. Select text and use the toolbar for bold, italic, underline, size, colour, centre and a link, or press Ctrl+B, Ctrl+I or Ctrl+U. The toolbar also adds an image, a trooper table, and a column after the one the cursor is in (or removes it), in the header and the trooper row alike. Ctrl+Z takes a change back.
 3. **Insert code** lists only the codes that can go where the cursor is: the post's own codes (callsign, week, counts, the live images) anywhere, a trooper's own codes as well inside the trooper loop, and the loop itself as well outside it. A chip is deleted whole with Backspace, and deleting either end of a condition (**If Will attend** … **End**) removes the condition but keeps what it showed.
-4. **Source** shows the template as written, BBCode and codes, for whoever prefers to type it. Both edit the same text, and switching between them changes nothing. The page remembers which one you used last.
-5. **Preview**, beside the editor, shows the post as it would be this week, as you type. Beside **Filled with**, pick which section fills it, or **Sample section**.
-6. **Start from the default**, under the list, fills the editor with the starter template. If the editor has changes that are not saved, it asks first, and **Replace** drops them. Nothing is saved until you save.
-7. A mistake shows under the editor as you type, with the line and column and the same words the save would be refused with. **Show in Source** selects it.
-8. Give a **Reason** and choose **Save as version** with the next number. A template with a mistake is refused, so it never reaches a roll call. Until you save, **Not saved** shows over the editor, and **Discard** puts back the active text.
+4. The 😀 button lists only the emoji the forum shows: its smilies first (the 7Cav ones included), then the standard emoji by category. Find one by name, or move through them with the arrow keys and press Enter. It puts in the forum's code, such as `:grinning:` or `(y)`, which the editor shows as typed and the preview shows as the emoji. The code counts towards the template's length. Esc closes the list.
+5. **Source** shows the template as written, BBCode and codes, for whoever prefers to type it. Both edit the same text, and switching between them changes nothing. The page remembers which one you used last.
+6. **Preview**, beside the editor, shows the post as it would be this week, as you type. Beside **Filled with**, pick which section fills it, or **Sample section**.
+7. **Start from the default**, under the list, fills the editor with the starter template. If the editor has changes that are not saved, it asks first, and **Replace** drops them. Nothing is saved until you save.
+8. A mistake shows under the editor as you type, with the line and column and the same words the save would be refused with. **Show in Source** selects it.
+9. Give a **Reason** and choose **Save as version** with the next number. A template with a mistake is refused, so it never reaches a roll call. Until you save, **Not saved** shows over the editor, and **Discard** puts back the active text.
 
 ## Choose what the sections use
 

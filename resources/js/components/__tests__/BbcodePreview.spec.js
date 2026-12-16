@@ -135,3 +135,46 @@ describe('BbcodePreview', () => {
         expect(draw('<b>not bold</b>').find('b').exists()).toBe(false);
     });
 });
+
+// Emoji codes (#1121): the forum shows a smilie's text and a known `:shortname:` as the emoji, in any template kind.
+describe('BbcodePreview emoji', () => {
+    it('draws a known shortname as its emoji, named, inside formatting too', () => {
+        const wrapper = draw('[B]Good :grinning: job[/B]');
+        const emoji = wrapper.get('strong [data-emoji]');
+
+        expect(emoji.text()).toBe('😀');
+        expect(emoji.attributes('role')).toBe('img');
+        expect(emoji.attributes('aria-label')).toBe('Grinning face');
+        expect(emoji.attributes('title')).toBe('Grinning face');
+        expect(wrapper.get('strong').text()).toBe('Good 😀 job');
+    });
+
+    it('draws a smilie, a custom one as its image in the portal', () => {
+        const wrapper = draw('(y) :cavdab: :arma3:');
+        const images = wrapper.findAll('img[data-emoji]');
+
+        expect(wrapper.get('span[data-emoji]').text()).toBe('👍');
+        expect(images.map((image) => image.attributes('src'))).toEqual(['/assets/smilies/cavdab.png', '/assets/smilies/arma3.png']);
+        expect(images[0].attributes('srcset')).toBe('/assets/smilies/611056352516767754.png 2x');
+        expect(images[0].attributes('alt')).toBe(':cavdab:');
+        expect(images[1].attributes('srcset')).toBeUndefined();
+    });
+
+    it('draws :cool: as the smilie', () => {
+        expect(draw(':cool:').get('[data-emoji]').text()).toBe('😎');
+    });
+
+    it('leaves an unknown :word: as text', () => {
+        const wrapper = draw('Time :notanemoji: here');
+
+        expect(wrapper.find('[data-emoji]').exists()).toBe(false);
+        expect(wrapper.text()).toBe('Time :notanemoji: here');
+    });
+
+    it('keeps the nickname note beside an emoji', () => {
+        const wrapper = draw(`${NO_NICKNAME} :D`);
+
+        expect(wrapper.find('[data-no-nickname]').exists()).toBe(true);
+        expect(wrapper.get('[data-emoji]').text()).toBe('😀');
+    });
+});

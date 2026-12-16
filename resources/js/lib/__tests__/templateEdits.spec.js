@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addColumn, insertCode, insertImage, insertLink, insertTable, insertText, removeColumn, setOption, toFieldOffset, toSourceOffset, toggleTag, usableAddress, whyNotInserted } from '../templateEdits';
+import { addColumn, insertCode, insertEmoji, insertImage, insertLink, insertTable, insertText, removeColumn, setOption, toFieldOffset, toSourceOffset, toggleTag, usableAddress, whyNotInserted } from '../templateEdits';
 import { parse } from '../bbcode';
 import { STARTER } from './templateStarter';
 
@@ -85,6 +85,30 @@ describe('the code picker', () => {
     it('puts a section around the selection, or opens one with the cursor inside', () => {
         expect(insertCode('a ok b', 2, 4, section)).toEqual({ source: 'a {{#rc_yes}}ok{{/rc_yes}} b', start: 26, end: 26 });
         expect(insertCode('ab', 1, 1, section)).toEqual({ source: 'a{{#rc_yes}}{{/rc_yes}}b', start: 12, end: 12 });
+    });
+});
+
+describe('the emoji picker', () => {
+    it('puts the code in at the cursor, the cursor after it', () => {
+        expect(insertEmoji('Good job', 4, 4, ':grinning:')).toEqual({ source: 'Good:grinning: job', start: 14, end: 14 });
+        expect(insertEmoji('ok', 2, 2, '(y)')).toEqual({ source: 'ok(y)', start: 5, end: 5 });
+    });
+
+    it('puts it in place of a selection, inside formatting too', () => {
+        expect(insertEmoji('a [b]xx[/b] b', 5, 7, ':cavdab:')).toEqual({ source: 'a [b]:cavdab:[/b] b', start: 13, end: 13 });
+    });
+
+    it('refuses the middle of a tag or a code, and a selection that cuts a pair in two', () => {
+        expect(insertEmoji('[url=https://7cav.us]x[/url]', 8, 8, ':)')).toBeNull();
+        expect(insertEmoji('{{display_name}}', 4, 4, ':)')).toBeNull();
+        expect(insertEmoji('a [b]bold[/b] b', 0, 7, ':)')).toBeNull();
+    });
+
+    it('leaves the template valid', () => {
+        const result = insertEmoji(STARTER, STARTER.length, STARTER.length, ':cool:');
+
+        expect(parse(result.source).ok).toBe(true);
+        expect(result.source.endsWith(':cool:')).toBe(true);
     });
 });
 

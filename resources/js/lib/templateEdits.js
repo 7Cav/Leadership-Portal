@@ -283,6 +283,16 @@ export function insertCode(source, start, end, entry) {
     return wrap(source, start, end, entry.open, entry.close, true);
 }
 
+/**
+ * An emoji from the picker (#1121): its forum code (`:grinning:`, `(y)`) in place of the selection, as text, since the
+ * code is what the forum takes and turns into the emoji.
+ *
+ * @returns {Edited | null}
+ */
+export function insertEmoji(source, start, end, code) {
+    return replace(source, start, end, code);
+}
+
 const TABLE = `[table]
 [tr][th]#[/th][th]Name[/th][th]Signed RC[/th][th]Attended SP[/th][/tr]
 {{#troopers}}[tr][td]{{n}}[/td][td]{{display_name}}[/td][td]{{rc}}[/td][td]{{sp}}[/td][/tr]
