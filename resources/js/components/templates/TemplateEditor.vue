@@ -25,8 +25,9 @@ import { Textarea } from '@/components/ui/textarea';
 import TemplateVisualSurface from '@/components/templates/TemplateVisualSurface.vue';
 import { parse, templateLegend } from '@/lib/bbcode';
 import { SIZES, bbcodeElement } from '@/lib/bbcodeRender';
+import { emojiGroups, moveInGrid } from '@/lib/forumEmoji';
 import { contextAt } from '@/lib/templateDoc';
-import { addColumn, insertCode, insertImage, insertLink, insertTable, insertText, removeColumn, setOption, toFieldOffset, toSourceOffset, toggleTag, usableAddress, whyNotInserted } from '@/lib/templateEdits';
+import { addColumn, insertCode, insertEmoji, insertImage, insertLink, insertTable, insertText, removeColumn, setOption, toFieldOffset, toSourceOffset, toggleTag, usableAddress, whyNotInserted } from '@/lib/templateEdits';
 
 // The rollcall template editor (#704): a visual mode where a leader formats text and builds the trooper table without
 // writing BBCode or codes, and a Source tab with the template as written, for whoever prefers it. Both edit the same
@@ -359,6 +360,57 @@ watch(pickerOpen, (open) => {
     if (!open) pickerSearch.value = '';
 });
 
+// The emoji picker (#1121): only what the forum shows as an emoji (`lib/forumEmoji.js`), the smilies first. It puts in the
+// forum's code (`:grinning:`, `(y)`), which the editor shows as typed text and the preview as the emoji. The arrow keys
+// move through the grid, and Esc goes back to the editor with the cursor where it was.
+const EMOJI_COLUMNS = 8;
+const emojiOpen = ref(false);
+const emojiSearch = ref('');
+const emojiShown = computed(() => emojiGroups(emojiSearch.value));
+const emojiPanel = ref(null);
+// Set when the picker closes by a pick or by Esc, so the focus goes back to the editor rather than to the button.
+let emojiBack = false;
+function pickEmoji(entry) {
+    emojiBack = true;
+    emojiOpen.value = false;
+    run((source, start, end) => insertEmoji(source, start, end, entry.code), CUT);
+}
+watch(emojiOpen, (open) => {
+    if (open) refusal.value = null;
+    else emojiSearch.value = '';
+});
+function focusEditor() {
+    const { start, end } = clamp(saved.value);
+    if (mode.value === 'source' && field()) {
+        field().focus();
+        field().setSelectionRange(inField(start), inField(end));
+    } else {
+        surface.value?.select(start, end);
+    }
+}
+function emojiClosed(event) {
+    if (!emojiBack) return;
+    emojiBack = false;
+    event.preventDefault();
+    focusEditor();
+}
+const focusEmoji = ({ group, index }) => emojiPanel.value?.querySelector(`[data-group="${group}"][data-index="${index}"]`)?.focus();
+function emojiSearchKey(event) {
+    if (event.key !== 'ArrowDown' || !emojiShown.value.length) return;
+    event.preventDefault();
+    focusEmoji({ group: 0, index: 0 });
+}
+function emojiGridKey(event) {
+    const button = event.target.closest('[data-emoji-code]');
+    if (!button) return;
+    const sizes = emojiShown.value.map((group) => group.entries.length);
+    const to = moveInGrid(sizes, EMOJI_COLUMNS, { group: Number(button.dataset.group), index: Number(button.dataset.index) }, event.key);
+    if (to === undefined) return;
+    event.preventDefault();
+    if (to === null) emojiPanel.value?.querySelector('[data-testid="emoji-picker-search"]')?.focus();
+    else focusEmoji(to);
+}
+
 /** Puts a code from the page's legend in at the cursor, as the picker does. */
 function insert(entry) {
     run((source, start, end) => insertCode(source, start, end, entry), 'A code cannot go in the middle of another code or tag.');
@@ -546,6 +598,51 @@ defineExpose({ insert });
                         </div>
                     </form>
                     <p v-if="refusal" class="text-micro text-destructive" role="status" data-testid="tool-image-refusal">{{ refusal }}</p>
+                </PopoverContent>
+            </Popover>
+
+            <Popover v-model:open="emojiOpen">
+                <PopoverTrigger as-child>
+                    <Button type="button" variant="ghost" size="icon" class="size-8 text-section" aria-label="Emoji" title="Emoji" :disabled="disabled" data-testid="tool-emoji" @mousedown.prevent>😀</Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" class="w-80 p-0" data-testid="emoji-picker" @escape-key-down="emojiBack = true" @close-auto-focus="emojiClosed">
+                    <div ref="emojiPanel">
+                        <div class="border-b border-border p-2">
+                            <Input
+                                v-model="emojiSearch"
+                                aria-label="Find an emoji"
+                                placeholder="Find an emoji"
+                                class="h-8 text-caption"
+                                data-testid="emoji-picker-search"
+                                @keydown="emojiSearchKey"
+                            />
+                            <p class="mt-1.5 px-0.5 text-micro text-muted-foreground">Only what the forum shows. Puts in the forum's code, which the preview shows as the emoji.</p>
+                        </div>
+                        <div class="max-h-72 overflow-y-auto p-1" @keydown="emojiGridKey">
+                            <section v-for="(group, g) in emojiShown" :key="group.key" :aria-label="group.title" class="py-1" :data-testid="`emoji-picker-${group.key}`">
+                                <h3 class="px-1 pt-1 pb-0.5 text-micro font-medium text-muted-foreground">{{ group.title }}</h3>
+                                <div class="grid grid-cols-8">
+                                    <button
+                                        v-for="(entry, i) in group.entries"
+                                        :key="entry.code"
+                                        type="button"
+                                        class="flex size-9 items-center justify-center rounded-sm text-section outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
+                                        :title="entry.name"
+                                        :aria-label="entry.name"
+                                        :tabindex="g === 0 && i === 0 ? 0 : -1"
+                                        :data-emoji-code="entry.code"
+                                        :data-group="g"
+                                        :data-index="i"
+                                        @click="pickEmoji(entry)"
+                                    >
+                                        <img v-if="entry.image" :src="entry.image" alt="" class="max-h-5 max-w-8" />
+                                        <span v-else aria-hidden="true">{{ entry.char }}</span>
+                                    </button>
+                                </div>
+                            </section>
+                            <p v-if="!emojiShown.length" class="px-2 py-3 text-caption text-muted-foreground" data-testid="emoji-picker-none">No emoji matches that search.</p>
+                        </div>
+                    </div>
                 </PopoverContent>
             </Popover>
 
