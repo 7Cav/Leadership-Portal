@@ -660,6 +660,17 @@ Roll call templates print the pick with `{{airframe}}` or `{{vehicle}}` (the sam
 list's word with `{{airframe_label}}` (Airframe or Vehicle), and `{{#airframes_shown}}` is set only for a section that
 has a list. The ICS message has `{{airframe}}` and `{{vehicle}}` too.
 
+### Aviator callsigns
+
+A trooper's aviator callsign belongs to an AO, the game their primary unit plays (`trooper_callsigns`, one row per trooper
+per game, so a trooper with wings in several AOs keeps one in each, across transfers and a company turning into a
+battalion). The AO's staff, whoever commands the unit that sets the game (`ScopeResolver::commandsUnit()`), so its HQ,
+anyone above it and Admins, set it on the trooper's page with the story of where it comes from or an "Unknown" tick
+(`SetTrooperCallsign`, audited `callsign.set` with the callsign but never the story's words). Only they receive the story;
+everyone else who sees the trooper gets the callsign. A callsign asks for an Aviator or Aircrew badge earned in the AO's
+game (read as `{{qualification}}` reads it), unless the HQ ticks the override (`wings_override`). Roll call templates
+print it with `{{wings_callsign}}` inside `{{#troopers}}`.
+
 ### Skill badges on the roll call
 
 `{{qualification}}` in a roll call template prints the image of each trooper's skill badge, and `{{qualification_name}}`
