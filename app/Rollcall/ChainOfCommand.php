@@ -45,9 +45,10 @@ final class ChainOfCommand
 
     /**
      * The lines of `$section`'s chain, bottom-up: each a role, the serving troopers holding it (none when vacant) and
-     * whether they hold it as an Admin-assigned acting lead.
+     * whether they hold it as an Admin-assigned acting lead. `level` is the echelon the billet belongs to (section,
+     * platoon, company or battalion), which `{{coc_levels}}` groups the lines by under a heading each.
      *
-     * @return list<array{role: string, holders: list<array{rank: string, name: string, url: string}>, acting: bool}>
+     * @return list<array{role: string, holders: list<array{rank: string, name: string, url: string}>, acting: bool, level: string}>
      */
     public function lines(Unit $section): array
     {
@@ -87,6 +88,7 @@ final class ChainOfCommand
                         'role' => $label,
                         'holders' => $lead === null ? [] : [self::holder($lead->trooper)],
                         'acting' => $lead?->source === UnitLead::ACTING,
+                        'level' => $unit->type->value,
                     ];
 
                     continue;
@@ -100,6 +102,7 @@ final class ChainOfCommand
                         ->values()
                         ->all(),
                     'acting' => false,
+                    'level' => $unit->type->value,
                 ];
             }
         }

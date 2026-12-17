@@ -1,4 +1,4 @@
-import { SAMPLE_CHAIN, chainText, codeLabel, inert, patchImage } from './bbcode';
+import { SAMPLE_CHAIN, chainLevelsText, chainText, codeLabel, inert, patchImage } from './bbcode';
 
 // The ICS message's template language (06DEC26): the text a section sends a trooper who has just arrived, in three
 // kinds (a new trooper, a re-enlistment, an incoming transfer), written under Settings > Templates > ICS with the same
@@ -40,7 +40,7 @@ export function parseIcs(source, codes) {
 
 /**
  * The message with each code filled in from `values`, made inert as the server does so a value cannot open a tag. A code
- * with no value is left as written. `{{coc}}` (the chain's lines) and `{{patch}}` (an address) print as the roll call
+ * with no value is left as written. `{{coc}}` and `{{coc_levels}}` (the chain's lines) and `{{patch}}` (an address) print as the roll call
  * prints them, as the server's `IcsMessage::sectionValues()` does.
  *
  * @returns {{ok: true, text: string} | {ok: false, error: string}}
@@ -51,6 +51,7 @@ export function renderIcs(source, codes, values) {
 
     const print = (name) => {
         if (name === 'coc') return Array.isArray(values.coc) ? chainText(values.coc) : '';
+        if (name === 'coc_levels') return Array.isArray(values.coc_levels) ? chainLevelsText(values.coc_levels) : '';
         if (name === 'patch') return patchImage(values.patch);
 
         return inert(values[name]);
@@ -76,6 +77,7 @@ export function icsSample(type) {
         from_unit: type === 'ics_transfer' ? '2/2/B/1-7' : '',
         sptime: 'Thursdays 0200Z',
         coc: SAMPLE_CHAIN,
+        coc_levels: SAMPLE_CHAIN,
         // A real section's patch is the portal's; the sample shows a stand-in, so the preview shows where it goes.
         patch: 'https://example.com/patches/sample.png',
     };
