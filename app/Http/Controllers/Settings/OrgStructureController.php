@@ -33,6 +33,7 @@ use App\Commands\Units\UnitOversightForbiddenException;
 use App\Commands\Units\UpdateUnit;
 use App\Http\Controllers\Controller;
 use App\Kpi\Headcount;
+use App\Milpac\HqFromAbove;
 use App\Models\CommandRole;
 use App\Models\Game;
 use App\Models\Trooper;
@@ -99,7 +100,7 @@ class OrgStructureController extends Controller
      * Everyone authenticated may view the tree (AC #3); only the Admin flag gates authoring
      * (checked client-side for the hidden control, and again below on write — AC #5).
      */
-    public function index(Request $request, ScopeResolver $scope, UnitGuidonRepository $guidons, Headcount $headcount, UnitOversightRepository $oversights, GameRepository $gameRepository, UnitCommandMappingRepository $commands, AccountabilityRules $accountability): Response
+    public function index(Request $request, ScopeResolver $scope, UnitGuidonRepository $guidons, Headcount $headcount, UnitOversightRepository $oversights, GameRepository $gameRepository, UnitCommandMappingRepository $commands, AccountabilityRules $accountability, HqFromAbove $hqFromAbove): Response
     {
         // Open to everyone signed in (PageAccess::openSetting); the page shows a non-Admin only what is theirs.
         $this->pages->openSetting($request->user())->orAbort();
@@ -137,6 +138,8 @@ class OrgStructureController extends Controller
         $vacant = $tree->filter(fn (Unit $unit) => $leadable->has($unit->id) && ! $leads->has($unit->id));
         $teams = $commands->teamsOf($vacant->modelKeys());
         $standins = $vacant->mapWithKeys(fn (Unit $unit) => [$unit->id => LeadStandin::pick($unit->type, $teams->get($unit->id, collect()))]);
+        // An empty HQ is run by the HQ above (17DEC26); this page names only its acting lead, the top slot.
+        $fromAbove = $hqFromAbove->of($tree);
         $guidonOf = $guidons->all();
         // A line unit with nobody serving in it or under it (#442's one definition, `Headcount`). The page hides it until
         // asked, so an Admin can still reach one to rename, move or delete it.
@@ -250,6 +253,14 @@ class OrgStructureController extends Controller
                 'billetShort' => $standin->role->value,
                 // The vacant lead billet they stand in for, for "Lead: SGT Doe.J (XO, acting CO)".
                 'actingFor' => CommandRole::leadOf($unit->type)?->value,
+            ],
+            // Nobody in the unit's own HQ: the HQ above fills it, and its first slot is the acting lead ("CPT Doe.J, acting
+            // CO via DEVCOM HQ"). Display only, null otherwise.
+            'lead_from_above' => ($top = $fromAbove->get($unit->id)[0] ?? null) === null || $leads->has($unit->id) ? null : [
+                'displayName' => $top->trooper->display_name,
+                'rank' => $top->trooper->rank_short,
+                'actingFor' => $top->role->value,
+                'via' => $top->via(),
             ],
             'lead_vacant_label' => ($vacantLabel = $standins->has($unit->id) ? LeadStandin::label($unit->type, $standin) : null),
             'acting_lead' => ($actor = $acting->get($unit->id)) === null ? null : ['id' => $actor->id, 'displayName' => $actor->display_name],
