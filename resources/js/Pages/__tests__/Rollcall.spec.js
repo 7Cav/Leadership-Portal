@@ -2382,6 +2382,41 @@ describe('Rollcall page', () => {
             expect(wrapper.find('[data-testid="posted-state"]').text()).toContain('Repost the updated BBCode');
         });
 
+        it('names each new fireteam by the letter the server gave it, not by rank', async () => {
+            // The junior trooper was made FTL first and got Alpha; the senior one came second and got Bravo.
+            page.url = '/rollcall/12?step=3';
+            const shown = { ...FIRETEAMS, show: true, section: { show: true, order: null } };
+            const wrapper = factory({
+                troopers: SQUAD,
+                fireteams: shown,
+                template: { ...TEMPLATE, body: '{{#troopers}}{{n}}.{{#role}}{{role}} {{/role}}{{name}};{{/troopers}}' },
+            });
+
+            post.mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                data: {
+                    fireteams: shown,
+                    troopers: [
+                        { id: 1, role: 'ftl', leadsFireteam: true, fireteam: 0, fireteamLeaderId: null },
+                        { id: 2, role: 'ftl', leadsFireteam: true, fireteam: 1, fireteamLeaderId: null },
+                        { id: 3, role: 'asl', leadsFireteam: false, fireteam: null, fireteamLeaderId: null },
+                        { id: 4, role: null, leadsFireteam: false, fireteam: null, fireteamLeaderId: 2 },
+                        { id: 5, role: 'sl', leadsFireteam: false, fireteam: null, fireteamLeaderId: null },
+                    ],
+                },
+            });
+            await wrapper.find('[data-testid="fireteam-1"] select').setValue('ftl');
+            await flushPromises();
+
+            expect(post).toHaveBeenCalledWith('/rollcall/12/fireteams', { trooper_id: 1, role: 'ftl', leader_id: null });
+            expect(wrapper.find('[data-testid="forum-bbcode"]').text()).toBe(
+                '1.Section Leader Sl.E;2.Assistant Section Leader Asl.C;3.FTL Alpha Able.A;4.FTL Bravo Ftl.B;5.Member.D;',
+            );
+            expect(wrapper.find('[data-testid="fireteam-1"] [data-testid="fireteam-name"]').text()).toBe('Alpha');
+            expect(wrapper.find('[data-testid="fireteam-2"] [data-testid="fireteam-name"]').text()).toBe('Bravo');
+        });
+
         it('shows the controls read-only during a view-as preview', () => {
             page.url = '/rollcall/12?step=3';
             page.props.viewAs = { label: '1/1/A/1-7' };
