@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../../tests/Fixtures/bbcode-templates.json';
-import { DESCRIBED, EVENT_STRINGS, FILTERS, LABELLED, chainText, codeLabel, eventsText, fillColumns, LISTS, ROW_FLAGS, ROW_STRINGS, TOP_FLAGS, TOP_STRINGS, inert, parse, render, sampleContext, templateLegend } from '../bbcode';
+import { DESCRIBED, EVENT_STRINGS, FILTERS, LABELLED, chainLevelsText, chainText, rankInsignia, codeLabel, eventsText, fillColumns, LISTS, ROW_FLAGS, ROW_STRINGS, TOP_FLAGS, TOP_STRINGS, inert, parse, render, sampleContext, templateLegend } from '../bbcode';
 
 // Story 3.10. The grammar cases are shared with the server's TemplateSyntax (tests/Fixtures/bbcode-templates.json), so the
 // browser and the server accept and refuse the same templates with the same messages.
@@ -202,7 +202,7 @@ describe('the grammar, against the cases shared with the server', () => {
         const valid = cases.valid.map((c) => c.template).join('\n');
 
         for (const name of [...TOP_STRINGS, ...TOP_FLAGS, ...ROW_STRINGS, ...ROW_FLAGS, ...EVENT_STRINGS]) expect(valid).toContain(name);
-        expect(LISTS).toEqual(['troopers', 'events', 'classes']);
+        expect(LISTS).toEqual(['troopers', 'events', 'classes', 'events_and_classes']);
         expect(FILTERS).toEqual(['upper', 'lower']);
     });
 });
@@ -431,6 +431,75 @@ describe('the chain of command, {{coc}}', () => {
     });
 });
 
+describe('the chain of command by level, {{coc_levels}} (17DEC26)', () => {
+    const holder = (rank, name, id) => [{ rank, name, url: `https://7cav.us/rosters/profile?uniqueid=${id}` }];
+    const CHAIN = [
+        { role: 'Assistant Section Leader', holders: [], acting: false, level: 'section' },
+        { role: 'Section Leader', holders: holder('Specialist', 'Lindalen.S', 1), acting: false, level: 'section' },
+        { role: 'Platoon Sergeant', holders: [], acting: false, level: 'platoon' },
+        { role: 'Platoon Leader', holders: holder('First Lieutenant', 'Harvey.D', 2), acting: true, level: 'platoon' },
+        { role: 'Battalion Commanding Officer', holders: holder('Lieutenant Colonel', 'Ronen.R', 3), acting: false, level: 'battalion' },
+    ];
+
+    it('prints each level under a bold heading of its own, no underline, with the same billet lines as {{coc}}', () => {
+        expect(render('{{coc_levels}}', { coc_levels: CHAIN }).text).toBe(
+            [
+                '[b]Section Leadership:[/b]',
+                'Assistant Section Leader: Vacant',
+                'Section Leader: [url=https://7cav.us/rosters/profile?uniqueid=1]Specialist Lindalen.S[/url]',
+                '[b]Platoon Leadership:[/b]',
+                'Platoon Sergeant: Vacant',
+                'Platoon Leader: [url=https://7cav.us/rosters/profile?uniqueid=2]First Lieutenant Harvey.D[/url] (acting)',
+                '[b]Battalion Leadership:[/b]',
+                'Battalion Commanding Officer: [url=https://7cav.us/rosters/profile?uniqueid=3]Lieutenant Colonel Ronen.R[/url]',
+            ].join('\n'),
+        );
+        expect(render('{{coc_levels}}', { coc_levels: CHAIN }).text).not.toMatch(/\[u\]/i);
+    });
+
+    it('cases the headings with a filter too, and prints nothing for a section with no chain', () => {
+        expect(render('{{coc_levels|upper}}', { coc_levels: CHAIN.slice(1, 2) }).text).toBe('[b]SECTION LEADERSHIP:[/b]\nSECTION LEADER: [url=https://7cav.us/rosters/profile?uniqueid=1]SPECIALIST LINDALEN.S[/url]');
+        expect(render('{{#coc_levels}}CoC{{/coc_levels}}{{^coc_levels}}None{{/coc_levels}}[{{coc_levels}}]', { coc_levels: [] }).text).toBe('None[]');
+    });
+
+    it('keeps a line with no level under the heading before it', () => {
+        expect(chainLevelsText([{ role: 'Section Leader', holders: [], acting: false }])).toBe('Section Leader: Vacant');
+    });
+
+    it('has a label and a grouped chain in the sample section', () => {
+        expect(codeLabel('coc_levels')).toBe('Chain of command by level');
+        const lines = render('{{coc_levels}}', sampleContext()).text.split('\n');
+        expect(lines.filter((line) => line.startsWith('[b]'))).toEqual(['[b]Section Leadership:[/b]', '[b]Platoon Leadership:[/b]', '[b]Company Leadership:[/b]', '[b]Battalion Leadership:[/b]']);
+        expect(lines).toHaveLength(14);
+    });
+});
+
+describe('the rank as insignia, {{rank_insignia}} (17DEC26)', () => {
+    const icon = 'https://7cav.us/data/roster_ranks/0/18.jpg?1741376797';
+
+    it('prints the insignia as a sized image, and the short rank in words when there is none', () => {
+        const troopers = [
+            { rank_short: 'SGT', rank_icon: icon, rank_icon_width: '11px', rank_insignia: 'SGT', name: 'Jay.JH' },
+            { rank_short: 'PVT', rank_icon: '', rank_icon_width: '', rank_insignia: 'PVT', name: 'Okafor.B' },
+        ];
+
+        expect(render('{{#troopers}}[td]{{rank_insignia}}[/td][td]{{name}}[/td]\n{{/troopers}}', { troopers }).text).toBe(
+            `[td][img width="11px" height="auto"]${icon}[/img][/td][td]Jay.JH[/td]\n[td]PVT[/td][td]Okafor.B[/td]\n`,
+        );
+    });
+
+    it('never prints an address or width that could break the tag', () => {
+        expect(rankInsignia('javascript:alert(1)', '11px', 'SGT')).toBe('SGT');
+        expect(rankInsignia(icon, '11px" onerror="x', 'SGT')).toBe(`[img]${icon}[/img]`);
+        expect(rankInsignia('', '', '[b]x', 'upper')).toBe('[\u200BB\uFF3DX');
+    });
+
+    it('has a label and fills the sample rows', () => {
+        expect(codeLabel('rank_insignia')).toBe('Rank as insignia');
+        expect(render('{{#troopers}}{{rank_insignia}}{{/troopers}}', sampleContext()).text).toMatch(/^\[img width="\d+px" height="auto"\]https:\/\/7cav\.us\//);
+    });
+});
+
 describe("the week's calendar events (#751)", () => {
     const events = [
         { event_name: 'SQUAD | Squad Saturday @1900Z', event_start: '16MAY26 1900Z (SAT)', event_url: 'https://7cav.us/events/1064/' },
@@ -467,7 +536,7 @@ describe("the week's calendar events (#751)", () => {
         const group = (key) => legend.find((entry) => entry.key === key).entries.map((entry) => entry.code);
 
         expect(group('values')).toContain('{{events}}');
-        expect(group('lists')).toEqual(['{{#troopers}}...{{/troopers}}', '{{#events}}...{{/events}}', '{{#classes}}...{{/classes}}']);
+        expect(group('lists')).toEqual(['{{#troopers}}...{{/troopers}}', '{{#events}}...{{/events}}', '{{#classes}}...{{/classes}}', '{{#events_and_classes}}...{{/events_and_classes}}']);
         expect(group('eventValues')).toEqual(['{{event_name}}', '{{event_start}}', '{{event_url}}']);
         expect(codeLabel('events')).toBe('Events');
         expect(codeLabel('event_start')).toBe('Event start');

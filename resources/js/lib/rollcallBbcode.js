@@ -28,6 +28,13 @@ function calendarItems(events, keep) {
     return (events ?? []).filter((event) => keep(event.kind ?? null)).map((event) => ({ event_name: event.name ?? '', event_start: eventStart(event.start), event_url: event.url ?? '' }));
 }
 
+// The calendar items in the order they start; an item with no start keeps its place after those with one.
+function byStart(events) {
+    const at = (event) => (event.start ? new Date(event.start).getTime() : Number.POSITIVE_INFINITY);
+
+    return [...(events ?? [])].sort((a, b) => at(a) - at(b));
+}
+
 // When the week's practice starts, as the post writes a moment (`Wed 07Oct26 2300Z`, #703): empty with no practice.
 function postDateTime(value) {
     if (!value) return '';
@@ -59,7 +66,7 @@ const SP_WORDS = { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', lo
  * section that flies prints each trooper's seat instead (`{{flight}}`, "1-2"), while it shows flights; `flight_start`
  * marks the first trooper of each flight, for a break line above it, and `flights_shown` is set when it has a seat taken.
  *
- * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean}[], events?: {name: string, start: string}[], airframes?: ?{label: string}}} input
+ * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean, level?: string}[], events?: {name: string, start: string}[], airframes?: ?{label: string}}} input
  *   the props the rollcall page received, with the working marks
  */
 export function rollcallContext({ section, week, troopers, fireteams = {}, resultImages = {}, training = {}, chainOfCommand = [], events = [], airframes = null }) {
@@ -97,6 +104,8 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
             rank_icon: icon,
             // The width that gives this insignia the same weight as every other rank's, for [IMG width="..."].
             rank_icon_width: icon ? `${insigniaWidth(icon)}px` : '',
+            // The insignia as an image, or the short rank in words when Cav has none (`rankInsignia()`, 17DEC26).
+            rank_insignia: rankOf(trooper) ?? '',
             // The highest skill badge their MOS counts, earned in the section's game (`SectionQualifications`).
             qualification: badge.image,
             qualification_name: badge.name,
@@ -145,12 +154,16 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         training_topic: training.topic?.trim() ?? '',
         // The section's chain of command up to its battalion (`ChainOfCommand::lines()`), printed by `{{coc}}`.
         coc: chainOfCommand ?? [],
+        // The same lines, which `{{coc_levels}}` prints grouped by level under a heading each (17DEC26).
+        coc_levels: chainOfCommand ?? [],
         // The week's events on the 7Cav calendar for the section's game (#751, `WeekEvents`), printed by `{{events}}`
         // or laid out one by one in `{{#events}}`: none when the section has no game or the calendar could not be read.
         // Classes (filed in the game's Classes calendar) are printed apart by `{{classes}}` (14DEC26), so a post can list
         // the week's events and its classes under their own headings.
         events: calendarItems(events, (kind) => kind !== 'class'),
         classes: calendarItems(events, (kind) => kind === 'class'),
+        // Both together for a post that does not keep classes apart (17DEC26), in the order they start.
+        events_and_classes: calendarItems(byStart(events), () => true),
         count: String(rows.length),
         signed: String(rows.filter((row) => row.rc_yes).length),
         attended: String(rows.filter((row) => row.sp_present || row.sp_makeup).length),

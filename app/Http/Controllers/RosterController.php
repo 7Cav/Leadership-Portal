@@ -27,6 +27,8 @@ use App\Loa\LoaCoverage;
 use App\Loa\LoaCoverageState;
 use App\Loa\LoaProvenance;
 use App\Milpac\BilletTags;
+use App\Milpac\HqFromAbove;
+use App\Milpac\HqSlot;
 use App\Milpac\RosterProvenance;
 use App\Milpac\StaffReportWeeks;
 use App\Models\CommandRole;
@@ -115,6 +117,7 @@ class RosterController extends Controller
         private readonly StaffReportWeeks $staffReportWeeks,
         private readonly StaffReportAccess $staffReports,
         private readonly PageAccess $pages,
+        private readonly HqFromAbove $hqFromAbove,
         private readonly FirstWeek $firstWeek,
     ) {}
 
@@ -356,6 +359,8 @@ class RosterController extends Controller
         // trooper's tag is the command billet they hold in their unit, or their acting lead (#443).
         $tags = $this->billetTags->of($placed);
         $unitLeads = $this->leads->leadsOf($subtree->pluck('id')->all());
+        // An empty HQ is run by the HQ above (17DEC26): its team fills the slots in chain-of-command order.
+        $fromAbove = $this->hqFromAbove->of($subtree);
 
         $paths = $subtree->mapWithKeys(fn (Unit $u) => [$u->id => $u->path]);
         $sectionOf = $placed->mapWithKeys(fn (Trooper $t) => [$t->id => $t->primary_section_id]);
@@ -382,7 +387,7 @@ class RosterController extends Controller
             }
         }
 
-        $units = $subtree->map(function (Unit $u) use ($rowsBySection, $paths, $unitLeads, $headcounts, $headerGuidons, $slots) {
+        $units = $subtree->map(function (Unit $u) use ($rowsBySection, $paths, $unitLeads, $fromAbove, $headcounts, $headerGuidons, $slots) {
             // The unit's troopers are those whose section sits anywhere under it.
             $within = [];
             foreach ($rowsBySection as $section => $rows) {
@@ -395,7 +400,10 @@ class RosterController extends Controller
             return [
                 ...$this->unitSummary($u),
                 'parentId' => $u->parent_id,
-                'leader' => ($lead = $unitLeads->get($u->id)) ? [...$this->person($lead->trooper), 'source' => $lead->source] : null,
+                // A unit filled from above names only its acting lead here, the top slot (17DEC26).
+                'leader' => ($lead = $unitLeads->get($u->id))
+                    ? [...$this->person($lead->trooper), 'source' => $lead->source]
+                    : (($top = $fromAbove->get($u->id)[0] ?? null) === null ? null : [...$this->person($top->trooper), 'source' => 'above', 'role' => $top->tag(), 'via' => $top->via()]),
                 'kpis' => [...$this->kpiProps($this->kpis->sum($within)), 'strength' => $headcounts->get($u->id, 0)],
                 'headerGuidon' => $headerGuidons[$u->id] ?? null,
                 'practiceSlot' => $slots[$u->id] ?? null,
@@ -424,7 +432,7 @@ class RosterController extends Controller
             'missingGameAutomatic' => isset($missingGame[$row['id']]) && $this->automatic->reads($missingGame[$row['id']]),
         ], $troopers);
 
-        $units = $this->withLeaderRows($units, $subtree, $unitLeads, $troopers, $week);
+        $units = $this->withLeaderRows($units, $subtree, $unitLeads, $troopers, $week, $fromAbove);
 
         return ['units' => $units, 'troopers' => $troopers];
     }
@@ -488,13 +496,17 @@ class RosterController extends Controller
      * somewhere else or nowhere (11DEC26). The row is display only: the unit's counts, strength and KPIs stay those of
      * the troopers placed in it. `placedIn` names where the lead is placed, null when that is nowhere.
      *
+     * An empty HQ filled from above ({@see HqFromAbove}, 17DEC26) gets its acting lead as the `leaderRow` and the rest of
+     * the filled slots as `teamRows`, in chain-of-command order, each with `via` naming the HQ they come from.
+     *
      * @param  list<array<string, mixed>>  $units
      * @param  Collection<int, Unit>  $subtree
      * @param  Collection<int, UnitLead>  $unitLeads
      * @param  list<array<string, mixed>>  $troopers
+     * @param  Collection<int, list<HqSlot>>  $fromAbove
      * @return list<array<string, mixed>>
      */
-    private function withLeaderRows(array $units, Collection $subtree, Collection $unitLeads, array $troopers, CarbonImmutable $week): array
+    private function withLeaderRows(array $units, Collection $subtree, Collection $unitLeads, array $troopers, CarbonImmutable $week, Collection $fromAbove): array
     {
         $rows = collect($troopers)->keyBy('id');
         $byId = $subtree->keyBy('id');
@@ -504,28 +516,46 @@ class RosterController extends Controller
             ->unique()->values()->all();
         $outside = $elsewhere === [] ? collect() : Unit::query()->whereIn('id', $elsewhere)->get()->keyBy('id');
 
-        return array_map(function (array $row) use ($unitLeads, $rows, $byId, $outside, $week) {
+        $base = fn (Trooper $trooper) => $rows->get($trooper->id) ?? [
+            ...$this->trooperRow($trooper, null, collect(), $week, null),
+            'missingGame' => null,
+            'missingGameAutomatic' => false,
+        ];
+        $filledRow = fn (HqSlot $slot, Unit $unit) => [
+            ...$base($slot->trooper),
+            'sectionId' => $unit->id,
+            'role' => $slot->tag(),
+            'leads' => true,
+            'placedIn' => null,
+            'via' => $slot->via(),
+        ];
+
+        return array_map(function (array $row) use ($unitLeads, $byId, $outside, $base, $fromAbove, $filledRow) {
             $lead = $unitLeads->get($row['id']);
             $unit = $byId->get($row['id']);
+            $filled = $fromAbove->get($row['id']);
+            if ($lead === null && $unit !== null && $filled !== null) {
+                return [
+                    ...$row,
+                    'leaderRow' => $filledRow($filled[0], $unit),
+                    'teamRows' => array_map(fn (HqSlot $slot) => $filledRow($slot, $unit), array_slice($filled, 1)),
+                ];
+            }
+
             $placedOn = $lead?->trooper->primary_section_id;
             if ($lead === null || $unit === null || (int) $placedOn === $unit->id) {
-                return [...$row, 'leaderRow' => null];
+                return [...$row, 'leaderRow' => null, 'teamRows' => []];
             }
 
             $trooper = $lead->trooper;
             $placed = $placedOn === null ? null : ($byId->get($placedOn) ?? $outside->get($placedOn));
-            $base = $rows->get($trooper->id) ?? [
-                ...$this->trooperRow($trooper, null, collect(), $week, null),
-                'missingGame' => null,
-                'missingGameAutomatic' => false,
-            ];
             $role = CommandRole::leadOf($unit->type);
             $tag = $lead->source === UnitLead::ACTING
                 ? ($role !== null ? "Acting {$role->value}" : null)
                 : (CommandRole::fromBillet($trooper->billet, $unit->type) ?? $role)?->value;
 
-            return [...$row, 'leaderRow' => [
-                ...$base,
+            return [...$row, 'teamRows' => [], 'leaderRow' => [
+                ...$base($trooper),
                 'sectionId' => $unit->id,
                 'role' => $tag,
                 'leads' => true,

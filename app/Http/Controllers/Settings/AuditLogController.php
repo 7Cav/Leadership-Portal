@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Authorization\PageAccess;
 use App\Authorization\ScopeResolver;
 use App\Http\Controllers\Controller;
+use App\Models\ArtifactType;
 use App\Models\AuditLogEntry;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
@@ -222,7 +223,7 @@ class AuditLogController extends Controller
                 'label' => "{$unit($target->unit)} roll call template",
             ],
             $target instanceof UnitTemplateChoice && $target->unit !== null => [
-                'href' => route('settings.templates', ['company' => $target->unit_id], false),
+                'href' => route('settings.templates', array_filter(['type' => self::icsTab($target->artifact_type), 'company' => $target->unit_id]), false),
                 'label' => "{$unit($target->unit)} active template",
             ],
             $target instanceof PortalRoleGrant => [
@@ -279,12 +280,21 @@ class AuditLogController extends Controller
             : "{$unit($template->section ?? $template->company)} template \"{$template->name}\"";
     }
 
-    /** The Templates page open on the template: its company's, or its section's for a section's own. */
+    /**
+     * The Templates page open on the template: its company's, or its section's for a section's own, on its kind's tab.
+     * Without the tab an ICS template is looked for among the roll call's and the page answers 404.
+     */
     private function templateHref(Template $template): string
     {
         $owner = $template->isSectionTemplate() ? ['section' => $template->section_id] : ['company' => $template->company_id];
 
-        return route('settings.templates', array_filter([...$owner, 'template' => $template->id]), false);
+        return route('settings.templates', array_filter(['type' => self::icsTab($template->artifact_type), ...$owner, 'template' => $template->id]), false);
+    }
+
+    /** The Templates page's `type` for an ICS kind; null for the roll call's, the page's default tab. */
+    private static function icsTab(?ArtifactType $type): ?string
+    {
+        return $type?->isIcs() ? $type->value : null;
     }
 
     /**

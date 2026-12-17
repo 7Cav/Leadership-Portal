@@ -4,8 +4,9 @@
 //
 // The template language is deliberately small and cannot run code. It is the same as Mustache's core, nothing more:
 //   {{name}} and {{name|upper}} (or |lower)   print a value
-//   {{#name}} ... {{/name}}                    repeat for each trooper (`troopers`), event (`events`) or class
-//                                              (`classes`), or show when a flag or value is set
+//   {{#name}} ... {{/name}}                    repeat for each trooper (`troopers`), event (`events`), class
+//                                              (`classes`) or both (`events_and_classes`), or show when a flag or
+//                                              value is set
 //   {{^name}} ... {{/name}}                    show when it is not set (use {{^troopers}} for an empty section)
 // A value is set when it is not empty and not a count of zero, so {{^attended}} can say that nobody attended.
 // Every name is from the fixed lists below, so a typo is refused when an Admin saves the template (the server checks
@@ -17,16 +18,16 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch', 'airframe_label', 'columns'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'coc_levels', 'events', 'classes', 'events_and_classes', 'count', 'signed', 'attended', 'patch', 'airframe_label', 'columns'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
 export const TOP_FLAGS = ['fireteams_shown', 'flights_shown', 'airframes_shown'];
 /**
  * The lists a template may repeat over: the troopers, the week's calendar events (#751), and apart from them the week's
  * classes (14DEC26). `events` and `classes` are also values, which print each one on its own line.
  */
-export const LISTS = ['troopers', 'events', 'classes'];
+export const LISTS = ['troopers', 'events', 'classes', 'events_and_classes'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'flight', 'flight_number', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'flight', 'flight_number', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
@@ -37,9 +38,9 @@ export const EVENT_STRINGS = ['event_name', 'event_start', 'event_url'];
 export const FILTERS = ['upper', 'lower'];
 
 // The names that may be used only inside each list, by the list.
-const IN_LIST = { troopers: [...ROW_STRINGS, ...ROW_FLAGS], events: EVENT_STRINGS, classes: EVENT_STRINGS };
+const IN_LIST = { troopers: [...ROW_STRINGS, ...ROW_FLAGS], events: EVENT_STRINGS, classes: EVENT_STRINGS, events_and_classes: EVENT_STRINGS };
 // What each list repeats for, in the message that says it cannot be printed.
-const EACH = { troopers: 'trooper', events: 'event', classes: 'class' };
+const EACH = { troopers: 'trooper', events: 'event', classes: 'class', events_and_classes: 'event or class' };
 // The word between the two dates of {{week}}. A filter changes the dates, never this word: {{week|upper}} prints
 // 16MAY26 to 22MAY26, the house style for a week.
 export const WEEK_JOIN = ' to ';
@@ -64,10 +65,18 @@ const MEANINGS = {
         "The week's classes on the 7Cav calendar for the section's game, those filed in the game's Classes calendar, printed like {{events}}: one per line, the start in Zulu, then the name linked to the class on the calendar. Empty when there are none or the calendar could not be read. As a list, {{#classes}}...{{/classes}} repeats what is inside once for each class, with the same {{event_name}}, {{event_start}} and {{event_url}}, and {{^classes}}...{{/classes}} shows when there are none",
         '[LIST]{{#classes}}[*]{{event_start}}: {{event_name}}{{/classes}}[/LIST]',
     ],
+    events_and_classes: [
+        "The week's events and classes together in one list, in the order they start, printed like {{events}}. Use it instead of {{events}} and {{classes}} for a post that does not keep classes apart. As a list, {{#events_and_classes}}...{{/events_and_classes}} repeats what is inside once for each, with the same {{event_name}}, {{event_start}} and {{event_url}}, and {{^events_and_classes}}...{{/events_and_classes}} shows when there are none",
+        '[LIST]{{#events_and_classes}}[*]{{event_start}}: {{event_name}}{{/events_and_classes}}[/LIST]',
+    ],
     event_name: ["The event's name, as the 7Cav calendar has it", 'SQUAD | Squad Saturday @1900Z'],
     event_start: ['When the event starts, in Zulu, with its weekday', '16MAY26 1900Z (SAT)'],
     event_url: ["The event's page on the 7Cav calendar, for a link of your own: [url={{event_url}}]{{event_name}}[/url]", 'https://7cav.us/events/1064/'],
     coc: ["The section's chain of command up to its battalion, one line per billet from the Assistant Section Leader up to the Battalion Commanding Officer. Each holder links to their milpac; an empty billet reads Vacant, an acting lead ends in (acting)", 'Section Leader: [url=…]Sergeant Jay.JH[/url]'],
+    coc_levels: [
+        'The same chain of command as {{coc}}, grouped by level: each level under a bold heading of its own (Section Leadership, Platoon Leadership, Company Leadership, Battalion Leadership), with its billets below it',
+        '[b]Section Leadership:[/b]\nSection Leader: [url=…]Sergeant Jay.JH[/url]',
+    ],
     count: ['How many troopers are in the section', '8'],
     signed: ['How many signed the roll call as will attend', '6'],
     attended: ['How many attended practice or completed a make-up', '5'],
@@ -80,9 +89,10 @@ const MEANINGS = {
     rank_short: ['The short rank', 'SGT'],
     rank_icon: ['The rank insignia image from Cav, for an [IMG] tag. Empty when Cav has none, so wrap it in {{#rank_icon}}...{{/rank_icon}}', '{{#rank_icon}}[img]{{rank_icon}}[/img]{{/rank_icon}}'],
     rank_icon_width: ['The width to show the rank insignia at, such as 11px, so every rank looks the same size. Empty when Cav has no insignia', '[IMG width="{{rank_icon_width}}" height="auto"]{{rank_icon}}[/IMG]'],
+    rank_insignia: ['The rank as its insignia image, sized like {{rank_icon_width}}, for a post that shows insignia instead of rank words. The short rank in words when Cav has no insignia for it', '[img width="11px" height="auto"]https://7cav.us/data/roster_ranks/0/18.jpg[/img]'],
     qualification: [
-        "The image of the trooper's skill badge from their milpac, for an [IMG] tag: the highest one their MOS counts, earned in the section's game. Wings for aviation (Master, Senior or Army Aviator, then the Aircrew badges), the Cavalry Spurs for armor and cavalry scouts, the Combat or Expert Field Medical Badge for medics. Empty when they hold none, or Cav has no image for it, so wrap it in {{#qualification}}...{{/qualification}} and use {{^qualification}}-{{/qualification}} for the others",
-        '{{#qualification}}[img]{{qualification}}[/img]{{/qualification}}{{^qualification}}-{{/qualification}}',
+        "The image of the trooper's skill badge from their milpac, for an [IMG] tag: the highest one their MOS counts, earned in the section's game. Wings for aviation (Master, Senior or Army Aviator, then the Aircrew badges), the Cavalry Spurs for armor and cavalry scouts, the Combat or Expert Field Medical Badge for medics. Empty when they hold none, or Cav has no image for it, so wrap it in {{#qualification}}...{{/qualification}} and use {{^qualification}}-{{/qualification}} for the others. An [IMG] with no width shows it 60px wide; give the tag a width of your own to change that",
+        '{{#qualification}}[img width="60px" height="auto"]{{qualification}}[/img]{{/qualification}}{{^qualification}}-{{/qualification}}',
     ],
     qualification_name: ["The name of the trooper's skill badge, as {{qualification}} picks it. Empty when they hold none", 'Army Aviator Badge'],
     airframe: [
@@ -150,8 +160,10 @@ const LABELS = {
     training_date: 'Practice time',
     training_topic: 'Training topic',
     coc: 'Chain of command',
+    coc_levels: 'Chain of command by level',
     events: 'Events',
     classes: 'Classes',
+    events_and_classes: 'Events and classes',
     event_name: 'Event name',
     event_start: 'Event start',
     event_url: 'Event link',
@@ -173,6 +185,7 @@ const LABELS = {
     rank_short: 'Short rank',
     rank_icon: 'Rank insignia',
     rank_icon_width: 'Insignia width',
+    rank_insignia: 'Rank as insignia',
     qualification: 'Skill badge',
     qualification_name: 'Skill badge name',
     airframe: 'Airframe',
@@ -249,7 +262,7 @@ export function templateLegend() {
         group('lists', 'Lists', '', LISTS, block),
         group('rowValues', 'Trooper values', 'Inside {{#troopers}}', ROW_STRINGS, tag),
         group('rowFlags', 'Yes/no flags for a trooper', 'Inside {{#troopers}}', ROW_FLAGS, block),
-        group('eventValues', 'Event values', 'Inside {{#events}} or {{#classes}}', EVENT_STRINGS, tag),
+        group('eventValues', 'Event values', 'Inside {{#events}}, {{#classes}} or {{#events_and_classes}}', EVENT_STRINGS, tag),
         group('filters', 'Filters', 'After a value', FILTERS, (name) => single(`{{value|${name}}}`)),
     ];
 }
@@ -257,16 +270,16 @@ export function templateLegend() {
 // The sample section's chain of command. Its milpac links only show where a link goes; a real section's are the server's.
 const sampleHolder = (rank, name, id) => [{ rank, name, url: `https://example.com/milpac/${id}` }];
 export const SAMPLE_CHAIN = [
-    { role: 'Assistant Section Leader', holders: [], acting: false },
-    { role: 'Section Leader', holders: sampleHolder('Sergeant', 'Jay.JH', 1), acting: false },
-    { role: 'Platoon Sergeant', holders: sampleHolder('Staff Sergeant', 'Randolph.R', 2), acting: false },
-    { role: 'Platoon Leader', holders: sampleHolder('First Lieutenant', 'Laui.M', 3), acting: true },
-    { role: 'Company First Sergeant', holders: sampleHolder('First Sergeant', 'Stover.C', 4), acting: false },
-    { role: 'Company Executive Officer', holders: [], acting: false },
-    { role: 'Company Commanding Officer', holders: sampleHolder('Captain', 'Adams.P', 5), acting: false },
-    { role: 'Battalion Sergeant Major', holders: sampleHolder('Sergeant Major', 'Preacher.A', 6), acting: false },
-    { role: 'Battalion Executive Officer', holders: sampleHolder('Major', 'Korfias.F', 7), acting: false },
-    { role: 'Battalion Commanding Officer', holders: sampleHolder('Lieutenant Colonel', 'Dallas.E', 8), acting: false },
+    { role: 'Assistant Section Leader', holders: [], acting: false, level: 'section' },
+    { role: 'Section Leader', holders: sampleHolder('Sergeant', 'Jay.JH', 1), acting: false, level: 'section' },
+    { role: 'Platoon Sergeant', holders: sampleHolder('Staff Sergeant', 'Randolph.R', 2), acting: false, level: 'platoon' },
+    { role: 'Platoon Leader', holders: sampleHolder('First Lieutenant', 'Laui.M', 3), acting: true, level: 'platoon' },
+    { role: 'Company First Sergeant', holders: sampleHolder('First Sergeant', 'Stover.C', 4), acting: false, level: 'company' },
+    { role: 'Company Executive Officer', holders: [], acting: false, level: 'company' },
+    { role: 'Company Commanding Officer', holders: sampleHolder('Captain', 'Adams.P', 5), acting: false, level: 'company' },
+    { role: 'Battalion Sergeant Major', holders: sampleHolder('Sergeant Major', 'Preacher.A', 6), acting: false, level: 'battalion' },
+    { role: 'Battalion Executive Officer', holders: sampleHolder('Major', 'Korfias.F', 7), acting: false, level: 'battalion' },
+    { role: 'Battalion Commanding Officer', holders: sampleHolder('Lieutenant Colonel', 'Dallas.E', 8), acting: false, level: 'battalion' },
 ];
 
 // The sample week's calendar events.
@@ -309,6 +322,7 @@ export function sampleContext() {
         rank_short: rankShort,
         rank_icon: icon ? SAMPLE_ICON(icon) : '',
         rank_icon_width: icon ? `${insigniaWidth(SAMPLE_ICON(icon))}px` : '',
+        rank_insignia: rankShort,
         qualification: badge ? SAMPLE_BADGE : '',
         qualification_name: badge ?? '',
         airframe,
@@ -355,8 +369,10 @@ export function sampleContext() {
         training_date: example('training_date'),
         training_topic: example('training_topic'),
         coc: SAMPLE_CHAIN,
+        coc_levels: SAMPLE_CHAIN,
         events: SAMPLE_EVENTS,
         classes: SAMPLE_CLASSES,
+        events_and_classes: [...SAMPLE_EVENTS, ...SAMPLE_CLASSES],
         count: String(troopers.length),
         signed: String(troopers.filter((trooper) => trooper.rc_yes).length),
         attended: String(troopers.filter((trooper) => trooper.sp_present || trooper.sp_makeup).length),
@@ -510,6 +526,21 @@ export function nameLink(name, url, filter) {
 }
 
 /**
+ * `{{rank_insignia}}` (17DEC26): the rank as its insignia, `[img width="11px" height="auto"]address[/img]`, so a post
+ * can show insignia instead of rank words without a section of its own. With no usable insignia it prints the short
+ * rank, inert and with the filter, as `{{rank_short}}` does. The width is used only when it is a plain pixel size.
+ */
+export function rankInsignia(icon, width, rankShort, filter) {
+    if (typeof icon === 'string' && LINK.test(icon)) {
+        const sized = typeof width === 'string' && /^\d+px$/.test(width) ? ` width="${width}" height="auto"` : '';
+
+        return `[img${sized}]${icon}[/img]`;
+    }
+
+    return cased(inert(rankShort ?? ''), filter);
+}
+
+/**
  * `{{patch}}`: the section's patch as `[img]address[/img]`, or nothing when it has none. The address is the server's
  * (`SectionPatch`), checked to be one the post may carry; a filter does not apply to it.
  */
@@ -557,17 +588,55 @@ export function chainText(lines, filter) {
         .join('\n');
 }
 
+// The heading `{{coc_levels}}` puts above each level's billets, as the server's `IcsMessage::LEVEL_HEADINGS`.
+const LEVEL_HEADINGS = { section: 'Section Leadership', platoon: 'Platoon Leadership', company: 'Company Leadership', battalion: 'Battalion Leadership' };
+
+/**
+ * The chain of command as `{{coc_levels}}` prints it: the lines of {@link chainText}, grouped by level, each level under
+ * a bold heading of its own (`[b]Section Leadership:[/b]`), no underline. A line with no level (`ChainOfCommand::lines()`
+ * gives every line one) stays under the heading before it. The heading takes the filter like the words below it.
+ */
+export function chainLevelsText(lines, filter) {
+    const out = [];
+    let level = null;
+
+    for (const line of lines ?? []) {
+        if (line.level && line.level !== level && Object.hasOwn(LEVEL_HEADINGS, line.level)) {
+            out.push(`[b]${cased(`${LEVEL_HEADINGS[line.level]}:`, filter)}[/b]`);
+            level = line.level;
+        }
+
+        out.push(chainText([line], filter));
+    }
+
+    return out.join('\n');
+}
+
+/** How wide a skill badge (`{{qualification}}`) shows when its [IMG] tag gives no width: the milpac images are large. */
+export const QUALIFICATION_WIDTH = '60px';
+
+// An [img] tag with no options at the end of what is printed so far, as it is written before `{{qualification}}`.
+const BARE_IMAGE_OPEN = /\[(img)\]$/i;
+const IMAGE_CLOSE = /^\[\/img\]/i;
+
 function renderNodes(nodes, scopes) {
     let out = '';
     const find = (name) => scopes.map((scope) => scope[name]).find((value) => value !== undefined);
 
-    for (const node of nodes) {
+    for (const [index, node] of nodes.entries()) {
         if (node.type === 'text') {
             out += node.value;
         } else if (node.type === 'value') {
             const value = find(node.name);
-            if (node.name === 'events' || node.name === 'classes') out += eventsText(value, node.filter);
+            // `[img]{{qualification}}[/img]` sizes the badge as the forum would not: a width of its own wins.
+            const next = nodes[index + 1];
+            if (node.name === 'qualification' && next?.type === 'text' && IMAGE_CLOSE.test(next.value)) {
+                out = out.replace(BARE_IMAGE_OPEN, `[$1 width="${QUALIFICATION_WIDTH}" height="auto"]`);
+            }
+            if (node.name === 'events' || node.name === 'classes' || node.name === 'events_and_classes') out += eventsText(value, node.filter);
+            else if (node.name === 'coc_levels') out += chainLevelsText(value, node.filter);
             else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
+            else if (node.name === 'rank_insignia') out += rankInsignia(find('rank_icon'), find('rank_icon_width'), value, node.filter);
             else if (node.name === 'patch') out += patchImage(value);
             else if (node.name === 'columns') out += COLUMNS_MARK;
             else if (node.name === 'week' && node.filter !== undefined) out += String(value ?? '').split(WEEK_JOIN).map((date) => print(date, node.filter)).join(WEEK_JOIN);

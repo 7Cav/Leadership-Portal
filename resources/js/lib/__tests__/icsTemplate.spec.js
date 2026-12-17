@@ -45,6 +45,14 @@ describe('the ICS template language', () => {
         expect(renderIcs('{{patch}}', codes, { patch: 'javascript:alert(1)' }).text).toBe('');
     });
 
+    it('prints the chain of command by level for {{coc_levels}}, as the roll call does', () => {
+        const codes = { ...CODES, coc_levels: 'Chain by level' };
+        const coc_levels = [{ role: 'Section Leader', holders: [], acting: false, level: 'section' }];
+
+        expect(renderIcs('{{coc_levels}}', codes, { coc_levels }).text).toBe('[b]Section Leadership:[/b]\nSection Leader: Vacant');
+        expect(renderIcs('{{coc_levels}}', codes, icsSample('ics_new_trooper')).text).toMatch(/^\[b\]Section Leadership:\[\/b\]\nAssistant Section Leader: Vacant\n/);
+    });
+
     it('fills every sample code, so a template using any of them previews', () => {
         const sample = icsSample('ics_new_trooper');
 

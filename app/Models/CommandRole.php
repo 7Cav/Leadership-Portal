@@ -108,6 +108,25 @@ enum CommandRole: string
     }
 
     /**
+     * A unit's command team slots in chain-of-command order, the lead first (#444's order): CO, XO, 1SG for a company;
+     * CO, XO, SGM for a battalion; CO, XO, CSM for the regiment; PL, PSG for a platoon; SL, ASL for a section. None for
+     * a group.
+     *
+     * @return list<self>
+     */
+    public static function teamOf(UnitType $type): array
+    {
+        return match ($type) {
+            UnitType::Regiment => [self::Co, self::Xo, self::CommandSergeantMajor],
+            UnitType::Battalion => [self::Co, self::Xo, self::SergeantMajor],
+            UnitType::Company => [self::Co, self::Xo, self::FirstSergeant],
+            UnitType::Platoon => [self::Pl, self::Psg],
+            UnitType::Section => [self::Sl, self::Asl],
+            UnitType::Group => [],
+        };
+    }
+
+    /**
      * The billet that leads a unit of type `$type`: the CO of a company, battalion or the regiment, the PL of a
      * platoon, the SL of a section. Null for a group. An acting lead stands in for this billet ("Acting PL").
      */

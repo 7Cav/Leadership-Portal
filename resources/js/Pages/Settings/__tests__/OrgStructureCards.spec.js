@@ -38,7 +38,7 @@ const UNITS = [
         path: '1/2/',
         trooper_count: 5,
         overseeable: true,
-        oversight: { trooperId: 70, displayName: 'MG Rob.Y', serving: true },
+        oversight: { trooperId: 70, displayName: 'MG Rob.Y', rank: 'MG', serving: true },
     },
     { ...base, id: 3, parent_id: 1, type: 'battalion', kind: 'line', name: '3rd Battalion', callsign: '3-7', path: '1/3/', trooper_count: 2, overseeable: true, oversight_vacant: true },
     { ...base, id: 4, parent_id: 2, type: 'company', kind: 'line', name: 'Echo Company', callsign: 'E/2-7', path: '1/2/4/', trooper_count: 0, empty: true, lead_vacant: true },
@@ -177,6 +177,16 @@ describe('Settings/OrgStructure cards', () => {
         expect((await oversightOf(3)).text()).toBe('Vacant');
         expect((await oversightOf(13)).text()).toBe('COL Rogers.S');
         expect((await oversightOf(10)).exists()).toBe(false);
+    });
+
+    it('draws the overseer\'s rank insignia before the name, as on the Lead line', async () => {
+        const wrapper = mountPage();
+        await wrapper.find('[data-testid="unit-row-2"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="detail-oversight"] [data-testid="rank-insignia"] img').attributes('src')).toContain('MG');
+        // No rank sent: the name alone, as before.
+        await wrapper.find('[data-testid="unit-row-13"]').trigger('click');
+        expect(wrapper.find('[data-testid="detail-oversight"] [data-testid="rank-insignia"]').exists()).toBe(false);
     });
 
     it('says one combined label when a battalion\'s lead and oversight are both vacant', async () => {
