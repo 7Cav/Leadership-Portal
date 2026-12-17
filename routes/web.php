@@ -286,7 +286,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // in the controller through the ScopeResolver (AD-8).
     Route::get('/troopers/{trooper}', [TrooperDetailController::class, 'show'])->name('troopers.show');
     // A trooper's aviator callsign in their AO, with its story (17DEC26): an audited Command for the AO's HQ and Admins.
-    Route::post('/troopers/{trooper}/callsign', [CallsignController::class, 'update'])->whereNumber('trooper')->middleware('throttle:audited-writes')->name('troopers.callsign');
+    Route::post('/troopers/{trooper}/callsign', [CallsignController::class, 'update'])->middleware('throttle:audited-writes')->name('troopers.callsign');
     // The section practices a staff member attended (#448): staff are on no section's rollcall, so the staff member, their
     // staff leader or an Admin enters one on the milpac. Each write is an audited Command whose handler decides who may
     // (Authorization\StaffPracticeAccess); a trooper the viewer cannot see is a 404. On the shared audited-writes throttle.
