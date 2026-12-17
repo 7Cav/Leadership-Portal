@@ -28,6 +28,7 @@ use App\Rollcall\ChainOfCommand;
 use App\Rollcall\IcsMessage;
 use App\Rollcall\ResultImageUrls;
 use App\Rollcall\RollcallRoster;
+use App\Rollcall\SectionAirframes;
 use App\Rollcall\SectionFireteams;
 use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateSyntax;
@@ -187,7 +188,7 @@ class TemplatesController extends Controller
      * display goes along in the rollcall page's shape ({@see SectionFireteams::options()}), since it sets the post's
      * order and its FTL lines; the preview changes nothing, so it says the viewer may edit neither.
      */
-    public function previewSection(Request $request, int $unit, ScopeResolver $scope, LoaCoverage $loa, SectionFireteams $fireteams, AutoExcused $autoExcused, ChainOfCommand $chainOfCommand, WeekEvents $weekEvents): JsonResponse
+    public function previewSection(Request $request, int $unit, ScopeResolver $scope, LoaCoverage $loa, SectionFireteams $fireteams, AutoExcused $autoExcused, ChainOfCommand $chainOfCommand, WeekEvents $weekEvents, SectionAirframes $airframes): JsonResponse
     {
         // Answered as JSON, like the rollcall page's own background calls: the page reads it with fetch, not a visit.
         $validator = Validator::make($request->query(), ['company' => ['required', 'integer']]);
@@ -230,6 +231,8 @@ class TemplatesController extends Controller
                 'autoExcused' => $excused[$row['id']] ?? null,
             ], $troopers),
             'fireteams' => $fireteams->options($section, canEdit: false, canEditPolicy: false),
+            // The section's approved airframes or vehicles (17DEC26), for `{{airframe_label}}` and `{{#airframes_shown}}`.
+            'airframes' => $airframes->rollcallProps($section, false),
         ]);
     }
 

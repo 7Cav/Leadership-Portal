@@ -205,6 +205,17 @@ describe('rollcallContext (3.11)', () => {
         expect(post.text).toContain('- Abbasi.M');
     });
 
+    it('prints the airframe picked for each trooper as {{airframe}} and {{vehicle}}, and the column only where the section has a list (17DEC26)', () => {
+        const template = resolved('{{#airframes_shown}}[TH]{{airframe_label}}[/TH]\n{{/airframes_shown}}{{#troopers}}{{name}}{{#airframes_shown}} {{#airframe}}{{airframe}}{{/airframe}}{{^airframe}}-{{/airframe}}/{{vehicle}}{{/airframes_shown}}\n{{/troopers}}');
+        const troopers = [{ ...t(1, 'Lindalen.S', 'unsigned', null), airframe: 'F-15E' }, t(2, 'Skinner.C', 'unsigned', null)];
+
+        expect(rollcallPost(template, { ...input(troopers), airframes: { kind: 'airframe', label: 'Airframe', options: ['F-15E'] } }).text).toBe('[TH]Airframe[/TH]\nLindalen.S F-15E/F-15E\nSkinner.C -/\n');
+        expect(rollcallPost(template, input(troopers)).text).toBe('Lindalen.S\nSkinner.C\n');
+        expect(rollcallContext({ ...input(troopers), airframes: { kind: 'vehicle', label: 'Vehicle', options: [] } })).toMatchObject({ airframes_shown: true, airframe_label: 'Vehicle' });
+        // A name is printed inert, so it can never open a BBCode tag.
+        expect(rollcallPost(resolved('{{#troopers}}{{airframe}}{{/troopers}}'), input([{ ...t(1, 'Lindalen.S', 'unsigned', null), airframe: '[b]F-15E' }])).text).not.toContain('[b]');
+    });
+
     it('gives each trooper their rank insignia for {{rank_icon}}, only an https URL on 7cav.us, else empty', () => {
         const icon = (rankIcon) => rollcallContext(input([{ ...t(1, 'Vasquez.R', 'unsigned', null), rankIcon }])).troopers[0].rank_icon;
 

@@ -17,16 +17,16 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch', 'airframe_label'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
-export const TOP_FLAGS = ['fireteams_shown'];
+export const TOP_FLAGS = ['fireteams_shown', 'airframes_shown'];
 /**
  * The lists a template may repeat over: the troopers, the week's calendar events (#751), and apart from them the week's
  * classes (14DEC26). `events` and `classes` are also values, which print each one on its own line.
  */
 export const LISTS = ['troopers', 'events', 'classes'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'qualification', 'qualification_name', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
@@ -71,6 +71,7 @@ const MEANINGS = {
     count: ['How many troopers are in the section', '8'],
     signed: ['How many signed the roll call as will attend', '6'],
     attended: ['How many attended practice or completed a make-up', '5'],
+    airframe_label: ["The word the section's approved list uses, Airframe or Vehicle, for a column heading. Empty when the section has no list", 'Airframe'],
     patch: ["The section's unit patch as an image 200 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
     troopers: ['Repeats what is inside once for each trooper. {{^troopers}}...{{/troopers}} shows when the section is empty', '{{#troopers}}{{n}}. {{display_name}}{{/troopers}}'],
     n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank", '1'],
@@ -84,6 +85,11 @@ const MEANINGS = {
         '{{#qualification}}[img]{{qualification}}[/img]{{/qualification}}{{^qualification}}-{{/qualification}}',
     ],
     qualification_name: ["The name of the trooper's skill badge, as {{qualification}} picks it. Empty when they hold none", 'Army Aviator Badge'],
+    airframe: [
+        "The airframe or vehicle the trooper's section leaders picked for them on the roll call, from the approved list their platoon or a unit above it keeps on the roster's Admin tab. Empty when none is picked or the section has no list, so a column reads {{#airframe}}{{airframe}}{{/airframe}}{{^airframe}}-{{/airframe}}",
+        'F-15E',
+    ],
+    vehicle: ['The same as {{airframe}}, for units that crew vehicles: the vehicle picked for the trooper from the approved list. Empty when none is picked', 'M1A2 Abrams'],
     name: ['The forum username', 'Jay.JH'],
     name_link: ["The forum username, like {{name}}, linked to the trooper's milpac page on 7cav.us. Just the name when Cav has no milpac page for them", '[url=https://7cav.us/rosters/profile/12345/]Jay.JH[/url]'],
     display_name: ['Short rank and username, as the forum names a member', 'SGT Jay.JH'],
@@ -109,6 +115,7 @@ const MEANINGS = {
     is_asl: ['The Assistant Section Leader', '{{#is_asl}}(ASL) {{/is_asl}}'],
     is_ftl: ['Leads a fireteam, when the section shows fireteam leaders (the SL or ASL too, where the company allows it)', '{{#is_ftl}}(FTL) {{/is_ftl}}'],
     fireteams_shown: ['The section shows fireteam leaders and has at least one', '{{#fireteams_shown}}[th]Role[/th]{{/fireteams_shown}}'],
+    airframes_shown: ["The section has an approved list of airframes or vehicles, its platoon's or a unit's above it, so an airframe column only shows where it means something", '{{#airframes_shown}}[th]{{airframe_label}}[/th]{{/airframes_shown}}'],
     upper: ['Prints a value in capitals', '{{week|upper}}'],
     lower: ['Prints a value in lowercase', '{{unit|lower}}'],
 };
@@ -140,6 +147,8 @@ const LABELS = {
     patch: 'Unit patch',
     sp_image: 'Attended SP image',
     fireteams_shown: 'Fireteams shown',
+    airframes_shown: 'Airframes in use',
+    airframe_label: 'Airframe or Vehicle',
     troopers: 'Each trooper',
     n: 'Row number',
     role: 'Role',
@@ -149,6 +158,8 @@ const LABELS = {
     rank_icon_width: 'Insignia width',
     qualification: 'Skill badge',
     qualification_name: 'Skill badge name',
+    airframe: 'Airframe',
+    vehicle: 'Vehicle',
     name: 'Trooper name',
     name_link: 'Name linked to milpac',
     display_name: 'Rank and name',
@@ -259,7 +270,7 @@ const SAMPLE_BADGE = 'https://example.com/awards/army-aviator-badge.png';
  */
 export function sampleContext() {
     const example = (name) => MEANINGS[name][1];
-    const row = (n, role, rank, rankShort, icon, name, rc, sp, badge = null) => ({
+    const row = (n, role, rank, rankShort, icon, name, rc, sp, badge = null, airframe = '') => ({
         n: String(n),
         role,
         is_sl: role.startsWith('Section Leader'),
@@ -271,6 +282,8 @@ export function sampleContext() {
         rank_icon_width: icon ? `${insigniaWidth(SAMPLE_ICON(icon))}px` : '',
         qualification: badge ? SAMPLE_BADGE : '',
         qualification_name: badge ?? '',
+        airframe,
+        vehicle: airframe,
         name,
         name_link: name,
         display_name: `${rankShort} ${name}`,
@@ -295,9 +308,9 @@ export function sampleContext() {
         sp_image: `https://example.com/rollcall-images/sample/sp/${n}.png`,
     });
     const troopers = [
-        row(1, example('role'), example('rank'), example('rank_short'), '18.jpg?1741376797', example('name'), 'yes', 'makeup'),
-        row(2, 'FTL Bravo', 'Corporal', 'CPL', '19.jpg?1741376805', 'Adams.P', 'yes', 'present', example('qualification_name')),
-        row(3, '', 'Specialist', 'SPC', '20.jpg?1741376814', 'Reyes.M', 'no', 'loa'),
+        row(1, example('role'), example('rank'), example('rank_short'), '18.jpg?1741376797', example('name'), 'yes', 'makeup', null, example('airframe')),
+        row(2, 'FTL Bravo', 'Corporal', 'CPL', '19.jpg?1741376805', 'Adams.P', 'yes', 'present', example('qualification_name'), example('airframe')),
+        row(3, '', 'Specialist', 'SPC', '20.jpg?1741376814', 'Reyes.M', 'no', 'loa', null, 'F-16C'),
         row(4, '', 'Private First Class', 'PFC', '21.jpg?1741376823', 'Novak.T', 'makeup', 'missed'),
         row(5, '', 'Private', 'PVT', '22.jpg?1741376831', 'Okafor.B', null, null),
         row(6, '', 'Private', 'PVT', '22.jpg?1741376831', 'Ibarra.L', 'excused', 'excused'),
@@ -321,6 +334,8 @@ export function sampleContext() {
         // A real section's patch is the portal's; the sample shows a stand-in, so the preview shows where it goes.
         patch: 'https://example.com/patches/sample.png',
         fireteams_shown: troopers.some((trooper) => trooper.is_ftl),
+        airframes_shown: true,
+        airframe_label: example('airframe_label'),
         troopers,
     };
 }

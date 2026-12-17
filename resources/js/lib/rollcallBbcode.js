@@ -57,10 +57,10 @@ const SP_WORDS = { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', lo
  * ({@link orderTroopers}), so `{{n}}` numbers them in that order. Shown fireteams are named by letter
  * ({@link fireteamNames}), and `fireteams_shown` is set only when the section shows FTLs and has at least one.
  *
- * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean}[], events?: {name: string, start: string}[]}} input
+ * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean}[], events?: {name: string, start: string}[], airframes?: ?{label: string}}} input
  *   the props the rollcall page received, with the working marks
  */
-export function rollcallContext({ section, week, troopers, fireteams = {}, resultImages = {}, training = {}, chainOfCommand = [], events = [] }) {
+export function rollcallContext({ section, week, troopers, fireteams = {}, resultImages = {}, training = {}, chainOfCommand = [], events = [], airframes = null }) {
     const ordered = orderTroopers(troopers, fireteams);
     const names = fireteamNames(ordered, fireteams);
     const rows = ordered.map((trooper, index) => {
@@ -72,6 +72,7 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         const rc = sp === 'loa' && (!signed || signed === 'unsigned') ? 'loa' : signed;
         const icon = rankIconOf(trooper);
         const badge = qualificationOf(trooper);
+        const airframe = typeof trooper.airframe === 'string' ? trooper.airframe : '';
 
         return {
             n: String(index + 1),
@@ -87,6 +88,9 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
             // The highest skill badge their MOS counts, earned in the section's game (`SectionQualifications`).
             qualification: badge.image,
             qualification_name: badge.name,
+            // The airframe or vehicle picked for them from the section's approved list (`SectionAirframes`), one value under two names.
+            airframe,
+            vehicle: airframe,
             name: displayName(trooper),
             // The same name, which `{{name_link}}` links to `milpac_url` as it prints (`nameLink()`).
             name_link: displayName(trooper),
@@ -141,6 +145,9 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         // The section's patch (#757), its own or the nearest above it, which `{{patch}}` prints as an image.
         patch: resultImages.patch ?? '',
         fireteams_shown: names.size > 0,
+        // The section's approved airframes or vehicles (17DEC26): whether it has a list, and the word that list uses.
+        airframes_shown: Boolean(airframes),
+        airframe_label: airframes?.label ?? '',
         troopers: rows,
     };
 }

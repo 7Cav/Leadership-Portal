@@ -75,6 +75,8 @@ export function icsSample(type) {
         sender: 'SGT Vasquez.R',
         from_unit: type === 'ics_transfer' ? '2/2/B/1-7' : '',
         sptime: 'Thursdays 0200Z',
+        airframe: 'F-15E',
+        vehicle: 'F-15E',
         coc: SAMPLE_CHAIN,
         // A real section's patch is the portal's; the sample shows a stand-in, so the preview shows where it goes.
         patch: 'https://example.com/patches/sample.png',
