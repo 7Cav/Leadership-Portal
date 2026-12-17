@@ -48,9 +48,12 @@ const movedStart = computed(() => {
     if (!before.value) return null;
     const [weekday, minute] = props.change.slot;
     const [toDay, toMinute] = props.change.keepLocal;
-    const shift = ((toDay - weekday) * 1440 + (toMinute - minute)) * 60000;
+    // The kept slot wraps around the week (Saturday 2330Z an hour later is Sunday 0030Z), so take the short way round.
+    const week = 7 * 1440;
+    let shift = (((toDay - weekday) * 1440 + (toMinute - minute)) % week + week) % week;
+    if (shift > week / 2) shift -= week;
 
-    return new Date(after.value.getTime() + shift);
+    return new Date(after.value.getTime() + shift * 60000);
 });
 
 const current = computed(() => slotLabel(asSlot(props.change.slot)));
