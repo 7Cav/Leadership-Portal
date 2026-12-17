@@ -80,8 +80,8 @@ const MEANINGS = {
     rank_icon: ['The rank insignia image from Cav, for an [IMG] tag. Empty when Cav has none, so wrap it in {{#rank_icon}}...{{/rank_icon}}', '{{#rank_icon}}[img]{{rank_icon}}[/img]{{/rank_icon}}'],
     rank_icon_width: ['The width to show the rank insignia at, such as 11px, so every rank looks the same size. Empty when Cav has no insignia', '[IMG width="{{rank_icon_width}}" height="auto"]{{rank_icon}}[/IMG]'],
     qualification: [
-        "The image of the trooper's skill badge from their milpac, for an [IMG] tag: the highest one their MOS counts, earned in the section's game. Wings for aviation (Master, Senior or Army Aviator, then the Aircrew badges), the Cavalry Spurs for armor and cavalry scouts, the Combat or Expert Field Medical Badge for medics. Empty when they hold none, or Cav has no image for it, so wrap it in {{#qualification}}...{{/qualification}} and use {{^qualification}}-{{/qualification}} for the others",
-        '{{#qualification}}[img]{{qualification}}[/img]{{/qualification}}{{^qualification}}-{{/qualification}}',
+        "The image of the trooper's skill badge from their milpac, for an [IMG] tag: the highest one their MOS counts, earned in the section's game. Wings for aviation (Master, Senior or Army Aviator, then the Aircrew badges), the Cavalry Spurs for armor and cavalry scouts, the Combat or Expert Field Medical Badge for medics. Empty when they hold none, or Cav has no image for it, so wrap it in {{#qualification}}...{{/qualification}} and use {{^qualification}}-{{/qualification}} for the others. An [IMG] with no width shows it 60px wide; give the tag a width of your own to change that",
+        '{{#qualification}}[img width="60px" height="auto"]{{qualification}}[/img]{{/qualification}}{{^qualification}}-{{/qualification}}',
     ],
     qualification_name: ["The name of the trooper's skill badge, as {{qualification}} picks it. Empty when they hold none", 'Army Aviator Badge'],
     name: ['The forum username', 'Jay.JH'],
@@ -510,15 +510,27 @@ export function chainText(lines, filter) {
         .join('\n');
 }
 
+/** How wide a skill badge (`{{qualification}}`) shows when its [IMG] tag gives no width: the milpac images are large. */
+export const QUALIFICATION_WIDTH = '60px';
+
+// An [img] tag with no options at the end of what is printed so far, as it is written before `{{qualification}}`.
+const BARE_IMAGE_OPEN = /\[(img)\]$/i;
+const IMAGE_CLOSE = /^\[\/img\]/i;
+
 function renderNodes(nodes, scopes) {
     let out = '';
     const find = (name) => scopes.map((scope) => scope[name]).find((value) => value !== undefined);
 
-    for (const node of nodes) {
+    for (const [index, node] of nodes.entries()) {
         if (node.type === 'text') {
             out += node.value;
         } else if (node.type === 'value') {
             const value = find(node.name);
+            // `[img]{{qualification}}[/img]` sizes the badge as the forum would not: a width of its own wins.
+            const next = nodes[index + 1];
+            if (node.name === 'qualification' && next?.type === 'text' && IMAGE_CLOSE.test(next.value)) {
+                out = out.replace(BARE_IMAGE_OPEN, `[$1 width="${QUALIFICATION_WIDTH}" height="auto"]`);
+            }
             if (node.name === 'events' || node.name === 'classes') out += eventsText(value, node.filter);
             else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
             else if (node.name === 'patch') out += patchImage(value);
