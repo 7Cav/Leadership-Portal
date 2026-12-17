@@ -1409,7 +1409,8 @@ function confirmDelete() {
                     :editable="isAdmin && !!selectedUnit.overseeable"
                 >
                     <span data-testid="detail-oversight">
-                        <template v-if="selectedUnit.oversight">{{ selectedUnit.oversight.displayName }}<template v-if="!selectedUnit.oversight.serving"> (not serving)</template></template>
+                        <template v-if="selectedUnit.oversight"
+                            ><RankInsignia :rank="selectedUnit.oversight.rank ?? null" class="mr-1" />{{ selectedUnit.oversight.displayName }}<template v-if="!selectedUnit.oversight.serving"> (not serving)</template></template>
                         <span v-else class="text-warning">Vacant</span>
                     </span>
                     <template #editor>

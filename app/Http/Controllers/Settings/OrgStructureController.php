@@ -274,6 +274,8 @@ class OrgStructureController extends Controller
             'oversight' => ($row = $oversightOf->get($unit->id)) === null ? null : [
                 'trooperId' => $row->trooper->id,
                 'displayName' => $row->trooper->display_name,
+                // The rank abbreviation, for the small rank insignia beside the name, as on the lead.
+                'rank' => $row->trooper->rank_short,
                 'serving' => $row->trooper->status?->isServing() ?? false,
             ],
             'oversight_vacant' => ($oversightVacant = $unit->type === UnitType::Battalion

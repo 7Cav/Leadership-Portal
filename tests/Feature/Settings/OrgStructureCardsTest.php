@@ -99,7 +99,7 @@ it('shows each battalion\'s overseer, vacant when there is none, and marks one w
     // Anyone signed in reads the page, as before.
     $units = ocUnits($this->actingAs(User::factory()->serving()->create())->get('/settings/org-structure'));
 
-    expect($units[$this->first->id]['oversight'])->toMatchArray(['trooperId' => $rob->id, 'serving' => true])
+    expect($units[$this->first->id]['oversight'])->toMatchArray(['trooperId' => $rob->id, 'rank' => $rob->rank_short, 'serving' => true])
         ->and($units[$this->first->id]['oversight']['displayName'])->toContain('Rob.Y')
         ->and($units[$this->first->id]['oversight_vacant'])->toBeFalse()
         ->and($units[$this->third->id]['oversight'])->toBeNull()
