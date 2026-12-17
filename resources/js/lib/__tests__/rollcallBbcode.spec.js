@@ -401,6 +401,49 @@ describe('rollcallContext roles and order (the owner, 2026-10-16)', () => {
     });
 });
 
+describe('flights in the post (17DEC26)', () => {
+    const seat = (row, flight, seatNo, role = null) => ({ ...row, flight, seat: seatNo, role });
+    const FLIGHT = [
+        seat(t(1, 'Pvt.A', 'will_attend', 'present', 'PVT'), 2, 2),
+        seat(t(2, 'Sl.B', 'will_attend', 'present', 'SSG'), 1, 1, 'sl'),
+        seat(t(3, 'Wing.D', 'will_attend', 'present', 'CPL'), 1, 2),
+        seat(t(4, 'Lead.E', 'will_attend', 'present', 'SPC'), 2, 1),
+        seat(t(5, 'Spare.F', 'will_attend', 'present', 'PFC'), null, null),
+    ];
+    const ctx = (fireteams) => rollcallContext({ ...input(FLIGHT), fireteams: { flights: true, ...fireteams } });
+
+    it('prints each seat, the flight number, the lead and the first of each flight, listed by flight', () => {
+        const context = ctx({ show: true, order: 'by_fireteam' });
+
+        expect(context.flights_shown).toBe(true);
+        expect(context.fireteams_shown).toBe(false);
+        expect(context.troopers.map((row) => [row.name, row.flight, row.flight_number, row.is_flight_lead, row.flight_start, row.role])).toEqual([
+            ['Sl.B', '1-1', '1', true, true, 'Section Leader (Flight Lead)'],
+            ['Wing.D', '1-2', '1', false, false, ''],
+            ['Lead.E', '2-1', '2', true, true, 'Flight Lead'],
+            ['Pvt.A', '2-2', '2', false, false, ''],
+            ['Spare.F', '', '', false, false, ''],
+        ]);
+    });
+
+    it('prints no seat while flights are hidden, or in a section that groups by fireteams', () => {
+        const hidden = ctx({ show: false });
+        expect(hidden.flights_shown).toBe(false);
+        expect(hidden.troopers.every((row) => row.flight === '' && !row.flight_start && !row.is_flight_lead)).toBe(true);
+
+        const fireteams = rollcallContext({ ...input(FLIGHT), fireteams: { show: true, order: 'by_fireteam' } });
+        expect(fireteams.flights_shown).toBe(false);
+        expect(fireteams.troopers.every((row) => row.flight === '')).toBe(true);
+    });
+
+    it('breaks the table per flight through a template', () => {
+        const body = '{{#troopers}}{{#flight_start}}[Flight {{flight_number}}]{{/flight_start}}{{flight}} {{name}};{{/troopers}}';
+        const out = rollcallPost(resolved(body), { ...input(FLIGHT), fireteams: { flights: true, show: true, order: 'by_fireteam' } });
+
+        expect(out.text).toBe('[Flight 1]1-1 Sl.B;1-2 Wing.D;[Flight 2]2-1 Lead.E;2-2 Pvt.A; Spare.F;');
+    });
+});
+
 describe('the chain of command in the post', () => {
     const CHAIN = [
         { role: 'Section Leader', holders: [{ rank: 'Sergeant', name: 'Vasquez.R', url: 'https://7cav.us/rosters/profile?uniqueid=1001' }], acting: false },

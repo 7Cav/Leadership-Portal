@@ -49,6 +49,8 @@ export const AUDIT_ACTIONS = {
     'fireteam.member_unassigned': 'Took a trooper out of a fireteam',
     'fireteam.options_set': 'Set a section’s fireteam display',
     'fireteam.policy_set': 'Set a company’s fireteam policy',
+    'flight.seat_cleared': 'Took a trooper out of a flight',
+    'flight.seat_set': 'Put a trooper in a flight seat',
     'game.added': 'Added a game',
     'game.deleted': 'Deleted a game',
     'game.event_calendars_set': 'Set a game’s event calendars',

@@ -43,6 +43,7 @@ import MissingIdentities from '@/components/home/MissingIdentities.vue';
 import { missingIdentityGroups } from '@/lib/missingIdentities';
 import AirframePanel from '@/components/rollcall/AirframePanel.vue';
 import FireteamPanel from '@/components/rollcall/FireteamPanel.vue';
+import FlightPanel from '@/components/rollcall/FlightPanel.vue';
 import GuestsPanel from '@/components/rollcall/GuestsPanel.vue';
 import AttendanceSourceLegend from '@/components/attendance/AttendanceSourceLegend.vue';
 import SectionPicker from '@/components/rollcall/SectionPicker.vue';
@@ -277,6 +278,8 @@ function onFireteams({ fireteams: options, troopers }) {
                 fireteam: saved.fireteam ?? null,
                 fireteamLeaderId: saved.fireteamLeaderId,
             });
+        // In a section that flies (17DEC26), the trooper's flight seat as the server now holds it.
+        if (saved && 'flight' in saved) Object.assign(row, { flight: saved.flight, seat: saved.seat });
     }
     fireteams.value = options;
     if (posted.value && bbcode.value !== before) editedSincePost.value = true;
@@ -2640,7 +2643,8 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                 <p v-else class="px-4 pt-1 pb-4 text-caption text-muted-foreground">Nothing changed on this visit.</p>
                             </section>
                         </template>
-                        <FireteamPanel
+                        <component
+                            :is="fireteams.flights ? FlightPanel : FireteamPanel"
                             v-if="fireteams"
                             :section-id="section.id"
                             :troopers="orderedRows"
@@ -2720,7 +2724,8 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                         </Notice>
                         <PostCheck v-if="posted" :check="posted.check" class="mt-2" />
                         <div class="mt-5 space-y-4">
-                            <FireteamPanel
+                            <component
+                                :is="fireteams.flights ? FlightPanel : FireteamPanel"
                                 v-if="fireteams"
                                 :section-id="section.id"
                                 :troopers="orderedRows"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALPHABETS, bySeniority, fireteamLetters, fireteamNames, nextFireteamLetter, orderTroopers, roleLabel, shownRole } from '../fireteams';
+import { ALPHABETS, bySeniority, fireteamLetters, fireteamNames, flightList, flightRoleLabel, leadsFlight, nextFireteamLetter, nextFlight, orderTroopers, roleLabel, seatLabel, shownRole } from '../fireteams';
 
 // The order a section is listed in (the owner's order, 2026-10-16): SL, ASL, FTLs (when shown), then everyone, each by
 // rank seniority then last name; shown fireteams named by letter in the order they appear.
@@ -184,5 +184,48 @@ describe('kept fireteam letters', () => {
         expect(nextFireteamLetter(rows)).toBe(3);
         expect(nextFireteamLetter([lettered(t(1, 'One.A', 'CPL', 'ftl'), 1)])).toBe(0);
         expect(nextFireteamLetter([])).toBe(0);
+    });
+});
+
+describe('flights (17DEC26)', () => {
+    const f = (id, name, rankShort, flight = null, seat = null, role = null) => ({ ...t(id, name, rankShort, role), flight, seat });
+    const SECTION = [
+        f(1, 'Pvt.A', 'PVT', 2, 2),
+        f(2, 'Sl.B', 'SSG', 1, 1, 'sl'),
+        f(3, 'Asl.C', 'SGT', null, null, 'asl'),
+        f(4, 'Wing.D', 'CPL', 1, 2),
+        f(5, 'Lead.E', 'SPC', 2, 1),
+        f(6, 'Spare.F', 'PFC'),
+        f(7, 'Late.G', 'CW2', 3, 3),
+    ];
+    const order = (options) => names(orderTroopers(SECTION, { flights: true, ...options }));
+
+    it('lists the SL, the ASL, then everyone by rank while flights are hidden', () => {
+        expect(order({ show: false })).toEqual(['Sl.B', 'Asl.C', 'Late.G', 'Wing.D', 'Lead.E', 'Spare.F', 'Pvt.A']);
+    });
+
+    it('puts the flight leads, by flight, between the SL and ASL and the rest', () => {
+        expect(order({ show: true, order: 'leaders_first' })).toEqual(['Sl.B', 'Asl.C', 'Lead.E', 'Late.G', 'Wing.D', 'Spare.F', 'Pvt.A']);
+    });
+
+    it('lists every seat in flight order by flight, with the SL and ASL who have no seat first and the unseated last', () => {
+        expect(order({ show: true, order: 'by_fireteam' })).toEqual(['Asl.C', 'Sl.B', 'Wing.D', 'Lead.E', 'Pvt.A', 'Late.G', 'Spare.F']);
+    });
+
+    it('writes seats as flight-seat and knows the leads, and a flight needs no lead', () => {
+        expect(SECTION.map(seatLabel)).toEqual(['2-2', '1-1', '', '1-2', '2-1', '', '3-3']);
+        expect(SECTION.filter(leadsFlight).map((row) => row.name)).toEqual(['Sl.B', 'Lead.E']);
+        expect(flightList(SECTION).map(({ flight, seats }) => [flight, seats.map((seat) => seat?.name ?? null)])).toEqual([
+            [1, ['Sl.B', 'Wing.D', null, null]],
+            [2, ['Lead.E', 'Pvt.A', null, null]],
+            [3, [null, null, 'Late.G', null]],
+        ]);
+        expect(nextFlight(SECTION)).toBe(4);
+        expect(nextFlight([f(1, 'A.A', 'PVT', 2, 1)])).toBe(1);
+    });
+
+    it('names the flight lead in the role, and the SL as Section Leader (Flight Lead)', () => {
+        expect(SECTION.map((row) => flightRoleLabel(row, true))).toEqual(['', 'Section Leader (Flight Lead)', 'Assistant Section Leader', '', 'Flight Lead', '', '']);
+        expect(flightRoleLabel(SECTION[4], false)).toBe('');
     });
 });

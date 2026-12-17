@@ -16,6 +16,7 @@ use App\Models\CrossSectionSighting;
 use App\Models\ExcusedWeekOverride;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
+use App\Models\FlightSeat;
 use App\Models\Game;
 use App\Models\GameServer;
 use App\Models\IcsAutoAdd;
@@ -98,6 +99,7 @@ final class AuditSubject
         TrooperPlacement::class => ['trooper', 'unit'],
         PortalRoleGrant::class => ['user', 'unit'],
         FireteamAssignment::class => ['section'],
+        FlightSeat::class => ['section', 'trooper'],
         FireteamSetting::class => ['unit'],
         UnitActingLead::class => ['unit', 'trooper'],
         UnitOversight::class => ['unit', 'trooper'],
@@ -129,7 +131,7 @@ final class AuditSubject
         PlatoonTrainingTopic::class => ['subject' => 'Topic', 'enforced' => 'Enforced'],
         TrooperCourse::class => ['status' => 'Status'],
         FireteamAssignment::class => ['role' => 'Role'],
-        FireteamSetting::class => ['fireteam_order' => 'Order', 'show_fireteams' => 'Show fireteams', 'sl_asl_lead_fireteams' => 'SL and ASL lead fireteams'],
+        FireteamSetting::class => ['fireteam_order' => 'Order', 'show_fireteams' => 'Show fireteams', 'sl_asl_lead_fireteams' => 'SL and ASL lead fireteams', 'use_flights' => 'Flights'],
         Unit::class => ['name' => 'Name', 'callsign' => 'Callsign', 'label' => 'Label'],
         Game::class => ['name' => 'Name', 'event_tags' => 'Calendar tags', 'event_calendars' => 'Forum calendars'],
         GameServer::class => ['name' => 'Name'],
@@ -242,6 +244,7 @@ final class AuditSubject
             $target instanceof PortalRoleGrant => 'Staff grant for '.($rel($target, 'user')?->username ?? 'a user').' on '.$unit($rel($target, 'unit')),
             $target instanceof FireteamAssignment => 'Fireteams '.$unit($rel($target, 'section')),
             $target instanceof FireteamSetting => 'Fireteam display '.$unit($rel($target, 'unit')),
+            $target instanceof FlightSeat => 'Flight seat '.FlightSeat::label((int) $target->flight, (int) $target->seat).' for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'section')),
             $target instanceof AirframeList => 'Approved airframes and vehicles '.$unit($rel($target, 'unit')),
             $target instanceof TrooperAirframe => 'Airframe or vehicle of '.$trooper($rel($target, 'trooper')),
             $target instanceof UnitActingLead => 'Acting lead of '.$unit($rel($target, 'unit')).': '.$trooper($rel($target, 'trooper')),

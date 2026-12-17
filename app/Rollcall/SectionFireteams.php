@@ -2,6 +2,7 @@
 
 namespace App\Rollcall;
 
+use App\Models\AwardGame;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamOrder;
 use App\Models\FireteamRole;
@@ -9,6 +10,7 @@ use App\Models\FireteamSetting;
 use App\Models\Trooper;
 use App\Models\Unit;
 use App\Repositories\FireteamRepository;
+use App\Repositories\GameRepository;
 use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitRepository;
 use Illuminate\Support\Collection;
@@ -25,6 +27,11 @@ use Illuminate\Support\Collection;
  * trooper who has since become the SL or ASL. A member's `fireteamLeaderId` is set only while that leader leads a
  * fireteam and is placed in the section, so a fireteam whose leader left reads as no fireteam. Each fireteam keeps its
  * letter (`fireteam`, 0 = Alpha) on its leader's row, so a new fireteam or a promotion never renames the others.
+ *
+ * A section that groups by flights (17DEC26: a DCS section unless its leaders or company say otherwise, or any section
+ * whose leaders or company turn flights on) has no fireteams: every trooper reads as in none, and instead carries their
+ * seat, `flight` and `seat` (1-1 to 9-4, seat 1 the flight lead), or nulls. Seats are kept while fireteams are in use,
+ * and fireteams while flights are, so switching back brings them back.
  *
  * Read-only.
  */
@@ -44,17 +51,38 @@ final class SectionFireteams
         private readonly UnitRepository $units,
         private readonly UnitCommandMappingRepository $commands,
         private readonly FireteamRepository $fireteams,
+        private readonly GameRepository $games,
     ) {}
 
     /**
      * Each placed trooper's role, whether they lead a fireteam, the letter of the fireteam they lead (0 = Alpha, null
-     * when they lead none) and the leader of the fireteam they are in, keyed by trooper id.
+     * when they lead none), the leader of the fireteam they are in, and in a section that groups by flights their
+     * `flight` and `seat` (null when they have none, and always null in a section that does not), keyed by trooper id.
      *
      * @param  Collection<int, Trooper>  $placed  the troopers placed in the section now
-     * @return array<int, array{role: ?string, leadsFireteam: bool, fireteam: ?int, fireteamLeaderId: ?int}>
+     * @return array<int, array{role: ?string, leadsFireteam: bool, fireteam: ?int, fireteamLeaderId: ?int, flight: ?int, seat: ?int}>
      */
     public function roles(Unit $section, Collection $placed): array
     {
+        if ($this->usesFlights($section)) {
+            $leader = $this->commands->commandersOf([$section->id])->get($section->id);
+            $seats = $this->fireteams->seatsIn($section->id);
+
+            return $placed->mapWithKeys(function (Trooper $trooper) use ($section, $leader, $seats) {
+                $command = $trooper->roleUnder($section, $leader);
+                $seat = $seats->get($trooper->id);
+
+                return [$trooper->id => [
+                    'role' => $command === null ? null : strtolower($command),
+                    'leadsFireteam' => false,
+                    'fireteam' => null,
+                    'fireteamLeaderId' => null,
+                    'flight' => $seat?->flight,
+                    'seat' => $seat?->seat,
+                ]];
+            })->all();
+        }
+
         $assignments = $this->fireteams->assignmentsIn($section->id);
         $roles = $this->leaders($section, $placed, $assignments);
         $letters = $this->resolveLetters($placed, $assignments, $roles)['letters'];
@@ -66,8 +94,28 @@ final class SectionFireteams
                 ? $row->leader_trooper_id
                 : null;
 
-            return [$trooper->id => [...$own, 'fireteam' => $letters[$trooper->id] ?? null, 'fireteamLeaderId' => $leaderId]];
+            return [$trooper->id => [...$own, 'fireteam' => $letters[$trooper->id] ?? null, 'fireteamLeaderId' => $leaderId, 'flight' => null, 'seat' => null]];
         })->all();
+    }
+
+    /**
+     * Whether the section groups by flights instead of fireteams: the company's policy where it sets one, else the
+     * section's own choice, else whether the section plays DCS (its own game or the nearest one above it).
+     */
+    public function usesFlights(Unit $section): bool
+    {
+        return $this->policyFor($section)['flights'];
+    }
+
+    /**
+     * Whether a section flies unless told otherwise: its game, its own or the nearest above it, is DCS.
+     */
+    private function fliesByDefault(Unit $section): bool
+    {
+        $played = $this->units->gameOf($section->id);
+        $game = $played === null ? null : $this->games->find($played->gameId);
+
+        return $game !== null && in_array('dcs', AwardGame::named($game->name.' '.$game->abbreviation), true);
     }
 
     /**
@@ -156,30 +204,34 @@ final class SectionFireteams
     }
 
     /**
-     * How the section's post shows fireteams: the effective `show`, `order` and `slAslLead` (the company's policy, else
-     * the section's choice, else the default, {@see FireteamSetting::effective()}), the alphabet its fireteams are named
-     * in, the section's own choices, and the company's policy (null without an owning company). `can` says what the
-     * viewer may change.
+     * How the section's post shows fireteams: the effective `show`, `order`, `slAslLead` and `flights` (the company's
+     * policy, else the section's choice, else the default, {@see FireteamSetting::effective()}), the alphabet its
+     * fireteams are named in, the section's own choices, and the company's policy (null without an owning company).
+     * `flightsByDefault` says whether the section flies when nobody chose. `can` says what the viewer may change.
      *
      * @return array<string, mixed>
      */
     public function options(Unit $section, bool $canEdit, bool $canEditPolicy): array
     {
         ['company' => $company, 'own' => $own, 'policy' => $policy] = $this->settings($section);
-        $effective = FireteamSetting::effective($policy, $own);
+        $byDefault = $this->fliesByDefault($section);
+        $effective = FireteamSetting::effective($policy, $own, $byDefault);
 
         return [
             'show' => $effective['show'],
             'order' => $effective['order']->value,
             'slAslLead' => $effective['slAslLead'],
+            'flights' => $effective['flights'],
+            'flightsByDefault' => $byDefault,
             'alphabet' => in_array($company?->callsign, self::WW2_ALPHABET_COMPANIES, true) ? 'ww2' : 'nato',
-            'section' => ['show' => $own?->show_fireteams, 'order' => $own?->fireteam_order?->value],
+            'section' => ['show' => $own?->show_fireteams, 'order' => $own?->fireteam_order?->value, 'flights' => $own?->use_flights],
             'company' => $company === null ? null : [
                 'id' => $company->id,
                 'designation' => $company->callsign ?? $company->name,
                 'show' => $policy?->show_fireteams,
                 'order' => $policy?->fireteam_order?->value,
                 'slAslLead' => $policy?->sl_asl_lead_fireteams ?? false,
+                'flights' => $policy?->use_flights,
             ],
             'can' => ['edit' => $canEdit, 'editPolicy' => $canEditPolicy && $company !== null],
         ];
@@ -194,13 +246,16 @@ final class SectionFireteams
     }
 
     /**
-     * @return array{show: bool, order: FireteamOrder, slAslLead: bool}
+     * @return array{show: bool, order: FireteamOrder, slAslLead: bool, flights: bool}
      */
     private function policyFor(Unit $section): array
     {
         ['own' => $own, 'policy' => $policy] = $this->settings($section);
 
-        return FireteamSetting::effective($policy, $own);
+        // The game is read only when neither the company nor the section chose, so most reads cost no extra query.
+        $byDefault = ($policy?->use_flights ?? $own?->use_flights) === null && $this->fliesByDefault($section);
+
+        return FireteamSetting::effective($policy, $own, $byDefault);
     }
 
     /**

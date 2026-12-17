@@ -372,6 +372,18 @@ On the same page:
   letter order), put troopers in them, and choose how the post shows them. A company
   command can set a policy for all its sections (show or hide FTLs, leaders first, and whether SL and ASL may lead a
   fireteam), which overrides the sections' own choices while it is set.
+- Flights (17DEC26): a section that groups by flights seats its troopers instead of making fireteams (`flight_seats`,
+  `SetFlightSeat`, audited `flight.seat_set` / `flight.seat_cleared`). A seat is a flight and a place in it, 1-1 to 9-4;
+  seat 1 is the flight lead, a flight needs no lead, and the SL and ASL take a seat like anyone else. A section flies
+  when its game (its own or the nearest above it) is DCS, unless its leaders or its company choose fireteams; any
+  other section can be switched to flights the same way (`fireteam_settings.use_flights`, set on the section or as
+  company policy). Fireteams and seats are both kept, so switching back brings the other back. With flights shown,
+  the post lists the flight leads above the rest, or every seat in flight order. Templates print `{{flight}}` ("1-2"),
+  `{{flight_number}}`, `{{#is_flight_lead}}` and `{{#flight_start}}` (the first trooper of each flight, for a break
+  line) inside `{{#troopers}}`, and `{{#flights_shown}}` outside it. `{{columns}}` prints the width of the table it sits
+  in, counted when the post is written out, so a break row spans the table however many columns it has that week
+  (`{td=colspan:{{columns}}}` in an `[XTABLE]`; in a plain `[TABLE]`, which the forum cannot merge, the cell is
+  followed by empty cells instead).
 - Report deadline banner with a link to the section's report.
 
 Only troopers placed in a section are on a roll call. HQ staff, staff departments, ELOA, Reservists and New Recruits are

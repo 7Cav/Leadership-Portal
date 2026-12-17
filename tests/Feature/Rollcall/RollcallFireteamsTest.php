@@ -109,10 +109,10 @@ it('defaults to FTLs hidden, all FTLs above the rest, and lets the section\'s le
         ->assertInertia(fn ($page) => $page
             ->where('fireteams.show', false)
             ->where('fireteams.order', 'leaders_first')
-            ->where('fireteams.section', ['show' => null, 'order' => null])
+            ->where('fireteams.section', ['show' => null, 'order' => null, 'flights' => null])
             ->where('fireteams.slAslLead', false)
             ->where('fireteams.alphabet', 'nato')
-            ->where('fireteams.company', ['id' => $this->company->id, 'designation' => 'A/1-7', 'show' => null, 'order' => null, 'slAslLead' => false])
+            ->where('fireteams.company', ['id' => $this->company->id, 'designation' => 'A/1-7', 'show' => null, 'order' => null, 'slAslLead' => false, 'flights' => null])
             ->where('fireteams.can', ['edit' => true, 'editPolicy' => false]));
 });
 
@@ -141,7 +141,7 @@ it('shows the section\'s choices unless the company\'s policy overrides them', f
         ->assertInertia(fn ($page) => $page
             ->where('fireteams.show', true)
             ->where('fireteams.order', 'leaders_first')
-            ->where('fireteams.section', ['show' => true, 'order' => 'by_fireteam'])
+            ->where('fireteams.section', ['show' => true, 'order' => 'by_fireteam', 'flights' => null])
             ->where('fireteams.company.order', 'leaders_first'));
 
     $repo->updateSetting($this->company->id, ['show_fireteams' => false]);
@@ -159,7 +159,7 @@ it('marks an FTL and fills their fireteam, answering the section\'s fireteams as
         'trooper_id' => $this->member->id, 'role' => 'member', 'leader_id' => $this->ftl->id,
     ])->assertOk();
 
-    expect(collect($response->json('troopers'))->keyBy('id')[$this->member->id])->toBe(['id' => $this->member->id, 'role' => null, 'leadsFireteam' => false, 'fireteam' => null, 'fireteamLeaderId' => $this->ftl->id])
+    expect(collect($response->json('troopers'))->keyBy('id')[$this->member->id])->toBe(['id' => $this->member->id, 'role' => null, 'leadsFireteam' => false, 'fireteam' => null, 'fireteamLeaderId' => $this->ftl->id, 'flight' => null, 'seat' => null])
         ->and(collect($response->json('troopers'))->keyBy('id')[$this->ftl->id]['role'])->toBe('ftl');
 
     $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->ftl->id, 'role' => null])
@@ -245,7 +245,7 @@ it('lets the SL lead a fireteam while the company allows it, and reads it as non
     $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->sl->id, 'role' => 'ftl'])->assertOk();
     $answer = $this->actingAs($this->slUser)->postJson("/rollcall/{$this->section->id}/fireteams", ['trooper_id' => $this->member->id, 'role' => 'member', 'leader_id' => $this->sl->id])->assertOk();
 
-    expect(collect($answer->json('troopers'))->keyBy('id')[$this->sl->id])->toBe(['id' => $this->sl->id, 'role' => 'sl', 'leadsFireteam' => true, 'fireteam' => 0, 'fireteamLeaderId' => null])
+    expect(collect($answer->json('troopers'))->keyBy('id')[$this->sl->id])->toBe(['id' => $this->sl->id, 'role' => 'sl', 'leadsFireteam' => true, 'fireteam' => 0, 'fireteamLeaderId' => null, 'flight' => null, 'seat' => null])
         ->and(collect($answer->json('troopers'))->keyBy('id')[$this->member->id]['fireteamLeaderId'])->toBe($this->sl->id);
 
     $this->actingAs($co)->postJson("/rollcall/{$this->section->id}/fireteams/policy", ['show' => null, 'order' => null, 'sl_asl_lead' => false])->assertOk();

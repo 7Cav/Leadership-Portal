@@ -102,6 +102,15 @@ describe('the template model', () => {
         expect(table.children[2]).toMatchObject({ type: 'text', value: '\n', hidden: true });
     });
 
+    it('draws a table whose loop holds a row shown only for some troopers, and a cell with options, as one table (17DEC26)', () => {
+        const [table] = buildDoc('[TABLE][TR][TH]a[/TH][/TR]{{#troopers}}{{#flight_start}}[TR][TD colspan="{{columns}}"]b[/TD][/TR]{{/flight_start}}[TR][TD]c[/TD][/TR]{{/troopers}}[/TABLE]');
+
+        expect(table.structured).toBe(true);
+        const loop = table.children[1];
+        expect(loop.children[0]).toMatchObject({ type: 'section', name: 'flight_start', context: 'table' });
+        expect(loop.children[0].children[0].children[0]).toMatchObject({ type: 'tag', name: 'td', open: '[TD colspan="{{columns}}"]' });
+    });
+
     it('keeps a condition on cells inside a row as a group of cells', () => {
         const [table] = buildDoc('[TABLE][TR][TD]a[/TD]{{#fireteams_shown}}[TD]b[/TD]{{/fireteams_shown}}[/TR][/TABLE]');
 

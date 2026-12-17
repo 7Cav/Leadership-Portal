@@ -18,21 +18,21 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'coc_levels', 'events', 'classes', 'events_and_classes', 'count', 'signed', 'attended', 'patch', 'airframe_label'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'coc_levels', 'events', 'classes', 'events_and_classes', 'count', 'signed', 'attended', 'patch', 'airframe_label', 'columns'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
-export const TOP_FLAGS = ['fireteams_shown', 'airframes_shown'];
+export const TOP_FLAGS = ['fireteams_shown', 'flights_shown', 'airframes_shown'];
 /**
  * The lists a template may repeat over: the troopers, the week's calendar events (#751), and apart from them the week's
  * classes (14DEC26). `events` and `classes` are also values, which print each one on its own line.
  */
 export const LISTS = ['troopers', 'events', 'classes', 'events_and_classes'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'flight', 'flight_number', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
  */
-export const ROW_FLAGS = ['sp_present', 'sp_missed', 'sp_excused', 'sp_makeup', 'sp_attached', 'sp_loa', 'sp_unmarked', 'rc_yes', 'rc_no', 'rc_makeup_requested', 'rc_excused', 'rc_loa', 'rc_unsigned', 'is_sl', 'is_asl', 'is_ftl'];
+export const ROW_FLAGS = ['sp_present', 'sp_missed', 'sp_excused', 'sp_makeup', 'sp_attached', 'sp_loa', 'sp_unmarked', 'rc_yes', 'rc_no', 'rc_makeup_requested', 'rc_excused', 'rc_loa', 'rc_unsigned', 'is_sl', 'is_asl', 'is_ftl', 'is_flight_lead', 'flight_start'];
 /** Names printable inside {{#events}} and {{#classes}}. */
 export const EVENT_STRINGS = ['event_name', 'event_start', 'event_url'];
 export const FILTERS = ['upper', 'lower'];
@@ -84,7 +84,7 @@ const MEANINGS = {
     patch: ["The section's unit patch as an image 200 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
     troopers: ['Repeats what is inside once for each trooper. {{^troopers}}...{{/troopers}} shows when the section is empty', '{{#troopers}}{{n}}. {{display_name}}{{/troopers}}'],
     n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank", '1'],
-    role: ["The trooper's role: Section Leader, Assistant Section Leader, or the fireteam they lead (FTL Alpha) when the section shows fireteam leaders. Empty for everyone else", 'Section Leader (FTL Alpha)'],
+    role: ["The trooper's role: Section Leader, Assistant Section Leader, or the fireteam they lead (FTL Alpha) when the section shows fireteam leaders. In a section that flies, Flight Lead for seat 1 of a flight while flights are shown. Empty for everyone else", 'Section Leader (FTL Alpha)'],
     rank: ['The full rank', 'Sergeant'],
     rank_short: ['The short rank', 'SGT'],
     rank_icon: ['The rank insignia image from Cav, for an [IMG] tag. Empty when Cav has none, so wrap it in {{#rank_icon}}...{{/rank_icon}}', '{{#rank_icon}}[img]{{rank_icon}}[/img]{{/rank_icon}}'],
@@ -100,6 +100,11 @@ const MEANINGS = {
         'F-15E',
     ],
     vehicle: ['The same as {{airframe}}, for units that crew vehicles: the vehicle picked for the trooper from the approved list. Empty when none is picked', 'M1A2 Abrams'],
+    flight: [
+        "The trooper's flight seat, such as 1-2 (flight 1, seat 2), in a section that groups by flights and shows them. Seat 1 is the flight lead. Empty for a trooper with no seat, so a column reads {{#flight}}{{flight}}{{/flight}}{{^flight}}-{{/flight}}",
+        '1-2',
+    ],
+    flight_number: ['The number of the flight the trooper sits in, such as 2 for seat 2-3, for a break line above each flight. Empty for a trooper with no seat', '2'],
     name: ['The forum username', 'Jay.JH'],
     name_link: ["The forum username, like {{name}}, linked to the trooper's milpac page on 7cav.us. Just the name when Cav has no milpac page for them", '[url=https://7cav.us/rosters/profile/12345/]Jay.JH[/url]'],
     display_name: ['Short rank and username, as the forum names a member', 'SGT Jay.JH'],
@@ -124,8 +129,18 @@ const MEANINGS = {
     is_sl: ['The Section Leader', '{{#is_sl}}(SL) {{/is_sl}}'],
     is_asl: ['The Assistant Section Leader', '{{#is_asl}}(ASL) {{/is_asl}}'],
     is_ftl: ['Leads a fireteam, when the section shows fireteam leaders (the SL or ASL too, where the company allows it)', '{{#is_ftl}}(FTL) {{/is_ftl}}'],
+    is_flight_lead: ['Leads their flight: sits in its seat 1 (1-1, 2-1 ...), while the section shows flights', '{{#is_flight_lead}}(Lead) {{/is_flight_lead}}'],
+    flight_start: [
+        'The first trooper listed in their flight, so a template can put a break line above each flight. Lists by flight when the section lists flights by flight',
+        '{{#flight_start}}{tr}{td=colspan:{{columns}}}Flight {{flight_number}}{/td}{/tr}{{/flight_start}}',
+    ],
     fireteams_shown: ['The section shows fireteam leaders and has at least one', '{{#fireteams_shown}}[th]Role[/th]{{/fireteams_shown}}'],
+    flights_shown: ['The section groups by flights, shows them, and has at least one trooper in a seat', '{{#flights_shown}}[th]Flight[/th]{{/flights_shown}}'],
     airframes_shown: ["The section has an approved list of airframes or vehicles, its platoon's or a unit's above it, so an airframe column only shows where it means something", '{{#airframes_shown}}[th]{{airframe_label}}[/th]{{/airframes_shown}}'],
+    columns: [
+        "The number of columns of the table it is written in, counted when the post is made, so a row of one cell can span the whole table and still fit when a column is added or a column only some sections show is left out. In the forum's [XTABLE] write {td=colspan:{{columns}}}; the forum's plain [TABLE] cannot merge cells, so there [td colspan=\"{{columns}}\"] becomes one cell followed by empty ones to the end of the row",
+        '{tr}{td=colspan:{{columns}}|center}Alpha flight{/td}{/tr}',
+    ],
     upper: ['Prints a value in capitals', '{{week|upper}}'],
     lower: ['Prints a value in lowercase', '{{unit|lower}}'],
 };
@@ -159,8 +174,10 @@ const LABELS = {
     patch: 'Unit patch',
     sp_image: 'Attended SP image',
     fireteams_shown: 'Fireteams shown',
+    flights_shown: 'Flights shown',
     airframes_shown: 'Airframes in use',
     airframe_label: 'Airframe or Vehicle',
+    columns: 'Table width',
     troopers: 'Each trooper',
     n: 'Row number',
     role: 'Role',
@@ -173,6 +190,8 @@ const LABELS = {
     qualification_name: 'Skill badge name',
     airframe: 'Airframe',
     vehicle: 'Vehicle',
+    flight: 'Flight seat',
+    flight_number: 'Flight number',
     name: 'Trooper name',
     name_link: 'Name linked to milpac',
     display_name: 'Rank and name',
@@ -195,6 +214,8 @@ const LABELS = {
     is_sl: 'Section Leader',
     is_asl: 'Assistant Section Leader',
     is_ftl: 'Fireteam leader',
+    is_flight_lead: 'Flight lead',
+    flight_start: 'First in a flight',
     upper: 'in capitals',
     lower: 'in lowercase',
 };
@@ -273,6 +294,9 @@ const SAMPLE_CLASSES = [{ event_name: 'VCTS | Basic Leadership Course [BLC]', ev
 // The forum's own rank insignia, for the sample section's rows.
 const SAMPLE_ICON = (file) => `https://7cav.us/data/roster_ranks/0/${file}`;
 
+// The sample section's flight seats by row, so a template that prints `{{flight}}` shows something in the preview.
+const SAMPLE_FLIGHTS = ['1-1', '1-2', '1-3', '2-1', '2-2', ''];
+
 // A stand-in skill badge for the sample's rows: a real trooper's is the image on their milpac.
 const SAMPLE_BADGE = 'https://example.com/awards/army-aviator-badge.png';
 
@@ -283,12 +307,17 @@ const SAMPLE_BADGE = 'https://example.com/awards/army-aviator-badge.png';
  */
 export function sampleContext() {
     const example = (name) => MEANINGS[name][1];
-    const row = (n, role, rank, rankShort, icon, name, rc, sp, badge = null, airframe = '') => ({
+    const row = (n, role, rank, rankShort, icon, name, rc, sp, badge = null, airframe = '', flight = SAMPLE_FLIGHTS[n - 1] ?? '') => ({
         n: String(n),
         role,
         is_sl: role.startsWith('Section Leader'),
         is_asl: role.startsWith('Assistant Section Leader'),
         is_ftl: role.includes('FTL'),
+        flight,
+        flight_number: flight.split('-')[0] ?? '',
+        is_flight_lead: flight.endsWith('-1'),
+        // The sample lists its seats by flight, so each flight starts where its number changes.
+        flight_start: flight !== '' && (n === 1 || !SAMPLE_FLIGHTS[n - 2]?.startsWith(`${flight.split('-')[0]}-`)),
         rank,
         rank_short: rankShort,
         rank_icon: icon ? SAMPLE_ICON(icon) : '',
@@ -350,8 +379,11 @@ export function sampleContext() {
         // A real section's patch is the portal's; the sample shows a stand-in, so the preview shows where it goes.
         patch: 'https://example.com/patches/sample.png',
         fireteams_shown: troopers.some((trooper) => trooper.is_ftl),
+        flights_shown: troopers.some((trooper) => trooper.flight !== ''),
         airframes_shown: true,
         airframe_label: example('airframe_label'),
+        // Counted from the table it sits in when the post is written out, so the context holds nothing for it.
+        columns: '',
         troopers,
     };
 }
@@ -606,6 +638,7 @@ function renderNodes(nodes, scopes) {
             else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
             else if (node.name === 'rank_insignia') out += rankInsignia(find('rank_icon'), find('rank_icon_width'), value, node.filter);
             else if (node.name === 'patch') out += patchImage(value);
+            else if (node.name === 'columns') out += COLUMNS_MARK;
             else if (node.name === 'week' && node.filter !== undefined) out += String(value ?? '').split(WEEK_JOIN).map((date) => print(date, node.filter)).join(WEEK_JOIN);
             else out += print(value, node.filter);
         } else if (LISTS.includes(node.name)) {
@@ -645,7 +678,76 @@ export function render(source, context) {
     const parsed = parseOnce(source);
     if (!parsed.ok) return parsed;
 
-    return { ok: true, text: renderNodes(parsed.tree, [context]).replace(EMPTY_IMAGE, '') };
+    return { ok: true, text: fillColumns(renderNodes(parsed.tree, [context])).replace(EMPTY_IMAGE, '') };
+}
+
+// {{columns}} (17DEC26, a DCS lead's flight break rows): what it prints depends on the table around it, which is only
+// known once the whole post is written out, so it leaves this mark and {@link fillColumns} puts the number in. The mark
+// is a private-use character no forum post or milpac name carries.
+const COLUMNS_MARK = '\uE000columns\uE000';
+const TABLE_BLOCK = /\[(x?table)(?:[= ][^\]]*)?\]([\s\S]*?)\[\/\1\]/gi;
+const PARTS = {
+    // The forum's own [TABLE]: [TR], then [TD] or [TH], perhaps with options (`[td colspan="2"]`).
+    table: { row: /(\[tr\])/i, cell: /\[(td|th)((?:[= ][^\]\r\n]*)?)\]/gi },
+    // The [XTABLE] add-on: {tr}, then {td} or {th}, perhaps with options (`{td=colspan:2|center}`).
+    xtable: { row: /(\{tr(?:=[^{}\r\n]*)?\})/i, cell: /\{(td|th)((?:=[^{}\r\n]*)?)\}/gi },
+};
+const SPAN = /colspan\s*[:=]\s*["']?(\d{1,2})/i;
+
+// How many columns each cell of a row takes: its own colspan, or one; null for a cell that spans the table.
+const spans = (row, cell) => [...row.matchAll(cell)].map((match) => (match[2].includes(COLUMNS_MARK) ? null : Number(match[2].match(SPAN)?.[1] ?? 1)));
+const widthOf = (cells) => cells.reduce((sum, span) => sum + (span ?? 1), 0);
+
+/**
+ * Put the number of columns where {{columns}} was written, table by table: the widest row that does not span the table
+ * itself, so a row added under a condition counts only when it is shown. In an [XTABLE] the number goes in as written
+ * (`{td=colspan:5}`). The forum's plain [TABLE] cannot merge cells, so a cell written `[td colspan="{{columns}}"]` loses
+ * the option and is followed by empty cells to the end of its row. Outside a table it prints nothing.
+ *
+ * @param {string} text the post, written out
+ * @returns {string}
+ */
+export function fillColumns(text) {
+    if (!text.includes(COLUMNS_MARK)) return text;
+
+    const filled = text.replace(TABLE_BLOCK, (whole, kind, inner) => {
+        if (!inner.includes(COLUMNS_MARK)) return whole;
+        const { row, cell } = PARTS[kind.toLowerCase()];
+        const parts = inner.split(row);
+        // parts: what comes before the first row, then each row's opening tag and its content in turn.
+        const rows = parts.filter((_part, index) => index % 2 === 0 && index > 0).map((part) => spans(part, cell));
+        const plain = rows.filter((cells) => cells.length > 0 && !cells.includes(null));
+        const columns = Math.max(1, ...(plain.length ? plain : rows).map(widthOf));
+        const open = whole.slice(0, whole.length - inner.length - `[/${kind}]`.length);
+        const close = whole.slice(whole.length - `[/${kind}]`.length);
+
+        if (kind.toLowerCase() === 'xtable') return open + inner.replaceAll(COLUMNS_MARK, String(columns)) + close;
+
+        const body = parts
+            .map((part, index) => {
+                if (index % 2 === 1 || index === 0 || !part.includes(COLUMNS_MARK)) return part;
+                const spanning = [...part.matchAll(cell)].find((match) => match[2].includes(COLUMNS_MARK));
+                if (!spanning) return part;
+                const missing = Math.max(0, columns - widthOf(spans(part, cell)));
+                const name = spanning[1];
+                const after = spanning.index + spanning[0].length;
+                const closing = part.slice(after).search(new RegExp(`\\[/${name}\\]`, 'i'));
+                const end = closing === -1 ? part.length : after + closing + name.length + 3;
+                const padded = part.slice(0, end) + `[${name}][/${name}]`.repeat(missing) + part.slice(end);
+
+                return padded.replace(cell, (tag, cellName, option) => (option.includes(COLUMNS_MARK) ? `[${cellName}${unspanned(option)}]` : tag));
+            })
+            .join('');
+
+        return open + body + close;
+    });
+
+    return filled.replaceAll(COLUMNS_MARK, '');
+}
+
+// A plain [TABLE] cell's options without the colspan the forum would not read.
+function unspanned(option) {
+    return option.replace(new RegExp(`\\s*colspan\\s*=\\s*["']?${COLUMNS_MARK}["']?`, 'gi'), '').replaceAll(COLUMNS_MARK, '');
 }
 
 // An image tag left with no address, its options aside (`[img][/img]`, `[IMG width="11px"] [/IMG]`): a code such as

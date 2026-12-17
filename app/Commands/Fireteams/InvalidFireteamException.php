@@ -70,6 +70,21 @@ class InvalidFireteamException extends RuntimeException
         return new self('A fireteam goes by one of the 26 letters of the alphabet.');
     }
 
+    public static function noFlights(): self
+    {
+        return new self('This section groups by fireteams, not flights. Switch it to flights first.');
+    }
+
+    public static function noSuchSeat(): self
+    {
+        return new self('A seat runs from 1-1 to 9-4: flights 1 to 9, four to a flight.');
+    }
+
+    public static function seatTaken(string $seat): self
+    {
+        return new self("Someone else already sits in {$seat}. Reload the page to see the flights as they are now.");
+    }
+
     public static function tooManyFireteams(): self
     {
         return new self('This section has a fireteam for every letter of the alphabet, so it cannot have another.');
