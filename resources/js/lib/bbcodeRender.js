@@ -30,8 +30,9 @@ const TABLE_PARTS = new Set(['table', 'tr']);
 const TRIM_END = new Set([...BLOCK, 'li', 'td', 'th']);
 
 // One opening or closing tag. The option stops at "]" or a line end, so a broken tag cannot run on through the post. The
-// second form is XenForo's [IMG width="322px" height="auto"], the only tag here that takes named options.
-export const TAG = /\[(\/?)([a-z]+|\*)(?:=([^\]\r\n]*))?\]|\[(img)(\s[^\]\r\n]*)\]/gi;
+// second form is XenForo's [IMG width="322px" height="auto"], and a table cell's [TD colspan="3"], the tags here that
+// take named options: a cell's are read past, as a plain [TABLE] cannot merge cells.
+export const TAG = /\[(\/?)([a-z]+|\*)(?:=([^\]\r\n]*))?\]|\[(img|td|th)(\s[^\]\r\n]*)\]/gi;
 
 // The largest side, in pixels, an [IMG] may be given.
 const MAX_IMG_PX = 1000;

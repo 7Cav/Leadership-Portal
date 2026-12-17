@@ -329,7 +329,8 @@ function cellsOf(row) {
     });
 }
 
-const rowsOf = (table) => table.children.flatMap((child) => (child.type === 'section' ? child.children : [child])).filter((child) => child.type === 'tag');
+// The rows of a table, those inside its sections too (the trooper loop, and a row shown only for some troopers in it).
+const rowsOf = (node) => node.children.flatMap((child) => (child.type === 'section' ? rowsOf(child) : [child])).filter((child) => child.type === 'tag');
 
 // The cell at `place`, its column, and the rows of its table that are as wide as its own.
 function column(source, place) {

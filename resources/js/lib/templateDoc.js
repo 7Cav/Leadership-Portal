@@ -183,20 +183,23 @@ export function contextAt(source, offset) {
 
 const whitespace = (node) => node.type === 'text' && node.value.trim() === '';
 
-// What a table may hold to be drawn as one: rows, a section of rows one deep (the trooper loop), and the line ends
-// between them; a row likewise holds cells, a section of cells one deep, and line ends.
-function holdsOnly(children, part, allowSection) {
+// What a table may hold to be drawn as one: rows, sections of rows (the trooper loop, and inside it a row shown only
+// for some troopers, such as the break line above each flight: 17DEC26, up to TABLE_SECTIONS deep), and the line ends
+// between them; a row holds cells, a section of cells one deep, and line ends. A cell may carry options
+// ([td colspan="{{columns}}"]), kept as written.
+const TABLE_SECTIONS = 3;
+function holdsOnly(children, part, sections) {
     return children.every((child) => {
         if (whitespace(child)) return true;
         if (child.type === 'tag' && part(child)) return true;
 
-        return allowSection && child.type === 'section' && holdsOnly(child.children, part, false);
+        return sections > 0 && child.type === 'section' && holdsOnly(child.children, part, sections - 1);
     });
 }
 
-const isRow = (node) => node.name === 'tr' && node.option === undefined && holdsOnly(node.children, isCell, true);
-const isCell = (node) => CELLS.has(node.name) && node.option === undefined;
-const isTable = (node) => node.option === undefined && holdsOnly(node.children, isRow, true);
+const isRow = (node) => node.name === 'tr' && node.option === undefined && holdsOnly(node.children, isCell, 1);
+const isCell = (node) => CELLS.has(node.name);
+const isTable = (node) => node.option === undefined && holdsOnly(node.children, isRow, TABLE_SECTIONS);
 
 function unwrap(node, context) {
     return [

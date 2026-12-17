@@ -215,6 +215,17 @@ describe('the trooper table', () => {
         expect(removeColumn(source, at(source, '{{n}}')).source).toBe('[TABLE][TR][TH]Name[/TH][/TR]{{#troopers}}[TR][TD]{{name}}[/TD][/TR]{{/troopers}}[/TABLE]');
     });
 
+    it('adds a column to a flight table with a break row in the loop, the break row left to {{columns}} (17DEC26)', () => {
+        const source =
+            '[TABLE][TR][TH]#[/TH][TH]Name[/TH][/TR]{{#troopers}}{{#flight_start}}[TR][TD colspan="{{columns}}"]Flight {{flight_number}}[/TD][/TR]{{/flight_start}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][/TR]{{/troopers}}[/TABLE]';
+        const result = addColumn(source, at(source, '{{name}}'));
+
+        expect(result.source).toBe(
+            '[TABLE][TR][TH]#[/TH][TH]Name[/TH][TH]Column[/TH][/TR]{{#troopers}}{{#flight_start}}[TR][TD colspan="{{columns}}"]Flight {{flight_number}}[/TD][/TR]{{/flight_start}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][TD][/TD][/TR]{{/troopers}}[/TABLE]',
+        );
+        expect(parse(result.source).ok).toBe(true);
+    });
+
     it('does nothing outside a table, and will not remove a row\'s last column', () => {
         expect(addColumn('plain', 2)).toBeNull();
         expect(removeColumn('[TABLE][TR][TD]a[/TD][/TR][/TABLE]', 16)).toBeNull();
