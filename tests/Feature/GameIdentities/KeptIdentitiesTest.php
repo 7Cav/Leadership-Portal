@@ -183,6 +183,16 @@ describe('rejoin', function () {
             ->and($taken->fresh()->conflict)->toBe('Another trooper holds this ID on this game.');
     });
 
+    it('leaves a name the database matched but no trooper has exactly alone, without calling it a shared name', function () {
+        // SQLite lowers ASCII only, so `lower('Émile.A')` is `Émile.a`, as the kept key is here; the exact key is `émile.a`.
+        $kept = keptRow('Émile.A', KEPT_A, ['cav_name_key' => 'Émile.a']);
+        keptTrooper($this->section, 'Émile.A');
+
+        expect(app(KeptGameIdentityRepository::class)->attachRejoined())->toBe(['attached' => 0, 'conflicts' => 0])
+            ->and($kept->fresh()->conflict)->toBeNull()
+            ->and(TrooperGameIdentity::query()->count())->toBe(0);
+    });
+
     it('does nothing when no kept name has a trooper', function () {
         keptRow('Atkins.DS', KEPT_A);
 
