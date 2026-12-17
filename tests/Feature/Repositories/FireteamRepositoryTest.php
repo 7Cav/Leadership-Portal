@@ -129,19 +129,27 @@ describe('the effective setting of a section', function () {
     $setting = fn (?bool $show, ?FireteamOrder $order) => new FireteamSetting(['show_fireteams' => $show, 'fireteam_order' => $order]);
 
     it('defaults to FTLs hidden and all FTLs above the rest', function () use ($setting) {
-        expect(FireteamSetting::effective(null, null))->toBe(['show' => false, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false])
-            ->and(FireteamSetting::effective($setting(null, null), $setting(null, null)))->toBe(['show' => false, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false]);
+        expect(FireteamSetting::effective(null, null))->toBe(['show' => false, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false, 'flights' => false])
+            ->and(FireteamSetting::effective($setting(null, null), $setting(null, null)))->toBe(['show' => false, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false, 'flights' => false]);
     });
 
     it('takes the section\'s choice where the company leaves it to them', function () use ($setting) {
-        expect(FireteamSetting::effective(null, $setting(true, FireteamOrder::ByFireteam)))->toBe(['show' => true, 'order' => FireteamOrder::ByFireteam, 'slAslLead' => false])
-            ->and(FireteamSetting::effective($setting(null, null), $setting(true, FireteamOrder::ByFireteam)))->toBe(['show' => true, 'order' => FireteamOrder::ByFireteam, 'slAslLead' => false]);
+        expect(FireteamSetting::effective(null, $setting(true, FireteamOrder::ByFireteam)))->toBe(['show' => true, 'order' => FireteamOrder::ByFireteam, 'slAslLead' => false, 'flights' => false])
+            ->and(FireteamSetting::effective($setting(null, null), $setting(true, FireteamOrder::ByFireteam)))->toBe(['show' => true, 'order' => FireteamOrder::ByFireteam, 'slAslLead' => false, 'flights' => false]);
     });
 
     it('lets the company\'s policy override the section, value by value', function () use ($setting) {
-        expect(FireteamSetting::effective($setting(false, null), $setting(true, FireteamOrder::ByFireteam)))->toBe(['show' => false, 'order' => FireteamOrder::ByFireteam, 'slAslLead' => false])
-            ->and(FireteamSetting::effective($setting(null, FireteamOrder::LeadersFirst), $setting(true, FireteamOrder::ByFireteam)))->toBe(['show' => true, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false])
-            ->and(FireteamSetting::effective($setting(false, FireteamOrder::LeadersFirst), null))->toBe(['show' => false, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false]);
+        expect(FireteamSetting::effective($setting(false, null), $setting(true, FireteamOrder::ByFireteam)))->toBe(['show' => false, 'order' => FireteamOrder::ByFireteam, 'slAslLead' => false, 'flights' => false])
+            ->and(FireteamSetting::effective($setting(null, FireteamOrder::LeadersFirst), $setting(true, FireteamOrder::ByFireteam)))->toBe(['show' => true, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false, 'flights' => false])
+            ->and(FireteamSetting::effective($setting(false, FireteamOrder::LeadersFirst), null))->toBe(['show' => false, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false, 'flights' => false]);
+    });
+
+    it('flies by default only where asked, and the company\'s choice wins over the section\'s', function () {
+        $flies = fn (?bool $flights) => new FireteamSetting(['use_flights' => $flights]);
+
+        expect(FireteamSetting::effective(null, null, true)['flights'])->toBeTrue()
+            ->and(FireteamSetting::effective(null, $flies(false), true)['flights'])->toBeFalse()
+            ->and(FireteamSetting::effective($flies(true), $flies(false))['flights'])->toBeTrue();
     });
 
     it('lets only the company say whether the SL and ASL may lead a fireteam, off unless it does', function () {
