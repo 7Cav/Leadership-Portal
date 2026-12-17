@@ -201,7 +201,7 @@ describe('rollcallContext (3.11)', () => {
             resolved('{{#troopers}}{{#qualification}}[IMG]{{qualification}}[/IMG]{{/qualification}}{{^qualification}}-{{/qualification}} {{name}}\n{{/troopers}}'),
             input([{ ...t(1, 'Forrest.D', 'unsigned', null), qualification: { name: 'Army Aviator Badge', imageUrl: wings } }, t(2, 'Abbasi.M', 'unsigned', null)]),
         );
-        expect(post.text).toContain(`[IMG]${wings}[/IMG] Forrest.D`);
+        expect(post.text).toContain(`[IMG width="60px" height="auto"]${wings}[/IMG] Forrest.D`);
         expect(post.text).toContain('- Abbasi.M');
     });
 
@@ -222,6 +222,20 @@ describe('rollcallContext (3.11)', () => {
 
         expect(rollcallPost(template, input(troopers)).text).toBe('Lindalen.S Viper\nSkinner.C -\n');
         expect(rollcallPost(resolved('{{#troopers}}{{wings_callsign}}{{/troopers}}'), input([{ ...t(1, 'Lindalen.S', 'unsigned', null), wingsCallsign: '[b]Viper' }])).text).not.toContain('[b]');
+    });
+
+    it('shows the skill badge 60px wide when its [IMG] gives no width, and keeps a width the template gives', () => {
+        const wings = 'https://7cav.us/data/roster_awards/0/12.jpg?1741376797';
+        const troopers = [{ ...t(1, 'Forrest.D', 'unsigned', null), qualification: { name: 'Army Aviator Badge', imageUrl: wings } }, t(2, 'Abbasi.M', 'unsigned', null)];
+        const post = (template) => rollcallPost(resolved(`{{#troopers}}${template}|\n{{/troopers}}`), input(troopers)).text;
+
+        // The trooper without a badge gets nothing, as before: the empty image is left out.
+        expect(post('[img]{{qualification}}[/img]').split('\n').sort()).toEqual(['', `[img width="60px" height="auto"]${wings}[/img]|`, '|']);
+        expect(post('[IMG]{{qualification}}[/IMG]')).toContain(`[IMG width="60px" height="auto"]${wings}[/IMG]`);
+        expect(post('[img width="40px" height="auto"]{{qualification}}[/img]')).toContain(`[img width="40px" height="auto"]${wings}[/img]|`);
+        expect(post('[img width="40px" height="auto"]{{qualification}}[/img]')).not.toContain('60px');
+        // Another image keeps the size the forum gives it.
+        expect(post('[img]{{rank_icon}}[/img]{{qualification_name}}')).not.toContain('60px');
     });
 
     it('gives each trooper their rank insignia for {{rank_icon}}, only an https URL on 7cav.us, else empty', () => {
@@ -395,6 +409,49 @@ describe('rollcallContext roles and order (the owner, 2026-10-16)', () => {
     });
 });
 
+describe('flights in the post (17DEC26)', () => {
+    const seat = (row, flight, seatNo, role = null) => ({ ...row, flight, seat: seatNo, role });
+    const FLIGHT = [
+        seat(t(1, 'Pvt.A', 'will_attend', 'present', 'PVT'), 2, 2),
+        seat(t(2, 'Sl.B', 'will_attend', 'present', 'SSG'), 1, 1, 'sl'),
+        seat(t(3, 'Wing.D', 'will_attend', 'present', 'CPL'), 1, 2),
+        seat(t(4, 'Lead.E', 'will_attend', 'present', 'SPC'), 2, 1),
+        seat(t(5, 'Spare.F', 'will_attend', 'present', 'PFC'), null, null),
+    ];
+    const ctx = (fireteams) => rollcallContext({ ...input(FLIGHT), fireteams: { flights: true, ...fireteams } });
+
+    it('prints each seat, the flight number, the lead and the first of each flight, listed by flight', () => {
+        const context = ctx({ show: true, order: 'by_fireteam' });
+
+        expect(context.flights_shown).toBe(true);
+        expect(context.fireteams_shown).toBe(false);
+        expect(context.troopers.map((row) => [row.name, row.flight, row.flight_number, row.is_flight_lead, row.flight_start, row.role])).toEqual([
+            ['Sl.B', '1-1', '1', true, true, 'Section Leader (Flight Lead)'],
+            ['Wing.D', '1-2', '1', false, false, ''],
+            ['Lead.E', '2-1', '2', true, true, 'Flight Lead'],
+            ['Pvt.A', '2-2', '2', false, false, ''],
+            ['Spare.F', '', '', false, false, ''],
+        ]);
+    });
+
+    it('prints no seat while flights are hidden, or in a section that groups by fireteams', () => {
+        const hidden = ctx({ show: false });
+        expect(hidden.flights_shown).toBe(false);
+        expect(hidden.troopers.every((row) => row.flight === '' && !row.flight_start && !row.is_flight_lead)).toBe(true);
+
+        const fireteams = rollcallContext({ ...input(FLIGHT), fireteams: { show: true, order: 'by_fireteam' } });
+        expect(fireteams.flights_shown).toBe(false);
+        expect(fireteams.troopers.every((row) => row.flight === '')).toBe(true);
+    });
+
+    it('breaks the table per flight through a template', () => {
+        const body = '{{#troopers}}{{#flight_start}}[Flight {{flight_number}}]{{/flight_start}}{{flight}} {{name}};{{/troopers}}';
+        const out = rollcallPost(resolved(body), { ...input(FLIGHT), fireteams: { flights: true, show: true, order: 'by_fireteam' } });
+
+        expect(out.text).toBe('[Flight 1]1-1 Sl.B;1-2 Wing.D;[Flight 2]2-1 Lead.E;2-2 Pvt.A; Spare.F;');
+    });
+});
+
 describe('the chain of command in the post', () => {
     const CHAIN = [
         { role: 'Section Leader', holders: [{ rank: 'Sergeant', name: 'Vasquez.R', url: 'https://7cav.us/rosters/profile?uniqueid=1001' }], acting: false },
@@ -449,6 +506,32 @@ describe("the week's calendar events in the post (#751)", () => {
             'Classes this week\n16DEC26 0200Z (WED): [url=https://7cav.us/events/2/]VCTS | Basic Leadership Course [\u200BBLC\uFF3D[/url]',
         );
         expect(rollcallContext(input()).classes).toEqual([]);
+    });
+
+    it('prints events and classes together in start order with {{events_and_classes}} (17DEC26)', () => {
+        const week = [
+            { name: '2-7 Battalion FTX', start: '2026-12-18T02:00:00Z', url: 'https://7cav.us/events/3/', kind: 'ftx' },
+            { name: '[HLLV] Operation Tunnel Trap Tuesday', start: '2026-12-15T23:00:00Z', url: 'https://7cav.us/events/1/', kind: 'operation' },
+            { name: 'VCTS | Basic Leadership Course', start: '2026-12-16T02:00:00Z', url: 'https://7cav.us/events/2/', kind: 'class' },
+        ];
+        const context = rollcallContext({ ...input(), events: week });
+
+        expect(context.events_and_classes.map((event) => event.event_name)).toEqual(['[HLLV] Operation Tunnel Trap Tuesday', 'VCTS | Basic Leadership Course', '2-7 Battalion FTX']);
+        expect(rollcallPost(resolved('This week\n{{events_and_classes}}'), { ...input(), events: week }).text).toBe(
+            [
+                'This week',
+                '15DEC26 2300Z (TUE): [url=https://7cav.us/events/1/][HLLV\uFF3D Operation Tunnel Trap Tuesday[/url]'.replace('[HLLV', '[\u200BHLLV'),
+                '16DEC26 0200Z (WED): [url=https://7cav.us/events/2/]VCTS | Basic Leadership Course[/url]',
+                '18DEC26 0200Z (FRI): [url=https://7cav.us/events/3/]2-7 Battalion FTX[/url]',
+            ].join('\n'),
+        );
+        expect(rollcallPost(resolved('{{#events_and_classes}}[*]{{event_name}}{{/events_and_classes}}{{^events_and_classes}}None{{/events_and_classes}}'), input()).text).toBe('None');
+    });
+
+    it('hands {{coc_levels}} the same chain as {{coc}}', () => {
+        const chainOfCommand = [{ role: 'Section Leader', holders: [], acting: false, level: 'section' }];
+
+        expect(rollcallPost(resolved('{{coc_levels}}'), { ...input(), chainOfCommand }).text).toBe('[b]Section Leadership:[/b]\nSection Leader: Vacant');
     });
 });
 

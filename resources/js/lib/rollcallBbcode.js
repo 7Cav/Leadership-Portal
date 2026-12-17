@@ -1,5 +1,5 @@
 import { previewContext, render, WEEK_JOIN } from './bbcode';
-import { fireteamNames, orderTroopers, roleLabel } from './fireteams';
+import { fireteamNames, flightRoleLabel, leadsFlight, orderTroopers, roleLabel, seated, seatLabel } from './fireteams';
 import { forumDate } from './forumDate';
 import { insigniaWidth } from './rankInsignia';
 import { displayName, fullName, practiceOf, qualificationOf, rankIconOf, rankOf, signatureOf } from './rollcall';
@@ -26,6 +26,13 @@ function eventStart(value) {
 // The calendar items whose kind (`operation`, `class`, `ftx` or null, `WeekEvents`) `keep` accepts, as a template prints them.
 function calendarItems(events, keep) {
     return (events ?? []).filter((event) => keep(event.kind ?? null)).map((event) => ({ event_name: event.name ?? '', event_start: eventStart(event.start), event_url: event.url ?? '' }));
+}
+
+// The calendar items in the order they start; an item with no start keeps its place after those with one.
+function byStart(events) {
+    const at = (event) => (event.start ? new Date(event.start).getTime() : Number.POSITIVE_INFINITY);
+
+    return [...(events ?? [])].sort((a, b) => at(a) - at(b));
 }
 
 // When the week's practice starts, as the post writes a moment (`Wed 07Oct26 2300Z`, #703): empty with no practice.
@@ -55,15 +62,21 @@ const SP_WORDS = { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', lo
  * The values a template can print, from the section, the week and each trooper's current marks. The troopers are
  * listed SL, ASL, then fireteam leaders when the section shows them, then everyone else, each by rank
  * ({@link orderTroopers}), so `{{n}}` numbers them in that order. Shown fireteams are named by letter
- * ({@link fireteamNames}), and `fireteams_shown` is set only when the section shows FTLs and has at least one.
+ * ({@link fireteamNames}), and `fireteams_shown` is set only when the section shows FTLs and has at least one. A
+ * section that flies prints each trooper's seat instead (`{{flight}}`, "1-2"), while it shows flights; `flight_start`
+ * marks the first trooper of each flight, for a break line above it, and `flights_shown` is set when it has a seat taken.
  *
- * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean}[], events?: {name: string, start: string}[], airframes?: ?{label: string}}} input
+ * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean, level?: string}[], events?: {name: string, start: string}[], airframes?: ?{label: string}}} input
  *   the props the rollcall page received, with the working marks
  */
 export function rollcallContext({ section, week, troopers, fireteams = {}, resultImages = {}, training = {}, chainOfCommand = [], events = [], airframes = null }) {
     const ordered = orderTroopers(troopers, fireteams);
-    const names = fireteamNames(ordered, fireteams);
+    const names = fireteams.flights ? new Map() : fireteamNames(ordered, fireteams);
+    const showFlights = Boolean(fireteams.flights && fireteams.show);
+    const seatOf = (trooper) => (showFlights && seated(trooper) ? trooper : null);
     const rows = ordered.map((trooper, index) => {
+        const seat = seatOf(trooper);
+        const previous = index > 0 ? seatOf(ordered[index - 1]) : null;
         // As they count: leave as LOA, and the automatic Excused of a first week where nobody recorded otherwise.
         const sp = practiceOf(trooper);
         // A trooper on leave who has not signed reads LOA on the roll call too, as on the practice; one who signed anyway
@@ -76,15 +89,23 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
 
         return {
             n: String(index + 1),
-            role: roleLabel(trooper, names),
+            role: fireteams.flights ? flightRoleLabel(trooper, showFlights) : roleLabel(trooper, names),
             is_sl: trooper.role === 'sl',
             is_asl: trooper.role === 'asl',
             is_ftl: names.has(trooper.id),
+            // Their flight seat ("1-2") in a section that flies and shows its flights (17DEC26), the flight's number,
+            // whether they lead it (seat 1), and whether they are the first listed in their flight.
+            flight: seat ? seatLabel(seat) : '',
+            flight_number: seat ? String(seat.flight) : '',
+            is_flight_lead: Boolean(seat && leadsFlight(seat)),
+            flight_start: Boolean(seat && seat.flight !== previous?.flight),
             rank: trooper.rank ?? '',
             rank_short: rankOf(trooper) ?? '',
             rank_icon: icon,
             // The width that gives this insignia the same weight as every other rank's, for [IMG width="..."].
             rank_icon_width: icon ? `${insigniaWidth(icon)}px` : '',
+            // The insignia as an image, or the short rank in words when Cav has none (`rankInsignia()`, 17DEC26).
+            rank_insignia: rankOf(trooper) ?? '',
             // The highest skill badge their MOS counts, earned in the section's game (`SectionQualifications`).
             qualification: badge.image,
             qualification_name: badge.name,
@@ -135,21 +156,27 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         training_topic: training.topic?.trim() ?? '',
         // The section's chain of command up to its battalion (`ChainOfCommand::lines()`), printed by `{{coc}}`.
         coc: chainOfCommand ?? [],
+        // The same lines, which `{{coc_levels}}` prints grouped by level under a heading each (17DEC26).
+        coc_levels: chainOfCommand ?? [],
         // The week's events on the 7Cav calendar for the section's game (#751, `WeekEvents`), printed by `{{events}}`
         // or laid out one by one in `{{#events}}`: none when the section has no game or the calendar could not be read.
         // Classes (filed in the game's Classes calendar) are printed apart by `{{classes}}` (14DEC26), so a post can list
         // the week's events and its classes under their own headings.
         events: calendarItems(events, (kind) => kind !== 'class'),
         classes: calendarItems(events, (kind) => kind === 'class'),
+        // Both together for a post that does not keep classes apart (17DEC26), in the order they start.
+        events_and_classes: calendarItems(byStart(events), () => true),
         count: String(rows.length),
         signed: String(rows.filter((row) => row.rc_yes).length),
         attended: String(rows.filter((row) => row.sp_present || row.sp_makeup).length),
         // The section's patch (#757), its own or the nearest above it, which `{{patch}}` prints as an image.
         patch: resultImages.patch ?? '',
         fireteams_shown: names.size > 0,
+        flights_shown: showFlights && troopers.some(seated),
         // The section's approved airframes or vehicles (17DEC26): whether it has a list, and the word that list uses.
         airframes_shown: Boolean(airframes),
         airframe_label: airframes?.label ?? '',
+        columns: '',
         troopers: rows,
     };
 }

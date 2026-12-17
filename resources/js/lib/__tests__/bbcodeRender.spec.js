@@ -131,6 +131,21 @@ describe('reading BBCode for the preview', () => {
         expect(read('[XTABLE]{tr}{td}x{/td}{/tr}').join('')).toBe('[XTABLE]{tr}{td}x{/td}{/tr}');
     });
 
+    it('draws an [XTABLE] cell that spans columns as one wide cell, and leaves a plain [TD=colspan:2] as text, since the forum cannot merge those', () => {
+        expect(read('[XTABLE]{tr}{th}#{/th}{th}Name{/th}{/tr}{tr}{td=colspan:2|center}Flight 1{/td}{/tr}{tr}{td=width:30;colspan:2}x{/td}{/tr}[/XTABLE]')).toEqual([
+            [
+                'table',
+                [
+                    ['tr', [['th', ['#']], ['th', ['Name']]]],
+                    ['tr', [['td', { attrs: { colspan: '2' } }, ['Flight 1']]]],
+                    ['tr', [['td', { attrs: { colspan: '2' } }, ['x']]]],
+                ],
+            ],
+        ]);
+        // Not a cell the forum draws, so the row is left without it.
+        expect(read('[TABLE][TR][TD=colspan:2]x[/TD][/TR][/TABLE]')).toEqual([['table', [['tr', []]]]]);
+    });
+
     it('keeps a filled-in value inside an [XTABLE] cell from closing the cell', () => {
         const out = render('[XTABLE]{tbody}{{#troopers}}{tr}{td}{{name}}{/td}{/tr}{{/troopers}}{/tbody}[/XTABLE]', { ...sampleContext(), troopers: [{ ...sampleContext().troopers[0], name: 'Evil{/td}{td}.X' }] });
 

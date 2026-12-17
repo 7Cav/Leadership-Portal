@@ -186,6 +186,10 @@ final class RollcallRoster
             // The letter of the fireteam they lead (0 = Alpha), or null.
             'fireteam' => $roles[$trooper->id]['fireteam'],
             'fireteamLeaderId' => $roles[$trooper->id]['fireteamLeaderId'],
+            // In a section that groups by flights (17DEC26), the trooper's flight and seat (1-2 is flight 1, seat 2;
+            // seat 1 leads the flight), or null. Always null in a section that groups by fireteams.
+            'flight' => $roles[$trooper->id]['flight'],
+            'seat' => $roles[$trooper->id]['seat'],
             // On a week that has ended, how the row differs from the section now: `departed` (left the Cav since),
             // `moved_out` (placed elsewhere now), `joined` (moved in partway through that week), else null.
             'placement' => $this->placementNote($section, $trooper, $roster),

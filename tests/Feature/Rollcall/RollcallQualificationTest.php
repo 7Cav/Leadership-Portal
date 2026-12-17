@@ -139,22 +139,29 @@ it('shows the highest badge the MOS counts, earned in the section\'s game, with 
     $pilot = Trooper::factory()->create(['cav_id' => 11, 'mos' => '153A', 'username' => 'Forrest.D', 'primary_section_id' => $this->section->id]);
     $armaPilot = Trooper::factory()->create(['cav_id' => 12, 'mos' => '155F', 'username' => 'Mazovian.P', 'primary_section_id' => $this->section->id]);
     $rifleman = Trooper::factory()->create(['cav_id' => 13, 'mos' => '11B', 'username' => 'Abbasi.M', 'primary_section_id' => $this->section->id]);
+    $master = Trooper::factory()->create(['cav_id' => 14, 'mos' => '155A', 'username' => 'Kestrel.V', 'primary_section_id' => $this->section->id]);
+    $medic = Trooper::factory()->create(['cav_id' => 15, 'mos' => '68W', 'username' => 'Haldane.R', 'primary_section_id' => $this->section->id]);
 
     qsRead([
-        // Wings earned in DCS (said by the record of the day), and a Senior Aviator Badge whose citation names DCS.
+        // Wings earned in DCS (said by the record of the day), and senior wings, as the milpac names them, whose citation names DCS.
         '11' => qsProfile([
             qsAward('Army Aviator Badge', '2026-09-04'),
-            qsAward('Senior Aviator Badge', '2026-11-20', 'Completed the DCS advanced course'),
+            qsAward('Senior Army Aviator Badge', '2026-11-20', 'Completed the DCS advanced course'),
         ], [['recordDetails' => 'Passed DCS Ground School Evaluation', 'recordDate' => '2026-09-04']]),
         // Wings earned in Arma 3: they do not count in a DCS section.
         '12' => qsProfile([qsAward('Army Aviator Badge', '2026-08-01', 'Arma 3 Advanced Flight Qualification Evaluation')]),
         // An 11B with the Cavalry Spurs: an infantry MOS counts no badge.
         '13' => qsProfile([qsAward('Cavalry Spurs', '2026-08-01')]),
+        // Master wings under the wiki's name, and a medic's Combat Field Medical Badge above the EFMB.
+        '14' => qsProfile([qsAward('Army Aviator Badge', '2026-01-04'), qsAward('Master Aviator Badge', '2026-10-01')]),
+        '15' => qsProfile([qsAward('Expert Field Medical Badge', '2026-02-01'), qsAward('Combat Field Medical Badge', '2026-06-01')]),
     ]);
 
     $rows = collect(qsPage($this->section->id)->toArray()['props']['troopers'])->keyBy('id');
 
-    expect($rows[$pilot->id]['qualification'])->toBe(['name' => 'Senior Aviator Badge', 'imageUrl' => 'https://7cav.us/data/roster_awards/0/senior-aviator-badge.jpg'])
+    expect($rows[$pilot->id]['qualification'])->toBe(['name' => 'Senior Army Aviator Badge', 'imageUrl' => 'https://7cav.us/data/roster_awards/0/senior-army-aviator-badge.jpg'])
+        ->and($rows[$master->id]['qualification'])->toBe(['name' => 'Master Army Aviator Badge', 'imageUrl' => 'https://7cav.us/data/roster_awards/0/master-aviator-badge.jpg'])
+        ->and($rows[$medic->id]['qualification'])->toBe(['name' => 'Combat Field Medical Badge', 'imageUrl' => 'https://7cav.us/data/roster_awards/0/combat-field-medical-badge.jpg'])
         ->and($rows[$armaPilot->id]['qualification'])->toBeNull()
         ->and($rows[$rifleman->id]['qualification'])->toBeNull();
 });

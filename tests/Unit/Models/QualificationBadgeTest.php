@@ -25,6 +25,16 @@ it('knows a badge by its award name on the milpac, ignoring case and spacing', f
         ->and(QualificationBadge::fromAwardName('Combat Infantry Badge 3rd Award'))->toBeNull();
 });
 
+it('knows the senior and master wings and the combat medical badge by their milpac names and their wiki names', function () {
+    expect(QualificationBadge::fromAwardName('Senior Army Aviator Badge'))->toBe(QualificationBadge::SeniorAviator)
+        ->and(QualificationBadge::fromAwardName('Senior Aviator Badge'))->toBe(QualificationBadge::SeniorAviator)
+        ->and(QualificationBadge::fromAwardName('Master Army Aviator Badge'))->toBe(QualificationBadge::MasterAviator)
+        ->and(QualificationBadge::fromAwardName('master aviator badge'))->toBe(QualificationBadge::MasterAviator)
+        ->and(QualificationBadge::fromAwardName('Combat Field Medical Badge'))->toBe(QualificationBadge::CombatMedical)
+        ->and(QualificationBadge::fromAwardName('Combat Medical Badge'))->toBe(QualificationBadge::CombatMedical)
+        ->and(QualificationBadge::allNames())->toContain('Senior Army Aviator Badge', 'Senior Aviator Badge', 'Master Army Aviator Badge', 'Combat Field Medical Badge', 'Army Aviator Badge');
+});
+
 it('reads which game a citation or a service record names', function (string $text, array $games) {
     expect(AwardGame::named($text))->toBe($games);
 })->with([

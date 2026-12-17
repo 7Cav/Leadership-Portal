@@ -343,6 +343,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // the unmatched dismiss and restore, the topic and the guest add and remove share one per-user throttle, since each
     // request writes an audit row.
     Route::post('/rollcall/{unit}/fireteams', [RollcallFireteamController::class, 'role'])->middleware('throttle:audited-writes')->name('rollcall.fireteams.role');
+    Route::post('/rollcall/{unit}/flights', [RollcallFireteamController::class, 'seat'])->middleware('throttle:audited-writes')->name('rollcall.flights.seat');
     Route::post('/rollcall/{unit}/fireteams/options', [RollcallFireteamController::class, 'options'])->middleware('throttle:audited-writes')->name('rollcall.fireteams.options');
     Route::post('/rollcall/{unit}/fireteams/policy', [RollcallFireteamController::class, 'policy'])->middleware('throttle:audited-writes')->name('rollcall.fireteams.policy');
     // A trooper's airframe or vehicle (17DEC26), picked from the section's approved list by whoever commands the section.

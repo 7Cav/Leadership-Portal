@@ -42,6 +42,8 @@ const WRITTEN = [
         'fireteam.member_unassigned',
         'fireteam.options_set',
         'fireteam.policy_set',
+        'flight.seat_cleared',
+        'flight.seat_set',
         'game.added',
         'game.deleted',
         'game.event_calendars_set',

@@ -5,12 +5,13 @@ namespace App\Repositories;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamOrder;
 use App\Models\FireteamSetting;
+use App\Models\FlightSeat;
 use Illuminate\Support\Collection;
 
 /**
- * Sole DB access for `fireteam_assignments` and `fireteam_settings` (AD-2): a section's unofficial fireteams and how a
- * unit's rollcall post shows them. Written only by the audited fireteam Commands (`SetFireteamRole`,
- * `SetSectionFireteamOptions`, `SetCompanyFireteamPolicy`); read by the rollcall.
+ * Sole DB access for `fireteam_assignments`, `flight_seats` and `fireteam_settings` (AD-2): a section's unofficial
+ * fireteams or flights and how a unit's rollcall post shows them. Written only by the audited fireteam Commands
+ * (`SetFireteamRole`, `SetFlightSeat`, `SetSectionFireteamOptions`, `SetCompanyFireteamPolicy`); read by the rollcall.
  */
 interface FireteamRepository
 {
@@ -50,6 +51,26 @@ interface FireteamRepository
     public function remove(int $sectionId, int $trooperId): ?FireteamAssignment;
 
     /**
+     * Every flight seat of the section, keyed by `trooper_id`. Includes rows of troopers no longer placed there; the
+     * caller reads them against the section's current troopers.
+     *
+     * @return Collection<int, FlightSeat>
+     */
+    public function seatsIn(int $sectionId): Collection;
+
+    /**
+     * Put the trooper in seat `$seat` of flight `$flight`, moving them out of any other seat. Returns null, writing
+     * nothing, when another trooper holds that seat by the time the row is locked.
+     */
+    public function seat(int $sectionId, int $trooperId, int $flight, int $seat): ?FlightSeat;
+
+    /**
+     * Take the trooper out of the section's flights. Returns the removed row (its attributes still set), or null when
+     * the trooper had none.
+     */
+    public function unseat(int $sectionId, int $trooperId): ?FlightSeat;
+
+    /**
      * The unit's fireteam setting, or null when nothing was ever set for it.
      */
     public function settingFor(int $unitId): ?FireteamSetting;
@@ -58,7 +79,7 @@ interface FireteamRepository
      * Write the unit's fireteam setting, creating it if needed. Only the keys given change; a null value clears that
      * choice back to "not set".
      *
-     * @param  array{fireteam_order?: ?FireteamOrder, show_fireteams?: ?bool, sl_asl_lead_fireteams?: ?bool}  $values
+     * @param  array{fireteam_order?: ?FireteamOrder, show_fireteams?: ?bool, sl_asl_lead_fireteams?: ?bool, use_flights?: ?bool}  $values
      */
     public function updateSetting(int $unitId, array $values): FireteamSetting;
 }

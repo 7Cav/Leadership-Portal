@@ -227,18 +227,35 @@ describe('FireteamPanel', () => {
 
         await find(wrapper, 'fireteams-policy-show').setValue('hidden');
         await flushPromises();
-        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: false, order: 'leaders_first', sl_asl_lead: false });
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: false, order: 'leaders_first', sl_asl_lead: false, flights: null });
 
         await find(wrapper, 'fireteams-policy-show').setValue('shown');
         await flushPromises();
-        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: true, order: 'leaders_first', sl_asl_lead: false });
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: true, order: 'leaders_first', sl_asl_lead: false, flights: null });
 
         await find(wrapper, 'fireteams-policy-order').setValue('');
         await flushPromises();
-        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: null, order: null, sl_asl_lead: false });
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: null, order: null, sl_asl_lead: false, flights: null });
 
         await find(wrapper, 'fireteams-policy-sl-asl').setValue('yes');
         await flushPromises();
-        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: null, order: 'leaders_first', sl_asl_lead: true });
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: null, order: 'leaders_first', sl_asl_lead: true, flights: null });
+
+        await find(wrapper, 'fireteams-policy-grouping').setValue('yes');
+        await flushPromises();
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/policy', { show: null, order: 'leaders_first', sl_asl_lead: false, flights: true });
+    });
+
+    it('switches the section to flights, unless the company set it', async () => {
+        const wrapper = factory({ fireteams: options({ can: { edit: true, editPolicy: false } }) });
+        const grouping = find(wrapper, 'fireteams-grouping').findAll('button');
+
+        expect(grouping[0].attributes('aria-pressed')).toBe('true');
+        await grouping[1].trigger('click');
+        await flushPromises();
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/fireteams/options', { flights: true });
+
+        const locked = factory({ fireteams: options({ can: { edit: true, editPolicy: false }, company: { id: 7, designation: 'A/1-7', show: null, order: null, slAslLead: false, flights: false } }) });
+        expect(find(locked, 'fireteams-grouping').findAll('button')[1].attributes('disabled')).toBeDefined();
     });
 });

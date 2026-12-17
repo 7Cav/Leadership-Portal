@@ -19,6 +19,7 @@ use App\Models\UnitType;
 use App\Models\User;
 use App\Models\WeeklyReport;
 use App\Repositories\TemplateVersionRepository;
+use App\Repositories\UnitRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -453,6 +454,37 @@ it("links a section's own template and its versions to the section's templates, 
         ->and($links[$version->id])->toBe(['href' => "/settings/templates?section={$section->id}&template={$own->id}", 'label' => '1/1/A/1-7 template "Ours", version 2'])
         ->and(array_keys(auditLinksOn($this, "?unit_id={$section->id}")))->toContain($template->id, $version->id)
         ->and(array_keys(auditLinksOn($this, "?unit_id={$company->id}")))->toContain($template->id, $version->id);
+});
+
+it('links an ICS template to its own tab, so the Templates page opens it instead of answering 404', function () {
+    $this->admin = User::factory()->admin()->create();
+    $this->actor = User::factory()->create();
+    $units = app(UnitRepository::class);
+    $battalion = $units->create(UnitType::Battalion, '1st Battalion', '1-7', null);
+    $company = $units->create(UnitType::Company, 'Delta Company', 'D/1-7', $battalion->id);
+    $platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/D/1-7', $company->id);
+    $section = $units->create(UnitType::Section, '1st Section', '1/1/D/1-7', $platoon->id);
+    $repo = app(TemplateVersionRepository::class);
+    $sectionOwn = $repo->createTemplate($section->id, ArtifactType::IcsNewTrooper, 'New troop', 'body', $this->actor->id);
+    $companyOwn = $repo->createTemplate($company->id, ArtifactType::IcsTransfer, 'Transfer', 'body', $this->actor->id);
+    $entries = [
+        'section' => auditAbout($this, $sectionOwn, 'template.created'),
+        'version' => auditAbout($this, $repo->authorVersion($sectionOwn, 'two', $this->actor->id), 'template_version.authored'),
+        'company' => auditAbout($this, $companyOwn, 'template.created'),
+    ];
+
+    $links = auditLinksOn($this);
+
+    expect($links[$entries['section']->id]['href'])->toBe("/settings/templates?type=ics_new_trooper&section={$section->id}&template={$sectionOwn->id}")
+        ->and($links[$entries['version']->id]['href'])->toBe("/settings/templates?type=ics_new_trooper&section={$section->id}&template={$sectionOwn->id}")
+        ->and($links[$entries['company']->id]['href'])->toBe("/settings/templates?type=ics_transfer&company={$company->id}&template={$companyOwn->id}");
+
+    $this->actingAs($this->admin)->get($links[$entries['section']->id]['href'])->assertOk()->assertInertia(fn ($page) => $page
+        ->where('section', $section->id)
+        ->where('template', $sectionOwn->id));
+    $this->actingAs($this->admin)->get($links[$entries['company']->id]['href'])->assertOk()->assertInertia(fn ($page) => $page
+        ->where('company', $company->id)
+        ->where('template', $companyOwn->id));
 });
 
 it('still lists an entry about the removed battalion template switch, linked to nothing (#376 withdrawn)', function () {

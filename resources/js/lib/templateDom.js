@@ -109,6 +109,9 @@ function drawSection(doc, node, condition) {
         const end = hidden(doc, node.close, 'tr');
         end.dataset.edge = 'close';
         block.append(head, children(null), end);
+        // A section of rows inside another (a break row in the trooper loop) is drawn in its rows' place: a row group
+        // inside a row group would be drawn as a table of its own in one cell.
+        for (const inner of block.querySelectorAll(':scope > tbody')) inner.style.display = 'contents';
 
         return block;
     }

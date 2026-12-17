@@ -66,6 +66,24 @@ describe('Order of battle (roster-s2)', () => {
         expect(hq.nextElementSibling.querySelector('[data-testid="lead-placed-in"]')).toBeNull();
     });
 
+    it('pins every slot of an empty HQ filled from the HQ above, in chain-of-command order, with where they come from (17DEC26)', () => {
+        const { units, troopers } = roster();
+        const co = trooper(60, 1, { name: 'Manser.N', rank: 'CPT', role: 'Acting PL', billet: 'DEVCOM 1IC', leads: true, placedIn: null, via: 'DEVCOM HQ' });
+        const xo = trooper(61, 1, { name: 'Olson.DJ', rank: '2LT', role: 'Acting PSG', billet: 'DEVCOM 2IC', leads: true, placedIn: null, via: 'DEVCOM HQ' });
+        const filled = units.map((unit) => (unit.id === 1 ? { ...unit, leaderRow: co, teamRows: [xo] } : unit));
+        const wrapper = factory({ units: [{ id: 9, type: 'company', name: 'Alpha Company', callsign: 'A/1-7', parentId: null, leader: null, kpis: units[0].kpis }, ...filled], troopers });
+
+        const hq = wrapper.get('[data-testid="section-hq-1"]').element;
+        const first = hq.nextElementSibling;
+        const second = first.nextElementSibling;
+        expect(first.dataset.testid).toBe('lead-1');
+        expect(second.dataset.testid).toBe('lead-1-1');
+        expect(first.querySelector('[data-testid="billet"]').textContent).toBe('Acting PL,');
+        expect(first.querySelector('[data-testid="lead-via"]').textContent).toBe('via DEVCOM HQ');
+        expect(second.querySelector('[data-testid="billet"]').textContent).toBe('Acting PSG,');
+        expect(second.classList).toContain('is-pin');
+    });
+
     it("shows a section's nickname on its row in a platoon roster, and none across a battalion", () => {
         const { units } = roster();
         const named = units.map((unit) => (unit.id === 2 ? { ...unit, label: 'Jaegers' } : unit));

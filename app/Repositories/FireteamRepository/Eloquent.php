@@ -5,6 +5,7 @@ namespace App\Repositories\FireteamRepository;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamRole;
 use App\Models\FireteamSetting;
+use App\Models\FlightSeat;
 use App\Repositories\FireteamRepository;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +69,55 @@ class Eloquent implements FireteamRepository
             }
 
             $row->delete();
+
+            return $row;
+        });
+    }
+
+    public function seatsIn(int $sectionId): Collection
+    {
+        return FlightSeat::query()
+            ->where('section_id', $sectionId)
+            ->orderBy('flight')
+            ->orderBy('seat')
+            ->get()
+            ->keyBy('trooper_id');
+    }
+
+    /**
+     * Locks the seat being taken first: of two leaders putting different troopers in the same seat, the second waits
+     * and then finds it held, and gets a null rather than a duplicate-key error. The trooper's own row is then
+     * upserted on its UNIQUE key, as the fireteam rows are.
+     */
+    public function seat(int $sectionId, int $trooperId, int $flight, int $seat): ?FlightSeat
+    {
+        return DB::transaction(function () use ($sectionId, $trooperId, $flight, $seat) {
+            $holder = FlightSeat::query()
+                ->where('section_id', $sectionId)
+                ->where('flight', $flight)
+                ->where('seat', $seat)
+                ->lockForUpdate()
+                ->first();
+
+            if ($holder !== null && $holder->trooper_id !== $trooperId) {
+                return null;
+            }
+
+            FlightSeat::query()->upsert(
+                [['section_id' => $sectionId, 'trooper_id' => $trooperId, 'flight' => $flight, 'seat' => $seat]],
+                ['section_id', 'trooper_id'],
+                ['flight', 'seat'],
+            );
+
+            return FlightSeat::query()->where('section_id', $sectionId)->where('trooper_id', $trooperId)->lockForUpdate()->sole();
+        });
+    }
+
+    public function unseat(int $sectionId, int $trooperId): ?FlightSeat
+    {
+        return DB::transaction(function () use ($sectionId, $trooperId) {
+            $row = FlightSeat::query()->where('section_id', $sectionId)->where('trooper_id', $trooperId)->lockForUpdate()->first();
+            $row?->delete();
 
             return $row;
         });

@@ -54,8 +54,12 @@ class SetSectionFireteamOptionsHandler
             throw InvalidFireteamException::setByCompany('where fireteam leaders are listed');
         }
 
+        if ($command->flights !== null && $policy?->use_flights !== null && $command->flights !== $policy->use_flights) {
+            throw InvalidFireteamException::setByCompany('whether sections group by flights');
+        }
+
         $values = array_filter(
-            ['show_fireteams' => $command->show, 'fireteam_order' => $command->order],
+            ['show_fireteams' => $command->show, 'fireteam_order' => $command->order, 'use_flights' => $command->flights],
             fn ($value) => $value !== null,
         );
 

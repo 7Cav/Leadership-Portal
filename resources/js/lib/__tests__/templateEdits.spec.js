@@ -71,6 +71,11 @@ describe('links and images', () => {
         expect(insertImage('', 0, 0, '{{rc_image}}')).toEqual({ source: '[img]{{rc_image}}[/img]', start: 23, end: 23 });
         expect(insertImage('', 0, 0, 'ftp://x')).toBeNull();
     });
+
+    it('puts the skill badge in 60px wide, the size a roll call shows it by default', () => {
+        const source = '[img width="60px" height="auto"]{{qualification}}[/img]';
+        expect(insertImage('', 0, 0, '{{qualification}}')).toEqual({ source, start: source.length, end: source.length });
+    });
 });
 
 describe('the code picker', () => {
@@ -213,6 +218,17 @@ describe('the trooper table', () => {
         const source = '[TABLE][TR][TH]#[/TH][TH]Name[/TH][/TR]{{#troopers}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][/TR]{{/troopers}}[/TABLE]';
 
         expect(removeColumn(source, at(source, '{{n}}')).source).toBe('[TABLE][TR][TH]Name[/TH][/TR]{{#troopers}}[TR][TD]{{name}}[/TD][/TR]{{/troopers}}[/TABLE]');
+    });
+
+    it('adds a column to a flight table with a break row in the loop, the break row left to {{columns}} (17DEC26)', () => {
+        const source =
+            '[TABLE][TR][TH]#[/TH][TH]Name[/TH][/TR]{{#troopers}}{{#flight_start}}[TR][TD colspan="{{columns}}"]Flight {{flight_number}}[/TD][/TR]{{/flight_start}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][/TR]{{/troopers}}[/TABLE]';
+        const result = addColumn(source, at(source, '{{name}}'));
+
+        expect(result.source).toBe(
+            '[TABLE][TR][TH]#[/TH][TH]Name[/TH][TH]Column[/TH][/TR]{{#troopers}}{{#flight_start}}[TR][TD colspan="{{columns}}"]Flight {{flight_number}}[/TD][/TR]{{/flight_start}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][TD][/TD][/TR]{{/troopers}}[/TABLE]',
+        );
+        expect(parse(result.source).ok).toBe(true);
     });
 
     it('does nothing outside a table, and will not remove a row\'s last column', () => {

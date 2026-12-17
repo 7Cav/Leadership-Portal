@@ -3,7 +3,7 @@
         { "name": "plain text with no tags", "template": "[B]Roll call[/B]" },
         { "name": "an empty-looking skeleton", "template": "[CENTER][/CENTER]" },
         { "name": "top-level values", "template": "{{unit}} ROLL CALL | {{week}} ({{count}} troopers, {{signed}} signed, {{attended}} attended)" },
-        { "name": "every top-level value", "template": "{{unit}}{{unit_name}}{{nickname}}{{week}}{{week_start}}{{week_end}}{{count}}{{signed}}{{attended}}{{training_date}}{{training_topic}}{{coc}}{{events}}{{classes}}{{patch}}" },
+        { "name": "every top-level value", "template": "{{unit}}{{unit_name}}{{nickname}}{{week}}{{week_start}}{{week_end}}{{count}}{{signed}}{{attended}}{{training_date}}{{training_topic}}{{coc}}{{coc_levels}}{{events}}{{classes}}{{events_and_classes}}{{patch}}" },
         { "name": "the chain of command anywhere, filtered, as a section, and inside the trooper loop", "template": "[B]Chain of command[/B]\n{{coc}}\n{{coc|upper}}{{#coc}}Set{{/coc}}{{^coc}}None{{/coc}}{{#troopers}}{{coc}}{{/troopers}}" },
         { "name": "the training date and topic anywhere, filtered, as a section, and inside the trooper loop", "template": "Training: {{training_date}} · {{training_topic|upper}}\n{{#training_topic}}Topic: {{training_topic}}{{/training_topic}}{{^training_date}}No practice this week{{/training_date}}\n{{#troopers}}{{name}} ({{training_date}}){{/troopers}}" },
         { "name": "each trooper's live result images in an [IMG] tag", "template": "{{#troopers}}{{name}} [IMG]{{rc_image}}[/IMG] [IMG]{{sp_image}}[/IMG]\n{{/troopers}}" },
@@ -13,6 +13,8 @@
         { "name": "the skill badge as an image, a dash for a trooper without one, and its name", "template": "{{#troopers}}{{#qualification}}[IMG]{{qualification}}[/IMG]{{/qualification}}{{^qualification}}-{{/qualification}} {{qualification_name}} {{name}}{{/troopers}}" },
         { "name": "the aviator callsign, a dash for a trooper without one", "template": "{{#troopers}}{{name}} {{#wings_callsign}}{{wings_callsign}}{{/wings_callsign}}{{^wings_callsign}}-{{/wings_callsign}}{{/troopers}}" },
         { "name": "an airframe column only where the section has a list, a dash for a trooper without one, and the vehicle", "template": "{{#airframes_shown}}[TH]{{airframe_label}}[/TH]{{/airframes_shown}}{{#troopers}}{{#airframes_shown}}[TD]{{#airframe}}{{airframe}}{{/airframe}}{{^airframe}}-{{/airframe}}[/TD]{{/airframes_shown}} {{vehicle}}{{/troopers}}" },
+        { "name": "a break row as wide as its table, in an [XTABLE] and in a plain [TABLE]", "template": "[XTABLE]{{#troopers}}{{#flight_start}}{tr}{td=colspan:{{columns}}|center}Flight {{flight_number}}{/td}{/tr}{{/flight_start}}{{/troopers}}[/XTABLE][TABLE]{{#troopers}}{{#flight_start}}[TR][TD colspan=\"{{columns}}\"]Flight {{flight_number}}[/TD][/TR]{{/flight_start}}{{/troopers}}[/TABLE]{{columns}}" },
+        { "name": "a flight column and a break line above each flight, where the section shows flights", "template": "{{#flights_shown}}[TH]Flight[/TH]{{/flights_shown}}{{#troopers}}{{#flight_start}}[TR][TD]Flight {{flight_number}}[/TD][/TR]{{/flight_start}}{{#flights_shown}}[TD]{{#flight}}{{flight}}{{/flight}}{{^flight}}-{{/flight}}[/TD]{{/flights_shown}}{{#is_flight_lead}}(Lead) {{/is_flight_lead}}{{name}}{{/troopers}}" },
         { "name": "the rank icon at the width that gives every rank the same weight", "template": "{{#troopers}}{{#rank_icon}}[IMG width=\"{{rank_icon_width}}\" height=\"auto\"]{{rank_icon}}[/IMG] {{/rank_icon}}{{name}}{{/troopers}}" },
         { "name": "a section over a count, set unless it is zero", "template": "{{#attended}}{{attended}} attended{{/attended}}{{^attended}}Nobody attended{{/attended}}" },
         { "name": "a trooper's role in the section, as a value and as flags", "template": "{{#troopers}}{{#role}}[B]{{role}}[/B] {{/role}}{{#is_sl}}(SL){{/is_sl}}{{#is_asl}}(ASL){{/is_asl}}{{#is_ftl}}(FTL){{/is_ftl}}{{^is_ftl}}-{{/is_ftl}}{{name}}{{/troopers}}" },
@@ -31,6 +33,9 @@
         { "name": "braces around a value are plain text", "template": "{{{unit}}}" },
         { "name": "the week's events printed anywhere, filtered, and inside the trooper loop", "template": "[B]Events[/B]\n{{events}}\n{{events|upper}}{{#troopers}}{{events}}{{/troopers}}" },
         { "name": "an events loop with its values, and the empty week", "template": "[LIST]{{#events}}[*]{{event_start}} [url={{event_url}}]{{event_name|upper}}[/url]{{#event_name}}!{{/event_name}}{{unit}}{{/events}}[/LIST]{{^events}}No events this week.{{/events}}" },
+        { "name": "events and classes together printed, and their loop with the event values", "template": "[B]This week[/B]\n{{events_and_classes}}\n[LIST]{{#events_and_classes}}[*]{{event_start}}: [url={{event_url}}]{{event_name}}[/url]{{/events_and_classes}}[/LIST]{{^events_and_classes}}Nothing this week.{{/events_and_classes}}" },
+        { "name": "rank as insignia and name in columns of their own", "template": "{{#troopers}}[tr][td]{{rank_insignia}}[/td][td]{{rank_short}}[/td][td]{{name_link}}[/td][/tr]{{/troopers}}" },
+        { "name": "the chain of command by level, shown only when there is one", "template": "{{#coc_levels}}[B]CHAIN OF COMMAND[/B]\n{{coc_levels|upper}}{{/coc_levels}}" },
         { "name": "the week's classes printed, and a classes loop with the event values", "template": "[B]Classes[/B]\n{{classes}}\n[LIST]{{#classes}}[*]{{event_start}}: [url={{event_url}}]{{event_name}}[/url]{{/classes}}[/LIST]{{^classes}}No classes this week.{{/classes}}" }
     ],
     "invalid": [
@@ -44,6 +49,9 @@
         { "name": "the aviator callsign outside the loop", "template": "{{wings_callsign}}", "error": "can only be used inside {{#troopers}}", "message": "\"wings_callsign\" can only be used inside {{#troopers}}." },
         { "name": "the airframe outside the loop", "template": "{{airframe}}", "error": "can only be used inside {{#troopers}}", "message": "\"airframe\" can only be used inside {{#troopers}}." },
         { "name": "the airframe flag printed", "template": "{{airframes_shown}}", "error": "is a yes-or-no value", "message": "\"airframes_shown\" is a yes-or-no value, so use {{#airframes_shown}}...{{/airframes_shown}} rather than printing it." },
+        { "name": "the flight seat outside the loop", "template": "{{flight}}", "error": "can only be used inside {{#troopers}}", "message": "\"flight\" can only be used inside {{#troopers}}." },
+        { "name": "the first-in-a-flight flag outside the loop", "template": "{{#flight_start}}x{{/flight_start}}", "error": "can only be used inside {{#troopers}}", "message": "\"flight_start\" can only be used inside {{#troopers}}." },
+        { "name": "the flights flag printed", "template": "{{flights_shown}}", "error": "is a yes-or-no value", "message": "\"flights_shown\" is a yes-or-no value, so use {{#flights_shown}}...{{/flights_shown}} rather than printing it." },
         { "name": "the rank icon width outside the loop", "template": "[IMG width=\"{{rank_icon_width}}\"]x[/IMG]", "error": "can only be used inside {{#troopers}}", "message": "\"rank_icon_width\" can only be used inside {{#troopers}}." },
         { "name": "a live result image outside the loop", "template": "[IMG]{{rc_image}}[/IMG]", "error": "can only be used inside {{#troopers}}", "message": "\"rc_image\" can only be used inside {{#troopers}}." },
         { "name": "the role outside the loop", "template": "{{role}}", "error": "can only be used inside {{#troopers}}", "message": "\"role\" can only be used inside {{#troopers}}." },
@@ -72,6 +80,8 @@
         { "name": "the trooper loop inside the events loop", "template": "{{#events}}{{^troopers}}x{{/troopers}}{{/events}}", "error": "cannot go inside", "message": "\"{{#troopers}}\" cannot go inside \"{{#events}}\"." },
         { "name": "an events loop inside itself", "template": "{{#events}}{{#events}}x{{/events}}{{/events}}", "error": "cannot be nested inside itself", "message": "\"{{#events}}\" cannot be nested inside itself." },
         { "name": "the classes loop inside the events loop", "template": "{{#events}}{{#classes}}x{{/classes}}{{/events}}", "error": "cannot go inside", "message": "\"{{#classes}}\" cannot go inside \"{{#events}}\"." },
+        { "name": "the events and classes loop inside the troopers loop", "template": "{{#troopers}}{{#events_and_classes}}x{{/events_and_classes}}{{/troopers}}", "error": "cannot go inside", "message": "\"{{#events_and_classes}}\" cannot go inside \"{{#troopers}}\"." },
+        { "name": "an event value outside every event loop", "template": "{{event_name}}", "error": "can only be used inside {{#events}}", "message": "\"event_name\" can only be used inside {{#events}}." },
         { "name": "a trooper value in the classes loop", "template": "{{#classes}}{{rank}}{{/classes}}", "error": "can only be used inside {{#troopers}}", "message": "\"rank\" can only be used inside {{#troopers}}." }
     ]
 }

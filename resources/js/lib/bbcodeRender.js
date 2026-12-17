@@ -30,8 +30,9 @@ const TABLE_PARTS = new Set(['table', 'tr']);
 const TRIM_END = new Set([...BLOCK, 'li', 'td', 'th']);
 
 // One opening or closing tag. The option stops at "]" or a line end, so a broken tag cannot run on through the post. The
-// second form is XenForo's [IMG width="322px" height="auto"], the only tag here that takes named options.
-export const TAG = /\[(\/?)([a-z]+|\*)(?:=([^\]\r\n]*))?\]|\[(img)(\s[^\]\r\n]*)\]/gi;
+// second form is XenForo's [IMG width="322px" height="auto"], and a table cell's [TD colspan="3"], the tags here that
+// take named options: a cell's are read past, as a plain [TABLE] cannot merge cells.
+export const TAG = /\[(\/?)([a-z]+|\*)(?:=([^\]\r\n]*))?\]|\[(img|td|th)(\s[^\]\r\n]*)\]/gi;
 
 // The largest side, in pixels, an [IMG] may be given.
 const MAX_IMG_PX = 1000;
@@ -190,9 +191,19 @@ const TAGS = {
     '*': (option) => option === undefined && { tag: 'li' },
     table: (option) => option === undefined && { tag: 'table' },
     tr: (option) => option === undefined && { tag: 'tr' },
-    td: (option) => option === undefined && { tag: 'td' },
-    th: (option) => option === undefined && { tag: 'th' },
+    td: (option) => cell('td', option),
+    th: (option) => cell('th', option),
 };
+
+// A table cell. Only an [XTABLE] cell can span columns ({td=colspan:3}); {@link expandXtable} hands that on with a mark
+// no post carries, so a [TD=colspan:3] written in a plain [TABLE], which the forum would not merge, stays text.
+const XTABLE_SPAN = /^\uE003span:(\d{1,2})$/;
+function cell(tag, option) {
+    if (option === undefined) return { tag };
+    const span = Number(option.match(XTABLE_SPAN)?.[1] ?? 0);
+
+    return span > 1 ? { tag, attrs: { colspan: String(span) } } : null;
+}
 
 /**
  * What a tag becomes in the preview, given its lower-case name and its option as written after the "=" (undefined when
@@ -379,19 +390,23 @@ export function parseBbcode(source) {
 // The forum's [XTABLE] add-on (B/2-7 feedback): a table written [XTABLE]{tbody}{tr}{td}...{/td}{/tr}{/tbody}[/XTABLE],
 // its rows and cells in braces, each cell perhaps with options ({td=width:120;align:center}). A post pasted from the forum
 // keeps it as written; for the preview, each complete [XTABLE] is read as the [TABLE] it draws: {thead} and {tbody} go,
-// rows and cells become [TR], [TD] and [TH], and the options are dropped, since the preview sizes a table itself. Only
-// the braces inside a closed [XTABLE] are read, so braces anywhere else stay text.
+// rows and cells become [TR], [TD] and [TH], and the options are dropped, since the preview sizes a table itself, all but
+// a cell's colspan. Only the braces inside a closed [XTABLE] are read, so braces anywhere else stay text.
 const XTABLE = /\[xtable(?:=[^\]\r\n]*)?\]([\s\S]*?)\[\/xtable\]/gi;
-const XTABLE_PART = /\{(\/?)(thead|tbody|tfoot|tr|td|th)(?:=[^{}\r\n]*)?\}/gi;
+const XTABLE_PART = /\{(\/?)(thead|tbody|tfoot|tr|td|th)(=[^{}\r\n]*)?\}/gi;
+const XTABLE_COLSPAN = /(?:^=|[|;])\s*colspan\s*:\s*(\d{1,2})\s*(?:[|;]|$)/i;
 
 export function expandXtable(source) {
     if (!/\[xtable/i.test(source)) return source;
 
     return source.replace(XTABLE, (_whole, inner) => {
-        const body = inner.replace(XTABLE_PART, (_part, slash, name) => {
+        const body = inner.replace(XTABLE_PART, (_part, slash, name, options) => {
             const lower = name.toLowerCase();
+            if (['thead', 'tbody', 'tfoot'].includes(lower)) return '';
+            // A cell's colspan is kept, since it decides the table's shape; the other options are dropped.
+            const span = !slash && (lower === 'td' || lower === 'th') && options ? Number(options.match(XTABLE_COLSPAN)?.[1] ?? 0) : 0;
 
-            return ['thead', 'tbody', 'tfoot'].includes(lower) ? '' : `[${slash}${lower}]`;
+            return span > 1 ? `[${lower}=\uE003span:${span}]` : `[${slash}${lower}]`;
         });
 
         return `[table]${body}[/table]`;

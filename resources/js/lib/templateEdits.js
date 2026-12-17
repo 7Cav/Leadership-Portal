@@ -7,6 +7,7 @@
 import { contextAt, buildDoc, tokenize } from './templateDoc';
 import { bbcodeElement, safeLink } from './bbcodeRender';
 import { isShortname, isWordCharacter } from './forumEmoji';
+import { QUALIFICATION_WIDTH } from './bbcode';
 
 /** @typedef {{source: string, start: number, end: number}} Edited */
 
@@ -268,7 +269,10 @@ export function insertImage(source, start, end, address) {
     const written = String(address).trim();
     if (!ONE_CODE.test(written) && !usableAddress(written)) return null;
 
-    return replace(source, start, end, `[img]${written}[/img]`);
+    // The skill badge at the width a roll call shows it by default ({@link QUALIFICATION_WIDTH}), so the size is there to change.
+    const open = written === '{{qualification}}' ? `[img width="${QUALIFICATION_WIDTH}" height="auto"]` : '[img]';
+
+    return replace(source, start, end, `${open}${written}[/img]`);
 }
 
 /**
@@ -329,7 +333,8 @@ function cellsOf(row) {
     });
 }
 
-const rowsOf = (table) => table.children.flatMap((child) => (child.type === 'section' ? child.children : [child])).filter((child) => child.type === 'tag');
+// The rows of a table, those inside its sections too (the trooper loop, and a row shown only for some troopers in it).
+const rowsOf = (node) => node.children.flatMap((child) => (child.type === 'section' ? rowsOf(child) : [child])).filter((child) => child.type === 'tag');
 
 // The cell at `place`, its column, and the rows of its table that are as wide as its own.
 function column(source, place) {

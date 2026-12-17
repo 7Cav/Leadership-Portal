@@ -1311,6 +1311,10 @@ function confirmDelete() {
                             ><RankInsignia :rank="selectedUnit.lead_standin.rank ?? null" class="mr-1" />{{ selectedUnit.lead_standin.displayName }} ({{ selectedUnit.lead_standin.billetShort }}, acting
                             {{ selectedUnit.lead_standin.actingFor }})</template
                         >
+                        <template v-else-if="selectedUnit.lead_from_above"
+                            ><RankInsignia :rank="selectedUnit.lead_from_above.rank ?? null" class="mr-1" />{{ selectedUnit.lead_from_above.displayName }} (acting {{ selectedUnit.lead_from_above.actingFor }}, via
+                            {{ selectedUnit.lead_from_above.via }})</template
+                        >
                         <span v-else-if="selectedUnit.lead_vacant" class="text-warning">{{ selectedUnit.vacancy_label ?? selectedUnit.lead_vacant_label ?? 'Vacant' }}</span>
                         <span v-else class="text-muted-foreground">None</span>
                     </span>
@@ -1405,7 +1409,8 @@ function confirmDelete() {
                     :editable="isAdmin && !!selectedUnit.overseeable"
                 >
                     <span data-testid="detail-oversight">
-                        <template v-if="selectedUnit.oversight">{{ selectedUnit.oversight.displayName }}<template v-if="!selectedUnit.oversight.serving"> (not serving)</template></template>
+                        <template v-if="selectedUnit.oversight"
+                            ><RankInsignia :rank="selectedUnit.oversight.rank ?? null" class="mr-1" />{{ selectedUnit.oversight.displayName }}<template v-if="!selectedUnit.oversight.serving"> (not serving)</template></template>
                         <span v-else class="text-warning">Vacant</span>
                     </span>
                     <template #editor>
