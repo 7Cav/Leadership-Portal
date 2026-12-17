@@ -3,7 +3,7 @@
         { "name": "plain text with no tags", "template": "[B]Roll call[/B]" },
         { "name": "an empty-looking skeleton", "template": "[CENTER][/CENTER]" },
         { "name": "top-level values", "template": "{{unit}} ROLL CALL | {{week}} ({{count}} troopers, {{signed}} signed, {{attended}} attended)" },
-        { "name": "every top-level value", "template": "{{unit}}{{unit_name}}{{nickname}}{{week}}{{week_start}}{{week_end}}{{count}}{{signed}}{{attended}}{{training_date}}{{training_topic}}{{coc}}{{events}}{{classes}}{{patch}}" },
+        { "name": "every top-level value", "template": "{{unit}}{{unit_name}}{{nickname}}{{week}}{{week_start}}{{week_end}}{{count}}{{signed}}{{attended}}{{training_date}}{{training_topic}}{{coc}}{{coc_levels}}{{events}}{{classes}}{{events_and_classes}}{{patch}}" },
         { "name": "the chain of command anywhere, filtered, as a section, and inside the trooper loop", "template": "[B]Chain of command[/B]\n{{coc}}\n{{coc|upper}}{{#coc}}Set{{/coc}}{{^coc}}None{{/coc}}{{#troopers}}{{coc}}{{/troopers}}" },
         { "name": "the training date and topic anywhere, filtered, as a section, and inside the trooper loop", "template": "Training: {{training_date}} · {{training_topic|upper}}\n{{#training_topic}}Topic: {{training_topic}}{{/training_topic}}{{^training_date}}No practice this week{{/training_date}}\n{{#troopers}}{{name}} ({{training_date}}){{/troopers}}" },
         { "name": "each trooper's live result images in an [IMG] tag", "template": "{{#troopers}}{{name}} [IMG]{{rc_image}}[/IMG] [IMG]{{sp_image}}[/IMG]\n{{/troopers}}" },
@@ -29,6 +29,9 @@
         { "name": "braces around a value are plain text", "template": "{{{unit}}}" },
         { "name": "the week's events printed anywhere, filtered, and inside the trooper loop", "template": "[B]Events[/B]\n{{events}}\n{{events|upper}}{{#troopers}}{{events}}{{/troopers}}" },
         { "name": "an events loop with its values, and the empty week", "template": "[LIST]{{#events}}[*]{{event_start}} [url={{event_url}}]{{event_name|upper}}[/url]{{#event_name}}!{{/event_name}}{{unit}}{{/events}}[/LIST]{{^events}}No events this week.{{/events}}" },
+        { "name": "events and classes together printed, and their loop with the event values", "template": "[B]This week[/B]\n{{events_and_classes}}\n[LIST]{{#events_and_classes}}[*]{{event_start}}: [url={{event_url}}]{{event_name}}[/url]{{/events_and_classes}}[/LIST]{{^events_and_classes}}Nothing this week.{{/events_and_classes}}" },
+        { "name": "rank as insignia and name in columns of their own", "template": "{{#troopers}}[tr][td]{{rank_insignia}}[/td][td]{{rank_short}}[/td][td]{{name_link}}[/td][/tr]{{/troopers}}" },
+        { "name": "the chain of command by level, shown only when there is one", "template": "{{#coc_levels}}[B]CHAIN OF COMMAND[/B]\n{{coc_levels|upper}}{{/coc_levels}}" },
         { "name": "the week's classes printed, and a classes loop with the event values", "template": "[B]Classes[/B]\n{{classes}}\n[LIST]{{#classes}}[*]{{event_start}}: [url={{event_url}}]{{event_name}}[/url]{{/classes}}[/LIST]{{^classes}}No classes this week.{{/classes}}" }
     ],
     "invalid": [
@@ -67,6 +70,8 @@
         { "name": "the trooper loop inside the events loop", "template": "{{#events}}{{^troopers}}x{{/troopers}}{{/events}}", "error": "cannot go inside", "message": "\"{{#troopers}}\" cannot go inside \"{{#events}}\"." },
         { "name": "an events loop inside itself", "template": "{{#events}}{{#events}}x{{/events}}{{/events}}", "error": "cannot be nested inside itself", "message": "\"{{#events}}\" cannot be nested inside itself." },
         { "name": "the classes loop inside the events loop", "template": "{{#events}}{{#classes}}x{{/classes}}{{/events}}", "error": "cannot go inside", "message": "\"{{#classes}}\" cannot go inside \"{{#events}}\"." },
+        { "name": "the events and classes loop inside the troopers loop", "template": "{{#troopers}}{{#events_and_classes}}x{{/events_and_classes}}{{/troopers}}", "error": "cannot go inside", "message": "\"{{#events_and_classes}}\" cannot go inside \"{{#troopers}}\"." },
+        { "name": "an event value outside every event loop", "template": "{{event_name}}", "error": "can only be used inside {{#events}}", "message": "\"event_name\" can only be used inside {{#events}}." },
         { "name": "a trooper value in the classes loop", "template": "{{#classes}}{{rank}}{{/classes}}", "error": "can only be used inside {{#troopers}}", "message": "\"rank\" can only be used inside {{#troopers}}." }
     ]
 }

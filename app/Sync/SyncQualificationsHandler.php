@@ -43,7 +43,7 @@ class SyncQualificationsHandler
         $run = $this->syncRuns->open(SyncRun::SOURCE_QUALIFICATIONS, $triggeredBy);
 
         try {
-            $read = $this->cav->fetchAwards(array_map(fn (QualificationBadge $badge) => $badge->value, QualificationBadge::cases()));
+            $read = $this->cav->fetchAwards(QualificationBadge::allNames());
 
             $trooperIds = $this->troopers->idsByCavId(array_keys($read->awardsByCavId));
             $byTrooper = [];

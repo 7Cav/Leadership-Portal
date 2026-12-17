@@ -33,6 +33,28 @@ it('prints the chain of command as the roll call does, vacant and acting include
     );
 });
 
+it('prints the chain of command grouped by level under a bold heading each, for {{coc_levels}} (17DEC26)', function () {
+    $chain = [
+        ['role' => 'Assistant Section Leader', 'holders' => [], 'acting' => false, 'level' => 'section'],
+        ['role' => 'Section Leader', 'holders' => [['rank' => 'Sergeant', 'name' => 'Jay.JH', 'url' => 'https://7cav.us/rosters/profile?uniqueid=1']], 'acting' => false, 'level' => 'section'],
+        ['role' => 'Platoon Leader', 'holders' => [], 'acting' => false, 'level' => 'platoon'],
+        ['role' => 'Battalion Commanding Officer', 'holders' => [], 'acting' => false, 'level' => 'battalion'],
+    ];
+
+    expect(IcsMessage::chainLevelsText($chain))->toBe(
+        "[b]Section Leadership:[/b]\n"
+        ."Assistant Section Leader: Vacant\n"
+        ."Section Leader: [url=https://7cav.us/rosters/profile?uniqueid=1]Sergeant Jay.JH[/url]\n"
+        ."[b]Platoon Leadership:[/b]\n"
+        ."Platoon Leader: Vacant\n"
+        ."[b]Battalion Leadership:[/b]\n"
+        .'Battalion Commanding Officer: Vacant'
+    )
+        ->and(IcsMessage::problem('{{coc_levels}}'))->toBeNull()
+        ->and(IcsMessage::sectionValues(null, $chain, null)['coc_levels'])->toBe(IcsMessage::chainLevelsText($chain))
+        ->and(IcsMessage::chainLevelsText([]))->toBe('');
+});
+
 it('prints the patch as an image only for an address the post may carry', function () {
     expect(IcsMessage::sectionValues(null, [], 'https://portal.example/patches/12.png')['patch'])->toBe('[img]https://portal.example/patches/12.png[/img]')
         ->and(IcsMessage::sectionValues(null, [], null)['patch'])->toBe('')

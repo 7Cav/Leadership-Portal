@@ -180,5 +180,7 @@ it('sends the chain to the rollcall page as chainOfCommand', function () {
     // An explicit week: on a Saturday the bare URL redirects to the closing week while its report is due.
     $this->actingAs($admin)->get("/rollcall/{$this->section->id}?week=".WeekOf::start(now())->toDateString())->assertInertia(fn (Assert $page) => $page
         ->has('chainOfCommand', 10)
-        ->where('chainOfCommand.1', ['role' => 'Section Leader', 'holders' => [['rank' => 'Sergeant', 'name' => 'Vasquez.R', 'url' => cocMilpac(2)]], 'acting' => false]));
+        ->where('chainOfCommand.1', ['role' => 'Section Leader', 'holders' => [['rank' => 'Sergeant', 'name' => 'Vasquez.R', 'url' => cocMilpac(2)]], 'acting' => false, 'level' => 'section'])
+        ->where('chainOfCommand.2.level', 'platoon')
+        ->where('chainOfCommand.9.level', 'battalion'));
 });

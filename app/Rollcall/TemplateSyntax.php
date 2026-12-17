@@ -10,28 +10,28 @@ namespace App\Rollcall;
  *
  * The language is Mustache's core and nothing more, so it cannot run code:
  *   {{name}} and {{name|upper}}   print a value
- *   {{#name}} ... {{/name}}       repeat for each trooper (`troopers`), event (`events`) or class (`classes`), or
- *                                 show when a flag or value is set
+ *   {{#name}} ... {{/name}}       repeat for each trooper (`troopers`), event (`events`), class (`classes`) or
+ *                                 both (`events_and_classes`), or show when a flag or value is set
  *   {{^name}} ... {{/name}}       show when it is not set
  * Every name comes from the fixed lists below.
  */
 final class TemplateSyntax
 {
     /** Names printable anywhere in a template. */
-    public const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch'];
+    public const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'coc_levels', 'events', 'classes', 'events_and_classes', 'count', 'signed', 'attended', 'patch'];
 
     /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
     public const TOP_FLAGS = ['fireteams_shown'];
 
     /**
-     * The lists a template may repeat over: the troopers, the week's calendar events (#751), and apart from them the
-     * week's classes (14DEC26). `events` and `classes` are also values, which print each one on its own line. Lists do
-     * not nest.
+     * The lists a template may repeat over: the troopers, the week's calendar events (#751), apart from them the week's
+     * classes (14DEC26), and both together in start order (17DEC26). `events`, `classes` and `events_and_classes` are
+     * also values, which print each one on its own line. Lists do not nest.
      */
-    public const LISTS = ['troopers', 'events', 'classes'];
+    public const LISTS = ['troopers', 'events', 'classes', 'events_and_classes'];
 
     /** Names printable inside {{#troopers}}. */
-    public const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'qualification', 'qualification_name', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
+    public const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 
     /**
      * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged
@@ -39,13 +39,13 @@ final class TemplateSyntax
      */
     public const ROW_FLAGS = ['sp_present', 'sp_missed', 'sp_excused', 'sp_makeup', 'sp_attached', 'sp_loa', 'sp_unmarked', 'rc_yes', 'rc_no', 'rc_makeup_requested', 'rc_excused', 'rc_loa', 'rc_unsigned', 'is_sl', 'is_asl', 'is_ftl'];
 
-    /** Names printable inside {{#events}} (#751) and {{#classes}}. */
+    /** Names printable inside {{#events}} (#751), {{#classes}} and {{#events_and_classes}}. */
     public const EVENT_STRINGS = ['event_name', 'event_start', 'event_url'];
 
     public const FILTERS = ['upper', 'lower'];
 
     /** What each list repeats for, in the message that says it cannot be printed. */
-    private const EACH = ['troopers' => 'trooper', 'events' => 'event', 'classes' => 'class'];
+    private const EACH = ['troopers' => 'trooper', 'events' => 'event', 'classes' => 'class', 'events_and_classes' => 'event or class'];
 
     /**
      * A template an Admin can start from when a company has none: the mockup's post, with a table of troopers and a
@@ -177,7 +177,7 @@ BBCODE;
      */
     private static function inLists(): array
     {
-        return ['troopers' => [...self::ROW_STRINGS, ...self::ROW_FLAGS], 'events' => self::EVENT_STRINGS, 'classes' => self::EVENT_STRINGS];
+        return ['troopers' => [...self::ROW_STRINGS, ...self::ROW_FLAGS], 'events' => self::EVENT_STRINGS, 'classes' => self::EVENT_STRINGS, 'events_and_classes' => self::EVENT_STRINGS];
     }
 
     /**
