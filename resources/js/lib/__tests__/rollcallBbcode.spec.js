@@ -431,6 +431,32 @@ describe("the week's calendar events in the post (#751)", () => {
         );
         expect(rollcallContext(input()).classes).toEqual([]);
     });
+
+    it('prints events and classes together in start order with {{events_and_classes}} (17DEC26)', () => {
+        const week = [
+            { name: '2-7 Battalion FTX', start: '2026-12-18T02:00:00Z', url: 'https://7cav.us/events/3/', kind: 'ftx' },
+            { name: '[HLLV] Operation Tunnel Trap Tuesday', start: '2026-12-15T23:00:00Z', url: 'https://7cav.us/events/1/', kind: 'operation' },
+            { name: 'VCTS | Basic Leadership Course', start: '2026-12-16T02:00:00Z', url: 'https://7cav.us/events/2/', kind: 'class' },
+        ];
+        const context = rollcallContext({ ...input(), events: week });
+
+        expect(context.events_and_classes.map((event) => event.event_name)).toEqual(['[HLLV] Operation Tunnel Trap Tuesday', 'VCTS | Basic Leadership Course', '2-7 Battalion FTX']);
+        expect(rollcallPost(resolved('This week\n{{events_and_classes}}'), { ...input(), events: week }).text).toBe(
+            [
+                'This week',
+                '15DEC26 2300Z (TUE): [url=https://7cav.us/events/1/][HLLV\uFF3D Operation Tunnel Trap Tuesday[/url]'.replace('[HLLV', '[\u200BHLLV'),
+                '16DEC26 0200Z (WED): [url=https://7cav.us/events/2/]VCTS | Basic Leadership Course[/url]',
+                '18DEC26 0200Z (FRI): [url=https://7cav.us/events/3/]2-7 Battalion FTX[/url]',
+            ].join('\n'),
+        );
+        expect(rollcallPost(resolved('{{#events_and_classes}}[*]{{event_name}}{{/events_and_classes}}{{^events_and_classes}}None{{/events_and_classes}}'), input()).text).toBe('None');
+    });
+
+    it('hands {{coc_levels}} the same chain as {{coc}}', () => {
+        const chainOfCommand = [{ role: 'Section Leader', holders: [], acting: false, level: 'section' }];
+
+        expect(rollcallPost(resolved('{{coc_levels}}'), { ...input(), chainOfCommand }).text).toBe('[b]Section Leadership:[/b]\nSection Leader: Vacant');
+    });
 });
 
 describe('late signatures stay out of the post (0.9.0)', () => {
