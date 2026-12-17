@@ -13,6 +13,12 @@ import { rankIndex } from './roster';
 // ASL the company lets lead one), `fireteam` the letter of the fireteam they lead (0 = Alpha), and `fireteamLeaderId`
 // the leader of the fireteam they are in, all from the server (`App\Rollcall\SectionFireteams`). With FTLs not shown,
 // an FTL is listed with everyone else and no fireteam is named.
+//
+// A section that groups by flights (`flights`, 17DEC26: a DCS section unless told otherwise) has no fireteams. Each
+// trooper may hold a seat instead, `flight` and `seat`, written "1-2"; seat 1 leads its flight, and a flight needs no
+// lead. With flights shown, `leaders_first` lists the SL, the ASL, the flight leads by flight, then everyone else;
+// `by_fireteam` ("by flight") lists the SL and ASL who have no seat, then every seat in order (1-1, 1-2, ... 2-1), then
+// everyone with no seat.
 
 export const ROLE_LABELS = { sl: 'SL', asl: 'ASL', ftl: 'FTL' };
 
@@ -75,7 +81,9 @@ export function bySeniority(a, b) {
  * @param {object[]} troopers the rollcall rows
  * @param {{show?: boolean, order?: 'leaders_first'|'by_fireteam'}} fireteams how the section shows fireteams
  */
-export function orderTroopers(troopers, { show = false, order = 'leaders_first' } = {}) {
+export function orderTroopers(troopers, { show = false, order = 'leaders_first', flights = false } = {}) {
+    if (flights) return orderByFlight(troopers, { show, order });
+
     const group = (trooper) => GROUP[shownRole(trooper, show)] ?? 3;
     const byRank = [...troopers].sort((a, b) => group(a) - group(b) || bySeniority(a, b));
     if (!show) return byRank;
@@ -166,4 +174,80 @@ export function roleLabel(trooper, names) {
     if (title) return team ? `${title} (FTL ${team})` : title;
 
     return team ? `FTL ${team}` : '';
+}
+
+/** Whether the trooper holds a flight seat. */
+export function seated(trooper) {
+    return Number.isInteger(trooper.flight) && Number.isInteger(trooper.seat);
+}
+
+/** Whether the trooper leads their flight: they sit in its seat 1. */
+export function leadsFlight(trooper) {
+    return seated(trooper) && trooper.seat === 1;
+}
+
+/** How a seat is written: "1-2" for flight 1, seat 2. Empty for a trooper with no seat. */
+export function seatLabel(trooper) {
+    return seated(trooper) ? `${trooper.flight}-${trooper.seat}` : '';
+}
+
+const bySeat = (a, b) => a.flight - b.flight || a.seat - b.seat;
+
+function orderByFlight(troopers, { show, order }) {
+    const group = (trooper) => GROUP[trooper.role === 'sl' || trooper.role === 'asl' ? trooper.role : null] ?? 3;
+    const byRank = [...troopers].sort((a, b) => group(a) - group(b) || bySeniority(a, b));
+    if (!show) return byRank;
+
+    if (order !== 'by_fireteam') {
+        const tier = (trooper) => (group(trooper) < 3 ? group(trooper) : leadsFlight(trooper) ? 2 : 3);
+
+        return byRank.sort((a, b) => tier(a) - tier(b) || (tier(a) === 2 ? bySeat(a, b) : 0) || bySeniority(a, b));
+    }
+
+    const seats = byRank.filter(seated).sort(bySeat);
+
+    return [
+        ...byRank.filter((trooper) => !seated(trooper) && group(trooper) < 3),
+        ...seats,
+        ...byRank.filter((trooper) => !seated(trooper) && group(trooper) === 3),
+    ];
+}
+
+/**
+ * The flights a section has now, in number order: `{ flight, seats }`, where `seats[0]` is the trooper in seat 1 (the
+ * lead) and so on, `null` for an empty seat. A flight shows while at least one seat is filled.
+ *
+ * @param {object[]} troopers
+ * @param {number} seatsPerFlight
+ * @returns {{flight: number, seats: (object|null)[]}[]}
+ */
+export function flightList(troopers, seatsPerFlight = 4) {
+    const byFlight = new Map();
+    for (const trooper of troopers.filter(seated)) {
+        if (!byFlight.has(trooper.flight)) byFlight.set(trooper.flight, Array(seatsPerFlight).fill(null));
+        byFlight.get(trooper.flight)[trooper.seat - 1] = trooper;
+    }
+
+    return [...byFlight].sort(([a], [b]) => a - b).map(([flight, seats]) => ({ flight, seats }));
+}
+
+/** The number a new flight would take: the first one no trooper sits in. */
+export function nextFlight(troopers) {
+    const taken = new Set(troopers.filter(seated).map((trooper) => trooper.flight));
+    let next = 1;
+    while (taken.has(next)) next++;
+
+    return next;
+}
+
+/**
+ * How the post names a trooper's role in a section that flies: "Section Leader", "Assistant Section Leader",
+ * "Flight Lead" for seat 1 while flights are shown, or "Section Leader (Flight Lead)". Empty for everyone else.
+ */
+export function flightRoleLabel(trooper, show) {
+    const title = COMMAND_TITLES[trooper.role];
+    const lead = show && leadsFlight(trooper);
+    if (title) return lead ? `${title} (Flight Lead)` : title;
+
+    return lead ? 'Flight Lead' : '';
 }

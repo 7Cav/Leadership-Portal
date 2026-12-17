@@ -46,6 +46,7 @@ const readOnlyNote = computed(() => {
 });
 
 const company = computed(() => props.fireteams.company);
+const groupingEnforced = computed(() => company.value?.flights !== null && company.value?.flights !== undefined);
 const showEnforced = computed(() => company.value?.show !== null && company.value?.show !== undefined);
 const orderEnforced = computed(() => company.value?.order !== null && company.value?.order !== undefined);
 
@@ -124,6 +125,8 @@ function setRole(trooper, value) {
     send('', { trooper_id: trooper.id, role: role || null, leader_id: leader ? Number(leader) : null });
 }
 
+// Switching the section to flights (17DEC26): the page then shows the flight controls in place of these.
+const setGrouping = (flights) => canEdit.value && !groupingEnforced.value && flights !== Boolean(props.fireteams.flights) && send('/options', { flights });
 const setShow = (show) => canEdit.value && !showEnforced.value && show !== props.fireteams.show && send('/options', { show });
 const setOrder = (order) => canEdit.value && !orderEnforced.value && order !== props.fireteams.order && send('/options', { order });
 
@@ -134,8 +137,9 @@ const policyShowValue = computed(() => (company.value?.show === true ? 'shown' :
 
 function setPolicy(field, raw) {
     if (!canEditPolicy.value) return;
-    const policy = { show: company.value.show ?? null, order: company.value.order ?? null, sl_asl_lead: company.value.slAslLead ?? false };
+    const policy = { show: company.value.show ?? null, order: company.value.order ?? null, sl_asl_lead: company.value.slAslLead ?? false, flights: company.value.flights ?? null };
     if (field === 'show') policy.show = POLICY_SHOW[raw] ?? null;
+    if (field === 'flights') policy.flights = { yes: true, no: false }[raw] ?? null;
     if (field === 'order') policy.order = raw || null;
     if (field === 'sl_asl_lead') policy.sl_asl_lead = raw === 'yes';
     send('/policy', policy);
@@ -157,6 +161,25 @@ const segment =
         <p class="px-4 pt-0.5 text-caption text-muted-foreground" data-testid="fireteams-summary">{{ summary }}</p>
 
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 pt-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="fireteams-grouping-label" class="text-caption text-muted-foreground">Group by</span>
+                <div class="inline-flex gap-0.5 rounded-md bg-muted p-0.5" role="group" aria-labelledby="fireteams-grouping-label" data-testid="fireteams-grouping">
+                    <button
+                        v-for="option in [{ value: false, label: 'Fireteams' }, { value: true, label: 'Flights' }]"
+                        :key="option.label"
+                        type="button"
+                        :class="segment"
+                        :aria-pressed="Boolean(fireteams.flights) === option.value"
+                        :disabled="!canEdit || groupingEnforced || busy"
+                        :title="readOnlyNote ?? undefined"
+                        @click="setGrouping(option.value)"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
+                <span v-if="groupingEnforced" class="text-caption text-muted-foreground">Set by company</span>
+            </div>
+
             <div class="flex flex-wrap items-center gap-2">
                 <span id="fireteams-show-label" class="text-caption text-muted-foreground">Fireteam leaders</span>
                 <div class="inline-flex gap-0.5 rounded-md bg-muted p-0.5" role="group" aria-labelledby="fireteams-show-label" data-testid="fireteams-show">
@@ -294,7 +317,20 @@ const segment =
             <p class="flex items-center gap-2 text-caption font-semibold">
                 <PhBuildings class="size-4 text-muted-foreground" aria-hidden="true" />Company policy, every section in {{ company.designation }}
             </p>
-            <div class="mt-2 grid gap-2 sm:grid-cols-3">
+            <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <label class="grid gap-1 text-caption text-muted-foreground">
+                    Fireteams or flights
+                    <NativeSelect
+                        :model-value="company.flights === true ? 'yes' : company.flights === false ? 'no' : ''"
+                        :disabled="busy"
+                        data-testid="fireteams-policy-grouping"
+                        @update:model-value="(value) => setPolicy('flights', value)"
+                    >
+                        <option value="">Each section chooses</option>
+                        <option value="yes">Flights on every section</option>
+                        <option value="no">Fireteams on every section</option>
+                    </NativeSelect>
+                </label>
                 <label class="grid gap-1 text-caption text-muted-foreground">
                     Fireteam leaders
                     <NativeSelect
