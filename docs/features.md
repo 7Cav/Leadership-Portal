@@ -647,6 +647,19 @@ existing Steam links" (or Epic) with how many troopers it would link: one click 
 already on another game, audited, and it never runs on its own. It only adds rows, never changes one: a trooper already linked on that game, one with two
 different IDs of that account elsewhere, or one whose ID another trooper holds there, is left out.
 
+### Airframes and vehicles on the roll call
+
+A platoon's leadership, or anyone commanding a unit above a section, keeps a list of approved airframes or vehicles on
+the unit roster's Admin tab (`airframe_lists`, `SetAirframeList`, audited `airframe_list.set` / `airframe_list.removed`).
+A section uses the nearest list up its chain (`SectionAirframes::effective()`); a section has no list of its own. Where
+a section has a list, its leaders and anyone above them pick one per trooper on the roll call's post step
+(`trooper_airframes`, one row per trooper kept across moves, `SetTrooperAirframe`, audited `airframe.set`). Only a name
+on the section's list can be picked; a name later taken off the list stays on the troopers who have it until changed.
+
+Roll call templates print the pick with `{{airframe}}` or `{{vehicle}}` (the same value) inside `{{#troopers}}`, the
+list's word with `{{airframe_label}}` (Airframe or Vehicle), and `{{#airframes_shown}}` is set only for a section that
+has a list. The ICS message has `{{airframe}}` and `{{vehicle}}` too.
+
 ### Skill badges on the roll call
 
 `{{qualification}}` in a roll call template prints the image of each trooper's skill badge, and `{{qualification_name}}`
