@@ -216,6 +216,14 @@ describe('rollcallContext (3.11)', () => {
         expect(rollcallPost(resolved('{{#troopers}}{{airframe}}{{/troopers}}'), input([{ ...t(1, 'Lindalen.S', 'unsigned', null), airframe: '[b]F-15E' }])).text).not.toContain('[b]');
     });
 
+    it('prints each trooper\'s aviator callsign as {{wings_callsign}}, inert, and empty without one (17DEC26)', () => {
+        const template = resolved('{{#troopers}}{{name}} {{#wings_callsign}}{{wings_callsign}}{{/wings_callsign}}{{^wings_callsign}}-{{/wings_callsign}}\n{{/troopers}}');
+        const troopers = [{ ...t(1, 'Lindalen.S', 'unsigned', null), wingsCallsign: 'Viper' }, t(2, 'Skinner.C', 'unsigned', null)];
+
+        expect(rollcallPost(template, input(troopers)).text).toBe('Lindalen.S Viper\nSkinner.C -\n');
+        expect(rollcallPost(resolved('{{#troopers}}{{wings_callsign}}{{/troopers}}'), input([{ ...t(1, 'Lindalen.S', 'unsigned', null), wingsCallsign: '[b]Viper' }])).text).not.toContain('[b]');
+    });
+
     it('gives each trooper their rank insignia for {{rank_icon}}, only an https URL on 7cav.us, else empty', () => {
         const icon = (rankIcon) => rollcallContext(input([{ ...t(1, 'Vasquez.R', 'unsigned', null), rankIcon }])).troopers[0].rank_icon;
 

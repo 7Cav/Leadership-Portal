@@ -91,6 +91,8 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
             // The airframe or vehicle picked for them from the section's approved list (`SectionAirframes`), one value under two names.
             airframe,
             vehicle: airframe,
+            // Their aviator callsign in the section's AO (`TrooperCallsigns`); the story behind it never reaches this page.
+            wings_callsign: typeof trooper.wingsCallsign === 'string' ? trooper.wingsCallsign : '',
             name: displayName(trooper),
             // The same name, which `{{name_link}}` links to `milpac_url` as it prints (`nameLink()`).
             name_link: displayName(trooper),

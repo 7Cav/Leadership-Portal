@@ -38,6 +38,7 @@ final class RollcallRoster
         private readonly SectionQualifications $qualifications,
         private readonly MakeupEvidence $makeupEvidence,
         private readonly SectionAirframes $airframes,
+        private readonly TrooperCallsigns $callsigns,
     ) {}
 
     /**
@@ -123,6 +124,7 @@ final class RollcallRoster
         $badges = $this->qualifications->forSection($section, $placed);
         $placedIds = $placed->pluck('id')->map(fn ($id) => (int) $id)->all();
         $airframes = $this->airframes->namesFor($placedIds);
+        $wingsCallsigns = $this->callsigns->forSection($section, $placedIds);
         $classes = $this->makeupEvidence->classesSeen($placedIds, $weekStart);
         // The platoon FTXs the servers saw them at (13DEC26), but not the one standing in for this section's own practice.
         $ownFtx = $practice?->replaced_by_ftx_id;
@@ -148,6 +150,9 @@ final class RollcallRoster
             // The airframe or vehicle their section leaders picked from the approved list ({@see SectionAirframes}), printed
             // by `{{airframe}}` and `{{vehicle}}`; null with none.
             'airframe' => $airframes[$trooper->id] ?? null,
+            // Their aviator callsign in the AO of this section ({@see TrooperCallsigns}), printed by `{{wings_callsign}}`; null
+            // with none. Never its story, which is for the AO's HQ alone.
+            'wingsCallsign' => $wingsCallsigns[$trooper->id] ?? null,
             'name' => $trooper->username,
             'displayName' => $trooper->display_name,
             // Their milpac page, linked by the template's `{{name_link}}` and printed by `{{milpac_url}}`.
