@@ -33,6 +33,7 @@ final class IcsMessage
         'from_unit' => 'Where a trooper who transferred in came from, such as 1/1/A/1-7. Empty for anyone else',
         'sptime' => "The section's weekly practice slot, such as Thursdays 0200Z. Empty when none is set",
         'coc' => "The section's chain of command up to its battalion, one line per billet, each holder linked to their milpac",
+        'coc_levels' => 'The same chain of command grouped by level, each under a bold heading: Section Leadership, Platoon Leadership, Company Leadership, Battalion Leadership',
         'patch' => "The section's unit patch as an image, its own or the nearest unit above it that has one. Nothing when none has one",
     ];
 
@@ -40,7 +41,7 @@ final class IcsMessage
      * The codes whose value is already BBCode the portal built ({@see sectionValues()}): printed as they are, not made
      * inert, since the names and words inside them were made inert when they were built.
      */
-    private const BUILT = ['coc', 'patch'];
+    private const BUILT = ['coc', 'coc_levels', 'patch'];
 
     /** The weekday names `{{sptime}}` prints, 0 Sunday to 6 Saturday, as `SectionPracticeSlot::weekday`. */
     private const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
@@ -102,8 +103,8 @@ final class IcsMessage
      *
      * @param  ?Unit  $platoon  the section's parent, for the nickname when the section has none of its own.
      * @param  ?string  $fromUnit  where a trooper who transferred in came from, for `{{from_unit}}`.
-     * @param  array{sptime?: string, coc?: string, patch?: string}  $sectionValues  the section's own codes, the same for
-     *                                                                               every trooper: {@see sectionValues()}.
+     * @param  array{sptime?: string, coc?: string, coc_levels?: string, patch?: string}  $sectionValues  the section's own
+     *                                                                                                    codes, the same for every trooper: {@see sectionValues()}.
      */
     public static function render(string $body, Trooper $trooper, Unit $section, ?Unit $platoon, string $sender, ?string $fromUnit = null, array $sectionValues = []): string
     {
@@ -119,8 +120,9 @@ final class IcsMessage
             'from_unit' => (string) $fromUnit,
             'sptime' => '',
             'coc' => '',
+            'coc_levels' => '',
             'patch' => '',
-            ...array_intersect_key($sectionValues, array_flip(['sptime', 'coc', 'patch'])),
+            ...array_intersect_key($sectionValues, array_flip(['sptime', 'coc', 'coc_levels', 'patch'])),
         ];
 
         return preg_replace_callback(self::CODE, function (array $match) use ($values) {
@@ -137,14 +139,15 @@ final class IcsMessage
      * as {@see ChainOfCommand::lines()} gives it, and the patch address as {@see SectionPatch::url()} gives it.
      *
      * @param  ?array{0: int, 1: int}  $slot  the slot as `[weekday, startMinute]`, or null when none is set.
-     * @param  list<array{role: string, holders: list<array{rank: string, name: string, url: string}>, acting: bool}>  $chain
-     * @return array{sptime: string, coc: string, patch: string}
+     * @param  list<array{role: string, holders: list<array{rank: string, name: string, url: string}>, acting: bool, level?: string}>  $chain
+     * @return array{sptime: string, coc: string, coc_levels: string, patch: string}
      */
     public static function sectionValues(?array $slot, array $chain, ?string $patchUrl): array
     {
         return [
             'sptime' => self::practiceTime($slot),
             'coc' => self::chainText($chain),
+            'coc_levels' => self::chainLevelsText($chain),
             'patch' => $patchUrl !== null && preg_match(self::OWN_IMAGE, $patchUrl) === 1 ? "[img]{$patchUrl}[/img]" : '',
         ];
     }
@@ -177,6 +180,35 @@ final class IcsMessage
             return self::inert($line['role']).': '.($names === [] ? 'Vacant' : implode(', ', $names))
                 .(($line['acting'] ?? false) && $names !== [] ? ' (acting)' : '');
         }, $chain));
+    }
+
+    /** The heading `{{coc_levels}}` puts above each level's billets, as `bbcode.js` `LEVEL_HEADINGS`. */
+    private const LEVEL_HEADINGS = ['section' => 'Section Leadership', 'platoon' => 'Platoon Leadership', 'company' => 'Company Leadership', 'battalion' => 'Battalion Leadership'];
+
+    /**
+     * `{{coc_levels}}` as the roll call prints it (`bbcode.js` `chainLevelsText()`): the lines of {@see chainText()}
+     * grouped by level, each level under `[b]Section Leadership:[/b]` and so on. A line with no level stays under the
+     * heading before it.
+     *
+     * @param  list<array{role: string, holders: list<array{rank: string, name: string, url: string}>, acting: bool, level?: string}>  $chain
+     */
+    public static function chainLevelsText(array $chain): string
+    {
+        $out = [];
+        $level = null;
+
+        foreach ($chain as $line) {
+            $own = $line['level'] ?? null;
+
+            if ($own !== null && $own !== $level && isset(self::LEVEL_HEADINGS[$own])) {
+                $out[] = '[b]'.self::LEVEL_HEADINGS[$own].':[/b]';
+                $level = $own;
+            }
+
+            $out[] = self::chainText([$line]);
+        }
+
+        return implode("\n", $out);
     }
 
     /** A milpac link the message may carry, as `bbcode.js` `LINK`. */
