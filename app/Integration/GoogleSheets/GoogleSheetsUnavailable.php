@@ -24,7 +24,7 @@ class GoogleSheetsUnavailable extends RuntimeException
 
     public static function httpError(int $status): self
     {
-        return new self("Google Sheets answered HTTP {$status} to the row append.");
+        return new self("Google Sheets answered HTTP {$status} to the row write.");
     }
 
     public static function refused(string $why): self

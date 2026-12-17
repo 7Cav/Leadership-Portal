@@ -12,9 +12,11 @@ use Saloon\Traits\Plugins\HasTimeout;
 
 /**
  * The Google Sheets API (AD-3), reached only from {@see GoogleSheetsApi} with a short-lived service account token.
- * Append-only: a boot hook refuses, before anything is sent, anything but a POST to
- * `/v4/spreadsheets/{id}/values/{range}:append`, so no request built here can read, clear or delete anything in the
- * sheet. Redirects are not followed ({@see RefusesRedirects}).
+ * Rows only: a boot hook refuses, before anything is sent, anything but a POST to
+ * `/v4/spreadsheets/{id}/values/{range}:append` (a new row) or a PUT to `/v4/spreadsheets/{id}/values/{range}` (the
+ * row an earlier append returned, overwritten when the report is edited). The range sits encoded in one path segment,
+ * so a literal `:` there would be another method (`:clear`, `:batchClear`) and is refused: no request built here can
+ * read, clear or delete anything in the sheet. Redirects are not followed ({@see RefusesRedirects}).
  */
 class GoogleSheetsConnector extends Connector
 {
@@ -42,11 +44,17 @@ class GoogleSheetsConnector extends Connector
     {
         $uri = $pendingRequest->getUri();
 
-        if ($pendingRequest->getMethod() !== Method::POST
+        $path = match ($pendingRequest->getMethod()) {
+            Method::POST => '#^/v4/spreadsheets/[^/:]+/values/[^/:]+:append$#',
+            Method::PUT => '#^/v4/spreadsheets/[^/:]+/values/[^/:]+$#',
+            default => null,
+        };
+
+        if ($path === null
             || $uri->getScheme() !== 'https'
             || $uri->getHost() !== 'sheets.googleapis.com'
-            || preg_match('#^/v4/spreadsheets/[^/]+/values/[^/]+:append$#', $uri->getPath()) !== 1) {
-            throw GoogleSheetsUnavailable::refused('only row appends are sent');
+            || preg_match($path, $uri->getPath()) !== 1) {
+            throw GoogleSheetsUnavailable::refused('only row appends and row updates are sent');
         }
     }
 }
