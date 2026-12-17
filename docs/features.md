@@ -653,7 +653,9 @@ different IDs of that account elsewhere, or one whose ID another trooper holds t
 its name. The badges come from the awards on the milpacs, read from the full Cav roster once a day
 (`portal:sync-qualifications`, `SyncQualificationsHandler`) into `trooper_qualifications`; only the badges in
 `QualificationBadge` are kept. An Admin can queue a read at once with Read skill badges now on Settings > Roster sync,
-which also shows when the last read finished.
+which also shows when the last read finished. A bare `[img]{{qualification}}[/img]` shows the badge 60px wide
+(`QUALIFICATION_WIDTH` in `bbcode.js`), since the milpac images are large; an `[img width="..."]` of the template's own
+wins. Image in the editor's toolbar writes the 60px width into the template.
 
 - Which badge: the trooper's MOS picks a ladder (aviation 15A, 153A, 155A, 155F, 15T: Master, Senior and Army Aviator,
   then the Aircrew badges; armor and cavalry 19A, 19C, 19D, 19K: Cavalry Spurs; medics 67A, 68W: Combat Field Medical, then
