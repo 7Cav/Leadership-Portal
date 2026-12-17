@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLogEntry;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
+use App\Models\FlightSeat;
 use App\Models\Game;
 use App\Models\GameIdentityText;
 use App\Models\GamePlayerDismissal;
@@ -227,6 +228,10 @@ class AuditLogController extends Controller
             $target instanceof PortalRoleGrant => [
                 'href' => route('settings.staff-grants', [], false),
                 'label' => 'Staff grants',
+            ],
+            $target instanceof FlightSeat && $target->section !== null => [
+                'href' => route('rollcall.show', ['unit' => $target->section_id], false),
+                'label' => "{$unit($target->section)} flights",
             ],
             $target instanceof FireteamAssignment && $target->section !== null => [
                 'href' => route('rollcall.show', ['unit' => $target->section_id], false),

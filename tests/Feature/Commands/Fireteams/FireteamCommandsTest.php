@@ -426,11 +426,11 @@ describe('a company\'s fireteam policy', function () {
 
         $repo = app(FireteamRepository::class);
         expect(FireteamSetting::effective($repo->settingFor($this->company->id), $repo->settingFor($this->section->id)))
-            ->toBe(['show' => false, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false]);
+            ->toBe(['show' => false, 'order' => FireteamOrder::LeadersFirst, 'slAslLead' => false, 'flights' => false]);
 
         setPolicy($admin, $this->company->id, show: null, order: null);
 
         expect(FireteamSetting::effective($repo->settingFor($this->company->id), $repo->settingFor($this->section->id)))
-            ->toBe(['show' => true, 'order' => FireteamOrder::ByFireteam, 'slAslLead' => false]);
+            ->toBe(['show' => true, 'order' => FireteamOrder::ByFireteam, 'slAslLead' => false, 'flights' => false]);
     });
 });

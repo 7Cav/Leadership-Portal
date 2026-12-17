@@ -10,6 +10,7 @@ use App\Models\CrossSectionSighting;
 use App\Models\ExcusedWeekOverride;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
+use App\Models\FlightSeat;
 use App\Models\Game;
 use App\Models\GamePlayerDismissal;
 use App\Models\GameServer;
@@ -76,6 +77,7 @@ class Eloquent implements AuditLogRepository
         'PortalRoleGrant' => [PortalRoleGrant::class, []],
         'FireteamAssignment' => [FireteamAssignment::class, ['section']],
         'FireteamSetting' => [FireteamSetting::class, ['unit']],
+        'FlightSeat' => [FlightSeat::class, ['section']],
         'PlatoonTrainingTopic' => [PlatoonTrainingTopic::class, ['unit']],
         'TrainingPlan' => [TrainingPlan::class, ['unit']],
         'UnitGuidon' => [UnitGuidon::class, ['unit']],
@@ -346,6 +348,7 @@ class Eloquent implements AuditLogRepository
             ->orWhere($about('TrooperCourse', TrooperCourse::query()->whereIn('trooper_id', $troopers())))
             ->orWhere($about('FireteamAssignment', FireteamAssignment::query()->whereIn('section_id', $units())))
             ->orWhere($about('FireteamSetting', FireteamSetting::query()->whereIn('unit_id', $units())))
+            ->orWhere($about('FlightSeat', FlightSeat::query()->whereIn('section_id', $units())))
             ->orWhere($about('PlatoonTrainingTopic', PlatoonTrainingTopic::query()->whereIn('unit_id', $units())))
             ->orWhere($about('TrainingPlan', TrainingPlan::query()->whereIn('unit_id', $units())))
             ->orWhere($about('UnitGuidon', UnitGuidon::query()->whereIn('unit_id', $units())))

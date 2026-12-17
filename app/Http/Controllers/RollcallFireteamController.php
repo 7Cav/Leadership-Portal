@@ -9,10 +9,13 @@ use App\Commands\Fireteams\SetCompanyFireteamPolicy;
 use App\Commands\Fireteams\SetCompanyFireteamPolicyHandler;
 use App\Commands\Fireteams\SetFireteamRole;
 use App\Commands\Fireteams\SetFireteamRoleHandler;
+use App\Commands\Fireteams\SetFlightSeat;
+use App\Commands\Fireteams\SetFlightSeatHandler;
 use App\Commands\Fireteams\SetSectionFireteamOptions;
 use App\Commands\Fireteams\SetSectionFireteamOptionsHandler;
 use App\Models\FireteamOrder;
 use App\Models\FireteamRole;
+use App\Models\FlightSeat;
 use App\Models\Unit;
 use App\Models\User;
 use App\Repositories\TrooperRepository;
@@ -71,13 +74,38 @@ class RollcallFireteamController extends Controller
     }
 
     /**
-     * The section's own choices: whether FTLs are shown (`show`) and where (`order`). Either may be left out.
+     * Seat a trooper in the section's flights (17DEC26): `flight` 1 to 9 and `seat` 1 to 4, or both null for no seat.
+     */
+    public function seat(Request $request, int $unit, SetFlightSeatHandler $handler): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'trooper_id' => ['required', 'integer'],
+            'flight' => ['present', 'nullable', 'integer', 'min:1', 'max:'.FlightSeat::MAX_FLIGHTS, 'required_with:seat'],
+            'seat' => ['present', 'nullable', 'integer', 'min:1', 'max:'.FlightSeat::SEATS, 'required_with:flight'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        return $this->attempt($request->user(), $unit, fn () => $handler->handle($request->user(), new SetFlightSeat(
+            $unit,
+            (int) $request->input('trooper_id'),
+            $request->filled('flight') ? (int) $request->input('flight') : null,
+            $request->filled('seat') ? (int) $request->input('seat') : null,
+        )));
+    }
+
+    /**
+     * The section's own choices: whether FTLs are shown (`show`), where (`order`), and whether it groups by flights
+     * (`flights`). Any may be left out, not all.
      */
     public function options(Request $request, int $unit, SetSectionFireteamOptionsHandler $handler): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'show' => ['required_without:order', 'boolean'],
-            'order' => ['required_without:show', Rule::enum(FireteamOrder::class)],
+            'show' => ['required_without_all:order,flights', 'boolean'],
+            'order' => ['required_without_all:show,flights', Rule::enum(FireteamOrder::class)],
+            'flights' => ['required_without_all:show,order', 'boolean'],
         ]);
 
         if ($validator->fails()) {
@@ -88,13 +116,14 @@ class RollcallFireteamController extends Controller
             $unit,
             $request->has('show') ? $request->boolean('show') : null,
             FireteamOrder::tryFrom((string) $request->input('order')),
+            $request->has('flights') ? $request->boolean('flights') : null,
         )));
     }
 
     /**
      * The policy of the company `$unit` sits under: `show` true, false or null, `order` `leaders_first` or null (null
      * leaves that choice to the sections), and `sl_asl_lead`, whether the SL and ASL may lead a fireteam. All three are
-     * given each time.
+     * given each time. `flights` true, false or null (each section chooses) is changed only when it is sent.
      */
     public function policy(Request $request, int $unit, SetCompanyFireteamPolicyHandler $handler): JsonResponse
     {
@@ -102,6 +131,7 @@ class RollcallFireteamController extends Controller
             'show' => ['present', 'nullable', 'boolean'],
             'order' => ['present', 'nullable', Rule::enum(FireteamOrder::class)],
             'sl_asl_lead' => ['required', 'boolean'],
+            'flights' => ['sometimes', 'nullable', 'boolean'],
         ]);
 
         if ($validator->fails()) {
@@ -127,6 +157,8 @@ class RollcallFireteamController extends Controller
             $request->input('show') === null ? null : $request->boolean('show'),
             FireteamOrder::tryFrom((string) $request->input('order')),
             $request->boolean('sl_asl_lead'),
+            $request->input('flights') === null ? null : $request->boolean('flights'),
+            $request->exists('flights'),
         )));
     }
 
@@ -141,6 +173,7 @@ class RollcallFireteamController extends Controller
             return response()->json(['message' => $e->getMessage()], 403);
         } catch (InvalidFireteamException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
+
         } catch (Throwable $e) {
             report($e);
 
@@ -151,7 +184,7 @@ class RollcallFireteamController extends Controller
     }
 
     /**
-     * @return array{fireteams: array<string, mixed>, troopers: list<array{id: int, role: ?string, leadsFireteam: bool, fireteam: ?int, fireteamLeaderId: ?int}>}
+     * @return array{fireteams: array<string, mixed>, troopers: list<array{id: int, role: ?string, leadsFireteam: bool, fireteam: ?int, fireteamLeaderId: ?int, flight: ?int, seat: ?int}>}
      */
     private function state(User $user, Unit $section): array
     {
