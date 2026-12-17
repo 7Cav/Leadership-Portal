@@ -19,6 +19,7 @@ use App\Models\Template;
 use App\Models\TemplateVersion;
 use App\Models\TrainingPlan;
 use App\Models\Trooper;
+use App\Models\TrooperCallsign;
 use App\Models\TrooperCourse;
 use App\Models\TrooperGameIdentity;
 use App\Models\Unit;
@@ -206,7 +207,7 @@ class AuditLogController extends Controller
                 'label' => $unit($target),
             ],
             $target instanceof Trooper => $this->trooperLink($target),
-            ($target instanceof TrooperGameIdentity || $target instanceof TrooperCourse) && $target->trooper !== null => $this->trooperLink($target->trooper),
+            ($target instanceof TrooperGameIdentity || $target instanceof TrooperCourse || $target instanceof TrooperCallsign) && $target->trooper !== null => $this->trooperLink($target->trooper),
             $target instanceof TemplateVersion && $target->template !== null => [
                 'href' => $this->templateHref($target->template),
                 'label' => "{$this->templateLabel($target->template, $unit)}, version {$target->version}",

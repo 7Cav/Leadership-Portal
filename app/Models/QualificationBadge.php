@@ -32,6 +32,12 @@ enum QualificationBadge: string
     /** The medical MOS codes: medical officer and combat medic. */
     private const MEDICAL = ['67A', '68W'];
 
+    /** Whether the badge is a set of wings: an Aviator or Aircrew badge, which an aviator callsign asks for (17DEC26). */
+    public function isWings(): bool
+    {
+        return in_array($this, [self::MasterAviator, self::SeniorAviator, self::ArmyAviator, self::MasterAircrew, self::SeniorAircrew, self::Aircrew], true);
+    }
+
     /**
      * The badges that count for a trooper with this MOS, highest first. Empty for an MOS with no badge, or none.
      *

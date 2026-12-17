@@ -4,6 +4,7 @@ use App\Http\Controllers\ActAsController;
 use App\Http\Controllers\AirframeController;
 use App\Http\Controllers\Auth\ForumAuthController;
 use App\Http\Controllers\BookmarkController;
+use App\Http\Controllers\CallsignController;
 use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\DemoRecordsController;
 use App\Http\Controllers\DiscordPingController;
@@ -284,6 +285,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // One trooper's milpac (Story 6.3): the page every entry point to a trooper opens. Scope-gated
     // in the controller through the ScopeResolver (AD-8).
     Route::get('/troopers/{trooper}', [TrooperDetailController::class, 'show'])->name('troopers.show');
+    // A trooper's aviator callsign in their AO, with its story (17DEC26): an audited Command for the AO's HQ and Admins.
+    Route::post('/troopers/{trooper}/callsign', [CallsignController::class, 'update'])->whereNumber('trooper')->middleware('throttle:audited-writes')->name('troopers.callsign');
     // The section practices a staff member attended (#448): staff are on no section's rollcall, so the staff member, their
     // staff leader or an Admin enters one on the milpac. Each write is an audited Command whose handler decides who may
     // (Authorization\StaffPracticeAccess); a trooper the viewer cannot see is a 404. On the shared audited-writes throttle.
