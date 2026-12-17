@@ -201,8 +201,22 @@ describe('rollcallContext (3.11)', () => {
             resolved('{{#troopers}}{{#qualification}}[IMG]{{qualification}}[/IMG]{{/qualification}}{{^qualification}}-{{/qualification}} {{name}}\n{{/troopers}}'),
             input([{ ...t(1, 'Forrest.D', 'unsigned', null), qualification: { name: 'Army Aviator Badge', imageUrl: wings } }, t(2, 'Abbasi.M', 'unsigned', null)]),
         );
-        expect(post.text).toContain(`[IMG]${wings}[/IMG] Forrest.D`);
+        expect(post.text).toContain(`[IMG width="60px" height="auto"]${wings}[/IMG] Forrest.D`);
         expect(post.text).toContain('- Abbasi.M');
+    });
+
+    it('shows the skill badge 60px wide when its [IMG] gives no width, and keeps a width the template gives', () => {
+        const wings = 'https://7cav.us/data/roster_awards/0/12.jpg?1741376797';
+        const troopers = [{ ...t(1, 'Forrest.D', 'unsigned', null), qualification: { name: 'Army Aviator Badge', imageUrl: wings } }, t(2, 'Abbasi.M', 'unsigned', null)];
+        const post = (template) => rollcallPost(resolved(`{{#troopers}}${template}|\n{{/troopers}}`), input(troopers)).text;
+
+        // The trooper without a badge gets nothing, as before: the empty image is left out.
+        expect(post('[img]{{qualification}}[/img]').split('\n').sort()).toEqual(['', `[img width="60px" height="auto"]${wings}[/img]|`, '|']);
+        expect(post('[IMG]{{qualification}}[/IMG]')).toContain(`[IMG width="60px" height="auto"]${wings}[/IMG]`);
+        expect(post('[img width="40px" height="auto"]{{qualification}}[/img]')).toContain(`[img width="40px" height="auto"]${wings}[/img]|`);
+        expect(post('[img width="40px" height="auto"]{{qualification}}[/img]')).not.toContain('60px');
+        // Another image keeps the size the forum gives it.
+        expect(post('[img]{{rank_icon}}[/img]{{qualification_name}}')).not.toContain('60px');
     });
 
     it('gives each trooper their rank insignia for {{rank_icon}}, only an https URL on 7cav.us, else empty', () => {
