@@ -146,7 +146,7 @@ const hidden = ref(storedHidden());
 const phone = useMediaQuery('(max-width: 639px)');
 const PHONE_UNDER_NAME = ['billet', 'mos'];
 const shows = (key) => !hidden.value.includes(key) && !(phone.value && PHONE_UNDER_NAME.includes(key));
-const underName = (row) => (phone.value ? [!hidden.value.includes('billet') && billetText(row), !hidden.value.includes('mos') && row.trooper.mos && mosLabel(row.trooper.mos)].filter(Boolean).join(' · ') : '');
+const underName = (row) => (phone.value ? [!hidden.value.includes('billet') && `${billetText(row)}${row.lead && row.trooper.via ? ` via ${row.trooper.via}` : ''}`, !hidden.value.includes('mos') && row.trooper.mos && mosLabel(row.trooper.mos)].filter(Boolean).join(' · ') : '');
 // The shown columns between Trooper and the strip, which a section header row leaves blank.
 const middleSpan = computed(() => ['billet', 'mos', 'status', 'tis', 'tig'].filter(shows).length);
 // Trooper and the "⋯" column, plus whatever is shown.
@@ -294,13 +294,18 @@ const noIdLabel = (rowCounts) => {
 };
 
 // A unit's lead placed somewhere else, or nowhere (`leaderRow`), still heads its group: a pinned row before the rest,
-// left out of the group's counts, which stay those of the troopers placed in it.
+// left out of the group's counts, which stay those of the troopers placed in it. An empty HQ filled from the HQ above
+// (17DEC26) pins its acting lead and then the rest of the filled slots (`teamRows`: Acting XO, Acting 1SG).
 function leadRows(unit, list) {
-    const lead = unit.leaderRow;
-    if (!lead || sort.value || !visible(lead)) return list.map((trooper, index) => memberRow(trooper, list[index + 1]));
+    const pinnedLeads = [unit.leaderRow, ...(unit.teamRows ?? [])].filter((lead) => lead && visible(lead));
+    if (!pinnedLeads.length || sort.value) return list.map((trooper, index) => memberRow(trooper, list[index + 1]));
 
-    return [{ kind: 'member', trooper: lead, lead: true, unitId: unit.id, pinned: true, pinnedLast: !list[0]?.role }, ...list.map((trooper, index) => memberRow(trooper, list[index + 1]))];
+    return [
+        ...pinnedLeads.map((lead, index) => ({ kind: 'member', trooper: lead, lead: true, unitId: unit.id, slot: index, pinned: true, pinnedLast: index === pinnedLeads.length - 1 && !list[0]?.role })),
+        ...list.map((trooper, index) => memberRow(trooper, list[index + 1])),
+    ];
 }
+const pinnedShown = (unit) => [unit.leaderRow, ...(unit.teamRows ?? [])].some((lead) => lead && visible(lead));
 // Tagged leaders (#443) are pinned on top only in the default order; a column sort puts them where they fall.
 function memberRow(trooper, next) {
     const pinned = !sort.value && !!trooper.role;
@@ -315,7 +320,7 @@ const rows = computed(() => {
         const sections = sectionsUnder(unit);
         const all = sections.flatMap((id) => membersBySection.value.get(id) ?? []);
         const shown = all.filter(visible);
-        const leadShown = unit.type === 'section' && !!unit.leaderRow && visible(unit.leaderRow);
+        const leadShown = unit.type === 'section' && pinnedShown(unit);
         if (searching.value && !shown.length && !leadShown) continue;
 
         if (unit.type !== 'section') {
@@ -323,7 +328,7 @@ const rows = computed(() => {
             // HQ staff and group members sit on the unit itself: a group of their own, "Platoon HQ", first under it.
             const own = membersBySection.value.get(unit.id) ?? [];
             const ownShown = own.filter(visible);
-            const leadShown = !!unit.leaderRow && visible(unit.leaderRow);
+            const leadShown = pinnedShown(unit);
             if ((!own.length && !unit.leaderRow) || (searching.value && !ownShown.length && !leadShown)) continue;
             const key = hqKey(unit);
             const open = searching.value || !collapsed.value.has(key);
@@ -450,7 +455,7 @@ function clearAll() {
 }
 
 // The key a row is drawn under: a section and its unit's HQ group never share one.
-const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}` : `member-${row.trooper.id}`) : row.kind === 'section' ? `section-${row.key}` : `group-${row.unit.id}`);
+const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}-${row.slot ?? 0}` : `member-${row.trooper.id}`) : row.kind === 'section' ? `section-${row.key}` : `group-${row.unit.id}`);
 </script>
 
 <template>
@@ -650,7 +655,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                             class="member-row"
                             :class="[row.pinned && 'is-pin', row.pinnedLast && 'is-pin-last', (row.trooper.kpis?.onLoa || row.trooper.departed) && 'is-muted']"
                             data-member
-                            :data-testid="row.lead ? `lead-${row.unitId}` : `trooper-${row.trooper.id}`"
+                            :data-testid="row.lead ? (row.slot ? `lead-${row.unitId}-${row.slot}` : `lead-${row.unitId}`) : `trooper-${row.trooper.id}`"
                         >
                             <td class="sticky left-0">
                                 <!-- "SSG Ruiz.B": the rank dim and inline, the name bold, one link to the trooper page. -->
@@ -666,9 +671,10 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                             </td>
                             <td v-if="shows('billet')">
                                 <span class="inline-flex items-center gap-1.5">
-                                    <span :title="row.trooper.billet && billetText(row) !== row.trooper.billet ? row.trooper.billet : undefined" data-testid="billet"><template v-for="(part, i) in highlightParts(billetText(row), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was || (row.lead && row.trooper.placedIn)">,</template></span>
+                                    <span :title="row.trooper.billet && billetText(row) !== row.trooper.billet ? row.trooper.billet : undefined" data-testid="billet"><template v-for="(part, i) in highlightParts(billetText(row), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was || (row.lead && (row.trooper.placedIn || row.trooper.via))">,</template></span>
                                     <span v-if="row.trooper.was" class="font-mono text-caption text-muted-foreground" :data-testid="`was-${row.trooper.id}`">was: {{ row.trooper.was }}</span>
                                     <span v-if="row.lead && row.trooper.placedIn" class="font-mono text-caption text-muted-foreground" title="Placed in another unit on the roster, listed here as its lead" data-testid="lead-placed-in">placed in {{ row.trooper.placedIn }}</span>
+                                    <span v-else-if="row.lead && row.trooper.via" class="font-mono text-caption text-muted-foreground" title="This HQ has nobody in it, so the HQ above fills its slots in chain-of-command order" data-testid="lead-via">via {{ row.trooper.via }}</span>
                                 </span>
                             </td>
                             <td v-if="shows('mos')" class="text-muted-foreground" data-testid="mos"><template v-if="row.trooper.mos">{{ mosLabel(row.trooper.mos) }}</template><NoValue v-else /></td>
