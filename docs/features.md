@@ -656,8 +656,10 @@ its name. The badges come from the awards on the milpacs, read from the full Cav
 which also shows when the last read finished.
 
 - Which badge: the trooper's MOS picks a ladder (aviation 15A, 153A, 155A, 155F, 15T: Master, Senior and Army Aviator,
-  then the Aircrew badges; armor and cavalry 19A, 19C, 19D, 19K: Cavalry Spurs; medics 67A, 68W: Combat Medical, then
-  Expert Field Medical), and the highest badge held is shown. Any other MOS shows none.
+  then the Aircrew badges; armor and cavalry 19A, 19C, 19D, 19K: Cavalry Spurs; medics 67A, 68W: Combat Field Medical, then
+  Expert Field Medical), and the highest badge held is shown. Any other MOS shows none. Awards are matched by their name
+  on the milpac (Senior Army Aviator Badge, Master Army Aviator Badge, Combat Field Medical Badge); the shorter names the
+  wiki uses are accepted too.
 - Which game: a badge counts only in a section that plays the game it was earned in. The award's citation names the
   game, or else the milpac records dated the day of the award do ("Passed DCS Ground School Evaluation"). When neither
   names a game, the badge counts.
