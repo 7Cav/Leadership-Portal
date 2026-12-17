@@ -58,6 +58,7 @@ import GuidonGenerator from "@/components/roster/GuidonGenerator.vue";
 import PracticeGuestsPanel from "@/components/roster/PracticeGuestsPanel.vue";
 import AccountabilityPanel from "@/components/roster/AccountabilityPanel.vue";
 import PatchPanel from "@/components/roster/PatchPanel.vue";
+import AirframeListPanel from "@/components/roster/AirframeListPanel.vue";
 import PresenceMinimumPanel from "@/components/roster/PresenceMinimumPanel.vue";
 import { useNow } from "@/composables/useNow";
 import { useViewAs } from "@/composables/useViewAs";
@@ -98,6 +99,9 @@ const props = defineProps({
     accountability: { type: Object, default: null },
     // The unit's patch for the Admin tab (#757), for whoever may change it: `{ address, current }`.
     patch: { type: Object, default: null },
+    // A platoon's, or a higher unit's, approved airframes or vehicles for the Admin tab (17DEC26), for whoever commands it:
+    // `{ own, inherited, canEdit }`. Null for a section and for anyone else.
+    airframes: { type: Object, default: null },
     // On a company's or platoon's Admin tab, `{ platoons, sections }` under it the viewer may change, each like `accountability`.
     accountabilityUnits: { type: Object, default: () => ({ platoons: [], sections: [] }) },
     // The Strength tab (`StrengthTrends`): `{ range, weeks, change, children }`, sent only while that tab is open.
@@ -614,6 +618,7 @@ function syncNow() {
                     <Button size="sm" variant="secondary" class="ml-auto" data-testid="roster-guidon" @click="guidonOpen = true"><PhFlag />Edit guidon</Button>
                 </div>
                 <PatchPanel v-if="can.editPatch && patch" :patch="patch" :unit-id="unit.id" />
+                <AirframeListPanel v-if="airframes" :airframes="airframes" :unit-id="unit.id" />
                 <AccountabilityPanel v-if="accountability" :accountability="accountability" :unit-id="unit.id" />
                 <template v-for="group in [{ key: 'platoons', title: 'Platoon HQ' }, { key: 'sections', title: 'Sections' }]" :key="group.key">
                     <div v-if="accountabilityUnits?.[group.key]?.length" class="rounded-md border border-border bg-card p-4" :data-testid="`accountability-${group.key}`">

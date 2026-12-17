@@ -41,6 +41,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import EmptyState from '@/components/EmptyState.vue';
 import MissingIdentities from '@/components/home/MissingIdentities.vue';
 import { missingIdentityGroups } from '@/lib/missingIdentities';
+import AirframePanel from '@/components/rollcall/AirframePanel.vue';
 import FireteamPanel from '@/components/rollcall/FireteamPanel.vue';
 import GuestsPanel from '@/components/rollcall/GuestsPanel.vue';
 import AttendanceSourceLegend from '@/components/attendance/AttendanceSourceLegend.vue';
@@ -188,6 +189,9 @@ const props = defineProps({
     report: { type: Object, default: null },
     // How the post shows fireteams and who may change it (`SectionFireteams::options()` on the server). Null for the picker.
     fireteams: { type: Object, default: null },
+    // The section's approved airframes or vehicles and who may pick (`SectionAirframes::rollcallProps()`, 17DEC26). Null
+    // when no unit up the chain keeps a list, or for the picker.
+    airframes: { type: Object, default: null },
     // The live Signed RC and Attended SP image addresses a template prints as `{{rc_image}}` and `{{sp_image}}` (#641).
     resultImages: { type: Object, default: null },
     // The week's training topic (#703): `{ subject, enforced, platoon, canEdit }`, the weekly report's training subject.
@@ -269,6 +273,15 @@ function onFireteams({ fireteams: options, troopers }) {
         if (saved) Object.assign(row, { role: saved.role, leadsFireteam: saved.leadsFireteam, fireteamLeaderId: saved.fireteamLeaderId });
     }
     fireteams.value = options;
+    if (posted.value && bbcode.value !== before) editedSincePost.value = true;
+}
+
+// An airframe or vehicle was picked (17DEC26): take the pick the server now holds. A post already on the forum shows the
+// old one, so it needs reposting when the BBCode changed.
+function onAirframe({ trooperId, airframe }) {
+    const before = bbcode.value;
+    const row = rows.value.find((trooper) => trooper.id === trooperId);
+    if (row) row.airframe = airframe ?? null;
     if (posted.value && bbcode.value !== before) editedSincePost.value = true;
 }
 
@@ -854,6 +867,7 @@ const rawPost = computed(() =>
               week: props.week,
               troopers: rows.value,
               fireteams: fireteams.value ?? {},
+              airframes: props.airframes,
               resultImages: props.resultImages ?? {},
               chainOfCommand: props.chainOfCommand,
               events: props.events?.state === 'listed' ? (props.events.items ?? []) : [],
@@ -2629,6 +2643,15 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                             :disabled-reason="readOnlyReason"
                             @updated="onFireteams"
                         />
+                        <AirframePanel
+                            v-if="airframes"
+                            :section-id="section.id"
+                            :troopers="orderedRows"
+                            :airframes="airframes"
+                            :editable="editable"
+                            :disabled-reason="readOnlyReason"
+                            @updated="onAirframe"
+                        />
                         <TemplatePick
                             v-if="templatePicker"
                             :picker="templatePicker"
@@ -2699,6 +2722,15 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                 :editable="editable"
                                 :disabled-reason="readOnlyReason"
                                 @updated="onFireteams"
+                            />
+                            <AirframePanel
+                                v-if="airframes"
+                                :section-id="section.id"
+                                :troopers="orderedRows"
+                                :airframes="airframes"
+                                :editable="editable"
+                                :disabled-reason="readOnlyReason"
+                                @updated="onAirframe"
                             />
                             <TemplatePick
                                 v-if="templatePicker"
