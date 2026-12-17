@@ -18,7 +18,7 @@ namespace App\Rollcall;
 final class TemplateSyntax
 {
     /** Names printable anywhere in a template. */
-    public const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch', 'airframe_label'];
+    public const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch', 'airframe_label', 'columns'];
 
     /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
     public const TOP_FLAGS = ['fireteams_shown', 'flights_shown', 'airframes_shown'];

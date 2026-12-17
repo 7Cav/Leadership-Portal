@@ -161,6 +161,7 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         // The section's approved airframes or vehicles (17DEC26): whether it has a list, and the word that list uses.
         airframes_shown: Boolean(airframes),
         airframe_label: airframes?.label ?? '',
+        columns: '',
         troopers: rows,
     };
 }

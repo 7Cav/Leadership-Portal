@@ -380,7 +380,10 @@ On the same page:
   company policy). Fireteams and seats are both kept, so switching back brings the other back. With flights shown,
   the post lists the flight leads above the rest, or every seat in flight order. Templates print `{{flight}}` ("1-2"),
   `{{flight_number}}`, `{{#is_flight_lead}}` and `{{#flight_start}}` (the first trooper of each flight, for a break
-  line) inside `{{#troopers}}`, and `{{#flights_shown}}` outside it.
+  line) inside `{{#troopers}}`, and `{{#flights_shown}}` outside it. `{{columns}}` prints the width of the table it sits
+  in, counted when the post is written out, so a break row spans the table however many columns it has that week
+  (`{td=colspan:{{columns}}}` in an `[XTABLE]`; in a plain `[TABLE]`, which the forum cannot merge, the cell is
+  followed by empty cells instead).
 - Report deadline banner with a link to the section's report.
 
 Only troopers placed in a section are on a roll call. HQ staff, staff departments, ELOA, Reservists and New Recruits are

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../../tests/Fixtures/bbcode-templates.json';
-import { DESCRIBED, EVENT_STRINGS, FILTERS, LABELLED, chainText, codeLabel, eventsText, LISTS, ROW_FLAGS, ROW_STRINGS, TOP_FLAGS, TOP_STRINGS, inert, parse, render, sampleContext, templateLegend } from '../bbcode';
+import { DESCRIBED, EVENT_STRINGS, FILTERS, LABELLED, chainText, codeLabel, eventsText, fillColumns, LISTS, ROW_FLAGS, ROW_STRINGS, TOP_FLAGS, TOP_STRINGS, inert, parse, render, sampleContext, templateLegend } from '../bbcode';
 
 // Story 3.10. The grammar cases are shared with the server's TemplateSyntax (tests/Fixtures/bbcode-templates.json), so the
 // browser and the server accept and refuse the same templates with the same messages.
@@ -490,5 +490,40 @@ describe("the week's calendar events (#751)", () => {
 
         expect(sample.events.length).toBeGreaterThan(0);
         for (const event of sample.events) expect(Object.keys(event).sort()).toEqual([...EVENT_STRINGS].sort());
+    });
+});
+
+describe('{{columns}}, the width of the table it is written in (17DEC26)', () => {
+    const flights = (template, shown = true) => {
+        const sample = sampleContext();
+
+        return render(template, { ...sample, flights_shown: shown }).text;
+    };
+
+    it('spans an [XTABLE] break row across every column shown, counted again when a column is left out', () => {
+        const template = '[XTABLE]{tr}{th}#{/th}{th}Name{/th}{{#flights_shown}}{th}Flight{/th}{{/flights_shown}}{/tr}{tr}{td=colspan:{{columns}}|center}Flight 1{/td}{/tr}{tr}{td}1{/td}{td}Jay{/td}{{#flights_shown}}{td}1-1{/td}{{/flights_shown}}{/tr}[/XTABLE]';
+
+        expect(flights(template)).toContain('{td=colspan:3|center}Flight 1{/td}');
+        expect(flights(template, false)).toContain('{td=colspan:2|center}Flight 1{/td}');
+    });
+
+    it('fills a plain [TABLE] break row with empty cells, the colspan the forum cannot read taken off', () => {
+        const template = '[TABLE][TR][TH]#[/TH][TH]Name[/TH][TH]Flight[/TH][/TR][TR][TD colspan="{{columns}}"]Flight [B]1[/B][/TD][/TR][TR][TD]1[/TD][TD]Jay[/TD][TD]1-1[/TD][/TR][/TABLE]';
+
+        expect(flights(template)).toBe('[TABLE][TR][TH]#[/TH][TH]Name[/TH][TH]Flight[/TH][/TR][TR][TD]Flight [B]1[/B][/TD][TD][/TD][TD][/TD][/TR][TR][TD]1[/TD][TD]Jay[/TD][TD]1-1[/TD][/TR][/TABLE]');
+    });
+
+    it("counts each table on its own, a cell's own colspan as that many, and prints nothing outside a table", () => {
+        const out = flights('{{columns}}[XTABLE]{tr}{td=colspan:2}a{/td}{td}b{/td}{/tr}{tr}{td=colspan:{{columns}}}c{/td}{/tr}[/XTABLE][XTABLE]{tr}{td}a{/td}{/tr}{tr}{td=colspan:{{columns}}}c{/td}{/tr}[/XTABLE]');
+
+        expect(out).toBe('[XTABLE]{tr}{td=colspan:2}a{/td}{td}b{/td}{/tr}{tr}{td=colspan:3}c{/td}{/tr}[/XTABLE][XTABLE]{tr}{td}a{/td}{/tr}{tr}{td=colspan:1}c{/td}{/tr}[/XTABLE]');
+        expect(fillColumns('no code here')).toBe('no code here');
+    });
+
+    it('is not something a trooper name can write', () => {
+        const sample = sampleContext();
+        const text = render('[XTABLE]{{#troopers}}{tr}{td}{{name}}{/td}{/tr}{{/troopers}}[/XTABLE]', { ...sample, troopers: [{ ...sample.troopers[0], name: 'x{{columns}}\uE000columns\uE000' }] }).text;
+
+        expect(text).not.toMatch(/\{td\}x1/);
     });
 });

@@ -17,7 +17,7 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch', 'airframe_label'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'events', 'classes', 'count', 'signed', 'attended', 'patch', 'airframe_label', 'columns'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
 export const TOP_FLAGS = ['fireteams_shown', 'flights_shown', 'airframes_shown'];
 /**
@@ -122,11 +122,15 @@ const MEANINGS = {
     is_flight_lead: ['Leads their flight: sits in its seat 1 (1-1, 2-1 ...), while the section shows flights', '{{#is_flight_lead}}(Lead) {{/is_flight_lead}}'],
     flight_start: [
         'The first trooper listed in their flight, so a template can put a break line above each flight. Lists by flight when the section lists flights by flight',
-        '{{#flight_start}}[tr][td colspan="4"]Flight {{flight_number}}[/td][/tr]{{/flight_start}}',
+        '{{#flight_start}}{tr}{td=colspan:{{columns}}}Flight {{flight_number}}{/td}{/tr}{{/flight_start}}',
     ],
     fireteams_shown: ['The section shows fireteam leaders and has at least one', '{{#fireteams_shown}}[th]Role[/th]{{/fireteams_shown}}'],
     flights_shown: ['The section groups by flights, shows them, and has at least one trooper in a seat', '{{#flights_shown}}[th]Flight[/th]{{/flights_shown}}'],
     airframes_shown: ["The section has an approved list of airframes or vehicles, its platoon's or a unit's above it, so an airframe column only shows where it means something", '{{#airframes_shown}}[th]{{airframe_label}}[/th]{{/airframes_shown}}'],
+    columns: [
+        "The number of columns of the table it is written in, counted when the post is made, so a row of one cell can span the whole table and still fit when a column is added or a column only some sections show is left out. In the forum's [XTABLE] write {td=colspan:{{columns}}}; the forum's plain [TABLE] cannot merge cells, so there [td colspan=\"{{columns}}\"] becomes one cell followed by empty ones to the end of the row",
+        '{tr}{td=colspan:{{columns}}|center}Alpha flight{/td}{/tr}',
+    ],
     upper: ['Prints a value in capitals', '{{week|upper}}'],
     lower: ['Prints a value in lowercase', '{{unit|lower}}'],
 };
@@ -161,6 +165,7 @@ const LABELS = {
     flights_shown: 'Flights shown',
     airframes_shown: 'Airframes in use',
     airframe_label: 'Airframe or Vehicle',
+    columns: 'Table width',
     troopers: 'Each trooper',
     n: 'Row number',
     role: 'Role',
@@ -361,6 +366,8 @@ export function sampleContext() {
         flights_shown: troopers.some((trooper) => trooper.flight !== ''),
         airframes_shown: true,
         airframe_label: example('airframe_label'),
+        // Counted from the table it sits in when the post is written out, so the context holds nothing for it.
+        columns: '',
         troopers,
     };
 }
@@ -562,6 +569,7 @@ function renderNodes(nodes, scopes) {
             if (node.name === 'events' || node.name === 'classes') out += eventsText(value, node.filter);
             else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
             else if (node.name === 'patch') out += patchImage(value);
+            else if (node.name === 'columns') out += COLUMNS_MARK;
             else if (node.name === 'week' && node.filter !== undefined) out += String(value ?? '').split(WEEK_JOIN).map((date) => print(date, node.filter)).join(WEEK_JOIN);
             else out += print(value, node.filter);
         } else if (LISTS.includes(node.name)) {
@@ -601,7 +609,76 @@ export function render(source, context) {
     const parsed = parseOnce(source);
     if (!parsed.ok) return parsed;
 
-    return { ok: true, text: renderNodes(parsed.tree, [context]).replace(EMPTY_IMAGE, '') };
+    return { ok: true, text: fillColumns(renderNodes(parsed.tree, [context])).replace(EMPTY_IMAGE, '') };
+}
+
+// {{columns}} (17DEC26, a DCS lead's flight break rows): what it prints depends on the table around it, which is only
+// known once the whole post is written out, so it leaves this mark and {@link fillColumns} puts the number in. The mark
+// is a private-use character no forum post or milpac name carries.
+const COLUMNS_MARK = '\uE000columns\uE000';
+const TABLE_BLOCK = /\[(x?table)(?:[= ][^\]]*)?\]([\s\S]*?)\[\/\1\]/gi;
+const PARTS = {
+    // The forum's own [TABLE]: [TR], then [TD] or [TH], perhaps with options (`[td colspan="2"]`).
+    table: { row: /(\[tr\])/i, cell: /\[(td|th)((?:[= ][^\]\r\n]*)?)\]/gi },
+    // The [XTABLE] add-on: {tr}, then {td} or {th}, perhaps with options (`{td=colspan:2|center}`).
+    xtable: { row: /(\{tr(?:=[^{}\r\n]*)?\})/i, cell: /\{(td|th)((?:=[^{}\r\n]*)?)\}/gi },
+};
+const SPAN = /colspan\s*[:=]\s*["']?(\d{1,2})/i;
+
+// How many columns each cell of a row takes: its own colspan, or one; null for a cell that spans the table.
+const spans = (row, cell) => [...row.matchAll(cell)].map((match) => (match[2].includes(COLUMNS_MARK) ? null : Number(match[2].match(SPAN)?.[1] ?? 1)));
+const widthOf = (cells) => cells.reduce((sum, span) => sum + (span ?? 1), 0);
+
+/**
+ * Put the number of columns where {{columns}} was written, table by table: the widest row that does not span the table
+ * itself, so a row added under a condition counts only when it is shown. In an [XTABLE] the number goes in as written
+ * (`{td=colspan:5}`). The forum's plain [TABLE] cannot merge cells, so a cell written `[td colspan="{{columns}}"]` loses
+ * the option and is followed by empty cells to the end of its row. Outside a table it prints nothing.
+ *
+ * @param {string} text the post, written out
+ * @returns {string}
+ */
+export function fillColumns(text) {
+    if (!text.includes(COLUMNS_MARK)) return text;
+
+    const filled = text.replace(TABLE_BLOCK, (whole, kind, inner) => {
+        if (!inner.includes(COLUMNS_MARK)) return whole;
+        const { row, cell } = PARTS[kind.toLowerCase()];
+        const parts = inner.split(row);
+        // parts: what comes before the first row, then each row's opening tag and its content in turn.
+        const rows = parts.filter((_part, index) => index % 2 === 0 && index > 0).map((part) => spans(part, cell));
+        const plain = rows.filter((cells) => cells.length > 0 && !cells.includes(null));
+        const columns = Math.max(1, ...(plain.length ? plain : rows).map(widthOf));
+        const open = whole.slice(0, whole.length - inner.length - `[/${kind}]`.length);
+        const close = whole.slice(whole.length - `[/${kind}]`.length);
+
+        if (kind.toLowerCase() === 'xtable') return open + inner.replaceAll(COLUMNS_MARK, String(columns)) + close;
+
+        const body = parts
+            .map((part, index) => {
+                if (index % 2 === 1 || index === 0 || !part.includes(COLUMNS_MARK)) return part;
+                const spanning = [...part.matchAll(cell)].find((match) => match[2].includes(COLUMNS_MARK));
+                if (!spanning) return part;
+                const missing = Math.max(0, columns - widthOf(spans(part, cell)));
+                const name = spanning[1];
+                const after = spanning.index + spanning[0].length;
+                const closing = part.slice(after).search(new RegExp(`\\[/${name}\\]`, 'i'));
+                const end = closing === -1 ? part.length : after + closing + name.length + 3;
+                const padded = part.slice(0, end) + `[${name}][/${name}]`.repeat(missing) + part.slice(end);
+
+                return padded.replace(cell, (tag, cellName, option) => (option.includes(COLUMNS_MARK) ? `[${cellName}${unspanned(option)}]` : tag));
+            })
+            .join('');
+
+        return open + body + close;
+    });
+
+    return filled.replaceAll(COLUMNS_MARK, '');
+}
+
+// A plain [TABLE] cell's options without the colspan the forum would not read.
+function unspanned(option) {
+    return option.replace(new RegExp(`\\s*colspan\\s*=\\s*["']?${COLUMNS_MARK}["']?`, 'gi'), '').replaceAll(COLUMNS_MARK, '');
 }
 
 // An image tag left with no address, its options aside (`[img][/img]`, `[IMG width="11px"] [/IMG]`): a code such as
