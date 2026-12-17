@@ -263,14 +263,20 @@ const fireteams = ref(props.fireteams);
 watch(() => props.fireteams, (value) => (fireteams.value = value));
 const orderedRows = computed(() => orderTroopers(rows.value, fireteams.value ?? {}));
 
-// A fireteam change was saved: take the roles and options the server now holds. A post already on the forum lists
-// the old order, so it needs reposting when the BBCode changed.
+// A fireteam change was saved: take the roles, fireteam letters and options the server now holds. Without the letters
+// a new FTL would have none on screen and the post would hand out the free ones by rank until the page reloaded. A
+// post already on the forum lists the old order, so it needs reposting when the BBCode changed.
 function onFireteams({ fireteams: options, troopers }) {
     const before = bbcode.value;
     const byId = new Map(troopers.map((trooper) => [trooper.id, trooper]));
     for (const row of rows.value) {
         const saved = byId.get(row.id);
-        if (saved) Object.assign(row, { role: saved.role, leadsFireteam: saved.leadsFireteam, fireteamLeaderId: saved.fireteamLeaderId });
+        if (saved) Object.assign(row, {
+                role: saved.role,
+                leadsFireteam: saved.leadsFireteam,
+                fireteam: saved.fireteam ?? null,
+                fireteamLeaderId: saved.fireteamLeaderId,
+            });
     }
     fireteams.value = options;
     if (posted.value && bbcode.value !== before) editedSincePost.value = true;
