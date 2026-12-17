@@ -44,6 +44,23 @@ describe('ClockChangeCard', () => {
         expect(wrapper.emitted('confirmed')[0][0].clockChange.confirmed.moved).toBe(true);
     });
 
+    // A Saturday 2330Z slot kept at its local time moves onto Sunday 0030Z: the moved practice is an hour after the
+    // kept one, not a week early.
+    it('puts a slot moved across the week boundary an hour later, not a week early', () => {
+        const wrapper = mount(ClockChangeCard, {
+            props: {
+                sectionId: 98,
+                week: '2026-10-24',
+                change: { ...CHANGE, slot: [6, 1410], keepLocal: [0, 30] },
+                practiceStart: '2026-10-31T23:30:00Z',
+                timeZone: 'America/New_York',
+            },
+        });
+
+        expect(wrapper.get('[data-testid="clock-change-keep"]').text()).toContain('(Sat 18:30 in New York)');
+        expect(wrapper.get('[data-testid="clock-change-move"]').text()).toContain('(Sat 19:30 in New York)');
+    });
+
     it('tells a section leader the report waits for the platoon leader', () => {
         const wrapper = factory({ canConfirm: false });
 
