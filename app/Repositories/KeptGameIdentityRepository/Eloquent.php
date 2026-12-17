@@ -70,6 +70,13 @@ class Eloquent implements KeptGameIdentityRepository
         DB::transaction(function () use ($kept, $troopers, &$attached, &$conflicts) {
             foreach ($kept as $row) {
                 $matches = $troopers->get($row->cav_name_key) ?? collect();
+
+                // The database compared the names under its own collation (MySQL lets an accent or a trailing space
+                // through); no trooper with exactly this name is not a rejoin, and not a conflict either.
+                if ($matches->isEmpty()) {
+                    continue;
+                }
+
                 $trooperId = $matches->count() === 1 ? (int) $matches->first()->id : null;
                 $owner = TrooperGameIdentity::query()->where('game_id', $row->game_id)->where('platform_id', $row->platform_id)->lockForUpdate()->first();
                 $conflict = match (true) {
