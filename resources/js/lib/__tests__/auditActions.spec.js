@@ -24,6 +24,7 @@ const WRITTEN = [
         'billet.left_unplaced',
         'billet.name_confirmed',
         'billet.unassigned',
+        'callsign.set',
         'changelog.created',
         'changelog.deleted',
         'changelog.deleted_all',

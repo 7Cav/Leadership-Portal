@@ -26,6 +26,7 @@ export const AUDIT_ACTIONS = {
     'billet.left_unplaced': 'Left a billet unplaced',
     'billet.name_confirmed': 'Confirmed a renamed billet',
     'billet.unassigned': 'Unplaced a billet',
+    'callsign.set': 'Set a trooper’s aviator callsign',
     'changelog.created': 'Added a changelog entry',
     'changelog.deleted': 'Deleted a changelog entry',
     'changelog.deleted_all': 'Deleted every changelog entry',
