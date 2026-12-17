@@ -313,6 +313,8 @@ describe('previewing with a real section', function () {
                 'troopers' => $rollcall['troopers'],
                 // How the post shows fireteams, as the rollcall page has it; the preview lets nobody change it.
                 'fireteams' => [...$rollcall['fireteams'], 'can' => ['edit' => false, 'editPolicy' => false]],
+                // The section's approved airframes or vehicles (17DEC26), as the rollcall page has them: none here.
+                'airframes' => $rollcall['airframes'],
             ])
             ->assertJsonPath('section.designation', '2/1/A/1-7')
             ->assertJsonPath('week.date', '2026-10-03')

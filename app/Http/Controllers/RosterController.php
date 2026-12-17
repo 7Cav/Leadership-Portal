@@ -53,6 +53,7 @@ use App\Repositories\UnitLeadRepository;
 use App\Repositories\UnitPatchRepository;
 use App\Repositories\UnitRepository;
 use App\Rollcall\MissingGameIdentities;
+use App\Rollcall\SectionAirframes;
 use App\Support\Time\WeekLabel;
 use App\Support\Time\WeekOf;
 use App\Tutorial\TutorialSandbox;
@@ -182,6 +183,9 @@ class RosterController extends Controller
             'accountability' => $editsAccountability ? $accountability : null,
             // The unit's patch (#757) for the Admin tab, to whoever may change it: what it shows now and where from.
             'patch' => $syncsUnit ? $this->patchProps($selected) : null,
+            // A platoon's, or a higher unit's, approved airframes or vehicles (17DEC26) for the Admin tab, to whoever
+            // commands it. Null for a section, which uses the list above it, and for anyone else.
+            'airframes' => $selected !== null && ! $this->sandbox->entered() ? app(SectionAirframes::class)->rosterProps($selected, $syncsUnit) : null,
             // On a company's or platoon's Admin tab, the platoons and sections under it the viewer may change, the same way,
             // less the empty ones the order of battle leaves out (#442).
             'accountabilityUnits' => $editsAccountability ? $this->shownOnly($this->accountability->children($user, $selected), $shown) : ['platoons' => [], 'sections' => []],

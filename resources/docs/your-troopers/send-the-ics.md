@@ -82,6 +82,7 @@ The section has three messages: one for a new trooper, one for a re-enlistment a
    - `{{sptime}}`: the section's weekly practice slot, such as Thursdays 0200Z, empty when none is set
    - `{{coc}}`: the section's chain of command up to its battalion, one line per billet, each name linked to their milpac
    - `{{patch}}`: the section's unit patch as an image, or nothing when no unit up the chain has one
+   - `{{airframe}}` or `{{vehicle}}`: the airframe or vehicle picked for the trooper on the roll call, empty when none is picked
 4. The 😀 button adds an emoji the forum shows, as its forum code (`:grinning:`, `(y)`), the same as in the roll call templates.
 5. The preview shows the message filled in for a sample trooper, each emoji code as its emoji.
 

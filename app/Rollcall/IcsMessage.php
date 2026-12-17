@@ -35,6 +35,8 @@ final class IcsMessage
         'coc' => "The section's chain of command up to its battalion, one line per billet, each holder linked to their milpac",
         'coc_levels' => 'The same chain of command grouped by level, each under a bold heading: Section Leadership, Platoon Leadership, Company Leadership, Battalion Leadership',
         'patch' => "The section's unit patch as an image, its own or the nearest unit above it that has one. Nothing when none has one",
+        'airframe' => "The airframe or vehicle picked for the trooper on the roll call, from the section's approved list, such as F-15E. Empty when none is picked",
+        'vehicle' => 'The same as {{airframe}}, for units that crew vehicles, such as M1A2 Abrams. Empty when none is picked',
     ];
 
     /**
@@ -105,8 +107,9 @@ final class IcsMessage
      * @param  ?string  $fromUnit  where a trooper who transferred in came from, for `{{from_unit}}`.
      * @param  array{sptime?: string, coc?: string, coc_levels?: string, patch?: string}  $sectionValues  the section's own
      *                                                                                                    codes, the same for every trooper: {@see sectionValues()}.
+     * @param  ?string  $airframe  the airframe or vehicle picked for the trooper ({@see SectionAirframes}), for `{{airframe}}`.
      */
-    public static function render(string $body, Trooper $trooper, Unit $section, ?Unit $platoon, string $sender, ?string $fromUnit = null, array $sectionValues = []): string
+    public static function render(string $body, Trooper $trooper, Unit $section, ?Unit $platoon, string $sender, ?string $fromUnit = null, array $sectionValues = [], ?string $airframe = null): string
     {
         $values = [
             'display_name' => $trooper->display_name,
@@ -118,6 +121,8 @@ final class IcsMessage
             'nickname' => (string) ($section->label ?? $platoon?->label ?? ''),
             'sender' => $sender,
             'from_unit' => (string) $fromUnit,
+            'airframe' => (string) $airframe,
+            'vehicle' => (string) $airframe,
             'sptime' => '',
             'coc' => '',
             'coc_levels' => '',

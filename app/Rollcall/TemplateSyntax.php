@@ -18,10 +18,10 @@ namespace App\Rollcall;
 final class TemplateSyntax
 {
     /** Names printable anywhere in a template. */
-    public const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'coc_levels', 'events', 'classes', 'events_and_classes', 'count', 'signed', 'attended', 'patch'];
+    public const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'coc_levels', 'events', 'classes', 'events_and_classes', 'count', 'signed', 'attended', 'patch', 'airframe_label'];
 
     /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
-    public const TOP_FLAGS = ['fireteams_shown'];
+    public const TOP_FLAGS = ['fireteams_shown', 'airframes_shown'];
 
     /**
      * The lists a template may repeat over: the troopers, the week's calendar events (#751), apart from them the week's
@@ -31,7 +31,7 @@ final class TemplateSyntax
     public const LISTS = ['troopers', 'events', 'classes', 'events_and_classes'];
 
     /** Names printable inside {{#troopers}}. */
-    public const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
+    public const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 
     /**
      * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged

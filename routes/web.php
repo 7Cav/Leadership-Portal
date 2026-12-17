@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActAsController;
+use App\Http\Controllers\AirframeController;
 use App\Http\Controllers\Auth\ForumAuthController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\ChangelogController;
@@ -275,6 +276,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/roster/{unit}/presence-minimum', [RosterPresenceMinimumController::class, 'update'])->middleware('throttle:audited-writes')->name('roster.presence-minimum');
     // A unit's accountability options: an audited Command for Admins, Regimental HQ staff and battalion HQ staff.
     Route::post('/roster/{unit}/accountability', [RosterAccountabilityController::class, 'update'])->middleware('throttle:audited-writes')->name('roster.accountability');
+    // A unit's approved airframes or vehicles (17DEC26): an audited Command for whoever commands a platoon or a unit above it.
+    Route::post('/roster/{unit}/airframes', [AirframeController::class, 'list'])->middleware('throttle:audited-writes')->name('roster.airframes');
     // The shell's trooper search (JSON): troopers in the viewer's scope by username, for a jump to their milpac. It
     // offers only troopers the milpac below would open (ScopeResolver::canSee's rule), throttled per user.
     Route::get('/troopers/search', TrooperSearchController::class)->middleware('throttle:trooper-search')->name('troopers.search');
@@ -339,6 +342,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/rollcall/{unit}/fireteams', [RollcallFireteamController::class, 'role'])->middleware('throttle:audited-writes')->name('rollcall.fireteams.role');
     Route::post('/rollcall/{unit}/fireteams/options', [RollcallFireteamController::class, 'options'])->middleware('throttle:audited-writes')->name('rollcall.fireteams.options');
     Route::post('/rollcall/{unit}/fireteams/policy', [RollcallFireteamController::class, 'policy'])->middleware('throttle:audited-writes')->name('rollcall.fireteams.policy');
+    // A trooper's airframe or vehicle (17DEC26), picked from the section's approved list by whoever commands the section.
+    Route::post('/rollcall/{unit}/airframes', [AirframeController::class, 'trooper'])->middleware('throttle:audited-writes')->name('rollcall.airframes');
     // Guests at this week's practice (JSAM evidence, decided 2026-10-23): a host leader adds a trooper from another
     // section, or takes back one they added. Each write is an audited Command whose handler checks the section's write
     // scope; the picker finds serving troopers outside the leader's scope by username, answering only name, rank and

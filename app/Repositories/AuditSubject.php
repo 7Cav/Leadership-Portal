@@ -2,6 +2,8 @@
 
 namespace App\Repositories;
 
+use App\Models\AirframeKind;
+use App\Models\AirframeList;
 use App\Models\Attendance;
 use App\Models\AttendanceStatus;
 use App\Models\BattalionSetting;
@@ -36,6 +38,7 @@ use App\Models\Template;
 use App\Models\TemplateVersion;
 use App\Models\TrainingPlan;
 use App\Models\Trooper;
+use App\Models\TrooperAirframe;
 use App\Models\TrooperCourse;
 use App\Models\TrooperGameIdentity;
 use App\Models\TrooperPlacement;
@@ -100,6 +103,8 @@ final class AuditSubject
         UnitOversight::class => ['unit', 'trooper'],
         Loa::class => ['trooper'],
         UnitBilletMapping::class => ['unit', 'billet'],
+        AirframeList::class => ['unit'],
+        TrooperAirframe::class => ['trooper'],
     ];
 
     /** The fields shown as before and after, per target class, with the name each reads as. */
@@ -237,6 +242,8 @@ final class AuditSubject
             $target instanceof PortalRoleGrant => 'Staff grant for '.($rel($target, 'user')?->username ?? 'a user').' on '.$unit($rel($target, 'unit')),
             $target instanceof FireteamAssignment => 'Fireteams '.$unit($rel($target, 'section')),
             $target instanceof FireteamSetting => 'Fireteam display '.$unit($rel($target, 'unit')),
+            $target instanceof AirframeList => 'Approved airframes and vehicles '.$unit($rel($target, 'unit')),
+            $target instanceof TrooperAirframe => 'Airframe or vehicle of '.$trooper($rel($target, 'trooper')),
             $target instanceof UnitActingLead => 'Acting lead of '.$unit($rel($target, 'unit')).': '.$trooper($rel($target, 'trooper')),
             $target instanceof UnitOversight => 'Oversight of '.$unit($rel($target, 'unit')).': '.$trooper($rel($target, 'trooper')),
             $target instanceof Loa => 'LOA for '.$trooper($rel($target, 'trooper'))
@@ -310,6 +317,37 @@ final class AuditSubject
                 $list($before) === $list($now) => [],
                 default => [['field' => 'Counts', 'from' => $list($before), 'to' => $list($now)]],
             };
+        }
+
+        // A unit's approved airframes or vehicles (17DEC26): what the list names and the names on it, before and after.
+        // No row means the unit uses the list above it, which reads "none".
+        if ($model instanceof AirframeList) {
+            $kind = fn (mixed $value) => $value === null ? 'none' : ($value instanceof AirframeKind ? $value : AirframeKind::tryFrom((string) $value))?->label() ?? (string) $value;
+            $items = fn (mixed $value) => $value === null ? 'none' : (implode(', ', (array) $value) ?: 'none');
+            $previous = $model->getPrevious();
+            $before = [
+                'kind' => array_key_exists('kind', $previous) ? $previous['kind'] : $model->kind,
+                'items' => array_key_exists('items', $previous) ? json_decode((string) $previous['items'], true) : $model->items,
+            ];
+            $now = ['kind' => $model->kind, 'items' => $model->items];
+
+            if (! $model->exists) {
+                [$before, $now] = [$now, ['kind' => null, 'items' => null]];
+            } elseif ($model->wasRecentlyCreated) {
+                $before = ['kind' => null, 'items' => null];
+            }
+
+            return array_values(array_filter([
+                ['field' => 'Kind', 'from' => $kind($before['kind']), 'to' => $kind($now['kind'])],
+                ['field' => 'Approved', 'from' => $items($before['items']), 'to' => $items($now['items'])],
+            ], fn (array $change) => $change['from'] !== $change['to']));
+        }
+
+        // A trooper's airframe or vehicle (17DEC26), "none" on the side where there was none.
+        if ($model instanceof TrooperAirframe) {
+            $from = $model->wasRecentlyCreated ? null : (array_key_exists('name', $model->getPrevious()) ? $model->getPrevious()['name'] : $model->name);
+
+            return $from === $model->name ? [] : [['field' => 'Airframe or vehicle', 'from' => $from ?? 'none', 'to' => $model->name ?? 'none']];
         }
 
         // A billet an Admin placed or moved on Org structure: the unit before and after, read from the units the write

@@ -103,6 +103,7 @@ use App\Rollcall\MissingGameIdentities;
 use App\Rollcall\ResultImageUrls;
 use App\Rollcall\RollcallGuests;
 use App\Rollcall\RollcallRoster;
+use App\Rollcall\SectionAirframes;
 use App\Rollcall\SectionFireteams;
 use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateResolver;
@@ -279,6 +280,9 @@ class RollcallController extends Controller
             'lastTopic' => $this->cycle->lastTopic($section, $weekStart),
             ...$this->rosterProps($section, $weekStart, $currentWeek),
             'fireteams' => $this->fireteamProps($user, $section),
+            // The section's approved airframes or vehicles (17DEC26): the list its platoon or a unit above keeps, and whether
+            // this viewer may pick one for each trooper. Null when no unit up the chain has a list.
+            'airframes' => app(SectionAirframes::class)->rollcallProps($section, $this->scope->activeViewAs($user) === null && $this->scope->commandsUnit($user, $section)),
             // A clock change where the platoon leader lives, this week or next (16NOV26): the slot to keep or move, and
             // whether this viewer may answer. Null when there is none.
             // Whether cavbot2 is configured (0.9.0): only then does the signatures step offer "Message on Discord" beside the

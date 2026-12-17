@@ -37,6 +37,7 @@ final class RollcallRoster
         private readonly RollcallReplyRepository $replies,
         private readonly SectionQualifications $qualifications,
         private readonly MakeupEvidence $makeupEvidence,
+        private readonly SectionAirframes $airframes,
     ) {}
 
     /**
@@ -121,6 +122,7 @@ final class RollcallRoster
         $guests = $this->sightings->firstGuestInWeek($placed->pluck('id')->all(), $weekStart);
         $badges = $this->qualifications->forSection($section, $placed);
         $placedIds = $placed->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $airframes = $this->airframes->namesFor($placedIds);
         $classes = $this->makeupEvidence->classesSeen($placedIds, $weekStart);
         // The platoon FTXs the servers saw them at (13DEC26), but not the one standing in for this section's own practice.
         $ownFtx = $practice?->replaced_by_ftx_id;
@@ -143,6 +145,9 @@ final class RollcallRoster
             // The highest skill badge their MOS counts, earned in the section's game ({@see SectionQualifications}), printed by
             // `{{qualification}}` (its image) and `{{qualification_name}}`; null with none.
             'qualification' => $badges[$trooper->id] ?? null,
+            // The airframe or vehicle their section leaders picked from the approved list ({@see SectionAirframes}), printed
+            // by `{{airframe}}` and `{{vehicle}}`; null with none.
+            'airframe' => $airframes[$trooper->id] ?? null,
             'name' => $trooper->username,
             'displayName' => $trooper->display_name,
             // Their milpac page, linked by the template's `{{name_link}}` and printed by `{{milpac_url}}`.

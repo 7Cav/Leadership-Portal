@@ -36,6 +36,7 @@ use App\Rollcall\ChainOfCommand;
 use App\Rollcall\IcsArrivals;
 use App\Rollcall\IcsMessage;
 use App\Rollcall\ResolvedTemplate;
+use App\Rollcall\SectionAirframes;
 use App\Rollcall\SectionPatch;
 use App\Rollcall\TemplateResolver;
 use Carbon\CarbonImmutable;
@@ -293,7 +294,10 @@ class IcsController extends Controller
             $this->patch->url($section),
         );
 
-        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $botSends, $botOn, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom, $sectionValues) {
+        // The airframe or vehicle picked for each trooper on the roll call (17DEC26), for `{{airframe}}`.
+        $airframes = app(SectionAirframes::class)->namesFor($ids);
+
+        $rows = $members->map(function (Trooper $trooper) use ($arrivals, $records, $botSends, $botOn, $starts, $names, $user, $section, $platoon, $bodies, $sender, $newFrom, $sectionValues, $airframes) {
             $arrival = $arrivals[$trooper->id];
             $record = $records->get($trooper->id);
             $start = $record === null ? $starts->get($trooper->id) : null;
@@ -331,7 +335,7 @@ class IcsController extends Controller
                     'byName' => $names->get($start->started_by) ?? $start->startedBy?->username,
                     'byYou' => $start->started_by === $user->id,
                 ],
-                'message' => IcsMessage::render($bodies[$arrival['type']->value], $trooper, $section, $platoon, $sender, $arrival['from'], $sectionValues),
+                'message' => IcsMessage::render($bodies[$arrival['type']->value], $trooper, $section, $platoon, $sender, $arrival['from'], $sectionValues, $airframes[$trooper->id] ?? null),
             ];
         })
             // Who still needs it first: new and not sent, then the rest not sent, then those sent, newest arrival first.
