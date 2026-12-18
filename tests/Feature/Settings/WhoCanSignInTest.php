@@ -2,9 +2,13 @@
 
 use App\Authorization\PortalRole;
 use App\Authorization\SignInRoster;
+use App\Commands\SignIn\ConfirmUnheldTitle;
+use App\Commands\SignIn\UndoUnheldTitle;
 use App\Models\AdminBillet;
 use App\Models\AdminBilletStatus;
+use App\Models\AuditLogEntry;
 use App\Models\PortalRoleGrant;
+use App\Models\SignInTitleConfirmation;
 use App\Models\Trooper;
 use App\Models\TrooperStatus;
 use App\Models\Unit;
@@ -163,4 +167,53 @@ it('says when the sign-in rule is off', function () {
 it('is for Admins only', function () {
     $this->actingAs($this->leader)->get(route('settings.who-can-sign-in'))->assertForbidden();
     $this->actingAs($this->granted)->get(route('settings.who-can-sign-in'))->assertForbidden();
+});
+
+it('lets an Admin confirm a title nobody holds, with the reason shown instead of the warning, and take it back', function () {
+    $this->actingAs($this->admin)
+        ->post(route('settings.who-can-sign-in.confirm'), ['title' => 'rdc commander', 'reason' => 'Vacant until the RDC is staffed again'])
+        ->assertRedirect(route('settings.who-can-sign-in'));
+
+    $titles = collect(wcsPage($this->admin)['titles'])->keyBy('title');
+    expect($titles['RDC Commander']['confirmation'])->toMatchArray(['reason' => 'Vacant until the RDC is staffed again', 'by' => 'Admin.A'])
+        ->and($titles['S6 2IC']['confirmation'])->toBeNull();
+
+    $entry = AuditLogEntry::query()->where('action', ConfirmUnheldTitle::ACTION)->sole();
+    expect($entry->reason)->toBe('Vacant until the RDC is staffed again')
+        ->and($entry->actor_id)->toBe($this->admin->id);
+
+    $this->actingAs($this->admin)
+        ->delete(route('settings.who-can-sign-in.unconfirm'), ['title' => 'RDC Commander', 'reason' => 'Someone was named'])
+        ->assertRedirect(route('settings.who-can-sign-in'));
+
+    expect(collect(wcsPage($this->admin)['titles'])->keyBy('title')['RDC Commander']['confirmation'])->toBeNull()
+        ->and(AuditLogEntry::query()->where('action', UndoUnheldTitle::ACTION)->count())->toBe(1)
+        ->and(SignInTitleConfirmation::query()->count())->toBe(0);
+});
+
+it('refuses to confirm a title someone holds, one not on the list, one confirmed already, or without a reason', function () {
+    $confirm = fn (array $data) => $this->actingAs($this->admin)->post(route('settings.who-can-sign-in.confirm'), $data);
+
+    $confirm(['title' => 'DEVCOM Lead', 'reason' => 'x'])->assertSessionHasErrors('title');
+    $confirm(['title' => 'Chief Cook', 'reason' => 'x'])->assertSessionHasErrors('title');
+    $confirm(['title' => 'RDC Commander', 'reason' => ''])->assertSessionHasErrors('reason');
+    $confirm(['title' => 'RDC Commander', 'reason' => 'Vacant'])->assertSessionHasNoErrors();
+    $confirm(['title' => 'RDC Commander', 'reason' => 'Again'])->assertSessionHasErrors('title');
+    $this->actingAs($this->admin)->delete(route('settings.who-can-sign-in.unconfirm'), ['title' => 'S6 2IC', 'reason' => 'x'])->assertSessionHasErrors('title');
+
+    expect(SignInTitleConfirmation::query()->count())->toBe(1)
+        ->and(AuditLogEntry::query()->whereIn('action', [ConfirmUnheldTitle::ACTION, UndoUnheldTitle::ACTION])->count())->toBe(1);
+});
+
+it('hides a confirmation while someone holds the title', function () {
+    SignInTitleConfirmation::query()->create(['title_key' => 'devcom lead', 'title' => 'DEVCOM Lead', 'reason' => 'Old', 'confirmed_by' => $this->admin->id]);
+
+    expect(collect(wcsPage($this->admin)['titles'])->keyBy('title')['DEVCOM Lead']['confirmation'])->toBeNull();
+});
+
+it('lets only an Admin confirm a title', function () {
+    $this->actingAs($this->leader)->post(route('settings.who-can-sign-in.confirm'), ['title' => 'RDC Commander', 'reason' => 'x'])->assertForbidden();
+    $this->actingAs($this->granted)->delete(route('settings.who-can-sign-in.unconfirm'), ['title' => 'RDC Commander', 'reason' => 'x'])->assertForbidden();
+
+    expect(SignInTitleConfirmation::query()->count())->toBe(0);
 });

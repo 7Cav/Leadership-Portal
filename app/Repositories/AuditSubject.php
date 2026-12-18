@@ -34,6 +34,7 @@ use App\Models\RoadmapItem;
 use App\Models\RollcallSignature;
 use App\Models\SectionPractice;
 use App\Models\SectionPracticeSlot;
+use App\Models\SignInTitleConfirmation;
 use App\Models\StaffReport;
 use App\Models\Template;
 use App\Models\TemplateVersion;
@@ -257,6 +258,7 @@ final class AuditSubject
             $target instanceof UnitBilletMapping => 'Billet "'.($rel($target, 'billet')?->title ?? "position {$target->cav_position_id}").'"'
                 .($target->exists ? ' in '.$unit($rel($target, 'unit')) : ''),
             $target instanceof CavBilletAcknowledgement => 'Billet "'.$target->title.'" in two units at once',
+            $target instanceof SignInTitleConfirmation => 'Sign-in title "'.$target->title.'" held by nobody',
             $target instanceof CavBillet => 'Billet "'.$target->title.'"'.($target->group_title !== null ? " in {$target->group_title}" : ''),
             $target instanceof Unit => trim("{$target->callsign} {$target->name}"),
             $target instanceof Trooper => $target->display_name,
@@ -389,6 +391,13 @@ final class AuditSubject
             return $model->exists
                 ? [['field' => 'Acknowledged', 'from' => 'no', 'to' => 'yes']]
                 : [['field' => 'Acknowledged', 'from' => 'yes', 'to' => 'no']];
+        }
+
+        // A sign-in title an Admin confirmed nobody holds on purpose, or whose confirmation they took back (18DEC26).
+        if ($model instanceof SignInTitleConfirmation) {
+            return $model->exists
+                ? [['field' => 'Confirmed held by nobody', 'from' => 'no', 'to' => 'yes']]
+                : [['field' => 'Confirmed held by nobody', 'from' => 'yes', 'to' => 'no']];
         }
 
         // A guest a leader added or took back (#628): the entry names whose attendance changed.
