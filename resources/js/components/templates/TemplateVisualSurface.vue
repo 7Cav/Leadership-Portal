@@ -248,6 +248,13 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
     user-select: all;
 }
 
+.template-visual .tpl-rule {
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    cursor: default;
+}
+
 .template-visual .tpl-if {
     border-bottom: 1px dashed color-mix(in oklab, var(--primary) 70%, transparent);
 }

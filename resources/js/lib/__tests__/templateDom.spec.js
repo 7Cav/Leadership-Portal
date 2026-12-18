@@ -101,6 +101,17 @@ describe('the visual surface', () => {
         expect(close.getAttribute('aria-label')).toBe('End of If Rank insignia, template code {{/rank_icon}}');
     });
 
+    it('draws a divider line as a line that cannot be edited, and drops it whole when it is deleted', () => {
+        const root = surface('a\n[hr][/hr]\nb');
+        const line = root.querySelector('hr');
+
+        expect(line.getAttribute('contenteditable')).toBe('false');
+        expect(line.getAttribute('role')).toBe('separator');
+        expect(readDom(root).source).toBe('a\n[hr][/hr]\nb');
+        line.remove();
+        expect(readDom(root).source).toBe('a\n\nb');
+    });
+
     it('draws what does not nest cleanly as code chips', () => {
         const root = surface('{{#unit}}[B]x{{/unit}} y[/B]');
 
