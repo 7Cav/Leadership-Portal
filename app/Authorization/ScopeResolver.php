@@ -726,6 +726,40 @@ class ScopeResolver
     }
 
     /**
+     * The games whose server stats `$user` may read, as game ids; null for every game. Server stats are for each AO's
+     * leadership and Admins (18DEC26): an Admin (as a read sees it) reads every game; anyone else the game of each AO
+     * they lead. An AO is a unit with a game of its own (only the highest unit playing a game sets one, see
+     * {@see Unit::setsOwnGame()}), and its leadership is whoever commands it or a unit above it (billet, acting lead or
+     * a held billet, never a staff grant), oversees it or a unit above it, or holds a DEVCOM command billet over it
+     * ({@see gameUnitsOf()}). While viewing as someone who is not an Admin: nothing, as the preview stands in for
+     * someone whose AO this check never asked about. Empty for everyone else.
+     *
+     * @return Collection<int, int>|null
+     */
+    public function serverStatsGames(User $user): ?Collection
+    {
+        if ($this->actsAsAdmin($user)) {
+            return null;
+        }
+        if ($this->activeViewAs($user) !== null) {
+            return collect();
+        }
+
+        $leads = $this->commandedUnits($user)->merge($this->gameUnitsOf($user));
+        if ($leads->isEmpty()) {
+            return collect();
+        }
+
+        $reach = $leads->flatMap(fn (Unit $unit) => $this->units->subtreeIds($unit))->flip();
+
+        return $this->units->tree()
+            ->filter(fn (Unit $unit) => $unit->game_id !== null && $reach->has($unit->id))
+            ->map(fn (Unit $unit) => (int) $unit->game_id)
+            ->unique()
+            ->values();
+    }
+
+    /**
      * Whether the user should be treated as an Admin on a read (Story 1.13): whether they are one
      * ({@see isAdmin()}, the flag or an approved billet), unless a view-as preview of a non-Admin is
      * active — then the preview shows what that leader sees, Admin-only screens included. Narrows
