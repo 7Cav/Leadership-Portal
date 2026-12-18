@@ -289,8 +289,25 @@ describe('GameIdentities page', () => {
 
         expect(wrapper.get('[data-testid="view-needs"]').attributes('data-state')).toBe('active');
         expect(wrapper.find('[data-testid="row-3"]').exists()).toBe(false);
-        expect(wrapper.get('[data-testid="row-1"]').findAll('button').map((b) => b.text())).toEqual(['SGT Ortega.M', '7656Steam ID', 'Add']);
+        expect(wrapper.get('[data-testid="row-1"]').findAll('button').map((b) => b.text())).toEqual(['SGT Ortega.M', '7656', 'Add']);
         expect(wrapper.get('[data-testid="row-2"]').findAll('[data-testid^="open-"], [data-testid^="add-"]')).toHaveLength(2);
+    });
+
+    it('shows a name-like ID whole and leaves out the kind on a game that takes one kind', async () => {
+        const platforms = [{ value: 'sc', label: 'Star Citizen', idKinds: ['RSI ID'] }];
+        const troopers = [trooper(1, 'SPC Centurion.K', { sc: { platformId: 'KerbinCenturion', idKind: 'RSI ID' } })];
+        const wrapper = mount(GameIdentities, { props: { platforms, troopers } });
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
+
+        expect(wrapper.get('[data-testid="cell-1-sc"] button').text()).toBe('KerbinCenturion');
+    });
+
+    it('still shortens a Reforger UUID to its end', async () => {
+        const troopers = [trooper(1, 'SGT Ortega.M', { arma: { platformId: '3f2b9c1e-0a4d-4e8b-9f61-2c7d5e8a1b40', idKind: 'Player ID' } })];
+        const wrapper = factory(troopers);
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
+
+        expect(wrapper.get('[data-testid="cell-1-arma"] button').text()).toBe('…8a1b40');
     });
 
     it('lists everyone, linked or not, in the Everyone view', async () => {
