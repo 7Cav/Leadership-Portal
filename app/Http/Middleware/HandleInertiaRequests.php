@@ -147,6 +147,10 @@ class HandleInertiaRequests extends Middleware
             // Whether the sidebar shows Help > Roadmap: Admins, the roadmap editors and S6 HQ, signed in as themselves.
             // Navigation only: every roadmap route checks for itself.
             'canSeeRoadmap' => fn () => $request->user() !== null && $this->roadmap->mayView($request->user()),
+            // Whether the sidebar shows Operations > Server stats to someone who is not an Admin: each AO's leadership
+            // (ScopeResolver::serverStatsGames). An Admin finds it as a tab of Games and servers. Navigation only: the
+            // page checks for itself.
+            'canSeeServerStats' => fn () => $request->user() !== null && ($this->scope->serverStatsGames($request->user())?->isNotEmpty() ?? true),
             'adminBilletsPending' => fn () => $request->user() && $this->scope->actsAsAdmin($request->user()) ? $this->adminBillets->pendingCount() : 0,
             // How many billets wait on Org structure, for the sidebar's count there: placed billets the Cav renamed and
             // new billets nothing places. Only to someone acting as Admin; zero for everyone else.

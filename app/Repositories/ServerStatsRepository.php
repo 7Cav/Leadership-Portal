@@ -9,9 +9,10 @@ use DateTimeInterface;
  * hour at a time, for the Server stats page. Portal-owned (AD-22). `portal:collect-server-stats` is the one writer;
  * `portal:prune-server-stats` deletes what is older than the retention.
  *
- * Every read takes the same filter: hours from `$since` (null for everything kept), and optionally one game or one
- * server. A player is one game's player: `(game_id, platform_id)`. A member is a player whose platform ID is linked to a
- * trooper for that game (a game identity), matched without case as the practice capture does.
+ * Every read takes the same filter: hours from `$since` (null for everything kept), and optionally one game (or a list
+ * of games: the AOs a viewer leads) or one server. A player is one game's player: `(game_id, platform_id)`. A member is
+ * a player whose platform ID is linked to a trooper for that game (a game identity), matched without case as the
+ * practice capture does.
  */
 interface ServerStatsRepository
 {
@@ -36,32 +37,36 @@ interface ServerStatsRepository
     /**
      * The headline numbers: distinct players, how many of them are members, player-hours, and the hours read.
      *
+     * @param  int|list<int>|null  $gameId
      * @return array{players: int, members: int, guests: int, playerHours: int, hoursRead: int, hoursFailed: int, firstHour: ?string}
      */
-    public function summary(?DateTimeInterface $since, ?int $gameId, ?int $serverId): array;
+    public function summary(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId): array;
 
     /**
      * The players seen in the most hours, most first, ties by the latest seen. `$who`: `all`, `members` or `guests`.
      * Each with the name they were last seen under, the trooper they are linked to (members), the hours and distinct
      * days seen, the exact minutes where the source gave them (null when none did) and when they were last seen.
      *
+     * @param  int|list<int>|null  $gameId
      * @return list<array{gameId: int, name: string, trooperId: ?int, hours: int, days: int, minutes: ?int, lastSeen: string}>
      */
-    public function topPlayers(?DateTimeInterface $since, ?int $gameId, ?int $serverId, string $who, int $limit = 25): array;
+    public function topPlayers(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId, string $who, int $limit = 25): array;
 
     /**
      * Distinct players per UTC day, split into members and guests, oldest day first.
      *
+     * @param  int|list<int>|null  $gameId
      * @return list<array{day: string, members: int, guests: int}>
      */
-    public function daily(?DateTimeInterface $since, ?int $gameId, ?int $serverId): array;
+    public function daily(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId): array;
 
     /**
      * Players on the servers (summed over the filtered servers) for every hour read, as `Y-m-d H:00:00` => players.
      *
+     * @param  int|list<int>|null  $gameId
      * @return array<string, int>
      */
-    public function playersByHour(?DateTimeInterface $since, ?int $gameId, ?int $serverId): array;
+    public function playersByHour(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId): array;
 
     /**
      * Each server's latest read, by server id.

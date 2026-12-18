@@ -96,7 +96,8 @@ class Eloquent implements ServerStatsRepository
         return $deleted;
     }
 
-    public function summary(?DateTimeInterface $since, ?int $gameId, ?int $serverId): array
+    /** @param  int|list<int>|null  $gameId */
+    public function summary(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId): array
     {
         $players = DB::query()->fromSub(
             $this->hours($since, $gameId, $serverId)
@@ -123,7 +124,8 @@ class Eloquent implements ServerStatsRepository
         ];
     }
 
-    public function topPlayers(?DateTimeInterface $since, ?int $gameId, ?int $serverId, string $who, int $limit = 25): array
+    /** @param  int|list<int>|null  $gameId */
+    public function topPlayers(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId, string $who, int $limit = 25): array
     {
         $query = $this->hours($since, $gameId, $serverId)
             ->selectRaw('h.game_id, h.platform_id, MAX(ti.trooper_id) as trooper_id, COUNT(*) as hours, COUNT(DISTINCT h.day) as days, SUM(h.minutes) as minutes, MAX(h.hour_start) as last_seen')
@@ -172,7 +174,8 @@ class Eloquent implements ServerStatsRepository
         ])->values()->all();
     }
 
-    public function daily(?DateTimeInterface $since, ?int $gameId, ?int $serverId): array
+    /** @param  int|list<int>|null  $gameId */
+    public function daily(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId): array
     {
         return DB::query()->fromSub(
             $this->hours($since, $gameId, $serverId)
@@ -189,7 +192,8 @@ class Eloquent implements ServerStatsRepository
             ->all();
     }
 
-    public function playersByHour(?DateTimeInterface $since, ?int $gameId, ?int $serverId): array
+    /** @param  int|list<int>|null  $gameId */
+    public function playersByHour(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId): array
     {
         return $this->reads($since, $gameId, $serverId)
             ->where('succeeded', true)
@@ -218,23 +222,28 @@ class Eloquent implements ServerStatsRepository
             ->all();
     }
 
-    /** The filtered player hours as `h`, each joined to the identity it is linked to as `ti` (none for a guest). */
-    private function hours(?DateTimeInterface $since, ?int $gameId, ?int $serverId): Builder
+    /**
+     * The filtered player hours as `h`, each joined to the identity it is linked to as `ti` (none for a guest).
+     *
+     * @param  int|list<int>|null  $gameId
+     */
+    private function hours(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId): Builder
     {
         return DB::table('server_player_hours as h')
             ->leftJoin('trooper_game_identities as ti', fn (JoinClause $join) => $join
                 ->on('ti.game_id', '=', 'h.game_id')
                 ->on(DB::raw('LOWER(ti.platform_id)'), '=', 'h.platform_id'))
             ->when($since !== null, fn (Builder $query) => $query->where('h.hour_start', '>=', self::at($since)))
-            ->when($gameId !== null, fn (Builder $query) => $query->where('h.game_id', $gameId))
+            ->when($gameId !== null, fn (Builder $query) => $query->whereIn('h.game_id', (array) $gameId))
             ->when($serverId !== null, fn (Builder $query) => $query->where('h.game_server_id', $serverId));
     }
 
-    private function reads(?DateTimeInterface $since, ?int $gameId, ?int $serverId): Builder
+    /** @param  int|list<int>|null  $gameId */
+    private function reads(?DateTimeInterface $since, int|array|null $gameId, ?int $serverId): Builder
     {
         return DB::table('server_stat_reads')
             ->when($since !== null, fn (Builder $query) => $query->where('hour_start', '>=', self::at($since)))
-            ->when($gameId !== null, fn (Builder $query) => $query->where('game_id', $gameId))
+            ->when($gameId !== null, fn (Builder $query) => $query->whereIn('game_id', (array) $gameId))
             ->when($serverId !== null, fn (Builder $query) => $query->where('game_server_id', $serverId));
     }
 
