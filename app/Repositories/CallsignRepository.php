@@ -18,6 +18,14 @@ interface CallsignRepository
     public function allFor(int $trooperId): array;
 
     /**
+     * Which of the troopers hold a callsign in which game, as `"{trooperId}|{gameId}"` keys. A cleared one is left out.
+     *
+     * @param  list<int>  $trooperIds
+     * @return array<string, true>
+     */
+    public function heldBy(array $trooperIds): array;
+
+    /**
      * The callsign each trooper has in the game, keyed by trooper id. Troopers with none, or one cleared, are left out.
      *
      * @param  list<int>  $trooperIds

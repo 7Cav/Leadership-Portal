@@ -20,6 +20,7 @@ use App\Models\TemplateVersion;
 use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\User;
+use App\Repositories\SectionPracticeRepository;
 use App\Repositories\TemplateVersionRepository;
 use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitDesignationOrder;
@@ -27,6 +28,7 @@ use App\Repositories\UnitRepository;
 use App\Rollcall\ChainOfCommand;
 use App\Rollcall\IcsMessage;
 use App\Rollcall\ResultImageUrls;
+use App\Rollcall\RollcallGuests;
 use App\Rollcall\RollcallRoster;
 use App\Rollcall\SectionAirframes;
 use App\Rollcall\SectionFireteams;
@@ -188,7 +190,7 @@ class TemplatesController extends Controller
      * display goes along in the rollcall page's shape ({@see SectionFireteams::options()}), since it sets the post's
      * order and its FTL lines; the preview changes nothing, so it says the viewer may edit neither.
      */
-    public function previewSection(Request $request, int $unit, ScopeResolver $scope, LoaCoverage $loa, SectionFireteams $fireteams, AutoExcused $autoExcused, ChainOfCommand $chainOfCommand, WeekEvents $weekEvents, SectionAirframes $airframes): JsonResponse
+    public function previewSection(Request $request, int $unit, ScopeResolver $scope, LoaCoverage $loa, SectionFireteams $fireteams, AutoExcused $autoExcused, ChainOfCommand $chainOfCommand, WeekEvents $weekEvents, SectionAirframes $airframes, SectionPracticeRepository $practices, RollcallGuests $guests): JsonResponse
     {
         // Answered as JSON, like the rollcall page's own background calls: the page reads it with fetch, not a visit.
         $validator = Validator::make($request->query(), ['company' => ['required', 'integer']]);
@@ -233,6 +235,9 @@ class TemplatesController extends Controller
             'fireteams' => $fireteams->options($section, canEdit: false, canEditPolicy: false),
             // The section's approved airframes or vehicles (17DEC26), for `{{airframe_label}}` and `{{#airframes_shown}}`.
             'airframes' => $airframes->rollcallProps($section, false),
+            // The guests at this week's practice, as the rollcall page lists them, which `{{sp_attendance}}` prints by
+            // rank with the section's troopers marked Attended (18DEC26).
+            'guests' => $guests->forPractice($practices->find($section->id, $week)),
         ]);
     }
 

@@ -4,7 +4,7 @@ summary: Choose what counts for a battalion, company or platoon HQ staff report,
 section: your-troopers
 order: 7
 audience: leader
-updated: 2026-11-12
+updated: 2026-12-18
 ---
 
 > [!why] HQ staff owe one accountability each Cav week, and a trooper who misses their own section practice can make it up at another one. Each battalion, company, platoon and section can set what counts for that, so the staff report and the automatic makeups follow your unit's rules.
@@ -30,14 +30,14 @@ On a battalion, company or platoon the options say what counts for its HQ staff 
 
 1. Admins and Regimental HQ staff open **Administration**, then **Org structure**, and select the battalion.
 2. Under **What counts for Battalion HQ accountability**, tick the options and choose **Save**. **Use the default** puts the battalion back on the default.
-3. Below it, greyed out, is what each of its companies, platoons and sections uses now, grouped by **Company HQ**, **Platoon HQ** and **Section makeups**, with (set) or (default). Each unit links to its roster's Admin tab, where it is changed.
+3. Below it, greyed out, is what each of its companies, platoons and sections uses now, grouped by **Company HQ**, **Platoon HQ** and **Section makeups**, with (set) or (default). Each unit links to its Unit settings, where it is changed.
 
 ## Set a company, platoon or section
 
-1. Open the unit's **Roster** and choose the **Admin** tab. It shows only to those who may change something on it.
+1. Open **Unit settings** in the sidebar and pick the unit. The tab **Make-ups and attendance** opens first.
 2. Under **What counts for Company HQ accountability** (or Platoon HQ, or **What counts as a makeup** on a section), tick the options and choose **Save**, or **Use the default**. The list offers only what the battalion allows.
 3. On a company or platoon, the **Platoon HQ** and **Sections** cards below list the units under it. Open one to set it the same way. A unit with nobody in it or under it is left out, as in the order of battle; it comes back once someone is placed in it.
 
 The battalion's HQ staff (those placed on the battalion itself), Admins and Regimental HQ staff can change the units under a battalion. The battalion's own set is changed only on Org structure. Every change is in the audit log. View as never changes anything. Act as can, as the person acted as.
 
-> [!good-to-know] When an Admin or Regimental HQ staff changes a unit under a battalion, the battalion's HQ staff get a notification in the bell at the top of the page, with a link to the unit's Admin tab. Nobody is told when the battalion's own HQ staff make the change. Choose **Mark all read** to clear the count. A notification is deleted 14 days after you read it. The bell is hidden during view as and act as.
+> [!good-to-know] When an Admin or Regimental HQ staff changes a unit under a battalion, the battalion's HQ staff get a notification in the bell at the top of the page, with a link to the unit's Unit settings. Nobody is told when the battalion's own HQ staff make the change. Choose **Mark all read** to clear the count. A notification is deleted 14 days after you read it. The bell is hidden during view as and act as.

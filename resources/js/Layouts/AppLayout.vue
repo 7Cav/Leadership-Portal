@@ -15,13 +15,14 @@ import { isSearchChord } from '@/lib/shortcuts';
 import { replay, useMotion } from '@/composables/useMotion';
 import { useTheme } from '@/composables/useTheme';
 import { useTrooperSearch } from '@/composables/useTrooperSearch';
+import { useIdentity } from '@/composables/useIdentity';
 import { useViewAs } from '@/composables/useViewAs';
 import { setTutorialIcons } from '@/lib/favicon';
 import { zuluTime } from '@/lib/forumDate';
 import { onHttpException } from '@/lib/httpError';
 import { postJson } from '@/lib/postJson';
 import { printedStamp, printedTitle, printLight } from '@/lib/printTheme';
-import { isActive, locate } from './navigation';
+import { isActive, locate, visibleGroups } from './navigation';
 import 'vue-sonner/style.css';
 import AppSidebar from './partials/AppSidebar.vue';
 import KeyboardShortcuts from './partials/KeyboardShortcuts.vue';
@@ -61,8 +62,12 @@ onTurnsTrue(inTutorial, () => nextTick(() => replay(tutorialFrame.value, 'animat
 // An Administration page starts at Administration (the nav group's `crumb`). No scope and no Home step (Story 10.7
 // story match): the scope already heads the sidebar, in its unit switcher, and Home is one click away there too. Home
 // itself has no trail: its title says where you are.
+// The sidebar's links for this viewer: a page reached from a sidebar shortcut (an AO leader's Server stats) names that
+// shortcut on its trail, not the Administration tab an Admin opens it as.
+const { isAdmin } = useIdentity();
+const shownHrefs = computed(() => new Set(visibleGroups(isAdmin.value, page.props.features ?? {}, page.props, viewingAs.value).flatMap((group) => group.items.map((item) => item.href))));
 const trail = computed(() => {
-    const found = locate(page.url);
+    const found = locate(page.url, shownHrefs.value);
     if (!found || found.group.id === 'home') return [];
 
     const steps = [];

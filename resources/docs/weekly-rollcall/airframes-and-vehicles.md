@@ -4,14 +4,14 @@ summary: Keep your unit's approved airframes or vehicles, and pick one for each 
 section: weekly-rollcall
 order: 5
 audience: leader
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 > [!why] Units that fly or crew vehicles list each trooper's airframe or vehicle in their roll call post, like an Airframe column. The portal keeps it per trooper, so you pick it once and every week's post prints it.
 
 ## Make the approved list
 
-1. Platoon leadership, or anyone above them, opens their unit's roster and selects **Admin**.
+1. Platoon leadership, or anyone above them, opens **Unit settings** in the sidebar, picks their unit and chooses the **Roll call** tab.
 2. Under **Airframes and vehicles**, choose whether the list names **Airframes** or **Vehicles**.
 3. Type a name, such as F-15E or M1A2 Abrams, and select **Add**. Add as many as the unit uses, then **Save**.
 4. Every section under the unit uses this list, unless a unit nearer to it has its own. A platoon's list wins over its company's.

@@ -41,6 +41,23 @@ describe('navigation', () => {
         expect(hrefs).not.toContain('/settings/makeup-checks');
     });
 
+    it('keeps Games and servers active on its Server stats tab, which an Admin reaches there and an AO leader in the sidebar', () => {
+        expect(isActive('/settings/server-stats?span=7', '/settings/games')).toBe(true);
+        expect(locate('/settings/server-stats').item.label).toBe('Games and servers');
+        // An AO leader's trail names their own sidebar link.
+        expect(locate('/settings/server-stats', new Set(['/settings/server-stats'])).item.label).toBe('Server stats');
+
+        const hrefs = (...args) => visibleGroups(...args).flatMap((group) => group.items.map((item) => item.href));
+        // An AO leader: in Operations. Any other leader: nowhere.
+        expect(hrefs(false, {}, { canSeeServerStats: true })).toContain('/settings/server-stats');
+        expect(hrefs(false, {}, { canSeeServerStats: false })).not.toContain('/settings/server-stats');
+        // An Admin: on Games and servers only, unless that page is out of the sidebar (demo mode).
+        expect(hrefs(true, {}, { canSeeServerStats: true })).not.toContain('/settings/server-stats');
+        expect(hrefs(true, { demoMode: true }, { canSeeServerStats: true })).toContain('/settings/server-stats');
+        // An Admin viewing as a leader who is not AO leadership: hidden, as the page would refuse the preview.
+        expect(hrefs(true, {}, { canSeeServerStats: false }, true)).not.toContain('/settings/server-stats');
+    });
+
     it('treats a trooper page as a child of Roster: the item stays active and the trail continues', () => {
         expect(isActive('/troopers/12', '/roster')).toBe(true);
         expect(isActive('/troopers/12', '/home')).toBe(false);

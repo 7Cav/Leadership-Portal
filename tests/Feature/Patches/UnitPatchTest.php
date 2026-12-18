@@ -17,7 +17,7 @@ use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 use Tests\Support\PatchFixtures;
 
-// #757: a unit's patch. Uploaded on the roster's Admin tab by whoever commands the unit, checked and redrawn as the
+// #757: a unit's patch. Uploaded on Unit settings by whoever commands the unit, checked and redrawn as the
 // portal's own PNG, kept on a private disk under a made-up name, served to anyone at /patches/{unit}.png (the unit's own
 // or the nearest above it), printed by {{patch}}, and imported once from the wiki. Every change is audited.
 
@@ -116,21 +116,22 @@ describe('who may change a patch', function () {
         $this->post("/units/{$this->section->id}/patch", ['patch' => UploadedFile::fake()->createWithContent('p.png', PatchFixtures::png(16, 16))])->assertRedirect('/login');
     });
 
-    it('shows the Admin tab\'s patch card only to whoever may change it, with what the unit shows now', function () {
+    it('shows the patch card on Unit settings only to whoever may change it, with what the unit shows now', function () {
         storedPatch($this->company->id, PatchFixtures::png(16, 16));
 
-        $this->actingAs($this->sl)->get("/roster/{$this->section->id}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->sl)->get("/unit-settings/{$this->section->id}")->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('UnitSettings')
             ->where('can.editPatch', true)
-            ->where('patch.address', route('unit.patch', ['unit' => $this->section->id]))
-            ->where('patch.current.own', false)
-            ->where('patch.current.from', 'C/2-7'));
+            ->where('settings.patch.address', route('unit.patch', ['unit' => $this->section->id]))
+            ->where('settings.patch.current.own', false)
+            ->where('settings.patch.current.from', 'C/2-7'));
 
         // A view-as preview changes nothing, so it gets neither the card nor its data.
         $admin = User::factory()->admin()->serving()->create();
         $this->actingAs($admin)->post('/view-as', ['kind' => 'unit', 'id' => $this->section->id])->assertSessionHasNoErrors();
-        $this->actingAs($admin)->get("/roster/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($admin)->get("/unit-settings/{$this->section->id}")->assertInertia(fn (Assert $page) => $page
             ->where('can.editPatch', false)
-            ->where('patch', null));
+            ->where('settings.patch', null));
     });
 });
 

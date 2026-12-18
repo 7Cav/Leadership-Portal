@@ -147,11 +147,11 @@ it('keeps a pick that later leaves the list', function () {
         ->assertInertia(fn ($page) => expect(collect($page->toArray()['props']['troopers'])->firstWhere('id', $this->trooper->id)['airframe'])->toBe('F-16C') && true);
 });
 
-it('shows the list on the Admin tab only to whoever commands a platoon or a unit above it', function () {
-    $this->actingAs($this->platoonLeader)->get("/roster/{$this->platoon->id}")
-        ->assertInertia(fn ($page) => $page->where('airframes', ['own' => null, 'inherited' => null, 'canEdit' => true]));
-    $this->actingAs($this->sectionLeader)->get("/roster/{$this->section->id}")
-        ->assertInertia(fn ($page) => $page->where('airframes', null));
+it('shows the list on Unit settings only to whoever commands a platoon or a unit above it', function () {
+    $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
+        ->assertInertia(fn ($page) => $page->component('UnitSettings')->where('settings.airframes', ['own' => null, 'inherited' => null, 'canEdit' => true]));
+    $this->actingAs($this->sectionLeader)->get("/unit-settings/{$this->section->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.airframes', null));
 });
 
 it('fills {{airframe}} and {{vehicle}} in the ICS message', function () {
