@@ -77,6 +77,7 @@ use App\Repositories\UserRepository;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -375,8 +376,9 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/game-identities', [GameIdentityController::class, 'index'])->name('game-identities.index');
 
     // Server stats: who plays on the selected game servers, public and training, from the hourly reads. Read-only, for
-    // everyone who can sign in.
-    Route::get('/server-stats', [ServerStatsController::class, 'index'])->name('server-stats');
+    // everyone who can sign in. A tab of Games and servers since 18DEC26; the old address still opens it, filters kept.
+    Route::get('/settings/server-stats', [ServerStatsController::class, 'index'])->name('settings.server-stats');
+    Route::get('/server-stats', fn (Request $request) => redirect()->to('/settings/server-stats'.($request->getQueryString() ? '?'.$request->getQueryString() : '')))->name('server-stats');
     // An identity kept on file for a Cav name with no trooper: Admins only, checked in the Command. Before the
     // {trooper}/{platform} routes so "kept" is never read as a trooper.
     Route::delete('/game-identities/kept/{kept}', [GameIdentityController::class, 'destroyKept'])->middleware('throttle:audited-writes')->name('game-identities.kept.destroy');
