@@ -5,7 +5,7 @@ section: admin
 order: 1
 audience: admin
 page: /settings/org-structure
-updated: 2026-12-10
+updated: 2026-12-18
 ---
 
 > [!why] Everyone's access comes from where their billet sits in this tree. A unit in the wrong place gives the wrong people access to it, and a missing acting lead leaves a unit with nobody who can run its roll call.
@@ -122,7 +122,7 @@ Admins and Regimental HQ staff can change any unit's game. An overseer can chang
 ## Set what counts for battalion accountability
 
 1. Select a battalion. Under **What counts for Battalion HQ accountability**, tick the options and choose **Save**. Regimental HQ staff can do this too: they see **Org structure** under **Administration** in the sidebar.
-2. Below it, greyed out, is what each unit under the battalion uses now, each linked to its roster's Admin tab. See [Set what counts for accountability](/docs/your-troopers/accountability-options).
+2. Below it, greyed out, is what each unit under the battalion uses now, each linked to its Unit settings. See [Set what counts for accountability](/docs/your-troopers/accountability-options).
 
 ## Set a nickname
 
