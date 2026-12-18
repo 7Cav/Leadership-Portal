@@ -33,6 +33,6 @@ Pick one in the **All roles** chip to list only the people who hold it.
 
 ## Check the titles
 
-**Titles that count by name** lists the titles that let their holders in whatever else they hold, as a primary or secondary billet, with who holds each now. A title that nobody serving holds shows a warning: it may be vacant, or written differently from how Cav names the billet. Ask S6 to correct the spelling in the portal's settings.
+**Titles that count by name** lists the titles that let their holders in whatever else they hold, as a primary or secondary billet, with who holds each now. A title that nobody serving holds shows a warning: it may be vacant, or written differently from how the Cav writes the billet. If it is written differently, ask S6 to correct it in the portal's settings. If it is vacant on purpose, choose **Confirm it is vacant** and give the reason: the reason shows instead of the warning while nobody holds the title, and **Undo** brings the warning back.
 
 > [!good-to-know] When the sign-in rule is switched off for the portal, every serving trooper can sign in and the page says so. The list then shows who would pass with it on.
