@@ -72,6 +72,11 @@ function failureStreakMigration(): object
     return require database_path('migrations/2026_12_15_000100_add_failure_streak_to_telemetry_connections.php');
 }
 
+function trooperCallsignsMigration(): object
+{
+    return require database_path('migrations/2026_12_17_140000_create_trooper_callsigns_table.php');
+}
+
 function unitGameMigration(): object
 {
     return require database_path('migrations/2026_11_02_100000_add_game_id_to_units_table.php');
@@ -86,11 +91,13 @@ function unitGameMigration(): object
 // `game_servers`.
 // On MySQL so do the make-up event captures and the
 // platoon FTXs, which point at `games`; the FTX migration also takes its columns off other tables, which SQLite would
-// rebuild, so like `units.game_id` they stay there on SQLite.
+// rebuild, so like `units.game_id` they stay there on SQLite. The aviator callsigns (17DEC26) point at `games` too and
+// come off first on MySQL.
 // The telemetry connections table comes back with its failure streak columns.
 function rollBackToPlatformEnum(): void
 {
     if (DB::getDriverName() === 'mysql') {
+        trooperCallsignsMigration()->down();
         unitGameMigration()->down();
     }
     growingTableIndexesMigration()->down();
@@ -124,6 +131,7 @@ function restoreGames(): void
     growingTableIndexesMigration()->up();
     if (DB::getDriverName() === 'mysql') {
         unitGameMigration()->up();
+        trooperCallsignsMigration()->up();
     }
 }
 
