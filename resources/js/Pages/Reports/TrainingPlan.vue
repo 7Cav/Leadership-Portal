@@ -122,10 +122,10 @@ function sendBack() {
 </script>
 
 <template>
-    <Head :title="`${unitLabel(unit)} training plan, ${month.label} · 7Cav Leadership Portal`" />
+    <Head :title="`${unitLabel(unit)} training plan & FTX, ${month.label} · 7Cav Leadership Portal`" />
 
     <div data-testid="training-plan-page">
-        <PageHeader :title="`${label} training plan`">
+        <PageHeader :title="`${label} training plan & FTX`">
             <template #meta>
                 <span class="inline-flex flex-wrap items-center gap-2 align-middle">
                     <StatusLabel v-if="weeks" :tone="status.variant" data-testid="plan-status">{{ status.label }}</StatusLabel>
