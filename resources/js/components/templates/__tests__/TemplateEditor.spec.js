@@ -972,6 +972,18 @@ describe('opening another template', () => {
     });
 });
 
+describe('the divider line', () => {
+    it('puts a divider line in at the cursor from the toolbar, drawn as a line', async () => {
+        editor('ab');
+        await selectVisual(1, 1);
+        await wrapper.get('[data-testid="tool-divider"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.props('modelValue')).toBe('a\n[hr][/hr]\nb');
+        expect(wrapper.find('[data-testid="template-visual"] hr').exists()).toBe(true);
+    });
+});
+
 describe('the menus', () => {
     it('links the selection, and says what is wrong with an address it will not use, in the open menu', async () => {
         editor('see here');
