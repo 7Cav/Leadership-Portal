@@ -6,17 +6,20 @@ use App\Models\CommandRole;
 use App\Models\Trooper;
 use App\Models\Unit;
 use App\Repositories\UnitCommandMappingRepository;
+use App\Repositories\UnitLead;
 use App\Repositories\UnitLeadRepository;
 use Illuminate\Support\Collection;
 
 /**
  * Who fills an empty HQ from the HQ above it, for display only (17DEC26). A unit with a lead billet (a section,
- * platoon, company, battalion or the regiment) whose HQ has nobody in it, no lead ({@see UnitLeadRepository}, an
- * Admin-assigned acting lead included) and no serving holder of its command team, is run by the HQ above: that HQ's
+ * platoon, company, battalion or the regiment) whose HQ has nobody in it, no lead ({@see UnitLeadRepository}) and no
+ * serving holder of its command team, is run by the HQ above: that HQ's
  * team fills its slots in chain-of-command order. The first of them is its acting lead, the second its acting second in
  * command, and so on ({@see CommandRole::teamOf()}): DEVCOM's 1IC is an empty company's Acting CO and the 2IC its Acting
  * XO; a company's CO and XO are an empty platoon's Acting PL and Acting PSG. An HQ that is empty too passes on what it
- * was filled with, so each slot names the HQ the trooper really sits in. A group has no command team, so it is never
+ * was filled with, so each slot names the HQ the trooper really sits in. An Admin-assigned acting lead counts as
+ * someone in the HQ, unless they are one of the HQ above's team (18DEC26): then they keep the lead slot and the rest of
+ * that team fills the other slots. A group has no command team, so it is never
  * filled and fills nothing.
  *
  * It grants nothing: whoever leads the HQ above already has the unit in scope. Nothing is stored, so it ends on its own
@@ -73,16 +76,30 @@ final class HqFromAbove
                 continue;
             }
 
-            $own = self::ownTeam($unit, $leads->get($unit->id)?->trooper, $teams->get($unit->id, collect()));
-            if ($own !== []) {
-                $effective[$unit->id] = $own;
+            $lead = $leads->get($unit->id);
+            $team = $teams->get($unit->id, collect());
+            $parent = $unit->parent_id === null ? [] : ($effective[(int) $unit->parent_id] ?? []);
+            // An Admin's acting lead who sits in the HQ above (DEVCOM's 1IC made Delta Company's acting CO) is that HQ
+            // running the unit: they keep the lead slot and the rest of that HQ fills the others, in order.
+            $actingFromAbove = $lead?->source === UnitLead::ACTING && $team->isEmpty()
+                ? collect($parent)->first(fn (HqSlot $slot) => $slot->trooper->id === $lead->trooper->id)
+                : null;
 
-                continue;
+            if ($actingFromAbove === null) {
+                $own = self::ownTeam($unit, $lead?->trooper, $team);
+                if ($own !== []) {
+                    $effective[$unit->id] = $own;
+
+                    continue;
+                }
             }
 
-            $parent = $unit->parent_id === null ? [] : ($effective[(int) $unit->parent_id] ?? []);
+            $order = $actingFromAbove === null ? $parent : [
+                $actingFromAbove,
+                ...array_values(array_filter($parent, fn (HqSlot $slot) => $slot !== $actingFromAbove)),
+            ];
             $slots = [];
-            foreach (array_slice($parent, 0, count($roles)) as $i => $slot) {
+            foreach (array_slice($order, 0, count($roles)) as $i => $slot) {
                 $slots[] = new HqSlot($slot->trooper, $roles[$i], $slot->from);
             }
 

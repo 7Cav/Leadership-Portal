@@ -12,7 +12,8 @@ use App\Repositories\UnitRepository;
 
 // #444: a unit is led by its commanding billet (the CO of a company, battalion or the regiment, the PL of a platoon,
 // the SL of a section), never by the XO, 1SG, PSG, ASL, SGM or CSM whose billets map to it too. With the commanding
-// billet vacant the unit's lead is vacant, and the rest of the command team keeps their tag and their scope.
+// billet vacant the unit's lead is vacant, and the next of the command team is shown as its acting lead (18DEC26),
+// with their own scope.
 // Fixture tree: 7CAV ─ 1-7 ─ A/1-7 ─ 1/A/1-7 ─ 1/1/A/1-7
 
 /** A trooper placed on `$commands` whose billet `$title` commands it (the org import's mapping). */
@@ -84,7 +85,7 @@ it('names the commanding billet as each unit\'s leader, whoever synced first', f
         ->toEqual(collect($expected)->map(fn ($id) => Trooper::find($id)->display_name)->all());
 });
 
-it('shows the lead as vacant while the commanding billet is, and the XO or PSG keeps their tag and rights', function () {
+it('shows the lead billet as vacant while it is, with the next of the HQ as acting lead, and the same rights (18DEC26)', function () {
     $xo = coHolder($this->company, 'Executive Officer A/1-7');
     $first = coHolder($this->company, 'First Sergeant A/1-7');
     $psg = coHolder($this->platoon, 'Platoon Sergeant 1/A/1-7');
@@ -93,19 +94,20 @@ it('shows the lead as vacant while the commanding billet is, and the XO or PSG k
     $leaders = coLeaders($this);
     $org = coOrgUnits($this);
 
-    expect($leaders[$this->company->id])->toBeNull()
-        ->and($leaders[$this->platoon->id])->toBeNull()
-        ->and($leaders[$this->section->id])->toBeNull()
+    // The next of each unit's own HQ acts as its lead on the roster: the XO for the company, the PSG, the ASL.
+    expect($leaders[$this->company->id])->toBe($xo->id)
+        ->and($leaders[$this->platoon->id])->toBe($psg->id)
+        ->and($leaders[$this->section->id])->toBe($asl->id)
         ->and($org[$this->company->id]['lead'])->toBeNull()
         ->and($org[$this->company->id]['lead_vacant'])->toBeTrue()
         ->and($org[$this->platoon->id]['lead_vacant'])->toBeTrue()
         ->and($org[$this->section->id]['lead_vacant'])->toBeTrue();
 
     $troopers = collect($this->actingAs($this->admin)->get("/roster/{$this->regiment->id}")->viewData('page')['props']['troopers'])->keyBy('id');
-    expect($troopers[$xo->id]['role'])->toBe('XO')
+    expect($troopers[$xo->id]['role'])->toBe('Acting CO')
         ->and($troopers[$first->id]['role'])->toBe('1SG')
-        ->and($troopers[$psg->id]['role'])->toBe('PSG')
-        ->and($troopers[$asl->id]['role'])->toBe('ASL');
+        ->and($troopers[$psg->id]['role'])->toBe('Acting PL')
+        ->and($troopers[$asl->id]['role'])->toBe('Acting SL');
 
     // Their scope comes from their own billet, not from leading the unit: unchanged.
     $scope = app(ScopeResolver::class);

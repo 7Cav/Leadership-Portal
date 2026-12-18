@@ -95,7 +95,7 @@ Once the roll call is marked posted with its thread link, the portal reads the r
 
 Under the intro of **Sign and mark** (on a week from before the new roll call, **Signatures**), a line says how many are still unsigned this week, and another how many owe a make-up.
 
-1. Choose **PM on the forum** to open the forum's own new conversation form with all of them as recipients and a title filled in, such as "Roll call: please sign, Week Ending 18DEC26". Write the message and send it from the forum. The portal never sends it for you.
+1. Choose **PM on the forum** to open the forum's own new conversation form with all of them as recipients, a title such as "Roll call: please sign, week ending 18DEC26" and a short message with the link to the week's roll call thread filled in. Change the message as you like and send it from the forum. The portal never sends it for you.
 2. The forum lets one conversation invite only a few members, so a list longer than 5 is split: **PM 1 to 5**, **PM 6 to 10** and so on, one conversation each.
 3. Troopers on LOA and those excused automatically are not asked to sign, so they are left out. A trooper with no forum account cannot be sent a PM: the line names them after **No forum account**.
 4. When CavBot is set up for the portal, **Message on Discord** sits beside the links. It sends each of them a short Discord direct message from CavBot with a link to the roll call thread (or to this roll call while it has no thread). The notice says how it went, for example "Sent to 8. 2 have no Discord linked: Able.A, Baker.B". If CavBot is down it says nothing was sent.
