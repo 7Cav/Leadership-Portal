@@ -152,6 +152,28 @@ describe('rollcallContext (3.11)', () => {
         expect(context).toMatchObject({ count: '6', signed: '1', attended: '2' });
     });
 
+    it('lists everyone at the practice for {{sp_attendance}} by rank: troopers marked Attended and the guests, no make-ups done elsewhere (18DEC26)', () => {
+        const troopers = [
+            t(1, 'Vasquez.R', 'will_attend', 'present', 'CPL'),
+            t(2, 'Okafor.T', 'cannot_attend', 'missed'),
+            t(3, 'Kowalczyk.P', 'cannot_attend', 'makeup', 'SGT'),
+            t(4, 'Abbott.J', 'will_attend', 'present', 'PVT'),
+            t(5, 'Brandt.K', 'will_attend', 'present', 'PVT'),
+            { ...t(6, 'Tanaka.H', 'will_attend', 'present'), loa: { covers: true, state: 'covered' } },
+        ];
+        const guests = [
+            { trooperId: 40, name: 'Hale.S', displayName: 'SSG Hale.S', rank: 'SSG', section: '1/1/A/1-7', source: 'capture' },
+            { trooperId: 41, name: 'Mo[b]y.D', displayName: 'PFC Mo[b]y.D', rank: 'PFC', section: '3/1/A/1-7', source: 'manual' },
+            { trooperId: 1, name: 'Vasquez.R', displayName: 'CPL Vasquez.R', rank: 'CPL', section: '2/1/A/1-7', source: 'staff' },
+        ];
+        const body = '{{#sp_attendance}}[b]Attended SP[/b]\n{{sp_attendance}}{{/sp_attendance}}{{^sp_attendance}}Nobody attended.{{/sp_attendance}}';
+        const out = rollcallPost(resolved(body), { ...input(troopers), guests });
+
+        expect(out.text).toBe('[b]Attended SP[/b]\nSSG Hale.S\nCPL Vasquez.R\nPFC Mo[\u200Bb\uFF3Dy.D\nPVT Abbott.J\nPVT Brandt.K');
+        expect(rollcallPost(resolved('{{sp_attendance|upper}}'), input(troopers)).text).toBe('CPL VASQUEZ.R\nPVT ABBOTT.J\nPVT BRANDT.K');
+        expect(rollcallPost(resolved(body), input([t(2, 'Okafor.T', 'cannot_attend', 'missed')])).text).toBe('Nobody attended.');
+    });
+
     it("prints each trooper's own live Signed RC and Attended SP image addresses, and nothing when the server sent none (#641)", () => {
         const resultImages = { rc: 'https://portal.7cav.us/rollcall-images/tok/2026-10-03/rc/', sp: 'https://portal.7cav.us/rollcall-images/tok/2026-10-03/sp/' };
         const two = [TROOPERS[0], TROOPERS[1]];

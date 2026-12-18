@@ -1,5 +1,5 @@
 import { previewContext, render, WEEK_JOIN } from './bbcode';
-import { fireteamNames, flightRoleLabel, leadsFlight, orderTroopers, roleLabel, seated, seatLabel } from './fireteams';
+import { bySeniority, fireteamNames, flightRoleLabel, leadsFlight, orderTroopers, roleLabel, seated, seatLabel } from './fireteams';
 import { forumDate } from './forumDate';
 import { insigniaWidth } from './rankInsignia';
 import { displayName, fullName, practiceOf, qualificationOf, rankIconOf, rankOf, signatureOf } from './rollcall';
@@ -21,6 +21,24 @@ function eventStart(value) {
     const clock = `${String(at.getUTCHours()).padStart(2, '0')}${String(at.getUTCMinutes()).padStart(2, '0')}`;
 
     return `${forumDate(at)} ${clock}Z (${WEEKDAYS[at.getUTCDay()].toUpperCase()})`;
+}
+
+/**
+ * Everyone who attended the practice, for `{{sp_attendance}}` (18DEC26): the section's troopers whose practice mark is
+ * Attended (a make-up done elsewhere is not attendance here) and the guests recorded at it (`RollcallGuests`: troopers
+ * from other sections and staff), senior rank first, then by name ({@link bySeniority}). A guest who is also on the
+ * section's list is listed once.
+ */
+function practiceAttendees(troopers, guests) {
+    const present = troopers.filter((trooper) => practiceOf(trooper) === 'present').map((trooper) => ({ id: trooper.id, rank: rankOf(trooper), name: displayName(trooper) }));
+    const visitors = (Array.isArray(guests) ? guests : [])
+        .filter((guest) => Number.isInteger(guest?.trooperId))
+        .map((guest) => ({ id: guest.trooperId, rank: guest.rank ?? null, name: guest.name ?? null }));
+
+    return [...present, ...visitors]
+        .filter((person, index, all) => all.findIndex((other) => other.id === person.id) === index)
+        .sort(bySeniority)
+        .map((person) => ({ rank: person.rank ?? '', name: person.name ?? '' }));
 }
 
 // The calendar items whose kind (`operation`, `class`, `ftx` or null, `WeekEvents`) `keep` accepts, as a template prints them.
@@ -66,10 +84,10 @@ const SP_WORDS = { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', lo
  * section that flies prints each trooper's seat instead (`{{flight}}`, "1-2"), while it shows flights; `flight_start`
  * marks the first trooper of each flight, for a break line above it, and `flights_shown` is set when it has a seat taken.
  *
- * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean, level?: string}[], events?: {name: string, start: string}[], airframes?: ?{label: string}}} input
+ * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean, level?: string}[], events?: {name: string, start: string}[], airframes?: ?{label: string}, guests?: {trooperId: number, name: ?string, rank: ?string}[]}} input
  *   the props the rollcall page received, with the working marks
  */
-export function rollcallContext({ section, week, troopers, fireteams = {}, resultImages = {}, training = {}, chainOfCommand = [], events = [], airframes = null }) {
+export function rollcallContext({ section, week, troopers, fireteams = {}, resultImages = {}, training = {}, chainOfCommand = [], events = [], airframes = null, guests = [] }) {
     const ordered = orderTroopers(troopers, fireteams);
     const names = fireteams.flights ? new Map() : fireteamNames(ordered, fireteams);
     const showFlights = Boolean(fireteams.flights && fireteams.show);
@@ -169,6 +187,8 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         count: String(rows.length),
         signed: String(rows.filter((row) => row.rc_yes).length),
         attended: String(rows.filter((row) => row.sp_present || row.sp_makeup).length),
+        // Everyone at this practice by rank (18DEC26): the section's troopers marked Attended and its guests.
+        sp_attendance: practiceAttendees(troopers, guests),
         // The section's patch (#757), its own or the nearest above it, which `{{patch}}` prints as an image.
         patch: resultImages.patch ?? '',
         fireteams_shown: names.size > 0,

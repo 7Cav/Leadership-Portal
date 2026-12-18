@@ -879,6 +879,7 @@ const rawPost = computed(() =>
               airframes: props.airframes,
               resultImages: props.resultImages ?? {},
               chainOfCommand: props.chainOfCommand,
+              guests: props.guests,
               events: props.events?.state === 'listed' ? (props.events.items ?? []) : [],
               training: { date: trainingStart.value, topic: training.value?.subject ?? null },
           })
