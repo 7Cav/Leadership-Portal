@@ -189,7 +189,8 @@ class AccountabilityRules
 
     /**
      * The sections whose practice counts as a make-up for a trooper of section `$sectionId`, in tree order: every other
-     * section where {@see makeupCounts()} says yes. Read once, for the roll call's make-up picker (#661).
+     * section where {@see makeupCounts()} says yes, in the section's own game unless its own options tick "another game".
+     * Read once, for the roll call's make-up picker (#661).
      *
      * @return Collection<int, Unit>
      */
@@ -198,8 +199,20 @@ class AccountabilityRules
         $tree = $this->units->tree();
         $byId = $tree->keyBy('id');
         $section = $byId->get($sectionId);
-        $sections = $tree->filter(fn (Unit $unit) => $unit->type === UnitType::Section && $unit->id !== $sectionId)->values();
+        $games = UnitGame::resolve($tree);
         $options = $this->makeupOptions($sectionId);
+        // The picker keeps to the trooper's own AO (18DEC26): a section of another game is listed only when the
+        // section's own options tick "another game", not when it comes from the default or with nothing set.
+        $otherGames = $options !== null && isset($this->settings->all()[$sectionId]) && in_array(self::SP_OTHER_GAME, $options, true);
+        $ownGame = $section === null ? null : ($games[$section->id] ?? null)?->gameId;
+        $sections = $tree->filter(function (Unit $unit) use ($sectionId, $games, $ownGame, $otherGames) {
+            if ($unit->type !== UnitType::Section || $unit->id === $sectionId) {
+                return false;
+            }
+            $hostGame = ($games[$unit->id] ?? null)?->gameId;
+
+            return $otherGames || $ownGame === null || $hostGame === null || $hostGame === $ownGame;
+        })->values();
 
         if ($section === null || $options === null) {
             return $sections;
@@ -210,7 +223,6 @@ class AccountabilityRules
         for ($guard = 0; $company !== null && $company->type !== UnitType::Company && $guard < 10; $guard++) {
             $company = $company->parent_id === null ? null : $byId->get($company->parent_id);
         }
-        $games = UnitGame::resolve($tree);
 
         return $sections->filter(fn (Unit $host) => self::sectionCounts($options, $company ?? $section, $battalion, $host, $games))->values();
     }
