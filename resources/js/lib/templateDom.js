@@ -19,7 +19,7 @@
 // template can add markup or a script to the page.
 
 import { ICS_LABELLED, LABELLED, codeLabel } from './bbcode';
-import { bbcodeElement } from './bbcodeRender';
+import { bbcodeElement, cellWidth } from './bbcodeRender';
 
 const LOOP_LABELS = {
     troopers: 'Repeats for each trooper',
@@ -148,6 +148,7 @@ function drawTag(doc, node, condition) {
         const table = pairOf(doc, 'table', node);
         table.className = 'tpl-table';
         table.append(drawNodes(doc, node.children, null));
+        markSized(table);
 
         return table;
     }
@@ -160,6 +161,8 @@ function drawTag(doc, node, condition) {
     if (node.name === 'td' || node.name === 'th') {
         const cell = pairOf(doc, node.name, node);
         if (condition) cell.dataset.condition = condition;
+        const width = cellWidth(cellOptions(node.open));
+        if (width) cell.style.width = width;
         cell.append(drawNodes(doc, node.children, null));
 
         return cell;
@@ -187,6 +190,19 @@ function drawNode(doc, node, condition) {
         case 'value': {
             const label = valueLabel(node.name, node.filter);
             const known = (LABELLED.includes(node.name) || ICS_LABELLED.includes(node.name)) && (node.filter === undefined || LABELLED.includes(node.filter));
+            if (node.context === 'table') {
+                // A code between rows that prints a row of its own ({{group_bar}}): drawn as a row the width of the table.
+                const row = doc.createElement('tr');
+                row.className = 'tpl-row-code';
+                row.setAttribute('contenteditable', 'false');
+                row.dataset.raw = node.raw;
+                const cell = doc.createElement('td');
+                cell.colSpan = 99;
+                cell.append(chip(doc, node.raw, label, `${label}, template code ${node.raw}`, 'tpl-chip'));
+                row.append(cell);
+
+                return row;
+            }
 
             return chip(doc, node.raw, label, `${label}, template code ${node.raw}`, known ? 'tpl-chip' : 'tpl-chip tpl-unknown');
         }
@@ -194,6 +210,12 @@ function drawNode(doc, node, condition) {
             const label = imageLabel(node.raw);
 
             return chip(doc, node.raw, label, `${label}, template code ${node.raw}`, 'tpl-chip tpl-image');
+        }
+        case 'rule': {
+            const line = chip(doc, node.raw, '', `Divider line, template code ${node.raw}`, 'tpl-rule', 'hr');
+            line.setAttribute('role', 'separator');
+
+            return line;
         }
         case 'raw':
             return chip(doc, node.raw, node.raw, `Code ${node.raw}`, 'tpl-raw');
@@ -435,4 +457,57 @@ export function pointAt(root, place) {
     });
 
     return found ?? best?.point ?? { node: root, offset: root.childNodes.length };
+}
+
+// Column widths (18DEC26): a column is dragged narrower or wider in the visual mode as in the forum's editor, and the
+// widths go into the template the way that editor writes them, on the cells of the table's first row:
+// `[th width="12.5%"]`. A browser sizes a whole column from a width on any one of its cells, so one row is enough, and
+// percentages keep the table's shape at whatever width the post is read.
+const CELL_OPEN = /^\[(td|th)((?:\s[^\]\r\n]*)?)\]$/i;
+const WIDTH_OPTION = /\s+width=(?:"[^"]*"|'[^']*'|[^\s"'\]]+)/gi;
+
+/** A cell's options as written after its name: ` width="25%"` in `[td width="25%"]`; empty for `[td]`. */
+export function cellOptions(open) {
+    return String(open ?? '').match(CELL_OPEN)?.[2] ?? '';
+}
+
+/**
+ * A cell's opening tag with `width` as its width (`[th width="20%"]`), or with no width when `width` is empty. Its other
+ * options stay as written. A tag written another way (`[td=...]`) is returned as it is.
+ */
+export function withCellWidth(open, width) {
+    const match = String(open).match(CELL_OPEN);
+    if (!match) return open;
+    const rest = match[2].replace(WIDTH_OPTION, '');
+
+    return `[${match[1]}${width ? ` width="${width}"` : ''}${rest}]`;
+}
+
+/**
+ * The cells whose widths set a table's columns on the surface: those of its first row the leader wrote, skipping the
+ * label of a loop. Cells shown only under a condition are among them, in their place.
+ */
+export function columnCells(table) {
+    const row = [...table.querySelectorAll('tr')].find((candidate) => candidate.dataset.open !== undefined && candidate.closest('table') === table);
+    if (!row) return [];
+
+    return [...row.querySelectorAll('td, th')].filter((cell) => cell.closest('tr') === row && CELL_OPEN.test(cell.dataset.open ?? ''));
+}
+
+/** Pixel widths as percentages of `total`, each rounded to two decimals at most: `["12.5%", "40%", ...]`. */
+export function percentWidths(widths, total) {
+    return widths.map((width) => `${Number(((width / total) * 100).toFixed(2))}%`);
+}
+
+/**
+ * Marks a table whose columns have widths and open it (`data-sized`), so the surface lays its columns out at exactly those
+ * widths (`table-layout: fixed`), however wide the codes in them are drawn: the leader sees the shape the forum will
+ * show. A table that opens with a loop's label row keeps the browser's own layout, which that row's one wide cell
+ * would otherwise set.
+ */
+export function markSized(table) {
+    const cells = columnCells(table);
+    const sized = cells.length > 0 && table.querySelector('tr') === cells[0].closest('tr') && cells.some((cell) => cell.style.width !== '');
+    if (sized) table.dataset.sized = '';
+    else delete table.dataset.sized;
 }

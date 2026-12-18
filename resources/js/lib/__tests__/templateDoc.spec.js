@@ -147,6 +147,28 @@ describe('the template model', () => {
         expect(bold).toMatchObject({ start: 2, openEnd: 5, closeStart: 7, end: 11 });
     });
 
+    it('reads a divider line as one piece, with the close the forum writes after it, and the line end after it as layout', () => {
+        expect(buildDoc('a\n[hr][/hr]\nb')).toMatchObject([
+            { type: 'text', value: 'a\n' },
+            { type: 'rule', raw: '[hr][/hr]' },
+            { type: 'text', value: '\n', hidden: true },
+            { type: 'text', value: 'b' },
+        ]);
+        expect(buildDoc('[HR] x')).toMatchObject([{ type: 'rule', raw: '[HR]' }, { type: 'text', value: ' x' }]);
+        expect(buildDoc('[HR=x]')).toMatchObject([{ type: 'raw', raw: '[HR=x]' }]);
+    });
+
+    it('shows a divider line between a table\'s rows as code, and one in a cell as a line', () => {
+        const [table] = buildDoc('[TABLE][HR][TR][TD]a[HR]b[/TD][/TR][/TABLE]');
+
+        expect(table.structured).toBeUndefined();
+        expect(buildDoc('[TABLE][TR][TD]a[HR]b[/TD][/TR][/TABLE]')[0].children[0].children[0].children).toMatchObject([
+            { type: 'text', value: 'a' },
+            { type: 'rule' },
+            { type: 'text', value: 'b' },
+        ]);
+    });
+
     it('is not slow on a long template full of tags', () => {
         const big = '[B]{{unit}}[/B]{{#troopers}}[TR][TD]{{name}}[/TD][/TR]{{/troopers}}'.repeat(400);
         const started = performance.now();
