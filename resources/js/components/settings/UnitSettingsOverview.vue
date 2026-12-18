@@ -95,7 +95,7 @@ const patchUrl = computed(() => props.settings.patch?.current?.url ?? null);
 <template>
     <aside class="h-fit rounded-lg border border-border bg-card" aria-label="Settings at a glance" data-testid="unit-settings-overview">
         <div class="flex items-center gap-3 border-b border-border p-4">
-            <div class="flex shrink-0 items-center gap-2">
+            <div v-if="unit.guidon || patchUrl" class="flex shrink-0 items-center gap-2">
                 <Guidon v-if="unit.guidon" :design="unit.guidon" :height="32" />
                 <img v-if="patchUrl" :src="patchUrl" alt="" class="h-10 w-auto" data-testid="unit-settings-overview-patch" />
             </div>
