@@ -5,9 +5,10 @@ import { PhSealQuestion } from '@phosphor-icons/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import AuditLogTabs from '@/components/settings/AuditLogTabs.vue';
 import { forumDate, weekLabel } from '@/lib/forumDate';
 
-// Make-up checks (#661, Admins only; S2 and JAG may follow): every make-up a leader marked by hand over the last weeks,
+// Audit log > Make-up checks (#661, Admins only; S2 and JAG may follow): every make-up a leader marked by hand over the last weeks,
 // set against what the game servers saw (`Rollcall\MakeupDiscrepancies`). Counted per trooper who got the make-up and
 // per leader who marked it, most "not seen" first. A leader's word is enough to mark one: this only shows a pattern,
 // and nothing here is shown to leaders. Rows: `{ id, name, total, notSeen, seen, unknown, share }`; checks:
@@ -43,25 +44,27 @@ const tables = computed(() => [
 </script>
 
 <template>
-    <Head title="Make-up checks · 7Cav Leadership Portal" />
+    <Head title="Audit log · Make-up checks · 7Cav Leadership Portal" />
 
-    <PageHeader title="Make-up checks">
-        <template #actions>
-            <div class="flex items-center gap-1 text-compact" role="group" aria-label="How far back">
-                <span class="mr-1 text-muted-foreground">Last</span>
-                <button
-                    v-for="span in [...spans].sort((a, b) => a - b)"
-                    :key="span"
-                    type="button"
-                    class="h-7 rounded-md px-2.5 tabular-nums"
-                    :class="span === weeks ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted'"
-                    :aria-pressed="span === weeks"
-                    :data-testid="`span-${span}`"
-                    @click="show(span)"
-                >
-                    {{ span }} weeks
-                </button>
-            </div>
+    <PageHeader title="Audit log">
+        <template #tabs>
+            <AuditLogTabs current="makeups">
+                <div class="flex items-center gap-1 text-compact" role="group" aria-label="How far back">
+                    <span class="mr-1 text-muted-foreground">Last</span>
+                    <button
+                        v-for="span in [...spans].sort((a, b) => a - b)"
+                        :key="span"
+                        type="button"
+                        class="h-7 rounded-md px-2.5 tabular-nums"
+                        :class="span === weeks ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted'"
+                        :aria-pressed="span === weeks"
+                        :data-testid="`span-${span}`"
+                        @click="show(span)"
+                    >
+                        {{ span }} weeks
+                    </button>
+                </div>
+            </AuditLogTabs>
         </template>
     </PageHeader>
 

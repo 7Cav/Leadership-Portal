@@ -11,12 +11,13 @@ import Notice from '@/components/Notice.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import Pagination from '@/components/patterns/Pagination.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
+import StaffGrantsTabs from '@/components/settings/StaffGrantsTabs.vue';
 
-// Administration > Who can sign in: every serving trooper checked against the sign-in rule (App\Authorization\PortalRole),
+// Staff grants > Who can sign in: every serving trooper checked against the sign-in rule (App\Authorization\PortalRole),
 // each with the roles that let them in, and the titles that count by name with who holds them now. The frame is the
 // activity log's: chips that apply at once over one table.
 //
-// `people` is `{ key, trooperId, name, billet, account, signsInAs, reasons: [{ key, detail }] }`, serving troopers by username and
+// `people` is `{ key, trooperId, name, billet, secondaryBillets, account, signsInAs, reasons: [{ key, detail }] }`, serving troopers by username and
 // then Admins by the flag with no serving milpac (no `trooperId`); `reasons` is empty for someone the rule turns away.
 // `titles` is `{ title, kind: 's6' | 'listed', holders: [{ trooperId, name, billet }] }`.
 const props = defineProps({
@@ -57,7 +58,7 @@ const WHO = [
 const who = ref('can');
 const whoChip = computed(() => WHO.find((option) => option.value === who.value).label);
 
-// Why: one role, with how many people hold it.
+// Why: one role that lets them sign in, with how many people hold it, or all of them.
 const reason = ref('any');
 const reasonCounts = computed(() => {
     const counts = {};
@@ -68,7 +69,7 @@ const reasonCounts = computed(() => {
     return counts;
 });
 const reasonOptions = computed(() => Object.entries(REASONS).filter(([key]) => reasonCounts.value[key]));
-const reasonChip = computed(() => (reason.value === 'any' ? 'Any reason' : REASONS[reason.value].label));
+const reasonChip = computed(() => (reason.value === 'any' ? 'All roles' : `Role: ${REASONS[reason.value].label}`));
 
 const query = ref('');
 const shown = computed(() => {
@@ -79,8 +80,9 @@ const shown = computed(() => {
         if (who.value === 'cannot' && passes(person)) return false;
         if (reason.value !== 'any' && !person.reasons.some((r) => r.key === reason.value)) return false;
 
-        // The forum name too: a ticket from someone turned away carries the name they sign in with.
-        return !term || [person.name, person.billet, person.signsInAs].some((text) => (text ?? '').toLowerCase().includes(term));
+        // The forum name too: a ticket from someone turned away carries the name they sign in with. Secondary billets
+        // count, as a leadership title held as one lets its holder in.
+        return !term || [person.name, person.billet, ...(person.secondaryBillets ?? []), person.signsInAs].some((text) => (text ?? '').toLowerCase().includes(term));
     });
 });
 
@@ -101,15 +103,18 @@ const HOLDERS_SHOWN = 6;
 </script>
 
 <template>
-    <Head title="Who can sign in · 7Cav Leadership Portal" />
+    <Head title="Staff grants · Who can sign in · 7Cav Leadership Portal" />
 
     <div data-testid="who-can-sign-in-page">
-        <PageHeader title="Who can sign in" class="mb-5! border-b-0! pb-0!">
+        <PageHeader title="Staff grants" class="mb-5! border-b-0! pb-0!">
             <template #meta>
                 <span data-testid="summary">
                     {{ fmt(passingTroopers) }} of {{ fmt(servingCount) }} serving troopers can sign in, by the roster the portal holds now.
                     <template v-if="flagOnly">{{ flagOnly === 1 ? '1 more Admin signs' : `${flagOnly} more Admins sign` }} in on the Admin flag alone.</template>
                 </span>
+            </template>
+            <template #tabs>
+                <StaffGrantsTabs current="sign-in" />
             </template>
             <template v-if="!ruleOn" #notice>
                 <Notice tone="info" data-testid="rule-off">The sign-in rule is off on this portal, so every serving trooper can sign in. The list shows who would pass with it on.</Notice>
@@ -143,7 +148,7 @@ const HOLDERS_SHOWN = 6;
         <div class="mb-4 flex flex-wrap items-center gap-2" data-testid="filters">
             <div class="relative">
                 <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input v-model="query" type="search" aria-label="Search by name or billet" placeholder="Name or billet" class="h-8 w-56 pl-8 text-compact" data-testid="search" />
+                <Input v-model="query" type="search" aria-label="Search by name or billet, primary or secondary" placeholder="Name or billet" class="h-8 w-56 pl-8 text-compact" data-testid="search" />
             </div>
             <DropdownMenu>
                 <DropdownMenuTrigger as-child>
@@ -165,9 +170,9 @@ const HOLDERS_SHOWN = 6;
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                     <DropdownMenuRadioGroup :model-value="reason" @update:model-value="pickReason">
-                        <DropdownMenuRadioItem value="any" data-testid="reason-any">Any reason</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="any" data-testid="reason-any">All roles</DropdownMenuRadioItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Signs in as</DropdownMenuLabel>
+                        <DropdownMenuLabel class="text-caption font-normal text-muted-foreground">Only those who sign in as</DropdownMenuLabel>
                         <DropdownMenuRadioItem v-for="[key, option] in reasonOptions" :key="key" :value="key" :data-testid="`reason-${key}`">
                             {{ option.label }}<span class="ml-auto pl-4 text-caption text-muted-foreground tabular-nums">{{ fmt(reasonCounts[key]) }}</span>
                         </DropdownMenuRadioItem>
@@ -176,15 +181,15 @@ const HOLDERS_SHOWN = 6;
             </DropdownMenu>
         </div>
 
-        <EmptyState v-if="!shown.length" title="Nobody matches" class="py-12" data-testid="people-empty">Try another name, or another reason.</EmptyState>
+        <EmptyState v-if="!shown.length" title="Nobody matches" class="py-12" data-testid="people-empty">Try another name or role.</EmptyState>
 
         <div v-else class="overflow-clip rounded-md border border-border bg-card">
             <Table class="text-body">
                 <TableHeader>
                     <TableRow class="hover:bg-transparent">
                         <TableHead class="text-caption">Trooper</TableHead>
-                        <TableHead class="hidden text-caption md:table-cell">Billet</TableHead>
-                        <TableHead class="text-caption">Signs in as</TableHead>
+                        <TableHead class="hidden text-caption md:table-cell">Billets</TableHead>
+                        <TableHead class="text-caption">Why they can sign in</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -194,10 +199,14 @@ const HOLDERS_SHOWN = 6;
                             <span v-else class="font-medium" data-testid="person-name">{{ person.name }}</span>
                             <span v-if="!person.account" class="ml-2 text-caption text-muted-foreground" data-testid="never-signed-in">Never signed in</span>
                             <span v-else-if="person.signsInAs" class="ml-2 text-caption text-muted-foreground" data-testid="signs-in-as">Signs in as {{ person.signsInAs }}</span>
-                            <!-- On a phone the billet goes under the name. -->
+                            <!-- On a phone the billets go under the name. -->
                             <span v-if="person.billet" class="block text-caption text-muted-foreground md:hidden">{{ person.billet }}</span>
+                            <span v-for="(secondary, i) in person.secondaryBillets ?? []" :key="`m${i}`" class="block text-caption text-muted-foreground md:hidden">Secondary: {{ secondary }}</span>
                         </TableCell>
-                        <TableCell class="hidden px-4 align-top whitespace-normal text-muted-foreground md:table-cell" data-testid="person-billet">{{ person.billet }}</TableCell>
+                        <TableCell class="hidden px-4 align-top whitespace-normal text-muted-foreground md:table-cell" data-testid="person-billet">
+                            {{ person.billet }}
+                            <span v-for="(secondary, i) in person.secondaryBillets ?? []" :key="i" class="block text-caption" data-testid="person-secondary-billet">Secondary: {{ secondary }}</span>
+                        </TableCell>
                         <TableCell class="px-4 align-top whitespace-normal" data-testid="person-reasons">
                             <span v-if="!person.reasons.length" class="text-muted-foreground" data-testid="no-role">No leadership role</span>
                             <span v-else class="flex flex-wrap gap-1.5">
