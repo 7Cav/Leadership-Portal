@@ -2,11 +2,10 @@ import { shownCallsign } from './callsign';
 // The sidebar's unit switcher (#426): navigation only. It never changes scope; each page checks the unit again.
 
 const WEEK = /^\d{4}-\d{2}-\d{2}$/;
-// 'admin' is kept too: a unit the viewer may not change opens on the order of battle instead.
-const ROSTER_VIEWS = ['orbat', 'matrix', 'strength', 'admin'];
+const ROSTER_VIEWS = ['orbat', 'matrix', 'strength'];
 
 // Where choosing `unit` goes from the page at `url`: the same page for that unit when the page is about one (the
-// roster, a section's rollcall, a report or roll-up for the same week), else that unit's roster. `unit` is a row of
+// roster, Unit settings on the same tab, a section's rollcall, a report or roll-up for the same week), else that unit's roster. `unit` is a row of
 // `/scope/units`: { id, type, line }.
 export function unitHref(unit, url) {
     const current = new URL(url ?? '/', 'http://portal.invalid');
@@ -16,6 +15,12 @@ export function unitHref(unit, url) {
     const roster = (view) => `/roster/${unit.id}${ROSTER_VIEWS.includes(view) ? `?view=${view}` : ''}`;
 
     if (/^\/roster(\/\d+)?$/.test(path)) return roster(current.searchParams.get('view'));
+    // The old Admin view is Unit settings now (18DEC26).
+    if (/^\/unit-settings(\/\d+)?$/.test(path)) {
+        const tab = current.searchParams.get('tab');
+
+        return `/unit-settings/${unit.id}${/^[a-z]+$/.test(tab ?? '') ? `?tab=${tab}` : ''}`;
+    }
     if (/^\/rollcall(\/\d+)?$/.test(path) && unit.type === 'section') return `/rollcall/${unit.id}${weekQuery}`;
 
     const report = path.match(/^\/reports\/\d+\/(\d{4}-\d{2}-\d{2})$/);
