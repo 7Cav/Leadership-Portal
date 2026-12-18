@@ -21,6 +21,8 @@ const props = defineProps({
     audience: { type: String, required: true },
     contents: { type: Array, required: true },
     feedbackUrl: { type: String, default: null },
+    // How readers answered "Did this answer your question?" here, for an Admin only, else null.
+    ratings: { type: Object, default: null },
     // The tutorial step ids the portal ticks off by itself (app/Docs/PortalProgress).
     portalDone: { type: Array, default: () => [] },
     search: { type: Array, required: true },
@@ -136,7 +138,7 @@ function advance() {
                 </Button>
             </nav>
 
-            <GuideFeedback :url="feedbackUrl" />
+            <GuideFeedback :guide-url="guide.url" :url="feedbackUrl" :ratings="ratings" />
         </article>
 
         <template #rail>

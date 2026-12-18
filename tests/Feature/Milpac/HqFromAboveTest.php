@@ -78,6 +78,52 @@ it('leaves a unit with anyone in its own HQ alone, and fills the empty ones belo
     ]);
 });
 
+it('keeps an Admin\'s acting lead from the HQ above in the lead slot and fills the rest from that HQ (18DEC26)', function () {
+    UnitActingLead::query()->create(['unit_id' => $this->company->id, 'trooper_id' => $this->oneIc->id]);
+
+    expect(hqFills($this->company, $this->platoon))->toBe([
+        $this->company->id => ['Acting CO Manser.N via DEVCOM HQ', 'Acting XO Olson.DJ via DEVCOM HQ'],
+        $this->platoon->id => ['Acting PL Manser.N via DEVCOM HQ', 'Acting PSG Olson.DJ via DEVCOM HQ'],
+    ]);
+
+    // The 2IC made acting CO keeps that slot; the 1IC fills the next one.
+    UnitActingLead::query()->where('unit_id', $this->company->id)->update(['trooper_id' => $this->twoIc->id]);
+    expect(hqFills($this->company)[$this->company->id])->toBe(['Acting CO Olson.DJ via DEVCOM HQ', 'Acting XO Manser.N via DEVCOM HQ']);
+});
+
+it('lists the acting CO and the filled XO on the roster when an Admin made the 1IC acting CO', function () {
+    UnitActingLead::query()->create(['unit_id' => $this->company->id, 'trooper_id' => $this->oneIc->id]);
+    Trooper::factory()->create(['status' => TrooperStatus::Combat, 'primary_section_id' => $this->section->id]);
+
+    $company = collect($this->actingAs(User::factory()->admin()->create())->get("/roster/{$this->devcom->id}")->assertOk()
+        ->viewData('page')['props']['units'])->keyBy('id')[$this->company->id];
+
+    expect($company['leaderRow'])->toMatchArray(['id' => $this->oneIc->id, 'role' => 'Acting CO', 'via' => 'DEVCOM HQ', 'placedIn' => null])
+        ->and($company['teamRows'][0])->toMatchArray(['id' => $this->twoIc->id, 'role' => 'Acting XO', 'via' => 'DEVCOM HQ']);
+});
+
+it('has the next of a unit\'s own HQ act as its lead before anything comes from above (18DEC26)', function () {
+    // Delta Company has no CO but an XO and a 1SG: the XO is its Acting CO, the 1SG keeps their tag, nothing comes from
+    // DEVCOM HQ, and the company's XO is what an empty platoon below it is filled with.
+    $xo = hqBillet($this->company, 911, 'Executive Officer D/DEVCOM', 'Ames.X');
+    $first = hqBillet($this->company, 912, 'First Sergeant D/DEVCOM', 'Stone.S');
+    Trooper::factory()->create(['status' => TrooperStatus::Combat, 'primary_section_id' => $this->section->id]);
+
+    expect(hqFills($this->company, $this->platoon))->toBe([
+        $this->platoon->id => ['Acting PL Ames.X via D/DEVCOM HQ', 'Acting PSG Stone.S via D/DEVCOM HQ'],
+    ]);
+
+    $page = $this->actingAs(User::factory()->admin()->create())->get("/roster/{$this->company->id}")->assertOk()->viewData('page')['props'];
+    $tags = collect($page['troopers'])->keyBy('id');
+    $company = collect($page['units'])->keyBy('id')[$this->company->id];
+
+    expect($tags[$xo->id]['role'])->toBe('Acting CO')
+        ->and($tags[$first->id]['role'])->toBe('1SG')
+        ->and($company['leader'])->toMatchArray(['id' => $xo->id, 'source' => 'standin', 'role' => 'Acting CO'])
+        ->and($company['leaderRow'])->toBeNull()
+        ->and($company['teamRows'])->toBe([]);
+});
+
 it('ends on its own once the unit\'s own HQ is filled', function () {
     hqBillet($this->company, 910, 'Commander D/DEVCOM', 'Cole.D');
 

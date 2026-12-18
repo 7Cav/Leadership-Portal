@@ -19,6 +19,8 @@ const props = defineProps({
     contents: { type: Array, required: true },
     // Where "Was this helpful? No" sends the reader, or null.
     feedbackUrl: { type: String, default: null },
+    // How readers answered "Did this answer your question?" here, for an Admin only, else null.
+    ratings: { type: Object, default: null },
     // The tutorial step ids the portal ticks off by itself (app/Docs/PortalProgress).
     portalDone: { type: Array, default: () => [] },
     // `[{ title, summary, url, section, headings, text }]`: the search index (#413).
@@ -105,7 +107,7 @@ const open = computed(() => {
             <div class="docs-prose" data-testid="guide-body" v-html="guide.html" />
 
 
-            <GuideFeedback :url="feedbackUrl" />
+            <GuideFeedback :guide-url="guide.url" :url="feedbackUrl" :ratings="ratings" />
 
             <nav v-if="previous || next" class="mt-10 grid grid-cols-1 gap-3 border-t border-border pt-5 sm:grid-cols-2" aria-label="More guides">
                 <Link v-if="previous" :href="previous.url" rel="prev" class="rounded-md border border-border bg-card px-3.5 py-3 hover:border-input">
