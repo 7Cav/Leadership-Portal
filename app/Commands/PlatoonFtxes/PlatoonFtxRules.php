@@ -3,6 +3,7 @@
 namespace App\Commands\PlatoonFtxes;
 
 use App\Authorization\ScopeResolver;
+use App\Kpi\Headcount;
 use App\Models\PlatoonFtx;
 use App\Models\SectionPractice;
 use App\Models\Unit;
@@ -42,6 +43,7 @@ class PlatoonFtxRules
         private readonly SectionPracticeRepository $practices,
         private readonly WeeklyReportRepository $reports,
         private readonly PlatoonFtxRepository $ftxes,
+        private readonly Headcount $headcount,
     ) {}
 
     public function mayWrite(User $actor, Unit $platoon): bool
@@ -95,7 +97,8 @@ class PlatoonFtxRules
 
     /**
      * Each of the platoon's sections for the week of `$weekStart`, for the page's ticks: whether `$ftx` stands in for
-     * its practice, and why it cannot be changed, if it cannot.
+     * its practice, and why it cannot be changed, if it cannot. A section with nobody placed in it is left out, as the
+     * roster leaves it out (#442), unless `$ftx` already stands in for its practice.
      *
      * @return list<array{id: int, name: string, replaced: bool, locked: ?string}>
      */
@@ -103,6 +106,10 @@ class PlatoonFtxRules
     {
         $sections = $this->sectionsOf($platoon);
         $practices = $this->practices->forSections($sections->pluck('id')->map(fn ($id) => (int) $id)->all(), $weekStart)->keyBy('section_id');
+        $replaced = $ftx === null ? [] : $practices
+            ->filter(fn (SectionPractice $practice) => $practice->replaced_by_ftx_id === $ftx->id)
+            ->map(fn (SectionPractice $practice) => (int) $practice->section_id)->values()->all();
+        $sections = $this->headcount->withoutEmptyLineUnits($sections, keep: $replaced);
 
         return $sections->map(function (Unit $section) use ($weekStart, $practices, $ftx) {
             $practice = $practices->get($section->id);
