@@ -183,6 +183,11 @@ describe('reading BBCode for the preview', () => {
         expect(read('a[HR][/HR]b')).toEqual(['a', ['hr', []], 'b']);
     });
 
+    it('takes the line end after [HR][/HR] as layout, as after [HR] alone', () => {
+        expect(read('a\n[hr][/hr]\nb')).toEqual(['a', 'br', ['hr', []], 'b']);
+        expect(read('[B]x[/B][/HR]\nb')).toEqual([['b', ['x']], 'br', 'b']);
+    });
+
     it('nests tags', () => {
         expect(read('[CENTER][B][COLOR=gold]1/E/2-7[/COLOR] ROLL CALL[/B][/CENTER]')).toEqual([
             ['center', { style: { textAlign: 'center' } }, [['b', [['color', { style: { color: 'gold' } }, ['1/E/2-7']], ' ROLL CALL']]]],

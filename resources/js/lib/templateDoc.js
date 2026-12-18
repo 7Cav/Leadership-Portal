@@ -14,6 +14,7 @@
 //   { type: 'value', raw, name, filter }                        a printed code, {{name}} or {{name|upper}}
 //   { type: 'raw', raw }                                        a token shown as the code it is
 //   { type: 'image', raw }                                      a whole [IMG]...[/IMG] whose address is text and codes
+//   { type: 'rule', raw }                                       a divider line, [HR] or [HR][/HR]
 //   { type: 'tag', name, option, open, close, children, structured? }   a BBCode pair; `structured` on a table drawn as one
 //   { type: 'section', name, inverted, open, close, children, context } a section; `context` is 'flow', 'table' (a block
 //                                                               of rows, such as the trooper loop) or 'row' (cells)
@@ -24,7 +25,7 @@ import { TAG as BBCODE_TAG, bbcodeElement } from './bbcodeRender';
 
 // The BBCode tags read as pairs. Any other name in brackets is text, as the forum shows it.
 const PAIRED = new Set(['b', 'i', 'u', 's', 'color', 'size', 'center', 'left', 'right', 'justify', 'url', 'quote', 'list', 'table', 'tr', 'td', 'th', 'img']);
-// Tags that stand alone: a list item and a line. Shown as code.
+// Tags that stand alone: a list item (shown as code) and a divider line ([HR], drawn as a line where text may go).
 const SINGLE = new Set(['*', 'hr']);
 // Blocks: a line end just inside one, or just after one, is layout rather than a blank line, as in the preview.
 const BLOCK = new Set(['center', 'left', 'right', 'justify', 'quote', 'list', 'table']);
@@ -123,8 +124,18 @@ export function buildDoc(source) {
         top().children.push(frame);
     };
 
-    for (const token of tokenize(source)) {
+    const tokens = tokenize(source);
+    for (let index = 0; index < tokens.length; index++) {
+        const token = tokens[index];
         const { start, end } = token;
+        if (token.kind === 'bb' && token.name === 'hr' && !token.closing && token.option === undefined) {
+            // A divider line, with the close the forum's own editor writes after it ([HR][/HR]) when it is right there.
+            const next = tokens[index + 1];
+            const closed = next?.kind === 'bb' && next.name === 'hr' && next.closing && next.start === end;
+            if (closed) index++;
+            top().children.push({ type: 'rule', raw: closed ? token.raw + next.raw : token.raw, start, end: closed ? next.end : end });
+            continue;
+        }
         if (token.kind === 'text') {
             top().children.push({ type: 'text', value: token.raw, start, end });
         } else if (token.kind === 'code') {
@@ -188,18 +199,21 @@ const whitespace = (node) => node.type === 'text' && node.value.trim() === '';
 // between them; a row holds cells, a section of cells one deep, and line ends. A cell may carry options
 // ([td colspan="{{columns}}"]), kept as written.
 const TABLE_SECTIONS = 3;
-function holdsOnly(children, part, sections) {
+// A table may also hold a code between its rows that prints a whole row, {{group_bar}} (18DEC26).
+const ROW_CODES = new Set(['group_bar']);
+function holdsOnly(children, part, sections, rowCodes = false) {
     return children.every((child) => {
         if (whitespace(child)) return true;
         if (child.type === 'tag' && part(child)) return true;
+        if (rowCodes && child.type === 'value' && ROW_CODES.has(child.name)) return true;
 
-        return sections > 0 && child.type === 'section' && holdsOnly(child.children, part, sections - 1);
+        return sections > 0 && child.type === 'section' && holdsOnly(child.children, part, sections - 1, rowCodes);
     });
 }
 
 const isRow = (node) => node.name === 'tr' && node.option === undefined && holdsOnly(node.children, isCell, 1);
 const isCell = (node) => CELLS.has(node.name);
-const isTable = (node) => node.option === undefined && holdsOnly(node.children, isRow, TABLE_SECTIONS);
+const isTable = (node) => node.option === undefined && holdsOnly(node.children, isRow, TABLE_SECTIONS, true);
 
 function unwrap(node, context) {
     return [
@@ -216,6 +230,12 @@ function normalize(nodes, context) {
             out.push(context === 'flow' ? node : { ...node, hidden: true });
         } else if (node.type === 'section') {
             out.push({ ...node, context, children: normalize(node.children, context) });
+        } else if (node.type === 'rule') {
+            // Between rows and cells a line is not shown, as in the preview: there it is code.
+            out.push(context === 'flow' ? node : { ...node, type: 'raw' });
+        } else if (node.type === 'value' && context === 'table') {
+            // A code that prints a row ({{group_bar}}) is drawn as one.
+            out.push({ ...node, context });
         } else if (node.type !== 'tag') {
             out.push(node);
         } else if (node.name === 'table') {
@@ -274,7 +294,7 @@ function afterBlocks(nodes) {
     const out = [];
     nodes.forEach((node, index) => {
         const before = nodes[index - 1];
-        const afterBlock = before?.type === 'tag' && BLOCK.has(before.name);
+        const afterBlock = (before?.type === 'tag' && BLOCK.has(before.name)) || before?.type === 'rule';
         out.push(...(afterBlock && node.type === 'text' && !node.hidden ? trimStart([node]) : [node]));
     });
 

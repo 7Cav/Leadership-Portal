@@ -101,6 +101,17 @@ describe('the visual surface', () => {
         expect(close.getAttribute('aria-label')).toBe('End of If Rank insignia, template code {{/rank_icon}}');
     });
 
+    it('draws a divider line as a line that cannot be edited, and drops it whole when it is deleted', () => {
+        const root = surface('a\n[hr][/hr]\nb');
+        const line = root.querySelector('hr');
+
+        expect(line.getAttribute('contenteditable')).toBe('false');
+        expect(line.getAttribute('role')).toBe('separator');
+        expect(readDom(root).source).toBe('a\n[hr][/hr]\nb');
+        line.remove();
+        expect(readDom(root).source).toBe('a\n\nb');
+    });
+
     it('draws what does not nest cleanly as code chips', () => {
         const root = surface('{{#unit}}[B]x{{/unit}} y[/B]');
 
@@ -287,6 +298,18 @@ describe('a row shown only for some troopers inside the trooper loop (17DEC26)',
         expect(inner.dataset.section).toBe('flight_start');
         expect(inner.style.display).toBe('contents');
         expect(root.querySelector('tbody.tpl-loop').style.display).toBe('');
+        expect(readDom(root).source).toBe(template);
+    });
+});
+
+describe('{{group_bar}} between the rows of a table (18DEC26)', () => {
+    it('keeps the table a table, draws the bar as a row of its own, and reads back as written', () => {
+        const template = '[TABLE][TR][TH]a[/TH][TH]b[/TH][/TR]{{#troopers}}{{group_bar}}[TR][TD]1[/TD][TD]2[/TD][/TR]{{/troopers}}[/TABLE]';
+        const root = surface(template);
+        const bar = root.querySelector('table.tpl-table tr.tpl-row-code');
+
+        expect(bar.dataset.raw).toBe('{{group_bar}}');
+        expect(bar.textContent).toBe('Group bar');
         expect(readDom(root).source).toBe(template);
     });
 });

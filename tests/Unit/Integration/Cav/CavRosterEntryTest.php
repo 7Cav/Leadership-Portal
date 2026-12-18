@@ -57,6 +57,22 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
             ->and($trooper->fetchedAt)->toEqual($fetchedAt);
     });
 
+    it('reads the secondary billets\' titles in order, trimmed, without blanks, repeats or unreadable entries', function () use ($fetchedAt) {
+        $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(['secondaries' => [
+            ['positionTitle' => ' NCOA Instructor ', 'positionId' => '901'],
+            ['positionTitle' => '', 'positionId' => '902'],
+            'not a position',
+            ['positionId' => '903'],
+            ['positionTitle' => 'Lead Support Coordinator', 'positionId' => '904'],
+            ['positionTitle' => 'NCOA Instructor', 'positionId' => '905'],
+        ]]), $fetchedAt);
+
+        expect($trooper->secondaryBillets)->toBe(['NCOA Instructor', 'Lead Support Coordinator'])
+            ->and(CavRosterEntry::fromPayload(1, rosterEntryPayload(), $fetchedAt)->secondaryBillets)->toBe([])
+            ->and(CavRosterEntry::fromPayload(1, rosterEntryPayload(['secondaries' => 'drift']), $fetchedAt)->secondaryBillets)->toBe([])
+            ->and(CavRosterEntry::fromPayload(1, rosterEntryPayload(['secondaries' => ['a' => ['positionTitle' => 'X']]]), $fetchedAt)->secondaryBillets)->toBe([]);
+    });
+
     it('reads the rank insignia URL Cav serves', function () use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(), $fetchedAt);
 
