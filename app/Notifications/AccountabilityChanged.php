@@ -37,7 +37,7 @@ class AccountabilityChanged extends Notification
         return [
             'kind' => 'accountability',
             'message' => $message,
-            'url' => "/roster/{$this->unitId}?view=admin",
+            'url' => "/unit-settings/{$this->unitId}",
         ];
     }
 }

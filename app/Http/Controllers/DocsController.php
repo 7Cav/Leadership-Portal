@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Authorization\ActAs;
 use App\Authorization\ScopeResolver;
 use App\Docs\DocsPages;
 use App\Docs\GuideLibrary;
 use App\Docs\ViewerAudience;
+use App\Models\GuideFeedback;
 use App\Models\User;
 use App\Repositories\DocsProgressRepository;
+use App\Repositories\GuideFeedbackRepository;
 use App\Tutorial\TutorialPersonaResolver;
 use App\Tutorial\TutorialSandbox;
 use App\Tutorial\TutorialTrack;
@@ -31,7 +34,11 @@ class DocsController extends Controller
         private readonly GuideLibrary $library,
         private readonly ScopeResolver $scope,
         private readonly DocsProgressRepository $progress,
+        private readonly GuideFeedbackRepository $feedback,
     ) {}
+
+    /** How many presses an Admin sees listed under a guide, newest first. */
+    public const FEEDBACK_LOG_LIMIT = 100;
 
     public function index(Request $request, TutorialPersonaResolver $personas, TutorialSandbox $sandbox): Response
     {
@@ -73,7 +80,31 @@ class DocsController extends Controller
         abort_if($props === null, 404);
 
         // A tutorial step has its own page: progress, the step list and "Try it" in place of the guide's rail.
-        return Inertia::render($props['steps'] === null ? 'Docs/Show' : 'Docs/Tutorial', $props);
+        return Inertia::render($props['steps'] === null ? 'Docs/Show' : 'Docs/Tutorial', [
+            ...$props,
+            // How readers answered "Did this answer your question?" here, for an Admin only (null for everyone else,
+            // and for an Admin previewing someone who is not one).
+            'ratings' => fn () => $this->scope->actsAsAdmin($request->user()) ? $this->ratings("{$section}/{$slug}") : null,
+        ]);
+    }
+
+    /**
+     * A press of "Did this answer your question?" under a guide the reader may read: logged with who pressed it. Not
+     * logged while an Admin acts as someone, so the log only ever names the person who pressed (a view as refuses every
+     * write already). Not audited: it changes nothing anyone works with, like a page visit.
+     */
+    public function feedback(Request $request, string $section, string $slug): RedirectResponse
+    {
+        abort_unless(DocsPages::enabled(), 404);
+        abort_if($this->pages->readable($this->audience->of($request->user()), $section, $slug) === null, 404);
+
+        $helpful = $request->validate(['answer' => ['required', 'in:yes,no']])['answer'] === 'yes';
+
+        if ($request->attributes->get(ActAs::ADMIN_ATTRIBUTE) === null) {
+            $this->feedback->record($request->user()->id, "{$section}/{$slug}", $helpful);
+        }
+
+        return back();
     }
 
     /** `/docs/tutorial`: the first step of the getting started tutorial, or docs home when this reader has none. */
@@ -82,6 +113,30 @@ class DocsController extends Controller
         abort_unless(DocsPages::enabled(), 404);
 
         return redirect($this->pages->tutorialStart($this->audience->of($request->user())) ?? '/docs');
+    }
+
+    /**
+     * Each answer's share of the people who answered (their latest press counts), and the presses newest first.
+     *
+     * @return array<string, mixed>
+     */
+    private function ratings(string $guide): array
+    {
+        $tally = $this->feedback->tally($guide);
+        $total = $tally['yes'] + $tally['no'];
+        $yes = $total === 0 ? 0 : (int) round($tally['yes'] * 100 / $total);
+
+        return [
+            'total' => $total,
+            'yes' => ['count' => $tally['yes'], 'percent' => $yes],
+            'no' => ['count' => $tally['no'], 'percent' => $total === 0 ? 0 : 100 - $yes],
+            'log' => $this->feedback->forGuide($guide, self::FEEDBACK_LOG_LIMIT)->map(fn (GuideFeedback $press) => [
+                'id' => $press->id,
+                'user' => $press->user->username,
+                'answer' => $press->helpful ? 'yes' : 'no',
+                'at' => $press->created_at->toIso8601String(),
+            ])->values()->all(),
+        ];
     }
 
     /**

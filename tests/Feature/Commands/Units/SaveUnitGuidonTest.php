@@ -12,7 +12,7 @@ use App\Models\User;
 use App\Repositories\UnitRepository;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// #446: a company's, battalion's or the regiment's guidon, saved from the roster's generator as an audited Command.
+// #446: a company's, battalion's or the regiment's guidon, saved from the generator on Unit settings as an audited Command.
 // Who may: the unit's command team, the command above it, or an Admin (ScopeResolver::commandsUnit); nobody below it,
 // no staff grant, never a view-as preview. Only `#rrggbb` colors and short, safe texts are stored.
 
@@ -158,12 +158,12 @@ describe('acting as', function () {
         $admin = User::factory()->admin()->create(['cav_id' => Trooper::factory()->create()->cav_id]);
 
         $this->actingAs($admin)->post('/act-as', ['kind' => 'user', 'id' => $co->id])->assertRedirect('/home');
-        $this->actingAs($admin)->get("/roster/{$this->company->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', true));
-        $this->actingAs($admin)->get("/roster/{$this->platoon->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
+        $this->actingAs($admin)->get("/unit-settings/{$this->company->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', true));
+        $this->actingAs($admin)->get("/unit-settings/{$this->platoon->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
         $this->actingAs($admin)->delete('/act-as');
 
         $this->actingAs($admin)->post('/act-as', ['kind' => 'unit', 'id' => $this->company->id])->assertRedirect('/home');
-        $this->actingAs($admin)->get("/roster/{$this->company->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', true));
+        $this->actingAs($admin)->get("/unit-settings/{$this->company->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', true));
     });
 
     it('still hides the generator and refuses a save when an Admin acting as the commander opens view as', function () {
@@ -172,7 +172,7 @@ describe('acting as', function () {
         $this->actingAs($admin)->post('/act-as', ['kind' => 'user', 'id' => $co->id])->assertRedirect('/home');
         $this->actingAs($admin)->post('/view-as', ['kind' => 'unit', 'id' => $this->company->id])->assertSessionHasNoErrors();
 
-        $this->actingAs($admin)->get("/roster/{$this->company->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
+        $this->actingAs($admin)->get("/unit-settings/{$this->company->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
         saveGuidon($this, $admin, $this->company->id)->assertForbidden();
         expect(UnitGuidon::query()->count())->toBe(0);
     });
@@ -269,6 +269,9 @@ describe('where it shows', function () {
             ->where('unit.guidon', $saved)
             ->where('scopeOptions.0.guidon', $saved)
             ->where('scopeOptions.1.guidon', null)
+            ->where('can.settings', true));
+        $this->actingAs($co)->get("/unit-settings/{$this->company->id}")->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('unit.guidon', $saved)
             ->where('can.editGuidon', true));
 
         $this->actingAs($co)->get('/settings/org-structure')->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -281,11 +284,11 @@ describe('where it shows', function () {
         $pl = User::factory()->commanding($this->platoon)->create();
         $admin = User::factory()->admin()->serving()->create();
 
-        $this->actingAs($co)->get("/roster/{$this->platoon->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
-        $this->actingAs($pl)->get("/roster/{$this->platoon->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
-        $this->actingAs($admin)->get("/roster/{$this->otherCompany->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', true));
+        $this->actingAs($co)->get("/unit-settings/{$this->platoon->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
+        $this->actingAs($pl)->get("/unit-settings/{$this->platoon->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
+        $this->actingAs($admin)->get("/unit-settings/{$this->otherCompany->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', true));
 
         $this->actingAs($admin)->post('/view-as', ['kind' => 'unit', 'id' => $this->company->id]);
-        $this->actingAs($admin)->get("/roster/{$this->company->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
+        $this->actingAs($admin)->get("/unit-settings/{$this->company->id}")->assertInertia(fn (Assert $page) => $page->where('can.editGuidon', false));
     });
 });

@@ -106,7 +106,7 @@ describe('Settings/OrgStructure', () => {
         expect(wrapper.text()).toContain('What counts for Battalion HQ accountability');
         const company = wrapper.get('[data-testid="accountability-under-unit-3"]');
         expect(company.text()).toContain('A/2-7 (default): Section practice in own unit, FTX');
-        expect(company.get('a').attributes('href')).toBe('/roster/3?view=admin');
+        expect(company.get('a').attributes('href')).toBe('/unit-settings/3');
         expect(wrapper.get('[data-testid="accountability-under-section"]').text()).toContain('Section makeups (1)');
         expect(wrapper.find('[data-testid="accountability-under-platoon"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="accountability-under-unit-5"]').text()).toContain('(set)');

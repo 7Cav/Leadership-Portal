@@ -128,14 +128,14 @@ it('offers and accepts only what the HQ\'s options count on the staff report', f
     $this->actingAs($psgUser)->get(route('staff-report.show', ['trooper' => $psg->id, 'week' => '2026-10-03']))->assertOk();
 });
 
-it('sets the options over HTTP on the roster and shows them there', function () {
+it('sets the options over HTTP and shows them on Unit settings', function () {
     $u = $this->tree['units'];
 
-    // The battalion's set is read only on its roster; Admins and Regimental HQ staff change it on the org structure page.
+    // The battalion's set is read only on its Unit settings; Admins and Regimental HQ staff change it on the org structure page.
     $this->actingAs($this->admin)->get(route('settings.org-structure'))->assertOk()
         ->assertInertia(fn ($page) => $page->where("battalionAccountability.{$u['battalion']->id}.canEdit", true));
-    $this->actingAs($this->admin)->get(route('roster.index', ['unit' => $u['battalion']->id]))->assertOk()
-        ->assertInertia(fn ($page) => $page->where('accountability', null));
+    $this->actingAs($this->admin)->get(route('unit-settings', ['unit' => $u['battalion']->id]))->assertOk()
+        ->assertInertia(fn ($page) => $page->where('settings.accountability.canEdit', false));
 
     $this->actingAs($this->admin)->postJson("/roster/{$u['battalion']->id}/accountability", ['options' => [AccountabilityRules::SP_OWN_UNIT, AccountabilityRules::FTX]])
         ->assertOk()
@@ -161,7 +161,7 @@ it('sets the options over HTTP on the roster and shows them there', function () 
         ->and($this->rules->makeupCounts($u['host']->id, $this->elsewhere->id))->toBeFalse();
 });
 
-it('shows the roster Admin tab and sends its data only to those who may change something on it', function () {
+it('links the roster to Unit settings and lets only those who may change something there', function () {
     $u = $this->tree['units'];
     $units = app(UnitRepository::class);
     // Regimental HQ staff: placed on the regiment in a Regimental HQ billet.
@@ -172,16 +172,21 @@ it('shows the roster Admin tab and sends its data only to those who may change s
     $otherStaff = Trooper::factory()->create(['primary_section_id' => $otherBattalion->id]);
     $otherStaffUser = User::factory()->create(['cav_id' => $otherStaff->cav_id]);
 
-    // What a viewer gets on `$unit`'s roster, asking for the Admin tab: null when the page is refused outright.
+    // What a viewer gets for `$unit`: the roster's link to Unit settings, and on Unit settings whether they may change
+    // the accountability options and the guidon. Null when the page is refused outright.
     $admin = function (User $user, $unit) {
-        $response = $this->actingAs($user)->get(route('roster.index', ['unit' => $unit->id, 'view' => 'admin']));
-        if ($response->status() === 403) {
+        $roster = $this->actingAs($user)->get(route('roster.index', ['unit' => $unit->id]));
+        if ($roster->status() === 403) {
             return null;
         }
-        $response->assertOk();
-        $props = $response->viewData('page')['props'];
+        $settings = $this->actingAs($user)->get(route('unit-settings', ['unit' => $unit->id]))->assertOk()->viewData('page')['props'];
+        $accountability = $settings['settings']['accountability'];
 
-        return ['tab' => $props['can']['admin'], 'accountability' => $props['accountability'], 'guidon' => $props['can']['editGuidon']];
+        return [
+            'tab' => $roster->assertOk()->viewData('page')['props']['can']['settings'],
+            'accountability' => $accountability !== null && $accountability['canEdit'] ? $accountability : null,
+            'guidon' => $settings['can']['editGuidon'],
+        ];
     };
     $none = ['tab' => false, 'accountability' => null, 'guidon' => false];
 
@@ -210,22 +215,22 @@ it('shows the roster Admin tab and sends its data only to those who may change s
     $this->actingAs($this->admin)->postJson("/roster/{$u['platoon']->id}/accountability", ['options' => [AccountabilityRules::FTX]])->assertForbidden();
 });
 
-it('lets the Admin tab of a company or platoon set the platoons and sections under it, only for those who may', function () {
+it('lets Unit settings of a company or platoon set the platoons and sections under it, only for those who may', function () {
     $u = $this->tree['units'];
     $units = app(UnitRepository::class);
     $otherBattalion = $units->create(UnitType::Battalion, '2nd Battalion', '2-7', $u['regiment']->id);
     $otherStaff = Trooper::factory()->create(['primary_section_id' => $otherBattalion->id]);
     $otherStaffUser = User::factory()->create(['cav_id' => $otherStaff->cav_id]);
     $children = function (User $user, $unit) {
-        $response = $this->actingAs($user)->get(route('roster.index', ['unit' => $unit->id, 'view' => 'admin']));
+        $response = $this->actingAs($user)->get(route('unit-settings', ['unit' => $unit->id]));
 
-        return $response->status() === 403 ? null : $response->assertOk()->viewData('page')['props']['accountabilityUnits'];
+        return $response->status() === 403 ? null : $response->assertOk()->viewData('page')['props']['settings']['accountabilityUnits'];
     };
     $empty = ['platoons' => [], 'sections' => []];
     // Someone in the second section too: an empty one is not listed (#442).
     Trooper::factory()->create(['primary_section_id' => $u['other']->id]);
 
-    // A company's tab: its platoon and both sections, each editable, with the right heading data.
+    // A company's page: its platoon and both sections, each editable, with the right heading data.
     $got = $children($this->bnStaffUser, $u['company']);
     expect(array_column($got['platoons'], 'unitId'))->toBe([$u['platoon']->id])
         ->and(array_column($got['sections'], 'unitId'))->toBe([$u['host']->id, $u['other']->id])
@@ -233,7 +238,7 @@ it('lets the Admin tab of a company or platoon set the platoons and sections und
         ->and($got['sections'][0]['kind'])->toBe('makeup')
         ->and($got['platoons'][0]['label'])->toBe('1/A/1-7');
 
-    // A platoon's tab: its sections only. A section's tab has nothing under it.
+    // A platoon's page: its sections only. A section's page has nothing under it.
     expect($children($this->admin, $u['platoon']))->toMatchArray(['platoons' => []])
         ->and(array_column($children($this->admin, $u['platoon'])['sections'], 'unitId'))->toBe([$u['host']->id, $u['other']->id])
         ->and($children($this->admin, $u['host']))->toBe($empty);
@@ -253,12 +258,12 @@ it('lets the Admin tab of a company or platoon set the platoons and sections und
     expect(AuditLogEntry::query()->where('action', SetAccountabilityOptions::ACTION)->count())->toBe($audited);
 });
 
-it('leaves an empty section off the Admin tab, as the order of battle leaves it out (#442)', function () {
+it('leaves an empty section off Unit settings, as the order of battle leaves it out (#442)', function () {
     $u = $this->tree['units'];
     Trooper::factory()->create(['primary_section_id' => $u['other']->id]);
     $empty = app(UnitRepository::class)->create(UnitType::Section, '5th Section', '5/1/A/1-7', $u['platoon']->id);
-    $listed = fn ($unit) => array_column($this->actingAs($this->admin)->get(route('roster.index', ['unit' => $unit->id, 'view' => 'admin']))
-        ->assertOk()->viewData('page')['props']['accountabilityUnits']['sections'], 'unitId');
+    $listed = fn ($unit) => array_column($this->actingAs($this->admin)->get(route('unit-settings', ['unit' => $unit->id]))
+        ->assertOk()->viewData('page')['props']['settings']['accountabilityUnits']['sections'], 'unitId');
 
     expect($listed($u['company']))->toBe([$u['host']->id, $u['other']->id])
         ->and($listed($u['platoon']))->not->toContain($empty->id);

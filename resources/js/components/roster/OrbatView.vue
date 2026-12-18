@@ -59,7 +59,7 @@ import RowMenu from '@/components/patterns/RowMenu.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import RankInsignia from '@/components/RankInsignia.vue';
 import WeekCell from '@/components/patterns/WeekCell.vue';
-import FloatingTip from './FloatingTip.vue';
+import FloatingTip from '@/components/patterns/FloatingTip.vue';
 
 // Order of battle as the picked data grid (Story 10.7, rework/epic2 Variant A "Data grid"): one table grouped by
 // section, under the page's saved views and a toolbar (search, Section, MOS and Status filters, Columns). Companies and
@@ -659,9 +659,11 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                         >
                             <td class="sticky left-0">
                                 <!-- "SSG Ruiz.B": the rank dim and inline, the name bold, one link to the trooper page. -->
-                                <div class="flex items-center gap-2" :class="root.type !== 'section' && 'pl-6'">
+                                <!-- The name's box is trimmed to its capitals, so the insignia and the link icon centre on the letters themselves
+                                     rather than on the line, which each platform pads differently. -->
+                                <div class="flex min-h-[1.5em] items-center gap-2" :class="root.type !== 'section' && 'pl-6'">
                                     <RankInsignia :rank="row.trooper.rank" />
-                                    <Link :href="trooperHref(row.trooper)" class="nm font-semibold hover:underline" data-testid="trooper-link">
+                                    <Link :href="trooperHref(row.trooper)" class="nm cap-box font-semibold hover:underline" data-testid="trooper-link">
                                         <span class="font-normal text-muted-foreground" :title="rankStatus(row.trooper.rank, row.trooper.rankFull).hint" data-testid="trooper-rank"><template v-for="(part, i) in highlightParts(row.trooper.rank || '?', query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span
                                         >{{ ' ' }}<template v-for="(part, i) in highlightParts(displayName(row.trooper), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
                                     </Link>
@@ -670,7 +672,7 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                                 <p v-if="underName(row)" class="mt-0.5 text-caption leading-snug text-muted-foreground" :class="root.type !== 'section' ? 'pl-[3.125rem]' : 'pl-[1.625rem]'" data-testid="under-name">{{ underName(row) }}</p>
                             </td>
                             <td v-if="shows('billet')">
-                                <span class="inline-flex items-center gap-1.5">
+                                <span class="inline-flex items-baseline gap-1.5">
                                     <span :title="row.trooper.billet && billetText(row) !== row.trooper.billet ? row.trooper.billet : undefined" data-testid="billet"><template v-for="(part, i) in highlightParts(billetText(row), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template><template v-if="row.trooper.was || (row.lead && (row.trooper.placedIn || row.trooper.via))">,</template></span>
                                     <span v-if="row.trooper.was" class="font-mono text-caption text-muted-foreground" :data-testid="`was-${row.trooper.id}`">was: {{ row.trooper.was }}</span>
                                     <span v-if="row.lead && row.trooper.placedIn" class="font-mono text-caption text-muted-foreground" title="Placed in another unit on the roster, listed here as its lead" data-testid="lead-placed-in">placed in {{ row.trooper.placedIn }}</span>
