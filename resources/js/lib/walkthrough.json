@@ -1,11 +1,11 @@
 {
     "video": "/guide-img/walkthrough/leaders-week.webm",
     "poster": "/guide-img/walkthrough/leaders-week.png",
-    "seconds": 127,
+    "seconds": 129,
     "chapters": [
         {
             "title": "Start",
-            "start": 0.7,
+            "start": 0.9,
             "captions": [
                 "A section leader's week in the portal, from roll call to the weekly report.",
                 "Everything here is practice data: made-up troopers, and nothing goes to the forum."
@@ -13,7 +13,7 @@
         },
         {
             "title": "Your week on Home",
-            "start": 11.1,
+            "start": 12.1,
             "captions": [
                 "Home shows your section's week: where the report stands and when it is due.",
                 "Below it, the last 30 days: strength, and the roll call and practice rates."
@@ -21,7 +21,7 @@
         },
         {
             "title": "Create the roll call",
-            "start": 21.1,
+            "start": 22.1,
             "captions": [
                 "Roll call lists your weeks. This week still needs one, so start a new roll call.",
                 "The page walks you through four steps, listed on the left.",
@@ -31,7 +31,7 @@
         },
         {
             "title": "Post it on the forum",
-            "start": 41.2,
+            "start": 42.3,
             "captions": [
                 "The portal builds the forum post for you and shows it the way the forum will.",
                 "Copy it, start this week's thread in your roll call forum and paste it there. The portal never posts for you.",
@@ -40,7 +40,7 @@
         },
         {
             "title": "Sign and mark",
-            "start": 60.7,
+            "start": 61.7,
             "captions": [
                 "Replies in the thread sign troopers in, and the game server marks who was at practice.",
                 "Only the troopers the portal could not work out are left at the top, for you to choose.",
@@ -49,14 +49,14 @@
         },
         {
             "title": "Confirm the practice",
-            "start": 75.2,
+            "start": 76.3,
             "captions": [
                 "Once practice is over, confirm it took place."
             ]
         },
         {
             "title": "Close the week",
-            "start": 85.1,
+            "start": 86.1,
             "captions": [
                 "Close for review checks what the report needs before it goes out.",
                 "Copy the post again and edit your thread, so the forum shows every mark.",
@@ -65,7 +65,7 @@
         },
         {
             "title": "Send the weekly report",
-            "start": 107.1,
+            "start": 108.2,
             "captions": [
                 "The report opens ready to send, with the numbers command will see.",
                 "Read the preview, tick that you have, and send. The numbers freeze as they are.",
@@ -74,7 +74,7 @@
         },
         {
             "title": "Try it yourself",
-            "start": 122.5,
+            "start": 123.7,
             "captions": [
                 "Want to try it yourself? Choose Practise on made-up data on docs home."
             ]
