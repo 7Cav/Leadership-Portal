@@ -11,6 +11,7 @@ const PEOPLE = [
     { key: 't1', trooperId: 1, name: 'SGT Pike.S', billet: 'Section Leader 1/1/A/1-7', account: true, reasons: [{ key: 'leads', detail: '1/1/A/1-7' }] },
     { key: 't2', trooperId: 2, name: 'CPL Hale.R', billet: 'DEVCOM Lead', account: false, reasons: [{ key: 'title', detail: 'DEVCOM Lead' }, { key: 'acting_lead', detail: '1/DEVCOM' }] },
     { key: 't3', trooperId: 3, name: 'PVT Quinn.J', billet: 'Rifleman', account: true, reasons: [] },
+    { key: 't5', trooperId: 5, name: 'SGT Mercer.D', billet: 'Rifleman', secondaryBillets: ['NCOA Instructor', 'Lead Support Coordinator'], account: true, reasons: [{ key: 'title', detail: 'Lead Support Coordinator' }] },
     { key: 'u9', trooperId: null, name: 'Admin.A', billet: null, account: true, signsInAs: null, reasons: [{ key: 'admin', detail: null }] },
     { key: 't4', trooperId: 4, name: 'MAJ Vance.T', billet: 'S6 1IC', account: true, signsInAs: 'Vance.Tom', reasons: [{ key: 'admin_billet', detail: 'S6 1IC' }, { key: 's6_hq', detail: 'S6 1IC' }] },
 ];
@@ -21,7 +22,7 @@ const TITLES = [
 ];
 
 function makeWrapper(overrides = {}, options = {}) {
-    return mount(WhoCanSignIn, { props: { people: PEOPLE, titles: TITLES, servingCount: 4, ruleOn: true, ...overrides }, ...options });
+    return mount(WhoCanSignIn, { props: { people: PEOPLE, titles: TITLES, servingCount: 5, ruleOn: true, ...overrides }, ...options });
 }
 
 const keys = (wrapper) => wrapper.findAll('tr[data-testid^="person-"]').map((row) => row.attributes('data-testid'));
@@ -30,8 +31,8 @@ describe('Settings/WhoCanSignIn', () => {
     it('sums up who can sign in, and lists them with each role that lets them in', () => {
         const wrapper = makeWrapper();
 
-        expect(wrapper.get('[data-testid="summary"]').text()).toBe('3 of 4 serving troopers can sign in, by the roster the portal holds now. 1 more Admin signs in on the Admin flag alone.');
-        expect(keys(wrapper)).toEqual(['person-t1', 'person-t2', 'person-u9', 'person-t4']);
+        expect(wrapper.get('[data-testid="summary"]').text()).toBe('4 of 5 serving troopers can sign in, by the roster the portal holds now. 1 more Admin signs in on the Admin flag alone.');
+        expect(keys(wrapper)).toEqual(['person-t1', 'person-t2', 'person-t5', 'person-u9', 'person-t4']);
         expect(wrapper.get('[data-testid="person-t4"]').findAll('[data-testid="reason"]').map((r) => r.text())).toEqual(['Admin by billet', 'S6 HQ (S6 1IC)']);
         expect(wrapper.get('[data-testid="person-t4"] [data-testid="signs-in-as"]').text()).toBe('Signs in as Vance.Tom');
         expect(wrapper.get('[data-testid="person-t2"]').findAll('[data-testid="reason"]').map((r) => r.text())).toEqual(['Leadership billet (DEVCOM Lead)', 'Acting lead 1/DEVCOM']);
@@ -78,9 +79,34 @@ describe('Settings/WhoCanSignIn', () => {
         expect(document.body.querySelector('[data-testid="reason-oversight"]')).toBeNull();
         document.body.querySelector('[data-testid="reason-acting_lead"]').click();
         await flushPromises();
-        expect(wrapper.get('[data-testid="reason-chip"]').text()).toBe('Acting lead');
+        expect(wrapper.get('[data-testid="reason-chip"]').text()).toBe('Role: Acting lead');
         expect(keys(wrapper)).toEqual(['person-t2']);
         wrapper.unmount();
+    });
+
+    it('shows secondary billets under the primary one, and finds someone by one', async () => {
+        const wrapper = makeWrapper();
+
+        expect(wrapper.get('[data-testid="person-t5"] [data-testid="person-billet"]').findAll('[data-testid="person-secondary-billet"]').map((row) => row.text())).toEqual([
+            'Secondary: NCOA Instructor',
+            'Secondary: Lead Support Coordinator',
+        ]);
+        expect(wrapper.find('[data-testid="person-t1"] [data-testid="person-secondary-billet"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="search"]').setValue('ncoa');
+        expect(keys(wrapper)).toEqual(['person-t5']);
+    });
+
+    it('sits on Staff grants as its second tab', () => {
+        const wrapper = makeWrapper();
+
+        expect(wrapper.get('h1').text()).toBe('Staff grants');
+        const tabs = wrapper.get('[data-testid="staff-grants-tabs"]');
+        expect(tabs.findAll('a').map((a) => [a.text(), a.attributes('href'), a.attributes('aria-current') ?? null])).toEqual([
+            ['Grants', '/settings/staff-grants', null],
+            ['Who can sign in', '/settings/who-can-sign-in', 'page'],
+        ]);
+        expect(wrapper.get('[data-testid="reason-chip"]').text()).toBe('All roles');
     });
 
     it('says when the sign-in rule is off', () => {

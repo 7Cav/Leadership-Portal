@@ -143,6 +143,27 @@ it('caches each trooper\'s forum identity and short rank, but never their real n
         ->and(json_encode(Trooper::query()->toBase()->get()))->not->toContain('Paul Joyner');
 });
 
+it('stores the secondary billets\' titles, and follows them when Cav changes them', function () {
+    $roster = function (array $secondaries) {
+        MockClient::destroyGlobal();
+        MockClient::global([
+            SR_COMBAT_URL => MockResponse::make(['profiles' => ['1' => srRosterRow('ROSTER_TYPE_COMBAT', ['secondaries' => $secondaries])]]),
+            SR_RESERVE_URL => srEmptyRoster(),
+            SR_ELOA_URL => srEmptyRoster(),
+        ]);
+    };
+
+    $roster([['positionTitle' => 'NCOA Instructor', 'positionId' => '901'], ['positionTitle' => 'Lead Support Coordinator', 'positionId' => '902']]);
+    syncRosterHandler()->handle();
+    $trooper = Trooper::where('cav_id', 1)->sole();
+    expect($trooper->secondary_billets)->toBe(['NCOA Instructor', 'Lead Support Coordinator'])
+        ->and($trooper->billets())->toBe(['Rifleman', 'NCOA Instructor', 'Lead Support Coordinator']);
+
+    $roster([]);
+    syncRosterHandler()->handle();
+    expect(Trooper::where('cav_id', 1)->sole()->secondary_billets)->toBe([]);
+});
+
 it('stores the rank insignia URL from the roster, and clears it when Cav stops sending a usable one', function () {
     $rank = fn (string $url) => ['rank' => ['rankShort' => 'SGT', 'rankFull' => 'Sergeant', 'rankImageUrl' => $url, 'rankId' => '12']];
     $roster = function (string $url) use ($rank) {
@@ -958,7 +979,7 @@ it('overwrites a stale username and billet title on the next run, null included 
 
 it('clears the billet title with the billet id for a row that could not be parsed, keeping the username (2.6)', function () {
     Trooper::factory()->create([
-        'cav_id' => 5, 'username' => 'Hollis.D', 'cav_position_id' => 196, 'billet' => 'Rifleman', 'status' => TrooperStatus::Combat,
+        'cav_id' => 5, 'username' => 'Hollis.D', 'cav_position_id' => 196, 'billet' => 'Rifleman', 'secondary_billets' => ['Lead Support Coordinator'], 'status' => TrooperStatus::Combat,
     ]);
 
     MockClient::global([
@@ -972,6 +993,7 @@ it('clears the billet title with the billet id for a row that could not be parse
     $trooper = Trooper::where('cav_id', 5)->sole();
     expect($trooper->cav_position_id)->toBeNull()
         ->and($trooper->billet)->toBeNull()
+        ->and($trooper->secondary_billets)->toBeNull()
         ->and($trooper->username)->toBe('Hollis.D');
 });
 

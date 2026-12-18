@@ -11,7 +11,7 @@ page: /settings/makeup-checks
 
 ## Read the tallies
 
-1. Open **Administration**, then **Make-up checks**. Pick **Last 4 weeks**, **12 weeks** or **26 weeks** at the top.
+1. Open **Administration**, then **Audit log**, then the **Make-up checks** tab. Pick **4 weeks**, **12 weeks** or **26 weeks** beside the tabs.
 2. **By trooper** counts the make-ups each trooper got by hand. **By leader who marked it** counts the ones each leader marked. The most **Not seen** are first.
 3. **Share** is how many of the make-ups the servers could have shown they did not. A make-up the portal cannot check (a server hour, a practice whose server was never read) is left out of it.
 4. Choose a row to list only that trooper's or that leader's make-ups below. Choose **Show all** to go back.
