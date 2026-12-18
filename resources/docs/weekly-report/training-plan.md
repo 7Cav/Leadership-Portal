@@ -3,7 +3,7 @@ title: Plan a month of training
 summary: Give each week of a month a training subject, have your company approve it, and let it fill in the section reports.
 section: weekly-report
 order: 3
-updated: 2026-12-13
+updated: 2026-12-18
 audience: leader
 page: /reports/{unit}/plans/{month?}
 ---
@@ -18,7 +18,7 @@ page: /reports/{unit}/plans/{month?}
 
 ## Open the plan
 
-1. Open your platoon's report and choose **Training plan**. The plan opens on the month of the week you were on.
+1. Open your platoon's report and choose **Training plan & FTX**. The plan opens on the month of the week you were on.
 2. Use the arrows next to the month to move between months. A plan can be written from the week floor up to a year ahead.
 3. Above a platoon, the same page lists every platoon's plan for the month, with where it stands and how many weeks are planned. Choose **Open** to read one.
 
