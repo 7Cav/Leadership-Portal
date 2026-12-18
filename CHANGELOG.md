@@ -3,6 +3,32 @@
 Every release of the portal, newest first. The release script adds each one when it publishes it
 ([docs/versioning.md](docs/versioning.md)). The same notes are on the GitHub release of each tag.
 
+## 0.10.1 (18DEC26)
+
+### New
+
+- Who can sign in under Staff grants, with secondary billets (#1167).
+- Coloured bars above each fireteam or flight (#1171).
+- Add a divider line to the template editor (#1173).
+- Drag table column widths in the template editor (#1177).
+- Filter game identities by game for Admins (#1185).
+- Log guide feedback and show Admins the answers (#1187).
+- {{sp_attendance}} template code lists who attended practice (#1189).
+- Server stats as a Games and servers tab, for AO leadership only (#1191).
+- Unit settings page in the sidebar (#1193).
+- Alert the AO's HQ about winged troopers with no callsign (#1195).
+- Rename Training plan to Training plan & FTX (#1199).
+- Film the leader's week video in dark mode (#1200).
+
+### Fixed
+
+- Flight numbers and leads missing from roll call posts (#1169).
+- Keep the sidebar open on Ctrl+B in the template editor (#1175).
+- Make-up section picker shows sections from other games (#1179).
+- Unsigned and make-up PMs come with a drafted message (#1181).
+- Acting leads in an HQ come from its own team first (#1183).
+- Roster rank and link icons sit off the name text (#1197).
+
 ## 0.10.0 (18DEC26)
 
 ### New
