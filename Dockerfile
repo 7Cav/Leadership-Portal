@@ -17,7 +17,7 @@ COPY . .
 RUN npm run build
 
 # --- Runtime ---
-FROM serversideup/php:8.4-fpm-nginx@sha256:0a36e60619205c36010368d216e49efc865b7c03bf6f4f4bd5023c7ca4f73c24 AS runtime
+FROM serversideup/php:8.4.29-fpm-nginx@sha256:6e2e6118f08149679048461c40d1aed6e74a87cef8f003ca19f14bc1de404cd4 AS runtime
 
 USER root
 # gd draws the roll call result images the forum embeds (#641)
