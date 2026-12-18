@@ -42,6 +42,7 @@ use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitLeadRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\WeeklyReportRepository;
+use App\Rollcall\MissingCallsigns;
 use App\Rollcall\MissingGameIdentities;
 use App\Rollcall\WeekEvents;
 use App\Support\Time\WeekOf;
@@ -166,6 +167,11 @@ class HomeController extends Controller
             // Each game says whether its server is read automatically (`automatic`), so the banner leaves out what the
             // capture misses for a game marked by hand. Not above battalion level ({@see ScopeResolver::leadsAboveBattalion()}).
             'missingIdentities' => $warns ? $this->identityGroups($scope) : [],
+            // Troopers in scope with wings in their AO but no aviator callsign there (18DEC26), by AO. Only for the AO's HQ,
+            // who alone give callsigns (by real authority, so not in a view-as preview); same level rule as above.
+            'missingCallsigns' => $warns && $this->scope->activeViewAs($request->user()) === null
+                ? app(MissingCallsigns::class)->summaryFor($scope, fn (Unit $ao) => $this->scope->commandsUnit($request->user(), $ao))
+                : [],
             // Sections in scope that play a game and have troopers but no practice slot (#392), so nothing is captured
             // there. Leaders only (a synced billet, an acting lead or Admin): a staff grant reads but cannot set one.
             'sectionsWithoutSlot' => $warns ? $this->sectionsWithoutSlot->among($scope) : [],
