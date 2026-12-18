@@ -83,7 +83,7 @@ const MEANINGS = {
     airframe_label: ["The word the section's approved list uses, Airframe or Vehicle, for a column heading. Empty when the section has no list", 'Airframe'],
     patch: ["The section's unit patch as an image 200 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
     troopers: ['Repeats what is inside once for each trooper. {{^troopers}}...{{/troopers}} shows when the section is empty', '{{#troopers}}{{n}}. {{display_name}}{{/troopers}}'],
-    n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank", '1'],
+    n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank. In a section that shows its flights, the trooper's seat instead, such as 1-2 (- for a trooper without one)", '1'],
     role: ["The trooper's role: Section Leader, Assistant Section Leader, or the fireteam they lead (FTL Alpha) when the section shows fireteam leaders. In a section that flies, Flight Lead for seat 1 of a flight while flights are shown. Empty for everyone else", 'Section Leader (FTL Alpha)'],
     rank: ['The full rank', 'Sergeant'],
     rank_short: ['The short rank', 'SGT'],
@@ -138,7 +138,7 @@ const MEANINGS = {
         'The first trooper listed in their flight, so a template can put a break line above each flight. Lists by flight when the section lists flights by flight',
         '{{#flight_start}}{tr}{td=colspan:{{columns}}}Flight {{flight_number}}{/td}{/tr}{{/flight_start}}',
     ],
-    fireteams_shown: ['The section shows fireteam leaders and has at least one', '{{#fireteams_shown}}[th]Role[/th]{{/fireteams_shown}}'],
+    fireteams_shown: ['The section shows fireteam leaders and has at least one, or shows its flights and has a trooper in a seat, so a Role column lists the flight leads', '{{#fireteams_shown}}[th]Role[/th]{{/fireteams_shown}}'],
     flights_shown: ['The section groups by flights, shows them, and has at least one trooper in a seat', '{{#flights_shown}}[th]Flight[/th]{{/flights_shown}}'],
     airframes_shown: ["The section has an approved list of airframes or vehicles, its platoon's or a unit's above it, so an airframe column only shows where it means something", '{{#airframes_shown}}[th]{{airframe_label}}[/th]{{/airframes_shown}}'],
     columns: [

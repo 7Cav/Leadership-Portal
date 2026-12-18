@@ -24,7 +24,7 @@ audience: leader
 
 1. Choose whether flights are **Shown** or **Hidden** in the post.
 2. Choose how they are listed: **Leads above the rest** puts each flight lead under the SL and ASL, and **By flight** lists every seat in order, one flight after another.
-3. To print the seats, your company's template needs the flight codes. See [Roll call templates](/docs/admin/rollcall-templates) for a Flight column and a break line above each flight. Write the break line with `{{columns}}` as its width, such as `{tr}{td=colspan:{{columns}}}Flight {{flight_number}}{/td}{/tr}` in an `[XTABLE]`, and it spans the whole table however many columns your template has.
+3. The post shows the seats with no change to your template: the row number column (`{{n}}`) prints each trooper's seat, such as 1-2, and a Role column written for fireteams lists the flight leads. A trooper without a seat gets a dash. For more, such as a Flight column of its own, see [Roll call templates](/docs/admin/rollcall-templates) for a Flight column and a break line above each flight. Write the break line with `{{columns}}` as its width, such as `{tr}{td=colspan:{{columns}}}Flight {{flight_number}}{/td}{/tr}` in an `[XTABLE]`, and it spans the whole table however many columns your template has.
 
 ## Who may change what
 
