@@ -258,3 +258,24 @@ it('shows the platoon\'s FTXs on its training plan page and schedules one throug
         ->post("/reports/{$this->platoon->id}/ftxes", ['title' => 'Too short', 'starts_at' => '2026-11-15T19:00:00Z', 'ends_at' => '2026-11-15T19:10:00Z', 'replaces' => []])
         ->assertSessionHasErrors('ftx');
 });
+
+it('leaves a section with nobody placed in it out of the FTX ticks, unless the FTX already stands in for it', function () {
+    $empty = app(UnitRepository::class)->create(UnitType::Section, '3rd Section', '3/1/A/1-7', $this->platoon->id);
+    SectionPracticeSlot::query()->create(['section_id' => $empty->id, 'weekday' => 3, 'start_minute' => 120]);
+
+    $this->actingAs($this->pl)->get("/reports/{$this->platoon->id}/plans/2026-11")
+        ->assertInertia(fn ($page) => $page
+            ->has('ftxWeeks.2026-11-14', 2)
+            ->where('ftxWeeks.2026-11-14.0.id', $this->first->id)
+            ->where('ftxWeeks.2026-11-14.1.id', $this->second->id));
+
+    // Ticked while it still had troopers: it stays on that FTX, so the tick can be taken off.
+    ftxSave($this, [$empty->id]);
+
+    $this->actingAs($this->pl)->get("/reports/{$this->platoon->id}/plans/2026-11")
+        ->assertInertia(fn ($page) => $page
+            ->has('ftxes.0.sections', 3)
+            ->where('ftxes.0.sections.2.id', $empty->id)
+            ->where('ftxes.0.sections.2.replaced', true)
+            ->has('ftxWeeks.2026-11-14', 2));
+});
