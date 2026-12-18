@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { imageSize, parseBbcode, safeColor, safeImage, safeImageSide, safeLink, safeSize } from '../bbcodeRender';
+import { cellWidth, imageSize, parseBbcode, safeColor, safeImage, safeImageSide, safeLink, safeSize } from '../bbcodeRender';
 import { inert, render, sampleContext } from '../bbcode';
 
 // The preview tree, written short: text as a string, a line break as 'br', an element as [kind, children] (or
@@ -489,6 +489,39 @@ describe('the chain of command in the preview', () => {
             'Platoon Leader: ',
             ['url', { attrs: { href: 'https://7cav.us/rosters/profile?uniqueid=3099', rel: 'noopener noreferrer nofollow', target: '_blank' } }, ['First Lieutenant Laui.M']],
             ' (acting)',
+        ]);
+    });
+});
+
+describe('column widths in a table (18DEC26)', () => {
+    it.each([
+        [' width="25%"', '25%'],
+        [" width='12.3456%'", '12.3456%'],
+        [' width=40px', '40px'],
+        [' colspan="2" width="10%"', '10%'],
+        [' WIDTH="120PX"', '120px'],
+    ])('reads the width the forum takes from%s', (options, width) => {
+        expect(cellWidth(options)).toBe(width);
+    });
+
+    it.each([[''], [' width="200"'], [' width="abc"'], [' width="150%"'], [' width="0%"'], [' width="5000px"'], [' colspan="2"'], [' width="10%;color:red"']])(
+        'reads no width from "%s"',
+        (options) => {
+            expect(cellWidth(options)).toBeNull();
+        },
+    );
+
+    it('gives a cell the width the forum would, and leaves cells without one alone', () => {
+        const table = read('[TABLE][TR][TH width="20%"]#[/TH][TH]Name[/TH][/TR][TR][TD width="120px"]1[/TD][TD width="nope"]x[/TD][/TR][/TABLE]');
+
+        expect(table).toEqual([
+            [
+                'table',
+                [
+                    ['tr', [['th', { style: { width: '20%' } }, ['#']], ['th', ['Name']]]],
+                    ['tr', [['td', { style: { width: '120px' } }, ['1']], ['td', ['x']]]],
+                ],
+            ],
         ]);
     });
 });
