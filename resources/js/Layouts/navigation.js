@@ -15,6 +15,7 @@ import {
     PhKanban,
     PhKey,
     PhListMagnifyingGlass,
+    PhSliders,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -48,9 +49,14 @@ export const NAV_GROUPS = [
             { label: 'Staff report', href: '/staff-report', icon: PhUserCheck, feature: 'staffReports', featureValue: 'own' },
             { label: 'Staff reports', href: '/staff-reports', icon: PhUserCheck, feature: 'staffReports', featureValue: 'overview' },
             { label: 'Roster', href: '/roster', icon: PhUsersThree },
+            // Every setting a unit's leadership changes (18DEC26): for Admins, and for whoever the shared
+            // `canChangeUnitSettings` names (unit leaders, Regimental HQ staff, a battalion's HQ staff).
+            { label: 'Unit settings', href: '/unit-settings', icon: PhSliders, allow: 'canChangeUnitSettings' },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
-            // Who plays on the selected game servers, public and training, from the hourly reads.
-            { label: 'Server stats', href: '/server-stats', icon: PhChartBar },
+            // Who plays on the selected game servers, public and training, from the hourly reads: for each AO's
+            // leadership (`canSeeServerStats`) and Admins. An Admin finds it as a tab of Games and servers; an AO leader
+            // can't see Administration, so it stays here for them (`notForAdmin`).
+            { label: 'Server stats', href: '/settings/server-stats', icon: PhChartBar, allow: 'canSeeServerStats', strict: true, notForAdmin: true },
             // ICS: the welcome message a section sends each new trooper, and who has had it.
             { label: 'ICS', title: 'Initial Counseling Statement', href: '/ics', icon: PhEnvelopeSimple },
         ],
@@ -127,6 +133,9 @@ export function visibleGroups(isAdmin, features = {}, props = {}, viewing = fals
         items: group.items
             .filter((item) => (isAdmin && !item.strict) || !(group.adminOnly || item.admin || item.allow) || (item.allow && props[item.allow] === true))
             .filter((item) => !(viewing && item.admin))
+            // An item an Admin reaches as a tab elsewhere: back in the sidebar while that tab's page is out of it (viewing
+            // as someone, demo mode).
+            .filter((item) => !(item.notForAdmin && isAdmin && !viewing && !features.demoMode))
             .filter((item) => !item.feature || features[item.feature] === (item.featureValue ?? true))
             // Demo mode (a screenshare): the pages with sign-in, feed and server details leave the sidebar; their URLs still work.
             .filter((item) => !(features.demoMode && item.sensitive)),
@@ -151,6 +160,8 @@ const CHILD_PAGES = [
     { prefix: '/settings/who-can-sign-in', parent: '/settings/staff-grants' },
     // Make-up checks (hand-marked make-ups against what the game servers saw, #661) is a tab of Audit log.
     { prefix: '/settings/makeup-checks', parent: '/settings/audit-log' },
+    // Server stats (who plays on the selected game servers) is a tab of Games and servers.
+    { prefix: '/settings/server-stats', parent: '/settings/games' },
 ];
 
 function childOf(url, href) {
@@ -171,9 +182,12 @@ export function isActive(url, href) {
 // The group and item the current page belongs to, regardless of whether the viewer can see
 // that group in the sidebar (a non-Admin may still open Org structure directly). `nested` is true for a
 // child page, which adds its own last crumb after the item's.
-export function locate(url) {
+// `shown`, the hrefs this viewer's sidebar holds (the shell's trail passes it): a `notForAdmin` item counts only while it
+// is in the sidebar, so an AO leader's trail reads "Server stats" where an Admin's reads "Administration > Games and
+// servers". Without it, the item counts never.
+export function locate(url, shown = null) {
     for (const group of NAV_GROUPS) {
-        const item = group.items.find((candidate) => isActive(url, candidate.href));
+        const item = group.items.find((candidate) => (!candidate.notForAdmin || shown?.has(candidate.href)) && isActive(url, candidate.href));
         if (item) return { group, item, nested: childOf(url, item.href) };
     }
 

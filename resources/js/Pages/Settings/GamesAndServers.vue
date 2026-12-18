@@ -44,6 +44,8 @@ watch(
     () => props.tab,
     (tab) => (view.value = tab),
 );
+// Server stats is the third tab, a page of its own (its filters live in its URL), so it is followed as a link.
+const STATS_TAB = [{ key: 'server-stats', label: 'Server stats', href: '/settings/server-stats' }];
 const views = computed(() => [
     { key: 'games', label: 'Games', count: props.games.length },
     { key: 'servers', label: 'Servers', count: props.telemetry?.servers.length ?? 0 },
@@ -187,7 +189,7 @@ function testConnection(game) {
         </template>
         <template v-if="telemetry && !firstRun" #tabs>
             <div class="flex flex-wrap items-end justify-between gap-x-4">
-                <SavedViews v-model="view" :views="views" param="tab" label="Games and servers" />
+                <SavedViews v-model="view" :views="views" :links="STATS_TAB" param="tab" label="Games and servers" />
                 <!-- The keys live in env, so the page can only say whether each is set. -->
                 <p class="flex flex-wrap items-center gap-3 pb-2 text-caption text-muted-foreground" data-testid="credentials">
                     <span v-for="option in keyStatus" :key="option.value" class="flex items-center gap-1" :data-testid="`credentials-${option.value}`">

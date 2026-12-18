@@ -559,6 +559,22 @@ class ScopeResolver
     }
 
     /**
+     * The id of the battalion whose HQ staff `$user` is on right now (serving, primary billet on the battalion itself),
+     * or null. That staff sets what counts for every unit under the battalion (AccountabilityRules::mayChange()),
+     * so Unit settings lists the battalion for them. Two queries.
+     */
+    public function battalionHqStaffOf(User $user): ?int
+    {
+        $trooper = $user->cav_id === null ? null : $this->troopers->byCavId([(int) $user->cav_id])->get((int) $user->cav_id);
+
+        if (! ($trooper?->status?->isServing() ?? false) || $trooper->primary_section_id === null) {
+            return null;
+        }
+
+        return $this->units->find((int) $trooper->primary_section_id)?->type === UnitType::Battalion ? (int) $trooper->primary_section_id : null;
+    }
+
+    /**
      * Whether `$user` may add a `$type` unit under `$parent`: an Admin (the flag or an approved Regimental HQ billet,
      * {@see isAdmin()}) anywhere; Regimental HQ staff ({@see isRegimentalHqStaff()}) any line unit below the regiment,
      * battalions included; anyone else only
@@ -723,6 +739,40 @@ class ScopeResolver
         }
 
         return $active;
+    }
+
+    /**
+     * The games whose server stats `$user` may read, as game ids; null for every game. Server stats are for each AO's
+     * leadership and Admins (18DEC26): an Admin (as a read sees it) reads every game; anyone else the game of each AO
+     * they lead. An AO is a unit with a game of its own (only the highest unit playing a game sets one, see
+     * {@see Unit::setsOwnGame()}), and its leadership is whoever commands it or a unit above it (billet, acting lead or
+     * a held billet, never a staff grant), oversees it or a unit above it, or holds a DEVCOM command billet over it
+     * ({@see gameUnitsOf()}). While viewing as someone who is not an Admin: nothing, as the preview stands in for
+     * someone whose AO this check never asked about. Empty for everyone else.
+     *
+     * @return Collection<int, int>|null
+     */
+    public function serverStatsGames(User $user): ?Collection
+    {
+        if ($this->actsAsAdmin($user)) {
+            return null;
+        }
+        if ($this->activeViewAs($user) !== null) {
+            return collect();
+        }
+
+        $leads = $this->commandedUnits($user)->merge($this->gameUnitsOf($user));
+        if ($leads->isEmpty()) {
+            return collect();
+        }
+
+        $reach = $leads->flatMap(fn (Unit $unit) => $this->units->subtreeIds($unit))->flip();
+
+        return $this->units->tree()
+            ->filter(fn (Unit $unit) => $unit->game_id !== null && $reach->has($unit->id))
+            ->map(fn (Unit $unit) => (int) $unit->game_id)
+            ->unique()
+            ->values();
     }
 
     /**
