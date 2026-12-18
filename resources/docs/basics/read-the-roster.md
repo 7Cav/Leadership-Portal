@@ -3,7 +3,7 @@ title: Read the roster
 summary: See your units and troopers by order of battle, by their attendance week by week, or your unit's strength over time.
 section: basics
 order: 3
-updated: 2026-12-16
+updated: 2026-12-18
 audience: everyone
 page: /roster
 ---
@@ -62,7 +62,7 @@ RC 30d and SP 30d stay blank for HQ staff. In their place, **Reports 3 of 4 met*
 
 The presence minimum is how many minutes a trooper must be on the practice's server during its hour to count as attending. It is 40 minutes unless the battalion sets its own. It applies to every section in the battalion, for automatic marks and automatic make-ups.
 
-1. Open the battalion's roster. **Practice presence minimum** shows the current number.
+1. Open the battalion's roster, or its **Unit settings** in the sidebar. **Practice presence minimum** shows the current number.
 2. If you are on the battalion's HQ staff or an Admin, type a number from 1 to 60 under **Minutes** and choose **Save**.
 3. To go back to 40 minutes, choose **Use the default (40)**.
 

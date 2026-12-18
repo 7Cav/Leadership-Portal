@@ -59,7 +59,7 @@ import RowMenu from '@/components/patterns/RowMenu.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import RankInsignia from '@/components/RankInsignia.vue';
 import WeekCell from '@/components/patterns/WeekCell.vue';
-import FloatingTip from './FloatingTip.vue';
+import FloatingTip from '@/components/patterns/FloatingTip.vue';
 
 // Order of battle as the picked data grid (Story 10.7, rework/epic2 Variant A "Data grid"): one table grouped by
 // section, under the page's saved views and a toolbar (search, Section, MOS and Status filters, Columns). Companies and

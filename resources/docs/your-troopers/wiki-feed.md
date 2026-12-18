@@ -3,7 +3,7 @@ title: Show your unit on the wiki
 summary: Put your unit's patch, guidon and order of battle on its wiki page, read from the portal so they stay current.
 section: your-troopers
 order: 10
-updated: 2026-12-15
+updated: 2026-12-18
 audience: leader
 feature: wiki_feed
 ---
@@ -12,7 +12,7 @@ feature: wiki_feed
 
 ## Find your unit's number
 
-1. Open the **Roster** on your unit and choose the **Admin** tab.
+1. Open **Unit settings** in the sidebar, pick your unit and choose the **Unit look** tab.
 2. Under **Patch**, the address for the wiki and the forum ends in your unit's number: `/patches/123.png` is unit 123.
 
 ## Put it on the wiki page
