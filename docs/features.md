@@ -384,7 +384,8 @@ On the same page:
   ("-" without one) and `{{#fireteams_shown}}` holds, so a fireteam template's Role column lists the flight leads. `{{columns}}` prints the width of the table it sits
   in, counted when the post is written out, so a break row spans the table however many columns it has that week
   (`{td=colspan:{{columns}}}` in an `[XTABLE]`; in a plain `[TABLE]`, which the forum cannot merge, the cell is
-  followed by empty cells instead).
+  followed by empty cells instead). `{{group_bar}}` prints a bar row above each fireteam or flight (dark band in an `[XTABLE]`, name
+  coloured per group: green, blue, orange, red, purple, teal), with `{{group}}` and `{{#group_start}}` for one's own.
 - Report deadline banner with a link to the section's report.
 
 Only troopers placed in a section are on a roll call. HQ staff, staff departments, ELOA, Reservists and New Recruits are
