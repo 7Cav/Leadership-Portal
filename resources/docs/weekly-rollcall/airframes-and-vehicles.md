@@ -11,7 +11,7 @@ updated: 2026-12-18
 
 ## Make the approved list
 
-1. Platoon leadership, or anyone above them, opens **Unit settings** in the sidebar, picks their unit and chooses the **Roll call** tab.
+1. Company or platoon leadership opens **Unit settings** in the sidebar, picks their unit and chooses the **Roll call** tab. The list shows on a company or platoon that flies or drives: it plays DCS, or a trooper in it holds an aviation or armor MOS. Battalions and the regiment don't keep one.
 2. Under **Airframes and vehicles**, choose whether the list names **Airframes** or **Vehicles**.
 3. Type a name, such as F-15E or M1A2 Abrams, and select **Add**. Add as many as the unit uses, then **Save**.
 4. Every section under the unit uses this list, unless a unit nearer to it has its own. A platoon's list wins over its company's.

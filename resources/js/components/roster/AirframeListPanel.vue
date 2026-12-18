@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { messageFor, unreachable } from '@/composables/useRollcallAutosave';
 import { postJson } from '@/lib/postJson';
 
-// A unit's approved airframes or vehicles (17DEC26), on the roster's Admin tab of a platoon or a unit above it. Its
+// A unit's approved airframes or vehicles (17DEC26), on Unit settings of a company or platoon that flies or drives. Its
 // leadership names what the unit flies or crews; every section under it without a list nearer to it then picks one per
 // trooper on the roll call, from this list, and the post prints it as `{{airframe}}`. With no list of its own the unit
 // uses the nearest one above it (`inherited`); removing every name goes back to that one.
