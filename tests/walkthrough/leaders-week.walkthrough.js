@@ -15,7 +15,7 @@ const LEADER = process.env.WALKTHROUGH_LEADER ?? 'Narrator.S';
 // Wide enough that the sign and mark row shows all four attendance choices beside the sidebar.
 const SIZE = { width: 1440, height: 900 };
 
-test.use({ viewport: SIZE, video: { mode: 'on', size: SIZE }, permissions: ['clipboard-read', 'clipboard-write'] });
+test.use({ colorScheme: 'dark', viewport: SIZE, video: { mode: 'on', size: SIZE }, permissions: ['clipboard-read', 'clipboard-write'] });
 
 test('a leader\'s week', async ({ page }, testInfo) => {
     const stage = new Stage(page);
