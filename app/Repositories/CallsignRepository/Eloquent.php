@@ -18,6 +18,20 @@ class Eloquent implements CallsignRepository
         return TrooperCallsign::query()->where('trooper_id', $trooperId)->get()->keyBy('game_id')->all();
     }
 
+    public function heldBy(array $trooperIds): array
+    {
+        if ($trooperIds === []) {
+            return [];
+        }
+
+        return TrooperCallsign::query()
+            ->whereIn('trooper_id', $trooperIds)
+            ->whereNotNull('callsign')
+            ->get(['trooper_id', 'game_id'])
+            ->mapWithKeys(fn (TrooperCallsign $row) => ["{$row->trooper_id}|{$row->game_id}" => true])
+            ->all();
+    }
+
     public function callsignsIn(int $gameId, array $trooperIds): array
     {
         if ($trooperIds === []) {

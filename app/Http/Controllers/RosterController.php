@@ -53,6 +53,7 @@ use App\Repositories\UnitLead;
 use App\Repositories\UnitLeadRepository;
 use App\Repositories\UnitPatchRepository;
 use App\Repositories\UnitRepository;
+use App\Rollcall\MissingCallsigns;
 use App\Rollcall\MissingGameIdentities;
 use App\Rollcall\SectionAirframes;
 use App\Support\Time\WeekLabel;
@@ -177,6 +178,11 @@ class RosterController extends Controller
             // The viewed unit's sections that play a game and have troopers but no practice slot (#392), for the banner;
             // each such section row also carries `practiceSlotMissing`. Leaders only, like Home.
             'sectionsWithoutSlot' => $missingSlots,
+            // The viewed unit's troopers with wings in their AO but no aviator callsign there (18DEC26), by AO, for the
+            // notice. Only for the AO's HQ, who alone give callsigns, and never in a view-as preview.
+            'missingCallsigns' => $selected !== null && $this->scope->activeViewAs($user) === null && $this->scope->leads($user)
+                ? app(MissingCallsigns::class)->summaryFor(array_column($roster['units'], 'id'), fn (Unit $ao) => $this->scope->commandsUnit($user, $ao))
+                : [],
             'guests' => $selected ? $this->guestProps($selected, $week, $tree) : null,
             // A battalion's practice presence minimum (#558), editable by its HQ staff and Admins.
             'presenceMinimum' => $selected ? $this->presenceMinimum->props($user, $selected) : null,
