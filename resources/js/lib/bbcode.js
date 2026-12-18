@@ -18,7 +18,7 @@
 import { insigniaWidth } from './rankInsignia';
 
 /** Names printable anywhere in a template. */
-export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'coc_levels', 'events', 'classes', 'events_and_classes', 'count', 'signed', 'attended', 'patch', 'airframe_label', 'columns'];
+export const TOP_STRINGS = ['unit', 'unit_name', 'nickname', 'week', 'week_start', 'week_end', 'training_date', 'training_topic', 'coc', 'coc_levels', 'events', 'classes', 'events_and_classes', 'count', 'signed', 'attended', 'sp_attendance', 'patch', 'airframe_label', 'columns'];
 /** Yes-or-no names about the whole post, usable only as sections, anywhere in a template. */
 export const TOP_FLAGS = ['fireteams_shown', 'flights_shown', 'airframes_shown'];
 /**
@@ -80,6 +80,10 @@ const MEANINGS = {
     count: ['How many troopers are in the section', '8'],
     signed: ['How many signed the roll call as will attend', '6'],
     attended: ['How many attended practice or completed a make-up', '5'],
+    sp_attendance: [
+        "Everyone who attended this roll call's section practice, one per line as short rank and name, senior rank first: the section's troopers marked as attended and the guests listed at the practice (troopers from other sections and staff). A make-up done somewhere else is not attendance at this practice, so it is left out. Empty when nobody attended, so wrap it in {{#sp_attendance}}...{{/sp_attendance}} to leave out a heading above it",
+        'SGT Jay.JH\nCPL Adams.P',
+    ],
     airframe_label: ["The word the section's approved list uses, Airframe or Vehicle, for a column heading. Empty when the section has no list", 'Airframe'],
     patch: ["The section's unit patch as an image 200 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
     troopers: ['Repeats what is inside once for each trooper. {{^troopers}}...{{/troopers}} shows when the section is empty', '{{#troopers}}{{n}}. {{display_name}}{{/troopers}}'],
@@ -174,6 +178,7 @@ const LABELS = {
     count: 'Trooper count',
     signed: 'Signed count',
     attended: 'Attended count',
+    sp_attendance: 'SP attendance',
     rc_image: 'Signed RC image',
     patch: 'Unit patch',
     sp_image: 'Attended SP image',
@@ -382,6 +387,11 @@ export function sampleContext() {
         count: String(troopers.length),
         signed: String(troopers.filter((trooper) => trooper.rc_yes).length),
         attended: String(troopers.filter((trooper) => trooper.sp_present || trooper.sp_makeup).length),
+        // The sample's one trooper marked as attended, with a guest from another section above them by rank.
+        sp_attendance: [
+            { rank: 'SGT', name: 'Hale.S' },
+            { rank: 'CPL', name: 'Adams.P' },
+        ],
         // A real section's patch is the portal's; the sample shows a stand-in, so the preview shows where it goes.
         patch: 'https://example.com/patches/sample.png',
         fireteams_shown: troopers.some((trooper) => trooper.is_ftl),
@@ -594,6 +604,18 @@ export function chainText(lines, filter) {
         .join('\n');
 }
 
+/**
+ * `{{sp_attendance}}` (18DEC26): everyone who attended the practice, one per line as short rank and name (`SGT Jay.JH`),
+ * in the order {@link rollcallContext} gives them (senior rank first). The words are inert like every other value and
+ * take the filter. Nothing when nobody attended.
+ */
+export function attendanceText(people, filter) {
+    return (Array.isArray(people) ? people : [])
+        .map(({ rank = '', name = '' }) => cased(inert([rank, name].filter(Boolean).join(' ')), filter))
+        .filter(Boolean)
+        .join('\n');
+}
+
 // The heading `{{coc_levels}}` puts above each level's billets, as the server's `IcsMessage::LEVEL_HEADINGS`.
 const LEVEL_HEADINGS = { section: 'Section Leadership', platoon: 'Platoon Leadership', company: 'Company Leadership', battalion: 'Battalion Leadership' };
 
@@ -641,6 +663,7 @@ function renderNodes(nodes, scopes) {
             }
             if (node.name === 'events' || node.name === 'classes' || node.name === 'events_and_classes') out += eventsText(value, node.filter);
             else if (node.name === 'coc_levels') out += chainLevelsText(value, node.filter);
+            else if (node.name === 'sp_attendance') out += attendanceText(value, node.filter);
             else if (node.name === 'name_link') out += nameLink(value, find('milpac_url'), node.filter);
             else if (node.name === 'rank_insignia') out += rankInsignia(find('rank_icon'), find('rank_icon_width'), value, node.filter);
             else if (node.name === 'patch') out += patchImage(value);
