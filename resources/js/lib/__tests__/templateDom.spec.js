@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../../tests/Fixtures/bbcode-templates.json';
 import { buildDoc } from '../templateDoc';
-import { crossesStructure, drawDoc, hasForeignMarkup, hasLoneEdge, pointAt, readDom, sectionLabel, toVisibleEdges, valueLabel } from '../templateDom';
+import { cellOptions, columnCells, crossesStructure, drawDoc, percentWidths, withCellWidth, hasForeignMarkup, hasLoneEdge, pointAt, readDom, sectionLabel, toVisibleEdges, valueLabel } from '../templateDom';
 import { STARTER } from './templateStarter';
 
 // The visual mode is a page element the leader types into, drawn from the template and read back from what is on the
@@ -288,5 +288,49 @@ describe('a row shown only for some troopers inside the trooper loop (17DEC26)',
         expect(inner.style.display).toBe('contents');
         expect(root.querySelector('tbody.tpl-loop').style.display).toBe('');
         expect(readDom(root).source).toBe(template);
+    });
+});
+
+describe('column widths (18DEC26)', () => {
+    const TABLE = '[TABLE]\n[TR][TH width="30%"]#[/TH][TH]Name[/TH]{{#fireteams_shown}}[TH colspan="1"]Role[/TH]{{/fireteams_shown}}[/TR]\n{{#troopers}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD]{{#fireteams_shown}}[TD]{{role}}[/TD]{{/fireteams_shown}}[/TR]\n{{/troopers}}[/TABLE]';
+
+    it('draws a cell at the width its tag gives, and reads the template back unchanged', () => {
+        const root = surface(TABLE);
+
+        expect(root.querySelector('th').style.width).toBe('30%');
+        expect(root.querySelectorAll('th')[1].style.width).toBe('');
+        expect(readDom(root).source).toBe(TABLE);
+    });
+
+    it("finds a table's columns in its first row, a cell shown under a condition among them", () => {
+        const cells = columnCells(surface(TABLE).querySelector('table'));
+
+        expect(cells.map((cell) => cell.textContent.replace(/^Only.*?(?=Role)/, ''))).toEqual(['#', 'Name', 'Role']);
+    });
+
+    it('skips the label of a loop that opens the table', () => {
+        const root = surface('[TABLE]{{#troopers}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][/TR]{{/troopers}}[/TABLE]');
+
+        expect(columnCells(root.querySelector('table')).map((cell) => cell.dataset.open)).toEqual(['[TD]', '[TD]']);
+    });
+
+    it.each([
+        ['[th]', '20%', '[th width="20%"]'],
+        ['[TD width="10%"]', '25.5%', '[TD width="25.5%"]'],
+        ['[td colspan="{{columns}}"]', '50%', '[td width="50%" colspan="{{columns}}"]'],
+        ['[td width=10% colspan="2"]', '', '[td colspan="2"]'],
+        ['[th]', '', '[th]'],
+        ['[td=colspan:2]', '20%', '[td=colspan:2]'],
+    ])('writes %s with width "%s" as %s', (open, width, written) => {
+        expect(withCellWidth(open, width)).toBe(written);
+    });
+
+    it("reads a cell's options", () => {
+        expect(cellOptions('[td width="5%"]')).toBe(' width="5%"');
+        expect(cellOptions('[td]')).toBe('');
+    });
+
+    it('turns pixel widths into percentages of the table', () => {
+        expect(percentWidths([100, 300, 200 / 3], 600)).toEqual(['16.67%', '50%', '11.11%']);
     });
 });
