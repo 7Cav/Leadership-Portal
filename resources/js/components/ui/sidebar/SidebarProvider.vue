@@ -46,7 +46,9 @@ function toggleSidebar() {
   return isMobile.value ? setOpenMobile(!openMobile.value) : setOpen(!open.value)
 }
 
+// A key a field already used (Ctrl+B is bold in the template editor) does not also toggle the sidebar.
 useEventListener("keydown", (event: KeyboardEvent) => {
+  if (event.defaultPrevented) return
   if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
     event.preventDefault()
     toggleSidebar()

@@ -879,6 +879,7 @@ const rawPost = computed(() =>
               airframes: props.airframes,
               resultImages: props.resultImages ?? {},
               chainOfCommand: props.chainOfCommand,
+              guests: props.guests,
               events: props.events?.state === 'listed' ? (props.events.items ?? []) : [],
               training: { date: trainingStart.value, topic: training.value?.subject ?? null },
           })
@@ -1675,8 +1676,8 @@ const makeupOwed = computed(() => makeupOwedList(orderedRows.value, liveMakeupOw
 // "PM the unsigned" (0.9.0): forum PM links to everyone still unsigned while the week's signatures are open, and to
 // everyone who owes a make-up, on the signatures step; "Message on Discord" beside them only with cavbot2 configured.
 const unsignedCount = computed(() => (props.week.isCurrent ? unsignedTroopers(orderedRows.value).length : 0));
-const unsignedGroup = computed(() => unsignedPm(page.props.forum?.baseUrl, orderedRows.value, props.week.date));
-const makeupGroup = computed(() => makeupGroupPm(page.props.forum?.baseUrl, makeupOwed.value));
+const unsignedGroup = computed(() => unsignedPm(page.props.forum?.baseUrl, orderedRows.value, props.week.date, posted.value?.threadUrl));
+const makeupGroup = computed(() => makeupGroupPm(page.props.forum?.baseUrl, makeupOwed.value, posted.value?.threadUrl));
 const discordOffered = computed(() => props.discord && !previewReason.value);
 </script>
 
