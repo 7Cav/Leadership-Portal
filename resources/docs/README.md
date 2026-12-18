@@ -55,6 +55,9 @@ best guide for the page the reader is on.
   single step needs no heading of its own: fold it into the step before or after it.
 - Write for the reader's task, in plain sentence-case language. Explain jargon or link to the glossary. The copy rules
   are in `docs/copywriting.md`.
+- Write each step as short paragraphs of plain prose, the way the tutorial steps read, not as bullet or numbered
+  lists. A numbered list under a step is shown as lettered sub-steps (A, B, C): keep it for the rare step that is
+  three or more clicks in a strict order. A table suits reference material, such as a list of template codes.
 - Three call-outs, as a block quote that starts with a marker:
 
   ```markdown
@@ -63,7 +66,8 @@ best guide for the page the reader is on.
   > [!warning] Sending freezes the numbers.
   ```
 
-  Keep `warning` for a step that cannot be undone or is easy to get wrong.
+  Keep `warning` for a step that cannot be undone or is easy to get wrong. Use at most one `good-to-know` or
+  `warning` per section, never two in a row, and keep it to a sentence or two: anything longer belongs in the body.
 
 - A long task guide opens with `> [!short]` (shown as "The short version."): the common path in three to five numbered
   steps, under the `why` call-out and before the first `##` section. The sections then follow in the order the task is done,
