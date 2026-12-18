@@ -33,7 +33,7 @@ class Eloquent implements TrooperRepository
             $inactivated = $this->markDepartedExcept($activeCavIds, $withinSectionIds);
 
             if ($unreadableCavIds !== []) {
-                Trooper::query()->whereIn('cav_id', $unreadableCavIds)->update(['cav_position_id' => null, 'billet' => null]);
+                Trooper::query()->whereIn('cav_id', $unreadableCavIds)->update(['cav_position_id' => null, 'billet' => null, 'secondary_billets' => null]);
             }
 
             return [...$upserted, 'inactivated' => $inactivated];
@@ -55,6 +55,8 @@ class Eloquent implements TrooperRepository
                     'username' => $row['username'] ?? null,
                     'forum_user_id' => $row['forum_user_id'] ?? null,
                     'billet' => $row['billet'] ?? null,
+                    // A row without the key (an older caller) keeps what is stored.
+                    ...(array_key_exists('secondary_billets', $row) ? ['secondary_billets' => $row['secondary_billets']] : []),
                     'mos' => $row['mos'],
                     'tis' => $row['tis'],
                     'tig' => $row['tig'],
