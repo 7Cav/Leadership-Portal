@@ -3,6 +3,66 @@
 Every release of the portal, newest first. The release script adds each one when it publishes it
 ([docs/versioning.md](docs/versioning.md)). The same notes are on the GitHub release of each tag.
 
+## 0.10.0 (18DEC26)
+
+### New
+
+- Hand-marked make-ups say what they were, checked against the section's options (#986).
+- Read operations, FTXs and S7 classes from the game servers as make-up data (#987).
+- One type scale of seven steps across the portal (#988).
+- Guidons in Storybook (#989).
+- The roll call plays the picked Closed animation, ring check and sparks (#990).
+- Error pages in the portal's look (#991).
+- Find a trooper also finds units, pages and game names (#992).
+- Bell reminders for reports due and roll calls not posted (#993).
+- CSV downloads of the roster, readiness matrix and roll-up (#994).
+- Print layout for reports and the readiness matrix (#995).
+- Server stats from the public and training servers (#999).
+- Schedule platoon FTXs and let them stand in for section practice (#1001).
+- Check the docs are ready to open to the regiment (#1063).
+- Alert S6 when an attendance feed keeps failing (#1065).
+- Add a Who can sign in page for Admins (#1067).
+- Post sent reports to the Master report sheet (#1068).
+- Read Squad players by EOS or Steam ID (#1069).
+- Read DCS attendance from DCS Dragnet (#1070).
+- Suggest likely troopers for unmatched players (#1071).
+- Game connections panel on the trooper page (#1072).
+- Course census tooling for the course list review (#1073).
+- Ping a trooper on Discord (#1074).
+- The wiki shows guidons and the order of battle from the portal (#1075).
+- Send the ICS PM from the leader's own forum account (#1076).
+- A short video walkthrough of a leader's week (#1077).
+- Emoji button in the template editor toolbar, forum-supported only (#1121) (#1122).
+- Undo and Redo buttons in the template editor toolbar (#1120) (#1131).
+- Template code styles for the chain of command, events and rank (#1146).
+- Fill an empty unit HQ from the HQ above (#1150).
+- Airframes and vehicles per trooper (#1158).
+- Flight numbers for aviation sections (#1160).
+- Aviator callsigns with their stories (#1162).
+
+### Fixed
+
+- Bring the guides and the tutorial up to date with 0.10.0 (#1126).
+- A sent section report shows no attendance (#1128).
+- Security: Bump the symfony http and mail packages past open advisories (#1130).
+- Make-up complete dialog runs off the edge with long class names (#1133).
+- Roll call fireteams reorder FTLs by rank after you pick them (#1135).
+- Re-sending an edited staff report to the reports sheet fails (#1138).
+- Clock change card shows a moved Saturday practice a week early (#1140).
+- Kept game ID with no exact trooper match is flagged as a shared name (#1142).
+- Show skill badges 60px wide by default (#1144).
+- Security: Bump guzzle past a new advisory (#1148).
+- Audit log links to ICS templates answer 404 (#1152).
+- Senior and master wings missing from roll calls (#1154).
+- Show the rank insignia on the Oversight line in Org structure (#1156).
+- Update the runtime image to PHP 8.4.29 (#1164).
+
+### Other
+
+- Bump vlucas/phpdotenv to 5.8.1 (#1119).
+- Point the operations guide to the backup steps (#1124).
+- Bump vite from 8.3.5 to 8.4.4 (#1136).
+
 ## 0.9.2 (15DEC26)
 
 ### Fixed
