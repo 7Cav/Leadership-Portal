@@ -1,12 +1,12 @@
 import { makeupPmTitle } from "@/lib/makeupPm";
 import { isLocked, signatureOf } from "@/lib/rollcall";
-import { weekEnding } from "@/lib/forumDate";
+import { weekEnding, weekLabel } from "@/lib/forumDate";
 
 // "PM the unsigned" (0.9.0): one forum conversation to everyone still unsigned on the roll call, or to everyone who owes
 // a make-up. Like the make-up PM (`makeupPm.js`) the portal never writes to the forum: this is a link to the forum's
-// own "Start conversation" form (XenForo 2 `conversations/add`) with the recipients and the title filled in. XenForo
-// reads several recipients from `to`, comma separated, into the form's recipient box; the leader writes the message
-// and sends it from the forum.
+// own "Start conversation" form (XenForo 2 `conversations/add`) with the recipients, the title and a first draft of the
+// message filled in. XenForo reads several recipients from `to`, comma separated, into the form's recipient box, and
+// `message` into the editor; the leader reads it, changes what they like and sends it from the forum.
 
 // The most recipients one link names. XenForo caps how many members one conversation may invite, per user group
 // ("Maximum number of users invited to conversation"), and refuses the form when there are more. Its default for
@@ -21,15 +21,62 @@ export function unsignedTroopers(troopers = []) {
     );
 }
 
-// "Roll call: please sign, Week Ending 18DEC26".
+// "Roll call: please sign, week ending 18DEC26".
 export function unsignedPmTitle(week) {
-    return `Roll call: please sign, Week Ending ${weekEnding(week)}`;
+    return `Roll call: please sign, week ending ${weekEnding(week)}`;
 }
 
-// The links that open conversations to `troopers` titled `title`: `[{ url, names }]`, each naming at most `cap`
-// recipients in roll call order. A trooper with no forum username cannot be PM'd and is returned in `left` instead.
-// No links without a usable forum address.
-export function groupPmLinks(baseUrl, troopers, title, cap = PM_RECIPIENT_CAP) {
+// The line that points at the week's roll call thread, or nothing while the thread link is not known yet.
+function threadLine(threadUrl) {
+    const url = String(threadUrl ?? "").trim();
+
+    return /^https?:\/\/[^/\s]+/i.test(url)
+        ? [`Roll call thread: ${url}`, ""]
+        : [];
+}
+
+// The draft message to the unsigned: what to do and where, with the week's roll call thread when it is known.
+export function unsignedPmMessage(week, threadUrl = null) {
+    return [
+        `You have not signed the roll call for the week ending ${weekEnding(week)} yet. Please sign it by replying in the roll call thread.`,
+        "",
+        ...threadLine(threadUrl),
+        "Thanks,",
+    ].join("\n");
+}
+
+// The draft message to those who owe a make-up: the weeks owed, oldest first, what to do about it, and the roll call
+// thread of the week on screen when it is known.
+export function makeupPmMessage(weeks = [], threadUrl = null) {
+    const labels = [
+        ...new Set(
+            weeks.filter((week) => /^\d{4}-\d{2}-\d{2}$/.test(String(week))),
+        ),
+    ]
+        .sort()
+        .map(weekLabel);
+    const owed = labels.length
+        ? `You owe a section practice make-up for the ${labels.length === 1 ? "week" : "weeks"} ${labels.join(", ")}.`
+        : "You owe a section practice make-up.";
+
+    return [
+        `${owed} Please attend another section's practice and let me know which one and when, so I can mark it on the roll call.`,
+        "",
+        ...threadLine(threadUrl),
+        "Thanks,",
+    ].join("\n");
+}
+
+// The links that open conversations to `troopers` titled `title`, with `message` as the draft when given:
+// `[{ url, names }]`, each naming at most `cap` recipients in roll call order. A trooper with no forum username cannot
+// be PM'd and is returned in `left` instead. No links without a usable forum address.
+export function groupPmLinks(
+    baseUrl,
+    troopers,
+    title,
+    cap = PM_RECIPIENT_CAP,
+    message = "",
+) {
     const base = String(baseUrl ?? "")
         .trim()
         .replace(/\/+$/, "");
@@ -50,7 +97,7 @@ export function groupPmLinks(baseUrl, troopers, title, cap = PM_RECIPIENT_CAP) {
     for (let i = 0; i < names.length; i += size) {
         const chunk = names.slice(i, i + size);
         links.push({
-            url: `${base}/conversations/add?to=${encodeURIComponent(chunk.join(","))}&title=${encodeURIComponent(title)}`,
+            url: `${base}/conversations/add?to=${encodeURIComponent(chunk.join(","))}&title=${encodeURIComponent(title)}${message ? `&message=${encodeURIComponent(message)}` : ""}`,
             names: chunk,
         });
     }
@@ -58,24 +105,29 @@ export function groupPmLinks(baseUrl, troopers, title, cap = PM_RECIPIENT_CAP) {
     return { links, left };
 }
 
-// The unsigned's links for the week (`YYYY-MM-DD`, its start).
-export function unsignedPm(baseUrl, troopers, week) {
+// The unsigned's links for the week (`YYYY-MM-DD`, its start), the draft naming the week's roll call thread when known.
+export function unsignedPm(baseUrl, troopers, week, threadUrl = null) {
     return groupPmLinks(
         baseUrl,
         unsignedTroopers(troopers),
         unsignedPmTitle(week),
+        PM_RECIPIENT_CAP,
+        unsignedPmMessage(week, threadUrl),
     );
 }
 
 // The links to those who owe a make-up, from the page's `makeupOwedList()` (`[{ trooper, weeks }]`): titled for every
-// week any of them owes, as the single make-up PM is for one trooper.
-export function makeupGroupPm(baseUrl, owed = []) {
+// week any of them owes, as the single make-up PM is for one trooper, with a draft naming those weeks and the roll call
+// thread of the week on screen when known.
+export function makeupGroupPm(baseUrl, owed = [], threadUrl = null) {
     const weeks = owed.flatMap((row) => row.weeks ?? []);
 
     return groupPmLinks(
         baseUrl,
         owed.map((row) => row.trooper),
         makeupPmTitle(weeks),
+        PM_RECIPIENT_CAP,
+        makeupPmMessage(weeks, threadUrl),
     );
 }
 
