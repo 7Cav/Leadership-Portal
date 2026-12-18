@@ -61,6 +61,7 @@ use App\Http\Controllers\TutorialController;
 use App\Http\Controllers\UnitGuidonController;
 use App\Http\Controllers\UnitPatchController;
 use App\Http\Controllers\UnitRosterSyncController;
+use App\Http\Controllers\UnitSettingsController;
 use App\Http\Controllers\VersionController;
 use App\Http\Controllers\ViewAsController;
 use App\Http\Controllers\WikiFeedController;
@@ -273,6 +274,9 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/roster/{unit}/export', [RosterController::class, 'export'])->middleware('throttle:exports')->name('roster.export');
     Route::get('/roster/{unit}/strength', [StrengthTrendsController::class, 'show'])->name('roster.strength');
     Route::get('/roster/{unit?}', [RosterController::class, 'index'])->name('roster.index');
+    // Unit settings (18DEC26): every setting a unit's leadership changes, one page in the sidebar. Scope-gated like the
+    // roster; each panel saves through its own audited route below.
+    Route::get('/unit-settings/{unit?}', [UnitSettingsController::class, 'show'])->name('unit-settings');
     // A battalion's practice presence minimum (#558): an audited Command for its HQ staff and Admins.
     Route::post('/roster/{unit}/presence-minimum', [RosterPresenceMinimumController::class, 'update'])->middleware('throttle:audited-writes')->name('roster.presence-minimum');
     // A unit's accountability options: an audited Command for Admins, Regimental HQ staff and battalion HQ staff.
