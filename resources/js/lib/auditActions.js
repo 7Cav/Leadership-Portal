@@ -118,6 +118,8 @@ export const AUDIT_ACTIONS = {
     'rollcall.posted': 'Posted a roll call',
     'rollcall.week_counted': 'Counted an automatically excused week',
     'rollcall.week_excused': 'Excused a counted week again',
+    'sign_in_title.confirmed': 'Confirmed nobody holds a sign-in title',
+    'sign_in_title.unconfirmed': 'Took back that nobody holds a sign-in title',
     'staff_practice.recorded': 'Recorded a staff practice',
     'staff_practice.removed': 'Removed a staff practice',
     'staff_report.edited': 'Edited a staff report',

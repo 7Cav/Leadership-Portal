@@ -110,6 +110,8 @@ const WRITTEN = [
         'rollcall.posted',
         'rollcall.week_counted',
         'rollcall.week_excused',
+        'sign_in_title.confirmed',
+        'sign_in_title.unconfirmed',
         'staff_practice.recorded',
         'staff_practice.removed',
         'staff_report.edited',
