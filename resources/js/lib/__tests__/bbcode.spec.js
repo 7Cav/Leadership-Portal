@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../../tests/Fixtures/bbcode-templates.json';
-import { DESCRIBED, EVENT_STRINGS, FILTERS, LABELLED, chainLevelsText, chainText, rankInsignia, codeLabel, eventsText, fillColumns, LISTS, ROW_FLAGS, ROW_STRINGS, TOP_FLAGS, TOP_STRINGS, inert, parse, render, sampleContext, templateLegend } from '../bbcode';
+import { DESCRIBED, EVENT_STRINGS, FILTERS, LABELLED, chainLevelsText, chainText, rankInsignia, codeLabel, eventsText, fillColumns, groupBar, LISTS, ROW_FLAGS, ROW_STRINGS, TOP_FLAGS, TOP_STRINGS, inert, parse, render, sampleContext, templateLegend } from '../bbcode';
 
 // Story 3.10. The grammar cases are shared with the server's TemplateSyntax (tests/Fixtures/bbcode-templates.json), so the
 // browser and the server accept and refuse the same templates with the same messages.
@@ -594,5 +594,34 @@ describe('{{columns}}, the width of the table it is written in (17DEC26)', () =>
         const text = render('[XTABLE]{{#troopers}}{tr}{td}{{name}}{/td}{/tr}{{/troopers}}[/XTABLE]', { ...sample, troopers: [{ ...sample.troopers[0], name: 'x{{columns}}\uE000columns\uE000' }] }).text;
 
         expect(text).not.toMatch(/\{td\}x1/);
+    });
+});
+
+describe('{{group_bar}}, a coloured bar above each fireteam or flight (18DEC26)', () => {
+    const rows = [
+        { n: '1-1', name: 'Carson.J', group: 'Alpha', group_start: true, group_bar: groupBar({ name: 'Alpha', index: 0 }) },
+        { n: '1-2', name: 'Baxter.CJ', group: 'Alpha', group_start: false, group_bar: '' },
+        { n: '2-1', name: 'Monzon.E', group: 'Bravo', group_start: true, group_bar: groupBar({ name: 'Bravo', index: 1 }) },
+    ];
+    const post = (template) => render(template, { ...sampleContext(), troopers: rows.map((row) => ({ ...sampleContext().troopers[0], ...row })) }).text;
+
+    it('spans an [XTABLE] on a dark band, each group in its own colour', () => {
+        expect(post('[XTABLE]{tr}{th}#{/th}{th}Name{/th}{th}RC{/th}{/tr}{{#troopers}}{{group_bar}}{tr}{td}{{n}}{/td}{td}{{name}}{/td}{td}-{/td}{/tr}{{/troopers}}[/XTABLE]')).toBe(
+            '[XTABLE]{tr}{th}#{/th}{th}Name{/th}{th}RC{/th}{/tr}' +
+                '{tr}{td=colspan:3|bcolor:#2a2a2a}[B][COLOR=rgb(97, 189, 109)]Alpha[/COLOR][/B]{/td}{/tr}{tr}{td}1-1{/td}{td}Carson.J{/td}{td}-{/td}{/tr}{tr}{td}1-2{/td}{td}Baxter.CJ{/td}{td}-{/td}{/tr}' +
+                '{tr}{td=colspan:3|bcolor:#2a2a2a}[B][COLOR=rgb(61, 142, 185)]Bravo[/COLOR][/B]{/td}{/tr}{tr}{td}2-1{/td}{td}Monzon.E{/td}{td}-{/td}{/tr}[/XTABLE]',
+        );
+    });
+
+    it('fills a plain [TABLE] bar with empty cells, and prints a bold line outside a table', () => {
+        expect(post('[TABLE][TR][TH]#[/TH][TH]Name[/TH][/TR]{{#troopers}}{{group_bar}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][/TR]{{/troopers}}[/TABLE]')).toContain('[tr][td][B][COLOR=rgb(97, 189, 109)]Alpha[/COLOR][/B][/td][td][/td][/tr][TR][TD]1-1[/TD]');
+        expect(post('{{#troopers}}{{group_bar}}{{name}}\n{{/troopers}}')).toBe('[B][COLOR=rgb(97, 189, 109)]Alpha[/COLOR][/B]\nCarson.J\nBaxter.CJ\n[B][COLOR=rgb(61, 142, 185)]Bravo[/COLOR][/B]\nMonzon.E\n');
+    });
+
+    it('cannot be written by a name, nor by a value that is not the mark', () => {
+        const forged = `x${groupBar({ name: 'Evil', index: 0 })}`;
+        const text = render('{{#troopers}}{{name}}|{{group_bar}}{{/troopers}}', { ...sampleContext(), troopers: [{ ...sampleContext().troopers[0], name: forged, group_bar: 'plain text' }] }).text;
+
+        expect(text).toBe('xbar:0:Evil|');
     });
 });
