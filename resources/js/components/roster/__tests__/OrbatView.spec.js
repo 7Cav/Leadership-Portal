@@ -120,12 +120,29 @@ describe('Order of battle (roster-s2)', () => {
         ] });
         const billet = (id) => wrapper.find(`[data-testid="trooper-${id}"] td:nth-child(2)`);
 
-        expect(billet(10).text()).toBe('Rifleman');
+        expect(billet(10).text()).toBe('Acting SL');
         expect(billet(11).text()).toBe('ASL');
+        expect(billet(14).text()).toBe('Rifleman');
         expect(billet(15).text()).toBe('PSG');
         expect(billet(15).find('[data-testid="billet"]').attributes('title')).toBe('Platoon Sergeant 1/A/1-7');
-        expect(billet(10).find('[data-testid="billet"]').attributes('title')).toBeUndefined();
+        expect(billet(10).find('[data-testid="billet"]').attributes('title')).toBe('Rifleman');
+        expect(billet(14).find('[data-testid="billet"]').attributes('title')).toBeUndefined();
         expect(wrapper.findAll('tbody td:nth-child(2) .bg-foreground')).toHaveLength(0);
+    });
+
+    // 18DEC26: with the lead billet empty, the unit's own second acts. Their own row says so, not their billet.
+    it("reads an acting lead's own row as Acting SL or Acting PL, keeping their billet on the hover", () => {
+        const wrapper = factory({ troopers: [
+            trooper(11, 2, { name: 'Ferreira.D', rank: 'PFC', role: 'Acting SL', billet: 'Assistant Section Leader 1/1/A/1-7' }),
+            trooper(14, 2, { name: 'Moss.K', billet: 'Rifleman' }),
+            trooper(15, 1, { name: 'Hale.S', rank: 'SFC', role: 'Acting PL', billet: 'Platoon Sergeant 1/A/1-7' }),
+        ] });
+        const billet = (id) => wrapper.find(`[data-testid="trooper-${id}"] [data-testid="billet"]`);
+
+        expect(billet(11).text()).toBe('Acting SL');
+        expect(billet(11).attributes('title')).toBe('Assistant Section Leader 1/1/A/1-7');
+        expect(billet(15).text()).toBe('Acting PL');
+        expect(billet(14).text()).toBe('Rifleman');
     });
 
     // #444: the default billet order lists a unit's command team in chain-of-command order.
