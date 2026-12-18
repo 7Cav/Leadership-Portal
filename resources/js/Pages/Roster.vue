@@ -41,6 +41,7 @@ import SavedViews from "@/components/patterns/SavedViews.vue";
 import UnplacedView from "@/components/roster/UnplacedView.vue";
 import Guidon from "@/components/Guidon.vue";
 import LoaSyncNote from "@/components/LoaSyncNote.vue";
+import MissingCallsigns from "@/components/home/MissingCallsigns.vue";
 import MissingIdentities from "@/components/home/MissingIdentities.vue";
 import { missingIdentityGroups } from "@/lib/missingIdentities";
 import MissingPracticeSlots from "@/components/MissingPracticeSlots.vue";
@@ -70,6 +71,8 @@ const props = defineProps({
     weeks: { type: Array, required: true },
     // The viewed unit's sections with no practice slot set, `[{ id, designation }]`; leaders only.
     sectionsWithoutSlot: { type: Array, default: () => [] },
+    // The unit's troopers with wings in their AO but no callsign there, for the AO's HQ only (18DEC26).
+    missingCallsigns: { type: Array, default: () => [] },
     currentWeek: { type: String, required: true },
     units: { type: Array, required: true },
     troopers: { type: Array, required: true },
@@ -195,7 +198,7 @@ const loaLine = computed(() => {
     return sync.stale ? `LOA: last good sync ${at}` : `LOA from ${sync.source}, synced ${at}`;
 });
 
-const hasNotice = computed(() => props.unit && (props.sync.stale || loaNotice.value || showsIdentities.value || props.sectionsWithoutSlot.length > 0));
+const hasNotice = computed(() => props.unit && (props.sync.stale || loaNotice.value || showsIdentities.value || props.missingCallsigns.length > 0 || props.sectionsWithoutSlot.length > 0));
 
 // The units above this one, then this one; the shell's own breadcrumb already says Roster.
 // The unit trail goes into the shell's breadcrumb after Roster, by name: "Roster › Alpha Company › 1st Platoon".
@@ -544,6 +547,7 @@ function syncNow() {
                 </Notice>
                 <MissingIdentities v-if="showsIdentities" tone="warning" :groups="identityGroups" :own="false" />
                 <MissingPracticeSlots v-if="sectionsWithoutSlot.length" tone="critical" :sections="sectionsWithoutSlot" :own="false" />
+                <MissingCallsigns v-if="missingCallsigns.length" :groups="missingCallsigns" />
             </NoticeStack>
         </template>
 
