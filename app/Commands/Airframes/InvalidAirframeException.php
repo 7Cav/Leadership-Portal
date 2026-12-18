@@ -16,6 +16,11 @@ class InvalidAirframeException extends RuntimeException
         return new self('A section uses the list of its platoon or the unit above it. Set the list there.');
     }
 
+    public static function aboveCompany(): self
+    {
+        return new self('Approved airframes and vehicles are kept by a company or a platoon. Set the list there.');
+    }
+
     public static function tooMany(): self
     {
         return new self('Keep the list to '.AirframeList::MAX_ITEMS.' names or fewer.');
@@ -33,7 +38,7 @@ class InvalidAirframeException extends RuntimeException
 
     public static function noList(): self
     {
-        return new self('This section has no approved airframes or vehicles. Its platoon leadership can add them on the roster, Admin tab.');
+        return new self('This section has no approved airframes or vehicles. Its platoon or company leadership can add them on Unit settings.');
     }
 
     public static function notOnList(string $name): self

@@ -135,7 +135,7 @@ it('refuses a name not on the list, a trooper from another section, and a leader
 
 it('refuses a pick where the section has no list', function () {
     pickAirframe($this->sectionLeader, $this->section->id, $this->trooper->id, 'F-15E')->assertStatus(422)
-        ->assertJsonPath('message', 'This section has no approved airframes or vehicles. Its platoon leadership can add them on the roster, Admin tab.');
+        ->assertJsonPath('message', 'This section has no approved airframes or vehicles. Its platoon or company leadership can add them on Unit settings.');
 });
 
 it('keeps a pick that later leaves the list', function () {
@@ -147,11 +147,55 @@ it('keeps a pick that later leaves the list', function () {
         ->assertInertia(fn ($page) => expect(collect($page->toArray()['props']['troopers'])->firstWhere('id', $this->trooper->id)['airframe'])->toBe('F-16C') && true);
 });
 
-it('shows the list on Unit settings only to whoever commands a platoon or a unit above it', function () {
+it('shows the list on Unit settings only to whoever commands a company or platoon that flies or drives', function () {
+    // Nobody in the platoon flies or crews a vehicle yet: no list to keep.
     $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
-        ->assertInertia(fn ($page) => $page->component('UnitSettings')->where('settings.airframes', ['own' => null, 'inherited' => null, 'canEdit' => true]));
+        ->assertInertia(fn ($page) => $page->component('UnitSettings')->where('settings.airframes', null));
+
+    // An aviator placed in a section under it is enough, for the platoon and the company alike.
+    $this->trooper->forceFill(['mos' => '155A'])->save();
+    $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.airframes', ['own' => null, 'inherited' => null, 'canEdit' => true]));
+    $co = User::factory()->commanding($this->company)->create();
+    $this->actingAs($co)->get("/unit-settings/{$this->company->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.airframes.canEdit', true));
+
     $this->actingAs($this->sectionLeader)->get("/unit-settings/{$this->section->id}")
         ->assertInertia(fn ($page) => $page->where('settings.airframes', null));
+});
+
+it('counts armor crew as driving, but not a cavalry scout', function () {
+    $this->trooper->forceFill(['mos' => '19D'])->save();
+    $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.airframes', null));
+
+    $this->trooper->forceFill(['mos' => '19K'])->save();
+    $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.airframes.canEdit', true));
+});
+
+it('keeps the list off a battalion and the regiment, yet lets an old list there be removed', function () {
+    $units = app(UnitRepository::class);
+    $regiment = $units->create(UnitType::Regiment, '7th Cavalry Regiment', '7Cav', null);
+    $battalion = $units->create(UnitType::Battalion, '1st Battalion', '1-7', $regiment->id);
+    $this->company->forceFill(['parent_id' => $battalion->id])->save();
+    $this->trooper->forceFill(['mos' => '155A'])->save();
+
+    $rhq = User::factory()->commanding($regiment)->create();
+    $bhq = User::factory()->commanding($battalion)->create();
+
+    $this->actingAs($rhq)->get("/unit-settings/{$regiment->id}")->assertInertia(fn ($page) => $page->where('settings.airframes', null));
+    $this->actingAs($bhq)->get("/unit-settings/{$battalion->id}")->assertInertia(fn ($page) => $page->where('settings.airframes', null));
+
+    saveAirframeList($bhq, $battalion->id, ['AH-64D'])->assertStatus(422)
+        ->assertJsonPath('message', 'Approved airframes and vehicles are kept by a company or a platoon. Set the list there.');
+
+    // A list kept from before still shows, so its leadership can take it off.
+    AirframeList::query()->create(['unit_id' => $battalion->id, 'kind' => 'airframe', 'items' => ['AH-64D']]);
+    $this->actingAs($bhq)->get("/unit-settings/{$battalion->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.airframes.own', ['kind' => 'airframe', 'items' => ['AH-64D']]));
+    saveAirframeList($bhq, $battalion->id, [])->assertOk()->assertJsonPath('airframes.own', null);
+    expect(AirframeList::query()->count())->toBe(0);
 });
 
 it('fills {{airframe}} and {{vehicle}} in the ICS message', function () {

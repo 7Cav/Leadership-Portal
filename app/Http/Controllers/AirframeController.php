@@ -43,7 +43,7 @@ class AirframeController extends Controller
 
         return $this->attempt(
             fn () => $command->handle($request->user(), $unit, AirframeKind::from((string) $request->input('kind')), array_map(fn ($item) => (string) $item, (array) $request->input('items', []))),
-            fn () => ['airframes' => $airframes->rosterProps($units->find($unit), true)],
+            fn () => ['airframes' => $airframes->rosterProps($units->find($unit), true, afterSave: true)],
         );
     }
 
