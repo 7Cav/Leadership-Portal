@@ -3,8 +3,10 @@ import {
     groupPmLabel,
     groupPmLinks,
     makeupGroupPm,
+    makeupPmMessage,
     PM_RECIPIENT_CAP,
     unsignedPm,
+    unsignedPmMessage,
     unsignedPmTitle,
     unsignedTroopers,
 } from "../groupPm";
@@ -43,7 +45,7 @@ describe("unsignedTroopers", () => {
 describe("unsignedPm", () => {
     it("titles the conversation for the week in the house date style", () => {
         expect(unsignedPmTitle("2026-12-12")).toBe(
-            "Roll call: please sign, Week Ending 18DEC26",
+            "Roll call: please sign, week ending 18DEC26",
         );
     });
 
@@ -65,10 +67,29 @@ describe("unsignedPm", () => {
         ).toBe(true);
         expect(query(links[0].url)).toEqual({
             to: "Able.A,Baker.B",
-            title: "Roll call: please sign, Week Ending 18DEC26",
+            title: "Roll call: please sign, week ending 18DEC26",
+            message: unsignedPmMessage("2026-12-12"),
         });
         expect(links[0].url).toContain(
-            "to=Able.A%2CBaker.B&title=Roll%20call%3A%20please%20sign%2C%20Week%20Ending%2018DEC26",
+            "to=Able.A%2CBaker.B&title=Roll%20call%3A%20please%20sign%2C%20week%20ending%2018DEC26&message=",
+        );
+    });
+
+    it("drafts the message with the week's roll call thread when it is known", () => {
+        const thread = "https://7cav.us/threads/roll-call.123/";
+        const { links } = unsignedPm(
+            "https://7cav.us",
+            [trooper(1, "Able.A")],
+            "2026-12-12",
+            thread,
+        );
+
+        expect(query(links[0].url).message).toBe(
+            "You have not signed the roll call for the week ending 18DEC26 yet. Please sign it by replying in the roll call thread.\n\n" +
+                `Roll call thread: ${thread}\n\nThanks,`,
+        );
+        expect(unsignedPmMessage("2026-12-12", "not a link")).not.toContain(
+            "Roll call thread",
         );
     });
 
@@ -162,7 +183,24 @@ describe("makeupGroupPm", () => {
         expect(query(links[0].url)).toEqual({
             to: "Able.A,Baker.B",
             title: "Section practice makeup: weeks 28NOV26 to 04DEC26, 05DEC26 to 11DEC26",
+            message: makeupPmMessage(["2026-11-28", "2026-12-05"]),
         });
         expect(left.map((t) => t.id)).toEqual([3]);
+    });
+
+    it("drafts the message with the weeks owed and the roll call thread when it is known", () => {
+        const thread = "https://7cav.us/threads/roll-call.123/";
+        const owed = [{ trooper: trooper(1, "Able.A"), weeks: ["2026-12-05"] }];
+
+        expect(
+            query(makeupGroupPm("https://7cav.us", owed, thread).links[0].url)
+                .message,
+        ).toBe(
+            "You owe a section practice make-up for the week 05DEC26 to 11DEC26. Please attend another section's practice and let me know which one and when, so I can mark it on the roll call.\n\n" +
+                `Roll call thread: ${thread}\n\nThanks,`,
+        );
+        expect(makeupPmMessage([])).toBe(
+            "You owe a section practice make-up. Please attend another section's practice and let me know which one and when, so I can mark it on the roll call.\n\nThanks,",
+        );
     });
 });
