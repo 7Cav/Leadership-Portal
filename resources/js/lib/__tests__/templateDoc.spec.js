@@ -207,3 +207,39 @@ describe('what may go at the cursor', () => {
         expect(contextAt('x{{/troopers}} y', 15)).toEqual({ inRow: false, inEvents: false });
     });
 });
+
+describe('a forum [XTABLE] (18DEC26)', () => {
+    const XTABLE =
+        '[XTABLE]\n{tr}{th}#{/th}{th}Name{/th}{{#fireteams_shown}}{th}Role{/th}{{/fireteams_shown}}{/tr}\n{{#troopers}}{{group_bar}}{{#flight_start}}{tr}{td=colspan:{{columns}}|bcolor:#333333|center}Flight {{flight_number}}{/td}{/tr}{{/flight_start}}{tr}{td}{{n}}{/td}{td=center}[center]{{name}}[/center]{/td}{{#fireteams_shown}}{td}{{role}}{/td}{{/fireteams_shown}}{/tr}\n{{/troopers}}[/XTABLE]';
+
+    it('reads its braces as rows and cells, a cell\'s options and the code in them kept as written', () => {
+        const [table] = buildDoc(XTABLE);
+
+        expect(serialize(buildDoc(XTABLE))).toBe(XTABLE);
+        expect(table).toMatchObject({ type: 'tag', name: 'xtable', structured: true });
+        const loop = table.children.find((node) => node.type === 'section');
+        const breakRow = loop.children.find((node) => node.type === 'section').children[0];
+        expect(breakRow).toMatchObject({ type: 'tag', name: 'tr', brace: true });
+        expect(breakRow.children[0]).toMatchObject({ name: 'td', brace: true, open: '{td=colspan:{{columns}}|bcolor:#333333|center}', option: 'colspan:{{columns}}|bcolor:#333333|center' });
+    });
+
+    it('draws a table whose rows are grouped in {thead} and {tbody} as one, the groups kept', () => {
+        const source = '[XTABLE=skin1]{thead}{tr}{th=width:30}#{/th}{/tr}{/thead}{tbody}\n{{#troopers}}{tr}{td=align:center}{{n}}{/td}{/tr}\n{{/troopers}}{/tbody}[/XTABLE]';
+        const [table] = buildDoc(source);
+
+        expect(table.structured).toBe(true);
+        expect(table.children.map((node) => node.name)).toEqual(['thead', 'tbody']);
+        expect(serialize([table])).toBe(source);
+    });
+
+    it('reads braces as text outside an [XTABLE], and does not let {/td} close a [TD]', () => {
+        expect(tokenize('{tr}{td}a{/td}{/tr}')).toMatchObject([{ kind: 'text', raw: '{tr}{td}a{/td}{/tr}' }]);
+        const [table] = buildDoc('[TABLE][TR][TD]a{/td}[/TD][/TR][/TABLE]');
+        expect(table.structured).toBe(true);
+    });
+
+    it('shows an [XTABLE] mixing in [TR] rows, or holding loose text, as code', () => {
+        expect(buildDoc('[XTABLE][TR][TD]a[/TD][/TR][/XTABLE]')[0]).toMatchObject({ type: 'raw', raw: '[XTABLE]' });
+        expect(buildDoc('[XTABLE]hello{tr}{td}a{/td}{/tr}[/XTABLE]')[0]).toMatchObject({ type: 'raw', raw: '[XTABLE]' });
+    });
+});
