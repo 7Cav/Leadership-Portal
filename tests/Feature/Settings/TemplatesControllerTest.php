@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceSource;
 use App\Models\AttendanceStatus;
 use App\Models\AuditLogEntry;
+use App\Models\CrossSectionSighting;
 use App\Models\FireteamOrder;
 use App\Models\PortalRoleGrant;
 use App\Models\RollcallSignature;
@@ -282,11 +283,16 @@ describe('previewing with a real section', function () {
     it('answers the section, this week and the same trooper rows the rollcall page sends', function () {
         $signed = previewTrooper($this->section, ['rank' => 'Sergeant', 'rank_short' => 'SGT', 'username' => 'Vasquez.R', 'rank_image_url' => 'https://7cav.us/data/roster_ranks/0/12.jpg']);
         previewTrooper($this->section, ['rank_short' => 'PVT', 'username' => 'Lowe.K']);
-        previewTrooper($this->sibling, ['username' => 'Other.S']);
+        $guest = previewTrooper($this->sibling, ['rank_short' => 'CPL', 'username' => 'Other.S']);
         $practice = SectionPractice::factory()->create(['section_id' => $this->section->id, 'week_start' => CarbonImmutable::parse('2026-10-03 00:00:00', 'UTC')]);
         Attendance::factory()->create([
             'trooper_id' => $signed->id, 'section_practice_id' => $practice->id,
             'status' => AttendanceStatus::Present, 'source' => AttendanceSource::Manual, 'rollcall' => RollcallSignature::WillAttend,
+        ]);
+        // A trooper from the next section seen at this practice: a guest, which `{{sp_attendance}}` lists (18DEC26).
+        CrossSectionSighting::query()->create([
+            'trooper_id' => $guest->id, 'section_practice_id' => $practice->id, 'week_start' => '2026-10-03 00:00:00',
+            'seen_from' => '2026-10-07 23:00:00', 'seen_until' => '2026-10-08 00:00:00', 'source' => CrossSectionSighting::SOURCE_CAPTURE,
         ]);
 
         $rollcall = null;
@@ -315,8 +321,12 @@ describe('previewing with a real section', function () {
                 'fireteams' => [...$rollcall['fireteams'], 'can' => ['edit' => false, 'editPolicy' => false]],
                 // The section's approved airframes or vehicles (17DEC26), as the rollcall page has them: none here.
                 'airframes' => $rollcall['airframes'],
+                // The guests at this week's practice (18DEC26), as the rollcall page lists them, for `{{sp_attendance}}`.
+                'guests' => $rollcall['guests'],
             ])
             ->assertJsonPath('section.designation', '2/1/A/1-7')
+            ->assertJsonCount(1, 'guests')
+            ->assertJsonPath('guests.0.name', 'Other.S')
             ->assertJsonPath('week.date', '2026-10-03')
             ->assertJsonCount(2, 'troopers')
             ->assertJsonPath('troopers.1.name', 'Vasquez.R')
