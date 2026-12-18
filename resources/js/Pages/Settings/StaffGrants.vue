@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { PhKey, PhMagnifyingGlass, PhPlus, PhShieldCheck, PhUser } from '@phosphor-icons/vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import { forumDate } from '@/lib/forumDate';
 import { grantStatus, sortGrants } from '@/lib/grantExpiry';
 import { usePageTrail } from '@/composables/usePageTrail';
 import GrantExpiryFields from '@/components/settings/GrantExpiryFields.vue';
+import StaffGrantsTabs from '@/components/settings/StaffGrantsTabs.vue';
 
 // Story 10.21: the picked Staff grants (variant C "Workspace", by person, with variant A's Admin billets table as its own
 // entry in the list). The left list is everyone with access beyond their own billet: the grant holders, the Admins by
@@ -44,6 +45,10 @@ const props = defineProps({
     adminBillets: { type: Array, default: () => [] },
     isAdmin: { type: Boolean, required: true },
 });
+
+// Who can sign in is the second tab, for Admins only; demo mode (a screenshare) leaves it out, as it lists sign-in details.
+const page = usePage();
+const showTabs = computed(() => props.isAdmin && !page?.props?.features?.demoMode);
 
 // Something about a grant needs a look: it lapses or ends within a week (or has), its holder left, or its unit is inactive.
 const needsLook = (grant) => grantStatus(grant).soon || grant.holder_serving === false || !!grant.unit_inactive;
@@ -293,6 +298,9 @@ const entryClass = (active) => [
             <template #meta>Who can see and act on more than their own billet gives them.</template>
             <template v-if="isAdmin" #actions>
                 <Button variant="primary" data-testid="new-grant" @click="newGrant()"><PhPlus aria-hidden="true" />Grant scope</Button>
+            </template>
+            <template v-if="showTabs" #tabs>
+                <StaffGrantsTabs current="grants" />
             </template>
         </PageHeader>
 
