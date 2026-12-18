@@ -291,6 +291,18 @@ describe('a row shown only for some troopers inside the trooper loop (17DEC26)',
     });
 });
 
+describe('{{group_bar}} between the rows of a table (18DEC26)', () => {
+    it('keeps the table a table, draws the bar as a row of its own, and reads back as written', () => {
+        const template = '[TABLE][TR][TH]a[/TH][TH]b[/TH][/TR]{{#troopers}}{{group_bar}}[TR][TD]1[/TD][TD]2[/TD][/TR]{{/troopers}}[/TABLE]';
+        const root = surface(template);
+        const bar = root.querySelector('table.tpl-table tr.tpl-row-code');
+
+        expect(bar.dataset.raw).toBe('{{group_bar}}');
+        expect(bar.textContent).toBe('Group bar');
+        expect(readDom(root).source).toBe(template);
+    });
+});
+
 describe('column widths (18DEC26)', () => {
     const TABLE = '[TABLE]\n[TR][TH width="30%"]#[/TH][TH]Name[/TH]{{#fireteams_shown}}[TH colspan="1"]Role[/TH]{{/fireteams_shown}}[/TR]\n{{#troopers}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD]{{#fireteams_shown}}[TD]{{role}}[/TD]{{/fireteams_shown}}[/TR]\n{{/troopers}}[/TABLE]';
 

@@ -22,7 +22,8 @@ use Illuminate\Support\Collection;
  * Each role is read the way {@see PortalRole::holds()} reads it for one person, from what the portal knows now (the
  * roster cache): an Admin ({@see ScopeResolver::isAdmin()}), a non-empty {@see ScopeResolver::realScope()} (a billet or
  * acting lead commanding an active unit, Regimental or battalion HQ staff, a staff grant or an oversight on an active
- * unit, the last two only while serving), a leadership billet by title ({@see PortalRole::leadershipTitle()}), or HQ
+ * unit, the last two only while serving), a leadership billet by title, primary or secondary
+ * ({@see PortalRole::leadershipTitle()}), or HQ
  * staff who send a staff report ({@see StaffReportAccess::isHqStaffNow()}). A serving trooper who has never signed in
  * is asked as the account they would have: a milpac link, no flag and no grants. Change one of those rules and this
  * class together: the tests compare the two for the same people.
@@ -140,9 +141,14 @@ final class SignInRoster
             foreach ($activeUnits($overseen->get((int) $trooper->id, collect())) as $unit) {
                 $add(self::OVERSIGHT, $label($unit));
             }
-            $title = PortalRole::leadershipTitle($trooper->billet);
-            if ($title !== null) {
-                $add($title['kind'] === 's6' ? self::S6_HQ : self::TITLE, $title['title']);
+            // Each billet the trooper holds, primary then secondary, once per title it matches.
+            $matched = [];
+            foreach ($trooper->billets() as $billet) {
+                $title = PortalRole::leadershipTitle($billet);
+                if ($title !== null && ! in_array($title['title'], $matched, true)) {
+                    $matched[] = $title['title'];
+                    $add($title['kind'] === 's6' ? self::S6_HQ : self::TITLE, $title['title']);
+                }
             }
             $hq = $trooper->primary_section_id === null ? null : $any->get((int) $trooper->primary_section_id);
             if ($hq !== null && StaffReportAccess::filesFrom($hq)) {
@@ -163,7 +169,7 @@ final class SignInRoster
 
     /**
      * The titles that let a holder sign in by name alone, each with the serving troopers whose billet matches it now
-     * ({@see PortalRole::titleMatches()}): the S6 HQ titles (`portal.admin_billet_titles`, kind `s6`) and
+     * as their primary or a secondary billet ({@see PortalRole::titleMatches()}): the S6 HQ titles (`portal.admin_billet_titles`, kind `s6`) and
      * `portal.sign_in_billet_titles` (kind `listed`). A title nobody holds may be spelled other than Cav spells it.
      *
      * @param  Collection<int, Trooper>  $troopers  the serving troopers, as {@see read()} returns them
@@ -182,7 +188,7 @@ final class SignInRoster
                 $rows[] = [
                     'title' => $title,
                     'kind' => $kind,
-                    'holders' => $troopers->filter(fn (Trooper $trooper) => filled($trooper->billet) && PortalRole::titleMatches((string) $trooper->billet, $title))->values()->all(),
+                    'holders' => $troopers->filter(fn (Trooper $trooper) => collect($trooper->billets())->contains(fn (string $billet) => PortalRole::titleMatches($billet, $title)))->values()->all(),
                 ];
             }
         }

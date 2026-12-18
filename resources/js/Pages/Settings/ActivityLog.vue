@@ -103,7 +103,11 @@ const local = (url) => url.startsWith('/') && !url.startsWith('//') && !/[\u0000
 // The page's name, as the sidebar and breadcrumb call it ("Roster", "Roster › Trooper"), so the list reads as pages
 // rather than addresses. The address stays beside it for retracing the exact view. An address the sidebar does not
 // know (an old route, an outside one) has no name and shows as the address alone.
-const CHILD_NAMES = { '/troopers/': 'Trooper', '/readiness/': 'Training readiness', '/docs/': 'Guide', '/settings/placement-changes': 'Placement changes' };
+const CHILD_NAMES = {
+    '/troopers/': 'Trooper', '/readiness/': 'Training readiness', '/docs/': 'Guide', '/settings/placement-changes': 'Placement changes',
+    '/settings/who-can-sign-in': 'Who can sign in',
+    '/settings/makeup-checks': 'Make-up checks',
+};
 function pageName(url) {
     if (!local(url)) return null;
     const found = locate(url);

@@ -190,6 +190,19 @@ function drawNode(doc, node, condition) {
         case 'value': {
             const label = valueLabel(node.name, node.filter);
             const known = (LABELLED.includes(node.name) || ICS_LABELLED.includes(node.name)) && (node.filter === undefined || LABELLED.includes(node.filter));
+            if (node.context === 'table') {
+                // A code between rows that prints a row of its own ({{group_bar}}): drawn as a row the width of the table.
+                const row = doc.createElement('tr');
+                row.className = 'tpl-row-code';
+                row.setAttribute('contenteditable', 'false');
+                row.dataset.raw = node.raw;
+                const cell = doc.createElement('td');
+                cell.colSpan = 99;
+                cell.append(chip(doc, node.raw, label, `${label}, template code ${node.raw}`, 'tpl-chip'));
+                row.append(cell);
+
+                return row;
+            }
 
             return chip(doc, node.raw, label, `${label}, template code ${node.raw}`, known ? 'tpl-chip' : 'tpl-chip tpl-unknown');
         }

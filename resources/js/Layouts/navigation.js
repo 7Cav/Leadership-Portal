@@ -15,8 +15,6 @@ import {
     PhKanban,
     PhKey,
     PhListMagnifyingGlass,
-    PhSealQuestion,
-    PhSignIn,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -73,15 +71,11 @@ export const NAV_GROUPS = [
             // `count` names a shared prop whose number the sidebar shows beside the item while it is above zero: here the
             // Regimental HQ billets waiting for an Admin to confirm them.
             { label: 'Staff grants', href: '/settings/staff-grants', icon: PhKey, count: 'adminBilletsPending' },
-            // Every serving trooper checked against the sign-in rule, and why each passes.
-            { label: 'Who can sign in', href: '/settings/who-can-sign-in', icon: PhSignIn, sensitive: true },
             // Games and servers (Story 10.19): the servers are its second tab; /settings/servers redirects there.
             { label: 'Games and servers', href: '/settings/games', icon: PhJoystick, sensitive: true },
             { label: 'Templates', href: '/settings/templates', icon: PhFileCode, allow: 'canManageTemplates' },
             { label: 'Audit log', href: '/settings/audit-log', icon: PhListMagnifyingGlass, sensitive: true },
             { label: 'Activity log', href: '/settings/activity-log', icon: PhFootprints, sensitive: true },
-            // Hand-marked make-ups against what the game servers saw, per trooper and per leader (#661).
-            { label: 'Make-up checks', href: '/settings/makeup-checks', icon: PhSealQuestion, sensitive: true },
         ],
     },
     {
@@ -153,6 +147,10 @@ const CHILD_PAGES = [
     { prefix: '/docs/', parent: '/docs' },
     // Placement changes is a tab of Org structure.
     { prefix: '/settings/placement-changes', parent: '/settings/org-structure' },
+    // Who can sign in (every serving trooper checked against the sign-in rule) is a tab of Staff grants.
+    { prefix: '/settings/who-can-sign-in', parent: '/settings/staff-grants' },
+    // Make-up checks (hand-marked make-ups against what the game servers saw, #661) is a tab of Audit log.
+    { prefix: '/settings/makeup-checks', parent: '/settings/audit-log' },
 ];
 
 function childOf(url, href) {

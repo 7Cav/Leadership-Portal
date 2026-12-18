@@ -41,7 +41,8 @@ class WhoCanSignInController extends Controller
                 'holders' => collect($row['holders'])->map(fn (Trooper $trooper) => [
                     'trooperId' => $trooper->id,
                     'name' => $trooper->display_name,
-                    'billet' => $trooper->billet,
+                    // The billet that matched the title, which may be a secondary one.
+                    'billet' => collect($trooper->billets())->first(fn (string $billet) => PortalRole::titleMatches($billet, $row['title'])) ?? $trooper->billet,
                 ])->values(),
             ])->values(),
             'servingCount' => $troopers->count(),
@@ -64,6 +65,8 @@ class WhoCanSignInController extends Controller
             'trooperId' => $trooper?->id,
             'name' => $trooper?->display_name ?? $user?->username,
             'billet' => $trooper?->billet,
+            // The secondary billets' titles, in Cav's order (the primary left out).
+            'secondaryBillets' => $trooper === null ? [] : array_values(array_slice($trooper->billets(), filled($trooper->billet) ? 1 : 0)),
             // Never signed in: no account is linked to the milpac yet.
             'account' => $user !== null,
             // The forum name they sign in with, when it is not the name on their milpac.
