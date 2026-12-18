@@ -48,7 +48,7 @@ import FiguresRow from '@/components/patterns/FiguresRow.vue';
 import GridToolbar from '@/components/patterns/GridToolbar.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import FilterChips from './FilterChips.vue';
-import FloatingTip from './FloatingTip.vue';
+import FloatingTip from '@/components/patterns/FloatingTip.vue';
 import WeekCell from '@/components/patterns/WeekCell.vue';
 
 // The roster's Attendance tab (Story 10.9, the picked Epic 4 variant A "Attendance grid"). At section scope: the unit's

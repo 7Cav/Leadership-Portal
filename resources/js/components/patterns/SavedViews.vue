@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, watch } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
@@ -15,6 +16,9 @@ const props = defineProps({
     // `segment` draws the views as a segmented control, for a page whose header already has a row of tabs, so two
     // rows of underline tabs never stack (Story 10.7).
     variant: { type: String, default: 'tabs' },
+    // `[{ key, label, href }]`: tabs after the views that are pages of their own (Games and servers' Server stats), drawn
+    // like the views but followed as links. Underline tabs only.
+    links: { type: Array, default: () => [] },
 });
 const model = defineModel({ type: String, default: null });
 
@@ -68,6 +72,15 @@ watch(model, (key) => {
             >
                 {{ view.label }}
             </TabsTrigger>
+            <Link
+                v-for="link in links"
+                :key="link.key"
+                :href="link.href"
+                :data-testid="`view-${link.key}`"
+                class="relative inline-flex h-10 items-center text-body font-medium whitespace-nowrap text-muted-foreground transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent hover:text-foreground"
+            >
+                {{ link.label }}
+            </Link>
         </TabsList>
     </Tabs>
 </template>

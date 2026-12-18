@@ -1,0 +1,76 @@
+<?php
+
+use App\Models\Game;
+use App\Models\Trooper;
+use App\Models\TrooperCallsign;
+use App\Models\TrooperQualification;
+use App\Models\TrooperStatus;
+use App\Models\UnitType;
+use App\Models\User;
+use App\Repositories\UnitRepository;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
+
+// Troopers with wings in their AO but no aviator callsign there (18DEC26): a notice on Home and the roster, for the AO's
+// HQ only, who give callsigns.
+//
+//   1-7 (no game)
+//     A/1-7 (plays DCS World)   the AO: Company HQ
+//       1/A/1-7 / 1/1/A/1-7     the section
+
+beforeEach(function () {
+    Carbon::setTestNow(CarbonImmutable::parse('2026-10-08 16:20:00', 'UTC'));
+    $units = app(UnitRepository::class);
+    $this->battalion = $units->create(UnitType::Battalion, '1st Battalion', '1-7', null);
+    $this->company = $units->create(UnitType::Company, 'Alpha Company', 'A/1-7', $this->battalion->id);
+    $this->platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/A/1-7', $this->company->id);
+    $this->section = $units->create(UnitType::Section, '1st Section', '1/1/A/1-7', $this->platoon->id);
+    $this->dcs = Game::factory()->create(['name' => 'DCS World', 'abbreviation' => 'ZDCS']);
+    $units->setGame($this->company, $this->dcs->id);
+
+    $this->companyHq = User::factory()->commanding($this->company)->create();
+    $this->sectionLeader = User::factory()->commanding($this->section)->create();
+
+    $place = function (string $name, ?string $wings) {
+        $trooper = Trooper::factory()->create(['username' => $name]);
+        $trooper->forceFill(['primary_section_id' => $this->section->id])->save();
+        if ($wings !== null) {
+            TrooperQualification::query()->create(['trooper_id' => $trooper->id, 'award' => 'Army Aviator Badge', 'details' => $wings]);
+        }
+
+        return $trooper;
+    };
+    $this->winged = $place('Lindalen.S', 'DCS ITW Ground School');
+    $this->named = $place('Skinner.C', 'DCS ITW Ground School');
+    $this->armaWings = $place('Rothaar.B', 'Arma 3 Rotary Wing Course');
+    $this->noWings = $place('Abbasi.M', null);
+    $this->departed = $place('Gone.G', 'DCS ITW Ground School');
+    $this->departed->forceFill(['status' => TrooperStatus::Inactive])->save();
+    TrooperCallsign::query()->create(['trooper_id' => $this->named->id, 'game_id' => $this->dcs->id, 'callsign' => 'Viper', 'story_unknown' => true]);
+});
+
+it('tells the AO HQ on Home and the roster who has wings in the AO but no callsign', function () {
+    $expected = [[
+        'gameId' => $this->dcs->id,
+        'game' => 'DCS World',
+        'staff' => 'Company HQ',
+        'count' => 1,
+        'troopers' => [['id' => $this->winged->id, 'name' => $this->winged->display_name]],
+    ]];
+
+    $this->actingAs($this->companyHq)->get('/home')->assertInertia(fn ($page) => $page->where('missingCallsigns', $expected));
+    $this->actingAs($this->companyHq)->get("/roster/{$this->company->id}")->assertInertia(fn ($page) => $page->where('missingCallsigns', $expected));
+});
+
+it('goes away once the trooper has a callsign, and stays for one cleared', function () {
+    TrooperCallsign::query()->create(['trooper_id' => $this->winged->id, 'game_id' => $this->dcs->id, 'callsign' => 'Gator', 'story_unknown' => true]);
+    $this->actingAs($this->companyHq)->get('/home')->assertInertia(fn ($page) => $page->where('missingCallsigns', []));
+
+    TrooperCallsign::query()->where('trooper_id', $this->winged->id)->update(['callsign' => null]);
+    $this->actingAs($this->companyHq)->get('/home')->assertInertia(fn ($page) => $page->where('missingCallsigns.0.count', 1));
+});
+
+it('says nothing to a section leader, who cannot give callsigns', function () {
+    $this->actingAs($this->sectionLeader)->get('/home')->assertInertia(fn ($page) => $page->where('missingCallsigns', []));
+    $this->actingAs($this->sectionLeader)->get("/roster/{$this->section->id}")->assertInertia(fn ($page) => $page->where('missingCallsigns', []));
+});

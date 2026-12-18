@@ -4,7 +4,7 @@ summary: Keep each aviator's callsign and the story behind it, and print the cal
 section: your-troopers
 order: 11
 audience: leader
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 > [!why] A callsign outlasts the people who were there when it was given. Writing down where it comes from keeps that story with the unit.
@@ -20,6 +20,11 @@ updated: 2026-12-17
 2. Select **Add callsign**, type the callsign, and write where it comes from under **Where does it come from?**. If nobody knows, tick **Unknown**.
 3. A callsign needs wings earned in the AO's game on the trooper's milpac. For a trooper without them, tick **Give a callsign without wings**.
 4. Select **Save**. To take it away, select **Edit**, then **Remove callsign**.
+
+## Who still needs one
+
+1. Home and the roster tell the AO's HQ which troopers hold wings earned in the AO's game but have no callsign there yet, with a link to each trooper's page.
+2. The notice goes away once each of them has a callsign. Section and platoon leaders don't see it.
 
 ## More than one AO
 

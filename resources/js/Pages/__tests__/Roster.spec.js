@@ -143,45 +143,30 @@ describe('Roster page', () => {
         expect(factory().find('[data-testid="guidon"]').exists()).toBe(false);
     });
 
-    it('offers Edit guidon on the Admin tab only when the server says the viewer may save it', () => {
-        mockPage.url = '/roster/1?view=admin';
-        expect(factory().find('[data-testid="roster-guidon"]').exists()).toBe(false);
-        const company = { id: 1, type: 'company', name: 'Alpha Company', callsign: 'A/2-7', guidon: null };
-        const admin = factory({ can: { sync: false, editGuidon: true, admin: true }, unit: company });
-        expect(admin.get('[data-testid="roster-admin"] [data-testid="roster-guidon"]').text()).toBe('Edit guidon');
-        expect(admin.find('[data-testid="accountability"]').exists()).toBe(false);
-    });
-
     it('keeps the tab row to Order of battle, Attendance and Strength (Story 10.7 story match)', () => {
-        const tabs = factory({ can: { sync: false, admin: true } }).findAll('[role="tablist"][aria-label="Roster view"] [role="tab"]');
+        const tabs = factory({ can: { sync: false, settings: true } }).findAll('[role="tablist"][aria-label="Roster view"] [role="tab"]');
 
         expect(tabs.map((tab) => tab.text())).toEqual(['Order of battle', 'Attendance', 'Strength']);
     });
 
-    it('offers Admin in the More menu only with `can.admin`, and falls back to the order of battle without it', async () => {
-        mockPage.url = '/roster/1?view=admin';
+    it('links Unit settings from the More menu only with `can.settings`', async () => {
         const reader = factory();
         await openMore(reader);
-        expect(inBody('[data-testid="view-admin"]')).toBeNull();
-        expect(reader.find('[data-testid="roster-admin"]').exists()).toBe(false);
+        expect(inBody('[data-testid="roster-unit-settings"]')).toBeNull();
         reader.unmount();
 
-        const accountability = { unitId: 1, type: 'platoon', kind: 'staff', options: ['ftx'], source: 'default', from: null, choices: [{ key: 'ftx', label: 'FTX' }], canEdit: true };
-        const leader = factory({ can: { sync: false, admin: true }, accountability });
+        const leader = factory({ can: { sync: false, settings: true } });
         await openMore(leader);
-        expect(inBody('[data-testid="view-admin"]')).not.toBeNull();
-        expect(leader.find('[data-testid="roster-admin"] [data-testid="accountability"]').exists()).toBe(true);
-        expect(leader.find('[data-testid="accountability-sections"]').exists()).toBe(false);
-        expect(leader.find('[data-testid="roster-guidon"]').exists()).toBe(false);
+        expect(inBody('[data-testid="roster-unit-settings"]').getAttribute('href')).toBe('/unit-settings/1');
+        expect(inBody('[data-testid="roster-unit-settings"]').textContent).toBe('Unit settings');
     });
 
-    it('opens the Admin view from the More menu and keeps it in the URL', async () => {
-        const wrapper = factory({ can: { sync: false, admin: true } });
-        await openMore(wrapper);
-        await choose('view-admin');
+    it('opens the order of battle for the old Admin view, which the server now sends to Unit settings', () => {
+        mockPage.url = '/roster/1?view=admin';
+        const wrapper = factory({ can: { sync: false, settings: true } });
 
-        expect(wrapper.find('[data-testid="roster-admin"]').exists()).toBe(true);
-        expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/roster/1?view=admin' }));
+        expect(wrapper.find('[data-testid="roster-admin"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="roster-orbat"]').exists()).toBe(true);
     });
 
     it('reads the unit in words on the picker, under the unit above it, with no icon before it', () => {
@@ -212,26 +197,6 @@ describe('Roster page', () => {
         await choose('show-recruits-menu');
         await choose('expand-all');
         expect(wrapper.find('[data-testid="trooper-70"]').exists()).toBe(true);
-    });
-
-    it('groups the platoons and sections under the unit on its Admin tab, each folded under its callsign', async () => {
-        mockPage.url = '/roster/1?view=admin';
-        const panel = (unitId, type, label) => ({ unitId, label, type, kind: type === 'section' ? 'makeup' : 'staff', options: ['sp_own_unit'], source: 'default', from: null, choices: [{ key: 'sp_own_unit', label: 'Section practice in own unit' }], canEdit: true });
-        const wrapper = factory({
-            can: { sync: false, admin: true },
-            unit: { id: 1, type: 'company', name: 'Alpha Company', callsign: 'A/1-7', guidon: null },
-            accountability: panel(1, 'company', 'A/1-7'),
-            accountabilityUnits: { platoons: [panel(2, 'platoon', '1/A/1-7')], sections: [panel(3, 'section', '1/1/A/1-7'), panel(4, 'section', '2/1/A/1-7')] },
-        });
-
-        expect(wrapper.get('[data-testid="accountability-platoons"]').text()).toContain('Platoon HQ');
-        expect(wrapper.get('[data-testid="accountability-unit-2"] [data-testid="accountability-toggle"]').text()).toBe('1/A/1-7');
-        expect(wrapper.findAll('[data-testid="accountability-sections"] [data-testid="accountability-toggle"]')).toHaveLength(2);
-        expect(wrapper.get('#accountability-body-3').attributes('style')).toContain('display: none');
-        await wrapper.get('[data-testid="accountability-unit-3"] [data-testid="accountability-toggle"]').trigger('click');
-        expect(wrapper.get('#accountability-body-3').attributes('style') ?? '').not.toContain('display: none');
-        expect(wrapper.get('[data-testid="accountability-unit-3"]').text()).toContain('What counts as a makeup');
-        expect(wrapper.findAll('[data-testid="roster-admin"] [data-testid="accountability"]')).toHaveLength(4);
     });
 
     it('titles the tab with the unit and the portal name', () => {

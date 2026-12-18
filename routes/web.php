@@ -61,6 +61,7 @@ use App\Http\Controllers\TutorialController;
 use App\Http\Controllers\UnitGuidonController;
 use App\Http\Controllers\UnitPatchController;
 use App\Http\Controllers\UnitRosterSyncController;
+use App\Http\Controllers\UnitSettingsController;
 use App\Http\Controllers\VersionController;
 use App\Http\Controllers\ViewAsController;
 use App\Http\Controllers\WikiFeedController;
@@ -77,6 +78,7 @@ use App\Repositories\UserRepository;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -273,6 +275,9 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/roster/{unit}/export', [RosterController::class, 'export'])->middleware('throttle:exports')->name('roster.export');
     Route::get('/roster/{unit}/strength', [StrengthTrendsController::class, 'show'])->name('roster.strength');
     Route::get('/roster/{unit?}', [RosterController::class, 'index'])->name('roster.index');
+    // Unit settings (18DEC26): every setting a unit's leadership changes, one page in the sidebar. Scope-gated like the
+    // roster; each panel saves through its own audited route below.
+    Route::get('/unit-settings/{unit?}', [UnitSettingsController::class, 'show'])->name('unit-settings');
     // A battalion's practice presence minimum (#558): an audited Command for its HQ staff and Admins.
     Route::post('/roster/{unit}/presence-minimum', [RosterPresenceMinimumController::class, 'update'])->middleware('throttle:audited-writes')->name('roster.presence-minimum');
     // A unit's accountability options: an audited Command for Admins, Regimental HQ staff and battalion HQ staff.
@@ -375,8 +380,9 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/game-identities', [GameIdentityController::class, 'index'])->name('game-identities.index');
 
     // Server stats: who plays on the selected game servers, public and training, from the hourly reads. Read-only, for
-    // everyone who can sign in.
-    Route::get('/server-stats', [ServerStatsController::class, 'index'])->name('server-stats');
+    // everyone who can sign in. A tab of Games and servers since 18DEC26; the old address still opens it, filters kept.
+    Route::get('/settings/server-stats', [ServerStatsController::class, 'index'])->name('settings.server-stats');
+    Route::get('/server-stats', fn (Request $request) => redirect()->to('/settings/server-stats'.($request->getQueryString() ? '?'.$request->getQueryString() : '')))->name('server-stats');
     // An identity kept on file for a Cav name with no trooper: Admins only, checked in the Command. Before the
     // {trooper}/{platform} routes so "kept" is never read as a trooper.
     Route::delete('/game-identities/kept/{kept}', [GameIdentityController::class, 'destroyKept'])->middleware('throttle:audited-writes')->name('game-identities.kept.destroy');
@@ -427,6 +433,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/docs/tutorial', [DocsController::class, 'tutorial'])->name('docs.tutorial');
     Route::get('/docs/{section}/{slug}', [DocsController::class, 'show'])
         ->where(['section' => '[a-z0-9-]+', 'slug' => '[a-z0-9-]+'])->name('docs.show');
+    // "Did this answer your question?" under a guide: each press is logged with who pressed it, and only Admins see the
+    // log and the share of each answer. Not audited, but it writes, so it shares the audited-writes throttle.
+    Route::post('/docs/{section}/{slug}/feedback', [DocsController::class, 'feedback'])
+        ->where(['section' => '[a-z0-9-]+', 'slug' => '[a-z0-9-]+'])->middleware('throttle:audited-writes')->name('docs.feedback');
     Route::permanentRedirect('/documentation', '/docs');
     Route::permanentRedirect('/documentation/{path}', '/docs/{path}')->where('path', '.*');
 

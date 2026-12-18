@@ -3,7 +3,7 @@ title: Set your unit's patch
 summary: Upload your section's, platoon's or company's patch once, and the roll call, the forum and the wiki show it from the portal.
 section: your-troopers
 order: 9
-updated: 2026-12-06
+updated: 2026-12-18
 audience: leader
 ---
 
@@ -11,7 +11,7 @@ audience: leader
 
 ## Upload a patch
 
-1. Open the **Roster** on your unit and choose the **Admin** tab.
+1. Open **Unit settings** in the sidebar, pick your unit and choose the **Unit look** tab.
 2. Under **Patch**, choose **Upload patch** and pick the image.
 3. Use a PNG, JPEG or WebP, up to 2 MB and 2000 pixels on a side. SVG, GIF and animated images are not taken.
 4. The portal redraws the image 200 pixels high and keeps only its own copy. The file you uploaded is not kept.

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Authorization\ScopeResolver;
 use App\Models\Game;
 use App\Models\GameServer;
 use App\Repositories\GameRepository;
@@ -15,7 +16,9 @@ use Inertia\Response;
 
 /**
  * Server stats: who plays on the regiment's game servers, public and training, from the hourly reads of
- * `portal:collect-server-stats`. For everyone who can sign in. Read-only, so there is no Command; reads
+ * `portal:collect-server-stats`. For each AO's leadership, on the servers of their own AO's game, and Admins, on every
+ * server ({@see ScopeResolver::serverStatsGames()}); anyone else gets a 403. An Admin reads it as the third tab of Games
+ * and servers, so they are sent the counts its Games and Servers tabs carry; nobody else gets the tabs. Read-only, so there is no Command; reads
  * `ServerStatsRepository` directly.
  *
  * A player is shown by the name they were last seen under; a member also by their Cav name. A platform ID is never
@@ -35,10 +38,15 @@ class ServerStatsController extends Controller
         private readonly GameRepository $games,
         private readonly GameServerRepository $servers,
         private readonly TrooperRepository $troopers,
+        private readonly ScopeResolver $scope,
     ) {}
 
     public function index(Request $request): Response
     {
+        // Null for every game (an Admin), else the games of the AOs this viewer leads.
+        $allowed = $this->scope->serverStatsGames($request->user());
+        abort_if($allowed !== null && $allowed->isEmpty(), 403);
+
         $filters = $request->validate([
             'span' => ['nullable', 'in:'.implode(',', array_keys(self::SPANS))],
             'game' => ['nullable', 'integer'],
@@ -53,8 +61,10 @@ class ServerStatsController extends Controller
         // A span of N days is today and the N - 1 days before it, whole UTC days, as the activity log reads them.
         $since = $days === null ? null : $now->startOfDay()->subDays($days - 1);
 
-        $games = $this->games->all()->keyBy('id');
-        $servers = $this->servers->all()->filter(fn (GameServer $server) => $server->selected && $server->game_id !== null);
+        $allGames = $this->games->all();
+        $allServers = $this->servers->all();
+        $games = $allGames->filter(fn (Game $game) => $allowed === null || $allowed->contains($game->id))->keyBy('id');
+        $servers = $allServers->filter(fn (GameServer $server) => $server->selected && $server->game_id !== null && $games->has($server->game_id));
         $gameId = isset($filters['game']) && $games->has((int) $filters['game']) ? (int) $filters['game'] : null;
         $server = isset($filters['server']) ? $servers->firstWhere('id', (int) $filters['server']) : null;
         $serverId = $server?->id;
@@ -62,9 +72,11 @@ class ServerStatsController extends Controller
             $serverId = null;
         }
 
-        $top = $this->stats->topPlayers($since, $gameId, $serverId, $who, self::TOP);
+        // The games read: the one picked, else every game for an Admin, else the viewer's own AOs' games.
+        $read = $gameId ?? $allowed?->all();
+        $top = $this->stats->topPlayers($since, $read, $serverId, $who, self::TOP);
         $troopers = $this->troopers->byIds(array_values(array_unique(array_filter(array_column($top, 'trooperId')))));
-        $byHour = $this->stats->playersByHour($since, $gameId, $serverId);
+        $byHour = $this->stats->playersByHour($since, $read, $serverId);
         $lastReads = $this->stats->lastReads();
         $gamesWithServers = $servers->pluck('game_id')->unique()->all();
 
@@ -80,7 +92,7 @@ class ServerStatsController extends Controller
                 'type' => $server->type->value,
                 'lastRead' => $lastReads[$server->id] ?? null,
             ])->values(),
-            'summary' => [...$this->stats->summary($since, $gameId, $serverId), 'peak' => $this->peak($byHour)],
+            'summary' => [...$this->stats->summary($since, $read, $serverId), 'peak' => $this->peak($byHour)],
             'top' => array_map(fn (array $row) => [
                 'name' => $row['name'],
                 'game' => $games->get($row['gameId'])?->abbreviation,
@@ -90,10 +102,12 @@ class ServerStatsController extends Controller
                 'minutes' => $row['minutes'],
                 'lastSeen' => $row['lastSeen'],
             ], $top),
-            'daily' => $this->stats->daily($since ?? $now->startOfDay()->subDays(89), $gameId, $serverId),
+            'daily' => $this->stats->daily($since ?? $now->startOfDay()->subDays(89), $read, $serverId),
             'heatmap' => $this->heatmap($byHour),
             'enabled' => (bool) config('portal.server_stats.enabled'),
             'retentionDays' => (int) config('portal.server_stats.retention_days'),
+            // Admin only, else null: the counts on the Games and Servers tabs, as Games and servers shows them.
+            'tabs' => $this->scope->actsAsAdmin($request->user()) ? ['games' => $allGames->count(), 'servers' => $allServers->count()] : null,
         ]);
     }
 

@@ -692,6 +692,6 @@ it('lets nobody save or remove a patch in the tutorial, whose practice copy hold
     $this->delete("/units/{$section}/patch")->assertForbidden();
     expect(Storage::disk(UnitPatchFiles::DISK)->allFiles())->toBe([]);
 
-    // The roster offers no patch upload there either.
-    $this->get("/roster/{$section}")->assertInertia(fn ($page) => $page->where('can.editPatch', false));
+    // Unit settings offers no patch upload there either.
+    $this->get("/unit-settings/{$section}")->assertInertia(fn ($page) => $page->where('can.editPatch', false)->where('settings.patch', null));
 });

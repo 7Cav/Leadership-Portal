@@ -12,6 +12,10 @@ const props = defineProps({
     alt: { type: String, default: '' },
 });
 
+// In running text the square's middle sits on the middle of the capitals (Inter's are 0.727em tall), measured from the
+// baseline, so it lines up however the platform places text in its line. `middle` would use the lower-case middle,
+// a pixel or two low. In a flex row, which centres the square on the line box instead, vertical-align does nothing.
+const CAP_MIDDLE = `calc(0.364em - ${INSIGNIA_BOX / 2}px)`;
 const src = computed(() => rankInsigniaUrl(props.rank));
 const place = computed(() => rankInsigniaPlacement(props.rank));
 const altText = computed(() => props.alt ?? (RANK_NAMES[String(props.rank ?? '').toUpperCase()] || props.rank || ''));
@@ -20,8 +24,8 @@ const altText = computed(() => props.alt ?? (RANK_NAMES[String(props.rank ?? '')
 <template>
     <span
         v-if="src && place"
-        class="relative -top-px inline-block shrink-0 overflow-hidden align-middle"
-        :style="{ width: `${INSIGNIA_BOX}px`, height: `${INSIGNIA_BOX}px` }"
+        class="relative inline-block shrink-0 overflow-hidden"
+        :style="{ width: `${INSIGNIA_BOX}px`, height: `${INSIGNIA_BOX}px`, verticalAlign: CAP_MIDDLE }"
         data-testid="rank-insignia"
     >
         <img

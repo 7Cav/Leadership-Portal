@@ -26,11 +26,12 @@ test('the main pages load with no content security policy violation', async ({ p
     await page.goto('/__e2e/login/Hale.S?to=/home');
     await expect(page.getByTestId('kpi-tiles')).toBeVisible();
 
-    // The guidon button sits on the roster's Admin view, opened from the header's More menu.
+    // The guidon button sits on Unit settings' Unit look tab, linked from the roster's More menu.
     await page.goto('/roster');
     await page.getByTestId('roster-more').click();
-    await page.getByTestId('view-admin').click();
-    await page.getByTestId('roster-guidon').click();
+    await page.getByTestId('roster-unit-settings').click();
+    await page.getByTestId('unit-settings-tab-look').click();
+    await page.getByTestId('edit-guidon').click();
     const generator = page.getByTestId('guidon-generator');
     // The large preview, named for the unit; the format buttons carry small unnamed ones.
     const preview = generator.getByRole('img', { name: /^Guidon of / });

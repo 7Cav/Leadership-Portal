@@ -237,6 +237,13 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* A line of text whose box is trimmed to its capitals and baseline, so an icon centred beside it in a flex row lines up
+   with the letters, not with the line's padding, which each platform's text rendering sets differently. A browser
+   without text-box keeps the full line, as before. */
+@utility cap-box {
+    text-box: trim-both cap alphabetic;
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
