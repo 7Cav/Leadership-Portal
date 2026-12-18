@@ -23,6 +23,18 @@ const factory = (props = {}) =>
     });
 
 describe('Settings/MakeupChecks', () => {
+    it('sits on Audit log as its second tab, with the span beside the tabs', () => {
+        const wrapper = factory();
+
+        expect(wrapper.get('h1').text()).toBe('Audit log');
+        const links = wrapper.get('[data-testid="audit-log-tabs"]').findAll('a').map((a) => [a.text(), a.attributes('href'), a.attributes('aria-current') ?? null]);
+        expect(links).toEqual([
+            ['Changes', '/settings/audit-log', null],
+            ['Make-up checks', '/settings/makeup-checks', 'page'],
+        ]);
+        expect(wrapper.get('[data-testid="audit-log-tabs"]').element.parentElement.textContent).toContain('12 weeks');
+    });
+
     it('tallies the make-ups per trooper and per leader, and lists each with what the servers saw', () => {
         const wrapper = factory();
 

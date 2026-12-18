@@ -20,7 +20,8 @@ use App\Repositories\TrooperRepository;
  *  - **Regimental HQ** staff, and battalion HQ staff, who read their echelon ({@see ScopeResolver::realScope()});
  *  - **S6 HQ**: a serving trooper on one of `portal.admin_billet_titles`, approved as an Admin billet or not yet;
  *  - a **leadership billet by title**: any command team billet (SGM, ACD's and DEVCOM's 1IC and 2IC among them), and
- *    the titles in `portal.sign_in_billet_titles` (DEVCOM Lead, Lead Support Coordinator, RDC Commander);
+ *    the titles in `portal.sign_in_billet_titles` (DEVCOM Lead, Lead Support Coordinator, RDC Commander), held as the
+ *    primary billet or as a secondary one (18DEC26);
  *  - a **staff grant** or an oversight an Admin gave them, while they serve;
  *  - platoon, company or battalion **HQ staff**, who send their own weekly staff report
  *    ({@see StaffReportAccess::isHqStaffNow()}).
@@ -59,14 +60,24 @@ class PortalRole
     }
 
     /**
-     * A serving trooper whose synced billet is a leadership billet by its title alone ({@see leadershipTitle()}),
-     * whatever the org import mapped it to.
+     * A serving trooper with a synced billet, primary or secondary, that is a leadership billet by its title alone
+     * ({@see leadershipTitle()}), whatever the org import mapped it to.
      */
     private function holdsLeadershipBillet(User $user): bool
     {
         $trooper = $user->cav_id === null ? null : $this->troopers->byCavId([(int) $user->cav_id])->get((int) $user->cav_id);
 
-        return ($trooper?->status?->isServing() ?? false) && self::leadershipTitle($trooper->billet) !== null;
+        if (! ($trooper?->status?->isServing() ?? false)) {
+            return false;
+        }
+
+        foreach ($trooper->billets() as $billet) {
+            if (self::leadershipTitle($billet) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

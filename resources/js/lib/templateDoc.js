@@ -188,18 +188,21 @@ const whitespace = (node) => node.type === 'text' && node.value.trim() === '';
 // between them; a row holds cells, a section of cells one deep, and line ends. A cell may carry options
 // ([td colspan="{{columns}}"]), kept as written.
 const TABLE_SECTIONS = 3;
-function holdsOnly(children, part, sections) {
+// A table may also hold a code between its rows that prints a whole row, {{group_bar}} (18DEC26).
+const ROW_CODES = new Set(['group_bar']);
+function holdsOnly(children, part, sections, rowCodes = false) {
     return children.every((child) => {
         if (whitespace(child)) return true;
         if (child.type === 'tag' && part(child)) return true;
+        if (rowCodes && child.type === 'value' && ROW_CODES.has(child.name)) return true;
 
-        return sections > 0 && child.type === 'section' && holdsOnly(child.children, part, sections - 1);
+        return sections > 0 && child.type === 'section' && holdsOnly(child.children, part, sections - 1, rowCodes);
     });
 }
 
 const isRow = (node) => node.name === 'tr' && node.option === undefined && holdsOnly(node.children, isCell, 1);
 const isCell = (node) => CELLS.has(node.name);
-const isTable = (node) => node.option === undefined && holdsOnly(node.children, isRow, TABLE_SECTIONS);
+const isTable = (node) => node.option === undefined && holdsOnly(node.children, isRow, TABLE_SECTIONS, true);
 
 function unwrap(node, context) {
     return [
@@ -216,6 +219,9 @@ function normalize(nodes, context) {
             out.push(context === 'flow' ? node : { ...node, hidden: true });
         } else if (node.type === 'section') {
             out.push({ ...node, context, children: normalize(node.children, context) });
+        } else if (node.type === 'value' && context === 'table') {
+            // A code that prints a row ({{group_bar}}) is drawn as one.
+            out.push({ ...node, context });
         } else if (node.type !== 'tag') {
             out.push(node);
         } else if (node.name === 'table') {
