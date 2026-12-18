@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { h, nextTick } from 'vue';
 import cases from '../../../../../tests/Fixtures/bbcode-templates.json';
 import TemplateEditor from '../TemplateEditor.vue';
+import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { readDom } from '@/lib/templateDom';
 import { icsGrammar } from '@/lib/icsTemplate';
 import { EMOJI_GROUPS } from '@/lib/forumEmoji';
@@ -180,6 +181,26 @@ describe('the toolbar', () => {
         await flushPromises();
 
         expect(wrapper.props('modelValue')).toBe('[i]word[/i]');
+    });
+
+    it('makes Ctrl+B bold without also folding the sidebar away (18DEC26)', async () => {
+        let sidebar;
+        const Probe = { setup: () => ((sidebar = useSidebar()), () => null) };
+        const page = mount({ render: () => h(SidebarProvider, null, () => [h(Probe), h(TemplateEditor, { modelValue: 'word', maxLength: 20000 })]) }, { attachTo: document.body });
+        const field = page.get('[data-testid="template-visual"]').element;
+        field.focus();
+        const range = document.createRange();
+        range.selectNodeContents(field);
+        document.getSelection().removeAllRanges();
+        document.getSelection().addRange(range);
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(sidebar.open.value).toBe(true);
+        expect(page.findComponent(TemplateEditor).emitted('update:modelValue')?.at(-1)).toEqual(['[b]word[/b]']);
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true }));
+        expect(sidebar.open.value).toBe(false);
+        page.unmount();
     });
 
     it('says why, and changes nothing, when formatting would cross into another cell', async () => {
@@ -969,6 +990,18 @@ describe('opening another template', () => {
         await flushPromises();
 
         expect(wrapper.props('modelValue').startsWith('b[table]')).toBe(true);
+    });
+});
+
+describe('the divider line', () => {
+    it('puts a divider line in at the cursor from the toolbar, drawn as a line', async () => {
+        editor('ab');
+        await selectVisual(1, 1);
+        await wrapper.get('[data-testid="tool-divider"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.props('modelValue')).toBe('a\n[hr][/hr]\nb');
+        expect(wrapper.find('[data-testid="template-visual"] hr').exists()).toBe(true);
     });
 });
 

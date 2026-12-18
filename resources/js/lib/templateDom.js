@@ -211,6 +211,12 @@ function drawNode(doc, node, condition) {
 
             return chip(doc, node.raw, label, `${label}, template code ${node.raw}`, 'tpl-chip tpl-image');
         }
+        case 'rule': {
+            const line = chip(doc, node.raw, '', `Divider line, template code ${node.raw}`, 'tpl-rule', 'hr');
+            line.setAttribute('role', 'separator');
+
+            return line;
+        }
         case 'raw':
             return chip(doc, node.raw, node.raw, `Code ${node.raw}`, 'tpl-raw');
         case 'section':

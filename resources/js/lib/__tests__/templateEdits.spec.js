@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addColumn, insertCode, insertEmoji, insertImage, insertLink, insertTable, insertText, removeColumn, setOption, toFieldOffset, toSourceOffset, toggleTag, usableAddress, whyNotInserted } from '../templateEdits';
+import { addColumn, insertCode, insertEmoji, insertImage, insertLink, insertRule, insertTable, insertText, removeColumn, setOption, toFieldOffset, toSourceOffset, toggleTag, usableAddress, whyNotInserted } from '../templateEdits';
 import { parse } from '../bbcode';
 import { STARTER } from './templateStarter';
 
@@ -175,6 +175,30 @@ describe('typing and pasting over a selection', () => {
     it('takes a whole condition or everything when the selection holds all of it', () => {
         expect(insertText('a {{#rc_yes}}Y{{/rc_yes}} b', 2, 25, 'x')).toEqual({ source: 'a x b', start: 3, end: 3 });
         expect(insertText(STARTER, 0, STARTER.length, '')).toEqual({ source: '', start: 0, end: 0 });
+    });
+});
+
+describe('the divider line', () => {
+    it('puts a line on a line of its own and the cursor on the line after it', () => {
+        expect(insertRule('ab', 1, 1)).toEqual({ source: 'a\n[hr][/hr]\nb', start: 12, end: 12 });
+        expect(insertRule('a\nb', 2, 2)).toEqual({ source: 'a\n[hr][/hr]\nb', start: 12, end: 12 });
+        expect(insertRule('a\nb', 1, 1)).toEqual({ source: 'a\n[hr][/hr]\nb', start: 12, end: 12 });
+        expect(insertRule('', 0, 0)).toEqual({ source: '[hr][/hr]\n', start: 10, end: 10 });
+    });
+
+    it('takes the place of the selection, and follows the grammar', () => {
+        const result = insertRule('Roll call\nold\n{{unit}}', 10, 13);
+
+        expect(result.source).toBe('Roll call\n[hr][/hr]\n{{unit}}');
+        expect(parse(result.source).ok).toBe(true);
+    });
+
+    it('goes in a cell, but not between a table\'s rows or in the middle of a code', () => {
+        const table = '[table][tr][td]a[/td][/tr][/table]';
+
+        expect(insertRule(table, 16, 16)?.source).toBe('[table][tr][td]a\n[hr][/hr]\n[/td][/tr][/table]');
+        expect(insertRule(table, 11, 11)).toBeNull();
+        expect(insertRule('{{unit}}', 3, 3)).toBeNull();
     });
 });
 
