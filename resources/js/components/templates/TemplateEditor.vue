@@ -9,6 +9,7 @@ import {
     PhColumnsPlusRight,
     PhImage,
     PhLink,
+    PhMinus,
     PhPalette,
     PhPencilSimple,
     PhTable,
@@ -29,7 +30,7 @@ import { parse, templateLegend } from '@/lib/bbcode';
 import { SIZES, bbcodeElement } from '@/lib/bbcodeRender';
 import { emojiGroups, moveInGrid } from '@/lib/forumEmoji';
 import { contextAt } from '@/lib/templateDoc';
-import { addColumn, insertCode, insertEmoji, insertImage, insertLink, insertTable, insertText, removeColumn, setOption, toFieldOffset, toSourceOffset, toggleTag, usableAddress, whyNotInserted } from '@/lib/templateEdits';
+import { addColumn, insertCode, insertEmoji, insertImage, insertLink, insertRule, insertTable, insertText, removeColumn, setOption, toFieldOffset, toSourceOffset, toggleTag, usableAddress, whyNotInserted } from '@/lib/templateEdits';
 
 // The rollcall template editor (#704): a visual mode where a leader formats text and builds the trooper table without
 // writing BBCode or codes, and a Source tab with the template as written, for whoever prefers it. Both edit the same
@@ -252,6 +253,7 @@ const bold = () => run((source, start, end) => toggleTag(source, start, end, 'b'
 const italic = () => run((source, start, end) => toggleTag(source, start, end, 'i'), CROSSING);
 const underline = () => run((source, start, end) => toggleTag(source, start, end, 'u'), CROSSING);
 const centre = () => run((source, start, end) => toggleTag(source, start, end, 'center'), CROSSING);
+const divider = () => run(insertRule, 'A divider line cannot go between a table\'s rows or cells, or in the middle of a code. Put the cursor in text first.');
 
 // Text sizes as the forum numbers them, each shown at its size.
 const sizes = Object.entries(SIZES).map(([size, px]) => ({ size, px }));
@@ -577,6 +579,9 @@ defineExpose({ insert });
 
             <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Centre" title="Centre" :disabled="disabled" data-testid="tool-center" @mousedown.prevent @click="centre">
                 <PhTextAlignCenter aria-hidden="true" />
+            </Button>
+            <Button type="button" variant="ghost" size="icon" class="size-8" aria-label="Divider line" title="Divider line" :disabled="disabled" data-testid="tool-divider" @mousedown.prevent @click="divider">
+                <PhMinus aria-hidden="true" />
             </Button>
 
             <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />

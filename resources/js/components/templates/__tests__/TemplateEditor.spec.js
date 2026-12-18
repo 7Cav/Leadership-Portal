@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { h, nextTick } from 'vue';
 import cases from '../../../../../tests/Fixtures/bbcode-templates.json';
 import TemplateEditor from '../TemplateEditor.vue';
+import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { readDom } from '@/lib/templateDom';
 import { icsGrammar } from '@/lib/icsTemplate';
 import { EMOJI_GROUPS } from '@/lib/forumEmoji';
@@ -180,6 +181,26 @@ describe('the toolbar', () => {
         await flushPromises();
 
         expect(wrapper.props('modelValue')).toBe('[i]word[/i]');
+    });
+
+    it('makes Ctrl+B bold without also folding the sidebar away (18DEC26)', async () => {
+        let sidebar;
+        const Probe = { setup: () => ((sidebar = useSidebar()), () => null) };
+        const page = mount({ render: () => h(SidebarProvider, null, () => [h(Probe), h(TemplateEditor, { modelValue: 'word', maxLength: 20000 })]) }, { attachTo: document.body });
+        const field = page.get('[data-testid="template-visual"]').element;
+        field.focus();
+        const range = document.createRange();
+        range.selectNodeContents(field);
+        document.getSelection().removeAllRanges();
+        document.getSelection().addRange(range);
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(sidebar.open.value).toBe(true);
+        expect(page.findComponent(TemplateEditor).emitted('update:modelValue')?.at(-1)).toEqual(['[b]word[/b]']);
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true }));
+        expect(sidebar.open.value).toBe(false);
+        page.unmount();
     });
 
     it('says why, and changes nothing, when formatting would cross into another cell', async () => {
@@ -972,6 +993,18 @@ describe('opening another template', () => {
     });
 });
 
+describe('the divider line', () => {
+    it('puts a divider line in at the cursor from the toolbar, drawn as a line', async () => {
+        editor('ab');
+        await selectVisual(1, 1);
+        await wrapper.get('[data-testid="tool-divider"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.props('modelValue')).toBe('a\n[hr][/hr]\nb');
+        expect(wrapper.find('[data-testid="template-visual"] hr').exists()).toBe(true);
+    });
+});
+
 describe('the menus', () => {
     it('links the selection, and says what is wrong with an address it will not use, in the open menu', async () => {
         editor('see here');
@@ -1053,5 +1086,86 @@ describe('while read-only', () => {
 
         expect(surface().getAttribute('contenteditable')).toBe('false');
         expect(wrapper.get('[data-testid="tool-bold"]').attributes('disabled')).toBeDefined();
+    });
+});
+
+describe('dragging a column narrower or wider (18DEC26)', () => {
+    const TABLE = '[TABLE][TR][TH]#[/TH][TH]Name[/TH][TH]Signed RC[/TH][/TR]{{#troopers}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][TD]{{rc}}[/TD][/TR]{{/troopers}}[/TABLE]';
+
+    // The surface laid out as a browser would: a table 600px wide, its three columns 200px each.
+    function layOut() {
+        const table = surface().querySelector('table');
+        table.getBoundingClientRect = () => ({ left: 0, right: 600, width: 600, top: 0, bottom: 100, height: 100 });
+        for (const row of table.querySelectorAll('tr')) {
+            [...row.querySelectorAll('td, th')].forEach((cell, at) => {
+                cell.getBoundingClientRect = () => ({ left: at * 200, right: (at + 1) * 200, width: 200, top: 0, bottom: 20, height: 20 });
+            });
+        }
+
+        return table;
+    }
+
+    const pointer = (target, type, clientX) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX, button: 0, pointerId: 1, pointerType: 'mouse' }));
+
+    it('writes the widths on the first row as percentages, as the forum editor does', async () => {
+        editor(TABLE);
+        const table = layOut();
+        const name = table.querySelectorAll('th')[1];
+
+        pointer(name, 'pointermove', 198);
+        expect(surface().style.cursor).toBe('col-resize');
+        pointer(name, 'pointerdown', 198);
+        pointer(name, 'pointermove', 98);
+        pointer(name, 'pointerup', 98);
+        await flushPromises();
+
+        expect(changes().at(-1)[0]).toBe(TABLE.replace('[TH]#', '[TH width="16.67%"]#').replace('[TH]Name', '[TH width="50%"]Name').replace('[TH]Signed', '[TH width="33.33%"]Signed'));
+    });
+
+    it('keeps a column at least 24px wide', async () => {
+        editor(TABLE);
+        const table = layOut();
+        const first = table.querySelector('th');
+
+        pointer(first, 'pointerdown', 200);
+        pointer(first, 'pointermove', -500);
+        pointer(first, 'pointerup', -500);
+        await flushPromises();
+
+        expect(changes().at(-1)[0]).toContain('[TH width="4%"]#');
+        expect(changes().at(-1)[0]).toContain('[TH width="62.67%"]Name');
+    });
+
+    it('changes nothing for a click on a line without a drag, nor away from a line', async () => {
+        editor(TABLE);
+        const table = layOut();
+        const name = table.querySelectorAll('th')[1];
+
+        pointer(name, 'pointerdown', 200);
+        pointer(name, 'pointerup', 200);
+        pointer(name, 'pointermove', 100);
+        expect(surface().style.cursor).toBe('');
+        await flushPromises();
+
+        expect(changes()).toEqual([]);
+    });
+
+    it('takes the widths away again on a double click on a line', async () => {
+        editor(TABLE.replace('[TH]#', '[TH width="10%"]#').replace('[TH]Name', '[TH width="60%"]Name'));
+        const table = layOut();
+
+        table.querySelector('th').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 200 }));
+        await flushPromises();
+
+        expect(changes().at(-1)[0]).toBe(TABLE);
+    });
+
+    it('is not offered while the editor is disabled', async () => {
+        editor(TABLE, { disabled: true });
+        const table = layOut();
+
+        pointer(table.querySelector('th'), 'pointermove', 200);
+
+        expect(surface().style.cursor).toBe('');
     });
 });
