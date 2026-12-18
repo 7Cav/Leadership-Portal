@@ -1088,3 +1088,84 @@ describe('while read-only', () => {
         expect(wrapper.get('[data-testid="tool-bold"]').attributes('disabled')).toBeDefined();
     });
 });
+
+describe('dragging a column narrower or wider (18DEC26)', () => {
+    const TABLE = '[TABLE][TR][TH]#[/TH][TH]Name[/TH][TH]Signed RC[/TH][/TR]{{#troopers}}[TR][TD]{{n}}[/TD][TD]{{name}}[/TD][TD]{{rc}}[/TD][/TR]{{/troopers}}[/TABLE]';
+
+    // The surface laid out as a browser would: a table 600px wide, its three columns 200px each.
+    function layOut() {
+        const table = surface().querySelector('table');
+        table.getBoundingClientRect = () => ({ left: 0, right: 600, width: 600, top: 0, bottom: 100, height: 100 });
+        for (const row of table.querySelectorAll('tr')) {
+            [...row.querySelectorAll('td, th')].forEach((cell, at) => {
+                cell.getBoundingClientRect = () => ({ left: at * 200, right: (at + 1) * 200, width: 200, top: 0, bottom: 20, height: 20 });
+            });
+        }
+
+        return table;
+    }
+
+    const pointer = (target, type, clientX) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX, button: 0, pointerId: 1, pointerType: 'mouse' }));
+
+    it('writes the widths on the first row as percentages, as the forum editor does', async () => {
+        editor(TABLE);
+        const table = layOut();
+        const name = table.querySelectorAll('th')[1];
+
+        pointer(name, 'pointermove', 198);
+        expect(surface().style.cursor).toBe('col-resize');
+        pointer(name, 'pointerdown', 198);
+        pointer(name, 'pointermove', 98);
+        pointer(name, 'pointerup', 98);
+        await flushPromises();
+
+        expect(changes().at(-1)[0]).toBe(TABLE.replace('[TH]#', '[TH width="16.67%"]#').replace('[TH]Name', '[TH width="50%"]Name').replace('[TH]Signed', '[TH width="33.33%"]Signed'));
+    });
+
+    it('keeps a column at least 24px wide', async () => {
+        editor(TABLE);
+        const table = layOut();
+        const first = table.querySelector('th');
+
+        pointer(first, 'pointerdown', 200);
+        pointer(first, 'pointermove', -500);
+        pointer(first, 'pointerup', -500);
+        await flushPromises();
+
+        expect(changes().at(-1)[0]).toContain('[TH width="4%"]#');
+        expect(changes().at(-1)[0]).toContain('[TH width="62.67%"]Name');
+    });
+
+    it('changes nothing for a click on a line without a drag, nor away from a line', async () => {
+        editor(TABLE);
+        const table = layOut();
+        const name = table.querySelectorAll('th')[1];
+
+        pointer(name, 'pointerdown', 200);
+        pointer(name, 'pointerup', 200);
+        pointer(name, 'pointermove', 100);
+        expect(surface().style.cursor).toBe('');
+        await flushPromises();
+
+        expect(changes()).toEqual([]);
+    });
+
+    it('takes the widths away again on a double click on a line', async () => {
+        editor(TABLE.replace('[TH]#', '[TH width="10%"]#').replace('[TH]Name', '[TH width="60%"]Name'));
+        const table = layOut();
+
+        table.querySelector('th').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 200 }));
+        await flushPromises();
+
+        expect(changes().at(-1)[0]).toBe(TABLE);
+    });
+
+    it('is not offered while the editor is disabled', async () => {
+        editor(TABLE, { disabled: true });
+        const table = layOut();
+
+        pointer(table.querySelector('th'), 'pointermove', 200);
+
+        expect(surface().style.cursor).toBe('');
+    });
+});
