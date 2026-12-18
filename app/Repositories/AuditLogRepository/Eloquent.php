@@ -28,6 +28,7 @@ use App\Models\Template;
 use App\Models\TemplateVersion;
 use App\Models\TrainingPlan;
 use App\Models\Trooper;
+use App\Models\TrooperCallsign;
 use App\Models\TrooperCourse;
 use App\Models\TrooperGameIdentity;
 use App\Models\Unit;
@@ -70,6 +71,7 @@ class Eloquent implements AuditLogRepository
         'Trooper' => [Trooper::class, []],
         'TrooperGameIdentity' => [TrooperGameIdentity::class, ['trooper']],
         'TrooperCourse' => [TrooperCourse::class, ['trooper']],
+        'TrooperCallsign' => [TrooperCallsign::class, ['trooper']],
         'TemplateVersion' => [TemplateVersion::class, ['company', 'template.company', 'template.section']],
         'Template' => [Template::class, ['company', 'section']],
         // `CompanyTemplatePolicy` (#376's battalion switch) is gone: its old entries read as a type with nothing to link.
@@ -346,6 +348,7 @@ class Eloquent implements AuditLogRepository
             ->orWhere($about('Trooper', Trooper::query()->whereIn('primary_section_id', $units())))
             ->orWhere($about('TrooperGameIdentity', TrooperGameIdentity::query()->whereIn('trooper_id', $troopers())))
             ->orWhere($about('TrooperCourse', TrooperCourse::query()->whereIn('trooper_id', $troopers())))
+            ->orWhere($about('TrooperCallsign', TrooperCallsign::query()->whereIn('trooper_id', $troopers())))
             ->orWhere($about('FireteamAssignment', FireteamAssignment::query()->whereIn('section_id', $units())))
             ->orWhere($about('FireteamSetting', FireteamSetting::query()->whereIn('unit_id', $units())))
             ->orWhere($about('FlightSeat', FlightSeat::query()->whereIn('section_id', $units())))

@@ -27,7 +27,7 @@ export const TOP_FLAGS = ['fireteams_shown', 'flights_shown', 'airframes_shown']
  */
 export const LISTS = ['troopers', 'events', 'classes', 'events_and_classes'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'flight', 'flight_number', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'flight', 'flight_number', 'wings_callsign', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
@@ -105,6 +105,10 @@ const MEANINGS = {
         '1-2',
     ],
     flight_number: ['The number of the flight the trooper sits in, such as 2 for seat 2-3, for a break line above each flight. Empty for a trooper with no seat', '2'],
+    wings_callsign: [
+        "The trooper's aviator callsign in the AO this section is in, as the AO's HQ set it on the trooper's page. Never the story behind it. Empty when they have none, so a column reads {{#wings_callsign}}{{wings_callsign}}{{/wings_callsign}}{{^wings_callsign}}-{{/wings_callsign}}",
+        'Viper',
+    ],
     name: ['The forum username', 'Jay.JH'],
     name_link: ["The forum username, like {{name}}, linked to the trooper's milpac page on 7cav.us. Just the name when Cav has no milpac page for them", '[url=https://7cav.us/rosters/profile/12345/]Jay.JH[/url]'],
     display_name: ['Short rank and username, as the forum names a member', 'SGT Jay.JH'],
@@ -192,6 +196,7 @@ const LABELS = {
     vehicle: 'Vehicle',
     flight: 'Flight seat',
     flight_number: 'Flight number',
+    wings_callsign: 'Aviator callsign',
     name: 'Trooper name',
     name_link: 'Name linked to milpac',
     display_name: 'Rank and name',
@@ -307,7 +312,7 @@ const SAMPLE_BADGE = 'https://example.com/awards/army-aviator-badge.png';
  */
 export function sampleContext() {
     const example = (name) => MEANINGS[name][1];
-    const row = (n, role, rank, rankShort, icon, name, rc, sp, badge = null, airframe = '', flight = SAMPLE_FLIGHTS[n - 1] ?? '') => ({
+    const row = (n, role, rank, rankShort, icon, name, rc, sp, badge = null, airframe = '', callsign = '', flight = SAMPLE_FLIGHTS[n - 1] ?? '') => ({
         n: String(n),
         role,
         is_sl: role.startsWith('Section Leader'),
@@ -327,6 +332,7 @@ export function sampleContext() {
         qualification_name: badge ?? '',
         airframe,
         vehicle: airframe,
+        wings_callsign: callsign,
         name,
         name_link: name,
         display_name: `${rankShort} ${name}`,
@@ -351,8 +357,8 @@ export function sampleContext() {
         sp_image: `https://example.com/rollcall-images/sample/sp/${n}.png`,
     });
     const troopers = [
-        row(1, example('role'), example('rank'), example('rank_short'), '18.jpg?1741376797', example('name'), 'yes', 'makeup', null, example('airframe')),
-        row(2, 'FTL Bravo', 'Corporal', 'CPL', '19.jpg?1741376805', 'Adams.P', 'yes', 'present', example('qualification_name'), example('airframe')),
+        row(1, example('role'), example('rank'), example('rank_short'), '18.jpg?1741376797', example('name'), 'yes', 'makeup', null, example('airframe'), example('wings_callsign')),
+        row(2, 'FTL Bravo', 'Corporal', 'CPL', '19.jpg?1741376805', 'Adams.P', 'yes', 'present', example('qualification_name'), example('airframe'), 'Gator'),
         row(3, '', 'Specialist', 'SPC', '20.jpg?1741376814', 'Reyes.M', 'no', 'loa', null, 'F-16C'),
         row(4, '', 'Private First Class', 'PFC', '21.jpg?1741376823', 'Novak.T', 'makeup', 'missed'),
         row(5, '', 'Private', 'PVT', '22.jpg?1741376831', 'Okafor.B', null, null),

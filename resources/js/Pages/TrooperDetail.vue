@@ -4,6 +4,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { PhArrowLeft, PhArrowSquareOut, PhEnvelopeSimple, PhSignOut } from '@phosphor-icons/vue';
 import Notice from '@/components/Notice.vue';
 import NoticeStack from '@/components/NoticeStack.vue';
+import CallsignPanel from '@/components/milpac/CallsignPanel.vue';
 import GameConnectionsPanel from '@/components/milpac/GameConnectionsPanel.vue';
 import MilpacPanel from '@/components/milpac/MilpacPanel.vue';
 import ReadinessMark from '@/components/milpac/ReadinessMark.vue';
@@ -59,6 +60,9 @@ const props = defineProps({
     ownPage: { type: Boolean, default: false },
     // `Milpac/GameConnections` (#175): every game with the ID they are linked by and when a capture last saw them.
     gameConnections: { type: Object, default: null },
+    // `Rollcall/TrooperCallsigns` (17DEC26): their aviator callsign in their AO, the story only for the AO's HQ; null when
+    // there is nothing to show this viewer.
+    callsign: { type: Object, default: null },
 });
 
 const status = computed(() => trooperStatusOf(props.trooper.status));
@@ -384,6 +388,7 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
             </div>
 
             <div class="flex min-w-0 flex-col gap-6" data-testid="column-profile">
+                <CallsignPanel v-if="callsign" :trooper-id="trooper.id" :callsign="callsign" />
                 <MilpacPanel title="Courses" data-testid="courses-panel">
                     <template v-if="courses.total" #count>
                         <span class="text-caption text-muted-foreground tabular-nums" data-testid="courses-count">{{ courses.qualified }} of {{ courses.total }} qualified</span>

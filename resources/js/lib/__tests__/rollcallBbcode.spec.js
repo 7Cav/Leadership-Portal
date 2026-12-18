@@ -216,6 +216,14 @@ describe('rollcallContext (3.11)', () => {
         expect(rollcallPost(resolved('{{#troopers}}{{airframe}}{{/troopers}}'), input([{ ...t(1, 'Lindalen.S', 'unsigned', null), airframe: '[b]F-15E' }])).text).not.toContain('[b]');
     });
 
+    it('prints each trooper\'s aviator callsign as {{wings_callsign}}, inert, and empty without one (17DEC26)', () => {
+        const template = resolved('{{#troopers}}{{name}} {{#wings_callsign}}{{wings_callsign}}{{/wings_callsign}}{{^wings_callsign}}-{{/wings_callsign}}\n{{/troopers}}');
+        const troopers = [{ ...t(1, 'Lindalen.S', 'unsigned', null), wingsCallsign: 'Viper' }, t(2, 'Skinner.C', 'unsigned', null)];
+
+        expect(rollcallPost(template, input(troopers)).text).toBe('Lindalen.S Viper\nSkinner.C -\n');
+        expect(rollcallPost(resolved('{{#troopers}}{{wings_callsign}}{{/troopers}}'), input([{ ...t(1, 'Lindalen.S', 'unsigned', null), wingsCallsign: '[b]Viper' }])).text).not.toContain('[b]');
+    });
+
     it('shows the skill badge 60px wide when its [IMG] gives no width, and keeps a width the template gives', () => {
         const wings = 'https://7cav.us/data/roster_awards/0/12.jpg?1741376797';
         const troopers = [{ ...t(1, 'Forrest.D', 'unsigned', null), qualification: { name: 'Army Aviator Badge', imageUrl: wings } }, t(2, 'Abbasi.M', 'unsigned', null)];

@@ -40,6 +40,7 @@ use App\Models\TemplateVersion;
 use App\Models\TrainingPlan;
 use App\Models\Trooper;
 use App\Models\TrooperAirframe;
+use App\Models\TrooperCallsign;
 use App\Models\TrooperCourse;
 use App\Models\TrooperGameIdentity;
 use App\Models\TrooperPlacement;
@@ -107,6 +108,7 @@ final class AuditSubject
         UnitBilletMapping::class => ['unit', 'billet'],
         AirframeList::class => ['unit'],
         TrooperAirframe::class => ['trooper'],
+        TrooperCallsign::class => ['trooper', 'game'],
     ];
 
     /** The fields shown as before and after, per target class, with the name each reads as. */
@@ -247,6 +249,7 @@ final class AuditSubject
             $target instanceof FlightSeat => 'Flight seat '.FlightSeat::label((int) $target->flight, (int) $target->seat).' for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'section')),
             $target instanceof AirframeList => 'Approved airframes and vehicles '.$unit($rel($target, 'unit')),
             $target instanceof TrooperAirframe => 'Airframe or vehicle of '.$trooper($rel($target, 'trooper')),
+            $target instanceof TrooperCallsign => 'Aviator callsign of '.$trooper($rel($target, 'trooper')).' in '.($rel($target, 'game')?->name ?? 'a game since removed'),
             $target instanceof UnitActingLead => 'Acting lead of '.$unit($rel($target, 'unit')).': '.$trooper($rel($target, 'trooper')),
             $target instanceof UnitOversight => 'Oversight of '.$unit($rel($target, 'unit')).': '.$trooper($rel($target, 'trooper')),
             $target instanceof Loa => 'LOA for '.$trooper($rel($target, 'trooper'))
@@ -351,6 +354,23 @@ final class AuditSubject
             $from = $model->wasRecentlyCreated ? null : (array_key_exists('name', $model->getPrevious()) ? $model->getPrevious()['name'] : $model->name);
 
             return $from === $model->name ? [] : [['field' => 'Airframe or vehicle', 'from' => $from ?? 'none', 'to' => $model->name ?? 'none']];
+        }
+
+        // An aviator callsign (17DEC26): the callsign before and after, and only whether its story changed. The story is
+        // for the AO's HQ alone, so the audit log never shows its words.
+        if ($model instanceof TrooperCallsign) {
+            $previous = $model->getPrevious();
+            $was = fn (string $field) => $model->wasRecentlyCreated ? null : (array_key_exists($field, $previous) ? $previous[$field] : $model->{$field});
+            $story = fn (mixed $text, mixed $unknown) => (bool) $unknown ? 'Unknown' : ($text === null || $text === '' ? 'none' : 'on file');
+            $storyFrom = $story($was('story'), $was('story_unknown'));
+            $storyTo = $story($model->story, $model->story_unknown);
+            $storyChanged = $storyFrom !== $storyTo || ($storyTo === 'on file' && $was('story') !== $model->story);
+
+            return array_values(array_filter([
+                ['field' => 'Callsign', 'from' => $was('callsign') ?? 'none', 'to' => $model->callsign ?? 'none'],
+                ['field' => 'Without wings', 'from' => (bool) $was('wings_override') ? 'Yes' : 'No', 'to' => (bool) $model->wings_override ? 'Yes' : 'No'],
+                $storyChanged ? ['field' => 'Story', 'from' => $storyFrom, 'to' => $storyTo === 'on file' && $storyFrom === 'on file' ? 'changed' : $storyTo] : null,
+            ], fn (?array $change) => $change !== null && $change['from'] !== $change['to']));
         }
 
         // A billet an Admin placed or moved on Org structure: the unit before and after, read from the units the write

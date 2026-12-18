@@ -20,6 +20,7 @@ use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitRepository;
+use App\Rollcall\TrooperCallsigns;
 use App\Support\Time\WeekOf;
 use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
@@ -106,7 +107,27 @@ class TrooperDetailController extends Controller
             // Every game with the ID they are linked by and when a capture last saw them (#175). Editable only in scope,
             // outside a view-as preview (AD-9) and the tutorial; the link routes check scope again.
             'gameConnections' => $this->gameConnections->for($trooper, $inScope && $this->scope->activeViewAs($user) === null && ! $this->sandbox->entered()),
+            // Their aviator callsign in the AO of their primary unit, and those they hold in other AOs (17DEC26). The story
+            // behind it goes only to the AO's staff (its HQ, anyone above it, Admins), who alone may change it, outside a
+            // view-as preview (AD-9) and the tutorial. Null when there is nothing to show this viewer.
+            'callsign' => $this->callsignProps($user, $trooper),
         ]);
+    }
+
+    /**
+     * The trooper page's `callsign` prop ({@see TrooperCallsigns::panelProps()}). The AO's staff are whoever commands the
+     * unit that sets its game, by real authority: a view-as preview neither gives nor takes the story.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function callsignProps(User $user, Trooper $trooper): ?array
+    {
+        $callsigns = app(TrooperCallsigns::class);
+        $ao = $callsigns->aoOf($trooper);
+        $previewing = $this->scope->activeViewAs($user) !== null || $this->sandbox->entered();
+        $isStaff = $ao !== null && ! $previewing && $this->scope->commandsUnit($user, $ao['unit']);
+
+        return $callsigns->panelProps($trooper, $isStaff, $isStaff);
     }
 
     /**
