@@ -11,7 +11,8 @@
 //   { type: 'text', text }
 //   { type: 'br' }
 //   { type: 'element', tag, kind, attrs, style, children }   `kind` is the BBCode name, `tag` the HTML element; the
-//                                                              style of an [IMG width=".." height=".."] holds its sizes
+//                                                              style of an [IMG width=".." height=".."] holds its sizes,
+//                                                              that of a [TD width=".."] its width
 //   { type: 'quote-by', text }                                 the "name said:" line of a [QUOTE=name]
 
 const ALIGN = { center: 'center', left: 'left', right: 'right', justify: 'justify' };
@@ -30,8 +31,9 @@ const TABLE_PARTS = new Set(['table', 'tr']);
 const TRIM_END = new Set([...BLOCK, 'li', 'td', 'th']);
 
 // One opening or closing tag. The option stops at "]" or a line end, so a broken tag cannot run on through the post. The
-// second form is XenForo's [IMG width="322px" height="auto"], and a table cell's [TD colspan="3"], the tags here that
-// take named options: a cell's are read past, as a plain [TABLE] cannot merge cells.
+// second form is XenForo's [IMG width="322px" height="auto"], and a table cell's [TD colspan="3"] or [TD width="25%"],
+// the tags here that take named options: of a cell's, only its width is read ({@link cellWidth}), as a plain [TABLE]
+// cannot merge cells.
 export const TAG = /\[(\/?)([a-z]+|\*)(?:=([^\]\r\n]*))?\]|\[(img|td|th)(\s[^\]\r\n]*)\]/gi;
 
 // The largest side, in pixels, an [IMG] may be given.
@@ -121,6 +123,30 @@ export function safeImageSide(value) {
     if (px && Number(px[1]) >= 1 && Number(px[1]) <= MAX_IMG_PX) return `${Number(px[1])}px`;
 
     return null;
+}
+
+// A cell's width as the forum's editor writes it when a column is dragged narrower or wider (18DEC26): a percentage of
+// the table, `[TD width="22.5%"]`, or pixels, `[TH width="120px"]`, quoted or not. The forum drops a width with no unit.
+const CELL_WIDTH = /(?:^|\s)width=(?:"([^"]*)"|'([^']*)'|([^\s"'\]]+))/i;
+const CELL_SIZE = /^(\d{1,4}(?:\.\d{1,4})?)(px|%)$/i;
+// The widest a cell may be given, past which the preview leaves it to the table.
+const MAX_CELL_PX = 2000;
+
+/**
+ * A table cell's width among its options (what follows `[td` in `[td width="25%"]`): `25%` or `120px`, or null when it
+ * has none the forum would take. Its other options (a colspan) are read past.
+ *
+ * @returns {string | null}
+ */
+export function cellWidth(options) {
+    const found = String(options ?? '').match(CELL_WIDTH);
+    const size = (found?.[1] ?? found?.[2] ?? found?.[3] ?? '').trim().match(CELL_SIZE);
+    if (!size) return null;
+    const amount = Number(size[1]);
+    const unit = size[2].toLowerCase();
+    if (amount <= 0 || amount > (unit === '%' ? 100 : MAX_CELL_PX)) return null;
+
+    return `${amount}${unit}`;
 }
 
 /**
@@ -238,6 +264,8 @@ export function parseBbcode(source) {
     let last = 0;
     // A line break straight after a block (or straight inside one) is part of the layout, not a blank line.
     let trimNext = false;
+    // Where the last [HR] ended, so the line end after an [HR][/HR] is layout as it is after an [HR] alone.
+    let ruleEnd = -1;
 
     const top = () => stack.at(-1);
 
@@ -303,7 +331,10 @@ export function parseBbcode(source) {
         last = match.index + raw.length;
 
         if (slash) {
-            if (name === 'hr') continue;
+            if (name === 'hr') {
+                trimNext = match.index === ruleEnd;
+                continue;
+            }
             const index = stack.findLastIndex((frame, at) => at > 0 && frame.kind === (name === '*' ? 'li' : name));
             if (index === -1) {
                 literal(raw);
@@ -320,6 +351,7 @@ export function parseBbcode(source) {
             if (TABLE_PARTS.has(top().kind)) continue;
             top().children.push({ type: 'element', tag: 'hr', kind: 'hr', attrs: {}, style: {}, children: [] });
             trimNext = true;
+            ruleEnd = last;
             continue;
         }
 
@@ -371,7 +403,10 @@ export function parseBbcode(source) {
             continue;
         }
 
-        const node = { type: 'element', tag: spec.tag, kind: name === '*' ? 'li' : name, attrs: spec.attrs ?? {}, style: spec.style ?? {}, children: [], raw };
+        // A cell keeps the width the forum's editor gave its column.
+        const width = (name === 'td' || name === 'th') && match[5] !== undefined ? cellWidth(match[5]) : null;
+        const style = width ? { ...spec.style, width } : (spec.style ?? {});
+        const node = { type: 'element', tag: spec.tag, kind: name === '*' ? 'li' : name, attrs: spec.attrs ?? {}, style, children: [], raw };
         if (spec.by) node.children.push({ type: 'quote-by', text: `${spec.by} said:` });
         top().children.push(node);
         stack.push({ kind: node.kind, children: node.children, node });
