@@ -27,12 +27,12 @@ export const TOP_FLAGS = ['fireteams_shown', 'flights_shown', 'airframes_shown']
  */
 export const LISTS = ['troopers', 'events', 'classes', 'events_and_classes'];
 /** Names printable inside {{#troopers}}. */
-export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'flight', 'flight_number', 'wings_callsign', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
+export const ROW_STRINGS = ['n', 'role', 'rank', 'rank_short', 'rank_icon', 'rank_icon_width', 'rank_insignia', 'qualification', 'qualification_name', 'airframe', 'vehicle', 'flight', 'flight_number', 'group', 'group_bar', 'wings_callsign', 'name', 'name_link', 'display_name', 'milpac_url', 'rc', 'sp', 'rc_image', 'sp_image'];
 /**
  * Yes-or-no names, usable only as sections, inside {{#troopers}}. `sp_attached` is never set since Attached merged into
  * Make-up complete; it stays so a template saved before still renders.
  */
-export const ROW_FLAGS = ['sp_present', 'sp_missed', 'sp_excused', 'sp_makeup', 'sp_attached', 'sp_loa', 'sp_unmarked', 'rc_yes', 'rc_no', 'rc_makeup_requested', 'rc_excused', 'rc_loa', 'rc_unsigned', 'is_sl', 'is_asl', 'is_ftl', 'is_flight_lead', 'flight_start'];
+export const ROW_FLAGS = ['sp_present', 'sp_missed', 'sp_excused', 'sp_makeup', 'sp_attached', 'sp_loa', 'sp_unmarked', 'rc_yes', 'rc_no', 'rc_makeup_requested', 'rc_excused', 'rc_loa', 'rc_unsigned', 'is_sl', 'is_asl', 'is_ftl', 'is_flight_lead', 'flight_start', 'group_start'];
 /** Names printable inside {{#events}} and {{#classes}}. */
 export const EVENT_STRINGS = ['event_name', 'event_start', 'event_url'];
 export const FILTERS = ['upper', 'lower'];
@@ -87,7 +87,7 @@ const MEANINGS = {
     airframe_label: ["The word the section's approved list uses, Airframe or Vehicle, for a column heading. Empty when the section has no list", 'Airframe'],
     patch: ["The section's unit patch as an image 200 pixels high: its own, or the nearest unit above it that has one. Nothing when no unit up the chain has a patch. A unit's patch is set on its roster's Admin tab", '[img]https://portal.example/patches/12.png[/img]'],
     troopers: ['Repeats what is inside once for each trooper. {{^troopers}}...{{/troopers}} shows when the section is empty', '{{#troopers}}{{n}}. {{display_name}}{{/troopers}}'],
-    n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank", '1'],
+    n: ["The trooper's row number, from 1. The list runs SL, ASL, fireteam leaders when the section shows them, then everyone else, each by rank. In a section that shows its flights, the trooper's seat instead, such as 1-2 (- for a trooper without one)", '1'],
     role: ["The trooper's role: Section Leader, Assistant Section Leader, or the fireteam they lead (FTL Alpha) when the section shows fireteam leaders. In a section that flies, Flight Lead for seat 1 of a flight while flights are shown. Empty for everyone else", 'Section Leader (FTL Alpha)'],
     rank: ['The full rank', 'Sergeant'],
     rank_short: ['The short rank', 'SGT'],
@@ -109,6 +109,11 @@ const MEANINGS = {
         '1-2',
     ],
     flight_number: ['The number of the flight the trooper sits in, such as 2 for seat 2-3, for a break line above each flight. Empty for a trooper with no seat', '2'],
+    group: ["The name of the fireteam or flight the trooper is listed in, in the company's alphabet: Alpha for the first fireteam, and for flight 1. Empty for a trooper in none, and while the section hides them", 'Alpha'],
+    group_bar: [
+        "A bar above each fireteam or flight, as wide as the table it is in: a dark row with the group's name in its own colour (Alpha green, Bravo blue, then orange, red, purple, teal), printed at the first trooper of each group while the section lists them by fireteam or by flight. Put it just before the trooper row, in an [XTABLE] or a [TABLE] (where the forum draws no dark band, only the coloured name)",
+        '{{group_bar}}{tr}{td}{{n}}{/td}{/tr}',
+    ],
     wings_callsign: [
         "The trooper's aviator callsign in the AO this section is in, as the AO's HQ set it on the trooper's page. Never the story behind it. Empty when they have none, so a column reads {{#wings_callsign}}{{wings_callsign}}{{/wings_callsign}}{{^wings_callsign}}-{{/wings_callsign}}",
         'Viper',
@@ -138,11 +143,12 @@ const MEANINGS = {
     is_asl: ['The Assistant Section Leader', '{{#is_asl}}(ASL) {{/is_asl}}'],
     is_ftl: ['Leads a fireteam, when the section shows fireteam leaders (the SL or ASL too, where the company allows it)', '{{#is_ftl}}(FTL) {{/is_ftl}}'],
     is_flight_lead: ['Leads their flight: sits in its seat 1 (1-1, 2-1 ...), while the section shows flights', '{{#is_flight_lead}}(Lead) {{/is_flight_lead}}'],
+    group_start: ['The first trooper listed in their fireteam or flight, while the section lists them by fireteam or by flight, for a break line of your own above each group', '{{#group_start}}{tr}{td=colspan:{{columns}}}{{group}}{/td}{/tr}{{/group_start}}'],
     flight_start: [
         'The first trooper listed in their flight, so a template can put a break line above each flight. Lists by flight when the section lists flights by flight',
         '{{#flight_start}}{tr}{td=colspan:{{columns}}}Flight {{flight_number}}{/td}{/tr}{{/flight_start}}',
     ],
-    fireteams_shown: ['The section shows fireteam leaders and has at least one', '{{#fireteams_shown}}[th]Role[/th]{{/fireteams_shown}}'],
+    fireteams_shown: ['The section shows fireteam leaders and has at least one, or shows its flights and has a trooper in a seat, so a Role column lists the flight leads', '{{#fireteams_shown}}[th]Role[/th]{{/fireteams_shown}}'],
     flights_shown: ['The section groups by flights, shows them, and has at least one trooper in a seat', '{{#flights_shown}}[th]Flight[/th]{{/flights_shown}}'],
     airframes_shown: ["The section has an approved list of airframes or vehicles, its platoon's or a unit's above it, so an airframe column only shows where it means something", '{{#airframes_shown}}[th]{{airframe_label}}[/th]{{/airframes_shown}}'],
     columns: [
@@ -201,6 +207,9 @@ const LABELS = {
     vehicle: 'Vehicle',
     flight: 'Flight seat',
     flight_number: 'Flight number',
+    group: 'Fireteam or flight',
+    group_bar: 'Group bar',
+    group_start: 'First in group',
     wings_callsign: 'Aviator callsign',
     name: 'Trooper name',
     name_link: 'Name linked to milpac',
@@ -306,6 +315,8 @@ const SAMPLE_ICON = (file) => `https://7cav.us/data/roster_ranks/0/${file}`;
 
 // The sample section's flight seats by row, so a template that prints `{{flight}}` shows something in the preview.
 const SAMPLE_FLIGHTS = ['1-1', '1-2', '1-3', '2-1', '2-2', ''];
+// Their groups' names, flight 1 first.
+const SAMPLE_GROUPS = ['Alpha', 'Bravo'];
 
 // A stand-in skill badge for the sample's rows: a real trooper's is the image on their milpac.
 const SAMPLE_BADGE = 'https://example.com/awards/army-aviator-badge.png';
@@ -328,6 +339,9 @@ export function sampleContext() {
         is_flight_lead: flight.endsWith('-1'),
         // The sample lists its seats by flight, so each flight starts where its number changes.
         flight_start: flight !== '' && (n === 1 || !SAMPLE_FLIGHTS[n - 2]?.startsWith(`${flight.split('-')[0]}-`)),
+        group: flight === '' ? '' : SAMPLE_GROUPS[Number(flight.split('-')[0]) - 1],
+        group_start: flight !== '' && (n === 1 || !SAMPLE_FLIGHTS[n - 2]?.startsWith(`${flight.split('-')[0]}-`)),
+        group_bar: flight !== '' && (n === 1 || !SAMPLE_FLIGHTS[n - 2]?.startsWith(`${flight.split('-')[0]}-`)) ? groupBar({ name: SAMPLE_GROUPS[Number(flight.split('-')[0]) - 1], index: Number(flight.split('-')[0]) - 1 }) : '',
         rank,
         rank_short: rankShort,
         rank_icon: icon ? SAMPLE_ICON(icon) : '',
@@ -490,8 +504,12 @@ function unknownName(name, list) {
  * written as a fullwidth "\uFF3D" so a value inside a tag option (`[URL={{name}}]`) cannot end the option early. A "{"
  * gets a zero-width space too, so a value inside an [XTABLE] cell cannot open or close a row or cell ({/td}).
  */
+// The private-use characters the renderer marks {{group_bar}} and the preview's [XTABLE] cells with: no value may carry
+// one. (\uE000 and \uE001 are the preview's no-nickname note, which is a value.)
+const MARKS = /[\uE002-\uE01F]/g;
+
 export function inert(value) {
-    return String(value).replaceAll('[', '[\u200B').replaceAll(']', '\uFF3D').replaceAll('{', '{\u200B');
+    return String(value).replace(MARKS, '').replaceAll('[', '[\u200B').replaceAll(']', '\uFF3D').replaceAll('{', '{\u200B');
 }
 
 // The counts reach a template as text ("0"), so a zero count is not set either. A list (the chain of command) is set
@@ -668,6 +686,8 @@ function renderNodes(nodes, scopes) {
             else if (node.name === 'rank_insignia') out += rankInsignia(find('rank_icon'), find('rank_icon_width'), value, node.filter);
             else if (node.name === 'patch') out += patchImage(value);
             else if (node.name === 'columns') out += COLUMNS_MARK;
+            // Made here, of a name in the company's alphabet: a mark the post is finished from ({@link fillColumns}).
+            else if (node.name === 'group_bar') out += typeof value === 'string' && value.startsWith(BAR_OPEN) ? value : '';
             else if (node.name === 'week' && node.filter !== undefined) out += String(value ?? '').split(WEEK_JOIN).map((date) => print(date, node.filter)).join(WEEK_JOIN);
             else out += print(value, node.filter);
         } else if (LISTS.includes(node.name)) {
@@ -737,10 +757,10 @@ const widthOf = (cells) => cells.reduce((sum, span) => sum + (span ?? 1), 0);
  * @returns {string}
  */
 export function fillColumns(text) {
-    if (!text.includes(COLUMNS_MARK)) return text;
+    if (!text.includes(COLUMNS_MARK) && !text.includes(BAR_OPEN)) return text;
 
     const filled = text.replace(TABLE_BLOCK, (whole, kind, inner) => {
-        if (!inner.includes(COLUMNS_MARK)) return whole;
+        if (!inner.includes(COLUMNS_MARK) && !inner.includes(BAR_OPEN)) return whole;
         const { row, cell } = PARTS[kind.toLowerCase()];
         const parts = inner.split(row);
         // parts: what comes before the first row, then each row's opening tag and its content in turn.
@@ -750,7 +770,7 @@ export function fillColumns(text) {
         const open = whole.slice(0, whole.length - inner.length - `[/${kind}]`.length);
         const close = whole.slice(whole.length - `[/${kind}]`.length);
 
-        if (kind.toLowerCase() === 'xtable') return open + inner.replaceAll(COLUMNS_MARK, String(columns)) + close;
+        if (kind.toLowerCase() === 'xtable') return open + barRows(inner.replaceAll(COLUMNS_MARK, String(columns)), columns, true) + close;
 
         const body = parts
             .map((part, index) => {
@@ -768,10 +788,40 @@ export function fillColumns(text) {
             })
             .join('');
 
-        return open + body + close;
+        return open + barRows(body, columns, false) + close;
     });
 
-    return filled.replaceAll(COLUMNS_MARK, '');
+    return barRows(filled.replaceAll(COLUMNS_MARK, ''), 0, false);
+}
+
+// {{group_bar}} (18DEC26, A/ACD's roll call): a mark holding the group's number and name, which becomes a row once the
+// table's width is known.
+const BAR_OPEN = '\uE010bar:';
+const BAR = /\uE010bar:(\d+):([^\uE010]*)\uE010/g;
+// The forum's own text colours, one per group in turn: green, blue, orange, red, purple, teal.
+const BAR_COLOURS = ['rgb(97, 189, 109)', 'rgb(61, 142, 185)', 'rgb(251, 160, 38)', 'rgb(209, 72, 65)', 'rgb(147, 101, 184)', 'rgb(26, 188, 156)'];
+// The dark band of a bar, where the forum can draw one: an [XTABLE] cell's bcolor.
+const BAR_BAND = '#2a2a2a';
+
+/**
+ * The mark {{group_bar}} prints for a group ({name, index}): {@link fillColumns} makes it a row.
+ *
+ * @param {{name: string, index: number}} group
+ * @returns {string}
+ */
+export function groupBar(group) {
+    return `${BAR_OPEN}${group.index}:${inert(group.name)}\uE010`;
+}
+
+// Each bar mark as a row of `columns` cells in an [XTABLE] (one cell spanning them, on the dark band) or a plain [TABLE]
+// (the name, then empty cells), or as a bold line outside a table (`columns` 0).
+function barRows(text, columns, xtable) {
+    return text.replace(BAR, (_mark, index, name) => {
+        const label = `[B][COLOR=${BAR_COLOURS[Number(index) % BAR_COLOURS.length]}]${name}[/COLOR][/B]`;
+        if (columns === 0) return `${label}\n`;
+
+        return xtable ? `{tr}{td=colspan:${columns}|bcolor:${BAR_BAND}}${label}{/td}{/tr}` : `[tr][td]${label}[/td]${'[td][/td]'.repeat(columns - 1)}[/tr]`;
+    });
 }
 
 // A plain [TABLE] cell's options without the colspan the forum would not read.

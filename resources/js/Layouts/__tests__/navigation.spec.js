@@ -31,6 +31,16 @@ describe('navigation', () => {
         expect(locate('/settings/placement-changes').item.label).toBe('Org structure');
     });
 
+    it('keeps Staff grants active on Who can sign in, and Audit log on Make-up checks, neither in the sidebar itself', () => {
+        expect(isActive('/settings/who-can-sign-in', '/settings/staff-grants')).toBe(true);
+        expect(locate('/settings/who-can-sign-in').item.label).toBe('Staff grants');
+        expect(isActive('/settings/makeup-checks?weeks=26', '/settings/audit-log')).toBe(true);
+        expect(locate('/settings/makeup-checks').item.label).toBe('Audit log');
+        const hrefs = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.href));
+        expect(hrefs).not.toContain('/settings/who-can-sign-in');
+        expect(hrefs).not.toContain('/settings/makeup-checks');
+    });
+
     it('treats a trooper page as a child of Roster: the item stays active and the trail continues', () => {
         expect(isActive('/troopers/12', '/roster')).toBe(true);
         expect(isActive('/troopers/12', '/home')).toBe(false);

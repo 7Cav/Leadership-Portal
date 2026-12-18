@@ -26,6 +26,9 @@ use Throwable;
  * their section — `positionId` is the only stable key a portal-owned mapping (billet → section)
  * can be keyed on, since `billet`/`positionTitle` is free text a reorg could rename.
  *
+ * `secondaryBillets` are the titles of the secondary billets (`secondaries[].positionTitle`), trimmed, blanks and
+ * repeats dropped; a missing or malformed list degrades to an empty one. Only the sign-in rule reads them.
+ *
  * `username`/`forumUserId` are the linked forum account (2.10), how 7Cav names a member
  * (`SGT Vasquez.R`). Both degrade to null independently — a roster row with no forum account
  * (`"user": null`) is still a trooper. The payload's `realName` is deliberately never read: the
@@ -55,6 +58,8 @@ readonly class CavRosterEntry
         public ?DateTimeImmutable $tig = null,
         public ?RosterType $status = null,
         public ?string $rankImageUrl = null,
+        /** @var list<string> */
+        public array $secondaryBillets = [],
     ) {
         if ($cavId <= 0) {
             throw CavRequestException::malformedProfile("cav id {$cavId} is not a positive integer");
@@ -99,7 +104,31 @@ readonly class CavRosterEntry
             // member, and any roster added later — carries no more than null does.
             status: RosterType::tryFrom((string) self::text($payload['roster'] ?? null)),
             rankImageUrl: self::rankImage($rank['rankImageUrl'] ?? null),
+            secondaryBillets: self::secondaryTitles($payload['secondaries'] ?? null),
         );
+    }
+
+    /**
+     * The secondary billets' titles, in Cav's order: each `positionTitle` trimmed, an unreadable entry, a blank title
+     * and a repeat left out, at most 20, each cut to the `billet` column's 255 characters.
+     *
+     * @return list<string>
+     */
+    private static function secondaryTitles(mixed $value): array
+    {
+        if (! is_array($value) || ! array_is_list($value)) {
+            return [];
+        }
+
+        $titles = [];
+        foreach ($value as $position) {
+            $title = is_array($position) ? self::label($position['positionTitle'] ?? null) : null;
+            if ($title !== null && ! in_array($title = mb_substr($title, 0, 255), $titles, true)) {
+                $titles[] = $title;
+            }
+        }
+
+        return array_slice($titles, 0, 20);
     }
 
     /**

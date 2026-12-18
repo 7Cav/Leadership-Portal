@@ -58,6 +58,15 @@ describe('Settings/AuditLog', () => {
         copySpy.mockClear();
     });
 
+    it('has Make-up checks as its second tab', () => {
+        const wrapper = makeWrapper();
+        const links = wrapper.get('[data-testid="audit-log-tabs"]').findAll('a').map((a) => [a.text(), a.attributes('href'), a.attributes('aria-current') ?? null]);
+        expect(links).toEqual([
+            ['Changes', '/settings/audit-log', 'page'],
+            ['Make-up checks', '/settings/makeup-checks', null],
+        ]);
+    });
+
     it('reads each entry as a sentence: who, the action in words, and what it was done to, with its reason and Zulu time', () => {
         const row = makeWrapper().get('[data-testid="entry-row-1"]');
 

@@ -11,6 +11,7 @@ import SearchSelect from '@/components/SearchSelect.vue';
 import UserFilterPicker from '@/components/UserFilterPicker.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import RecordFlyout from '@/components/patterns/RecordFlyout.vue';
+import AuditLogTabs from '@/components/settings/AuditLogTabs.vue';
 import { actionLabel, actionPhrase, byDay, dayHeading } from '@/lib/auditActions';
 import { copyText } from '@/lib/clipboard';
 import { forumDate, zuluTime } from '@/lib/forumDate';
@@ -141,6 +142,9 @@ const chip = 'h-8 bg-card px-2.5 text-compact font-normal';
     <div data-testid="audit-log-page">
         <PageHeader title="Audit log" class="mb-5! border-b-0! pb-0!">
             <template #meta>Every change made in the portal: who, what, to what, and why.</template>
+            <template #tabs>
+                <AuditLogTabs current="log" />
+            </template>
         </PageHeader>
 
         <!-- Filters: one row of chips; the dates and target type and ID open as a fold under them. -->
