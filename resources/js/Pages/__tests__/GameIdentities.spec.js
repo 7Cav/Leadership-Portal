@@ -83,6 +83,55 @@ describe('GameIdentities page', () => {
         expect(wrapper.find('[data-testid="coverage-read"]').exists()).toBe(false);
     });
 
+    it('lets Admins filter by game: the players of that game, its tile and column only, kept in the URL', async () => {
+        const mixed = [
+            { ...TROOPERS[0], mainGame: 'hll' },
+            { ...TROOPERS[1], mainGame: 'hll' },
+            { ...TROOPERS[2], mainGame: 'arma' },
+            { ...trooper(4, 'CPL Abara.T', { arma: { platformId: 'b2' } }), mainGame: null },
+        ];
+        expect(factory(mixed).find('[data-testid="filter-game"]').exists()).toBe(false);
+
+        const kept = [
+            { id: 1, cavName: 'Atkins.DS', game: 'Arma Reforger', idKind: 'Player ID', platformId: 'c3' },
+            { id: 2, cavName: 'Baker.J', game: 'Hell Let Loose', idKind: 'Steam ID', platformId: '7657' },
+        ];
+        const wrapper = factory(mixed, { gameFilter: true, kept });
+        const options = wrapper.findAll('[data-testid="filter-game"] option').map((option) => option.text());
+        expect(options).toEqual(['All games', 'Hell Let Loose', 'Arma Reforger', 'No unit game']);
+
+        await wrapper.get('[data-testid="filter-game"]').setValue('arma');
+
+        expect(window.location.search).toBe('?game=arma');
+        expect(wrapper.get('[data-testid="filter-game-count"]').text()).toBe('1 of 4 troopers');
+        expect(wrapper.findAll('[data-testid^="coverage-"][data-testid$="-count"]').map((tile) => tile.attributes('data-testid'))).toEqual(['coverage-arma-count']);
+        expect(wrapper.get('[data-testid="view-main"]').text()).toContain('Missing Arma Reforger');
+        expect(wrapper.find('[data-testid="view-needs"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="view-everyone"]').text()).toContain('1');
+        expect(wrapper.get('[data-testid="view-kept"]').text()).toContain('1');
+
+        await wrapper.get('[data-testid="view-everyone"]').trigger('mousedown');
+        expect(wrapper.find('[data-testid="row-3"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="row-1"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="column-hll"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="filter-game"]').setValue('none');
+        expect(wrapper.find('[data-testid="row-4"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="row-3"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="filter-game"]').setValue('');
+        expect(window.location.search).not.toContain('game=');
+        expect(wrapper.find('[data-testid="filter-game-count"]').exists()).toBe(false);
+    });
+
+    it('opens on the game named in the URL', () => {
+        window.history.replaceState(null, '', '/game-identities?game=arma');
+        const wrapper = factory([{ ...TROOPERS[0], mainGame: 'hll' }, { ...TROOPERS[2], mainGame: 'arma' }], { gameFilter: true });
+
+        expect(wrapper.get('[data-testid="filter-game"]').element.value).toBe('arma');
+        expect(wrapper.find('[data-testid="coverage-hll"]').exists()).toBe(false);
+    });
+
     it('opens on the troopers missing their unit game, the Add for that game in red, the others plain', async () => {
         const wrapper = factory([
             { ...TROOPERS[0], mainGame: 'hll' },
