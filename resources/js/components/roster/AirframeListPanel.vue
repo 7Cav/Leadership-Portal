@@ -18,6 +18,8 @@ const props = defineProps({
     unitId: { type: Number, required: true },
 });
 
+const emit = defineEmits(['saved']);
+
 // At most this many names, each this long, as the server's `AirframeList`.
 const MAX_ITEMS = 40;
 const MAX_NAME = 40;
@@ -85,6 +87,7 @@ async function send(list, success) {
         if (result.ok && result.data?.airframes) {
             reset(result.data.airframes);
             toast.success(success);
+            emit('saved');
         } else {
             toast.error('Could not save the list', { description: messageFor(result) });
         }

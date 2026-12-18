@@ -15,6 +15,8 @@ const props = defineProps({
     policy: { type: Object, required: true },
 });
 
+const emit = defineEmits(['saved']);
+
 const current = ref({ ...props.policy });
 const busy = ref(false);
 // Bumped when a change is refused, so each select redraws with the value the server still holds.
@@ -38,6 +40,7 @@ async function set(field, raw) {
         if (result.ok && company) {
             current.value = { ...current.value, ...company };
             toast.success('Saved');
+            emit('saved');
         } else {
             toast.error('Could not change the company policy', { description: messageFor(result) });
             revision.value++;

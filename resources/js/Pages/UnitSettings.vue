@@ -16,11 +16,12 @@ import PatchPanel from '@/components/roster/PatchPanel.vue';
 import PresenceMinimumPanel from '@/components/roster/PresenceMinimumPanel.vue';
 import UnitArmsPanel from '@/components/roster/UnitArmsPanel.vue';
 import FireteamPolicyPanel from '@/components/settings/FireteamPolicyPanel.vue';
+import UnitSettingsOverview from '@/components/settings/UnitSettingsOverview.vue';
 import { shownCallsign } from '@/lib/callsign';
 
 // Unit settings (18DEC26): every setting a unit's leadership changes, on one page the sidebar links to. Three tabs, as
 // the picked mockup (option A): Make-ups and attendance, Roll call, Unit look. A tab with nothing for this unit and
-// viewer is left out. The unit picker lists the units the viewer may change something on. Each panel saves through
+// viewer is left out. Beside the tab, a card lists every setting of the unit at a glance and opens its tab. The unit picker lists the units the viewer may change something on. Each panel saves through
 // its own route and says when the viewer may only read it.
 const props = defineProps({
     // `{ id, type, kind, name, callsign, label, guidon }`, or null when the viewer has no unit to show.
@@ -82,6 +83,9 @@ watch(() => props.settings, () => (airframesAfterArms.value = undefined));
 const airframes = computed(() => (airframesAfterArms.value === undefined ? s.value.airframes : airframesAfterArms.value));
 
 const guidonOpen = ref(false);
+
+// After a panel saves, the side card reads the settings again so it shows what was just saved.
+const refresh = () => router.reload({ only: ['settings', 'unit'], preserveScroll: true, preserveState: true });
 const unitHref = (id) => `/unit-settings/${id}${shownTab.value ? `?tab=${shownTab.value}` : ''}`;
 </script>
 
@@ -134,56 +138,65 @@ const unitHref = (id) => `/unit-settings/${id}${shownTab.value ? `?tab=${shownTa
         </EmptyState>
     </section>
 
-    <div v-else class="grid max-w-4xl gap-3" data-testid="unit-settings">
-        <template v-if="shownTab === 'attendance'">
-            <AccountabilityPanel v-if="s.accountability" :key="`acc-${unit.id}`" :accountability="s.accountability" :unit-id="unit.id" />
-            <p v-if="s.accountability && !s.accountability.canEdit" class="-mt-1 text-compact text-muted-foreground" data-testid="accountability-who">
-                {{ unit.type === 'battalion' ? 'Admins and Regimental HQ staff set this on Org structure.' : 'Set by the battalion\'s HQ staff, Regimental HQ staff or an Admin.' }}
-            </p>
-            <div v-for="group in children" :key="group.key" class="rounded-lg border border-border bg-card p-4" :data-testid="`accountability-${group.key}`">
-                <h2 class="font-semibold">{{ group.title }}</h2>
-                <div v-for="child in group.units" :key="child.unitId" class="mt-2 border-t border-border pt-2" :data-testid="`accountability-unit-${child.unitId}`">
-                    <button
-                        type="button"
-                        class="flex items-center gap-1.5 rounded-sm text-body outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        :aria-expanded="open.has(child.unitId)"
-                        :aria-controls="`accountability-body-${child.unitId}`"
-                        data-testid="accountability-toggle"
-                        @click="toggle(child.unitId)"
-                    >
-                        <PhCaretRight class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-90': open.has(child.unitId) }" weight="bold" aria-hidden="true" />
-                        {{ child.label }}
-                        <span class="text-caption text-muted-foreground">· {{ child.source === 'own' ? 'own rules' : 'the default' }}</span>
-                    </button>
-                    <div v-show="open.has(child.unitId)" :id="`accountability-body-${child.unitId}`" class="mt-2 pl-5">
-                        <AccountabilityPanel :accountability="child" :unit-id="child.unitId" nested />
+    <div v-else class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]" data-testid="unit-settings">
+        <div class="grid min-w-0 content-start gap-3">
+            <template v-if="shownTab === 'attendance'">
+                <AccountabilityPanel v-if="s.accountability" :key="`acc-${unit.id}`" :accountability="s.accountability" :unit-id="unit.id" @saved="refresh" />
+                <p v-if="s.accountability && !s.accountability.canEdit" class="-mt-1 text-compact text-muted-foreground" data-testid="accountability-who">
+                    {{ unit.type === 'battalion' ? 'Admins and Regimental HQ staff set this on Org structure.' : 'Set by the battalion\'s HQ staff, Regimental HQ staff or an Admin.' }}
+                </p>
+                <div v-for="group in children" :key="group.key" class="rounded-lg border border-border bg-card p-4" :data-testid="`accountability-${group.key}`">
+                    <h2 class="font-semibold">{{ group.title }}</h2>
+                    <div v-for="child in group.units" :key="child.unitId" class="mt-2 border-t border-border pt-2" :data-testid="`accountability-unit-${child.unitId}`">
+                        <button
+                            type="button"
+                            class="flex items-center gap-1.5 rounded-sm text-body outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            :aria-expanded="open.has(child.unitId)"
+                            :aria-controls="`accountability-body-${child.unitId}`"
+                            data-testid="accountability-toggle"
+                            @click="toggle(child.unitId)"
+                        >
+                            <PhCaretRight class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-90': open.has(child.unitId) }" weight="bold" aria-hidden="true" />
+                            {{ child.label }}
+                            <span class="text-caption text-muted-foreground">· {{ child.source === 'own' ? 'own rules' : 'the default' }}</span>
+                        </button>
+                        <div v-show="open.has(child.unitId)" :id="`accountability-body-${child.unitId}`" class="mt-2 pl-5">
+                            <AccountabilityPanel :accountability="child" :unit-id="child.unitId" nested @saved="refresh" />
+                        </div>
                     </div>
                 </div>
-            </div>
-            <PresenceMinimumPanel v-if="s.presenceMinimum" :key="`min-${unit.id}`" :minimum="s.presenceMinimum" :unit-id="unit.id" />
-        </template>
+                <PresenceMinimumPanel v-if="s.presenceMinimum" :key="`min-${unit.id}`" :minimum="s.presenceMinimum" :unit-id="unit.id" @saved="refresh" />
+            </template>
 
-        <template v-else-if="shownTab === 'rollcall'">
-            <FireteamPolicyPanel v-if="s.fireteamPolicy" :key="`ft-${unit.id}`" :policy="s.fireteamPolicy" />
-            <UnitArmsPanel v-if="s.arms" :key="`arms-${unit.id}`" :arms="s.arms" :unit-id="unit.id" @saved="(data) => (airframesAfterArms = data.airframes)" />
-            <AirframeListPanel v-if="airframes" :key="`air-${unit.id}`" :airframes="airframes" :unit-id="unit.id" />
-        </template>
+            <template v-else-if="shownTab === 'rollcall'">
+                <FireteamPolicyPanel v-if="s.fireteamPolicy" :key="`ft-${unit.id}`" :policy="s.fireteamPolicy" @saved="refresh" />
+                <UnitArmsPanel v-if="s.arms" :key="`arms-${unit.id}`" :arms="s.arms" :unit-id="unit.id" @saved="(data) => ((airframesAfterArms = data.airframes), refresh())" />
+                <AirframeListPanel v-if="airframes" :key="`air-${unit.id}`" :airframes="airframes" :unit-id="unit.id" @saved="refresh" />
+            </template>
 
-        <template v-else-if="shownTab === 'look'">
-            <div v-if="can.editGuidon" class="flex items-center gap-3 rounded-lg border border-border bg-card p-4" data-testid="unit-settings-guidon">
-                <h2 class="font-semibold">Guidon</h2>
-                <Guidon v-if="unit.guidon" :design="unit.guidon" :height="16" />
-                <Button size="sm" variant="secondary" class="ml-auto" data-testid="edit-guidon" @click="guidonOpen = true"><PhFlag />Edit guidon</Button>
-            </div>
-            <PatchPanel v-if="can.editPatch && s.patch" :key="`patch-${unit.id}`" :patch="s.patch" :unit-id="unit.id" />
-        </template>
+            <template v-else-if="shownTab === 'look'">
+                <section v-if="can.editGuidon" class="rounded-lg border border-border bg-card p-4" data-testid="unit-settings-guidon">
+                    <div class="flex items-center gap-3">
+                        <h2 class="flex items-center gap-2 font-semibold"><PhFlag class="size-4" aria-hidden="true" />Guidon</h2>
+                        <Button size="sm" variant="secondary" class="ml-auto" data-testid="edit-guidon" @click="guidonOpen = true">{{ unit.guidon ? 'Edit guidon' : 'Make a guidon' }}</Button>
+                    </div>
+                    <p class="mt-1 text-body text-muted-foreground">Shows next to {{ name(unit) }} on the roster, the org page and the unit picker.</p>
+                    <div class="mt-3 flex items-center justify-center rounded-md border border-dashed border-border bg-muted/40 py-6">
+                        <Guidon v-if="unit.guidon" :design="unit.guidon" :height="56" />
+                        <span v-else class="text-compact text-muted-foreground">No guidon yet.</span>
+                    </div>
+                </section>
+                <PatchPanel v-if="can.editPatch && s.patch" :key="`patch-${unit.id}`" :patch="s.patch" :unit-id="unit.id" />
+            </template>
+        </div>
+        <UnitSettingsOverview :unit="unit" :settings="s" :can="can" :tabs="tabs" :current="shownTab" @pick="pick" />
     </div>
 
     <Dialog v-if="unit && can.editGuidon" v-model:open="guidonOpen">
         <DialogContent class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
             <DialogTitle>Guidon of {{ name(unit) }}</DialogTitle>
             <DialogDescription>Pick a format, the colors and the text, then save. The saved guidon shows next to the unit in the portal.</DialogDescription>
-            <GuidonGenerator :unit="unit" @saved="guidonOpen = false" />
+            <GuidonGenerator :unit="unit" @saved="guidonOpen = false; refresh()" />
         </DialogContent>
     </Dialog>
 </template>
