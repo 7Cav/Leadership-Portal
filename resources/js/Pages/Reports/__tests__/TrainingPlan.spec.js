@@ -76,6 +76,10 @@ afterEach(() => {
 });
 
 describe('Reports/TrainingPlan', () => {
+    it('names the page for the plan and the platoon FTXs', () => {
+        expect(mountPage().get('h1').text()).toContain('training plan & FTX');
+    });
+
     it('lets the platoon leader fill in the weeks and send the plan for approval', async () => {
         const wrapper = mountPage();
 

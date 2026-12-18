@@ -604,7 +604,7 @@ function useSuggestion() {
                 </Button>
                 <!-- The month's training plan (#380): a platoon's own, or above one, every platoon's beneath. -->
                 <Button v-if="!unit.isLeaf && !week.beforeFloor" variant="ghost" size="sm" as-child>
-                    <Link :href="`/reports/${unit.id}/plans/${weekDate.slice(0, 7)}`" data-testid="training-plan-link"><PhCalendarBlank aria-hidden="true" />Training plan</Link>
+                    <Link :href="`/reports/${unit.id}/plans/${weekDate.slice(0, 7)}`" data-testid="training-plan-link"><PhCalendarBlank aria-hidden="true" />Training plan &amp; FTX</Link>
                 </Button>
                 <Button v-if="sent && report.canEdit" variant="secondary" size="sm" data-testid="edit-report" @click="openEdit">
                     <PhPencilSimpleLine aria-hidden="true" />Edit report

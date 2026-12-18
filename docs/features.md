@@ -422,7 +422,7 @@ leaves the Cav; one who left before it began doing so has no date and is on no p
     HQ staff, is not one of them (see "Units with no troopers").
   - Platoon training topic: the platoon's chain of command sets a subject for its sections for the week, either as a
     default the sections can change or enforced (locked on every section's report).
-  - Monthly training plan (`/reports/<platoon>/plans/<YYYY-MM>`, "Training plan" on a platoon's report): the
+  - Monthly training plan (`/reports/<platoon>/plans/<YYYY-MM>`, "Training plan & FTX" on a platoon's report): the
     platoon's chain of command gives each Cav week of the month a training subject (every week whose Saturday falls
     in the month) and chooses whether the subjects are locked on the section reports. Each save goes to the company
     for approval. Company command (or above) approves it or sends it back with a comment the platoon leader sees.
