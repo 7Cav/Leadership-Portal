@@ -12,19 +12,12 @@ import {
     PhCheck,
     PhDotsThree,
     PhDownloadSimple,
-    PhFlag,
     PhLockSimple,
     PhSliders,
     PhUsersThree,
     PhWarning,
 } from "@phosphor-icons/vue";
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -54,11 +47,7 @@ import MissingPracticeSlots from "@/components/MissingPracticeSlots.vue";
 import MatrixView from "@/components/roster/MatrixView.vue";
 import OrbatView from "@/components/roster/OrbatView.vue";
 import StrengthView from "@/components/roster/StrengthView.vue";
-import GuidonGenerator from "@/components/roster/GuidonGenerator.vue";
 import PracticeGuestsPanel from "@/components/roster/PracticeGuestsPanel.vue";
-import AccountabilityPanel from "@/components/roster/AccountabilityPanel.vue";
-import PatchPanel from "@/components/roster/PatchPanel.vue";
-import AirframeListPanel from "@/components/roster/AirframeListPanel.vue";
 import PresenceMinimumPanel from "@/components/roster/PresenceMinimumPanel.vue";
 import { useNow } from "@/composables/useNow";
 import { useViewAs } from "@/composables/useViewAs";
@@ -95,15 +84,6 @@ const props = defineProps({
     guests: { type: Object, default: null },
     // A battalion's practice presence minimum (#558): `{ minutes, isDefault, default, canEdit }`, null for other units.
     presenceMinimum: { type: Object, default: null },
-    // What counts for the unit's HQ staff report or a section's makeups (`AccountabilityRules::props()`), null above a battalion.
-    accountability: { type: Object, default: null },
-    // The unit's patch for the Admin tab (#757), for whoever may change it: `{ address, current }`.
-    patch: { type: Object, default: null },
-    // A platoon's, or a higher unit's, approved airframes or vehicles for the Admin tab (17DEC26), for whoever commands it:
-    // `{ own, inherited, canEdit }`. Null for a section and for anyone else.
-    airframes: { type: Object, default: null },
-    // On a company's or platoon's Admin tab, `{ platoons, sections }` under it the viewer may change, each like `accountability`.
-    accountabilityUnits: { type: Object, default: () => ({ platoons: [], sections: [] }) },
     // The Strength tab (`StrengthTrends`): `{ range, weeks, change, children }`, sent only while that tab is open.
     strengthTrends: { type: Object, default: null },
     // The Unplaced view, Admin only (`{ rows, total, units }`); null for everyone else, who get no such view.
@@ -120,17 +100,9 @@ function queryParam(name) {
     return new URLSearchParams(search).get(name);
 }
 
-// The Admin tab only for a viewer the server lets change something on it (`can.admin`); asked for without that, the
-// roster opens on the order of battle like any other unknown view.
-const allowedView = (v) =>
-    VIEWS.includes(v) || (v === "admin" && props.can?.admin === true);
-const view = ref(allowedView(queryParam("view")) ? queryParam("view") : "orbat");
-watch(
-    () => props.can?.admin,
-    () => {
-        if (!allowedView(view.value)) view.value = "orbat";
-    },
-);
+// An unknown view opens on the order of battle. The old Admin view (`?view=admin`) is now Unit settings, where the server
+// sends it.
+const view = ref(VIEWS.includes(queryParam("view")) ? queryParam("view") : "orbat");
 const query = ref("");
 const filter = ref("all");
 // A trooper opens on their own page (10.10, where the roster's side sheet went). An old link that still names one in
@@ -164,15 +136,6 @@ watch(view, syncUrl);
 // just that prop with a partial reload.
 const strengthLoading = ref(false);
 
-// The Admin tab's platoon and section accountability, each folded behind its name (Story 10.25: a button and v-show,
-// the folds' pattern, rather than <details>).
-const openAccountability = ref(new Set());
-function toggleAccountability(unitId) {
-    const next = new Set(openAccountability.value);
-    if (next.has(unitId)) next.delete(unitId);
-    else next.add(unitId);
-    openAccountability.value = next;
-}
 function loadStrength(range) {
     strengthLoading.value = true;
     router.reload({
@@ -383,9 +346,6 @@ const unitSyncLabel = computed(() => {
         : `This unit synced ${at}${run.status === "partial" ? ", some rows skipped" : ""}`;
 });
 
-// The guidon generator (#446), for those who may save this unit's guidon (the server sends `can.editGuidon`).
-const guidonOpen = ref(false);
-
 const syncing = ref(false);
 function syncNow() {
     if (viewAs.value || syncing.value) return;
@@ -522,7 +482,7 @@ function syncNow() {
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            <!-- Less used actions, as the picked grid has none beside the picker: the sync, the Admin view, and the
+            <!-- Less used actions, as the picked grid has none beside the picker: the sync, the link to Unit settings, and the
                  order of battle's folding, way up and New Recruits switch. -->
             <DropdownMenu v-if="unit">
                 <DropdownMenuTrigger as-child>
@@ -537,9 +497,11 @@ function syncNow() {
                             <PhArrowsClockwise :class="syncing && 'motion-safe:animate-spin'" />{{ syncing ? "Starting sync" : can.sync ? "Sync now" : "Sync this unit" }}
                         </DropdownMenuItem>
                     </template>
-                    <DropdownMenuItem v-if="can.admin" data-testid="view-admin" @select="view = 'admin'"><PhSliders />Admin</DropdownMenuItem>
+                    <DropdownMenuItem v-if="can.settings" as-child>
+                        <Link :href="`/unit-settings/${unit.id}`" data-testid="roster-unit-settings"><PhSliders />Unit settings</Link>
+                    </DropdownMenuItem>
                     <template v-if="view === 'orbat'">
-                        <DropdownMenuSeparator v-if="can.sync || can.syncUnit || can.admin" />
+                        <DropdownMenuSeparator v-if="can.sync || can.syncUnit || can.settings" />
                         <DropdownMenuItem :disabled="!orbat?.canFold" data-testid="expand-all" @select="orbat?.expandAll()"><PhArrowsOutLineVertical />Expand all</DropdownMenuItem>
                         <DropdownMenuItem :disabled="!orbat?.canFold" data-testid="collapse-all" @select="orbat?.collapseAll()"><PhArrowsInLineVertical />Collapse all</DropdownMenuItem>
                         <DropdownMenuCheckboxItem v-if="recruitIds.size" v-model="showRecruits" data-testid="show-recruits-menu" @select.prevent>Show New Recruits</DropdownMenuCheckboxItem>
@@ -547,7 +509,7 @@ function syncNow() {
                             <Link :href="unitHref(parentCrumb.id)" data-testid="roster-up"><PhCaretRight class="rotate-180" />Return to {{ parentCrumb.name ?? parentCrumb.callsign }}</Link>
                         </DropdownMenuItem>
                     </template>
-                    <DropdownMenuSeparator v-if="can.sync || can.syncUnit || can.admin || view === 'orbat'" />
+                    <DropdownMenuSeparator v-if="can.sync || can.syncUnit || can.settings || view === 'orbat'" />
                     <DropdownMenuItem as-child>
                         <a :href="`/roster/${unit.id}/export`" download data-testid="roster-export"><PhDownloadSimple />Download CSV</a>
                     </DropdownMenuItem>
@@ -611,38 +573,7 @@ function syncNow() {
                     ><PhCaretRight class="rotate-180" aria-hidden="true" />Return to {{ shownCallsign(parentCrumb.callsign) ?? parentCrumb.name }}</Link
                 >
             </Button>
-            <section v-if="view === 'admin'" class="grid gap-3" data-testid="roster-admin">
-                <div v-if="can.editGuidon" class="flex items-center gap-3 rounded-md border border-border bg-card p-4">
-                    <h2 class="text-section leading-6 font-semibold">Guidon</h2>
-                    <Guidon v-if="unit.guidon" :design="unit.guidon" :height="16" />
-                    <Button size="sm" variant="secondary" class="ml-auto" data-testid="roster-guidon" @click="guidonOpen = true"><PhFlag />Edit guidon</Button>
-                </div>
-                <PatchPanel v-if="can.editPatch && patch" :patch="patch" :unit-id="unit.id" />
-                <AirframeListPanel v-if="airframes" :airframes="airframes" :unit-id="unit.id" />
-                <AccountabilityPanel v-if="accountability" :accountability="accountability" :unit-id="unit.id" />
-                <template v-for="group in [{ key: 'platoons', title: 'Platoon HQ' }, { key: 'sections', title: 'Sections' }]" :key="group.key">
-                    <div v-if="accountabilityUnits?.[group.key]?.length" class="rounded-md border border-border bg-card p-4" :data-testid="`accountability-${group.key}`">
-                        <h2 class="text-section leading-6 font-semibold">{{ group.title }}</h2>
-                        <div v-for="child in accountabilityUnits[group.key]" :key="child.unitId" class="mt-2 border-t border-border pt-2" :data-testid="`accountability-unit-${child.unitId}`">
-                            <button
-                                type="button"
-                                class="flex items-center gap-1.5 rounded-sm text-body outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                :aria-expanded="openAccountability.has(child.unitId)"
-                                :aria-controls="`accountability-body-${child.unitId}`"
-                                data-testid="accountability-toggle"
-                                @click="toggleAccountability(child.unitId)"
-                            >
-                                <PhCaretRight class="size-3.5 text-muted-foreground transition-transform" :class="{ 'rotate-90': openAccountability.has(child.unitId) }" weight="bold" aria-hidden="true" />
-                                {{ child.label }}
-                            </button>
-                            <div v-show="openAccountability.has(child.unitId)" :id="`accountability-body-${child.unitId}`" class="mt-2 pl-5">
-                                <AccountabilityPanel :accountability="child" :unit-id="child.unitId" nested />
-                            </div>
-                        </div>
-                    </div>
-                </template>
-            </section>
-            <StrengthView v-else-if="view === 'strength'" :unit="unit" :trends="strengthTrends" :loading="strengthLoading" @range="loadStrength" />
+            <StrengthView v-if="view === 'strength'" :unit="unit" :trends="strengthTrends" :loading="strengthLoading" @range="loadStrength" />
             <template v-else-if="view === 'orbat'">
                 <SavedViews v-model="savedView" :views="savedViews" param="show" label="Roster views" class="mb-3" />
                 <UnplacedView v-if="savedView === 'unplaced' && unplaced" :unplaced="unplaced" />
@@ -719,12 +650,5 @@ function syncNow() {
         </template>
     </div>
 
-    <Dialog v-if="can.editGuidon" v-model:open="guidonOpen">
-        <DialogContent class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
-            <DialogTitle>Guidon of {{ shownCallsign(unit.callsign) ?? unit.name }}</DialogTitle>
-            <DialogDescription>Pick a format, the colors and the text, then save. The saved guidon shows next to the unit in the portal.</DialogDescription>
-            <GuidonGenerator :unit="unit" @saved="guidonOpen = false" />
-        </DialogContent>
-    </Dialog>
 
 </template>

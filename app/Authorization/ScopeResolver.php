@@ -559,6 +559,22 @@ class ScopeResolver
     }
 
     /**
+     * The id of the battalion whose HQ staff `$user` is on right now (serving, primary billet on the battalion itself),
+     * or null. That staff sets what counts for every unit under the battalion (AccountabilityRules::mayChange()),
+     * so Unit settings lists the battalion for them. Two queries.
+     */
+    public function battalionHqStaffOf(User $user): ?int
+    {
+        $trooper = $user->cav_id === null ? null : $this->troopers->byCavId([(int) $user->cav_id])->get((int) $user->cav_id);
+
+        if (! ($trooper?->status?->isServing() ?? false) || $trooper->primary_section_id === null) {
+            return null;
+        }
+
+        return $this->units->find((int) $trooper->primary_section_id)?->type === UnitType::Battalion ? (int) $trooper->primary_section_id : null;
+    }
+
+    /**
      * Whether `$user` may add a `$type` unit under `$parent`: an Admin (the flag or an approved Regimental HQ billet,
      * {@see isAdmin()}) anywhere; Regimental HQ staff ({@see isRegimentalHqStaff()}) any line unit below the regiment,
      * battalions included; anyone else only

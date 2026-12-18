@@ -11,7 +11,6 @@ use App\Commands\Practices\PracticeSchedule;
 use App\Commands\Practices\PresenceMinimum;
 use App\Commands\Practices\SectionsWithoutSlot;
 use App\Commands\Units\AccountabilityRules;
-use App\Commands\Units\SaveUnitGuidonHandler;
 use App\Kpi\AutoExcused;
 use App\Kpi\FirstWeek;
 use App\Kpi\Headcount;
@@ -51,14 +50,12 @@ use App\Repositories\UnitCommandMappingRepository;
 use App\Repositories\UnitGuidonRepository;
 use App\Repositories\UnitLead;
 use App\Repositories\UnitLeadRepository;
-use App\Repositories\UnitPatchRepository;
 use App\Repositories\UnitRepository;
 use App\Rollcall\MissingGameIdentities;
-use App\Rollcall\SectionAirframes;
 use App\Support\Time\WeekLabel;
 use App\Support\Time\WeekOf;
-use App\Tutorial\TutorialSandbox;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -107,8 +104,6 @@ class RosterController extends Controller
         private readonly Headcount $headcount,
         private readonly BilletTags $billetTags,
         private readonly UnitGuidonRepository $guidons,
-        private readonly UnitPatchRepository $patches,
-        private readonly TutorialSandbox $sandbox,
         private readonly StrengthTrends $strengthTrends,
         private readonly AutoExcused $autoExcused,
         private readonly MissingGameIdentities $missingIdentities,
@@ -133,7 +128,7 @@ class RosterController extends Controller
     /** Most unplaced troopers sent per visit, as on Org structure: a fresh install can put the whole roster there. */
     private const UNPLACED_LIMIT = 100;
 
-    public function index(Request $request, ?int $unit = null): Response
+    public function index(Request $request, ?int $unit = null): Response|RedirectResponse
     {
         $this->guidonsByUnit = null;
         $user = $request->user();
@@ -148,19 +143,19 @@ class RosterController extends Controller
             $this->pages->roster($user, $unit, $scope)->orAbort();
         }
         $selected = $unit === null ? $this->defaultUnit($user, $shown, $scope) : $tree->firstWhere('id', $unit);
+        // The roster's Admin view moved to Unit settings (18DEC26): an old link or notification lands there.
+        if ($request->query('view') === 'admin' && $selected !== null) {
+            return redirect()->route('unit-settings', ['unit' => $selected->id]);
+        }
         // `/roster` names no unit: the bookmark button keeps the one shown.
         $request->attributes->set(BookmarkablePages::PAGE_UNIT, $selected?->id);
 
         $week = WeekOf::start(CarbonImmutable::now());
         // The unit sync is a write, and a view-as preview changes nothing (1.13), so a preview never offers it.
         $syncsUnit = $selected !== null && $this->scope->activeViewAs($user) === null && $this->scope->commandsUnit($user, $selected);
-        // The guidon generator (#446) is a write too: a company or above that the viewer commands, never in a preview.
-        $editsGuidon = $syncsUnit && in_array($selected->type, SaveUnitGuidonHandler::TYPES, true);
-
-        // The Admin tab (`?view=admin`): the unit's accountability options and its guidon. Sent only to a viewer who may
-        // change one of them; everyone else gets neither the tab nor its data, whatever the URL asks for.
-        $accountability = $selected ? $this->accountability->props($user, $selected) : null;
-        $editsAccountability = $accountability !== null && $accountability['canEdit'];
+        // The More menu links to the unit's settings (18DEC26, where the old Admin view went) for a viewer who may
+        // change something there: whoever commands the unit, or may change what counts for it.
+        $changesSettings = $syncsUnit || ($selected !== null && ($this->accountability->props($user, $selected)['canEdit'] ?? false));
 
         $roster = $selected ? $this->roster($user, $selected, $week, $shown) : ['units' => [], 'troopers' => []];
         $missingSlots = $selected !== null && $this->scope->leads($user)
@@ -180,16 +175,6 @@ class RosterController extends Controller
             'guests' => $selected ? $this->guestProps($selected, $week, $tree) : null,
             // A battalion's practice presence minimum (#558), editable by its HQ staff and Admins.
             'presenceMinimum' => $selected ? $this->presenceMinimum->props($user, $selected) : null,
-            // What counts for the unit's HQ staff report, or for a section's makeups: the Admin tab, for those who may change it.
-            'accountability' => $editsAccountability ? $accountability : null,
-            // The unit's patch (#757) for the Admin tab, to whoever may change it: what it shows now and where from.
-            'patch' => $syncsUnit ? $this->patchProps($selected) : null,
-            // A platoon's, or a higher unit's, approved airframes or vehicles (17DEC26) for the Admin tab, to whoever
-            // commands it. Null for a section, which uses the list above it, and for anyone else.
-            'airframes' => $selected !== null && ! $this->sandbox->entered() ? app(SectionAirframes::class)->rosterProps($selected, $syncsUnit) : null,
-            // On a company's or platoon's Admin tab, the platoons and sections under it the viewer may change, the same way,
-            // less the empty ones the order of battle leaves out (#442).
-            'accountabilityUnits' => $editsAccountability ? $this->shownOnly($this->accountability->children($user, $selected), $shown) : ['platoons' => [], 'sections' => []],
             // The Strength tab: headcount and in roll call per Cav week. Read only when the tab is open (`?view=strength`);
             // the page asks for it with a partial reload when the tab is picked, so the other views never pay for it.
             'strengthTrends' => fn () => $this->strengthProps($request, $selected),
@@ -210,12 +195,8 @@ class RosterController extends Controller
                 'sync' => $this->scope->actsAsAdmin($user),
                 // A leader refreshing their own echelon (the whole roster stays Admin-only).
                 'syncUnit' => $syncsUnit,
-                // Make and save this unit's guidon (#446).
-                'editGuidon' => $editsGuidon,
-                // Upload or remove this unit's patch (#757): whoever commands it, any unit, never in a preview or the tutorial.
-                'editPatch' => $syncsUnit && ! $this->sandbox->entered(),
-                // The Admin tab: shown when the viewer may change something on it.
-                'admin' => $editsAccountability || $editsGuidon || $syncsUnit,
+                // The More menu's link to Unit settings.
+                'settings' => $changesSettings,
             ],
             'links' => [
                 // The link out to 7cav.us is not here: each trooper the Sheet loads carries its own `milpacUrl`.
@@ -699,24 +680,6 @@ class RosterController extends Controller
     }
 
     /**
-     * The Admin tab's child units without the empty line units the order of battle and the unit picker leave out
-     * ({@see Headcount::withoutEmptyLineUnits()}, #442), so both list the same units.
-     *
-     * @param  array{platoons: list<array<string, mixed>>, sections: list<array<string, mixed>>}  $children
-     * @param  Collection<int, Unit>  $shown
-     * @return array{platoons: list<array<string, mixed>>, sections: list<array<string, mixed>>}
-     */
-    private function shownOnly(array $children, Collection $shown): array
-    {
-        $ids = $shown->pluck('id')->flip();
-
-        return array_map(
-            fn (array $units) => array_values(array_filter($units, fn (array $unit) => $ids->has($unit['unitId']))),
-            $children,
-        );
-    }
-
-    /**
      * Each trooper's history weeks that leave covers, from the one LOA definition ({@see LoaCoverage}, AD-21), the
      * rule the milpac's attendance history uses: covered, not a post that needs review. One query.
      *
@@ -1002,30 +965,6 @@ class RosterController extends Controller
     /**
      * @return array{primary: string, secondary: string, topLeft: string, bottomRight: string}|null
      */
-    /**
-     * The patch the unit shows (#757), its own or the nearest one above it, for its roster's Admin tab.
-     *
-     * @return array{address: string, current: array{url: string, own: bool, from: string, source: string, updatedAt: ?string, updatedBy: ?string}|null}
-     */
-    private function patchProps(Unit $unit): array
-    {
-        $patch = $this->patches->nearest($this->units->chainOf($unit));
-
-        return [
-            // The address the forum and the wiki use, the same whether the patch is the unit's own or inherited.
-            'address' => route('unit.patch', ['unit' => $unit->id]),
-            'current' => $patch === null ? null : [
-                // The hash makes the Admin tab show a new patch at once, past the hour a cache may keep the old one.
-                'url' => route('unit.patch', ['unit' => $unit->id]).'?v='.substr($patch->sha256, 0, 12),
-                'own' => $patch->unit_id === $unit->id,
-                'from' => $patch->unit?->callsign ?? $patch->unit?->name ?? '',
-                'source' => $patch->source,
-                'updatedAt' => $patch->updated_at?->toIso8601String(),
-                'updatedBy' => $patch->updatedBy?->username,
-            ],
-        ];
-    }
-
     private function guidonOf(Unit $u): ?array
     {
         $this->guidonsByUnit ??= $this->guidons->all();
