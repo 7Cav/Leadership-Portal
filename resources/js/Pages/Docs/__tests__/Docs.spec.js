@@ -6,12 +6,14 @@ import Show from '../Show.vue';
 import DocsTree from '@/components/docs/DocsTree.vue';
 
 const page = reactive({ url: '/docs', props: {} });
+const post = vi.fn();
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
     Head: { template: '<head></head>' },
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
     usePage: () => page,
+    router: { post: (...args) => post(...args) },
 }));
 
 const link = (title, url, audience = 'leader', weekly = false) => ({ title, summary: `${title} summary`, url, audience, weekly });
@@ -167,5 +169,62 @@ describe('Guide page', () => {
         expect(open).not.toHaveBeenCalled();
         expect(unset.get('[data-testid="guide-feedback"]').text()).toContain('open a ticket with S6');
         open.mockRestore();
+    });
+
+    it('logs each press against the guide', async () => {
+        post.mockClear();
+        vi.spyOn(window, 'open').mockImplementation(() => null);
+
+        await show().get('[data-testid="guide-feedback"]').findAll('button')[0].trigger('click');
+        await show().get('[data-testid="guide-feedback"]').findAll('button')[1].trigger('click');
+
+        expect(post.mock.calls.map(([url, data]) => [url, data])).toEqual([
+            ['/docs/weekly-rollcall/run/feedback', { answer: 'yes' }],
+            ['/docs/weekly-rollcall/run/feedback', { answer: 'no' }],
+        ]);
+        window.open.mockRestore();
+    });
+
+    it('shows an Admin each answer as a share with its count, and who pressed what', async () => {
+        const ratings = {
+            total: 10,
+            yes: { count: 9, percent: 90 },
+            no: { count: 1, percent: 10 },
+            log: [{ id: 3, user: 'Taylor.C', answer: 'no', at: '2026-12-18T14:05:00+00:00' }],
+        };
+        const guide = show({ ratings });
+
+        expect(guide.get('[data-testid="guide-ratings"]').text()).toContain('Admin only');
+        expect(guide.get('[data-testid="guide-ratings-yes"]').text()).toBe('Yes90% (9)');
+        expect(guide.get('[data-testid="guide-ratings-no"]').text()).toBe('No10% (1)');
+        expect(guide.get('[data-testid="guide-ratings-log"] tbody').text()).toContain('Taylor.C');
+        expect(guide.get('[data-testid="guide-ratings-log"] tbody').text()).toContain('18DEC26');
+
+        // Pressing keeps the figures on screen; the server sends the new ones.
+        await guide.get('[data-testid="guide-feedback"]').findAll('button')[0].trigger('click');
+        expect(guide.find('[data-testid="guide-ratings"]').exists()).toBe(true);
+    });
+
+    it('does not log a press during a view as, which is read only', async () => {
+        post.mockClear();
+        page.props = { viewAs: { label: 'Taylor.C' } };
+
+        const guide = show();
+        await guide.get('[data-testid="guide-feedback"]').findAll('button')[0].trigger('click');
+
+        expect(guide.get('[data-testid="guide-feedback"]').text()).toBe('Thanks.');
+        expect(post).not.toHaveBeenCalled();
+        page.props = {};
+    });
+
+    it('shows readers who are not Admins no answers', () => {
+        expect(show().find('[data-testid="guide-ratings"]').exists()).toBe(false);
+    });
+
+    it('says so when nobody has answered yet', () => {
+        const guide = show({ ratings: { total: 0, yes: { count: 0, percent: 0 }, no: { count: 0, percent: 0 }, log: [] } });
+
+        expect(guide.get('[data-testid="guide-ratings"]').text()).toContain('Nobody has answered yet.');
+        expect(guide.find('[data-testid="guide-ratings-log"]').exists()).toBe(false);
     });
 });

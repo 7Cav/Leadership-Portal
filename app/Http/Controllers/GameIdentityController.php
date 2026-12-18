@@ -102,6 +102,8 @@ class GameIdentityController extends Controller
             'canImport' => $writable->isNotEmpty(),
             // Find missing IDs (#1002): offered to the same people; the latest run they started in the last day, or null.
             'autoLink' => $writable->isNotEmpty() ? AutoLinkStatus::of($request->user()->id) : null,
+            // The game filter: for Admins, who see every unit and so every game at once.
+            'gameFilter' => $this->scope->isAdmin($request->user()),
             // Kept identities: IDs kept on file for Cav names with no trooper in the portal, for Admins only (null otherwise).
             'kept' => $this->scope->isAdmin($request->user()) ? $this->kept->all()->map(fn (KeptGameIdentity $row) => [
                 'id' => $row->id,

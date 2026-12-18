@@ -433,6 +433,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/docs/tutorial', [DocsController::class, 'tutorial'])->name('docs.tutorial');
     Route::get('/docs/{section}/{slug}', [DocsController::class, 'show'])
         ->where(['section' => '[a-z0-9-]+', 'slug' => '[a-z0-9-]+'])->name('docs.show');
+    // "Did this answer your question?" under a guide: each press is logged with who pressed it, and only Admins see the
+    // log and the share of each answer. Not audited, but it writes, so it shares the audited-writes throttle.
+    Route::post('/docs/{section}/{slug}/feedback', [DocsController::class, 'feedback'])
+        ->where(['section' => '[a-z0-9-]+', 'slug' => '[a-z0-9-]+'])->middleware('throttle:audited-writes')->name('docs.feedback');
     Route::permanentRedirect('/documentation', '/docs');
     Route::permanentRedirect('/documentation/{path}', '/docs/{path}')->where('path', '.*');
 
