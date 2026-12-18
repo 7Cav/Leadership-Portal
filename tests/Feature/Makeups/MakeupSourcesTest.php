@@ -140,6 +140,30 @@ it('refuses a kind the section does not count, with the reason, and offers it gr
             ->has('makeupChoices.events', 2));
 });
 
+it('lists only sections of the trooper\'s own AO in the make-up picker unless the section ticks another game', function () {
+    $units = app(UnitRepository::class);
+    $reforger = Game::factory()->create(['name' => 'Reforger']);
+    $company = $units->create(UnitType::Company, 'Delta Company', 'D/1-7', $this->battalion->id);
+    $platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/D/1-7', $company->id);
+    $foreign = $units->create(UnitType::Section, '1st Section', '1/1/D/1-7', $platoon->id);
+    $units->setGame($company, $reforger->id);
+
+    $page = fn () => $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-11-14");
+
+    // Nothing set anywhere: every Squad section, never the Reforger one.
+    $page()->assertInertia(fn (Assert $page) => $page->where('makeupChoices.practices', [
+        ['sectionId' => $this->sibling->id, 'designation' => '2/1/A/1-7'],
+        ['sectionId' => $this->far->id, 'designation' => '1/1/B/2-7'],
+    ]));
+
+    // The section's own options tick another game: the Reforger section is offered too.
+    msSetOptions($this->section->id, [AccountabilityRules::SP_OWN_UNIT, AccountabilityRules::SP_BATTALION, AccountabilityRules::SP_OTHER_GAME]);
+    $page()->assertInertia(fn (Assert $page) => $page->where('makeupChoices.practices', [
+        ['sectionId' => $this->sibling->id, 'designation' => '2/1/A/1-7'],
+        ['sectionId' => $foreign->id, 'designation' => '1/1/D/1-7'],
+    ]));
+});
+
 it('counts operations and S7 classes on the default, so a battalion that sets options keeps them unless unticked', function () {
     expect(AccountabilityRules::defaultFor(UnitType::Section))->toContain(AccountabilityRules::OPERATION, AccountabilityRules::CLASS_TYPE);
 });
