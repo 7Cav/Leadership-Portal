@@ -210,6 +210,11 @@ describe('list and delete', function () {
         $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page->where('kept', null));
     });
 
+    it('offers the game filter to Admins only', function () {
+        $this->actingAs($this->admin)->get('/game-identities')->assertInertia(fn (Assert $page) => $page->where('gameFilter', true));
+        $this->actingAs($this->leader)->get('/game-identities')->assertInertia(fn (Assert $page) => $page->where('gameFilter', false));
+    });
+
     it('deletes a kept identity as an audited action with an optional reason, for Admins only', function () {
         $row = keptRow('Atkins.DS', KEPT_A);
 
