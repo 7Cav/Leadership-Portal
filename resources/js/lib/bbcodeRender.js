@@ -197,12 +197,17 @@ const TAGS = {
 
 // A table cell. Only an [XTABLE] cell can span columns ({td=colspan:3}); {@link expandXtable} hands that on with a mark
 // no post carries, so a [TD=colspan:3] written in a plain [TABLE], which the forum would not merge, stays text.
-const XTABLE_SPAN = /^\uE003span:(\d{1,2})$/;
+// Its background (bcolor), the dark band of a {{group_bar}}, is handed on the same way.
+const XTABLE_CELL = /^\uE003span:(\d{1,2});bg:(#[0-9a-f]{3}|#[0-9a-f]{6}|)$/i;
 function cell(tag, option) {
     if (option === undefined) return { tag };
-    const span = Number(option.match(XTABLE_SPAN)?.[1] ?? 0);
+    const match = option.match(XTABLE_CELL);
+    if (!match) return null;
+    const span = Number(match[1]);
+    const attrs = span > 1 ? { colspan: String(span) } : {};
+    const style = match[2] ? { backgroundColor: match[2].toLowerCase() } : {};
 
-    return span > 1 ? { tag, attrs: { colspan: String(span) } } : null;
+    return { tag, ...(span > 1 ? { attrs } : {}), ...(match[2] ? { style } : {}) };
 }
 
 /**
@@ -397,10 +402,11 @@ export function parseBbcode(source) {
 // its rows and cells in braces, each cell perhaps with options ({td=width:120;align:center}). A post pasted from the forum
 // keeps it as written; for the preview, each complete [XTABLE] is read as the [TABLE] it draws: {thead} and {tbody} go,
 // rows and cells become [TR], [TD] and [TH], and the options are dropped, since the preview sizes a table itself, all but
-// a cell's colspan. Only the braces inside a closed [XTABLE] are read, so braces anywhere else stay text.
+// a cell's colspan and background colour. Only the braces inside a closed [XTABLE] are read, so braces anywhere else stay text.
 const XTABLE = /\[xtable(?:=[^\]\r\n]*)?\]([\s\S]*?)\[\/xtable\]/gi;
 const XTABLE_PART = /\{(\/?)(thead|tbody|tfoot|tr|td|th)(=[^{}\r\n]*)?\}/gi;
 const XTABLE_COLSPAN = /(?:^=|[|;])\s*colspan\s*:\s*(\d{1,2})\s*(?:[|;]|$)/i;
+const XTABLE_BCOLOR = /(?:^=|[|;])\s*bcolor\s*:\s*(#[0-9a-f]{3}|#[0-9a-f]{6})\s*(?:[|;]|$)/i;
 
 export function expandXtable(source) {
     if (!/\[xtable/i.test(source)) return source;
@@ -410,9 +416,11 @@ export function expandXtable(source) {
             const lower = name.toLowerCase();
             if (['thead', 'tbody', 'tfoot'].includes(lower)) return '';
             // A cell's colspan is kept, since it decides the table's shape; the other options are dropped.
-            const span = !slash && (lower === 'td' || lower === 'th') && options ? Number(options.match(XTABLE_COLSPAN)?.[1] ?? 0) : 0;
+            const cellOptions = !slash && (lower === 'td' || lower === 'th') && options;
+            const span = cellOptions ? Number(options.match(XTABLE_COLSPAN)?.[1] ?? 0) : 0;
+            const band = cellOptions ? (options.match(XTABLE_BCOLOR)?.[1] ?? '') : '';
 
-            return span > 1 ? `[${lower}=\uE003span:${span}]` : `[${slash}${lower}]`;
+            return span > 1 || band ? `[${lower}=\uE003span:${Math.max(span, 1)};bg:${band}]` : `[${slash}${lower}]`;
         });
 
         return `[table]${body}[/table]`;

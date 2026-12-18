@@ -375,6 +375,15 @@ describe('rollcallContext roles and order (the owner, 2026-10-16)', () => {
         expect(rows({ show: true, order: 'by_fireteam' }).map((row) => row.name)).toEqual(['Sl.E', 'Asl.C', 'Ftl.B', 'Member.D', 'Senior.F', 'Able.A']);
     });
 
+    it('names each fireteam for its group bar, starting a group at its leader only in the by-fireteam order (18DEC26)', () => {
+        const byTeam = rows({ show: true, order: 'by_fireteam' });
+        expect(byTeam.map((row) => [row.name, row.group, row.group_start, row.group_bar !== ''])).toEqual([
+            ['Sl.E', '', false, false], ['Asl.C', '', false, false], ['Ftl.B', 'Alpha', true, true], ['Member.D', 'Alpha', false, false], ['Senior.F', '', false, false], ['Able.A', '', false, false],
+        ]);
+        expect(rows({ show: true, order: 'leaders_first' }).some((row) => row.group_start || row.group_bar)).toBe(false);
+        expect(rows().every((row) => row.group === '')).toBe(true);
+    });
+
     it("names an SL or ASL who leads a fireteam by both, the SL's fireteam first, in the WW2 alphabet for B/ACD", () => {
         const squad = SQUAD.map((row) => (row.role === 'sl' || row.role === 'asl' ? { ...row, leadsFireteam: true } : row));
 
@@ -424,14 +433,29 @@ describe('flights in the post (17DEC26)', () => {
         const context = ctx({ show: true, order: 'by_fireteam' });
 
         expect(context.flights_shown).toBe(true);
-        expect(context.fireteams_shown).toBe(false);
-        expect(context.troopers.map((row) => [row.name, row.flight, row.flight_number, row.is_flight_lead, row.flight_start, row.role])).toEqual([
-            ['Sl.B', '1-1', '1', true, true, 'Section Leader (Flight Lead)'],
-            ['Wing.D', '1-2', '1', false, false, ''],
-            ['Lead.E', '2-1', '2', true, true, 'Flight Lead'],
-            ['Pvt.A', '2-2', '2', false, false, ''],
-            ['Spare.F', '', '', false, false, ''],
+        // The Role column a template writes for fireteams lists the flight leads, and the row number is the seat.
+        expect(context.fireteams_shown).toBe(true);
+        expect(context.troopers.map((row) => [row.name, row.n, row.flight, row.flight_number, row.is_flight_lead, row.flight_start, row.role])).toEqual([
+            ['Sl.B', '1-1', '1-1', '1', true, true, 'Section Leader (Flight Lead)'],
+            ['Wing.D', '1-2', '1-2', '1', false, false, ''],
+            ['Lead.E', '2-1', '2-1', '2', true, true, 'Flight Lead'],
+            ['Pvt.A', '2-2', '2-2', '2', false, false, ''],
+            ['Spare.F', '-', '', '', false, false, ''],
         ]);
+    });
+
+    it('shows flights in a template written for fireteams, with no change to it (18DEC26)', () => {
+        const body = '{{#fireteams_shown}}[Role]{{/fireteams_shown}}{{#troopers}}{{n}} {{name}}{{#fireteams_shown}} {{role}}{{/fireteams_shown}};{{/troopers}}';
+        const out = rollcallPost(resolved(body), { ...input(FLIGHT), fireteams: { flights: true, show: true, order: 'by_fireteam' } });
+
+        expect(out.text).toBe('[Role]1-1 Sl.B Section Leader (Flight Lead);1-2 Wing.D ;2-1 Lead.E Flight Lead;2-2 Pvt.A ;- Spare.F ;');
+    });
+
+    it('numbers the rows from 1 while the flights are hidden or nobody has a seat', () => {
+        expect(ctx({ show: false }).troopers.map((row) => row.n)).toEqual(['1', '2', '3', '4', '5']);
+        const empty = rollcallContext({ ...input(FLIGHT.map((trooper) => ({ ...trooper, flight: null, seat: null }))), fireteams: { flights: true, show: true, order: 'by_fireteam' } });
+        expect(empty.troopers.map((row) => row.n)).toEqual(['1', '2', '3', '4', '5']);
+        expect(empty.fireteams_shown).toBe(false);
     });
 
     it('prints no seat while flights are hidden, or in a section that groups by fireteams', () => {
@@ -442,6 +466,17 @@ describe('flights in the post (17DEC26)', () => {
         const fireteams = rollcallContext({ ...input(FLIGHT), fireteams: { show: true, order: 'by_fireteam' } });
         expect(fireteams.flights_shown).toBe(false);
         expect(fireteams.troopers.every((row) => row.flight === '')).toBe(true);
+    });
+
+    it('names flight 1 Alpha and flight 2 Bravo for the group bar, a bar above each flight (18DEC26)', () => {
+        const body = '[XTABLE]{tr}{th}#{/th}{th}Name{/th}{/tr}{{#troopers}}{{group_bar}}{tr}{td}{{n}}{/td}{td}{{name}}{/td}{/tr}{{/troopers}}[/XTABLE]';
+        const out = rollcallPost(resolved(body), { ...input(FLIGHT), fireteams: { flights: true, show: true, order: 'by_fireteam' } });
+
+        expect(ctx({ show: true, order: 'by_fireteam' }).troopers.map((row) => row.group)).toEqual(['Alpha', 'Alpha', 'Bravo', 'Bravo', '']);
+        expect(out.text).toBe(
+            '[XTABLE]{tr}{th}#{/th}{th}Name{/th}{/tr}{tr}{td=colspan:2|bcolor:#2a2a2a}[B][COLOR=rgb(97, 189, 109)]Alpha[/COLOR][/B]{/td}{/tr}{tr}{td}1-1{/td}{td}Sl.B{/td}{/tr}{tr}{td}1-2{/td}{td}Wing.D{/td}{/tr}' +
+                '{tr}{td=colspan:2|bcolor:#2a2a2a}[B][COLOR=rgb(61, 142, 185)]Bravo[/COLOR][/B]{/td}{/tr}{tr}{td}2-1{/td}{td}Lead.E{/td}{/tr}{tr}{td}2-2{/td}{td}Pvt.A{/td}{/tr}{tr}{td}-{/td}{td}Spare.F{/td}{/tr}[/XTABLE]',
+        );
     });
 
     it('breaks the table per flight through a template', () => {

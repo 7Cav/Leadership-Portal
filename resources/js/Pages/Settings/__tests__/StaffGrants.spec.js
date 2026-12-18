@@ -60,6 +60,18 @@ describe('Settings/StaffGrants', () => {
         await wrapper.find(`[data-testid="${testid}"]`).setValue(text);
     };
 
+    it('has Who can sign in as a second tab for an Admin, and no tabs for anyone else', () => {
+        const admin = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: true } });
+        const links = admin.get('[data-testid="staff-grants-tabs"]').findAll('a').map((a) => [a.text(), a.attributes('href'), a.attributes('aria-current') ?? null]);
+        expect(links).toEqual([
+            ['Grants', '/settings/staff-grants', 'page'],
+            ['Who can sign in', '/settings/who-can-sign-in', null],
+        ]);
+
+        const reader = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: false } });
+        expect(reader.find('[data-testid="staff-grants-tabs"]').exists()).toBe(false);
+    });
+
     it('lists the people with grants, one grant holder open on the right with each grant as a card', async () => {
         const wrapper = mount(StaffGrants, { props: { grants: GRANTS, units: UNITS, users: USERS, isAdmin: false } });
 

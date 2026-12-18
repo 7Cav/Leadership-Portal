@@ -84,6 +84,9 @@ beforeEach(function () {
     $this->battalionStaff = wcsTrooper(['billet' => '1-7 S1 Clerk'], $this->battalion);
     $this->companyStaff = wcsTrooper(['billet' => 'Company Clerk'], $this->company);
     $this->devcomLead = wcsTrooper(['billet' => 'DEVCOM Lead']);
+    // A listed title held as a secondary billet lets its holder in like a primary one; a plain secondary does not.
+    $this->secondaryLsc = wcsTrooper(['billet' => 'Rifleman', 'secondary_billets' => ['NCOA Instructor', 'Lead Support Coordinator']], $this->section);
+    $this->secondaryOnly = wcsTrooper(['billet' => 'Rifleman', 'secondary_billets' => ['NCOA Instructor']], $this->section);
     $this->psg = wcsTrooper(['billet' => 'Platoon Sergeant 1/A/1-7'], $this->platoon);
     $this->rifleman = wcsTrooper(['billet' => 'Rifleman'], $this->section);
     $this->riflemanUser = wcsAccount($this->rifleman);
@@ -107,6 +110,8 @@ it('lists every serving trooper with each role that lets them sign in', function
         ->and(wcsReasons($props, $this->companyStaff))->toBe(['hq_staff A/1-7'])
         ->and(wcsReasons($props, $this->devcomLead))->toBe(['title DEVCOM Lead'])
         ->and(wcsReasons($props, $this->psg))->toBe(['title PSG', 'hq_staff 1/A/1-7'])
+        ->and(wcsReasons($props, $this->secondaryLsc))->toBe(['title Lead Support Coordinator'])
+        ->and(wcsReasons($props, $this->secondaryOnly))->toBe([])
         ->and(wcsReasons($props, $this->rifleman))->toBe([]);
 
     $people = collect($props['people']);
@@ -114,7 +119,9 @@ it('lists every serving trooper with each role that lets them sign in', function
         ->and($people->firstWhere('key', "t{$this->newLeader->id}")['account'])->toBeFalse()
         ->and($people->firstWhere('key', "t{$this->rifleman->id}")['account'])->toBeTrue()
         ->and($props['servingCount'])->toBe(Trooper::query()->whereIn('status', TrooperStatus::servingValues())->count())
-        ->and($props['ruleOn'])->toBeTrue();
+        ->and($props['ruleOn'])->toBeTrue()
+        ->and($people->firstWhere('key', "t{$this->secondaryLsc->id}")['secondaryBillets'])->toBe(['NCOA Instructor', 'Lead Support Coordinator'])
+        ->and($people->firstWhere('key', "t{$this->rifleman->id}")['secondaryBillets'])->toBe([]);
 });
 
 it('agrees with the sign-in rule for every person it lists', function () {
@@ -142,7 +149,9 @@ it('shows who holds each title that counts by name, and a title nobody holds', f
         ->and($titles['DEVCOM Lead']['kind'])->toBe('listed')
         ->and(collect($titles['S6 1IC']['holders'])->pluck('trooperId')->all())->toBe([$this->s6->id])
         ->and(collect($titles['DEVCOM Lead']['holders'])->pluck('trooperId')->all())->toBe([$this->devcomLead->id])
-        ->and($titles['Lead Support Coordinator']['holders'])->toBe([]);
+        ->and(collect($titles['Lead Support Coordinator']['holders'])->pluck('trooperId')->all())->toBe([$this->secondaryLsc->id])
+        ->and($titles['Lead Support Coordinator']['holders'][0]['billet'])->toBe('Lead Support Coordinator')
+        ->and($titles['RDC Commander']['holders'])->toBe([]);
 });
 
 it('says when the sign-in rule is off', function () {

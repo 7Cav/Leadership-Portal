@@ -140,6 +140,7 @@ class SyncRosterHandler
                     'username' => $entry->username,
                     'forum_user_id' => $entry->forumUserId,
                     'billet' => $entry->billet,
+                    'secondary_billets' => $entry->secondaryBillets,
                     'mos' => $entry->mos,
                     'tis' => $entry->tis,
                     'tig' => $entry->tig,
