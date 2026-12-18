@@ -350,8 +350,11 @@ const rows = computed(() => {
     return out;
 });
 
-// A lead's row reads as the command they hold in this unit ("SL", "Acting PL"), whatever their own billet says.
-const billetText = (row) => (row.lead && row.trooper.role ? row.trooper.role : row.trooper.billet ? billetLabel(row.trooper.billet) : 'No billet on record');
+// A lead's row reads as the command they hold in this unit ("SL", "Acting PL"), whatever their own billet says. So does
+// an acting lead's own row (18DEC26): the ASL of a section with no SL reads "Acting SL", the PSG of a platoon with no PL
+// "Acting PL". Their own billet stays on the hover.
+const billetText = (row) =>
+    (row.lead || row.trooper.role?.startsWith('Acting ')) && row.trooper.role ? row.trooper.role : row.trooper.billet ? billetLabel(row.trooper.billet) : 'No billet on record';
 
 const shownCount = computed(() => rows.value.filter((r) => r.kind === 'member' && !r.lead).length);
 // Troopers in folded sections still match: Collapse all folds them away, it does not filter them out.
