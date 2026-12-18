@@ -10,8 +10,11 @@ use Illuminate\Database\Eloquent\Collection;
  */
 interface GuideFeedbackRepository
 {
-    /** Log one press by the user on the guide `{section}/{slug}`. */
-    public function record(int $userId, string $guide, bool $helpful): GuideFeedback;
+    /**
+     * Log one press by the user on the guide `{section}/{slug}`, only when it changes their answer: null, logging
+     * nothing, when their latest press on the guide was the same answer.
+     */
+    public function record(int $userId, string $guide, bool $helpful): ?GuideFeedback;
 
     /**
      * The guide's presses, newest first, each with its user, at most `$limit`.

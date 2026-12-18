@@ -89,9 +89,9 @@ class DocsController extends Controller
     }
 
     /**
-     * A press of "Did this answer your question?" under a guide the reader may read: logged with who pressed it. Not
-     * logged while an Admin acts as someone, so the log only ever names the person who pressed (a view as refuses every
-     * write already). Not audited: it changes nothing anyone works with, like a page visit.
+     * A press of "Did this answer your question?" under a guide the reader may read: logged with who pressed it, only
+     * when it changes their answer (the same answer again is not logged twice). Not logged while an Admin acts as
+     * someone, so the log only ever names the person who pressed (a view as refuses every write already). Not audited: it changes nothing anyone works with, like a page visit.
      */
     public function feedback(Request $request, string $section, string $slug): RedirectResponse
     {

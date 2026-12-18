@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { forumZulu } from '@/lib/forumDate';
 
-// "Did this answer your question?" (#410). Each press is logged with who pressed it (POST {guide}/feedback); No also
+// "Did this answer your question?" (#410). Each answer is logged with who gave it (POST {guide}/feedback; the same answer twice in a row is logged once); No also
 // sends the reader to the forum thread or mailto link S6 set (DOCS_FEEDBACK_URL), so what was missing reaches a person.
 // Admins see how readers answered: each answer's share of the people who answered, and every press.
 const props = defineProps({
@@ -65,7 +65,7 @@ const share = (part) => `${part.percent}% (${part.count})`;
 
             <details v-if="ratings.log.length" class="mt-2.5 group">
                 <summary class="cursor-pointer text-muted-foreground hover:text-foreground">Who answered</summary>
-                <p class="mt-2 text-caption text-muted-foreground">Each person counts once, by their latest answer. Every press is listed, newest first.</p>
+                <p class="mt-2 text-caption text-muted-foreground">Each person counts once, by their latest answer. The list shows each answer and each change, newest first.</p>
                 <table class="mt-2 w-full text-left tabular-nums" data-testid="guide-ratings-log">
                     <thead class="text-caption text-muted-foreground">
                         <tr>

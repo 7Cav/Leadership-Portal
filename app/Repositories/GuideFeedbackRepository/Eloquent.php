@@ -8,8 +8,17 @@ use Illuminate\Database\Eloquent\Collection;
 
 class Eloquent implements GuideFeedbackRepository
 {
-    public function record(int $userId, string $guide, bool $helpful): GuideFeedback
+    public function record(int $userId, string $guide, bool $helpful): ?GuideFeedback
     {
+        $latest = GuideFeedback::query()
+            ->where('user_id', $userId)
+            ->where('guide', $guide)
+            ->orderByDesc('id')
+            ->value('helpful');
+        if ($latest !== null && (bool) $latest === $helpful) {
+            return null;
+        }
+
         return GuideFeedback::query()->create([
             'user_id' => $userId,
             'guide' => $guide,
