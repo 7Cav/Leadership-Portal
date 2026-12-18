@@ -49,7 +49,7 @@ it('tells the battalion\'s serving HQ staff when an Admin changes a unit under i
     $row = bellOf($this->bnStaff)->sole();
     expect($row->type)->toBe(AccountabilityChanged::class)
         ->and($row->data['message'])->toBe("Hale.S changed 1/A/1-7's accountability options to: Section practice in own unit, FTX.")
-        ->and($row->data['url'])->toBe("/roster/{$platoon->id}?view=admin")
+        ->and($row->data['url'])->toBe("/unit-settings/{$platoon->id}")
         ->and($row->read_at)->toBeNull()
         ->and(bellOf($this->bnStaff2))->toHaveCount(1)
         ->and(bellOf($this->gone))->toHaveCount(0)
