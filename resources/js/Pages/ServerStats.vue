@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { PhCaretDown } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
@@ -9,11 +9,14 @@ import EmptyState from '@/components/EmptyState.vue';
 import NoValue from '@/components/NoValue.vue';
 import Figure from '@/components/patterns/Figure.vue';
 import FiguresRow from '@/components/patterns/FiguresRow.vue';
+import FloatingTip from '@/components/patterns/FloatingTip.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
+import PageTabs from '@/components/patterns/PageTabs.vue';
 import { forumDate, forumZulu } from '@/lib/forumDate';
 
 // Server stats: who plays on the regiment's game servers, public and training, from the hourly reads
-// (`portal:collect-server-stats`). Filters in one row of chips (span, game, server), then the headline figures, players
+// (`portal:collect-server-stats`). An Admin reads it as the third tab of Games and servers (`tabs`); anyone else as a
+// page of its own. Filters in one row of chips (span, game, server), then the headline figures, players
 // per day, the busiest hours, the top players and how each server's reads are going. A player is shown by the name they
 // were last seen under, a member also by their Cav name; a platform ID never reaches the page.
 //
@@ -36,7 +39,19 @@ const props = defineProps({
     heatmap: { type: Array, required: true },
     enabled: { type: Boolean, required: true },
     retentionDays: { type: Number, required: true },
+    // Admin only, else null: `{ games, servers }`, the counts on Games and servers' other two tabs.
+    tabs: { type: Object, default: null },
 });
+
+const TABS = computed(() =>
+    props.tabs
+        ? [
+              { id: 'games', label: 'Games', href: '/settings/games', count: props.tabs.games },
+              { id: 'servers', label: 'Servers', href: '/settings/games?tab=servers', count: props.tabs.servers },
+              { id: 'stats', label: 'Server stats', href: '/settings/server-stats' },
+          ]
+        : [],
+);
 
 const SPAN_LABELS = { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days', all: 'Everything kept' };
 const WHO = [
@@ -49,7 +64,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function apply(change) {
     const next = { ...props.filters, ...change };
     const query = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== null && value !== '' && !(key === 'span' && value === '30') && !(key === 'who' && value === 'all')));
-    router.get('/server-stats', query, { preserveState: true, preserveScroll: true });
+    router.get('/settings/server-stats', query, { preserveState: true, preserveScroll: true });
 }
 
 const gameName = computed(() => props.games.find((game) => game.id === props.filters.game)?.name ?? 'Every game');
@@ -65,20 +80,75 @@ const number = (value) => new Intl.NumberFormat('en-US').format(value);
 const hoursAndMinutes = (minutes) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 
 // Players per day: one stacked bar a day, members at the base. The colours are this page's two series (members,
-// guests), checked for colour-blind separation in both themes; values sit in the hover title and the table under it.
+// guests), checked for colour-blind separation in both themes. Drawn in HTML, not a stretched SVG, so a bar keeps its
+// corners at any width (an SVG scaled to the card bent a few days' bars into ovals, 18DEC26) and never grows wider than
+// a bar should. Values sit in the floating tip, at once on hover or focus, and in the table under the chart.
 const dailyMax = computed(() => Math.max(1, ...props.daily.map((day) => day.members + day.guests)));
-const CHART_HEIGHT = 120;
-const barWidth = computed(() => Math.max(3, Math.min(18, Math.floor(720 / Math.max(props.daily.length, 1)) - 2)));
-const chartWidth = computed(() => props.daily.length * (barWidth.value + 2));
-const barHeight = (value) => (value / dailyMax.value) * CHART_HEIGHT;
-const dayTitle = (day) => `${forumDate(`${day.day}T00:00:00Z`)}: ${day.members + day.guests} players (${day.members} members, ${day.guests} guests)`;
+const CHART_HEIGHT = 140;
+// The surface gap between the two segments of a bar.
+const SEGMENT_GAP = 2;
+// A day with players always shows at least a sliver.
+const px = (value) => (value > 0 ? Math.max(2, (value / dailyMax.value) * CHART_HEIGHT) : 0);
+const bars = computed(() =>
+    props.daily.map((day) => {
+        const members = px(day.members);
+        const guests = day.guests ? Math.max(1, px(day.guests) - (members ? SEGMENT_GAP : 0)) : 0;
+
+        return { day, members, guests, guestsAt: members ? members + SEGMENT_GAP : 0 };
+    }),
+);
+const dayLabel = (day) => forumDate(`${day.day}T00:00:00Z`);
+const dayAria = (day) => `${dayLabel(day)}: ${day.members + day.guests} players, ${day.members} members, ${day.guests} guests`;
 const firstTick = computed(() => props.daily[0]?.day ?? null);
 const lastTick = computed(() => props.daily[props.daily.length - 1]?.day ?? null);
+
+// The floating tip's series keys: the page's own colours, read off the page because the tip is drawn outside it.
+const page = ref(null);
+const seriesColour = (name) => (page.value ? getComputedStyle(page.value).getPropertyValue(`--stats-${name}`).trim() : undefined);
+
+const dailyChart = ref(null);
+function dailyTip(key) {
+    const day = props.daily[Number(key)];
+    if (!day) return null;
+
+    return {
+        title: dayLabel(day),
+        rows: [
+            ['Players', number(day.members + day.guests)],
+            ['Members', number(day.members), null, seriesColour('members')],
+            ['Guests', number(day.guests), null, seriesColour('guests')],
+        ],
+    };
+}
+
+// The chart is one stop for the keyboard: the arrow keys move from day to day (and Home, End), each showing its tip.
+const activeDay = ref(null);
+function stepDay(event) {
+    const last = props.daily.length - 1;
+    const now = activeDay.value ?? last;
+    const next = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    activeDay.value = Math.max(0, Math.min(last, next));
+    dailyChart.value?.querySelector(`[data-tip="${activeDay.value}"]`)?.focus();
+}
+const dayTabIndex = (index) => (index === (activeDay.value ?? props.daily.length - 1) ? 0 : -1);
 
 // The busiest hours: one hue, light to dark by the average players on. An hour never read stays empty.
 const heatMax = computed(() => Math.max(1, ...props.heatmap.flat().filter((value) => value !== null)));
 const heatStyle = (value) => (value === null ? {} : { backgroundColor: `color-mix(in oklab, var(--stats-members) ${Math.round(12 + (value / heatMax.value) * 88)}%, var(--card))` });
-const heatTitle = (day, hour, value) => `${DAYS[day]} ${String(hour).padStart(2, '0')}00Z: ${value === null ? 'not read' : `${value} players on average`}`;
+const hourLabel = (hour) => `${String(hour).padStart(2, '0')}00Z`;
+const heatTable = ref(null);
+function heatTip(key) {
+    const [day, hour] = key.split('-').map(Number);
+    const value = props.heatmap[day]?.[hour];
+    if (value === undefined) return null;
+
+    return {
+        title: `${DAYS[day]} ${hourLabel(hour)} to ${hourLabel((hour + 1) % 24)}`,
+        rows: value === null ? [['Not read', '']] : [['Players on average', number(value)]],
+    };
+}
 
 const readState = (read) => {
     if (!read) return { label: 'Not read yet', tone: 'text-muted-foreground' };
@@ -89,12 +159,16 @@ const readState = (read) => {
 </script>
 
 <template>
-    <Head title="Server stats · 7Cav Leadership Portal" />
+    <Head :title="tabs ? 'Games and servers · Server stats · 7Cav Leadership Portal' : 'Server stats · 7Cav Leadership Portal'" />
 
-    <div data-testid="server-stats-page" class="server-stats">
-        <PageHeader title="Server stats">
+    <div ref="page" data-testid="server-stats-page" class="server-stats">
+        <PageHeader :title="tabs ? 'Games and servers' : 'Server stats'">
             <template #meta>
                 Who plays on our game servers, public and training, read every hour. Kept for {{ retentionDays }} days.
+            </template>
+            <template v-if="tabs" #tabs>
+                <!-- The base line Games and servers draws under its tabs, so the row looks the same on all three. -->
+                <PageTabs :tabs="TABS" current="stats" label="Games and servers" testid="games-tabs" class="[&>nav]:shadow-[inset_0_-1px_0_var(--border)]" />
             </template>
         </PageHeader>
 
@@ -176,18 +250,35 @@ const readState = (read) => {
                     </ul>
                 </div>
                 <div class="rounded-md border border-border bg-card p-3">
-                    <svg :height="CHART_HEIGHT" :viewBox="`0 0 ${chartWidth} ${CHART_HEIGHT}`" preserveAspectRatio="none" role="img" aria-labelledby="daily-heading" class="block w-full">
-                        <line x1="0" :x2="chartWidth" :y1="CHART_HEIGHT - 0.5" :y2="CHART_HEIGHT - 0.5" class="stroke-border" vector-effect="non-scaling-stroke" />
-                        <g v-for="(day, index) in daily" :key="day.day" :data-testid="`day-${day.day}`">
-                            <title>{{ dayTitle(day) }}</title>
-                            <rect :x="index * (barWidth + 2)" y="0" :width="barWidth" :height="CHART_HEIGHT" fill="transparent" />
-                            <rect v-if="day.members" :x="index * (barWidth + 2)" :y="CHART_HEIGHT - barHeight(day.members)" :width="barWidth" :height="barHeight(day.members)" rx="2" class="fill-(--stats-members)" />
-                            <rect v-if="day.guests" :x="index * (barWidth + 2)" :y="CHART_HEIGHT - barHeight(day.members) - barHeight(day.guests)" :width="barWidth" :height="Math.max(0, barHeight(day.guests) - (day.members ? 2 : 0))" rx="2" class="fill-(--stats-guests)" />
-                        </g>
-                    </svg>
+                    <div
+                        ref="dailyChart"
+                        class="flex items-end gap-0.5 border-b border-border"
+                        :style="{ height: `${CHART_HEIGHT}px` }"
+                        role="group"
+                        aria-label="Players per day, one bar a day"
+                        data-testid="daily-chart"
+                        @keydown="stepDay"
+                    >
+                        <div
+                            v-for="(bar, index) in bars"
+                            :key="bar.day.day"
+                            class="daily-day group relative flex h-full min-w-0 flex-1 items-end justify-center rounded-t-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            :data-tip="index"
+                            :tabindex="dayTabIndex(index)"
+                            :aria-label="dayAria(bar.day)"
+                            :data-testid="`day-${bar.day.day}`"
+                            @focus="activeDay = index"
+                        >
+                            <div class="daily-bar relative w-full max-w-12" data-tip-anchor :style="{ height: `${bar.guestsAt + bar.guests || bar.members}px` }">
+                                <span v-if="bar.members" class="absolute inset-x-0 bottom-0 bg-(--stats-members)" :class="bar.guests ? '' : 'rounded-t-sm'" :style="{ height: `${bar.members}px` }" data-testid="bar-members" />
+                                <span v-if="bar.guests" class="absolute inset-x-0 rounded-t-sm bg-(--stats-guests)" :style="{ bottom: `${bar.guestsAt}px`, height: `${bar.guests}px` }" data-testid="bar-guests" />
+                            </div>
+                        </div>
+                    </div>
+                    <FloatingTip :container="dailyChart" :resolve="dailyTip" testid="daily-tip" />
                     <div class="mt-1 flex justify-between text-micro text-muted-foreground" aria-hidden="true">
                         <span>{{ firstTick && forumDate(`${firstTick}T00:00:00Z`) }}</span>
-                        <span>Most: {{ dailyMax }}</span>
+                        <span>Most: {{ number(dailyMax) }}</span>
                         <span>{{ lastTick && forumDate(`${lastTick}T00:00:00Z`) }}</span>
                     </div>
                     <table class="sr-only">
@@ -203,7 +294,7 @@ const readState = (read) => {
             <section class="mb-8" aria-labelledby="heat-heading" data-testid="heatmap">
                 <h2 id="heat-heading" class="mb-2 text-section font-semibold">Busiest hours <span class="font-normal text-muted-foreground">(average players on, Zulu)</span></h2>
                 <div class="overflow-x-auto rounded-md border border-border bg-card p-3">
-                    <table class="border-separate border-spacing-0.5 text-micro">
+                    <table ref="heatTable" class="border-separate border-spacing-0.5 text-micro">
                         <thead>
                             <tr>
                                 <th scope="col"><span class="sr-only">Day</span></th>
@@ -213,12 +304,13 @@ const readState = (read) => {
                         <tbody>
                             <tr v-for="(row, day) in heatmap" :key="day">
                                 <th scope="row" class="pr-2 text-left font-normal text-muted-foreground">{{ DAYS[day] }}</th>
-                                <td v-for="(value, hour) in row" :key="hour" :title="heatTitle(day, hour, value)" :style="heatStyle(value)" class="h-6 w-6 rounded-sm border border-border/60" :data-testid="`heat-${day}-${hour}`">
+                                <td v-for="(value, hour) in row" :key="hour" :data-tip="`${day}-${hour}`" :style="heatStyle(value)" class="heat-cell h-6 w-6 rounded-sm border border-border/60" :data-testid="`heat-${day}-${hour}`">
                                     <span class="sr-only">{{ value === null ? 'not read' : value }}</span>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
+                    <FloatingTip :container="heatTable" :resolve="heatTip" testid="heat-tip" />
                 </div>
             </section>
 
@@ -299,6 +391,22 @@ const readState = (read) => {
 </template>
 
 <style scoped>
+/* The hovered or focused day lifts: a wash behind its column, so the reader sees which day the tip is for. */
+.daily-day:hover,
+.daily-day:focus-visible {
+    background-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+.daily-day:hover .daily-bar,
+.daily-day:focus-visible .daily-bar {
+    filter: brightness(1.12);
+}
+
+.heat-cell:hover {
+    outline: 1px solid var(--foreground);
+    outline-offset: -1px;
+}
+
 /* The page's two series, members and guests: checked for colour-blind separation against the card in each theme. */
 .server-stats {
     --stats-members: #397aac;
