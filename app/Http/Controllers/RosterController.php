@@ -42,6 +42,7 @@ use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\CountingMark;
+use App\Repositories\LeadStandin;
 use App\Repositories\SyncRunRepository;
 use App\Repositories\TrooperPlacementRepository;
 use App\Repositories\TrooperRepository;
@@ -361,6 +362,11 @@ class RosterController extends Controller
         $unitLeads = $this->leads->leadsOf($subtree->pluck('id')->all());
         // An empty HQ is run by the HQ above (17DEC26): its team fills the slots in chain-of-command order.
         $fromAbove = $this->hqFromAbove->of($subtree);
+        // A unit with its lead billet empty and someone else of its command team serving is led by the next of them
+        // (18DEC26): the XO is its Acting CO, for the places that name one leader.
+        $leaderless = $subtree->reject(fn (Unit $u) => $unitLeads->has($u->id) || $fromAbove->has($u->id));
+        $leaderlessTeams = $this->commands->teamsOf($leaderless->pluck('id')->values()->all());
+        $standins = $leaderless->mapWithKeys(fn (Unit $u) => [$u->id => LeadStandin::pick($u->type, $leaderlessTeams->get($u->id, collect()))])->filter();
 
         $paths = $subtree->mapWithKeys(fn (Unit $u) => [$u->id => $u->path]);
         $sectionOf = $placed->mapWithKeys(fn (Trooper $t) => [$t->id => $t->primary_section_id]);
@@ -387,7 +393,7 @@ class RosterController extends Controller
             }
         }
 
-        $units = $subtree->map(function (Unit $u) use ($rowsBySection, $paths, $unitLeads, $fromAbove, $headcounts, $headerGuidons, $slots) {
+        $units = $subtree->map(function (Unit $u) use ($rowsBySection, $paths, $unitLeads, $fromAbove, $standins, $headcounts, $headerGuidons, $slots) {
             // The unit's troopers are those whose section sits anywhere under it.
             $within = [];
             foreach ($rowsBySection as $section => $rows) {
@@ -403,7 +409,9 @@ class RosterController extends Controller
                 // A unit filled from above names only its acting lead here, the top slot (17DEC26).
                 'leader' => ($lead = $unitLeads->get($u->id))
                     ? [...$this->person($lead->trooper), 'source' => $lead->source]
-                    : (($top = $fromAbove->get($u->id)[0] ?? null) === null ? null : [...$this->person($top->trooper), 'source' => 'above', 'role' => $top->tag(), 'via' => $top->via()]),
+                    : (($top = $fromAbove->get($u->id)[0] ?? null) !== null
+                        ? [...$this->person($top->trooper), 'source' => 'above', 'role' => $top->tag(), 'via' => $top->via()]
+                        : (($standin = $standins->get($u->id)) === null ? null : [...$this->person($standin->trooper), 'source' => 'standin', 'role' => 'Acting '.CommandRole::leadOf($u->type)?->value])),
                 'kpis' => [...$this->kpiProps($this->kpis->sum($within)), 'strength' => $headcounts->get($u->id, 0)],
                 'headerGuidon' => $headerGuidons[$u->id] ?? null,
                 'practiceSlot' => $slots[$u->id] ?? null,
@@ -534,7 +542,7 @@ class RosterController extends Controller
             $lead = $unitLeads->get($row['id']);
             $unit = $byId->get($row['id']);
             $filled = $fromAbove->get($row['id']);
-            if ($lead === null && $unit !== null && $filled !== null) {
+            if ($unit !== null && $filled !== null) {
                 return [
                     ...$row,
                     'leaderRow' => $filledRow($filled[0], $unit),
