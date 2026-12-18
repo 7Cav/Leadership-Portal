@@ -305,6 +305,27 @@ export function insertEmoji(source, start, end, code) {
     return replace(source, start, end, before + code + after);
 }
 
+// The divider line as the forum's own editor writes it.
+export const RULE = '[hr][/hr]';
+
+/**
+ * A divider line on a line of its own at the cursor, in place of the selection: a line end goes before it when the
+ * cursor is in the middle of a line, and the cursor goes to the start of the line after it. Not between a table's rows
+ * or cells, where the forum does not show one.
+ *
+ * @returns {Edited | null}
+ */
+export function insertRule(source, start, end) {
+    const before = start > 0 && !/\n$/.test(source.slice(0, start)) ? '\n' : '';
+    const following = source.slice(end).match(/^\r?\n/)?.[0] ?? '';
+    const text = before + RULE + (following ? '' : '\n');
+    const result = replace(source, start, end, text);
+    if (!result) return null;
+    const caret = result.end + following.length;
+
+    return { ...result, start: caret, end: caret };
+}
+
 const TABLE = `[table]
 [tr][th]#[/th][th]Name[/th][th]Signed RC[/th][th]Attended SP[/th][/tr]
 {{#troopers}}[tr][td]{{n}}[/td][td]{{display_name}}[/td][td]{{rc}}[/td][td]{{sp}}[/td][/tr]

@@ -11,7 +11,8 @@
 //   { type: 'text', text }
 //   { type: 'br' }
 //   { type: 'element', tag, kind, attrs, style, children }   `kind` is the BBCode name, `tag` the HTML element; the
-//                                                              style of an [IMG width=".." height=".."] holds its sizes
+//                                                              style of an [IMG width=".." height=".."] holds its sizes,
+//                                                              that of a [TD width=".."] its width
 //   { type: 'quote-by', text }                                 the "name said:" line of a [QUOTE=name]
 
 const ALIGN = { center: 'center', left: 'left', right: 'right', justify: 'justify' };
@@ -30,8 +31,9 @@ const TABLE_PARTS = new Set(['table', 'tr']);
 const TRIM_END = new Set([...BLOCK, 'li', 'td', 'th']);
 
 // One opening or closing tag. The option stops at "]" or a line end, so a broken tag cannot run on through the post. The
-// second form is XenForo's [IMG width="322px" height="auto"], and a table cell's [TD colspan="3"], the tags here that
-// take named options: a cell's are read past, as a plain [TABLE] cannot merge cells.
+// second form is XenForo's [IMG width="322px" height="auto"], and a table cell's [TD colspan="3"] or [TD width="25%"],
+// the tags here that take named options: of a cell's, only its width is read ({@link cellWidth}), as a plain [TABLE]
+// cannot merge cells.
 export const TAG = /\[(\/?)([a-z]+|\*)(?:=([^\]\r\n]*))?\]|\[(img|td|th)(\s[^\]\r\n]*)\]/gi;
 
 // The largest side, in pixels, an [IMG] may be given.
@@ -123,6 +125,30 @@ export function safeImageSide(value) {
     return null;
 }
 
+// A cell's width as the forum's editor writes it when a column is dragged narrower or wider (18DEC26): a percentage of
+// the table, `[TD width="22.5%"]`, or pixels, `[TH width="120px"]`, quoted or not. The forum drops a width with no unit.
+const CELL_WIDTH = /(?:^|\s)width=(?:"([^"]*)"|'([^']*)'|([^\s"'\]]+))/i;
+const CELL_SIZE = /^(\d{1,4}(?:\.\d{1,4})?)(px|%)$/i;
+// The widest a cell may be given, past which the preview leaves it to the table.
+const MAX_CELL_PX = 2000;
+
+/**
+ * A table cell's width among its options (what follows `[td` in `[td width="25%"]`): `25%` or `120px`, or null when it
+ * has none the forum would take. Its other options (a colspan) are read past.
+ *
+ * @returns {string | null}
+ */
+export function cellWidth(options) {
+    const found = String(options ?? '').match(CELL_WIDTH);
+    const size = (found?.[1] ?? found?.[2] ?? found?.[3] ?? '').trim().match(CELL_SIZE);
+    if (!size) return null;
+    const amount = Number(size[1]);
+    const unit = size[2].toLowerCase();
+    if (amount <= 0 || amount > (unit === '%' ? 100 : MAX_CELL_PX)) return null;
+
+    return `${amount}${unit}`;
+}
+
 /**
  * The sizes in an [IMG]'s options, as the forum takes them: `width` and `height`, each at most once, in any order,
  * separated by spaces, quoted or not, each a size {@link safeImageSide} accepts (`auto` keeps that side in proportion to the other). Null for
@@ -197,12 +223,17 @@ const TAGS = {
 
 // A table cell. Only an [XTABLE] cell can span columns ({td=colspan:3}); {@link expandXtable} hands that on with a mark
 // no post carries, so a [TD=colspan:3] written in a plain [TABLE], which the forum would not merge, stays text.
-const XTABLE_SPAN = /^\uE003span:(\d{1,2})$/;
+// Its background (bcolor), the dark band of a {{group_bar}}, is handed on the same way.
+const XTABLE_CELL = /^\uE003span:(\d{1,2});bg:(#[0-9a-f]{3}|#[0-9a-f]{6}|)$/i;
 function cell(tag, option) {
     if (option === undefined) return { tag };
-    const span = Number(option.match(XTABLE_SPAN)?.[1] ?? 0);
+    const match = option.match(XTABLE_CELL);
+    if (!match) return null;
+    const span = Number(match[1]);
+    const attrs = span > 1 ? { colspan: String(span) } : {};
+    const style = match[2] ? { backgroundColor: match[2].toLowerCase() } : {};
 
-    return span > 1 ? { tag, attrs: { colspan: String(span) } } : null;
+    return { tag, ...(span > 1 ? { attrs } : {}), ...(match[2] ? { style } : {}) };
 }
 
 /**
@@ -233,6 +264,8 @@ export function parseBbcode(source) {
     let last = 0;
     // A line break straight after a block (or straight inside one) is part of the layout, not a blank line.
     let trimNext = false;
+    // Where the last [HR] ended, so the line end after an [HR][/HR] is layout as it is after an [HR] alone.
+    let ruleEnd = -1;
 
     const top = () => stack.at(-1);
 
@@ -298,7 +331,10 @@ export function parseBbcode(source) {
         last = match.index + raw.length;
 
         if (slash) {
-            if (name === 'hr') continue;
+            if (name === 'hr') {
+                trimNext = match.index === ruleEnd;
+                continue;
+            }
             const index = stack.findLastIndex((frame, at) => at > 0 && frame.kind === (name === '*' ? 'li' : name));
             if (index === -1) {
                 literal(raw);
@@ -315,6 +351,7 @@ export function parseBbcode(source) {
             if (TABLE_PARTS.has(top().kind)) continue;
             top().children.push({ type: 'element', tag: 'hr', kind: 'hr', attrs: {}, style: {}, children: [] });
             trimNext = true;
+            ruleEnd = last;
             continue;
         }
 
@@ -366,7 +403,10 @@ export function parseBbcode(source) {
             continue;
         }
 
-        const node = { type: 'element', tag: spec.tag, kind: name === '*' ? 'li' : name, attrs: spec.attrs ?? {}, style: spec.style ?? {}, children: [], raw };
+        // A cell keeps the width the forum's editor gave its column.
+        const width = (name === 'td' || name === 'th') && match[5] !== undefined ? cellWidth(match[5]) : null;
+        const style = width ? { ...spec.style, width } : (spec.style ?? {});
+        const node = { type: 'element', tag: spec.tag, kind: name === '*' ? 'li' : name, attrs: spec.attrs ?? {}, style, children: [], raw };
         if (spec.by) node.children.push({ type: 'quote-by', text: `${spec.by} said:` });
         top().children.push(node);
         stack.push({ kind: node.kind, children: node.children, node });
@@ -391,10 +431,11 @@ export function parseBbcode(source) {
 // its rows and cells in braces, each cell perhaps with options ({td=width:120;align:center}). A post pasted from the forum
 // keeps it as written; for the preview, each complete [XTABLE] is read as the [TABLE] it draws: {thead} and {tbody} go,
 // rows and cells become [TR], [TD] and [TH], and the options are dropped, since the preview sizes a table itself, all but
-// a cell's colspan. Only the braces inside a closed [XTABLE] are read, so braces anywhere else stay text.
+// a cell's colspan and background colour. Only the braces inside a closed [XTABLE] are read, so braces anywhere else stay text.
 const XTABLE = /\[xtable(?:=[^\]\r\n]*)?\]([\s\S]*?)\[\/xtable\]/gi;
 const XTABLE_PART = /\{(\/?)(thead|tbody|tfoot|tr|td|th)(=[^{}\r\n]*)?\}/gi;
 const XTABLE_COLSPAN = /(?:^=|[|;])\s*colspan\s*:\s*(\d{1,2})\s*(?:[|;]|$)/i;
+const XTABLE_BCOLOR = /(?:^=|[|;])\s*bcolor\s*:\s*(#[0-9a-f]{3}|#[0-9a-f]{6})\s*(?:[|;]|$)/i;
 
 export function expandXtable(source) {
     if (!/\[xtable/i.test(source)) return source;
@@ -404,9 +445,11 @@ export function expandXtable(source) {
             const lower = name.toLowerCase();
             if (['thead', 'tbody', 'tfoot'].includes(lower)) return '';
             // A cell's colspan is kept, since it decides the table's shape; the other options are dropped.
-            const span = !slash && (lower === 'td' || lower === 'th') && options ? Number(options.match(XTABLE_COLSPAN)?.[1] ?? 0) : 0;
+            const cellOptions = !slash && (lower === 'td' || lower === 'th') && options;
+            const span = cellOptions ? Number(options.match(XTABLE_COLSPAN)?.[1] ?? 0) : 0;
+            const band = cellOptions ? (options.match(XTABLE_BCOLOR)?.[1] ?? '') : '';
 
-            return span > 1 ? `[${lower}=\uE003span:${span}]` : `[${slash}${lower}]`;
+            return span > 1 || band ? `[${lower}=\uE003span:${Math.max(span, 1)};bg:${band}]` : `[${slash}${lower}]`;
         });
 
         return `[table]${body}[/table]`;

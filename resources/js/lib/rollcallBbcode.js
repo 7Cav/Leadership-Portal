@@ -1,5 +1,5 @@
-import { previewContext, render, WEEK_JOIN } from './bbcode';
-import { fireteamNames, flightRoleLabel, leadsFlight, orderTroopers, roleLabel, seated, seatLabel } from './fireteams';
+import { groupBar, previewContext, render, WEEK_JOIN } from './bbcode';
+import { fireteamLetters, fireteamNames, flightRoleLabel, leadsFireteam, leadsFlight, letterName, orderTroopers, roleLabel, seated, seatLabel } from './fireteams';
 import { forumDate } from './forumDate';
 import { insigniaWidth } from './rankInsignia';
 import { displayName, fullName, practiceOf, qualificationOf, rankIconOf, rankOf, signatureOf } from './rollcall';
@@ -58,6 +58,26 @@ function resultImage(base, id) {
 const RC_WORDS = { will_attend: 'Yes', cannot_attend: 'No', makeup_requested: 'MU', excused: 'EX', loa: 'LOA' };
 const SP_WORDS = { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', loa: 'LOA' };
 
+// The fireteam or flight a trooper is listed in, as {name, index}, or null: by their seat while flights are shown, by
+// the fireteam they lead or are in while fireteams are.
+function groupsOf(ordered, fireteams, names, flightsShown) {
+    const alphabet = fireteams.alphabet ?? 'nato';
+    if (fireteams.flights) {
+        return (trooper) => (flightsShown && seated(trooper) ? { name: letterName(trooper.flight - 1, alphabet), index: trooper.flight - 1 } : null);
+    }
+    if (names.size === 0) return () => null;
+    const letters = fireteamLetters(ordered);
+    const leaderOf = (trooper) => (leadsFireteam(trooper) && names.has(trooper.id) ? trooper.id : trooper.fireteamLeaderId);
+
+    return (trooper) => {
+        const leader = leaderOf(trooper);
+
+        return names.has(leader) ? { name: names.get(leader), index: letters.get(leader) } : null;
+    };
+}
+
+const startsGroup = (group, before) => Boolean(group) && group.index !== before?.index;
+
 /**
  * The values a template can print, from the section, the week and each trooper's current marks. The troopers are
  * listed SL, ASL, then fireteam leaders when the section shows them, then everyone else, each by rank
@@ -79,6 +99,12 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
     // A section that shows its flights numbers its rows by seat (18DEC26: a template written for fireteams numbers a
     // flying section "1-1, 1-2, 2-1" with no change), and lists its flight leads where it would list its FTLs.
     const flightsShown = showFlights && ordered.some(seated);
+    // The group each trooper is listed in (18DEC26, A/ACD's coloured bars): their fireteam while fireteams are shown,
+    // their flight while flights are, named in the company's alphabet (flight 1 is Alpha, as A/ACD names them) and
+    // numbered from 0 for its colour. Only listed by fireteam or by flight do the groups run together, so only then does
+    // a group start: {{#group_start}} and {{group_bar}}.
+    const groupOf = groupsOf(ordered, fireteams, names, flightsShown);
+    const together = fireteams.order === 'by_fireteam';
     const rows = ordered.map((trooper, index) => {
         const seat = seatOf(trooper);
         const previous = index > 0 ? seatOf(ordered[index - 1]) : null;
@@ -104,6 +130,9 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
             flight_number: seat ? String(seat.flight) : '',
             is_flight_lead: Boolean(seat && leadsFlight(seat)),
             flight_start: Boolean(seat && seat.flight !== previous?.flight),
+            group: groupOf(trooper)?.name ?? '',
+            group_start: together && startsGroup(groupOf(trooper), index > 0 ? groupOf(ordered[index - 1]) : null),
+            group_bar: together && startsGroup(groupOf(trooper), index > 0 ? groupOf(ordered[index - 1]) : null) ? groupBar(groupOf(trooper)) : '',
             rank: trooper.rank ?? '',
             rank_short: rankOf(trooper) ?? '',
             rank_icon: icon,

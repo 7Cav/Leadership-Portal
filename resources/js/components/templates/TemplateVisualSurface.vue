@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue';
 import { buildDoc } from '@/lib/templateDoc';
-import { crossesStructure, drawDoc, hasForeignMarkup, hasLoneEdge, pointAt, readDom, editedRange, touchesStructure } from '@/lib/templateDom';
+import { columnCells, crossesStructure, drawDoc, editedRange, hasForeignMarkup, hasLoneEdge, markSized, percentWidths, pointAt, readDom, touchesStructure, withCellWidth } from '@/lib/templateDom';
 
 // The template editor's visual mode (#704): the template drawn as formatted text a leader types into, with each code as
 // a chip that cannot be edited and the trooper loop as one block of rows (`lib/templateDom.js` draws and reads it).
@@ -155,6 +155,86 @@ function onDrop(event) {
     event.preventDefault();
 }
 
+// Column widths (18DEC26): the line between two columns of a table is dragged, as in the forum's editor, and the widths
+// go into the template on the cells of its first row (`withCellWidth`), so the post keeps them. A double click on the
+// line takes the table's widths away again. A mouse or a pen only: on a touch screen the surface scrolls.
+const GRIP = 4;
+const MIN_COLUMN = 24;
+let drag = null;
+
+// The line between two columns the pointer is on: the table, its first row's cells, and the column left of the line.
+function gripAt(event) {
+    if (props.disabled || event.pointerType === 'touch' || !root.value) return null;
+    const table = event.target?.closest?.('td, th')?.closest('table.tpl-table');
+    if (!table || !root.value.contains(table) || event.target.closest('.tpl-loop-label')) return null;
+    const cells = columnCells(table);
+    const rects = cells.map((cell) => cell.getBoundingClientRect());
+    const index = rects.findIndex((rect, at) => at < rects.length - 1 && Math.abs(event.clientX - rect.right) <= GRIP);
+
+    return index === -1 ? null : { table, cells, rects, index };
+}
+
+function onPointerdown(event) {
+    const grip = event.button === 0 ? gripAt(event) : null;
+    if (!grip) return;
+    event.preventDefault();
+    root.value.setPointerCapture?.(event.pointerId);
+    drag = { ...grip, startX: event.clientX, widths: grip.rects.map((rect) => rect.width), total: grip.table.getBoundingClientRect().width, moved: false };
+}
+
+function onPointermove(event) {
+    if (!drag) {
+        root.value.style.cursor = gripAt(event) ? 'col-resize' : '';
+
+        return;
+    }
+    const { widths, index } = drag;
+    // The two columns either side of the line share their width between them; neither goes below MIN_COLUMN.
+    const shift = Math.max(MIN_COLUMN - widths[index], Math.min(widths[index + 1] - MIN_COLUMN, event.clientX - drag.startX));
+    drag.now = widths.map((width, at) => (at === index ? width + shift : at === index + 1 ? width - shift : width));
+    drag.moved = drag.moved || shift !== 0;
+    percentWidths(drag.now, drag.total).forEach((width, at) => {
+        drag.cells[at].style.width = width;
+    });
+    markSized(drag.table);
+}
+
+function setWidths(cells, widths) {
+    cells.forEach((cell, at) => {
+        cell.dataset.open = withCellWidth(cell.dataset.open, widths[at] ?? '');
+        cell.style.width = widths[at] ?? '';
+    });
+    if (cells[0]) markSized(cells[0].closest('table'));
+    read();
+}
+
+function onPointerup(event) {
+    if (!drag) return;
+    const { cells, now, total, moved } = drag;
+    drag = null;
+    root.value.releasePointerCapture?.(event.pointerId);
+    if (moved) setWidths(cells, percentWidths(now, total));
+}
+
+// A drag the browser took over (a gesture, a lost window): the columns go back to what the template holds.
+function onPointercancel() {
+    if (!drag) return;
+    drag = null;
+    draw(shown);
+}
+
+function onDblclick(event) {
+    const grip = gripAt(event);
+    if (!grip) return;
+    event.preventDefault();
+    setWidths(grip.cells, []);
+}
+
+function onMousedown(event) {
+    // The pointer is on a column's line: the drag is the column's, not a selection's.
+    if (gripAt(event)) event.preventDefault();
+}
+
 defineExpose({ selection, select, focus: () => root.value?.focus() });
 </script>
 
@@ -175,6 +255,12 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
         @copy="(event) => onCopy(event)"
         @cut="(event) => onCopy(event, true)"
         @drop="onDrop"
+        @pointerdown="onPointerdown"
+        @pointermove="onPointermove"
+        @pointerup="onPointerup"
+        @pointercancel="onPointercancel"
+        @mousedown="onMousedown"
+        @dblclick="onDblclick"
     />
 </template>
 
@@ -248,6 +334,13 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
     user-select: all;
 }
 
+.template-visual .tpl-rule {
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    cursor: default;
+}
+
 .template-visual .tpl-if {
     border-bottom: 1px dashed color-mix(in oklab, var(--primary) 70%, transparent);
 }
@@ -283,6 +376,23 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
 .template-visual .tpl-table th {
     background: color-mix(in oklab, var(--muted) 70%, transparent);
     font-weight: 600;
+}
+
+/* A table whose columns were given widths shows them as set: what is in a cell wraps, or is cut off at its edge. */
+.template-visual .tpl-table[data-sized] {
+    table-layout: fixed;
+}
+
+.template-visual .tpl-table[data-sized] th,
+.template-visual .tpl-table[data-sized] td {
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.template-visual .tpl-table[data-sized] .tpl-chip {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: normal;
 }
 
 /* A cell shown only under a condition says so above its content. */
