@@ -95,6 +95,19 @@ describe('AppLayout', () => {
             }
         });
 
+        it('shows Unit settings to whoever the server says may change a unit\'s settings, and to an Admin', () => {
+            wrapper = mountLayout({ user: { id: 1, username: 'Hale.S', is_admin: false } });
+            expect(wrapper.find('[data-testid="nav-Unit settings"]').exists()).toBe(false);
+            wrapper.unmount();
+
+            wrapper = mountLayout({ user: { id: 1, username: 'Hale.S', is_admin: false }, extra: { canChangeUnitSettings: true } });
+            expect(wrapper.find('nav[aria-label="Primary"] a[href="/unit-settings"]').text()).toContain('Unit settings');
+            wrapper.unmount();
+
+            wrapper = mountLayout({ user: { id: 1, username: 'Hale.S', is_admin: true } });
+            expect(wrapper.find('[data-testid="nav-Unit settings"]').exists()).toBe(true);
+        });
+
         it('hides the Administration group from a non-Admin, heading included', () => {
             wrapper = mountLayout({ user: { id: 1, username: 'Hale.S', is_admin: false } });
 
@@ -187,7 +200,7 @@ describe('AppLayout', () => {
             const linkHrefs = wrapper.findAllComponents({ name: 'Link' }).map((link) => link.props('href'));
             const navHrefs = wrapper.findAll('nav[aria-label="Primary"] a').map((a) => a.attributes('href'));
 
-            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/games', '/settings/templates', '/settings/audit-log', '/settings/activity-log', '/changelog']);
+            expect(navHrefs).toEqual(['/home', '/rollcall', '/reports', '/roster', '/unit-settings', '/game-identities', '/ics', '/settings/org-structure', '/settings/roster-sync', '/settings/staff-grants', '/settings/games', '/settings/templates', '/settings/audit-log', '/settings/activity-log', '/changelog']);
             for (const href of navHrefs) expect(linkHrefs).toContain(href);
         });
 

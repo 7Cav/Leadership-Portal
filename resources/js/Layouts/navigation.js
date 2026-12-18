@@ -15,6 +15,7 @@ import {
     PhKanban,
     PhKey,
     PhListMagnifyingGlass,
+    PhSliders,
     PhTreeStructure,
     PhUserCheck,
     PhUsersThree,
@@ -48,6 +49,9 @@ export const NAV_GROUPS = [
             { label: 'Staff report', href: '/staff-report', icon: PhUserCheck, feature: 'staffReports', featureValue: 'own' },
             { label: 'Staff reports', href: '/staff-reports', icon: PhUserCheck, feature: 'staffReports', featureValue: 'overview' },
             { label: 'Roster', href: '/roster', icon: PhUsersThree },
+            // Every setting a unit's leadership changes (18DEC26): for Admins, and for whoever the shared
+            // `canChangeUnitSettings` names (unit leaders, Regimental HQ staff, a battalion's HQ staff).
+            { label: 'Unit settings', href: '/unit-settings', icon: PhSliders, allow: 'canChangeUnitSettings' },
             { label: 'Game identities', href: '/game-identities', icon: PhGameController },
             // Who plays on the selected game servers, public and training, from the hourly reads: for each AO's
             // leadership (`canSeeServerStats`) and Admins. An Admin finds it as a tab of Games and servers; an AO leader
