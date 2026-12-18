@@ -65,6 +65,8 @@ const SP_WORDS = { present: 'Yes', missed: 'No', excused: 'EX', makeup: 'MU', lo
  * ({@link fireteamNames}), and `fireteams_shown` is set only when the section shows FTLs and has at least one. A
  * section that flies prints each trooper's seat instead (`{{flight}}`, "1-2"), while it shows flights; `flight_start`
  * marks the first trooper of each flight, for a break line above it, and `flights_shown` is set when it has a seat taken.
+ * Then `{{n}}` is the seat too ("-" for a trooper without one) and `fireteams_shown` is set, so a Role column written for
+ * fireteams lists the flight leads: a template need not change for a section that flies.
  *
  * @param {{section: object, week: object, troopers: object[], fireteams?: {show: boolean, order: string, alphabet: string}, resultImages?: {rc: string, sp: string, patch: string}, training?: {date: ?string, topic: ?string}, chainOfCommand?: {role: string, holders: {rank: string, name: string, url: string}[], acting: boolean, level?: string}[], events?: {name: string, start: string}[], airframes?: ?{label: string}}} input
  *   the props the rollcall page received, with the working marks
@@ -74,6 +76,9 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
     const names = fireteams.flights ? new Map() : fireteamNames(ordered, fireteams);
     const showFlights = Boolean(fireteams.flights && fireteams.show);
     const seatOf = (trooper) => (showFlights && seated(trooper) ? trooper : null);
+    // A section that shows its flights numbers its rows by seat (18DEC26: a template written for fireteams numbers a
+    // flying section "1-1, 1-2, 2-1" with no change), and lists its flight leads where it would list its FTLs.
+    const flightsShown = showFlights && ordered.some(seated);
     const rows = ordered.map((trooper, index) => {
         const seat = seatOf(trooper);
         const previous = index > 0 ? seatOf(ordered[index - 1]) : null;
@@ -88,7 +93,7 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         const airframe = typeof trooper.airframe === 'string' ? trooper.airframe : '';
 
         return {
-            n: String(index + 1),
+            n: flightsShown ? (seat ? seatLabel(seat) : '-') : String(index + 1),
             role: fireteams.flights ? flightRoleLabel(trooper, showFlights) : roleLabel(trooper, names),
             is_sl: trooper.role === 'sl',
             is_asl: trooper.role === 'asl',
@@ -171,8 +176,8 @@ export function rollcallContext({ section, week, troopers, fireteams = {}, resul
         attended: String(rows.filter((row) => row.sp_present || row.sp_makeup).length),
         // The section's patch (#757), its own or the nearest above it, which `{{patch}}` prints as an image.
         patch: resultImages.patch ?? '',
-        fireteams_shown: names.size > 0,
-        flights_shown: showFlights && troopers.some(seated),
+        fireteams_shown: names.size > 0 || flightsShown,
+        flights_shown: flightsShown,
         // The section's approved airframes or vehicles (17DEC26): whether it has a list, and the word that list uses.
         airframes_shown: Boolean(airframes),
         airframe_label: airframes?.label ?? '',
