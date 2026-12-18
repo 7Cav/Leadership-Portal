@@ -30,7 +30,7 @@ interface TrooperRepository
      * their current billet is unknown, and a stale one must not keep conferring command scope
      * (1.16, deny-by-default).
      *
-     * @param  list<array{cav_id: int, rank: ?string, rank_short?: ?string, rank_image_url?: ?string, username?: ?string, forum_user_id?: ?int, billet?: ?string, mos: ?string, tis: mixed, tig: mixed, status: string, cav_position_id?: ?int}>  $rows
+     * @param  list<array{cav_id: int, rank: ?string, rank_short?: ?string, rank_image_url?: ?string, username?: ?string, forum_user_id?: ?int, billet?: ?string, secondary_billets?: ?list<string>, mos: ?string, tis: mixed, tig: mixed, status: string, cav_position_id?: ?int}>  $rows
      * @param  list<int>  $activeCavIds
      * @param  list<int>  $unreadableCavIds
      * @param  list<int>|null  $withinSectionIds  an echelon-scoped sync (departures only among troopers placed in these sections); null is the whole roster
@@ -52,7 +52,7 @@ interface TrooperRepository
      * `departed_at` (when it is not already set), and one that returns to them clears it and stamps `returned_at` —
      * unless it left less than a day ago, which is a roster blip rather than a re-enlistment (#1020).
      *
-     * @param  list<array{cav_id: int, rank: ?string, rank_short?: ?string, rank_image_url?: ?string, username?: ?string, forum_user_id?: ?int, billet?: ?string, mos: ?string, tis: mixed, tig: mixed, status: string, cav_position_id?: ?int}>  $rows
+     * @param  list<array{cav_id: int, rank: ?string, rank_short?: ?string, rank_image_url?: ?string, username?: ?string, forum_user_id?: ?int, billet?: ?string, secondary_billets?: ?list<string>, mos: ?string, tis: mixed, tig: mixed, status: string, cav_position_id?: ?int}>  $rows
      * @return array{inserted: int, updated: int}
      */
     public function upsertActive(array $rows): array;
