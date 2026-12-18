@@ -16,7 +16,11 @@ defineProps({
 
 <template>
     <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <nav class="flex items-center gap-6 overflow-x-auto text-muted-foreground" :aria-label="label" :data-testid="testid">
+        <nav
+            class="flex items-center gap-6 overflow-x-auto overflow-y-hidden text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            :aria-label="label"
+            :data-testid="testid"
+        >
             <Link
                 v-for="tab in tabs"
                 :key="tab.id"
@@ -24,7 +28,7 @@ defineProps({
                 :aria-current="tab.id === current ? 'page' : undefined"
                 :data-tab="tab.id"
                 :class="[
-                    'relative inline-flex h-10 items-center text-body font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5',
+                    'relative inline-flex h-10 items-center text-body font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5',
                     tab.id === current ? 'text-foreground after:bg-primary' : 'after:bg-transparent hover:text-foreground',
                 ]"
             >
