@@ -46,6 +46,8 @@ const props = defineProps({
     // The latest Find missing IDs run the viewer started in the last day (#1002): `{ status: 'queued' | 'done' | 'failed', at,
     // summary, linked: [{ trooper, game, platformId, sessions }], doubtful: [{ trooper, game, reason }], failures }`, or null.
     autoLink: { type: Object, default: null },
+    // Whether the page offers the game filter: for Admins, who see every unit and so every game at once.
+    gameFilter: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -57,6 +59,38 @@ const viewAs = computed(() => page.props.viewAs ?? null);
 
 // The queue opens on the troopers missing the game their unit plays: the one link a leader is asked for. A scope where
 // no unit plays a game (a headquarters, say) opens on everyone missing any game instead.
+// The game filter (Admins): the troopers whose unit plays the picked game, or those whose unit plays none (NO_GAME). Empty
+// shows everyone. It is kept in the URL (`?game=squad`), like the view, so a reload or a shared link opens the same list.
+const ALL_GAMES = '';
+const NO_GAME = 'none';
+const gameOptions = computed(() => {
+    if (!props.gameFilter) return [];
+    const played = props.platforms
+        .map((game) => ({ game, players: props.troopers.filter((trooper) => trooper.mainGame === game.value).length }))
+        .filter((row) => row.players > 0)
+        .sort((a, b) => b.players - a.players || a.game.label.localeCompare(b.game.label))
+        .map((row) => ({ value: row.game.value, label: row.game.label }));
+    const unplayed = props.troopers.some((trooper) => !trooper.mainGame) ? [{ value: NO_GAME, label: 'No unit game' }] : [];
+    return [...played, ...unplayed];
+});
+const fromUrl = typeof window === 'undefined' ? null : new URL(window.location.href).searchParams.get('game');
+const game = ref(fromUrl && gameOptions.value.some((option) => option.value === fromUrl) ? fromUrl : ALL_GAMES);
+const pickedGame = computed(() => (game.value && game.value !== NO_GAME ? (props.platforms.find((p) => p.value === game.value) ?? null) : null));
+// Every list, count and tile below reads this, so the page behaves as if only these troopers were in scope.
+const listed = computed(() => {
+    if (!game.value) return props.troopers;
+    if (game.value === NO_GAME) return props.troopers.filter((trooper) => !trooper.mainGame);
+    return props.troopers.filter((trooper) => trooper.mainGame === game.value);
+});
+// Kept identities follow the same filter, by the game's name.
+const keptShown = computed(() => (props.kept && pickedGame.value ? props.kept.filter((row) => row.game === pickedGame.value.label) : props.kept));
+watch(game, (value) => {
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set('game', value);
+    else url.searchParams.delete('game');
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
+});
+
 const view = ref(props.troopers.some((trooper) => trooper.mainGame) ? 'main' : 'needs');
 const selectedId = ref(null);
 // The games a trooper can be newly linked on.
@@ -83,12 +117,13 @@ const missingOf = (trooper) => active.value.filter((p) => !trooper.identities[p.
 const linkedOf = (trooper) => props.platforms.filter((p) => trooper.identities[p.value]);
 const platformOf = (value) => props.platforms.find((p) => p.value === value);
 
-const needsLink = computed(() => props.troopers.filter((trooper) => wantsLink(trooper)));
+const needsLink = computed(() => listed.value.filter((trooper) => wantsLink(trooper)));
 // Troopers with no identity on any game in use: nothing can be read for them at all.
-const noIdentity = computed(() => props.troopers.filter((trooper) => !linkedOf(trooper).some((p) => !p.retired)));
+const noIdentity = computed(() => listed.value.filter((trooper) => !linkedOf(trooper).some((p) => !p.retired)));
 // Missing any game says nothing once it holds everyone, as it does when nobody plays every game (live review 11DEC26):
 // where the page opens on the unit game, the view is left out then. A scope with no unit game keeps it, as its queue.
-const needsTellsApart = computed(() => needsLink.value.length < props.troopers.length || !props.troopers.some((trooper) => trooper.mainGame));
+// While one game is picked, Missing any game is left out: it would list games whose columns are not shown.
+const needsTellsApart = computed(() => needsLink.value.length < listed.value.length || !listed.value.some((trooper) => trooper.mainGame));
 // The game the trooper's unit plays (the one the roll call warns about), linked or not; null when their unit plays none.
 const mainOf = (trooper) => (trooper.mainGame ? platformOf(trooper.mainGame) : null) ?? null;
 // Linked the way the roll call's warning reads it: any kind counts, except on a game that names one (EOS on HLL Vietnam).
@@ -97,37 +132,43 @@ const mainLinked = (trooper) => {
     const required = held ? platformOf(trooper.mainGame)?.requiredKind : null;
     return Boolean(held && (!required || held.idKind === required));
 };
-const mainMissing = computed(() => props.troopers.filter((trooper) => mainOf(trooper) && !mainLinked(trooper)));
+const mainMissing = computed(() => listed.value.filter((trooper) => mainOf(trooper) && !mainLinked(trooper)));
 // The games a row shows as small chips after the main game's tab: every other game they are linked on.
 const otherLinked = (trooper) => linkedOf(trooper).filter((p) => !p.retired && p.value !== trooper.mainGame);
 const short = (p) => p.abbreviation || p.label;
-const queue = computed(() => ({ needs: needsLink.value, main: mainMissing.value, none: noIdentity.value })[view.value] ?? props.troopers);
+const queue = computed(() => ({ needs: needsLink.value, main: mainMissing.value, none: noIdentity.value })[view.value] ?? listed.value);
 
 // The table draws the queue a page at a time (13DEC26): a regiment's few hundred troopers times every game's column drew
 // some 25,000 elements at once. The counts and coverage still read every trooper; only the rows on screen are capped.
 const PAGE = 100;
 const shownRows = ref(PAGE);
-watch(view, () => (shownRows.value = PAGE));
+watch([view, game], () => (shownRows.value = PAGE));
+// A view the filter takes away (Missing any game, or the unit game where the picked troopers play none) falls back to
+// the first one left.
+watch(game, () => nextTick(() => {
+    if (!views.value.some((option) => option.key === view.value)) view.value = views.value[0]?.key ?? 'everyone';
+}));
 const visibleQueue = computed(() => queue.value.slice(0, shownRows.value));
 const hiddenRows = computed(() => Math.max(0, queue.value.length - shownRows.value));
 
 // Coverage counts troopers, not game slots: each one whose unit plays a game, and whether they are linked on it. Other games
 // are optional, so a trooper missing only those is not counted against the leader (C/ACD feedback, 59 of 576).
-const slots = computed(() => props.troopers.filter((trooper) => mainOf(trooper)).length);
-const linked = computed(() => props.troopers.filter((trooper) => mainOf(trooper) && mainLinked(trooper)).length);
+const slots = computed(() => listed.value.filter((trooper) => mainOf(trooper)).length);
+const linked = computed(() => listed.value.filter((trooper) => mainOf(trooper) && mainLinked(trooper)).length);
 const percent = computed(() => (slots.value ? Math.round((linked.value / slots.value) * 100) : 0));
 
 // The games the page shows as tiles and columns (Story 10.14): the ones the viewer's units play, the most played first,
 // then any other game someone here has linked. A scope where no unit plays a game shows every active game. The rest stay
 // reachable in the flyout (its game select and Not linked list).
 const shown = computed(() => {
+    if (pickedGame.value) return [pickedGame.value];
     const played = active.value
-        .map((game) => ({ game, players: props.troopers.filter((trooper) => trooper.mainGame === game.value).length }))
+        .map((game) => ({ game, players: listed.value.filter((trooper) => trooper.mainGame === game.value).length }))
         .filter((row) => row.players > 0)
         .sort((a, b) => b.players - a.players)
         .map((row) => row.game);
     if (!played.length) return active.value;
-    const used = active.value.filter((game) => !played.includes(game) && props.troopers.some((trooper) => trooper.identities[game.value]));
+    const used = active.value.filter((game) => !played.includes(game) && listed.value.some((trooper) => trooper.identities[game.value]));
     return [...played, ...used];
 });
 
@@ -135,9 +176,9 @@ const shown = computed(() => {
 // unit here plays counts everyone.
 const coverage = computed(() =>
     shown.value.map((game) => {
-        const players = props.troopers.filter((trooper) => trooper.mainGame === game.value);
+        const players = listed.value.filter((trooper) => trooper.mainGame === game.value);
         const played = players.length > 0;
-        const pool = played ? players : props.troopers;
+        const pool = played ? players : listed.value;
         const count = pool.filter((trooper) => (played ? mainLinked(trooper) : Boolean(trooper.identities[game.value]))).length;
 
         // The tile names the game alone: which unit plays it is not repeated there.
@@ -145,14 +186,14 @@ const coverage = computed(() =>
     }),
 );
 // The unit game the first view is named after: the one most troopers here play, or a plain "unit game" for a mix.
-const mainGames = computed(() => [...new Set(props.troopers.map((trooper) => trooper.mainGame).filter(Boolean))]);
+const mainGames = computed(() => [...new Set(listed.value.map((trooper) => trooper.mainGame).filter(Boolean))]);
 const mainLabel = computed(() => (mainGames.value.length === 1 ? short(platformOf(mainGames.value[0]) ?? { label: 'unit game' }) : 'unit game'));
 const views = computed(() => [
-    ...(props.troopers.some((trooper) => trooper.mainGame) ? [{ key: 'main', label: `Missing ${mainLabel.value}`, count: mainMissing.value.length, tone: mainMissing.value.length ? 'bad' : null }] : []),
-    ...(needsTellsApart.value ? [{ key: 'needs', label: 'Missing any game', count: needsLink.value.length }] : []),
+    ...(listed.value.some((trooper) => trooper.mainGame) ? [{ key: 'main', label: `Missing ${mainLabel.value}`, count: mainMissing.value.length, tone: mainMissing.value.length ? 'bad' : null }] : []),
+    ...(needsTellsApart.value && !pickedGame.value ? [{ key: 'needs', label: 'Missing any game', count: needsLink.value.length }] : []),
     { key: 'none', label: 'No ID on any game', count: noIdentity.value.length },
-    { key: 'everyone', label: 'Everyone', count: props.troopers.length },
-    ...(props.kept && !viewAs.value ? [{ key: 'kept', label: 'Kept identities', count: props.kept.length }] : []),
+    { key: 'everyone', label: 'Everyone', count: listed.value.length },
+    ...(props.kept && !viewAs.value ? [{ key: 'kept', label: 'Kept identities', count: keptShown.value.length }] : []),
 ]);
 // The end of an ID, enough to tell two apart at a glance; the full ID is in the cell's title and the flyout.
 const tail = (id) => (String(id).length > 12 ? `…${String(id).slice(-6)}` : String(id));
@@ -530,6 +571,17 @@ function undoAuto(value) {
         </EmptyState>
 
         <template v-else>
+            <div v-if="gameOptions.length > 1" class="mb-3 flex flex-wrap items-center gap-2" data-testid="identity-toolbar">
+                <!-- The select fills its wrapper, so the width sits here to keep the chevron inside the box. -->
+                <div class="w-[220px]">
+                    <NativeSelect v-model="game" class="h-8" aria-label="Game" data-testid="filter-game">
+                        <option :value="ALL_GAMES">All games</option>
+                        <option v-for="option in gameOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </NativeSelect>
+                </div>
+                <span v-if="game" class="text-compact text-muted-foreground" data-testid="filter-game-count">{{ listed.length }} of {{ troopers.length }} troopers</span>
+            </div>
+
             <!-- Coverage per game (Story 10.14): of the troopers whose unit plays it, or of everyone where no unit does. -->
             <!-- Any number of games: compact tiles that wrap, each a fixed height, so nine games read as two tidy rows. -->
             <div class="mb-4 grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" data-testid="coverage">
@@ -545,7 +597,7 @@ function undoAuto(value) {
 
             <SavedViews v-model="view" :views="views" label="Show" class="mb-3" />
 
-            <KeptIdentitiesList v-if="view === 'kept'" :kept="kept ?? []" />
+            <KeptIdentitiesList v-if="view === 'kept'" :kept="keptShown ?? []" />
             <EmptyState v-else-if="!queue.length" :icon="PhGameController" title="Everyone is linked" class="rounded-lg border border-border py-10" data-testid="queue-empty">
                 <template v-if="view === 'main'">Every trooper in your scope is linked on their unit's game. Other games are optional: see Missing any game.</template>
                 <template v-else-if="view === 'none'">Every trooper in your scope has an identity on at least one game.</template>

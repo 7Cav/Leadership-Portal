@@ -3,7 +3,7 @@ title: Make your unit's guidon
 summary: Pick a format, the colors and the text for your company's, battalion's or the regiment's flag, then save or download it.
 section: your-troopers
 order: 4
-updated: 2026-11-01
+updated: 2026-12-18
 audience: leader
 ---
 
@@ -11,8 +11,8 @@ audience: leader
 
 ## Open the generator
 
-1. Open the **Roster** on your company, battalion or the regiment.
-2. Choose the **Admin** tab, then **Edit guidon**. It shows for the unit's command team (CO, XO and 1SG of a company), the command above it, and Admins. An Admin acting as one of them gets it too, and the save is recorded as the Admin acting for them. It never shows during view as. Platoons and sections have no guidon.
+1. Open **Unit settings** in the sidebar and pick your company, battalion or the regiment.
+2. Choose the **Unit look** tab, then **Edit guidon**. It shows for the unit's command team (CO, XO and 1SG of a company), the command above it, and Admins. An Admin acting as one of them gets it too, and the save is recorded as the Admin acting for them. It never shows during view as. Platoons and sections have no guidon.
 
 ## Pick a format
 

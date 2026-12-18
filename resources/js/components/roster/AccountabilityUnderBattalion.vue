@@ -29,7 +29,7 @@ const labelOf = (key) => props.choices.find((choice) => choice.key === key)?.lab
             <summary class="cursor-pointer font-medium">{{ group.title }} ({{ group.units.length }})</summary>
             <ul class="mt-1 grid gap-1 pl-3">
                 <li v-for="unit in group.units" :key="unit.id" :data-testid="`accountability-under-unit-${unit.id}`">
-                    <Link :href="`/roster/${unit.id}?view=admin`" class="underline underline-offset-2 hover:text-foreground">{{ unit.label }}</Link>
+                    <Link :href="`/unit-settings/${unit.id}`" class="underline underline-offset-2 hover:text-foreground">{{ unit.label }}</Link>
                     <span>{{ unit.source === 'own' ? ' (set)' : ' (default)' }}: </span>
                     <span>{{ unit.options.map(labelOf).join(', ') || 'Nothing' }}</span>
                 </li>

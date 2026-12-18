@@ -19,6 +19,7 @@ import StepLanes from '@/components/home/StepLanes.vue';
 import StepMatrix from '@/components/home/StepMatrix.vue';
 import SubordinateUnits from '@/components/home/SubordinateUnits.vue';
 import NeedsYou from '@/components/home/NeedsYou.vue';
+import MissingCallsigns from '@/components/home/MissingCallsigns.vue';
 import MissingIdentities from '@/components/home/MissingIdentities.vue';
 import Guidon from '@/components/Guidon.vue';
 import MissingPracticeSlots from '@/components/MissingPracticeSlots.vue';
@@ -55,6 +56,8 @@ const props = defineProps({
     staffReport: { type: Object, default: null },
     // Troopers under the viewer's lead with no identity for their unit's game, `[{ game, count, troopers }]`.
     missingIdentities: { type: Array, default: () => [] },
+    // Troopers with wings in their AO but no callsign there, for the AO's HQ only, `[{ game, staff, count, troopers }]`.
+    missingCallsigns: { type: Array, default: () => [] },
     // Sections under the viewer's lead that play a game and have troopers but no practice slot, `[{ id, designation }]`.
     sectionsWithoutSlot: { type: Array, default: () => [] },
     // This week's events on the 7Cav calendar, `[{ state, game, items, readAt, lastReadFailed }]`, one per game the units in
@@ -174,7 +177,7 @@ const staffReportText = computed(() =>
 
 // The page's warnings fold into one NoticeStack under the header (Story 10.3); only the most urgent shows.
 const pressingIdentities = computed(() => props.missingIdentities.some((group) => group.automatic !== false));
-const hasNotice = computed(() => pressingIdentities.value || props.sectionsWithoutSlot.length > 0 || Boolean(profileUnavailable.value) || Boolean(props.staffReport) || props.demoHistory);
+const hasNotice = computed(() => pressingIdentities.value || props.missingCallsigns.length > 0 || props.sectionsWithoutSlot.length > 0 || Boolean(profileUnavailable.value) || Boolean(props.staffReport) || props.demoHistory);
 </script>
 
 <template>
@@ -194,6 +197,8 @@ const hasNotice = computed(() => pressingIdentities.value || props.sectionsWitho
                     <MissingIdentities v-if="pressingIdentities" tone="warning" :groups="missingIdentities" />
                     <!-- Not dismissible: it goes away once every section has a slot. -->
                     <MissingPracticeSlots v-if="sectionsWithoutSlot.length" tone="critical" :sections="sectionsWithoutSlot" />
+                    <!-- Not dismissible: it goes away once each of them has a callsign. -->
+                    <MissingCallsigns v-if="missingCallsigns.length" :groups="missingCallsigns" />
                     <!--
                       Degraded-mode notice (Story 1.7, AC #2): distinct from a login error, since a Cav outage never breaks
                       the login itself. No dismiss control: it stays until enrichment succeeds on a later login (AD-20, NFR8).
