@@ -144,13 +144,22 @@ function drawSection(doc, node, condition) {
 }
 
 function drawTag(doc, node, condition) {
-    if (node.name === 'table') {
+    if (node.name === 'table' || node.name === 'xtable') {
         const table = pairOf(doc, 'table', node);
         table.className = 'tpl-table';
         table.append(drawNodes(doc, node.children, null));
+        flattenRowGroups(table);
         markSized(table);
 
         return table;
+    }
+    if (node.brace && ['thead', 'tbody', 'tfoot'].includes(node.name)) {
+        // An [XTABLE]'s {thead}, {tbody} or {tfoot}: its rows are drawn in its place, the group itself only holds them.
+        const group = pairOf(doc, 'tbody', node);
+        group.className = 'tpl-row-group';
+        group.append(drawNodes(doc, node.children, condition));
+
+        return group;
     }
     if (node.name === 'tr') {
         const row = pairOf(doc, 'tr', node);
@@ -163,6 +172,7 @@ function drawTag(doc, node, condition) {
         if (condition) cell.dataset.condition = condition;
         const width = cellWidth(cellOptions(node.open));
         if (width) cell.style.width = width;
+        if (node.brace) braceCellLook(cell, node.option);
         cell.append(drawNodes(doc, node.children, null));
 
         return cell;
@@ -181,6 +191,32 @@ function drawTag(doc, node, condition) {
     element.append(drawNodes(doc, node.children, null));
 
     return element;
+}
+
+// An [XTABLE]'s row group holding the trooper loop would draw the loop as a table of its own in one cell: the group is
+// laid out in its rows' place instead, so the loop is the table's own row group, as in a [TABLE].
+function flattenRowGroups(table) {
+    for (const group of table.querySelectorAll('.tpl-row-group')) group.style.display = 'contents';
+}
+
+// How an [XTABLE] cell's options ({td=colspan:3|bcolor:#333|center}) look on the forum, shown on the cell: it spans its
+// columns ({{columns}}: the whole table), takes its background and its alignment. The options stay as written in the
+// cell's open; only what the forum draws is read here.
+const BRACE_COLSPAN = /^\s*colspan\s*:\s*(\d{1,2}|\{\{\s*columns\s*\}\})\s*$/i;
+const BRACE_BCOLOR = /^\s*bcolor\s*:\s*(#[0-9a-f]{3}|#[0-9a-f]{6})\s*$/i;
+const BRACE_ALIGN = { left: 'left', center: 'center', right: 'right' };
+function braceCellLook(cell, option) {
+    for (const part of String(option ?? '').split(/[|;]/)) {
+        const span = part.match(BRACE_COLSPAN)?.[1];
+        if (span) cell.colSpan = /^\d+$/.test(span) ? Math.max(1, Number(span)) : 99;
+        const band = part.match(BRACE_BCOLOR)?.[1];
+        if (band) {
+            cell.style.backgroundColor = band.toLowerCase();
+            cell.dataset.band = '';
+        }
+        const align = BRACE_ALIGN[part.trim().toLowerCase()];
+        if (align) cell.style.textAlign = align;
+    }
 }
 
 function drawNode(doc, node, condition) {
