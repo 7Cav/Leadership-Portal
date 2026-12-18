@@ -233,6 +233,8 @@ export function parseBbcode(source) {
     let last = 0;
     // A line break straight after a block (or straight inside one) is part of the layout, not a blank line.
     let trimNext = false;
+    // Where the last [HR] ended, so the line end after an [HR][/HR] is layout as it is after an [HR] alone.
+    let ruleEnd = -1;
 
     const top = () => stack.at(-1);
 
@@ -298,7 +300,10 @@ export function parseBbcode(source) {
         last = match.index + raw.length;
 
         if (slash) {
-            if (name === 'hr') continue;
+            if (name === 'hr') {
+                trimNext = match.index === ruleEnd;
+                continue;
+            }
             const index = stack.findLastIndex((frame, at) => at > 0 && frame.kind === (name === '*' ? 'li' : name));
             if (index === -1) {
                 literal(raw);
@@ -315,6 +320,7 @@ export function parseBbcode(source) {
             if (TABLE_PARTS.has(top().kind)) continue;
             top().children.push({ type: 'element', tag: 'hr', kind: 'hr', attrs: {}, style: {}, children: [] });
             trimNext = true;
+            ruleEnd = last;
             continue;
         }
 
