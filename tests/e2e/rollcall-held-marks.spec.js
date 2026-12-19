@@ -10,6 +10,13 @@ const practiceStep = (page) => page.getByRole('button', { name: /^Step 2, Sectio
 const isSave = (request) => request.method() === 'POST' && /\/rollcall\/\d+$/.test(request.url());
 // The next save's answer. A hold lasts 6 s, so a save that arrives within 3 s was sent by leaving, not by the timer.
 const nextSave = (page, timeout = 15_000) => page.waitForResponse((response) => isSave(response.request()), { timeout });
+// The Saturday that opens the running Cav week (UTC), the week the roll call above opens on.
+const runningWeek = () => {
+    const day = new Date();
+    day.setUTCHours(0, 0, 0, 0);
+    day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 1) % 7));
+    return day.toISOString().slice(0, 10);
+};
 
 async function openPractice(page, leader) {
     await openOwnRollcall(page, leader);
@@ -95,6 +102,10 @@ test('leaving for Reports during the Undo window shows the marks on the report',
     expect(saved.status()).toBe(200);
     expect(saved.request().postDataJSON().marks).toHaveLength(3);
     await expect(page).toHaveURL(/\/reports\/\d+\/\d{4}-\d{2}-\d{2}$/);
+    // On a Saturday, until 2359Z, Reports opens last week's report, which is still due; the marks are on this week's.
+    if (!page.url().endsWith(runningWeek())) {
+        await page.goto(page.url().replace(/\d{4}-\d{2}-\d{2}$/, runningWeek()));
+    }
     const practice = page.getByTestId('checklist').locator('[data-check="practice"]');
     await expect(practice).toHaveAttribute('data-done', '');
     await expect(practice).toContainText('3/3');
