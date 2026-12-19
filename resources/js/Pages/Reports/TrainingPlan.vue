@@ -152,7 +152,7 @@ function sendBack() {
 
         <!-- Above a platoon: where each platoon's plan stands. -->
         <section v-if="platoons" class="overflow-clip rounded-md border border-border bg-card" aria-label="Platoon plans" data-testid="platoon-plans">
-            <EmptyState v-if="!platoons.length" :icon="PhUsersThree" title="No platoons" class="border-0 py-10">There are no platoons under this unit, so there are no plans to review.</EmptyState>
+            <EmptyState v-if="!platoons.length" :icon="PhUsersThree" title="No platoons" class="border-0 py-10">No platoon under this unit has troopers placed in it, so there are no plans to review.</EmptyState>
             <Table v-else class="text-body">
                 <TableHeader>
                     <TableRow>
