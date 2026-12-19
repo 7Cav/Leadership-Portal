@@ -17,6 +17,10 @@ export function trooper(id, sectionId, over = {}) {
         id,
         cavId: 4000 + id,
         name: `Trooper${id}.T`,
+        // The contact links beside the name (#1228).
+        milpacUrl: `https://7cav.us/rosters/profile/${4000 + id}/`,
+        pmTo: `Trooper${id}.T`,
+        discordId: `1000000000000000${String(id).padStart(2, '0')}`,
         rank: 'PFC',
         rankFull: 'Private First Class',
         billet: 'Rifleman',

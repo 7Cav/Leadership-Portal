@@ -2,9 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import WhoCanSignIn from '../WhoCanSignIn.vue';
 
+const visitSpy = vi.fn();
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
     Head: { template: '<head></head>' },
+    router: { visit: (...args) => visitSpy(...args) },
 }));
 
 const PEOPLE = [
@@ -19,6 +21,7 @@ const PEOPLE = [
 const TITLES = [
     { title: 'S6 1IC', kind: 's6', holders: [{ trooperId: 5, name: 'MAJ Vance.T', billet: 'S6 1IC' }] },
     { title: 'Lead Support Coordinator', kind: 'listed', holders: [] },
+    { title: 'RDC Commander', kind: 'listed', holders: [], confirmation: { reason: 'Vacant until the RDC is staffed', by: 'Admin.A', at: '2026-12-18T10:00:00Z' } },
 ];
 
 function makeWrapper(overrides = {}, options = {}) {
@@ -107,6 +110,29 @@ describe('Settings/WhoCanSignIn', () => {
             ['Who can sign in', '/settings/who-can-sign-in', 'page'],
         ]);
         expect(wrapper.get('[data-testid="reason-chip"]').text()).toBe('All roles');
+    });
+
+    it('lets an Admin confirm an unheld title with a reason, and shows the reason in place of the warning', async () => {
+        visitSpy.mockClear();
+        const wrapper = makeWrapper({}, { attachTo: document.body });
+
+        expect(wrapper.get('[data-testid="title-Lead Support Coordinator"] [data-testid="title-unheld"]').text()).toContain('written differently from how the Cav writes the billet');
+        expect(wrapper.get('[data-testid="title-RDC Commander"] [data-testid="title-confirmed"]').text()).toContain('Held by nobody: Vacant until the RDC is staffed');
+        expect(wrapper.get('[data-testid="title-RDC Commander"] [data-testid="title-confirmed"]').text()).toContain('Admin.A, 18DEC26');
+        expect(wrapper.find('[data-testid="title-RDC Commander"] [data-testid="title-unheld"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="title-Lead Support Coordinator"] [data-testid="title-confirm"]').trigger('click');
+        await flushPromises();
+        const dialog = document.body.querySelector('[data-testid="title-dialog"]');
+        expect(dialog.textContent).toContain('Confirm nobody holds Lead Support Coordinator?');
+        const textarea = dialog.querySelector('textarea');
+        textarea.value = 'Billet retired';
+        textarea.dispatchEvent(new Event('input'));
+        await flushPromises();
+        [...dialog.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Confirm').click();
+        await flushPromises();
+        expect(visitSpy).toHaveBeenCalledWith('/settings/who-can-sign-in/titles/confirm', expect.objectContaining({ method: 'post', data: { title: 'Lead Support Coordinator', reason: 'Billet retired' } }));
+        wrapper.unmount();
     });
 
     it('says when the sign-in rule is off', () => {

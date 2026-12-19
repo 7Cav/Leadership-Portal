@@ -90,7 +90,9 @@ class UnitSettingsController extends Controller
                 'presenceMinimum' => $this->presenceMinimum->props($user, $selected),
                 // A company's fireteam and flight policy, for whoever commands it.
                 'fireteamPolicy' => $commands ? $this->fireteamPolicy($selected, $tree) : null,
-                // A platoon's or higher unit's approved airframes or vehicles; null for a section and for a reader.
+                // What a company or platoon flies or drives (aviation, armor, combined arms); null elsewhere and for a reader.
+                'arms' => $this->sandbox->entered() ? null : $this->airframes->armsProps($selected, $commands),
+                // A company's or platoon's approved airframes or vehicles, where it flies or drives; null otherwise.
                 'airframes' => $this->sandbox->entered() ? null : $this->airframes->rosterProps($selected, $commands),
                 // The unit's patch (#757), its own or the nearest one above it.
                 'patch' => $commands && ! $this->sandbox->entered() ? $this->patchProps($selected) : null,

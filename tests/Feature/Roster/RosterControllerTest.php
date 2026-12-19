@@ -259,6 +259,16 @@ it('links the trooper Sheet to rollcall, milpac and the trooper page', function 
         ->where('links.trooper', '/troopers/'));
 });
 
+it('sends each trooper\'s contact links: milpac, the forum PM recipient and Discord id, null where they have none (#1228)', function () {
+    $linked = rosterTrooper($this->section1, ['username' => 'Linked.A', 'forum_user_id' => 501, 'discord_id' => '100000000000000001']);
+    $bare = rosterTrooper($this->section1, ['username' => 'Bare.B', 'forum_user_id' => null, 'discord_id' => null]);
+
+    $rows = collect($this->actingAs($this->leader)->get('/roster')->viewData('page')['props']['troopers'])->keyBy('id');
+
+    expect($rows[$linked->id])->toMatchArray(['milpacUrl' => "https://7cav.us/rosters/profile/{$linked->cav_id}/", 'pmTo' => 'Linked.A', 'discordId' => '100000000000000001'])
+        ->and($rows[$bare->id])->toMatchArray(['milpacUrl' => "https://7cav.us/rosters/profile/{$bare->cav_id}/", 'pmTo' => null, 'discordId' => null]);
+});
+
 it('leaves an unplaced trooper off every section roster (4.6, AD-18)', function () {
     Trooper::factory()->create();
     $admin = User::factory()->admin()->create();

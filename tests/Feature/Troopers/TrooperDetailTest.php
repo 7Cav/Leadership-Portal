@@ -147,6 +147,18 @@ describe('the ID block (6.3)', function () {
             ->where('trooper.milpacUrl', "https://7cav.us/rosters/profile/{$trooper->cav_id}/"));
     });
 
+    it('sends the forum PM recipient and Discord id for the contact links, null where the trooper has none (#1228)', function () {
+        $linked = milpacTrooper($this->section1, ['username' => 'Linked.A', 'forum_user_id' => 501, 'discord_id' => '100000000000000001']);
+        $bare = milpacTrooper($this->section1, ['username' => 'Bare.B', 'forum_user_id' => null, 'discord_id' => null]);
+
+        milpacOpen($this->actingAs($this->leader), $linked)->assertInertia(fn ($page) => $page
+            ->where('trooper.pmTo', 'Linked.A')
+            ->where('trooper.discordId', '100000000000000001'));
+        milpacOpen($this->actingAs($this->leader), $bare)->assertInertia(fn ($page) => $page
+            ->where('trooper.pmTo', null)
+            ->where('trooper.discordId', null));
+    });
+
     it('counts time on the server\'s UTC day, whole months only', function () {
         $trooper = milpacTrooper($this->section1, ['tis' => '2026-09-09', 'tig' => '2026-09-08']);
 

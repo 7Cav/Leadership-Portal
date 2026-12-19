@@ -365,8 +365,9 @@ CavBot (cavbot2, the regiment's Discord bot) can send troopers Discord direct me
 call's signatures step a leader can message everyone still unsigned, or everyone who owes a make-up. It is optional.
 Set `CAVBOT_BASE_URL` (the bot's address, no trailing path) and `CAVBOT_API_KEY` (a key the bot's maintainers issue),
 then `docker compose up -d` (or `php artisan config:cache`). With either unset, the portal shows no Discord option and
-the route answers 404. The portal never holds a Discord token or a Discord user id: the bot finds each trooper's
-Discord account from their forum account.
+the route answers 404. The portal never holds a Discord token, and never sends a Discord user id: the bot finds each
+trooper's Discord account from their forum account. (The roster sync does keep the Discord id Cav's roster reports, in
+`troopers.discord_id`, only for the Discord link beside a trooper's name; the departed-data purge clears it.)
 
 If the bot is down or answers an error, the leader reads "CavBot could not be reached. Nothing was sent." and nothing
 else waits on it (5 s to connect, 10 s for the answer). Each send the bot took is audited on the week's practice as

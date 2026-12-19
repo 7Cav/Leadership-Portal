@@ -23,6 +23,8 @@ const props = defineProps({
     columns: { type: Boolean, default: false },
 });
 
+const emit = defineEmits(['saved']);
+
 const current = ref(props.accountability);
 const picked = ref([...props.accountability.options]);
 const saving = ref(false);
@@ -56,6 +58,7 @@ async function send(options, success) {
             current.value = result.data.accountability;
             picked.value = [...current.value.options];
             toast.success(success);
+            emit('saved');
         } else {
             toast.error('Could not change what counts', { description: messageFor(result) });
         }

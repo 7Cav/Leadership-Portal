@@ -284,6 +284,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/roster/{unit}/accountability', [RosterAccountabilityController::class, 'update'])->middleware('throttle:audited-writes')->name('roster.accountability');
     // A unit's approved airframes or vehicles (17DEC26): an audited Command for whoever commands a platoon or a unit above it.
     Route::post('/roster/{unit}/airframes', [AirframeController::class, 'list'])->middleware('throttle:audited-writes')->name('roster.airframes');
+    Route::post('/roster/{unit}/arms', [AirframeController::class, 'arms'])->middleware('throttle:audited-writes')->name('roster.arms');
     // The shell's trooper search (JSON): troopers in the viewer's scope by username, for a jump to their milpac. It
     // offers only troopers the milpac below would open (ScopeResolver::canSee's rule), throttled per user.
     Route::get('/troopers/search', TrooperSearchController::class)->middleware('throttle:trooper-search')->name('troopers.search');
@@ -586,8 +587,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/settings/activity-log', [ActivityLogController::class, 'index'])->name('settings.activity-log');
 
     // Who can sign in: every serving trooper checked against the sign-in rule, and why each passes. Admin-only, gated in
-    // the controller like the audit log. Read-only, so no throttle.
+    // the controller like the audit log. Its one write: an Admin confirming a title nobody holds on purpose, and undoing that.
     Route::get('/settings/who-can-sign-in', [WhoCanSignInController::class, 'index'])->name('settings.who-can-sign-in');
+    Route::post('/settings/who-can-sign-in/titles/confirm', [WhoCanSignInController::class, 'confirm'])->middleware('throttle:audited-writes')->name('settings.who-can-sign-in.confirm');
+    Route::delete('/settings/who-can-sign-in/titles/confirm', [WhoCanSignInController::class, 'unconfirm'])->middleware('throttle:audited-writes')->name('settings.who-can-sign-in.unconfirm');
 
     // Make-up checks (#661): hand-marked make-ups against what the game servers saw, per trooper and per leader.
     // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.

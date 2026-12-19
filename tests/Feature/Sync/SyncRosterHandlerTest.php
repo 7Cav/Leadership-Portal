@@ -185,6 +185,29 @@ it('stores the rank insignia URL from the roster, and clears it when Cav stops s
     expect(Trooper::where('cav_id', 1)->sole()->rank_image_url)->toBeNull();
 });
 
+it('stores the Discord id from the roster, follows a change, and clears it when Cav sends none', function () {
+    $roster = function (string $discordId) {
+        MockClient::destroyGlobal();
+        MockClient::global([
+            SR_COMBAT_URL => MockResponse::make(['profiles' => ['1' => srRosterRow('ROSTER_TYPE_COMBAT', ['discordId' => $discordId])]]),
+            SR_RESERVE_URL => srEmptyRoster(),
+            SR_ELOA_URL => srEmptyRoster(),
+        ]);
+    };
+
+    $roster('100000000000000001');
+    syncRosterHandler()->handle();
+    expect(Trooper::where('cav_id', 1)->sole()->discord_id)->toBe('100000000000000001');
+
+    $roster('100000000000000009');
+    syncRosterHandler()->handle();
+    expect(Trooper::where('cav_id', 1)->sole()->discord_id)->toBe('100000000000000009');
+
+    $roster('');
+    syncRosterHandler()->handle();
+    expect(Trooper::where('cav_id', 1)->sole()->discord_id)->toBeNull();
+});
+
 it('follows a forum rename on the next sync, overwriting the stale username', function () {
     $existing = Trooper::factory()->create(['cav_id' => 1, 'username' => 'Vasquez.R', 'forum_user_id' => 3, 'status' => TrooperStatus::Combat]);
 

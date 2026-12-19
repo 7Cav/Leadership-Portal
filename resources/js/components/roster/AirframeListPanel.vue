@@ -8,15 +8,17 @@ import { Label } from '@/components/ui/label';
 import { messageFor, unreachable } from '@/composables/useRollcallAutosave';
 import { postJson } from '@/lib/postJson';
 
-// A unit's approved airframes or vehicles (17DEC26), on the roster's Admin tab of a platoon or a unit above it. Its
-// leadership names what the unit flies or crews; every section under it without a list nearer to it then picks one per
-// trooper on the roll call, from this list, and the post prints it as `{{airframe}}`. With no list of its own the unit
+// A unit's approved airframes or vehicles (17DEC26), on Unit settings of a company or platoon that flies or drives (ticked
+// aviation, armor or combined arms, or plays DCS). Its leadership names what the unit flies or crews; every section
+// under it without a list nearer to it then picks one per trooper on the roll call, from this list, and the post prints it as `{{airframe}}`. With no list of its own the unit
 // uses the nearest one above it (`inherited`); removing every name goes back to that one.
 const props = defineProps({
     // `{ own: { kind, items } | null, inherited: { kind, items, from } | null, canEdit }` from `SectionAirframes::rosterProps()`.
     airframes: { type: Object, required: true },
     unitId: { type: Number, required: true },
 });
+
+const emit = defineEmits(['saved']);
 
 // At most this many names, each this long, as the server's `AirframeList`.
 const MAX_ITEMS = 40;
@@ -85,6 +87,7 @@ async function send(list, success) {
         if (result.ok && result.data?.airframes) {
             reset(result.data.airframes);
             toast.success(success);
+            emit('saved');
         } else {
             toast.error('Could not save the list', { description: messageFor(result) });
         }

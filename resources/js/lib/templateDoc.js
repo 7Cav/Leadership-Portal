@@ -15,7 +15,9 @@
 //   { type: 'raw', raw }                                        a token shown as the code it is
 //   { type: 'image', raw }                                      a whole [IMG]...[/IMG] whose address is text and codes
 //   { type: 'rule', raw }                                       a divider line, [HR] or [HR][/HR]
-//   { type: 'tag', name, option, open, close, children, structured? }   a BBCode pair; `structured` on a table drawn as one
+//   { type: 'tag', name, option, open, close, children, structured?, brace? }   a BBCode pair; `structured` on a table
+//                                                               drawn as one; `brace` on a part of the forum's [XTABLE]
+//                                                               written in braces ({tr}, {td=colspan:3}, {thead})
 //   { type: 'section', name, inverted, open, close, children, context } a section; `context` is 'flow', 'table' (a block
 //                                                               of rows, such as the trooper loop) or 'row' (cells)
 // A pair also has `openEnd` and `closeStart`, where its content begins and ends.
@@ -24,12 +26,18 @@ import { CODE_TAG } from './bbcode';
 import { TAG as BBCODE_TAG, bbcodeElement } from './bbcodeRender';
 
 // The BBCode tags read as pairs. Any other name in brackets is text, as the forum shows it.
-const PAIRED = new Set(['b', 'i', 'u', 's', 'color', 'size', 'center', 'left', 'right', 'justify', 'url', 'quote', 'list', 'table', 'tr', 'td', 'th', 'img']);
+const PAIRED = new Set(['b', 'i', 'u', 's', 'color', 'size', 'center', 'left', 'right', 'justify', 'url', 'quote', 'list', 'table', 'xtable', 'tr', 'td', 'th', 'img']);
 // Tags that stand alone: a list item (shown as code) and a divider line ([HR], drawn as a line where text may go).
 const SINGLE = new Set(['*', 'hr']);
 // Blocks: a line end just inside one, or just after one, is layout rather than a blank line, as in the preview.
-const BLOCK = new Set(['center', 'left', 'right', 'justify', 'quote', 'list', 'table']);
+const BLOCK = new Set(['center', 'left', 'right', 'justify', 'quote', 'list', 'table', 'xtable']);
 const CELLS = new Set(['td', 'th']);
+const TABLES = new Set(['table', 'xtable']);
+// The forum's [XTABLE] add-on writes its rows and cells in braces: {tr}, {td=colspan:3|bcolor:#333}, and groups rows in
+// {thead}, {tbody} and {tfoot}. As in the preview (`expandXtable`), braces are read only inside an [XTABLE]; anywhere
+// else they are text. A cell's options may hold a code ({td=colspan:{{columns}}}), which stays part of the cell's open.
+const XTABLE_PART = /\{(\/?)(thead|tbody|tfoot|tr|td|th)(?:=((?:[^{}\r\n]|\{\{[^{}\r\n]*\}\})*))?\}/gi;
+const ROW_GROUPS = new Set(['thead', 'tbody', 'tfoot']);
 
 /**
  * Cut a template into tokens that cover every character once, in order.
@@ -47,9 +55,13 @@ export function tokenize(source) {
         return pattern.exec(source);
     };
 
+    const part = new RegExp(XTABLE_PART.source, 'gi');
     let at = 0;
     let nextCode = find(code, 0);
     let nextBb = find(bb, 0);
+    let nextPart = null;
+    // How many [XTABLE]s are open where the reading is: only there are braces read as rows and cells.
+    let xtables = 0;
 
     const text = (to) => {
         if (to <= at) return;
@@ -66,11 +78,19 @@ export function tokenize(source) {
     for (;;) {
         if (nextCode && nextCode.index < at) nextCode = find(code, at);
         if (nextBb && nextBb.index < at) nextBb = find(bb, at);
-        const match = nextCode && (!nextBb || nextCode.index < nextBb.index) ? nextCode : nextBb;
+        nextPart = xtables > 0 ? find(part, at) : null;
+        // The first of the three; a code before a brace part that starts at the same place.
+        const match = [nextCode, nextPart, nextBb].reduce((first, candidate) => (candidate && (!first || candidate.index < first.index) ? candidate : first), null);
         if (!match) break;
 
         const start = match.index;
         const end = start + match[0].length;
+        if (match === nextPart) {
+            text(start);
+            tokens.push({ kind: 'bb', raw: match[0], start, end, closing: match[1] === '/', name: match[2].toLowerCase(), option: match[3], brace: true });
+            at = end;
+            continue;
+        }
         if (match === nextCode) {
             text(start);
             tokens.push({ kind: 'code', raw: match[0], start, end, mark: match[1] ?? '', name: match[2], filter: match[3] });
@@ -87,6 +107,7 @@ export function tokenize(source) {
         }
         text(start);
         tokens.push({ kind: 'bb', raw: match[0], start, end, closing: match[1] === '/', name, option: match[3] });
+        if (name === 'xtable') xtables = Math.max(0, xtables + (match[1] === '/' ? -1 : 1));
         at = end;
     }
     text(source.length);
@@ -147,9 +168,12 @@ export function buildDoc(source) {
                 stack.push({ type: 'section', name: token.name, inverted: token.mark === '^', open: token.raw, start, openEnd: end, children: [] });
             }
         } else if (token.closing) {
-            close((frame) => frame.type === 'tag' && frame.name === token.name, token);
-        } else if (PAIRED.has(token.name)) {
-            stack.push({ type: 'tag', name: token.name, option: token.option, open: token.raw, start, openEnd: end, children: [] });
+            // A brace part closes only a brace part: {/td} never closes a [TD].
+            close((frame) => frame.type === 'tag' && frame.name === token.name && Boolean(frame.brace) === Boolean(token.brace), token);
+        } else if (PAIRED.has(token.name) || token.brace) {
+            const frame = { type: 'tag', name: token.name, option: token.option, open: token.raw, start, openEnd: end, children: [] };
+            if (token.brace) frame.brace = true;
+            stack.push(frame);
         } else {
             top().children.push(raw(token));
         }
@@ -211,9 +235,15 @@ function holdsOnly(children, part, sections, rowCodes = false) {
     });
 }
 
-const isRow = (node) => node.name === 'tr' && node.option === undefined && holdsOnly(node.children, isCell, 1);
-const isCell = (node) => CELLS.has(node.name);
-const isTable = (node) => node.option === undefined && holdsOnly(node.children, isRow, TABLE_SECTIONS, true);
+// A plain [TABLE] holds [TR] rows of [TD]/[TH] cells, none with options but a cell's. An [XTABLE] (18DEC26) holds the
+// same written in braces, its rows perhaps grouped in {thead}, {tbody} or {tfoot}; there a row may carry options too.
+const isCell = (brace) => (node) => CELLS.has(node.name) && Boolean(node.brace) === brace;
+const isRow = (brace) => (node) => node.name === 'tr' && Boolean(node.brace) === brace && (brace || node.option === undefined) && holdsOnly(node.children, isCell(brace), 1);
+const isRowGroup = (node) => node.brace && ROW_GROUPS.has(node.name) && node.option === undefined && holdsOnly(node.children, isRow(true), TABLE_SECTIONS, true);
+const isTable = (node) =>
+    node.name === 'xtable'
+        ? holdsOnly(node.children, (child) => isRow(true)(child) || isRowGroup(child), TABLE_SECTIONS, true)
+        : node.option === undefined && holdsOnly(node.children, isRow(false), TABLE_SECTIONS, true);
 
 function unwrap(node, context) {
     return [
@@ -238,8 +268,10 @@ function normalize(nodes, context) {
             out.push({ ...node, context });
         } else if (node.type !== 'tag') {
             out.push(node);
-        } else if (node.name === 'table') {
+        } else if (TABLES.has(node.name)) {
             out.push(...(context === 'flow' && isTable(node) ? [{ ...node, structured: true, children: normalize(node.children, 'table') }] : unwrap(node, context)));
+        } else if (node.brace && ROW_GROUPS.has(node.name)) {
+            out.push(...(context === 'table' ? [{ ...node, children: normalize(node.children, 'table') }] : unwrap(node, context)));
         } else if (node.name === 'tr') {
             out.push(...(context === 'table' ? [{ ...node, children: normalize(node.children, 'row') }] : unwrap(node, context)));
         } else if (CELLS.has(node.name)) {

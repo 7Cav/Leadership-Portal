@@ -54,6 +54,7 @@ class Eloquent implements TrooperRepository
                     'rank_image_url' => $row['rank_image_url'] ?? null,
                     'username' => $row['username'] ?? null,
                     'forum_user_id' => $row['forum_user_id'] ?? null,
+                    'discord_id' => $row['discord_id'] ?? null,
                     'billet' => $row['billet'] ?? null,
                     // A row without the key (an older caller) keeps what is stored.
                     ...(array_key_exists('secondary_billets', $row) ? ['secondary_billets' => $row['secondary_billets']] : []),

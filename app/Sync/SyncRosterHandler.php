@@ -139,6 +139,7 @@ class SyncRosterHandler
                     'rank_image_url' => $entry->rankImageUrl,
                     'username' => $entry->username,
                     'forum_user_id' => $entry->forumUserId,
+                    'discord_id' => $entry->discordId,
                     'billet' => $entry->billet,
                     'secondary_billets' => $entry->secondaryBillets,
                     'mos' => $entry->mos,

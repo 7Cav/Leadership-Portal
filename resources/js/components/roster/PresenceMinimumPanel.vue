@@ -17,6 +17,8 @@ const props = defineProps({
     unitId: { type: Number, required: true },
 });
 
+const emit = defineEmits(['saved']);
+
 const current = ref(props.minimum);
 const minutes = ref(String(props.minimum.minutes));
 const saving = ref(false);
@@ -37,6 +39,7 @@ async function send(value, success) {
             current.value = result.data.presenceMinimum;
             minutes.value = String(current.value.minutes);
             toast.success(success);
+            emit('saved');
         } else {
             toast.error('Could not change the presence minimum', { description: messageFor(result) });
         }

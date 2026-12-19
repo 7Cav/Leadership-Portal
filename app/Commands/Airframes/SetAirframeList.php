@@ -5,6 +5,7 @@ namespace App\Commands\Airframes;
 use App\Authorization\ScopeResolver;
 use App\Models\AirframeKind;
 use App\Models\AirframeList;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\AirframeRepository;
 use App\Repositories\UnitRepository;
@@ -13,8 +14,9 @@ use App\Support\Audit\AuditEnvelope;
 
 /**
  * Set a unit's approved airframes or vehicles (17DEC26), the names its section leaders then pick from for each trooper.
- * A platoon's leadership, or any unit's above it, keeps the list: whoever commands the unit
- * ({@see ScopeResolver::commandsUnit()}), and Admins. A section has none of its own. An empty list removes the unit's
+ * A company's or a platoon's leadership keeps the list: whoever commands the unit
+ * ({@see ScopeResolver::commandsUnit()}), and Admins. A section, a battalion and the regiment have none of their own
+ * (18DEC26); one they kept from before can still be removed. An empty list removes the unit's
  * own, so it uses the one above it again. Names are trimmed, blank ones dropped and a repeat (any letter case) kept
  * once, in the order given. Audited as `airframe_list.set` or `airframe_list.removed` (AD-16); a save that changes
  * nothing is not logged.
@@ -34,7 +36,7 @@ class SetAirframeList
      * @param  list<string>  $items
      *
      * @throws AirframeForbiddenException when the actor does not command the unit (or it does not exist).
-     * @throws InvalidAirframeException when the unit is a section, or the list is too long.
+     * @throws InvalidAirframeException when the unit is not a company or a platoon, or the list is too long.
      */
     public function handle(User $actor, int $unitId, AirframeKind $kind, array $items): ?AirframeList
     {
@@ -44,12 +46,12 @@ class SetAirframeList
             throw AirframeForbiddenException::forList();
         }
 
-        if (! SectionAirframes::mayOwnList($unit)) {
-            throw InvalidAirframeException::sectionList();
-        }
-
         $names = self::clean($items);
         $current = $this->airframes->listsFor([$unit->id])[$unit->id] ?? null;
+
+        if (! SectionAirframes::mayOwnList($unit) && ! ($names === [] && $current !== null)) {
+            throw $unit->type === UnitType::Section ? InvalidAirframeException::sectionList() : InvalidAirframeException::aboveCompany();
+        }
 
         if ($names === []) {
             if ($current === null) {

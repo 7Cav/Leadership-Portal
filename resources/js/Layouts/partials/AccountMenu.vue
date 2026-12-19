@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { PhArrowCounterClockwise, PhArrowsClockwise, PhCaretDown, PhEye, PhMoon, PhQuestion, PhSignOut, PhSun, PhUserFocus } from '@phosphor-icons/vue';
+import { PhArrowCounterClockwise, PhArrowsClockwise, PhCaretDown, PhDiscordLogo, PhEye, PhMoon, PhQuestion, PhSignOut, PhSun, PhUserFocus } from '@phosphor-icons/vue';
 import RankAvatar from '@/components/RankAvatar.vue';
 import {
     DropdownMenu,
@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { toggleVariants } from '@/components/ui/toggle';
 import { useActAs } from '@/composables/useActAs';
+import { useDiscordTarget } from '@/composables/useDiscordTarget';
 import { useIdentity } from '@/composables/useIdentity';
 import { useTheme } from '@/composables/useTheme';
 import { useViewAs } from '@/composables/useViewAs';
@@ -30,6 +31,7 @@ import { cn } from '@/lib/utils';
 const page = usePage();
 const { name, billet, identity, provenance, provenanceDetail, initials, rank, isAdmin } = useIdentity();
 const { theme, setTheme } = useTheme();
+const { target: discordTarget, setTarget: setDiscordTarget } = useDiscordTarget();
 const { active: viewingAs, viewAs, subject, openPicker, exit: exitViewAs } = useViewAs();
 const { canActAs, openPicker: openActAsPicker } = useActAs();
 
@@ -66,6 +68,21 @@ const toggleTheme = (event) => {
 };
 const segment = (value) =>
     cn(toggleVariants({ variant: 'segment' }), 'h-[1.625rem] min-w-0 cursor-pointer px-2.5', value === theme.value ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--border)]' : null);
+// Where Discord links beside a trooper's name open (#1228): Ask (no choice yet, so the next link asks), Browser or App.
+// One row like the theme's: Enter or a click on the row moves to the next choice, a click on a segment picks that one.
+const DISCORD_CHOICES = [
+    { value: null, label: 'Ask' },
+    { value: 'browser', label: 'Browser' },
+    { value: 'app', label: 'App' },
+];
+const discordChoice = computed(() => DISCORD_CHOICES.find((choice) => choice.value === discordTarget.value) ?? DISCORD_CHOICES[0]);
+const nextDiscordChoice = computed(() => DISCORD_CHOICES[(DISCORD_CHOICES.indexOf(discordChoice.value) + 1) % DISCORD_CHOICES.length]);
+const cycleDiscord = (event) => {
+    event.preventDefault();
+    setDiscordTarget(nextDiscordChoice.value.value);
+};
+const discordSegment = (value) =>
+    cn(toggleVariants({ variant: 'segment' }), 'h-[1.625rem] min-w-0 cursor-pointer px-2', value === discordTarget.value ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--border)]' : null);
 // Demo mode (a screenshare) leaves out the line saying where the sign-in details come from.
 const demoMode = computed(() => page.props.features?.demoMode === true);
 // The footer keeps to one line: the source's host in brackets moves to the title, with the full rank title and time.
@@ -135,6 +152,27 @@ const helpHref = computed(() => (page.props.features?.docs === true ? '/docs' : 
                     <span class="flex items-center gap-0.5 rounded-md border border-border bg-muted p-0.5" aria-hidden="true">
                         <span :class="segment('light')" :data-state="theme === 'light' ? 'on' : 'off'" data-testid="theme-light" @click.stop="setTheme('light')">Light</span>
                         <span :class="segment('dark')" :data-state="theme === 'dark' ? 'on' : 'off'" data-testid="theme-dark" @click.stop="setTheme('dark')">Dark</span>
+                    </span>
+                </DropdownMenuItem>
+                <!-- Where Discord links open (#1228). The segments are not tab stops: the row is the menu item. -->
+                <DropdownMenuItem
+                    class="py-1"
+                    data-testid="discord-target-row"
+                    :aria-label="`Discord opens in: ${discordChoice.label}. Switch to ${nextDiscordChoice.label}`"
+                    @select="cycleDiscord"
+                >
+                    <PhDiscordLogo class="size-4 text-muted-foreground" />
+                    <span class="flex-1">Discord opens in</span>
+                    <span class="flex items-center gap-0.5 rounded-md border border-border bg-muted p-0.5" aria-hidden="true">
+                        <span
+                            v-for="choice in DISCORD_CHOICES"
+                            :key="choice.label"
+                            :class="discordSegment(choice.value)"
+                            :data-state="choice.value === discordTarget ? 'on' : 'off'"
+                            :data-testid="`discord-target-${choice.label.toLowerCase()}`"
+                            @click.stop="setDiscordTarget(choice.value)"
+                            >{{ choice.label }}</span
+                        >
                     </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem as-child>
