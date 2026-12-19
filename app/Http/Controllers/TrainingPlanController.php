@@ -11,6 +11,7 @@ use App\Commands\TrainingPlans\ReturnTrainingPlanHandler;
 use App\Commands\TrainingPlans\SaveTrainingPlan;
 use App\Commands\TrainingPlans\SaveTrainingPlanHandler;
 use App\Commands\TrainingPlans\TrainingPlanRules;
+use App\Kpi\Headcount;
 use App\Models\TrainingPlan;
 use App\Models\TrainingPlanWeek;
 use App\Models\Unit;
@@ -46,6 +47,7 @@ class TrainingPlanController extends Controller
         private readonly TrainingPlanRules $rules,
         private readonly TrooperRepository $troopers,
         private readonly PlatoonFtxController $ftxes,
+        private readonly Headcount $headcount,
     ) {}
 
     public function show(Request $request, int $unit, ?string $month = null): Response
@@ -191,6 +193,9 @@ class TrainingPlanController extends Controller
     {
         $platoons = $this->units->lineSubtree($unit)->filter(fn (Unit $u) => $u->type === UnitType::Platoon)->values();
         $plans = $this->plans->forUnits($platoons->pluck('id')->all(), $month);
+        // A platoon with nobody placed in or under it is left out, as the roster leaves it out (#442), unless it has a
+        // plan for the month: that stays listed for the company to read.
+        $platoons = $this->headcount->withoutEmptyLineUnits($platoons, keep: $plans->keys()->map(fn ($id) => (int) $id)->all());
 
         return $platoons->map(fn (Unit $platoon) => [
             ...$this->unitProps($platoon),
