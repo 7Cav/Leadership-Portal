@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 class Eloquent implements DepartedDataRepository
 {
     /** The trooper columns that say who they were. `cav_id`, `tis`, the status and the placement stay (see the interface). */
-    private const IDENTITY_COLUMNS = ['username', 'forum_user_id', 'rank', 'rank_short', 'rank_image_url', 'billet', 'mos', 'tig'];
+    private const IDENTITY_COLUMNS = ['username', 'forum_user_id', 'discord_id', 'rank', 'rank_short', 'rank_image_url', 'billet', 'mos', 'tig'];
 
     /** The LOA columns copied from the forum post. The dates the portal read from it stay: past weeks' coverage uses them. */
     private const LOA_DETAIL_COLUMNS = ['raw_username', 'raw_start_date', 'raw_end_date', 'raw_excerpt'];

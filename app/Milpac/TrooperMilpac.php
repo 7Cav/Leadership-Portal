@@ -99,6 +99,10 @@ final class TrooperMilpac
             // Company"), for the page's subtitle and facts strip (Story 10.10); empty when not placed.
             'unitPath' => $section === null ? [] : $this->unitPath($section),
             'milpacUrl' => $trooper->milpacUrl(),
+            // The contact links beside the "7cav.us" button (#1228): null where the trooper has no forum account or
+            // no Discord id.
+            'pmTo' => $trooper->pmRecipient(),
+            'discordId' => $trooper->discord_id,
         ];
     }
 

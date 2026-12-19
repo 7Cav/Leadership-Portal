@@ -17,6 +17,7 @@ import PageHeader from '@/components/patterns/PageHeader.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import WeekCell from '@/components/patterns/WeekCell.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
+import TrooperContactLinks from '@/components/TrooperContactLinks.vue';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { forumDate, forumDateTime } from '@/lib/forumDate';
@@ -229,6 +230,8 @@ const typeLabel = computed(() => Object.fromEntries(legend.value.map((item) => [
                         7cav.us <PhArrowSquareOut aria-hidden="true" /><span class="sr-only">(opens in a new tab)</span>
                     </a>
                 </Button>
+                <!-- A plain forum PM and Discord (#1228); the milpac is the "7cav.us" button beside them. -->
+                <TrooperContactLinks :trooper="trooper" :name="trooper.username || trooper.displayName" :milpac="false" />
                 <RowMenu v-if="hasMore" label="More" data-testid="trooper-more">
                     <DropdownMenuItem v-if="!ownPage" as-child>
                         <Link :href="rosterHref" data-testid="back-to-roster"><PhArrowLeft aria-hidden="true" />Back to roster</Link>
