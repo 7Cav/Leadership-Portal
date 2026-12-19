@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import WalkthroughVideo from '../WalkthroughVideo.vue';
@@ -17,6 +19,15 @@ describe('WalkthroughVideo', () => {
             expect(transcript).toContain(line);
         }
         expect(card.get('[data-testid="docs-walkthrough-length"]').text()).toBe(`Video, about ${Math.round(film.seconds / 60)} minutes`);
+    });
+
+    // The files are served as immutable for a year, behind a CDN too, so a re-film must change their addresses
+    // (18DEC26): each carries its file's hash, which the filming script writes. A file swapped by hand fails here.
+    it("gives the film and its poster addresses that carry each file's hash", () => {
+        const hash = (url) => createHash('sha256').update(readFileSync(`public${url.split('?')[0]}`)).digest('hex').slice(0, 12);
+
+        expect(film.video).toBe(`/guide-img/walkthrough/leaders-week.webm?v=${hash(film.video)}`);
+        expect(film.poster).toBe(`/guide-img/walkthrough/leaders-week.png?v=${hash(film.poster)}`);
     });
 
     it('names each chapter button with the time it plays from', () => {

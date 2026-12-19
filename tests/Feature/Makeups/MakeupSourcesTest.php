@@ -164,6 +164,24 @@ it('lists only sections of the trooper\'s own AO in the make-up picker unless th
     ]));
 });
 
+it('never lists a section with no game in the make-up picker, even with another game ticked', function () {
+    $units = app(UnitRepository::class);
+    $group = $units->create(UnitType::Company, 'Development Command', 'DEVCOM', null);
+    $platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/DEVCOM', $group->id);
+    $units->create(UnitType::Section, '1st Section', '1/1/DEVCOM', $platoon->id);
+
+    $page = fn () => $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-11-14");
+    $expected = [
+        ['sectionId' => $this->sibling->id, 'designation' => '2/1/A/1-7'],
+        ['sectionId' => $this->far->id, 'designation' => '1/1/B/2-7'],
+    ];
+
+    $page()->assertInertia(fn (Assert $page) => $page->where('makeupChoices.practices', $expected));
+
+    msSetOptions($this->section->id, [AccountabilityRules::SP_OWN_UNIT, AccountabilityRules::SP_BATTALION, AccountabilityRules::SP_OTHER_GAME]);
+    $page()->assertInertia(fn (Assert $page) => $page->where('makeupChoices.practices', [$expected[0]]));
+});
+
 it('counts operations and S7 classes on the default, so a battalion that sets options keeps them unless unticked', function () {
     expect(AccountabilityRules::defaultFor(UnitType::Section))->toContain(AccountabilityRules::OPERATION, AccountabilityRules::CLASS_TYPE);
 });
