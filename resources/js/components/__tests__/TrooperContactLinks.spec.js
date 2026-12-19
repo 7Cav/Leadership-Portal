@@ -70,6 +70,25 @@ describe('TrooperContactLinks', () => {
         expect(wrapper.get('[data-testid="contact-discord"]').attributes('href')).toBe('https://discord.com/users/100000000000000001');
     });
 
+    it('opens the app in this window when that is the answer to the ask, never a new tab', async () => {
+        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+        const assign = vi.fn();
+        vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign });
+        const wrapper = links();
+
+        await wrapper.get('[data-testid="contact-discord-app"]').trigger('click');
+
+        expect(assign).toHaveBeenCalledWith('discord://-/users/100000000000000001');
+        expect(open).not.toHaveBeenCalled();
+        expect(useDiscordTarget().target.value).toBe('app');
+    });
+
+    it('draws no milpac link for an address that is not https', () => {
+        for (const milpacUrl of ['javascript:alert(1)', 'http://7cav.us/rosters/profile/1/', '', null]) {
+            expect(links({ trooper: trooper({ milpacUrl }) }).find('[data-testid="contact-milpac"]').exists()).toBe(false);
+        }
+    });
+
     it('shows no PM without a forum account, or without a forum address', () => {
         expect(links({ trooper: trooper({ pmTo: null }) }).find('[data-testid="contact-pm"]').exists()).toBe(false);
 

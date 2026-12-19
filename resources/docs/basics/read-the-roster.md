@@ -80,9 +80,10 @@ The presence minimum is how many minutes a trooper must be on the practice's ser
 ## Open a trooper
 
 1. Choose a trooper's name to open their page: their section, leader, numbers and 20 weeks of marks, with where each mark came from.
-2. The small icons after a name open the trooper's milpac on 7cav.us, a new forum PM to them, and their Discord profile. Each opens only what the trooper has: no PM icon without a forum account, no Discord icon when the Cav roster has no Discord ID for them. The first time you choose a Discord icon, pick whether Discord opens in your **Browser** or the **Discord app**. The portal remembers your pick on this device; change it under **Discord opens in** in your account menu.
-3. From there, open their milpac page, or their section's roll call when they are placed in a section.
-4. **Game connections** shows each game with the ID the trooper is linked by, or **Not linked**, and the last week a practice capture saw them in it. As their leader you can **Link**, **Change** or **Remove** an ID there, the same as on [Game identities](/docs/your-troopers/game-identities).
-5. **Leave from** and a date under their name means their leave starts next Cav week.
+2. On their page, open their milpac page, or their section's roll call when they are placed in a section.
+3. **Game connections** shows each game with the ID the trooper is linked by, or **Not linked**, and the last week a practice capture saw them in it. As their leader you can **Link**, **Change** or **Remove** an ID there, the same as on [Game identities](/docs/your-troopers/game-identities).
+4. **Leave from** and a date under their name means their leave starts next Cav week.
+
+The small icons after a name in the order of battle open the trooper's milpac on 7cav.us, a new forum PM to them, and their Discord profile. The PM icon shows only when they have a forum account, and the Discord icon only when the Cav roster has a Discord ID for them. The first time you choose a Discord icon, pick whether Discord opens in your **Browser** or the **Discord app**. The portal remembers your pick on this device; change it under **Discord opens in** in your account menu.
 
 > [!good-to-know] The roster is refreshed from the Cav roster by a scheduled sync. The page says when it last ran. If someone moved units today, their new place may not show until the next sync.

@@ -46,6 +46,15 @@ describe('useDiscordTarget', () => {
         expect(useDiscordTarget().target.value).toBeNull();
     });
 
+    it('asks when storage cannot even be read', () => {
+        vi.spyOn(fakeStorage, 'getItem').mockImplementation(() => {
+            throw new Error('blocked');
+        });
+        useDiscordTarget().syncFromStorage();
+
+        expect(useDiscordTarget().target.value).toBeNull();
+    });
+
     it('keeps the choice for this visit when storage is blocked', () => {
         vi.spyOn(fakeStorage, 'setItem').mockImplementation(() => {
             throw new Error('blocked');

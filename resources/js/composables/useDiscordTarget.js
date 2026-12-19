@@ -36,7 +36,7 @@ export function useDiscordTarget() {
         }
     }
 
-    // Re-read storage, for tests and for a choice made in another tab.
+    // Re-read storage, for tests.
     function syncFromStorage() {
         target.value = stored();
     }

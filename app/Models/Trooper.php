@@ -80,7 +80,7 @@ class Trooper extends Model
 
     /**
      * Who the forum PM beside the trooper's name goes to (#1228): their forum username, or null when no forum account is
-     * linked (no `forum_user_id`, as for a tutorial practice trooper, whose name is made up) or the username is blank.
+     * linked (no `forum_user_id`, as for the made-up troopers of a tutorial practice) or the username is blank.
      */
     public function pmRecipient(): ?string
     {

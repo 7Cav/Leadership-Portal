@@ -341,6 +341,20 @@ describe('AppLayout', () => {
             expect(inBody('[data-testid="discord-target-browser"]').dataset.state).toBe('off');
         });
 
+        it('moves to the next choice when the row itself is chosen: Ask, Browser, App, then Ask again', async () => {
+            wrapper = mountLayout();
+            const seen = [];
+            for (let i = 0; i < 3; i++) {
+                await openMenu(wrapper, 'user-menu');
+                inBody('[data-testid="discord-target-row"]').click();
+                await flushPromises();
+                seen.push(useDiscordTarget().target.value);
+                await openMenu(wrapper, 'user-menu');
+            }
+
+            expect(seen).toEqual(['browser', 'app', null]);
+        });
+
         it('goes back to asking from Ask, forgetting the stored choice', async () => {
             useDiscordTarget().setTarget('browser');
             wrapper = mountLayout();

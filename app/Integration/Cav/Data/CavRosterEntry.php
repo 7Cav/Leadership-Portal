@@ -171,10 +171,18 @@ readonly class CavRosterEntry
         return self::text(is_string($value) ? trim($value) : $value);
     }
 
-    /** The Discord id when it is a string of 17 to 20 digits, trimmed; else null ({@see DISCORD_ID}). */
+    /**
+     * The Discord id when it is 17 to 20 digits, trimmed; else null ({@see DISCORD_ID}). A bare int is read too, like
+     * {@see integer()}, so a JSON-encoding drift does not clear every trooper's id; a 20-digit one past PHP_INT_MAX
+     * would arrive as a float and is refused rather than rounded.
+     */
     private static function discordId(mixed $value): ?string
     {
-        $text = is_string($value) ? trim($value) : null;
+        $text = match (true) {
+            is_string($value) => trim($value),
+            is_int($value) => (string) $value,
+            default => null,
+        };
 
         return $text !== null && preg_match(self::DISCORD_ID, $text) === 1 ? $text : null;
     }
