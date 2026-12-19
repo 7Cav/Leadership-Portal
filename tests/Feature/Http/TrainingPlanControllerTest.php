@@ -232,6 +232,7 @@ it('offers no write or review during an Admin\'s view-as preview, where the writ
 });
 
 it('lists every platoon of the company with where its plan stands', function () {
+    Trooper::factory()->create(['primary_section_id' => $this->otherPlatoon->id]);
     $this->actingAs($this->leader)->put(tpcUrl($this->platoon->id), ['subjects' => ['2026-11-07' => 'Room clearing', '2026-11-14' => 'Radio procedure']]);
 
     $this->actingAs($this->commander)->get(tpcUrl($this->company->id))
@@ -244,6 +245,27 @@ it('lists every platoon of the company with where its plan stands', function () 
             ->where('platoons.1.callsign', '2/A/1-7')
             ->where('platoons.1.status', 'none')
             ->missing('weeks'));
+});
+
+it('leaves out a platoon with nobody placed in it, unless it has a plan for the month', function () {
+    $units = app(UnitRepository::class);
+    $emptyWithPlan = $units->create(UnitType::Platoon, '3rd Platoon', '3/A/1-7', $this->company->id);
+    $empty = $units->create(UnitType::Platoon, '4th Platoon', '4/A/1-7', $this->company->id);
+    $units->create(UnitType::Section, '1st Section', '1/4/A/1-7', $empty->id);
+    (new TrainingPlan)->forceFill(['unit_id' => $emptyWithPlan->id, 'month' => '2026-11', 'written_by' => $this->commander->id])->save();
+
+    // 2/A/1-7 and 4/A/1-7 have nobody in them or under them; 3/A/1-7 is empty too but has a plan for the month.
+    $this->actingAs($this->commander)->get(tpcUrl($this->company->id))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('platoons', 2)
+            ->where('platoons.0.callsign', '1/A/1-7')
+            ->where('platoons.1.callsign', '3/A/1-7'));
+
+    // Another month, with no plan: the empty platoon goes too.
+    $this->actingAs($this->commander)->get(tpcUrl($this->company->id, '2026-12'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('platoons', 1)
+            ->where('platoons.0.callsign', '1/A/1-7'));
 });
 
 it('validates what a save sends', function (array $payload, string $error) {
