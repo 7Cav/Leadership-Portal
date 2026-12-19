@@ -30,6 +30,8 @@ On the **Games** tab, **Reading** says how each game stands. **Reading** means i
 
 **No server selected** means you still need to pick a training server for it on the **Servers** tab. **Not set up** means it is read by **None**, or the key for its interface is not set in env. **Not applicable** means it is set to **None (impossible)**, for a game with no server the portal can read, and leaders mark it by hand.
 
+![Games and servers: each game with its player IDs, what reads its attendance and whether reading is set up](/guide-img/guides/games.png)
+
 Choose the status to open the game's connections (a game read by **None** or **None (impossible)** has none to open): every server a capture reads for it, its last good read and its last failure and why. **Test again** reads each one once, as a capture would, and lists what each answered. The keys live in env, so the page only says whether each is set. Replace a key there, then test again.
 
 ## Edit or retire a game

@@ -46,6 +46,8 @@ On the new roll call, nothing else opens until the week's roll call is created. 
 
 Then check the **Topic**, which comes from your platoon's topic for the week. When your platoon enforces it, the field says **Set by** and the platoon, and you cannot change it. Otherwise you can change it for your section, or type your own when the platoon has set none. If your section had a topic in the last four weeks, it shows under the field as **Last week** (or the week it was from), and **Use it again** puts it in the field. Nothing fills in on its own.
 
+![Step 1, Create: the practice day and time from the slot, the topic, and Create roll call](/guide-img/guides/rollcall-create.png)
+
 Choose **Create roll call**. If there is no practice this week, choose **Practice will not take place this week** instead: it cancels this week's practice and creates the roll call.
 
 With no practice slot, the roll call is created without a date; choose **Set the practice slot** to add one. The training date and topic go into the forum post, and the topic is the same one the weekly report shows, so a change in either place shows in both.
@@ -55,6 +57,8 @@ With no practice slot, the roll call is created without a date; choose **Set the
 On the new roll call this is step 2, **Post**, right after you create the roll call, and the marks fill in as the week goes on. On a week from before the new roll call it is step 3, **Review and post**, where you also check the changes you made on this visit.
 
 Under **Template**, pick the template your section uses: one of your section's own, one your company switched on, the regiment default, or **Company default**. Your pick is kept for later weeks. Templates are made and edited under **Administration**, then **Templates**, and [Roll call templates](/docs/admin/rollcall-templates) says who can edit which. The regiment default is only a starting point: while your post uses it, the page says so and, if you can edit templates, links to where you make your own.
+
+![Step 2, Post: the order and fireteams, the template, and the post as the forum will show it](/guide-img/guides/rollcall-post.png)
 
 Choose **Copy the post** (on the older roll call, **Copy BBCode**), start this week's thread in the section's roll call forum and paste it there yourself. The portal never posts to the forum. **Show BBCode** swaps the preview for the text that is copied. If your section has no roll call template, the step says **There is no post to copy yet**, and you can still mark the section meanwhile.
 
@@ -77,6 +81,8 @@ A reply that says "will attend", "attending", "present" or "able to attend" sign
 A card signed from the thread says **Signed in the thread**. A reply the portal could not read is listed under **Replied, but no answer recognised**, with a link to it, and on **Sign and mark** the line under the trooper says so with **Read the reply**, or **No reply in the thread yet**. Read it and sign the trooper yourself.
 
 On the new roll call, step 3, **Sign and mark**, each trooper has two choices side by side: the **Roll call signing** and the **Attendance (SP)**. Values read from the thread or the game server are already chosen, so you only change what is wrong. An empty choice is outlined and keeps the step open, and troopers with both chosen fold into **Both chosen**. On the older roll call, step 1, **Signatures**, you set a trooper to **Will attend**, **Will not attend**, **Make-up requested**, **Excused** or **Unsigned**. Every change saves as you click. If a save fails, the page says your last changes are not saved and keeps them on screen; choose **Retry**.
+
+![Step 3, Sign and mark: one trooper still needs a choice, with the signing and attendance choices outlined](/guide-img/guides/rollcall-sign-and-mark.png)
 
 A signature you set by hand is never overwritten by a reply. If the trooper's reply says something else, the card shows **Reply says** and their answer, with a link, so you can see the difference. A trooper signed from a reply posted after the Cav week ended (from 0000Z on the Saturday after) shows **Late** beside their name; hover or tap it to see when they signed. A late signature still counts as signed for RC. Only leaders see the tag, here and on the section's report draft, and the forum post never shows it.
 
@@ -139,6 +145,8 @@ An S7 class is never marked by the portal. When the servers saw a trooper during
 On the new roll call, closing the week is sending its weekly report. When everyone is signed and marked, confirm the practice in the header, then choose **Next: close for review** (or step 4, **Close for review**).
 
 Under **Update the forum post with every mark**, choose **Copy the post** and edit your roll call post on the forum with it (**Open the thread** takes you there when you gave its link), then tick **I edited it in the thread**. If you ticked it by mistake, untick it. Under **Why did they miss practice?**, choose a reason for each trooper who missed. Then check the training and write your **Notes for command**. They save as you type and become the report's own notes and reasons.
+
+![Step 4, Close for review: the post edited in the thread, nobody missed, the training and notes, and Before you close all done](/guide-img/guides/rollcall-close.png)
 
 **Before you close** lists what must be done: **Practice slot set** (only while your section has none), **Practice confirmed**, **Every trooper has a mark**, **Forum post edited** and a reason for each trooper who missed. **Close and send report** opens once the section has a practice slot and the practice is confirmed. Choose it, and the report opens with its send window: answer any make-up still owed, then send it. See [Write and send your report](/docs/weekly-report/send-your-report).
 

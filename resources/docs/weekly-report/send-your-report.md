@@ -39,6 +39,8 @@ A platoon's or higher unit's report adds up the sent reports of the units below 
 
 Under **Unaccounted troopers**, pick a reason for each one. When the portal knows why, such as a trooper who moved out of your section this week, left the Cav, or posted leave the sync could not read, that reason is already chosen and the hint says why. Choose **Keep suggested reason**, or pick another. A suggestion you have not kept is not saved or sent.
 
+![The report: Before you send all done on the left, the preview as command will see it on the right](/guide-img/guides/report.png)
+
 Then fill in the **Training subject**. Last week's subject is offered, and **Use it again** keeps it. It is the same topic as the roll call's training topic, so one set on the roll call is already here, as are notes and reasons written on its close step. A section's report opens with a summary of its roll call: the training, the topic, the forum thread, and how the week signed and attended, with those on leave or excused named apart. Finally, write your **Notes for command**. The draft saves as you type, so you can leave and come back any time before you send.
 
 ## Review and send
@@ -46,6 +48,8 @@ Then fill in the **Training subject**. Last week's subject is offered, and **Use
 Read the preview on the right, as command will see it, and tick **I have read the preview and my notes as command will see them** (the send dialog shows the same tick). Choose **Review and send** at the top. Check the figures and notes once more, give a reason for the record, and choose **Send report**. **Keep as draft** closes it and changes nothing. If something is still open and the report must go out anyway, choose **Send anyway**, and what was open is recorded with it.
 
 Two things block sending even with **Send anyway**. The practice must be confirmed: on the roll call, choose **Confirm practice took place** or **Practice did not take place** once it is over (a section with nobody on its roll call has nothing to confirm). And a section that plays a game needs its practice slot, its regular practice time, even when the practice did not take place that week. Set it once on the roll call and it is kept every week.
+
+![The send window: the numbers, the training and notes, the tick, the reason for the record and Send report](/guide-img/guides/report-send-dialog.png)
 
 If a trooper asked for a make-up this week and none is recorded, the dialog lists them under **Make-ups still owed**. Answer **Made it up** or **Did not** for each before you send. **Made it up** marks them **Make-up complete** on the roll call, and **Did not** leaves their mark as it is. Your answers are kept with the report.
 

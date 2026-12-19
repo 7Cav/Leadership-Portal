@@ -36,6 +36,8 @@ Choose the template in the list. **Edit** opens the editor in **Visual**: the te
 
 Type into **Visual** as into any text. Select text and use the toolbar for bold, italic, underline, size, colour, centre and a link, or press Ctrl+B, Ctrl+I or Ctrl+U. The toolbar also adds a divider line on a line of its own, an image, a trooper table, and a column after the one the cursor is in (or removes it), in the header and the trooper row alike. **Undo** and **Redo** at the start of the toolbar (or Ctrl+Z and Ctrl+Shift+Z) take a change back and make it again, typing and toolbar changes alike.
 
+![A company template in the visual editor, with the preview filled in for one of its sections below](/guide-img/guides/templates.png)
+
 **Insert code** lists only the codes that can go where the cursor is: the post's own codes (callsign, week, counts, the live images) anywhere, a trooper's own codes as well inside the trooper loop, and the loop itself as well outside it. A chip is deleted whole with Backspace. Deleting either end of a condition (**If Will attend** … **End**) removes the condition but keeps what it showed.
 
 The 😀 button lists only the emoji the forum shows: its smilies first (the 7Cav ones included), then the standard emoji by category. Find one by name, or move through them with the arrow keys and press Enter, and Esc closes the list. It puts in the forum's code, such as `:grinning:` or `(y)`, which the editor shows as typed and the preview shows as the emoji. A code such as `:grinning:` gets a space between it and a word or a code it would touch, since the forum does not read it there, and the code counts towards the template's length.

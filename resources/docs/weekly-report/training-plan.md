@@ -24,6 +24,8 @@ Under **Training subject for each week**, the month holds every Cav week whose S
 
 Type a subject for each week you want to plan. A week left blank is not planned, and its sections fill in their own subject as usual, but at least one week needs a subject. To lock the subjects on every section's report, tick **Lock these subjects, so sections cannot change them**. Leave it unticked to give sections a starting point they can change.
 
+![A platoon's training plan: a subject for each Cav week, the lock, Send for approval and the platoon FTXs](/guide-img/guides/training-plan.png)
+
 ## Send it for approval
 
 Choose **Send for approval**. The plan shows **Waiting for approval**, and the line above the button says what happens next. Every save sends the plan to the company again. Changing a plan that is already approved needs approval again, and until then the subjects from the last approval stay on the reports.

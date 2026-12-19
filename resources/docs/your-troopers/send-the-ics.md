@@ -23,6 +23,8 @@ Choose **ICS** in the sidebar. The page is titled Initial Counseling Statement a
 
 New troopers who have not had the ICS are listed first. A trooper counts as new for 30 days after they arrived in the section. A trooper placed before the portal tracked placements shows **Joined before the portal**.
 
+![The ICS page: the messages your section sends, and each new trooper with Copy message, Open forum PM and Mark sent](/guide-img/guides/ics.png)
+
 How the trooper arrived is in brackets behind their name, and they get the message for it. **Re-enlisted** and the date means they left the Cav and came back (the portal knows this from 06DEC26 on). **Transferred in** and the date, with the unit they came from, means they moved here from another unit. **Joined** and the date is anyone else. Hover over the line to see what the portal read it from.
 
 If the portal got it wrong, change it under the trooper's name in the **Message** list. The first choice, marked **(from the roster)**, goes back to what the portal read. For an incoming transfer you pick yourself, type the unit they came from in the box beside it, and the message uses it. Every change is in the audit log.
