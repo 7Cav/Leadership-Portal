@@ -195,8 +195,20 @@ const views = computed(() => [
     { key: 'everyone', label: 'Everyone', count: listed.value.length },
     ...(props.kept && !viewAs.value ? [{ key: 'kept', label: 'Kept identities', count: keptShown.value.length }] : []),
 ]);
-// The end of an ID, enough to tell two apart at a glance; the full ID is in the cell's title and the flyout.
-const tail = (id) => (String(id).length > 12 ? `…${String(id).slice(-6)}` : String(id));
+// A long number, hex string or UUID (a Steam, EOS, Epic or Reforger ID) shows its end, enough to tell two apart at a glance; the full ID
+// is in the cell's title and the flyout. A name-like ID (an RSI handle, a gamertag) is shown whole: cutting it only hid
+// a readable name (18DEC26).
+const OPAQUE = /^[0-9a-f-]+$/i;
+const tail = (id) => {
+    const text = String(id);
+    return text.length > 12 && OPAQUE.test(text) ? `…${text.slice(-6)}` : text;
+};
+// The kind after the ID, only where it tells something: a game that takes more than one kind, or an ID held under a kind
+// other than the game's own. A one-kind game (RSI ID on Star Citizen) does not repeat it on every row.
+const kindShown = (p, identity) => {
+    const kind = identity.idKind ?? p.idKinds[0];
+    return p.idKinds.length > 1 || kind !== p.idKinds[0] ? kind : null;
+};
 // Whether the trooper still needs something here: a missing game, or a unit game linked by a kind that does not count.
 const wantsLink = (trooper) => missingOf(trooper).length > 0 || Boolean(mainOf(trooper) && !mainLinked(trooper));
 // The row's note: the unit game when it is missing, then every other missing game, marked optional.
@@ -645,8 +657,8 @@ function undoAuto(value) {
                                     :aria-label="`${p.label} identity of ${trooper.displayName}`"
                                     @click="show(trooper, p.value)"
                                 >
-                                    <span class="font-mono text-caption">{{ tail(trooper.identities[p.value].platformId) }}</span>
-                                    <span class="text-caption text-muted-foreground">{{ trooper.identities[p.value].idKind ?? p.idKinds[0] }}</span>
+                                    <span class="font-mono text-caption whitespace-nowrap">{{ tail(trooper.identities[p.value].platformId) }}</span>
+                                    <span v-if="kindShown(p, trooper.identities[p.value])" class="text-caption whitespace-nowrap text-muted-foreground">{{ kindShown(p, trooper.identities[p.value]) }}</span>
                                     <span v-if="p.value === trooper.mainGame && !mainLinked(trooper)" class="text-caption text-warning">needs {{ p.requiredKind }}</span>
                                 </button>
                                 <button
