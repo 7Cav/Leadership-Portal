@@ -32,6 +32,8 @@ const trooper = (overrides = {}) => ({
     tigMonths: 6,
     section: { id: 3, name: 'Nightriders', callsign: '1/1/E/2-7' },
     milpacUrl: 'https://7cav.us/rosters/profile/4374/',
+    pmTo: 'Milkovic.D',
+    discordId: '100000000000000001',
     ...overrides,
 });
 
@@ -393,7 +395,8 @@ describe('TrooperDetail', () => {
         const wrapper = page();
 
         expect(wrapper.findAll('input, select, textarea, form')).toHaveLength(0);
-        expect(wrapper.findAll('button').filter((b) => !b.attributes('data-slot')?.includes('status'))).toHaveLength(0);
+        // The Discord link's "open in browser or app" chooser (#1228) is a menu button that writes nothing.
+        expect(wrapper.findAll('button').filter((b) => !b.attributes('data-slot')?.includes('status') && b.attributes('data-testid') !== 'contact-discord-ask')).toHaveLength(0);
     });
 
     describe('awards (6.5)', () => {
@@ -546,13 +549,13 @@ describe('TrooperDetail', () => {
             const wrapper = page({ actions });
             const ids = wrapper.findAll('[data-testid="quick-actions"] a').map((a) => a.attributes('data-testid'));
 
-            expect(ids).toEqual(['action-rollcall', 'milpac-link', 'back-to-roster', 'action-section-roster']);
+            expect(ids).toEqual(['action-rollcall', 'milpac-link', 'contact-pm', 'back-to-roster', 'action-section-roster']);
             expect(wrapper.get('[data-testid="trooper-more"] [data-testid="action-section-roster"]').attributes('href')).toBe('/roster/3');
             expect(wrapper.get('[data-testid="action-rollcall"]').attributes('href')).toBe('/rollcall/3?focus=7');
         });
 
         it('draws 7cav.us and the way back in More when the server sent no actions', () => {
-            expect(page().findAll('[data-testid="quick-actions"] a').map((a) => a.attributes('data-testid'))).toEqual(['milpac-link', 'back-to-roster']);
+            expect(page().findAll('[data-testid="quick-actions"] a').map((a) => a.attributes('data-testid'))).toEqual(['milpac-link', 'contact-pm', 'back-to-roster']);
         });
 
         it('is a plain row, not an amber warning bar: warning keeps its meaning for the stale notice', () => {
@@ -564,7 +567,8 @@ describe('TrooperDetail', () => {
         it('offers nothing that changes a trooper', () => {
             const row = page({ actions }).get('[data-testid="quick-actions"]');
 
-            expect(row.findAll('button, input, select, textarea, form')).toHaveLength(0);
+            // The Discord link's "open in browser or app" chooser (#1228) is a menu button, and changes nothing.
+            expect(row.findAll('button, input, select, textarea, form').filter((el) => el.attributes('data-testid') !== 'contact-discord-ask')).toHaveLength(0);
             expect(row.text()).not.toMatch(/promot|medal|recommend|makeup|submit/i);
         });
 
@@ -577,6 +581,18 @@ describe('TrooperDetail', () => {
             expect(link.attributes('rel')).toBe('noopener noreferrer');
             expect(link.text()).toContain('Send make-up PM');
             expect(link.text()).toContain('opens the forum in a new tab');
+        });
+
+        it('offers a plain forum PM and Discord beside the 7cav.us button, without a second milpac link (#1228)', () => {
+            const links = page({ actions }).get('[data-testid="quick-actions"]').get('[data-testid="contact-links"]');
+
+            expect(links.get('[data-testid="contact-pm"]').attributes('href')).toBe('https://7cav.us/conversations/add?to=Milkovic.D');
+            expect(links.find('[data-testid="contact-discord-ask"]').exists()).toBe(true);
+            expect(links.find('[data-testid="contact-milpac"]').exists()).toBe(false);
+        });
+
+        it('offers no plain PM or Discord for a trooper with no forum account or Discord id', () => {
+            expect(page({ actions, trooper: trooper({ pmTo: null, discordId: null }) }).find('[data-testid="contact-links"]').exists()).toBe(false);
         });
 
         it('draws the row for a makeup PM alone, and no makeup PM when the server sent none', () => {

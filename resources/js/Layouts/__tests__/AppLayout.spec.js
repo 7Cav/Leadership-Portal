@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, nextTick } from 'vue';
 import AppLayout from '../AppLayout.vue';
 import { THEME_STORAGE_KEY, useTheme } from '@/composables/useTheme';
+import { DISCORD_TARGET_STORAGE_KEY, useDiscordTarget } from '@/composables/useDiscordTarget';
 import { useTrooperSearch } from '@/composables/useTrooperSearch';
 
 // The shell reads everything from the shared Inertia page (url + auth). A reactive stand-in lets
@@ -312,6 +313,41 @@ describe('AppLayout', () => {
                 wrapper.unmount();
             }
             wrapper = null;
+        });
+    });
+
+    describe('where Discord links open (#1228)', () => {
+        const pick = async (wrapper, choice) => {
+            await openMenu(wrapper, 'user-menu');
+            inBody(`[data-testid="discord-target-${choice}"]`).dispatchEvent(new Event('click', { bubbles: true }));
+            await flushPromises();
+        };
+
+        afterEach(() => useDiscordTarget().setTarget(null));
+
+        it('starts on Ask, and remembers Browser or App on this device', async () => {
+            wrapper = mountLayout();
+            await pick(wrapper, 'app');
+            expect(useDiscordTarget().target.value).toBe('app');
+            expect(localStorage.getItem(DISCORD_TARGET_STORAGE_KEY)).toBe('app');
+            expect(inBody('[data-testid="discord-target-row"]').getAttribute('aria-label')).toBe('Discord opens in: App. Switch to Ask');
+        });
+
+        it('shows Ask until a choice is made', async () => {
+            wrapper = mountLayout();
+            await openMenu(wrapper, 'user-menu');
+
+            expect(inBody('[data-testid="discord-target-ask"]').dataset.state).toBe('on');
+            expect(inBody('[data-testid="discord-target-browser"]').dataset.state).toBe('off');
+        });
+
+        it('goes back to asking from Ask, forgetting the stored choice', async () => {
+            useDiscordTarget().setTarget('browser');
+            wrapper = mountLayout();
+            await pick(wrapper, 'ask');
+
+            expect(useDiscordTarget().target.value).toBeNull();
+            expect(localStorage.getItem(DISCORD_TARGET_STORAGE_KEY)).toBeNull();
         });
     });
 

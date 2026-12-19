@@ -37,6 +37,7 @@ The same search also finds:
 1. The top block shows rank, billet, MOS, time in service and grade, and unit (**Section** when they are placed in one).
 2. Below it are their courses, their service record and their transfers between units, newest first.
 3. The quick links open their unit's roster, their section's roll call when they are in one, and their platoon's training readiness.
-4. On a staff member's page, **Section practices attended** lists the practices they went to. See [Record a practice a staff member attended](/docs/your-troopers/staff-practices).
+4. Next to **7cav.us**, the small icons start a forum PM to the trooper and open their Discord profile, when they have a forum account and a Discord ID. The first time you choose the Discord icon, pick **Browser** or **Discord app**. The portal remembers your pick on this device; change it under **Discord opens in** in your account menu.
+5. On a staff member's page, **Section practices attended** lists the practices they went to. See [Record a practice a staff member attended](/docs/your-troopers/staff-practices).
 
 > [!good-to-know] Awards are not synced from the Cav roster yet, and the page says so. Use the Cav milpac for awards.
