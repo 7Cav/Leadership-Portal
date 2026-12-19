@@ -14,6 +14,7 @@ import AirframeListPanel from '@/components/roster/AirframeListPanel.vue';
 import GuidonGenerator from '@/components/roster/GuidonGenerator.vue';
 import PatchPanel from '@/components/roster/PatchPanel.vue';
 import PresenceMinimumPanel from '@/components/roster/PresenceMinimumPanel.vue';
+import UnitArmsPanel from '@/components/roster/UnitArmsPanel.vue';
 import FireteamPolicyPanel from '@/components/settings/FireteamPolicyPanel.vue';
 import { shownCallsign } from '@/lib/callsign';
 
@@ -26,7 +27,7 @@ const props = defineProps({
     unit: { type: Object, default: null },
     // The picker: `[{ id, type, name, callsign, guidon, depth }]`, depth-first.
     options: { type: Array, required: true },
-    // `{ accountability, accountabilityUnits: { platoons, sections }, presenceMinimum, fireteamPolicy, airframes, patch }`.
+    // `{ accountability, accountabilityUnits: { platoons, sections }, presenceMinimum, fireteamPolicy, arms, airframes, patch }`.
     settings: { type: Object, default: null },
     // `{ editGuidon, editPatch }`
     can: { type: Object, required: true },
@@ -48,7 +49,7 @@ const TABS = [
 ];
 const has = computed(() => ({
     attendance: Boolean(s.value.accountability || s.value.presenceMinimum || children.value.length),
-    rollcall: Boolean(s.value.fireteamPolicy || s.value.airframes),
+    rollcall: Boolean(s.value.fireteamPolicy || s.value.arms || s.value.airframes),
     look: Boolean(props.can.editGuidon || (props.can.editPatch && s.value.patch)),
 }));
 const tabs = computed(() => TABS.filter((tab) => has.value[tab.value]));
@@ -73,6 +74,12 @@ function toggle(id) {
     next.has(id) ? next.delete(id) : next.add(id);
     open.value = next;
 }
+
+// A tick on what the unit flies or drives can show or hide its airframes list: the save answers it, kept here until the
+// page's props change.
+const airframesAfterArms = ref(undefined);
+watch(() => props.settings, () => (airframesAfterArms.value = undefined));
+const airframes = computed(() => (airframesAfterArms.value === undefined ? s.value.airframes : airframesAfterArms.value));
 
 const guidonOpen = ref(false);
 const unitHref = (id) => `/unit-settings/${id}${shownTab.value ? `?tab=${shownTab.value}` : ''}`;
@@ -158,7 +165,8 @@ const unitHref = (id) => `/unit-settings/${id}${shownTab.value ? `?tab=${shownTa
 
         <template v-else-if="shownTab === 'rollcall'">
             <FireteamPolicyPanel v-if="s.fireteamPolicy" :key="`ft-${unit.id}`" :policy="s.fireteamPolicy" />
-            <AirframeListPanel v-if="s.airframes" :key="`air-${unit.id}`" :airframes="s.airframes" :unit-id="unit.id" />
+            <UnitArmsPanel v-if="s.arms" :key="`arms-${unit.id}`" :arms="s.arms" :unit-id="unit.id" @saved="(data) => (airframesAfterArms = data.airframes)" />
+            <AirframeListPanel v-if="airframes" :key="`air-${unit.id}`" :airframes="airframes" :unit-id="unit.id" />
         </template>
 
         <template v-else-if="shownTab === 'look'">

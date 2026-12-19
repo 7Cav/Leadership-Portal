@@ -21,6 +21,11 @@ class InvalidAirframeException extends RuntimeException
         return new self('Approved airframes and vehicles are kept by a company or a platoon. Set the list there.');
     }
 
+    public static function armsNotHere(): self
+    {
+        return new self('Aviation, armor and combined arms are ticked on a company or a platoon.');
+    }
+
     public static function tooMany(): self
     {
         return new self('Keep the list to '.AirframeList::MAX_ITEMS.' names or fewer.');

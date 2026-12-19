@@ -4,12 +4,11 @@ namespace App\Rollcall;
 
 use App\Models\AirframeList;
 use App\Models\AwardGame;
-use App\Models\Trooper;
 use App\Models\Unit;
+use App\Models\UnitArms;
 use App\Models\UnitType;
 use App\Repositories\AirframeRepository;
 use App\Repositories\GameRepository;
-use App\Repositories\TrooperRepository;
 use App\Repositories\UnitRepository;
 
 /**
@@ -22,17 +21,9 @@ use App\Repositories\UnitRepository;
  */
 final class SectionAirframes
 {
-    /**
-     * The MOS codes of troopers who fly or crew a vehicle: the aviation codes (aviation officer, rotary and fixed wing
-     * aviators, jet pilots, enlisted rotary crew) and the armor ones (armor officer, Bradley crew, tank crew). Cavalry
-     * scout (19D) is left out: scouts serve in units that neither fly nor keep vehicles.
-     */
-    public const FLYING_OR_DRIVING_MOS = ['15A', '153A', '155A', '155F', '15T', '19A', '19C', '19K'];
-
     public function __construct(
         private readonly UnitRepository $units,
         private readonly AirframeRepository $airframes,
-        private readonly TrooperRepository $troopers,
         private readonly GameRepository $games,
     ) {}
 
@@ -46,20 +37,59 @@ final class SectionAirframes
     }
 
     /**
-     * Whether the unit flies or drives (18DEC26), so Unit settings offers it the list: it plays DCS, or a serving trooper
-     * placed in it or under it holds an aviation or armor MOS ({@see self::FLYING_OR_DRIVING_MOS}).
+     * Whether the unit flies or drives, so Unit settings offers it the list (19DEC26): it plays DCS, or its leadership or
+     * the leadership of a unit above it ticked aviation, armor or combined arms ({@see self::armsProps()}).
      */
     public function fliesOrDrives(Unit $unit): bool
+    {
+        if ($this->playsDcs($unit)) {
+            return true;
+        }
+
+        $arms = $this->airframes->armsFor($this->units->chainOf($unit)->pluck('id')->map(fn ($id) => (int) $id)->all());
+
+        return collect($arms)->contains(fn (UnitArms $row) => $row->any());
+    }
+
+    /**
+     * Unit settings' `arms` prop for a company or a platoon whose leadership is viewing: what the unit flies or drives,
+     * ticked on the unit itself, the nearest unit above it that ticked any (a platoon under a ticked company), and
+     * whether it plays DCS, which counts as flying without a tick. Null for any other unit, and for a reader.
+     *
+     * @return array{aviation: bool, armor: bool, combinedArms: bool, inherited: array{aviation: bool, armor: bool, combinedArms: bool, from: string}|null, dcs: bool, canEdit: bool}|null
+     */
+    public function armsProps(Unit $unit, bool $canEdit): ?array
+    {
+        if (! $canEdit || ! self::mayOwnList($unit)) {
+            return null;
+        }
+
+        $chain = $this->units->chainOf($unit);
+        $arms = $this->airframes->armsFor($chain->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $own = $arms[$unit->id] ?? null;
+        $inherited = null;
+
+        foreach ($chain->skip(1) as $link) {
+            if (isset($arms[$link->id]) && $arms[$link->id]->any()) {
+                $inherited = [...$arms[$link->id]->flags(), 'from' => $link->callsign ?? $link->name];
+                break;
+            }
+        }
+
+        return [
+            ...($own?->flags() ?? ['aviation' => false, 'armor' => false, 'combinedArms' => false]),
+            'inherited' => $inherited,
+            'dcs' => $this->playsDcs($unit),
+            'canEdit' => $canEdit,
+        ];
+    }
+
+    private function playsDcs(Unit $unit): bool
     {
         $played = $this->units->gameOf($unit->id);
         $game = $played === null ? null : $this->games->find($played->gameId);
 
-        if ($game !== null && in_array('dcs', AwardGame::named($game->name.' '.$game->abbreviation), true)) {
-            return true;
-        }
-
-        return $this->troopers->activePlacedWithin($unit)
-            ->contains(fn (Trooper $t) => in_array(strtoupper(trim((string) $t->mos)), self::FLYING_OR_DRIVING_MOS, true));
+        return $game !== null && in_array('dcs', AwardGame::named($game->name.' '.$game->abbreviation), true);
     }
 
     /**
@@ -118,9 +148,9 @@ final class SectionAirframes
     }
 
     /**
-     * Unit settings' `airframes` prop for a company or a platoon that flies or drives, or that keeps a list already (so
-     * it can still be changed or removed): its own list, the one it would use without it, and whether the viewer may
-     * change it. Null for any other unit, and for a viewer who may not change it. `$afterSave` answers a save on the unit
+     * Unit settings' `airframes` prop for a company or a platoon that flies or drives ({@see self::fliesOrDrives()}), or
+     * that keeps a list already (so it can still be changed or removed): its own list, the one it would use without
+     * it, and whether the viewer may change it. Null for any other unit, and for a viewer who may not change it. `$afterSave` answers a save on the unit
      * whatever it is, so the panel that just removed a list keeps showing it as it now stands.
      *
      * @return array{own: array{kind: string, items: list<string>}|null, inherited: array{kind: string, items: list<string>, from: string}|null, canEdit: bool}|null

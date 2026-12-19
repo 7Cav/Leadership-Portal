@@ -157,6 +157,7 @@ export const AUDIT_ACTIONS = {
     'unit.reactivated': 'Reactivated a unit',
     'unit.renamed': 'Renamed a unit',
     'unit.settings_carried': 'Carried a unit’s settings to its new company',
+    'unit_arms.set': 'Ticked what a unit flies or drives',
     'user.admin_granted': 'Made someone an Admin',
     'user.admin_revoked': 'Took Admin away from someone',
     'view_as.started': 'Started viewing as someone',

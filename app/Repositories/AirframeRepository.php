@@ -5,11 +5,13 @@ namespace App\Repositories;
 use App\Models\AirframeKind;
 use App\Models\AirframeList;
 use App\Models\TrooperAirframe;
+use App\Models\UnitArms;
 
 /**
- * Sole DB access for `airframe_lists` and `trooper_airframes` (AD-2): the approved airframes or vehicles a unit's
- * leadership keeps, and the one each trooper's section leaders picked for them. Written only by the audited airframe
- * Commands (`SetAirframeList`, `SetTrooperAirframe`); read by the roll call, the roster and the ICS page.
+ * Sole DB access for `airframe_lists`, `trooper_airframes` and `unit_arms` (AD-2): the approved airframes or vehicles a
+ * unit's leadership keeps, the one each trooper's section leaders picked for them, and what a unit flies or drives.
+ * Written only by the audited airframe Commands (`SetAirframeList`, `SetTrooperAirframe`, `SetUnitArms`); read by the
+ * roll call, Unit settings and the ICS page.
  */
 interface AirframeRepository
 {
@@ -47,4 +49,17 @@ interface AirframeRepository
      * Set or clear (`$name` null) the trooper's airframe or vehicle. Returns the row as it now stands.
      */
     public function setFor(int $trooperId, ?string $name): TrooperAirframe;
+
+    /**
+     * What each of the units flies or drives, keyed by unit id. Units with no row are left out.
+     *
+     * @param  list<int>  $unitIds
+     * @return array<int, UnitArms>
+     */
+    public function armsFor(array $unitIds): array;
+
+    /**
+     * Write what the unit flies or drives, creating its row if needed. Returns the row as it now stands.
+     */
+    public function saveArms(int $unitId, bool $aviation, bool $armor, bool $combinedArms): UnitArms;
 }

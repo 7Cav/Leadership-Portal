@@ -284,6 +284,7 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::post('/roster/{unit}/accountability', [RosterAccountabilityController::class, 'update'])->middleware('throttle:audited-writes')->name('roster.accountability');
     // A unit's approved airframes or vehicles (17DEC26): an audited Command for whoever commands a platoon or a unit above it.
     Route::post('/roster/{unit}/airframes', [AirframeController::class, 'list'])->middleware('throttle:audited-writes')->name('roster.airframes');
+    Route::post('/roster/{unit}/arms', [AirframeController::class, 'arms'])->middleware('throttle:audited-writes')->name('roster.arms');
     // The shell's trooper search (JSON): troopers in the viewer's scope by username, for a jump to their milpac. It
     // offers only troopers the milpac below would open (ScopeResolver::canSee's rule), throttled per user.
     Route::get('/troopers/search', TrooperSearchController::class)->middleware('throttle:trooper-search')->name('troopers.search');

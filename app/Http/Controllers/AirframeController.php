@@ -6,6 +6,7 @@ use App\Commands\Airframes\AirframeForbiddenException;
 use App\Commands\Airframes\InvalidAirframeException;
 use App\Commands\Airframes\SetAirframeList;
 use App\Commands\Airframes\SetTrooperAirframe;
+use App\Commands\Airframes\SetUnitArms;
 use App\Models\AirframeKind;
 use App\Models\AirframeList;
 use App\Repositories\UnitRepository;
@@ -18,7 +19,7 @@ use Illuminate\Validation\Rule;
 use Throwable;
 
 /**
- * Airframes and vehicles (17DEC26): a unit's approved list on its roster's Admin tab, and each trooper's pick on the
+ * Airframes and vehicles (17DEC26): what a unit flies or drives and its approved list on Unit settings, and each trooper's pick on the
  * roll call. Each write is an audited Command whose handler checks the actor commands the unit (AD-8, AD-16); a view-as
  * preview is refused before it gets here (`ReadOnlyWhileViewingAs`). Answers JSON: 403 when the actor does not command
  * the unit (one answer whether or not it exists), 422 with the reason when the change breaks a rule.
@@ -44,6 +45,31 @@ class AirframeController extends Controller
         return $this->attempt(
             fn () => $command->handle($request->user(), $unit, AirframeKind::from((string) $request->input('kind')), array_map(fn ($item) => (string) $item, (array) $request->input('items', []))),
             fn () => ['airframes' => $airframes->rosterProps($units->find($unit), true, afterSave: true)],
+        );
+    }
+
+    /**
+     * Tick what the unit flies or drives (19DEC26): `aviation`, `armor` and `combined_arms`, each true or false. Answers
+     * Unit settings' `arms` prop as it now stands, and its `airframes` prop, which a tick can show or hide.
+     */
+    public function arms(Request $request, int $unit, SetUnitArms $command, SectionAirframes $airframes, UnitRepository $units): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'aviation' => ['required', 'boolean'],
+            'armor' => ['required', 'boolean'],
+            'combined_arms' => ['required', 'boolean'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        return $this->attempt(
+            fn () => $command->handle($request->user(), $unit, $request->boolean('aviation'), $request->boolean('armor'), $request->boolean('combined_arms')),
+            fn () => [
+                'arms' => $airframes->armsProps($units->find($unit), true),
+                'airframes' => $airframes->rosterProps($units->find($unit), true),
+            ],
         );
     }
 
