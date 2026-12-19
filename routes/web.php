@@ -586,8 +586,10 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     Route::get('/settings/activity-log', [ActivityLogController::class, 'index'])->name('settings.activity-log');
 
     // Who can sign in: every serving trooper checked against the sign-in rule, and why each passes. Admin-only, gated in
-    // the controller like the audit log. Read-only, so no throttle.
+    // the controller like the audit log. Its one write: an Admin confirming a title nobody holds on purpose, and undoing that.
     Route::get('/settings/who-can-sign-in', [WhoCanSignInController::class, 'index'])->name('settings.who-can-sign-in');
+    Route::post('/settings/who-can-sign-in/titles/confirm', [WhoCanSignInController::class, 'confirm'])->middleware('throttle:audited-writes')->name('settings.who-can-sign-in.confirm');
+    Route::delete('/settings/who-can-sign-in/titles/confirm', [WhoCanSignInController::class, 'unconfirm'])->middleware('throttle:audited-writes')->name('settings.who-can-sign-in.unconfirm');
 
     // Make-up checks (#661): hand-marked make-ups against what the game servers saw, per trooper and per leader.
     // Admin-only, gated in the controller like the audit log. Read-only, so no throttle.

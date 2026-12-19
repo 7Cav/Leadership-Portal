@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { PhCaretDown, PhMagnifyingGlass, PhWarning } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -8,10 +8,13 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import EmptyState from '@/components/EmptyState.vue';
 import Notice from '@/components/Notice.vue';
+import ReasonDialog from '@/components/ReasonDialog.vue';
 import PageHeader from '@/components/patterns/PageHeader.vue';
 import Pagination from '@/components/patterns/Pagination.vue';
 import StatusLabel from '@/components/patterns/StatusLabel.vue';
 import StaffGrantsTabs from '@/components/settings/StaffGrantsTabs.vue';
+import { forumDate } from '@/lib/forumDate';
+import { onHttpException } from '@/lib/httpError';
 
 // Staff grants > Who can sign in: every serving trooper checked against the sign-in rule (App\Authorization\PortalRole),
 // each with the roles that let them in, and the titles that count by name with who holds them now. The frame is the
@@ -19,7 +22,8 @@ import StaffGrantsTabs from '@/components/settings/StaffGrantsTabs.vue';
 //
 // `people` is `{ key, trooperId, name, billet, secondaryBillets, account, signsInAs, reasons: [{ key, detail }] }`, serving troopers by username and
 // then Admins by the flag with no serving milpac (no `trooperId`); `reasons` is empty for someone the rule turns away.
-// `titles` is `{ title, kind: 's6' | 'listed', holders: [{ trooperId, name, billet }] }`.
+// `titles` is `{ title, kind: 's6' | 'listed', holders: [{ trooperId, name, billet }], confirmation }`; `confirmation` is an
+// Admin's word that nobody holds it on purpose, `{ reason, by, at }`, sent only while nobody does.
 const props = defineProps({
     people: { type: Array, required: true },
     titles: { type: Array, required: true },
@@ -100,6 +104,39 @@ watch([who, reason, query], () => {
 const rows = computed(() => shown.value.slice((page.value - 1) * perPage.value, page.value * perPage.value));
 
 const HOLDERS_SHOWN = 6;
+
+// Confirming a title nobody holds on purpose, or taking that back, is audited with a reason, asked for in the app's own
+// dialog. `confirming` is the title and which of the two; a refusal shows inside the dialog.
+const confirming = ref(null);
+const dialogError = ref(null);
+const dialogProcessing = ref(false);
+
+function openConfirm(row, undo = false) {
+    dialogError.value = null;
+    confirming.value = { title: row.title, undo };
+}
+
+function closeDialog() {
+    if (!dialogProcessing.value) confirming.value = null;
+}
+
+function sendConfirm(reason) {
+    const action = confirming.value;
+    if (!action || dialogProcessing.value) return;
+
+    const failed = action.undo ? 'The confirmation was not taken back' : 'The confirmation was not saved';
+    dialogError.value = null;
+    router.visit('/settings/who-can-sign-in/titles/confirm', {
+        method: action.undo ? 'delete' : 'post',
+        data: { title: action.title, reason },
+        preserveScroll: true,
+        onStart: () => (dialogProcessing.value = true),
+        onSuccess: () => (confirming.value = null),
+        onError: (errors) => (dialogError.value = errors.title ?? errors.reason ?? `${failed}. Try again.`),
+        onHttpException: onHttpException(failed, (message) => (dialogError.value = message)),
+        onFinish: () => (dialogProcessing.value = false),
+    });
+}
 </script>
 
 <template>
@@ -131,8 +168,20 @@ const HOLDERS_SHOWN = 6;
                         <span class="ml-2 text-caption text-muted-foreground">{{ row.kind === 's6' ? 'S6 HQ' : 'Leadership' }}</span>
                     </div>
                     <div class="min-w-0 flex-1">
-                        <span v-if="!row.holders.length" class="flex items-start gap-1.5 text-warning" data-testid="title-unheld">
-                            <PhWarning class="mt-0.5 size-4 shrink-0" aria-hidden="true" />Nobody serving holds this title. Check it is spelled as Cav spells the billet.
+                        <span v-if="!row.holders.length && row.confirmation" class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground" data-testid="title-confirmed">
+                            <span
+                                >Held by nobody: {{ row.confirmation.reason
+                                }}<span v-if="row.confirmation.by || row.confirmation.at" class="text-caption">
+                                    · {{ [row.confirmation.by, row.confirmation.at ? forumDate(row.confirmation.at) : null].filter(Boolean).join(', ') }}</span
+                                ></span
+                            >
+                            <button type="button" class="text-caption underline underline-offset-2 hover:text-foreground" data-testid="title-undo" @click="openConfirm(row, true)">Undo</button>
+                        </span>
+                        <span v-else-if="!row.holders.length" class="flex flex-wrap items-start gap-x-3 gap-y-1" data-testid="title-unheld">
+                            <span class="flex items-start gap-1.5 text-warning">
+                                <PhWarning class="mt-0.5 size-4 shrink-0" aria-hidden="true" />Nobody serving holds this title. It may be vacant, or written differently from how the Cav writes the billet.
+                            </span>
+                            <button type="button" class="text-caption text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="title-confirm" @click="openConfirm(row)">Confirm it is vacant</button>
                         </span>
                         <template v-else>
                             <template v-for="(holder, i) in row.holders.slice(0, HOLDERS_SHOWN)" :key="holder.trooperId"
@@ -218,5 +267,19 @@ const HOLDERS_SHOWN = 6;
             </Table>
             <Pagination v-if="shown.length > 50" v-model:page="page" v-model:per-page="perPage" :sizes="[50, 100, 200]" :total="shown.length" />
         </div>
+
+        <ReasonDialog
+            :open="confirming !== null"
+            :title="confirming?.undo ? `Show the warning for ${confirming.title} again?` : `Confirm nobody holds ${confirming?.title ?? ''}?`"
+            :description="confirming?.undo ? 'The warning comes back while nobody serving holds this title.' : 'Your reason shows instead of the warning while nobody serving holds this title.'"
+            :confirm-label="confirming?.undo ? 'Show the warning' : 'Confirm'"
+            :pending-label="confirming?.undo ? 'Saving' : 'Confirming'"
+            :processing="dialogProcessing"
+            :error="dialogError"
+            placeholder="Such as: vacant since the S1 reshuffle"
+            testid="title-dialog"
+            @update:open="(open) => !open && closeDialog()"
+            @confirm="sendConfirm"
+        />
     </div>
 </template>
