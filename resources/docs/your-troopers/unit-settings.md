@@ -19,7 +19,7 @@ page: /unit-settings
 ## What is on each tab
 
 - **Make-ups and attendance**: what counts as a make-up for a section, or for the HQ staff report of a company or platoon, and the same for each platoon and section under it. On a battalion, the practice presence minimum. See [Set what counts for accountability](/docs/your-troopers/accountability-options).
-- **Roll call**: on a company, whether every section groups by fireteams or flights, shows fireteam leaders, puts them above the rest, and lets the SL and ASL lead a fireteam. Leave a choice on **Each section chooses** to let the sections decide on their own roll call. On a company or platoon that flies or drives, the approved airframes or vehicles. See [Set airframes and vehicles](/docs/weekly-rollcall/airframes-and-vehicles).
+- **Roll call**: on a company, whether every section groups by fireteams or flights, shows fireteam leaders, puts them above the rest, and lets the SL and ASL lead a fireteam. Leave a choice on **Each section chooses** to let the sections decide on their own roll call. On a company or platoon, what it flies or drives (aviation, armor, combined arms), and where it flies or drives, the approved airframes or vehicles. See [Set airframes and vehicles](/docs/weekly-rollcall/airframes-and-vehicles).
 - **Unit look**: the guidon (company and above) and the patch. See [Make your unit's guidon](/docs/your-troopers/make-a-guidon) and [Set your unit's patch](/docs/your-troopers/unit-patch).
 
 A tab with nothing to set for the unit is left out. A setting you may only read shows as a list, without **Save**.
