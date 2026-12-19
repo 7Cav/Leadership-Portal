@@ -77,7 +77,7 @@ function cutPairs(nodes, start, end) {
 
 const cutsPair = (nodes, start, end) => cutPairs(nodes, start, end).length > 0;
 
-const TABLE_PARTS = new Set(['table', 'tr', 'td', 'th']);
+const TABLE_PARTS = new Set(['table', 'xtable', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot']);
 
 // A selection an edit may replace: its ends not inside a tag or a code, and no pair cut in two.
 function replaceable(source, start, end) {
@@ -354,15 +354,17 @@ function cellsOf(row) {
     });
 }
 
-// The rows of a table, those inside its sections too (the trooper loop, and a row shown only for some troopers in it).
-const rowsOf = (node) => node.children.flatMap((child) => (child.type === 'section' ? rowsOf(child) : [child])).filter((child) => child.type === 'tag');
+// The rows of a table, those inside its sections too (the trooper loop, and a row shown only for some troopers in it)
+// and, in an [XTABLE], inside its {thead}, {tbody} and {tfoot}.
+const holdsRows = (child) => child.type === 'section' || (child.type === 'tag' && child.name !== 'tr');
+const rowsOf = (node) => node.children.flatMap((child) => (holdsRows(child) ? rowsOf(child) : [child])).filter((child) => child.type === 'tag' && child.name === 'tr');
 
 // The cell at `place`, its column, and the rows of its table that are as wide as its own.
 function column(source, place) {
     const found = enclosing(buildDoc(source), place, place, (node) => node.type === 'tag' && (node.name === 'td' || node.name === 'th'));
     if (!found) return null;
     const row = found.path.findLast(tagName('tr'));
-    const table = found.path.findLast((node) => node.type === 'tag' && node.name === 'table' && node.structured);
+    const table = found.path.findLast((node) => node.type === 'tag' && (node.name === 'table' || node.name === 'xtable') && node.structured);
     if (!row || !table) return null;
 
     const cells = cellsOf(row);
@@ -385,9 +387,12 @@ export function addColumn(source, place) {
     const edits = found.rows.map((entries) => {
         const { cell, span } = entries[found.index];
         // In the case of the cell it follows, so an older uppercase table stays one case; lowercase otherwise.
-        const name = source.slice(span.start + 1, span.start + 3) === cell.name.toUpperCase() ? cell.name.toUpperCase() : cell.name;
+        const name = source.slice(cell.start + 1, cell.start + 3) === cell.name.toUpperCase() ? cell.name.toUpperCase() : cell.name;
+        // An [XTABLE] cell is written in braces, {th}Column{/th}; its options are not carried over to the new one.
+        const [open, close] = cell.brace ? ['{', '}'] : ['[', ']'];
+        const tag = (slash) => `${open}${slash}${name}${close}`;
 
-        return { start: span.end, end: span.end, text: cell.name === 'th' ? `[${name}]Column[/${name}]` : `[${name}][/${name}]` };
+        return { start: span.end, end: span.end, text: cell.name === 'th' ? `${tag('')}Column${tag('/')}` : `${tag('')}${tag('/')}` };
     });
     const { source: result, map } = apply(source, edits);
     const { cell, span } = found.row[found.index];

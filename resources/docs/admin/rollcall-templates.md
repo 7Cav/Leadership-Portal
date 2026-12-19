@@ -108,7 +108,7 @@ To put rank and name in columns of their own, give each its own cell: `[td]{{ran
 
 ### Pasting a forum roll call
 
-You can paste a roll call you already post on the forum, as it is, and put codes in it. A table written with the forum's `[XTABLE]` (rows and cells in braces, such as `{tr}{td}...{/td}{/tr}`) is kept exactly as written and posts the same way; the **Preview** draws it as a table, and **Visual** shows its braces as text, so it is easiest to edit in **Source**. To repeat a row for each trooper, put `{{#troopers}}` before its `{tr}` and `{{/troopers}}` after its `{/tr}`.
+You can paste a roll call you already post on the forum, as it is, and put codes in it. A table written with the forum's `[XTABLE]` (rows and cells in braces, such as `{tr}{td}...{/td}{/tr}`) is kept exactly as written and posts the same way. **Visual** and the **Preview** both draw it as a table: type in its cells, add or remove a column, and a cell's options (such as `colspan` and `bcolor`) stay as written. Column widths cannot be dragged in an `[XTABLE]`, because the forum draws its columns at their own widths. To repeat a row for each trooper, put `{{#troopers}}` before its `{tr}` and `{{/troopers}}` after its `{/tr}`.
 
 ### The unit patch
 

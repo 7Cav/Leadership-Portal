@@ -8,6 +8,8 @@ import { CURRENT, roster, trooper, WEEKS } from './fixture';
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
     ...(await importOriginal()),
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
+    // The forum the PM beside each name opens (#1228).
+    usePage: () => ({ props: { forum: { baseUrl: 'https://7cav.us' } } }),
 }));
 
 // TIS, TIG, the strip, RC, SP and Flags start hidden (10.7); most tests read them, so the Columns menu's stored choice
@@ -370,6 +372,16 @@ describe('Order of battle (roster-s2)', () => {
         expect(document.activeElement).toBe(search);
         wrapper.unmount();
         document.removeEventListener('keydown', shell);
+    });
+
+    it('puts the milpac, forum PM and Discord links beside each trooper\'s name, outside the link to their page (#1228)', () => {
+        const row = factory().get('[data-testid="trooper-11"]');
+        const links = row.get('[data-testid="contact-links"]');
+
+        expect(links.get('[data-testid="contact-milpac"]').attributes('href')).toBe('https://7cav.us/rosters/profile/4011/');
+        expect(links.get('[data-testid="contact-pm"]').text()).toBe('Send Ferreira.D a forum PM (opens in a new tab)');
+        expect(links.find('[data-testid="contact-discord-ask"]').exists()).toBe(true);
+        expect(row.get('[data-testid="trooper-link"]').find('[data-testid="contact-links"]').exists()).toBe(false);
     });
 
     it('shows a skeleton while another unit loads', () => {
