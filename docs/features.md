@@ -987,13 +987,14 @@ leader, so every trooper on screen is a practice one. Film it again when a scree
 ### Did this answer your question?
 
 Every guide and tutorial step ends with **Did this answer your question?** and **Yes** / **No**. No also opens the
-feedback link S6 set (`DOCS_FEEDBACK_URL`), or says to open a ticket with S6 when none is set. Each press is logged with
-who pressed it and when (`guide_feedback`, only ever added to). Nothing is logged during a view as, or while an Admin
+feedback link S6 set (`DOCS_FEEDBACK_URL`), or says to open a ticket with S6 when none is set. Each answer is logged with
+who gave it and when (`guide_feedback`, only ever added to). Pressing the same answer again is not logged; a changed
+answer is. Nothing is logged during a view as, or while an Admin
 acts as someone.
 
 Admins see an **Answers** box under the buttons on every guide: each answer's share of the people who answered, with
 the count, such as "Yes 90% (9)" and "No 10% (1)". Each person counts once, by their latest press. **Who answered**
-opens the log for that guide, newest first (the last 100 presses). Nobody else is sent the figures or the log.
+opens the log for that guide, newest first (the last 100 answers). Nobody else is sent the figures or the log.
 
 ## Changelog
 
