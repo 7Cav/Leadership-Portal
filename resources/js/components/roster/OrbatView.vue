@@ -23,6 +23,7 @@ import { vStickyHead } from '@/lib/stickyHead';
 import EmptyState from '@/components/EmptyState.vue';
 import Guidon from '@/components/Guidon.vue';
 import MissingIdentityIcon from '@/components/MissingIdentityIcon.vue';
+import TrooperContactLinks from '@/components/TrooperContactLinks.vue';
 import NoValue from '@/components/NoValue.vue';
 import PracticeSlotMissingIcon from '@/components/PracticeSlotMissingIcon.vue';
 import { useSlashClaim } from '@/composables/useSlashShortcut';
@@ -671,6 +672,8 @@ const rowKey = (row) => (row.kind === 'member' ? (row.lead ? `lead-${row.unitId}
                                         >{{ ' ' }}<template v-for="(part, i) in highlightParts(displayName(row.trooper), query)" :key="i"><mark v-if="part.hit" class="hl">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
                                     </Link>
                                     <MissingIdentityIcon :game="row.trooper.missingGame ?? null" :automatic="row.trooper.missingGameAutomatic !== false" quiet />
+                                    <!-- Milpac, forum PM and Discord (#1228): muted, so the name stays the row's first read. -->
+                                    <TrooperContactLinks :trooper="row.trooper" :name="row.trooper.name || row.trooper.displayName" />
                                 </div>
                                 <p v-if="underName(row)" class="mt-0.5 text-caption leading-snug text-muted-foreground" :class="root.type !== 'section' ? 'pl-[3.125rem]' : 'pl-[1.625rem]'" data-testid="under-name">{{ underName(row) }}</p>
                             </td>

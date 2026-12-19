@@ -11,7 +11,8 @@ use Saloon\Traits\Body\HasJsonBody;
 /**
  * Asks cavbot2 to send one Discord direct message to each recipient. A recipient is named by their forum account (user
  * id, and the username for a trooper whose forum id the portal has not cached yet): cavbot2 already links forum
- * accounts to Discord ones, so the portal never holds a Discord id or a bot token.
+ * accounts to Discord ones, so the portal never sends a Discord id and never holds a bot token. (`troopers.discord_id`,
+ * Cav's own roster field, is only for the link to a trooper's Discord profile, #1228; sending never reads it.)
  *
  * Body: `{recipients: [{forum_user_id, username}], message, url, reason}`. `reason` is a short machine word
  * (`rollcall-unsigned`, `rollcall-reply`) for cavbot2's own log. Answer: `{sent: [forum_user_id or username, ...],

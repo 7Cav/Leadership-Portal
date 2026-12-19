@@ -9,7 +9,7 @@ use Saloon\Traits\Body\HasJsonBody;
 
 /**
  * Asks cavbot2 which of these forum accounts have a Discord account linked (Epic 9), so a leader sees who cannot be
- * reached before sending. Only whether one is linked: the Discord account itself stays with cavbot2.
+ * reached before sending. Only whether one is linked: the Discord account cavbot2 messages stays with cavbot2.
  *
  * Body: `{forum_user_ids: [12, 34]}`. Answer: `{linked: [12], unlinked: [34]}`.
  */
