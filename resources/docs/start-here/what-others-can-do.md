@@ -36,6 +36,4 @@ Admins are the people given the Admin flag, and Regimental HQ staff, the S6 1IC 
 
 ## Who to ask
 
-- Wrong rank, billet or unit: S1, since it comes from your milpac.
-- A button you should have and do not: your chain of command, then S6.
-- Access for a staff role: an Admin, for a staff grant.
+A wrong rank, billet or unit comes from your milpac, so ask S1. For a button you should have and do not, ask your chain of command, then S6. For access to go with a staff role, ask an Admin for a staff grant.

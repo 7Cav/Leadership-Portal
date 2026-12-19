@@ -12,18 +12,12 @@ minutes: 2
 
 ## Who can set it
 
-1. The platoon's chain of command: the Platoon Leader and Platoon Sergeant, and anyone above them in the company.
-2. Section leaders see the topic on their report but cannot set it.
+The platoon's chain of command sets it: the Platoon Leader and Platoon Sergeant, and anyone above them in the company. Section leaders see the topic on their report but cannot set it.
 
 ## Set the topic
 
-1. Open your platoon's report for the week.
-2. Under **Training topic for your sections**, type the subject.
-3. To make it a starting point that sections can change, leave **Enforce it, so sections cannot change it** unticked. To lock it on every section's report, tick it.
-4. Choose **Apply to your sections**.
+Open your platoon's report for the week and type the subject under **Training topic for your sections**. To make it a starting point that sections can change, leave **Enforce it, so sections cannot change it** unticked; to lock it on every section's report, tick it. Choose **Apply to your sections**.
 
 ## Change or clear it
 
-1. Edit the subject and apply it again, or choose **Clear**.
-2. A section whose report is already sent keeps the subject it was sent with.
-3. A week whose topic comes from the approved training plan can only change in the plan. The field says so, and the change goes back to the company for approval. See [Plan a month of training](/docs/weekly-report/training-plan).
+Edit the subject and apply it again, or choose **Clear**. A section whose report is already sent keeps the subject it was sent with. A week whose topic comes from the approved training plan can only change in the plan: the field says so, and the change goes back to the company for approval. See [Plan a month of training](/docs/weekly-report/training-plan).
