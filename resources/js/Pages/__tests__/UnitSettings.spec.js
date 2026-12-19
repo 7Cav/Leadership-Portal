@@ -58,7 +58,7 @@ describe('UnitSettings', () => {
     it('opens the tab the URL names, and keeps a picked tab in the URL', async () => {
         mockPage.url = '/unit-settings/1?tab=look';
         factory();
-        expect(wrapper.find('[data-testid="edit-guidon"]').text()).toBe('Edit guidon');
+        expect(wrapper.find('[data-testid="edit-guidon"]').text()).toBe('Make a guidon');
         expect(wrapper.find('[data-testid="accountability"]').exists()).toBe(false);
 
         await wrapper.get('[data-testid="unit-settings-tab-rollcall"]').trigger('mousedown', { button: 0 });
@@ -74,6 +74,23 @@ describe('UnitSettings', () => {
 
         wrapper.findComponent({ name: 'UnitArmsPanel' }).vm.$emit('saved', { arms: {}, airframes: { own: null, inherited: null, canEdit: true } });
         await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="airframe-list"]').exists()).toBe(true);
+    });
+
+    it('lists every setting at a glance beside the tab, and a line opens its tab', async () => {
+        factory({ settings: { ...props().settings, arms: { aviation: false, armor: true, combinedArms: true, inherited: null, dcs: false, canEdit: true }, airframes: { own: { kind: 'vehicle', items: ['M1A2 Abrams', 'M2A3 Bradley'] }, inherited: null, canEdit: true } } });
+        const overview = wrapper.get('[data-testid="unit-settings-overview"]');
+        expect(overview.text()).toContain('Company');
+        expect(wrapper.get('[data-testid="overview-counts"]').text()).toContain('Section practice in own unit · the default');
+        expect(wrapper.get('[data-testid="overview-under"]').text()).toContain('1 platoon HQ, 2 sections · all on the default');
+        expect(wrapper.get('[data-testid="overview-grouping"]').text()).toContain('Each section chooses');
+        expect(wrapper.get('[data-testid="overview-arms"]').text()).toContain('Armor, Combined arms');
+        expect(wrapper.get('[data-testid="overview-airframes"]').text()).toContain('Approved vehicles');
+        expect(wrapper.get('[data-testid="overview-airframes"]').text()).toContain('M1A2 Abrams, M2A3 Bradley · own list');
+        expect(wrapper.get('[data-testid="overview-patch"]').text()).toContain('None yet');
+
+        await wrapper.get('[data-testid="overview-airframes"]').trigger('click');
+        expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/unit-settings/1?tab=rollcall' }));
         expect(wrapper.find('[data-testid="airframe-list"]').exists()).toBe(true);
     });
 
