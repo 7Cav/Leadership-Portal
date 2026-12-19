@@ -473,6 +473,26 @@ it('confirms the week the tutorial is built on, which on a Saturday is the closi
     $this->postJson("/rollcall/{$section}/confirm", ['week' => $week])->assertOk();
 });
 
+it('creates the roll call on a Saturday before its report is due, with the date the form fills in', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-14 12:00:00', 'UTC'));
+    $leader = User::factory()->commanding($this->section)->create();
+    $this->actingAs($leader)->post('/tutorial');
+    $section = practiceSectionId($leader->id);
+    $week = WeekOf::reporting(CarbonImmutable::now())->toDateString();
+    expect($week)->toBe('2026-11-07');
+
+    $start = null;
+    $this->get("/rollcall/{$section}?week={$week}")->assertInertia(function ($page) use (&$start) {
+        $start = $page->toArray()['props']['practiceSlot']['week']['start'];
+    });
+    $start = CarbonImmutable::parse($start)->utc();
+    expect(WeekOf::start($start)->toDateString())->toBe($week);
+
+    // The Create form places the shown weekday and time in the week (startInWeek in practiceSlot.js).
+    $placed = CarbonImmutable::parse($week, 'UTC')->addDays(($start->dayOfWeek + 1) % 7)->addMinutes($start->hour * 60 + $start->minute);
+    $this->postJson("/rollcall/{$section}/create", ['week' => $week, 'moved_to' => $placed->toIso8601ZuluString()])->assertOk();
+});
+
 it('returns to the guides home and the real portal on exit', function () {
     $leader = User::factory()->commanding($this->section)->create();
     $real = DB::getDefaultConnection();
