@@ -74,3 +74,11 @@ it('says nothing to a section leader, who cannot give callsigns', function () {
     $this->actingAs($this->sectionLeader)->get('/home')->assertInertia(fn ($page) => $page->where('missingCallsigns', []));
     $this->actingAs($this->sectionLeader)->get("/roster/{$this->section->id}")->assertInertia(fn ($page) => $page->where('missingCallsigns', []));
 });
+
+it('tells an Admin on Home too, though Home keeps its other leader warnings to battalion level and below', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->get('/home')->assertInertia(fn ($page) => $page
+        ->where('missingCallsigns.0.game', 'DCS World')
+        ->where('missingCallsigns.0.troopers', [['id' => $this->winged->id, 'name' => $this->winged->display_name]]));
+});

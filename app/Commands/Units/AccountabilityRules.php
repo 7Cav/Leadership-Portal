@@ -202,7 +202,8 @@ class AccountabilityRules
         $games = UnitGame::resolve($tree);
         $options = $this->makeupOptions($sectionId);
         // The picker keeps to the trooper's own AO (18DEC26): a section of another game is listed only when the
-        // section's own options tick "another game", not when it comes from the default or with nothing set.
+        // section's own options tick "another game", not when it comes from the default or with nothing set. A section
+        // with no game anywhere above it plays nothing, so it holds no practice to make up at and is never listed.
         $otherGames = $options !== null && isset($this->settings->all()[$sectionId]) && in_array(self::SP_OTHER_GAME, $options, true);
         $ownGame = $section === null ? null : ($games[$section->id] ?? null)?->gameId;
         $sections = $tree->filter(function (Unit $unit) use ($sectionId, $games, $ownGame, $otherGames) {
@@ -211,7 +212,7 @@ class AccountabilityRules
             }
             $hostGame = ($games[$unit->id] ?? null)?->gameId;
 
-            return $otherGames || $ownGame === null || $hostGame === null || $hostGame === $ownGame;
+            return $hostGame !== null && ($otherGames || $ownGame === null || $hostGame === $ownGame);
         })->values();
 
         if ($section === null || $options === null) {

@@ -168,8 +168,10 @@ class HomeController extends Controller
             // capture misses for a game marked by hand. Not above battalion level ({@see ScopeResolver::leadsAboveBattalion()}).
             'missingIdentities' => $warns ? $this->identityGroups($scope) : [],
             // Troopers in scope with wings in their AO but no aviator callsign there (18DEC26), by AO. Only for the AO's HQ,
-            // who alone give callsigns (by real authority, so not in a view-as preview); same level rule as above.
-            'missingCallsigns' => $warns && $this->scope->activeViewAs($request->user()) === null
+            // who alone give callsigns (by real authority, so not in a view-as preview). Unlike the warnings above it shows at
+            // every level, Admins and regimental leaders included, as on the roster: the AO check already keeps it to
+            // those who can give one.
+            'missingCallsigns' => $this->scope->leads($request->user()) && $this->scope->activeViewAs($request->user()) === null
                 ? app(MissingCallsigns::class)->summaryFor($scope, fn (Unit $ao) => $this->scope->commandsUnit($request->user(), $ao))
                 : [],
             // Sections in scope that play a game and have troopers but no practice slot (#392), so nothing is captured

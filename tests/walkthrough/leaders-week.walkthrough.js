@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Stage } from './stage.js';
 
@@ -119,6 +120,14 @@ function keep(raw, poster, chapters, seconds) {
         copyFileSync(raw, video);
     }
     copyFileSync(poster, `${OUT}leaders-week.png`);
-    const film = { video: '/guide-img/walkthrough/leaders-week.webm', poster: '/guide-img/walkthrough/leaders-week.png', seconds, chapters };
+    // Each address carries the file's hash: the files are served as immutable for a year (behind a CDN too), so a
+    // re-filmed video needs a new address to reach anyone.
+    const version = (file) => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+    const film = {
+        video: `/guide-img/walkthrough/leaders-week.webm?v=${version(video)}`,
+        poster: `/guide-img/walkthrough/leaders-week.png?v=${version(`${OUT}leaders-week.png`)}`,
+        seconds,
+        chapters,
+    };
     writeFileSync(CHAPTERS, `${JSON.stringify(film, null, 4)}\n`);
 }
