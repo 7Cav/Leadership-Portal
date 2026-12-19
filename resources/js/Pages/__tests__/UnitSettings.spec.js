@@ -78,12 +78,13 @@ describe('UnitSettings', () => {
     });
 
     it('lists every setting at a glance beside the tab, and a line opens its tab', async () => {
-        factory({ settings: { ...props().settings, airframes: { own: { kind: 'vehicle', items: ['M1A2 Abrams', 'M2A3 Bradley'] }, inherited: null, canEdit: true } } });
+        factory({ settings: { ...props().settings, arms: { aviation: false, armor: true, combinedArms: true, inherited: null, dcs: false, canEdit: true }, airframes: { own: { kind: 'vehicle', items: ['M1A2 Abrams', 'M2A3 Bradley'] }, inherited: null, canEdit: true } } });
         const overview = wrapper.get('[data-testid="unit-settings-overview"]');
         expect(overview.text()).toContain('Company');
         expect(wrapper.get('[data-testid="overview-counts"]').text()).toContain('Section practice in own unit · the default');
         expect(wrapper.get('[data-testid="overview-under"]').text()).toContain('1 platoon HQ, 2 sections · all on the default');
         expect(wrapper.get('[data-testid="overview-grouping"]').text()).toContain('Each section chooses');
+        expect(wrapper.get('[data-testid="overview-arms"]').text()).toContain('Armor, Combined arms');
         expect(wrapper.get('[data-testid="overview-airframes"]').text()).toContain('Approved vehicles');
         expect(wrapper.get('[data-testid="overview-airframes"]').text()).toContain('M1A2 Abrams, M2A3 Bradley · own list');
         expect(wrapper.get('[data-testid="overview-patch"]').text()).toContain('None yet');

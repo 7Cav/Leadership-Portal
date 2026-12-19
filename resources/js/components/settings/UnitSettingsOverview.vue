@@ -67,6 +67,17 @@ const groups = computed(() => {
         rows.rollcall.push({ key: 'grouping', label: 'Fireteams or flights', value: policy.flights === true ? 'Flights' : policy.flights === false ? 'Fireteams' : each });
         rows.rollcall.push({ key: 'leaders', label: 'Fireteam leaders', value: policy.show === true ? 'Shown' : policy.show === false ? 'Hidden' : each });
     }
+    const arms = s.arms;
+    if (arms) {
+        const names = (value) => [value.aviation && 'Aviation', value.armor && 'Armor', value.combinedArms && 'Combined arms'].filter(Boolean).join(', ');
+        const own = names(arms);
+        rows.rollcall.push({
+            key: 'arms',
+            label: 'Flies or drives',
+            value: own || (arms.inherited ? names(arms.inherited) : arms.dcs ? 'DCS' : 'Nothing ticked'),
+            note: own ? null : arms.inherited ? `from ${arms.inherited.from}` : null,
+        });
+    }
     const air = s.airframes;
     if (air) {
         const list = air.own ?? air.inherited;
