@@ -63,8 +63,9 @@ watch(open, (now) => {
     asking.value = null;
 });
 
-// As the picked mockup: a long ID by its last six, the whole one in the tooltip; time on the server in hours and minutes.
-const tail = (id) => (id && id.length > 12 ? `…${id.slice(-6)}` : id);
+// As the picked mockup: a long number, hex or UUID ID by its last six, the whole one in the tooltip; a name-like ID (an RSI
+// handle) whole. Time on the server in hours and minutes.
+const tail = (id) => (id && id.length > 12 && /^[0-9a-f-]+$/i.test(id) ? `…${id.slice(-6)}` : id);
 const onServer = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`);
 
 const chosenPlayer = computed(() => candidates.value.find(({ player }) => KEY(player) === choice.value)?.player ?? null);
