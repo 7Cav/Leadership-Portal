@@ -66,6 +66,17 @@ describe('UnitSettings', () => {
         expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/unit-settings/1?tab=rollcall' }));
     });
 
+    it('shows the airframes list once a tick on what the unit flies or drives gives it one', async () => {
+        mockPage.url = '/unit-settings/1?tab=rollcall';
+        factory({ settings: { ...props().settings, arms: { aviation: false, armor: false, combinedArms: false, inherited: null, dcs: false, canEdit: true }, airframes: null } });
+        expect(wrapper.find('[data-testid="unit-arms"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="airframe-list"]').exists()).toBe(false);
+
+        wrapper.findComponent({ name: 'UnitArmsPanel' }).vm.$emit('saved', { arms: {}, airframes: { own: null, inherited: null, canEdit: true } });
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="airframe-list"]').exists()).toBe(true);
+    });
+
     it('leaves out a tab with nothing on it, and says so when no tab is left', () => {
         factory({ settings: { ...props().settings, fireteamPolicy: null, airframes: null } });
         expect(wrapper.find('[data-testid="unit-settings-tab-rollcall"]').exists()).toBe(false);

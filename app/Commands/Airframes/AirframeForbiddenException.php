@@ -18,6 +18,11 @@ class AirframeForbiddenException extends AuthorizationException
         return new self("Only this unit's leadership can change its approved airframes and vehicles.");
     }
 
+    public static function forArms(): self
+    {
+        return new self("Only this unit's leadership can say what it flies or drives.");
+    }
+
     public static function forTrooper(): self
     {
         return new self("Only the leaders who command this section can set its troopers' airframes and vehicles.");

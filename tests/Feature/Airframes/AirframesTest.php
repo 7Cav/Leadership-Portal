@@ -2,9 +2,11 @@
 
 use App\Models\AirframeList;
 use App\Models\AuditLogEntry;
+use App\Models\Game;
 use App\Models\PortalRoleGrant;
 use App\Models\Trooper;
 use App\Models\TrooperAirframe;
+use App\Models\UnitArms;
 use App\Models\UnitType;
 use App\Models\User;
 use App\Repositories\UnitRepository;
@@ -12,8 +14,9 @@ use App\Rollcall\IcsMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 
-// Airframes and vehicles (17DEC26): a platoon's leadership, or any unit's above it, keeps a list of approved airframes
-// or vehicles; the section leaders under it pick one per trooper on the roll call, which `{{airframe}}` prints.
+// Airframes and vehicles (17DEC26): a company's or platoon's leadership keeps a list of approved airframes or vehicles
+// where the unit flies or drives (ticked aviation, armor or combined arms, or plays DCS, 19DEC26); the section leaders
+// under it pick one per trooper on the roll call, which `{{airframe}}` prints.
 
 beforeEach(function () {
     Carbon::setTestNow(CarbonImmutable::parse('2026-10-08 16:20:00', 'UTC'));
@@ -135,7 +138,7 @@ it('refuses a name not on the list, a trooper from another section, and a leader
 
 it('refuses a pick where the section has no list', function () {
     pickAirframe($this->sectionLeader, $this->section->id, $this->trooper->id, 'F-15E')->assertStatus(422)
-        ->assertJsonPath('message', 'This section has no approved airframes or vehicles. Its platoon leadership can add them on the roster, Admin tab.');
+        ->assertJsonPath('message', 'This section has no approved airframes or vehicles. Its platoon or company leadership can add them on Unit settings.');
 });
 
 it('keeps a pick that later leaves the list', function () {
@@ -147,11 +150,88 @@ it('keeps a pick that later leaves the list', function () {
         ->assertInertia(fn ($page) => expect(collect($page->toArray()['props']['troopers'])->firstWhere('id', $this->trooper->id)['airframe'])->toBe('F-16C') && true);
 });
 
-it('shows the list on Unit settings only to whoever commands a platoon or a unit above it', function () {
+function tickArms(User $user, int $unitId, bool $aviation = false, bool $armor = false, bool $combinedArms = false)
+{
+    return test()->actingAs($user)->postJson("/roster/{$unitId}/arms", ['aviation' => $aviation, 'armor' => $armor, 'combined_arms' => $combinedArms]);
+}
+
+it('shows the list on Unit settings only to whoever commands a company or platoon that flies or drives', function () {
+    // Nothing ticked and no DCS: the platoon gets the ticks, not the list.
     $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
-        ->assertInertia(fn ($page) => $page->component('UnitSettings')->where('settings.airframes', ['own' => null, 'inherited' => null, 'canEdit' => true]));
+        ->assertInertia(fn ($page) => $page->component('UnitSettings')
+            ->where('settings.airframes', null)
+            ->where('settings.arms', ['aviation' => false, 'armor' => false, 'combinedArms' => false, 'inherited' => null, 'dcs' => false, 'canEdit' => true]));
+
+    // Ticked aviation, the platoon keeps a list, and the save answers it at once.
+    tickArms($this->platoonLeader, $this->platoon->id, aviation: true)->assertOk()
+        ->assertJsonPath('arms.aviation', true)
+        ->assertJsonPath('airframes', ['own' => null, 'inherited' => null, 'canEdit' => true]);
+    $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.airframes', ['own' => null, 'inherited' => null, 'canEdit' => true]));
+
+    // A section has neither.
     $this->actingAs($this->sectionLeader)->get("/unit-settings/{$this->section->id}")
-        ->assertInertia(fn ($page) => $page->where('settings.airframes', null));
+        ->assertInertia(fn ($page) => $page->where('settings.airframes', null)->where('settings.arms', null));
+});
+
+it('gives the platoons under a ticked company the list too, and names the company', function () {
+    $co = User::factory()->commanding($this->company)->create();
+    tickArms($co, $this->company->id, armor: true, combinedArms: true)->assertOk();
+
+    $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
+        ->assertInertia(fn ($page) => $page
+            ->where('settings.arms.inherited', ['aviation' => false, 'armor' => true, 'combinedArms' => true, 'from' => 'A/1-7'])
+            ->where('settings.airframes.canEdit', true));
+});
+
+it('counts a unit that plays DCS as flying without a tick', function () {
+    $dcs = Game::factory()->create(['name' => 'DCS World', 'abbreviation' => 'ZDCS']);
+    app(UnitRepository::class)->setGame($this->company, $dcs->id);
+
+    $this->actingAs($this->platoonLeader)->get("/unit-settings/{$this->platoon->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.arms.dcs', true)->where('settings.airframes.canEdit', true));
+});
+
+it('audits a tick once, and refuses it on a section, a battalion or to a section leader', function () {
+    tickArms($this->platoonLeader, $this->platoon->id, aviation: true)->assertOk();
+    tickArms($this->platoonLeader, $this->platoon->id, aviation: true)->assertOk();
+    expect(AuditLogEntry::query()->where('action', 'unit_arms.set')->count())->toBe(1)
+        ->and(UnitArms::query()->sole()->only(['aviation', 'armor', 'combined_arms']))->toBe(['aviation' => true, 'armor' => false, 'combined_arms' => false]);
+
+    // Unticking every arm is a change too; the list it gave stays until its leadership removes it.
+    saveAirframeList($this->platoonLeader, $this->platoon->id, ['AH-64D'])->assertOk();
+    tickArms($this->platoonLeader, $this->platoon->id)->assertOk()->assertJsonPath('airframes.own.items', ['AH-64D']);
+    expect(AuditLogEntry::query()->where('action', 'unit_arms.set')->count())->toBe(2);
+
+    tickArms($this->sectionLeader, $this->platoon->id, aviation: true)->assertForbidden();
+    tickArms($this->sectionLeader, $this->section->id, aviation: true)->assertStatus(422)
+        ->assertJsonPath('message', 'Aviation, armor and combined arms are ticked on a company or a platoon.');
+    tickArms($this->platoonLeader, 999999, aviation: true)->assertForbidden();
+    $this->actingAs($this->platoonLeader)->postJson("/roster/{$this->platoon->id}/arms", ['aviation' => 'yes'])->assertStatus(422);
+});
+
+it('keeps the list off a battalion and the regiment, yet lets an old list there be removed', function () {
+    $units = app(UnitRepository::class);
+    $regiment = $units->create(UnitType::Regiment, '7th Cavalry Regiment', '7Cav', null);
+    $battalion = $units->create(UnitType::Battalion, '1st Battalion', '1-7', $regiment->id);
+    $this->company->forceFill(['parent_id' => $battalion->id])->save();
+
+    $rhq = User::factory()->commanding($regiment)->create();
+    $bhq = User::factory()->commanding($battalion)->create();
+
+    $this->actingAs($rhq)->get("/unit-settings/{$regiment->id}")->assertInertia(fn ($page) => $page->where('settings.airframes', null));
+    $this->actingAs($bhq)->get("/unit-settings/{$battalion->id}")->assertInertia(fn ($page) => $page->where('settings.airframes', null)->where('settings.arms', null));
+    tickArms($bhq, $battalion->id, aviation: true)->assertStatus(422);
+
+    saveAirframeList($bhq, $battalion->id, ['AH-64D'])->assertStatus(422)
+        ->assertJsonPath('message', 'Approved airframes and vehicles are kept by a company or a platoon. Set the list there.');
+
+    // A list kept from before still shows, so its leadership can take it off.
+    AirframeList::query()->create(['unit_id' => $battalion->id, 'kind' => 'airframe', 'items' => ['AH-64D']]);
+    $this->actingAs($bhq)->get("/unit-settings/{$battalion->id}")
+        ->assertInertia(fn ($page) => $page->where('settings.airframes.own', ['kind' => 'airframe', 'items' => ['AH-64D']]));
+    saveAirframeList($bhq, $battalion->id, [])->assertOk()->assertJsonPath('airframes.own', null);
+    expect(AirframeList::query()->count())->toBe(0);
 });
 
 it('fills {{airframe}} and {{vehicle}} in the ICS message', function () {

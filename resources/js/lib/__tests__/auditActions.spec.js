@@ -149,6 +149,7 @@ const WRITTEN = [
         'unit.reactivated',
         'unit.renamed',
         'unit.settings_carried',
+        'unit_arms.set',
         'user.admin_granted',
         'user.admin_revoked',
         'view_as.started',

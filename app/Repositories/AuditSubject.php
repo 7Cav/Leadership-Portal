@@ -48,6 +48,7 @@ use App\Models\TrooperPlacement;
 use App\Models\Unit;
 use App\Models\UnitAccountabilitySetting;
 use App\Models\UnitActingLead;
+use App\Models\UnitArms;
 use App\Models\UnitBilletMapping;
 use App\Models\UnitGuidon;
 use App\Models\UnitOversight;
@@ -108,6 +109,7 @@ final class AuditSubject
         Loa::class => ['trooper'],
         UnitBilletMapping::class => ['unit', 'billet'],
         AirframeList::class => ['unit'],
+        UnitArms::class => ['unit'],
         TrooperAirframe::class => ['trooper'],
         TrooperCallsign::class => ['trooper', 'game'],
     ];
@@ -138,6 +140,7 @@ final class AuditSubject
         Unit::class => ['name' => 'Name', 'callsign' => 'Callsign', 'label' => 'Label'],
         Game::class => ['name' => 'Name', 'event_tags' => 'Calendar tags', 'event_calendars' => 'Forum calendars'],
         GameServer::class => ['name' => 'Name'],
+        UnitArms::class => ['aviation' => 'Aviation', 'armor' => 'Armor', 'combined_arms' => 'Combined arms'],
         User::class => ['is_admin' => 'Admin'],
         CavBillet::class => ['confirmed_title' => 'Confirmed name', 'unplaced_at' => 'Left unplaced'],
     ];
@@ -249,6 +252,7 @@ final class AuditSubject
             $target instanceof FireteamSetting => 'Fireteam display '.$unit($rel($target, 'unit')),
             $target instanceof FlightSeat => 'Flight seat '.FlightSeat::label((int) $target->flight, (int) $target->seat).' for '.$trooper($rel($target, 'trooper')).', '.$unit($rel($target, 'section')),
             $target instanceof AirframeList => 'Approved airframes and vehicles '.$unit($rel($target, 'unit')),
+            $target instanceof UnitArms => 'What '.$unit($rel($target, 'unit')).' flies or drives',
             $target instanceof TrooperAirframe => 'Airframe or vehicle of '.$trooper($rel($target, 'trooper')),
             $target instanceof TrooperCallsign => 'Aviator callsign of '.$trooper($rel($target, 'trooper')).' in '.($rel($target, 'game')?->name ?? 'a game since removed'),
             $target instanceof UnitActingLead => 'Acting lead of '.$unit($rel($target, 'unit')).': '.$trooper($rel($target, 'trooper')),

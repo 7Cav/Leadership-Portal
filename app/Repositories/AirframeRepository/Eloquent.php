@@ -5,6 +5,7 @@ namespace App\Repositories\AirframeRepository;
 use App\Models\AirframeKind;
 use App\Models\AirframeList;
 use App\Models\TrooperAirframe;
+use App\Models\UnitArms;
 use App\Repositories\AirframeRepository;
 use Illuminate\Support\Facades\DB;
 
@@ -64,6 +65,25 @@ class Eloquent implements AirframeRepository
             $row = TrooperAirframe::query()->where('trooper_id', $trooperId)->lockForUpdate()->first() ?? new TrooperAirframe(['trooper_id' => $trooperId]);
             $row->name = $name;
             $row->save();
+
+            return $row;
+        }, 2);
+    }
+
+    public function armsFor(array $unitIds): array
+    {
+        if ($unitIds === []) {
+            return [];
+        }
+
+        return UnitArms::query()->whereIn('unit_id', $unitIds)->get()->keyBy('unit_id')->all();
+    }
+
+    public function saveArms(int $unitId, bool $aviation, bool $armor, bool $combinedArms): UnitArms
+    {
+        return DB::transaction(function () use ($unitId, $aviation, $armor, $combinedArms) {
+            $row = UnitArms::query()->where('unit_id', $unitId)->lockForUpdate()->first() ?? new UnitArms(['unit_id' => $unitId]);
+            $row->fill(['aviation' => $aviation, 'armor' => $armor, 'combined_arms' => $combinedArms])->save();
 
             return $row;
         }, 2);
