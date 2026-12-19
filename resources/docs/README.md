@@ -13,7 +13,8 @@ resources/docs/
 ```
 
 The folder is the guide's section, and must be listed in `sections.yaml`. A slug is unique across all sections.
-Images go in `public/guide-img/` (not `public/docs/`, which would shadow the `/docs` route).
+Images go in `public/guide-img/` (not `public/docs/`, which would shadow the `/docs` route). The screenshots in
+`public/guide-img/guides/` are taken by `npm run shoot:guides` on made-up data; `tests/guide-shots/README.md` says how.
 
 ## Who sees it
 
@@ -85,7 +86,8 @@ best guide for the page the reader is on.
 
 ## Screenshots
 
-Take them where no real trooper's name or username can show: the browser-test data (`tests/e2e`), the preview setup in
+Most are taken by `npm run shoot:guides` (`tests/guide-shots`): add a new one there when you can. Take any other
+where no real trooper's name or username can show: the browser-test data (`tests/e2e`), the preview setup in
 `CONTRIBUTING.md`, or a test environment with demo data (`DEMO_TOOLS=true`, Settings, Demo data). Demo data fills in
 weeks for a unit's real troopers, so check every screenshot for real names and blur any you find. Give every image
 alt text that says what it shows.

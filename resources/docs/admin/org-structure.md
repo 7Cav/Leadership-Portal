@@ -16,6 +16,8 @@ The units are on the left. Find one by name or callsign in **Find a unit**, or o
 
 **Chain of command** holds the regiment, its battalions (ACD and DEVCOM, Development Command, included) and everything under them. **Regimental staff** holds the portfolios, their departments and the holding groups. A few units also show a second time as reference rows: ACD and DEVCOM under Reserve & Development Command, 1-7 under the Chief of Staff, 3-7 and 2-7 under the two Deputy Chiefs of Staff, and DEVCOM Staff under DEVCOM. Choose one to open the unit where it really sits.
 
+![Org structure: the chain of command on the left, a section opened on the right with its lead, game and billets](/guide-img/guides/org-structure.png)
+
 The unit you choose opens on the right. Its actions are at the top (**Add a ... under it**, **Deactivate**, **Delete**), followed by one line each for **Under**, **Name**, **Lead**, **Oversight** and **Game**. The pencil on a line opens its form in place.
 
 Some units are hidden to keep the tree short: line units with nobody in them or under them, inactive units and New Recruits. The line under the tree says what is hidden, such as "Hidden: 12 empty, 2 inactive, New Recruits". Choose **Show** there and tick **Show empty units**, **Show inactive** or **Show New Recruits** to see them. An empty unit shows again on its own once someone is placed in it.

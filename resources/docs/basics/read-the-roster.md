@@ -16,6 +16,8 @@ Choose **Roster** in the sidebar. It opens on the unit you lead. To see another 
 
 Opening a single unit from a row (**Show 1/1/A/1-7 only**) shows that unit's roster. To go back, choose **Return to** and the unit above it (left of the filters), the unit names above the title, or your browser's back button.
 
+![The roster of a section: the Order of battle, Attendance and Strength tabs, and every trooper with billet, MOS and status](/guide-img/guides/roster.png)
+
 The roster is refreshed from the Cav roster by a scheduled sync, and the page says when it last ran. If someone moved units today, their new place may not show until the next sync.
 
 ## Choose a view

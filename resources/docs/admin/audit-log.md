@@ -15,6 +15,8 @@ Open **Administration**, then **Audit log**. The newest entries are first, group
 
 Each chip applies as soon as you pick: a date as soon as it is set, a target type or ID when you leave the field or press Enter. Each chip shows what it is set to. Set it back to **Anyone**, **Any action** or **Any unit**, or empty the fields, to drop it, and when nothing matches, **Clear filters** starts again. **Newer** and **Older** at the foot move a page at a time and keep the filters.
 
+![The audit log: the filters at the top and each change with when, who, what and the reason](/guide-img/guides/audit-log.png)
+
 ## Read an entry
 
 Each entry is one line that reads as a sentence: who did what, and to what, with the reason beside it, such as "Pike.S moved a unit" over "3/1/A/1-7", and the time in Zulu. A dash under **Reason** means the action does not ask for one and none was given.

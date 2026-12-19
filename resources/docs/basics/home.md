@@ -28,6 +28,8 @@ An LOA post that needs review is one the leave sync could not read. Choose the t
 
 The units directly under you are listed below, each with its guidon, its numbers, where its report stands and a link to it. Use **Sort** to order them by unit, a number or the report.
 
+![Home: the section report still a draft, Needs you all clear, and the last 30 days](/guide-img/guides/home.png)
+
 Home counts the line units only: sections, platoons, companies, battalions and the regiment. Staff groups have no report chain, and a unit with nobody in it is left out until someone is placed there. The week shown stays the closing one until its report is due, 2359Z on the Saturday after it ends.
 
 ## Warnings at the top
