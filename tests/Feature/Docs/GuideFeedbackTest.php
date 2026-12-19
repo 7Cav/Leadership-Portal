@@ -105,3 +105,43 @@ it('logs nothing during a view as, and shows the previewing Admin no answers', f
 
     expect(GuideFeedback::query()->count())->toBe(0);
 });
+
+it('logs the same answer from the same person once, and logs it again only when it changes', function () {
+    foreach (['yes', 'yes', 'no', 'no', 'yes'] as $answer) {
+        $this->actingAs($this->leader)->post('/docs/basics/sign-in/feedback', ['answer' => $answer])->assertRedirect();
+    }
+    // Another guide and another person keep their own answers.
+    $this->actingAs($this->leader)->post('/docs/weekly-rollcall/run-rollcall/feedback', ['answer' => 'yes']);
+    $this->actingAs($this->trooper)->post('/docs/basics/sign-in/feedback', ['answer' => 'yes']);
+
+    expect(GuideFeedback::query()->orderBy('id')->get()->map(fn (GuideFeedback $row) => [$row->user_id, $row->guide, $row->helpful])->all())->toBe([
+        [$this->leader->id, 'basics/sign-in', true],
+        [$this->leader->id, 'basics/sign-in', false],
+        [$this->leader->id, 'basics/sign-in', true],
+        [$this->leader->id, 'weekly-rollcall/run-rollcall', true],
+        [$this->trooper->id, 'basics/sign-in', true],
+    ]);
+});
+
+it('drops the repeated answers logged before repeats were skipped', function () {
+    $rows = [
+        [$this->leader->id, 'basics/sign-in', true],
+        [$this->leader->id, 'basics/sign-in', true],
+        [$this->trooper->id, 'basics/sign-in', true],
+        [$this->leader->id, 'basics/sign-in', false],
+        [$this->leader->id, 'basics/sign-in', false],
+        [$this->leader->id, 'admin/games', false],
+    ];
+    foreach ($rows as [$user, $guide, $helpful]) {
+        GuideFeedback::query()->create(['user_id' => $user, 'guide' => $guide, 'helpful' => $helpful, 'created_at' => now()]);
+    }
+
+    (require database_path('migrations/2026_12_19_100000_remove_repeated_guide_feedback.php'))->up();
+
+    expect(GuideFeedback::query()->orderBy('id')->get()->map(fn (GuideFeedback $row) => [$row->user_id, $row->guide, $row->helpful])->all())->toBe([
+        [$this->leader->id, 'basics/sign-in', true],
+        [$this->trooper->id, 'basics/sign-in', true],
+        [$this->leader->id, 'basics/sign-in', false],
+        [$this->leader->id, 'admin/games', false],
+    ]);
+});
