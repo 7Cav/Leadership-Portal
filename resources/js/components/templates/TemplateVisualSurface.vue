@@ -378,6 +378,11 @@ defineExpose({ selection, select, focus: () => root.value?.focus() });
     font-weight: 600;
 }
 
+/* An [XTABLE] cell with a background ({td=bcolor:#333}), the dark band of a group bar: light text on it. */
+.template-visual .tpl-table [data-band] {
+    color: var(--band-foreground);
+}
+
 /* A table whose columns were given widths shows them as set: what is in a cell wraps, or is cut off at its edge. */
 .template-visual .tpl-table[data-sized] {
     table-layout: fixed;

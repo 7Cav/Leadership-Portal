@@ -255,6 +255,21 @@ describe('the trooper table', () => {
         expect(parse(result.source).ok).toBe(true);
     });
 
+    it('adds and removes a column in a forum [XTABLE], written in braces, its break row and group bar kept (18DEC26)', () => {
+        const source =
+            '[XTABLE]\n{thead}{tr}{th}#{/th}{th}Name{/th}{/tr}{/thead}\n{{#troopers}}{{group_bar}}{{#flight_start}}{tr}{td=colspan:{{columns}}|bcolor:#333333}Flight{/td}{/tr}{{/flight_start}}{tr}{td}{{n}}{/td}{td=center}{{name}}{/td}{/tr}\n{{/troopers}}[/XTABLE]';
+        const added = addColumn(source, at(source, '{{name}}'));
+
+        expect(added.source).toBe(
+            '[XTABLE]\n{thead}{tr}{th}#{/th}{th}Name{/th}{th}Column{/th}{/tr}{/thead}\n{{#troopers}}{{group_bar}}{{#flight_start}}{tr}{td=colspan:{{columns}}|bcolor:#333333}Flight{/td}{/tr}{{/flight_start}}{tr}{td}{{n}}{/td}{td=center}{{name}}{/td}{td}{/td}{/tr}\n{{/troopers}}[/XTABLE]',
+        );
+        expect(parse(added.source).ok).toBe(true);
+        expect(removeColumn(added.source, at(added.source, 'Column')).source).toBe(source);
+        expect(removeColumn(source, at(source, '{{n}}')).source).toBe(
+            '[XTABLE]\n{thead}{tr}{th}Name{/th}{/tr}{/thead}\n{{#troopers}}{{group_bar}}{{#flight_start}}{tr}{td=colspan:{{columns}}|bcolor:#333333}Flight{/td}{/tr}{{/flight_start}}{tr}{td=center}{{name}}{/td}{/tr}\n{{/troopers}}[/XTABLE]',
+        );
+    });
+
     it('does nothing outside a table, and will not remove a row\'s last column', () => {
         expect(addColumn('plain', 2)).toBeNull();
         expect(removeColumn('[TABLE][TR][TD]a[/TD][/TR][/TABLE]', 16)).toBeNull();

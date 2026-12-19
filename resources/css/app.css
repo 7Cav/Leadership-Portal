@@ -67,6 +67,8 @@
     /* The "Changelog outdated" bar: a saturated blue under white text (8.5:1 contrast), apart from the calmer --info. */
     --changelog: #1100ff;
     --changelog-foreground: hsl(0 0% 100%);
+    /* Text on a template table's banded cell ({td=bcolor:#333}): the band is dark in both themes, so this stays light. */
+    --band-foreground: hsl(240 5% 96%);
     /* Alert banners by urgency (16NOV26): the outline and icon of a banner whose fill stays muted. Red blocks the week or
        is late, orange breaks something until fixed, yellow is a heads-up. Bright in both themes. */
     --alert-critical: hsl(0 84% 52%);

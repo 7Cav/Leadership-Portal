@@ -357,3 +357,44 @@ describe('column widths (18DEC26)', () => {
         expect(percentWidths([100, 300, 200 / 3], 600)).toEqual(['16.67%', '50%', '11.11%']);
     });
 });
+
+describe('a forum [XTABLE] (18DEC26)', () => {
+    const XTABLE =
+        '[XTABLE]\n{tr}{th}#{/th}{th}Name{/th}{/tr}\n{{#troopers}}{{group_bar}}{{#flight_start}}{tr}{td=colspan:{{columns}}|bcolor:#333333|center}Flight{/td}{/tr}{{/flight_start}}{tr}{td}{{n}}{/td}{td=right}{{name}}{/td}{/tr}\n{{/troopers}}[/XTABLE]';
+
+    it('draws it as a table, the trooper loop as a block of rows, and reads back as written', () => {
+        const root = surface(XTABLE);
+        const table = root.querySelector('table.tpl-table');
+
+        expect(table.dataset.open).toBe('[XTABLE]');
+        expect(root.querySelector('tbody.tpl-loop .tpl-loop-label').textContent).toBe('Repeats for each trooper');
+        expect(root.querySelector('tr.tpl-row-code').dataset.raw).toBe('{{group_bar}}');
+        expect(root.querySelectorAll('.tpl-raw')).toHaveLength(0);
+        expect(readDom(root).source).toBe(XTABLE);
+    });
+
+    it("shows a cell's span, background and alignment as the forum draws them", () => {
+        const root = surface(XTABLE);
+        const band = root.querySelector('td[data-band]');
+
+        expect(band.colSpan).toBe(99);
+        expect(band.style.backgroundColor).toBe('#333333');
+        expect(band.style.textAlign).toBe('center');
+        expect([...root.querySelectorAll('td')].find((cell) => cell.dataset.open === '{td=right}').style.textAlign).toBe('right');
+    });
+
+    it('lays {thead} and {tbody} out in their rows\' place and reads them back', () => {
+        const source = '[XTABLE=skin1]{thead}{tr}{th}#{/th}{/tr}{/thead}{tbody}\n{{#troopers}}{tr}{td}{{n}}{/td}{/tr}\n{{/troopers}}{/tbody}[/XTABLE]';
+        const root = surface(source);
+        const groups = [...root.querySelectorAll('.tpl-row-group')];
+
+        expect(groups.map((group) => group.dataset.open)).toEqual(['{thead}', '{tbody}']);
+        expect(groups.every((group) => group.style.display === 'contents')).toBe(true);
+        expect(root.querySelector('tbody.tpl-loop').style.display).toBe('');
+        expect(readDom(root).source).toBe(source);
+    });
+
+    it('offers no column widths to drag: the forum does not size an [XTABLE] column', () => {
+        expect(columnCells(surface(XTABLE).querySelector('table'))).toEqual([]);
+    });
+});
