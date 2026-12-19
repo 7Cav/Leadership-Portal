@@ -145,9 +145,11 @@ final class PracticeWorld
 
         $this->practice->loa($troopers['Mock.T'], $week->subDays(2), $week->addDays(12));
 
-        // This week's practice hour: earlier today if the week allows, so it has already happened.
+        // This week's practice hour: earlier today if the week allows, so it has already happened. On a Saturday before
+        // 2359Z the week is the closing one (its report is due today), so the practice is its last hour, on the Friday:
+        // an hour from today would fall outside the week, and Create roll call would move the captured practice back.
         $start = $now->subHours(3)->startOfHour();
-        $start = $start->lessThan($week) ? $week : $start;
+        $start = $start->lessThan($week) ? $week : $start->min(WeekOf::next($week)->subHour());
         $this->practice->slot($section, (int) $start->format('w'), $start->hour * 60, $since);
         $this->practice->slot($other, (int) $start->format('w'), $start->hour * 60, $since);
 
