@@ -73,6 +73,24 @@ describe('CavRosterEntry::fromPayload', function () use ($fetchedAt) {
             ->and(CavRosterEntry::fromPayload(1, rosterEntryPayload(['secondaries' => ['a' => ['positionTitle' => 'X']]]), $fetchedAt)->secondaryBillets)->toBe([]);
     });
 
+    it('reads the Discord id Cav reports, as a string, since a snowflake is too long for the int parse', function () use ($fetchedAt) {
+        expect(CavRosterEntry::fromPayload(1, rosterEntryPayload(), $fetchedAt)->discordId)->toBe('100000000000000001')
+            ->and(CavRosterEntry::fromPayload(1, rosterEntryPayload(['discordId' => ' 12345678901234567890 ']), $fetchedAt)->discordId)->toBe('12345678901234567890');
+    });
+
+    it('keeps only a Discord id of 17 to 20 digits, so it is safe to put in a link', function (mixed $id) use ($fetchedAt) {
+        expect(CavRosterEntry::fromPayload(1, rosterEntryPayload(['discordId' => $id]), $fetchedAt)->discordId)->toBeNull();
+    })->with([
+        'missing' => [null],
+        'blank' => [''],
+        'too short' => ['1234567890123456'],
+        'too long' => ['123456789012345678901'],
+        'not digits' => ['10000000000000000a1'],
+        'a path' => ['../../../channels/1'],
+        'an int' => [100000000000000001],
+        'an array' => [['100000000000000001']],
+    ]);
+
     it('reads the rank insignia URL Cav serves', function () use ($fetchedAt) {
         $trooper = CavRosterEntry::fromPayload(1, rosterEntryPayload(), $fetchedAt);
 

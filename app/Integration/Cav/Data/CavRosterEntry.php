@@ -34,6 +34,10 @@ use Throwable;
  * (`"user": null`) is still a trooper. The payload's `realName` is deliberately never read: the
  * portal has no use for it (data minimisation).
  *
+ * `discordId` is the trooper's Discord user id (`discordId`, #1228), which the portal only turns into a link to their Discord
+ * profile. Kept as a string, never parsed to an int (a snowflake is up to 20 digits), and only when it is 17 to 20 digits;
+ * Cav sends `''` for a trooper with none, and anything else degrades to null, so it is always safe in a URL.
+ *
  * `rankImageUrl` is the rank insignia Cav serves (`rank.rankImageUrl`), which the rollcall template prints into an
  * [IMG] tag (3.10). Only an https URL on 7cav.us with a plain path is kept, plus the numeric cache-busting query
  * the forum adds (`22.jpg?1741376831`); anything else degrades to null, so a changed or hostile payload can never
@@ -41,6 +45,9 @@ use Throwable;
  */
 readonly class CavRosterEntry
 {
+    /** A Discord user id: a snowflake of 17 to 20 digits. */
+    public const DISCORD_ID = '/^\d{17,20}$/D';
+
     /** The rank images Cav serves: https on 7cav.us, a plain path and an optional numeric `?version`, short enough for the column. */
     public const RANK_IMAGE = '#^https://7cav\.us/[A-Za-z0-9._~%/-]{1,200}(\?[0-9]{1,20})?$#D';
 
@@ -60,6 +67,7 @@ readonly class CavRosterEntry
         public ?string $rankImageUrl = null,
         /** @var list<string> */
         public array $secondaryBillets = [],
+        public ?string $discordId = null,
     ) {
         if ($cavId <= 0) {
             throw CavRequestException::malformedProfile("cav id {$cavId} is not a positive integer");
@@ -105,6 +113,7 @@ readonly class CavRosterEntry
             status: RosterType::tryFrom((string) self::text($payload['roster'] ?? null)),
             rankImageUrl: self::rankImage($rank['rankImageUrl'] ?? null),
             secondaryBillets: self::secondaryTitles($payload['secondaries'] ?? null),
+            discordId: self::discordId($payload['discordId'] ?? null),
         );
     }
 
@@ -160,6 +169,14 @@ readonly class CavRosterEntry
     private static function label(mixed $value): ?string
     {
         return self::text(is_string($value) ? trim($value) : $value);
+    }
+
+    /** The Discord id when it is a string of 17 to 20 digits, trimmed; else null ({@see DISCORD_ID}). */
+    private static function discordId(mixed $value): ?string
+    {
+        $text = is_string($value) ? trim($value) : null;
+
+        return $text !== null && preg_match(self::DISCORD_ID, $text) === 1 ? $text : null;
     }
 
     /**

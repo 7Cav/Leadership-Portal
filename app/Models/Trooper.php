@@ -44,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * `returned_at` is when the sync last saw a departed trooper come back to a serving roster (06DEC26), so the ICS page
  * knows a re-enlistment. Null for one who never left, or came back before it was recorded.
  */
-#[Fillable(['cav_id', 'username', 'forum_user_id', 'rank', 'rank_short', 'rank_image_url', 'billet', 'secondary_billets', 'mos', 'tis', 'tig', 'status', 'cav_position_id'])]
+#[Fillable(['cav_id', 'username', 'forum_user_id', 'discord_id', 'rank', 'rank_short', 'rank_image_url', 'billet', 'secondary_billets', 'mos', 'tis', 'tig', 'status', 'cav_position_id'])]
 class Trooper extends Model
 {
     /** Where Cav's milpac pages live; {@see milpacUrlFor()} adds the milpac id (`cav_id`) and the closing slash. */

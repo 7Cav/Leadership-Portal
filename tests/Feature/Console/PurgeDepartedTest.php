@@ -157,7 +157,7 @@ it('refuses LOA details and identity periods of a year or less, which the LOA sy
 
 it('removes or anonymises a trooper past the period, and leaves one within it alone', function () {
     retainAllFor(400);
-    $past = trooperWithHistory(departedDaysAgo(401));
+    $past = trooperWithHistory([...departedDaysAgo(401), 'discord_id' => '100000000000000002']);
     $within = trooperWithHistory(departedDaysAgo(399));
 
     $this->artisan('portal:purge-departed')->assertSuccessful();
@@ -168,7 +168,7 @@ it('removes or anonymises a trooper past the period, and leaves one within it al
 
     // Anonymised: the trooper no longer says who they were; their milpac id, join date and departure stay.
     $trooper = $past['trooper']->fresh();
-    expect($trooper->only(['username', 'forum_user_id', 'rank', 'rank_short', 'rank_image_url', 'billet', 'mos', 'tig']))->each->toBeNull()
+    expect($trooper->only(['username', 'forum_user_id', 'discord_id', 'rank', 'rank_short', 'rank_image_url', 'billet', 'mos', 'tig']))->each->toBeNull()
         ->and($trooper->cav_id)->toBe($past['trooper']->cav_id)
         ->and($trooper->tis?->toDateString())->toBe($past['trooper']->tis?->toDateString())
         ->and($trooper->status)->toBe(TrooperStatus::Inactive)

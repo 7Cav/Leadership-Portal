@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Whether cavbot2 knows a Discord account for a forum account (Epic 9), as its last check said. A cache row (AD-22):
- * written only by `Sync\SyncDiscordLinksHandler`. The portal never holds the Discord account itself.
+ * written only by `Sync\SyncDiscordLinksHandler`. It holds no Discord account: the one cavbot2 messages stays with
+ * cavbot2 (`troopers.discord_id` is Cav's roster field, only for a profile link, #1228).
  */
 #[Fillable(['forum_user_id', 'linked', 'checked_at'])]
 class DiscordLink extends Model
