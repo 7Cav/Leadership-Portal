@@ -205,7 +205,7 @@ class RosterController extends Controller
                 'settings' => $changesSettings,
             ],
             'links' => [
-                // The link out to 7cav.us is not here: each trooper the Sheet loads carries its own `milpacUrl`.
+                // The link out to 7cav.us is not here: each trooper row carries its own `milpacUrl`.
                 // The in-app milpac page (Story 6.3); the Sheet appends the trooper's id.
                 'trooper' => '/troopers/',
                 // The rollcall screen (3.7); the Sheet appends the trooper's section id.
@@ -617,6 +617,11 @@ class RosterController extends Controller
             'name' => $t->username,
             // `SGT Vasquez.R`, or `SGT #1234` with no forum account linked (2.10).
             'displayName' => $t->display_name,
+            // The contact links beside the name (#1228): their milpac, who a forum PM goes to (null with no forum
+            // account linked) and their Discord id (null when Cav reports none).
+            'milpacUrl' => $t->milpacUrl(),
+            'pmTo' => $t->pmRecipient(),
+            'discordId' => $t->discord_id,
             'rank' => $t->rank_short ?? $t->rank,
             'rankFull' => $t->rank,
             'billet' => $t->billet,

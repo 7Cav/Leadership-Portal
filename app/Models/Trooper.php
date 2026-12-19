@@ -79,6 +79,17 @@ class Trooper extends Model
     }
 
     /**
+     * Who the forum PM beside the trooper's name goes to (#1228): their forum username, or null when no forum account is
+     * linked (no `forum_user_id`, as for a tutorial practice trooper, whose name is made up) or the username is blank.
+     */
+    public function pmRecipient(): ?string
+    {
+        $username = trim((string) $this->username);
+
+        return $this->forum_user_id !== null && $username !== '' ? $username : null;
+    }
+
+    /**
      * Every billet title the trooper holds: the primary first, then the secondaries as Cav lists them, blanks and
      * repeats left out.
      *
