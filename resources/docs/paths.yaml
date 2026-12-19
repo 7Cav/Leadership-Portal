@@ -48,7 +48,6 @@ trooper:
   blurb: Read the units your grant covers, find a trooper and know who to ask.
   audience: everyone
   guides:
-    - basics/sign-in
     - basics/read-the-roster
     - basics/find-a-trooper
     - start-here/what-others-can-do

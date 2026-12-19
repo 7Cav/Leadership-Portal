@@ -11,23 +11,15 @@ page: /settings/who-can-sign-in
 
 ## Check one person
 
-1. Open **Administration**, then **Staff grants**, then the **Who can sign in** tab.
-2. Type part of their name or billet in the search box, such as "Pike.S" or "platoon sergeant". Secondary billets count: they show under the primary billet, marked **Secondary**.
-3. **Why they can sign in** lists every role that lets them sign in, such as "Leads 1/A/1-7" or "Staff grant S1". To see someone the portal turns away, set the first chip to **Cannot sign in** or **Everyone**: their row reads "No leadership role".
+Open **Administration**, then **Staff grants**, then the **Who can sign in** tab. Type part of their name or billet in the search box, such as "Pike.S" or "platoon sergeant". Secondary billets count: they show under the primary billet, marked **Secondary**. **Why they can sign in** lists every role that lets them sign in, such as "Leads 1/A/1-7" or "Staff grant S1". To see someone the portal turns away, set the first chip to **Cannot sign in** or **Everyone**, and their row reads "No leadership role".
 
-The page reads the roster the portal holds now, so a billet change shows here after the next roster sync. "Never signed in" means nobody has signed in with that milpac yet: the row shows what they would get on their first sign-in.
+The page reads the roster the portal holds now, so a billet change shows here after the next roster sync. "Never signed in" means nobody has signed in with that milpac yet, and the row shows what they would get on their first sign-in.
 
 ## What lets someone in
 
-Any one of these is enough:
+Any one role is enough. An **Admin** has the Admin flag, or is **Admin by billet** for an approved Regimental HQ, S6 1IC or S6 2IC billet. Someone who **Leads** a unit by their billet, or is its **Acting lead**, gets in, and so do **Regimental HQ** or **Battalion HQ** staff placed on the regiment or a battalion itself. A **Staff grant** in force, or the **Oversight** of a unit, is enough too.
 
-- **Admin**: the Admin flag, or **Admin by billet** for an approved Regimental HQ, S6 1IC or S6 2IC billet.
-- **Leads** a unit by their billet, or is its **Acting lead**.
-- **Regimental HQ** or **Battalion HQ** staff, placed on the regiment or a battalion itself.
-- A **Staff grant** in force, or the **Oversight** of a unit.
-- A **Leadership billet** by its title alone, held as the primary billet or a secondary one: any command team billet (SL and ASL up to the regiment's), or a title in the list below.
-- **S6 HQ**: the S6 1IC or S6 2IC title, approved as an Admin billet or not yet.
-- **HQ staff** placed on a platoon, company or battalion HQ, who send a weekly staff report.
+Some titles count by name alone. A **Leadership billet**, held as the primary billet or a secondary one, is any command team billet (SL and ASL up to the regiment's) or a title in the list below. **S6 HQ** is the S6 1IC or S6 2IC title, approved as an Admin billet or not yet. Finally, **HQ staff** placed on a platoon, company or battalion HQ get in, since they send a weekly staff report.
 
 Pick one in the **All roles** chip to list only the people who hold it.
 

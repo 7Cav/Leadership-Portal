@@ -10,22 +10,16 @@ audience: leader
 
 ## Start a fireteam
 
-1. Open your section's roll call, set **Fireteam leaders** to **Shown** and open **Choose fireteams**.
-2. Select **New fireteam**, pick its letter (the next free one is already picked) and who leads it, then **Create fireteam**.
-3. A section can have as many fireteams as it needs, Alpha to Zulu. Each keeps its letter when another is added, removed or someone is promoted.
+Open your section's roll call, set **Fireteam leaders** to **Shown** and open **Choose fireteams**. Select **New fireteam**, pick its letter (the next free one is already picked) and who leads it, then **Create fireteam**. A section can have as many fireteams as it needs, Alpha to Zulu. Each keeps its letter when another is added, removed or someone is promoted.
 
 ## Fill the fireteams
 
-1. For each trooper, pick the fireteam they belong to, or **No fireteam**.
-2. Changes save as you go and show in the post on step 3.
+For each trooper, pick the fireteam they belong to, or **No fireteam**. Changes save as you go and show in the post on step 3.
 
 ## Choose how the post shows them
 
-1. Choose whether fireteam leaders are **Shown** or **Hidden** in the post.
-2. Choose where they go: above their own fireteam, or **All fireteam leaders above the rest**. Either way the fireteam leaders are listed Alpha, Bravo, Charlie and so on.
+Choose whether fireteam leaders are **Shown** or **Hidden** in the post, and where they go: above their own fireteam, or **All fireteam leaders above the rest**. Either way the fireteam leaders are listed Alpha, Bravo, Charlie and so on.
 
 ## Who may change what
 
-1. A section's leaders set its fireteam leaders, fireteams and display options.
-2. Company command can set one rule for every section in the company: show or hide fireteam leaders, list them first, and whether the SL and ASL may lead a fireteam. While a company rule is set, the sections' own choices for it show **Set by company** and cannot be changed.
-3. To let each section choose again, company command sets the rule back to **Each section chooses**.
+A section's leaders set its fireteam leaders, fireteams and display options. Company command can set one rule for every section in the company: show or hide fireteam leaders, list them first, and whether the SL and ASL may lead a fireteam. While a company rule is set, the sections' own choices for it show **Set by company** and cannot be changed. To let each section choose again, company command sets the rule back to **Each section chooses**.

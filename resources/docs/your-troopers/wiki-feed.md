@@ -12,19 +12,14 @@ feature: wiki_feed
 
 ## Find your unit's number
 
-1. Open **Unit settings** in the sidebar, pick your unit and choose the **Unit look** tab.
-2. Under **Patch**, the address for the wiki and the forum ends in your unit's number: `/patches/123.png` is unit 123.
+Open **Unit settings** in the sidebar, pick your unit and choose the **Unit look** tab. Under **Patch**, the address for the wiki and the forum ends in your unit's number: `/patches/123.png` is unit 123.
 
 ## Put it on the wiki page
 
-Edit the unit's wiki page and add the template you need, with your unit's number:
+Edit the unit's wiki page and add the template you need, with your unit's number. The wiki shows a change within about 20 minutes.
 
-- `{{Portal patch|123}}` shows the unit's patch, or the patch of the unit above it.
-- `{{Portal guidon|123}}` shows the guidon, or the guidon of the company or battalion above it.
-- `{{Portal ORBAT|123}}` shows the order of battle: every platoon and section under the unit, its lead or a vacancy, and each trooper's billet, rank and name.
+`{{Portal patch|123}}` shows the unit's patch, or the patch of the unit above it. `{{Portal guidon|123}}` shows the guidon, or the guidon of the company or battalion above it. `{{Portal ORBAT|123}}` shows the order of battle: every platoon and section under the unit, its lead or a vacancy, and each trooper's billet, rank and name.
 
-The wiki shows a change within about 20 minutes.
-
-> [!good-to-know] The order of battle shows only what the milpacs already show: billets, ranks and names. Attendance, leave and anything else the portal keeps stays in the portal.
+The order of battle shows only what the milpacs already show: billets, ranks and names. Attendance, leave and anything else the portal keeps stays in the portal.
 
 > [!good-to-know] The templates work once S6 has set them up on the wiki. If a template shows as a link or an error, ask S6.

@@ -18,27 +18,19 @@ Choose a person to see their access on the right: what their billet gives them (
 
 ## Grant or revoke scope
 
-1. Open **Administration**, then **Staff grants**.
-2. Choose **Grant scope** at the top, or **Add a grant** on the person.
-3. Choose the **Staff member** and the unit under **Scope over**. The grant covers the unit and everything under it.
-4. Under **Ends**, leave **No end**, or choose **Ends on a date** or **Lapses until renewed** and pick 7, 30 or 90 days or a date.
-5. Give a reason and choose **Grant scope**.
-6. To take a grant back, choose **Revoke** on its card, give a reason and choose **Revoke grant**. The holder loses read access to that unit on their next page load. To undo it, grant it again. Granting and revoking are both in the audit log.
+Open **Administration**, then **Staff grants**, and choose **Grant scope** at the top, or **Add a grant** on the person. Choose the **Staff member** and the unit under **Scope over**; the grant covers the unit and everything under it. Under **Ends**, leave **No end**, or choose **Ends on a date** or **Lapses until renewed** and pick 7, 30 or 90 days or a date. Give a reason and choose **Grant scope**.
+
+To take a grant back, choose **Revoke** on its card, give a reason and choose **Revoke grant**. The holder loses read access to that unit on their next page load. To undo it, grant it again. Granting and revoking are both in the audit log.
 
 ## End dates and renewals
 
-A grant with an end date counts until 23 59Z on that day. From then on it gives no access.
-
-- **Ends on a date**: the grant is revoked for good, and the audit log records it. Give a new grant if they need it again.
-- **Lapses until renewed**: the grant stops working and shows **Lapsed since** the date until someone renews it. Choose **Renew** on its card: it opens there, with a reason. Leave the date empty and it moves on by the same number of days, counted from today if it had already lapsed, or pick the date it lapses next.
+A grant with an end date counts until 23 59Z on that day and gives no access from then on. What happens next depends on the kind of end. A grant that **Ends on a date** is revoked for good, and the audit log records it; give a new grant if they need it again. A grant that **Lapses until renewed** stops working and shows **Lapsed since** the date until someone renews it. Choose **Renew** on its card, which opens there with a reason. Leave the date empty and it moves on by the same number of days, counted from today if it had already lapsed, or pick the date it lapses next.
 
 To change or remove an end date, choose **Change end** on the grant's card, pick the new one or **No end**, and give a reason. Grants that end or lapse within 7 days are listed first, marked in amber, and their holder comes first among the grant holders.
 
-> [!good-to-know] A grant only counts while its holder is a serving trooper. When they leave the Cav, it stops counting at once and is shown as lapsed.
+A grant only counts while its holder is a serving trooper. When they leave the Cav, it stops counting at once and is shown as lapsed. A grant on a unit an Admin deactivated on Org structure stays listed, tagged **Inactive unit**, so you can revoke it. It gives no access while the unit is inactive, and works again once the unit is reactivated. Only Admins see these grants.
 
-> [!good-to-know] A grant on a unit an Admin deactivated on Org structure stays listed, tagged **Inactive unit**, so you can revoke it. It gives no access while the unit is inactive, and works again once the unit is reactivated. Only Admins see these grants.
-
-> [!good-to-know] Regimental HQ staff, such as the Chief of Staff and the Adjutants General, need no grant. They read the whole regiment, and are Admins once an Admin approves their billet.
+Regimental HQ staff, such as the Chief of Staff and the Adjutants General, need no grant. They read the whole regiment, and are Admins once an Admin approves their billet.
 
 ## See who is Admin by billet
 
@@ -50,22 +42,12 @@ The Regimental HQ staff placed on the regiment are in the people list, with "The
 
 ## Revoke an Admin billet
 
-1. Under **Admin billets**, **Admins by billet**, choose **Revoke** next to the billet.
-2. Give a reason. It goes to the audit log as a rejection.
-
-Its holders stop being Admins on their next page load, and the billet moves up to **Waiting for a decision** as rejected. You cannot revoke the billet you hold yourself; it is marked **Your own**.
+Under **Admin billets**, **Admins by billet**, choose **Revoke** next to the billet and give a reason, which goes to the audit log as a rejection. Its holders stop being Admins on their next page load, and the billet moves up to **Waiting for a decision** as rejected. You cannot revoke the billet you hold yourself; it is marked **Your own**.
 
 ## Approve an Admin billet
 
-Every Regimental HQ billet the org import finds, and the S6 1IC and S6 2IC billets, is listed under **Admin billets**, **Waiting for a decision**, as waiting for an Admin. Each row shows the billet's title and group now, who holds it (or **Vacant**), and its status. Approved billets move down to **Admins by billet**.
+Every Regimental HQ billet the org import finds, and the S6 1IC and S6 2IC billets, is listed under **Admin billets**, **Waiting for a decision**, as waiting for an Admin. Each row shows the billet's title and group now, who holds it (or **Vacant**), and its status. Choose **Approve** to make whoever holds the billet an Admin, or **Reject** to leave it a plain billet, and give a reason for the audit log. Approved billets move down to **Admins by billet**. You cannot approve or reject the billet you hold yourself: ask another Admin.
 
-1. Choose **Approve** to make whoever holds the billet an Admin, or **Reject** to leave it a plain billet.
-2. Give a reason. It goes to the audit log.
-
-> [!good-to-know] When the Cav renames a billet or moves it to another group, the billet waits here again, tagged **Renamed**, with "approved as" and the old names beside its group. Its holder stops being an Admin until someone approves the new names. A rejected billet stays rejected until its name changes.
-
-> [!good-to-know] A billet moved out of Regimental HQ, or an S6 1IC or S6 2IC billet renamed to another title, is tagged **Not an Admin billet** and cannot be approved. Reject it, or wait for Cav to move it back or restore its title.
-
-> [!good-to-know] You cannot approve or reject the billet you hold yourself. Ask another Admin.
+When the Cav renames a billet or moves it to another group, the billet waits here again, tagged **Renamed**, with "approved as" and the old names beside its group. Its holder stops being an Admin until someone approves the new names. A rejected billet stays rejected until its name changes. A billet moved out of Regimental HQ, or an S6 1IC or S6 2IC billet renamed to another title, is tagged **Not an Admin billet** and cannot be approved. Reject it, or wait for Cav to move it back or restore its title.
 
 While any billet waits, Admins see a count beside **Staff grants** in the sidebar. Rejected billets do not count.
