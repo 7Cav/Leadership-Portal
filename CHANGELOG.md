@@ -3,6 +3,32 @@
 Every release of the portal, newest first. The release script adds each one when it publishes it
 ([docs/versioning.md](docs/versioning.md)). The same notes are on the GitHub release of each tag.
 
+## 0.10.2 (20DEC26)
+
+### New
+
+- Confirm a sign-in title nobody holds (#1221).
+- Airframes and vehicles for units ticked aviation, armor or combined arms (#1223).
+- Unit settings overview beside the tabs (#1225).
+- Rewrite the guides as plain prose (#1230).
+- Show an [XTABLE] template as a table in the visual editor (#1232).
+- Milpac, forum PM and Discord links next to a trooper's name (#1228) (#1233).
+- Screenshots in the longer guides (#1235).
+
+### Fixed
+
+- Acting lead's own roster row shows their billet instead of Acting SL or Acting PL (#1203).
+- Re-filmed walkthrough video stays stale behind the cache (#1205).
+- Missing callsigns notice hidden on Home for Admins and leaders above battalion (#1207).
+- Make-up picker lists sections that have no game (#1209).
+- Hide empty platoons on the training plan page (#1211).
+- Show readable game IDs whole on Game identities (#1213).
+- Log a guide answer only when it changes (#1215).
+- Open the running week in the held marks report E2E test (#1217).
+- Stray scrollbar beside the current page tab (#1219).
+- Drop the sign-in guide (#1227).
+- Tutorial Create step fails on Saturdays (#1237).
+
 ## 0.10.1 (18DEC26)
 
 ### New
