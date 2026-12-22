@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { PhBell } from '@phosphor-icons/vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { forumDate, zuluTime } from '@/lib/forumDate';
 import { postJson } from '@/lib/postJson';
@@ -32,6 +33,10 @@ watch(unread, (now, before) => {
 const open = ref(false);
 const status = ref('idle'); // idle | loading | ready | error
 const items = ref([]);
+// Which Discord messages from CavBot the user asked for (Epic 9), or null when CavBot is not set up: no options then.
+const discord = ref(null);
+const discordSaving = ref(null);
+const discordError = ref('');
 let loadId = 0;
 
 async function load() {
@@ -48,6 +53,7 @@ async function load() {
         if (mine !== loadId) return;
         items.value = body.notifications;
         unread.value = body.unread ?? 0;
+        discord.value = body.discord ?? null;
         status.value = 'ready';
     } catch (error) {
         if (mine !== loadId) return;
@@ -73,6 +79,22 @@ async function choose(item) {
     }
     open.value = false;
     if (item.url) router.visit(item.url);
+}
+
+async function setDiscord(topic, on) {
+    if (!discord.value || discordSaving.value) return;
+    const before = discord.value[topic];
+    discord.value = { ...discord.value, [topic]: on };
+    discordSaving.value = topic;
+    discordError.value = '';
+    const result = await postJson('/notifications/discord', { topic, on });
+    discordSaving.value = null;
+    if (result.ok && result.data?.discord) {
+        discord.value = result.data.discord;
+    } else {
+        discord.value = { ...discord.value, [topic]: before };
+        discordError.value = 'Not saved. Try again.';
+    }
 }
 
 async function markAll() {
@@ -146,6 +168,31 @@ async function markAll() {
                     </button>
                 </li>
             </ul>
+            <div v-if="discord" class="space-y-1.5 border-t border-border px-3 py-2" data-testid="notification-discord">
+                <p class="text-caption font-medium text-muted-foreground">Also on Discord, from CavBot</p>
+                <label class="flex items-center gap-2 text-compact">
+                    <Checkbox
+                        :model-value="discord.reminders"
+                        :disabled="discordSaving !== null"
+                        data-testid="notification-discord-reminders"
+                        @update:model-value="(on) => setDiscord('reminders', on === true)"
+                    />
+                    Reminders before roll calls and reports are late
+                </label>
+                <label class="flex items-center gap-2 text-compact">
+                    <Checkbox
+                        :model-value="discord.notifications"
+                        :disabled="discordSaving !== null"
+                        data-testid="notification-discord-notifications"
+                        @update:model-value="(on) => setDiscord('notifications', on === true)"
+                    />
+                    My notifications
+                </label>
+                <p v-if="discord.unlinked" class="text-caption text-warning" data-testid="notification-discord-unlinked">
+                    CavBot has no Discord account linked to your forum account, so nothing reaches you yet.
+                </p>
+                <p v-if="discordError" class="text-caption text-destructive" role="alert">{{ discordError }}</p>
+            </div>
         </PopoverContent>
     </Popover>
 </template>
