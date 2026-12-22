@@ -57,6 +57,7 @@ class SyncQualificationsHandler
                         name: $award->name,
                         details: $award->details,
                         sameDayRecords: $award->sameDayRecords,
+                        priorCourse: $award->priorCourse,
                         awardedOn: $award->awardedOn,
                         imageUrl: $award->imageUrl,
                         uid: $award->uid,

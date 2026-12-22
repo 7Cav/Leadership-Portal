@@ -41,3 +41,22 @@ it('refuses an entry that is not an award', function (mixed $payload) {
     [['awardDetails' => 'x']],
     ['Army Aviator Badge'],
 ]);
+
+it('keeps the latest aviation course passed in the 30 days before the award', function () {
+    $records = [
+        ['recordDetails' => 'Completed 69th Combat Mission (Campaign Green Goblin. Operation Last Frontier)', 'recordDate' => '2026-09-07'],
+        ['recordDetails' => 'Passed Foxhole Ground School Evaluation', 'recordDate' => '2026-09-05'],
+        ['recordDetails' => 'Graduated Foxhole Ground School', 'recordDate' => '2026-09-04'],
+        ['recordDetails' => 'Graduated Squad Basic Individual Training', 'recordDate' => '2026-09-06'],
+        ['recordDetails' => 'Passed DCS Ground School Evaluation', 'recordDate' => '2026-07-01'],
+    ];
+
+    $award = CavAward::fromPayload(['awardName' => 'Army Aviator Badge', 'awardDate' => '2026-09-07'], $records);
+    $late = CavAward::fromPayload(['awardName' => 'Army Aviator Badge', 'awardDate' => '2026-12-01'], $records);
+    $undated = CavAward::fromPayload(['awardName' => 'Army Aviator Badge'], $records);
+
+    expect($award->sameDayRecords)->toBe('Completed 69th Combat Mission (Campaign Green Goblin. Operation Last Frontier)')
+        ->and($award->priorCourse)->toBe('Passed Foxhole Ground School Evaluation')
+        ->and($late->priorCourse)->toBeNull()
+        ->and($undated->priorCourse)->toBeNull();
+});
