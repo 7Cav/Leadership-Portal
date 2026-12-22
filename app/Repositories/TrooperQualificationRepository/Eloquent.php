@@ -32,6 +32,7 @@ class Eloquent implements TrooperQualificationRepository
                         'award' => $award->name,
                         'details' => $award->details,
                         'same_day_records' => $award->sameDayRecords,
+                        'prior_course' => $award->priorCourse,
                         'awarded_on' => $award->awardedOn?->format('Y-m-d'),
                         'image_url' => $award->imageUrl,
                         'award_uid' => $award->uid,

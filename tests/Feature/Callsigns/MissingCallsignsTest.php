@@ -82,3 +82,29 @@ it('tells an Admin on Home too, though Home keeps its other leader warnings to b
         ->where('missingCallsigns.0.game', 'DCS World')
         ->where('missingCallsigns.0.troopers', [['id' => $this->winged->id, 'name' => $this->winged->display_name]]));
 });
+
+it('leaves out wings in a game flown in nowhere, and wings the records say were earned in another game (21DEC26)', function () {
+    // The flagged troopers in the live report: DCS wings in a WARDOGS unit, old wings with no game named in a Star
+    // Citizen one. Neither game is one the regiment flies in, and WARDOGS is not one the old list knew.
+    foreach (['WARDOGS' => 'WARDOGS', 'Star Citizen' => 'SC', 'Hell Let Loose Vietnam' => 'HLLV'] as $name => $abbreviation) {
+        $game = Game::query()->where('name', $name)->orWhere('abbreviation', $abbreviation)->first() ?? Game::factory()->create(['name' => $name, 'abbreviation' => $abbreviation]);
+        app(UnitRepository::class)->setGame($this->company, $game->id);
+
+        TrooperQualification::query()->where('trooper_id', $this->noWings->id)->delete();
+        TrooperQualification::query()->create(['trooper_id' => $this->noWings->id, 'award' => 'Army Aviator Badge']);
+
+        $this->actingAs($this->companyHq)->get('/home')->assertInertia(fn ($page) => $page->where('missingCallsigns', []));
+    }
+});
+
+it('reads the game from the course passed in the days before the wings when their own day names none', function () {
+    $foxhole = Game::query()->where('name', 'Foxhole')->first() ?? Game::factory()->create(['name' => 'Foxhole', 'abbreviation' => 'FH']);
+    app(UnitRepository::class)->setGame($this->company, $foxhole->id);
+    TrooperQualification::query()->whereIn('trooper_id', [$this->winged->id, $this->armaWings->id, $this->departed->id])->delete();
+    TrooperQualification::query()->create(['trooper_id' => $this->noWings->id, 'award' => 'Army Aviator Badge', 'same_day_records' => 'Completed 69th Combat Mission (Campaign Green Goblin)', 'prior_course' => 'Passed Foxhole Ground School Evaluation']);
+    TrooperQualification::query()->create(['trooper_id' => $this->winged->id, 'award' => 'Army Aviator Badge', 'prior_course' => 'Graduated DCS Basic Carrier Qualification Course']);
+
+    $this->actingAs($this->companyHq)->get('/home')->assertInertia(fn ($page) => $page
+        ->where('missingCallsigns.0.game', 'Foxhole')
+        ->where('missingCallsigns.0.troopers', [['id' => $this->noWings->id, 'name' => $this->noWings->display_name]]));
+});

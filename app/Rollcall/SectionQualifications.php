@@ -52,7 +52,7 @@ final class SectionQualifications
 
         foreach ($withLadder as $trooper) {
             $theirs = $held->get($trooper->id, collect())
-                ->filter(fn (TrooperQualification $row) => AwardGame::counts($row->details, $row->same_day_records, $game));
+                ->filter(fn (TrooperQualification $row) => $row->countsIn($game));
 
             foreach (QualificationBadge::ladderFor($trooper->mos) as $badge) {
                 $row = $theirs->first(fn (TrooperQualification $row) => $row->badge() === $badge);
