@@ -3,6 +3,7 @@
 use App\Models\AwardGame;
 use App\Models\Game;
 use App\Models\QualificationBadge;
+use App\Models\TrooperQualification;
 
 it('counts wings for the aviation MOS codes, highest first, and the spurs and medical badges for theirs', function () {
     foreach (['15A', '153A', '155A', '155F', '15T', ' 153a '] as $mos) {
@@ -46,6 +47,8 @@ it('reads which game a citation or a service record names', function (string $te
     ['Served as a squad leader', []],
     ['Graduated Hell Let Loose Basic Armor Crewman Course', ['hell-let-loose']],
     ['Flew well', []],
+    ['Star Citizen', ['star-citizen']],
+    ['WARDOGS', ['wardogs']],
     // Plain "Arma" could be either Arma game, so it names neither.
     ['Arma flight school', []],
 ]);
@@ -63,4 +66,38 @@ it('counts an award only for the game it was earned in, from the citation, else 
         // Nothing names a game, or the section plays none: it cannot be told apart, so it counts.
         ->and(AwardGame::counts(null, null, $dcs))->toBeTrue()
         ->and(AwardGame::counts('Graduated the DCS ITW Ground School', null, null))->toBeTrue();
+});
+
+it('reads the course passed before the award when the citation and that day name no game', function () {
+    $dcs = new Game(['name' => 'DCS World', 'abbreviation' => 'DCS']);
+    $foxhole = new Game(['name' => 'Foxhole', 'abbreviation' => 'FH']);
+
+    expect(AwardGame::counts(null, 'Completed 11th Combat Mission', $dcs, 'Graduated DCS Basic Carrier Qualification Course'))->toBeTrue()
+        ->and(AwardGame::counts(null, 'Completed 11th Combat Mission', $foxhole, 'Graduated DCS Basic Carrier Qualification Course'))->toBeFalse()
+        // The day itself wins over the course before it.
+        ->and(AwardGame::counts(null, 'Passed Foxhole Ground School Evaluation', $foxhole, 'Graduated DCS Ground School Course'))->toBeTrue();
+});
+
+it('knows the games the regiment flies nothing in', function (string $name, string $abbreviation, bool $flies) {
+    expect(AwardGame::hasAircraft(new Game(['name' => $name, 'abbreviation' => $abbreviation])))->toBe($flies);
+})->with([
+    ['DCS World', 'DCS', true],
+    ['Arma Reforger', 'ARMA', true],
+    ['Squad', 'SQUAD', true],
+    ['Battlefield 6', 'BF6', true],
+    ['Foxhole', 'FH', true],
+    ['Hell Let Loose', 'HLL', false],
+    ['Hell Let Loose Vietnam', 'HLLV', false],
+    ['Star Citizen', 'SC', false],
+    ['WARDOGS', 'WD', false],
+]);
+
+it('never counts wings in a game the regiment flies nothing in, but still counts the other badges there', function () {
+    $wardogs = new Game(['name' => 'WARDOGS', 'abbreviation' => 'WD']);
+    $wings = new TrooperQualification(['award' => 'Army Aviator Badge']);
+    $spurs = new TrooperQualification(['award' => 'Cavalry Spurs']);
+
+    expect($wings->countsIn($wardogs))->toBeFalse()
+        ->and($spurs->countsIn($wardogs))->toBeTrue()
+        ->and($wings->countsIn(null))->toBeTrue();
 });

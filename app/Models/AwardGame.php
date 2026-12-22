@@ -20,7 +20,15 @@ final class AwardGame
         'hell-let-loose' => ['hell\s+let\s+loose', 'hllv?'],
         'battlefield' => ['battlefield(?:\s*\d+)?', 'bf\s*\d+'],
         'foxhole' => ['foxhole'],
+        'star-citizen' => ['star\s*citizen'],
+        'wardogs' => ['war\s*dogs'],
     ];
+
+    /**
+     * The games the regiment flies nothing in (21DEC26): wings never count there, whatever their records say, so a
+     * pilot who moved to one of them is not asked for a callsign and shows no wings on its roll call.
+     */
+    private const WITHOUT_AIRCRAFT = ['hell-let-loose', 'star-citizen', 'wardogs'];
 
     /**
      * The keys of the games the text names, in the order above. Empty when it names none.
@@ -50,15 +58,21 @@ final class AwardGame
 
     /**
      * Whether an award counts for a section that plays `$game`: the games its citation names, else the games named by
-     * the service records of the day it was awarded. When neither names a game, or the section's game is not one the
-     * list above knows, the award cannot be told apart and counts; otherwise one of the games named must be the section's.
+     * the service records of the day it was awarded, else the games named by `$priorCourse`, the aviation course passed
+     * in the days before it (a badge is often given days after the evaluation, on a day whose records name no game).
+     * When none of them names a game, or the section's game is not one the list above knows, the award cannot be told
+     * apart and counts; otherwise one of the games named must be the section's.
      */
-    public static function counts(?string $details, ?string $sameDayRecords, ?Game $game): bool
+    public static function counts(?string $details, ?string $sameDayRecords, ?Game $game, ?string $priorCourse = null): bool
     {
         $awardGames = self::named($details);
 
         if ($awardGames === []) {
             $awardGames = self::named($sameDayRecords);
+        }
+
+        if ($awardGames === []) {
+            $awardGames = self::named($priorCourse);
         }
 
         $sectionGames = $game === null ? [] : self::named($game->name.' '.$game->abbreviation);
@@ -68,5 +82,11 @@ final class AwardGame
         }
 
         return array_intersect($awardGames, $sectionGames) !== [];
+    }
+
+    /** Whether wings can be earned in `$game`: false for the games the regiment flies nothing in, true otherwise. */
+    public static function hasAircraft(?Game $game): bool
+    {
+        return $game === null || array_intersect(self::named($game->name.' '.$game->abbreviation), self::WITHOUT_AIRCRAFT) === [];
     }
 }

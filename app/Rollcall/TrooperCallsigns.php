@@ -63,12 +63,13 @@ final class TrooperCallsigns
 
     /**
      * Whether the trooper holds wings earned in the game: any Aviator or Aircrew badge in the cache the daily
-     * qualification sync keeps, whose citation or same-day records name the game, or name no game at all.
+     * qualification sync keeps, whose citation, same-day records or prior course name the game, or name no game at all.
+     * Never in a game the regiment flies nothing in ({@see TrooperQualification::countsIn()}).
      */
     public function hasWings(Trooper $trooper, Game $game): bool
     {
         return $this->qualifications->forTroopers([$trooper->id])->get($trooper->id, collect())
-            ->contains(fn (TrooperQualification $row) => ($row->badge()?->isWings() ?? false) && AwardGame::counts($row->details, $row->same_day_records, $game));
+            ->contains(fn (TrooperQualification $row) => ($row->badge()?->isWings() ?? false) && $row->countsIn($game));
     }
 
     /** Who reads the stories of an AO, in words: the HQ of the unit that sets its game, such as "Company HQ". */

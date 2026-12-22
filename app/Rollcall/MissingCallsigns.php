@@ -2,7 +2,6 @@
 
 namespace App\Rollcall;
 
-use App\Models\AwardGame;
 use App\Models\Game;
 use App\Models\Trooper;
 use App\Models\TrooperQualification;
@@ -78,7 +77,7 @@ class MissingCallsigns
             }
 
             return $badges->get($trooperId, collect())->contains(fn (TrooperQualification $row) => ($row->badge()?->isWings() ?? false)
-                && AwardGame::counts($row->details, $row->same_day_records, $ao['game']));
+                && $row->countsIn($ao['game']));
         })->all();
     }
 
