@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Authorization\ActAs;
 use App\Authorization\ScopeResolver;
+use App\Commands\Discord\DiscordOutbox;
 use App\Commands\Discord\SetDiscordSubscription;
-use App\Integration\Cavbot\CavbotApi;
 use App\Models\DiscordSubscription;
 use App\Models\User;
 use App\Repositories\DiscordRepository;
@@ -34,7 +34,7 @@ class NotificationController extends Controller
         private readonly NotificationRepository $notifications,
         private readonly ScopeResolver $scope,
         private readonly DiscordRepository $discord,
-        private readonly CavbotApi $cavbot,
+        private readonly DiscordOutbox $outbox,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -53,7 +53,7 @@ class NotificationController extends Controller
     {
         $user = $this->owner($request) ?? abort(403, 'Discord messages are set only by their owner, signed in as themselves.');
 
-        if (! $this->cavbot->isConfigured()) {
+        if (! $this->outbox->available()) {
             abort(404);
         }
 
@@ -75,7 +75,7 @@ class NotificationController extends Controller
      */
     private function discordOptions(User $user): ?array
     {
-        if (! $this->cavbot->isConfigured()) {
+        if (! $this->outbox->available()) {
             return null;
         }
 
