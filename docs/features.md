@@ -1120,6 +1120,14 @@ Activity log pruning runs from the scheduler itself, not the queue: daily at 04:
 page visits older than 30 days, in chunks. Daily at 04:30 `portal:prune-notifications` deletes notifications read
 more than 14 days ago, in chunks; unread ones stay.
 
+The sync failure alert also runs from the scheduler: every 10 minutes `portal:check-syncs` reads each sync's runs in
+`sync_runs` (roster, LOA, calendar, roll call replies, skill badges, Discord links, game ID auto-link). When a sync's
+runs since its last clean one, failed or partial, reach `SYNC_ALERT_AFTER_FAILURES` (3; a daily sync 1; 0 turns it off),
+the serving holders of `portal.sync_alerts.billets` (S6 1IC, S6 2IC) with a portal account get a bell notification
+naming the sync, how many runs, since when and the newest run's error, linked to the page that lists its runs. They are
+told once per streak (`sync_alerts`) and again when a run is clean. A partial run counts too: a sync that stores what it
+can but keeps hitting the same problem needs a person as much as one that stops.
+
 The org import (Settings, Org structure, Import from Cav roster) is not scheduled; an Admin runs it. It repoints a billet mapping it wrote when Cav now lists the billet under another unit, and keeps (and counts) a mapping corrected by hand.
 
 ## JSAM guests
