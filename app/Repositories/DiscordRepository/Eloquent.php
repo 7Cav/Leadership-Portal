@@ -4,6 +4,7 @@ namespace App\Repositories\DiscordRepository;
 
 use App\Models\DiscordLink;
 use App\Models\DiscordMessage;
+use App\Models\DiscordSubscription;
 use App\Repositories\DiscordRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -145,5 +146,76 @@ class Eloquent implements DiscordRepository
         }
 
         return count($rows);
+    }
+
+    public function countsSince(string $reason, array $forumUserIds, CarbonImmutable $since): array
+    {
+        if ($forumUserIds === []) {
+            return [];
+        }
+
+        return DiscordMessage::query()
+            ->where('reason', $reason)
+            ->whereIn('forum_user_id', $forumUserIds)
+            ->where('created_at', '>=', $since)
+            ->groupBy('forum_user_id')
+            ->selectRaw('forum_user_id, count(*) as sent')
+            ->pluck('sent', 'forum_user_id')
+            ->mapWithKeys(fn ($count, $id) => [(int) $id => (int) $count])
+            ->all();
+    }
+
+    public function subscribedAmong(string $topic, array $forumUserIds): array
+    {
+        if ($forumUserIds === []) {
+            return [];
+        }
+
+        return DiscordSubscription::query()
+            ->where('topic', $topic)
+            ->whereIn('forum_user_id', array_values(array_unique($forumUserIds)))
+            ->pluck('forum_user_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    public function subscribersOf(string $topic): array
+    {
+        return DiscordSubscription::query()
+            ->where('topic', $topic)
+            ->orderBy('forum_user_id')
+            ->pluck('forum_user_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    public function topicsOf(int $forumUserId): array
+    {
+        return DiscordSubscription::query()
+            ->where('forum_user_id', $forumUserId)
+            ->orderBy('topic')
+            ->pluck('topic')
+            ->map(fn ($topic) => (string) $topic)
+            ->values()
+            ->all();
+    }
+
+    public function setSubscription(int $forumUserId, string $topic, bool $on, string $via): DiscordSubscription
+    {
+        $row = DiscordSubscription::query()->where('forum_user_id', $forumUserId)->where('topic', $topic)->first();
+
+        if ($on) {
+            return $row ?? DiscordSubscription::query()->create(['forum_user_id' => $forumUserId, 'topic' => $topic, 'via' => $via]);
+        }
+
+        $row ??= new DiscordSubscription(['forum_user_id' => $forumUserId, 'topic' => $topic, 'via' => $via]);
+
+        // The key is two columns, which Eloquent's own delete cannot name: delete by both, and hand back the row as it was.
+        DiscordSubscription::query()->where('forum_user_id', $forumUserId)->where('topic', $topic)->delete();
+        $row->exists = false;
+
+        return $row;
     }
 }
