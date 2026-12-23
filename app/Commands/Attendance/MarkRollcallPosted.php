@@ -9,7 +9,8 @@ use DateTimeImmutable;
  * portal never posts itself (AD-20): the leader copies the generated BBCode, posts it by hand, then
  * says so here. `$week` is any moment in the week; the handler maps it through `WeekOf` (AD-11).
  * `$threadUrl` is the forum thread the leader posted in (#703), checked by the caller to be on the
- * forum; null keeps the one recorded before. Handled by {@see MarkRollcallPostedHandler}.
+ * forum and by the handler to be a thread; null keeps the one recorded before, unless `$clearThread` takes it away (a
+ * link to the wrong place, or to a thread since deleted). Handled by {@see MarkRollcallPostedHandler}.
  */
 final readonly class MarkRollcallPosted
 {
@@ -17,5 +18,6 @@ final readonly class MarkRollcallPosted
         public int $sectionId,
         public DateTimeImmutable $week,
         public ?string $threadUrl = null,
+        public bool $clearThread = false,
     ) {}
 }
