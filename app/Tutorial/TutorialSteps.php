@@ -146,7 +146,7 @@ final class TutorialSteps
                 'checklist' => [
                     ['label' => 'Open the roll call of 1st Section', 'done' => $opened($rollcall)],
                     ['label' => 'Choose Create roll call', 'done' => $facts['created']],
-                    ['label' => 'Paste any link and choose Mark as posted', 'done' => $facts['posted']],
+                    ['label' => 'Paste a thread link and choose Mark as posted', 'done' => $facts['posted']],
                     ['label' => 'Choose a Roll call signing for SPC Demo.K', 'done' => $facts['demoSigned']],
                     ['label' => 'Choose an Attendance (SP) mark for SPC Demo.K', 'done' => $facts['demoMarked']],
                     ['label' => 'Confirm practice took place, in the ⋯ menu', 'done' => $facts['confirmed']],

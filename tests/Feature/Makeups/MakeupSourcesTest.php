@@ -69,6 +69,14 @@ function msMarkMakeup(object $test, ?MakeupBasis $basis): void
     ));
 }
 
+/** A trooper placed in each of `$units`, so the make-up picker lists them (it leaves out sections with nobody in them). */
+function msFill(object ...$units): void
+{
+    foreach ($units as $unit) {
+        Trooper::factory()->create(['primary_section_id' => $unit->id]);
+    }
+}
+
 function msSetOptions(int $unitId, array $options): void
 {
     app(UnitAccountabilitySettingRepository::class)->set($unitId, $options);
@@ -130,6 +138,7 @@ it('refuses a kind the section does not count, with the reason, and offers it gr
 
     msMarkMakeup($this, new MakeupBasis(MakeupKind::Practice, sectionId: $this->sibling->id));
     expect(Attendance::query()->sole()->makeup_section_id)->toBe($this->sibling->id);
+    msFill($this->sibling, $this->far);
 
     $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-11-14")
         ->assertInertia(fn (Assert $page) => $page
@@ -147,6 +156,7 @@ it('lists only sections of the trooper\'s own AO in the make-up picker unless th
     $platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/D/1-7', $company->id);
     $foreign = $units->create(UnitType::Section, '1st Section', '1/1/D/1-7', $platoon->id);
     $units->setGame($company, $reforger->id);
+    msFill($this->sibling, $this->far, $foreign);
 
     $page = fn () => $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-11-14");
 
@@ -168,7 +178,7 @@ it('never lists a section with no game in the make-up picker, even with another 
     $units = app(UnitRepository::class);
     $group = $units->create(UnitType::Company, 'Development Command', 'DEVCOM', null);
     $platoon = $units->create(UnitType::Platoon, '1st Platoon', '1/DEVCOM', $group->id);
-    $units->create(UnitType::Section, '1st Section', '1/1/DEVCOM', $platoon->id);
+    msFill($units->create(UnitType::Section, '1st Section', '1/1/DEVCOM', $platoon->id), $this->sibling, $this->far);
 
     $page = fn () => $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-11-14");
     $expected = [
@@ -180,6 +190,23 @@ it('never lists a section with no game in the make-up picker, even with another 
 
     msSetOptions($this->section->id, [AccountabilityRules::SP_OWN_UNIT, AccountabilityRules::SP_BATTALION, AccountabilityRules::SP_OTHER_GAME]);
     $page()->assertInertia(fn (Assert $page) => $page->where('makeupChoices.practices', [$expected[0]]));
+});
+
+it('leaves sections with nobody placed in them out of the make-up picker, but still takes a make-up marked at one', function () {
+    $page = fn () => $this->actingAs($this->leader)->get("/rollcall/{$this->section->id}?week=2026-11-14");
+
+    // Nobody in either: nothing to pick, so the picker shows no section list.
+    $page()->assertInertia(fn (Assert $page) => $page->where('makeupChoices.practices', []));
+
+    // Someone placed in the other battalion's section: only it is listed.
+    msFill($this->far);
+    $page()->assertInertia(fn (Assert $page) => $page->where('makeupChoices.practices', [
+        ['sectionId' => $this->far->id, 'designation' => '1/1/B/2-7'],
+    ]));
+
+    // The save check is unchanged: a make-up at a section emptied since (sent from an open page) still counts.
+    msMarkMakeup($this, new MakeupBasis(MakeupKind::Practice, sectionId: $this->sibling->id));
+    expect(Attendance::query()->sole()->makeup_section_id)->toBe($this->sibling->id);
 });
 
 it('counts operations and S7 classes on the default, so a battalion that sets options keeps them unless unticked', function () {

@@ -29,6 +29,11 @@ class InvalidAttendanceMarkException extends RuntimeException
      */
     public ?string $reason = null;
 
+    public static function notAThreadLink(): self
+    {
+        return new self('That link is not a forum thread. Open the roll call thread you started and paste its link, not the link to the forum section.');
+    }
+
     public static function nothingToRecord(int $trooperId): self
     {
         return new self('Each trooper needs a practice mark or a roll call signature. Reload the page and try again.');
