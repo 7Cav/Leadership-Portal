@@ -4,6 +4,7 @@ namespace App\Repositories\SyncRunRepository;
 
 use App\Models\SyncRun;
 use App\Models\SyncRunStatus;
+use App\Repositories\SyncFailStreak;
 use App\Repositories\SyncRunRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -113,6 +114,36 @@ class Eloquent implements SyncRunRepository
             ->orderByDesc('finished_at')
             ->orderByDesc('id')
             ->first();
+    }
+
+    public function failStreak(string $source): SyncFailStreak
+    {
+        $own = fn () => SyncRun::query()
+            ->where('source', $source)
+            ->whereNull('section_practice_id')
+            ->whereNull('unit_id');
+
+        $lastGood = $own()->where('status', SyncRunStatus::Success)->max('id');
+
+        $bad = $own()
+            ->whereIn('status', [SyncRunStatus::Failure, SyncRunStatus::Partial])
+            ->when($lastGood !== null, fn (Builder $query) => $query->where('id', '>', $lastGood));
+
+        $failures = (clone $bad)->count();
+
+        if ($failures === 0) {
+            return new SyncFailStreak;
+        }
+
+        $first = (clone $bad)->orderBy('id')->value('started_at');
+        $latest = (clone $bad)->orderByDesc('id')->first(['error']);
+
+        return new SyncFailStreak(
+            failures: $failures,
+            failingSince: CarbonImmutable::parse($first, 'UTC')->toDateTimeImmutable(),
+            failed: (clone $bad)->where('status', SyncRunStatus::Failure)->count(),
+            latestError: $latest?->error,
+        );
     }
 
     public function firstSuccessfulAt(string $source): ?CarbonImmutable

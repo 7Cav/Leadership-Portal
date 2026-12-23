@@ -35,6 +35,7 @@
         <env name="DOCS_ENABLED" value="false"/>
         <env name="WIKI_FEED_ENABLED" value="false"/>
         <env name="FEED_ALERT_AFTER_FAILURES" value="3"/>
+        <env name="SYNC_ALERT_AFTER_FAILURES" value="3"/>
         <env name="DOCS_FEEDBACK_URL" value=""/>
         <env name="DOCS_PATH" value=""/>
         <env name="SEVENCAV_OAUTH_CLIENT_ID" value=""/>

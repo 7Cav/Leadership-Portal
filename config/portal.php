@@ -334,6 +334,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sync failure alerts
+    |--------------------------------------------------------------------------
+    |
+    | When one of the syncs below fails, or finishes with problems (a partial run), this many runs in a row, the holders
+    | of `billets` (S6 1IC, S6 2IC) are told in the bell, once for that streak, and again when a run is clean. A daily
+    | sync (`daily`) is told after its first bad run, as three would take three days. `portal:check-syncs` looks every
+    | 10 minutes. 0 turns the alert off. Each sync has the name the message gives it and the page its link opens.
+    |
+    */
+
+    'sync_alerts' => [
+        'after_failures' => (int) env('SYNC_ALERT_AFTER_FAILURES', 3),
+        'billets' => ['S6 1IC', 'S6 2IC'],
+        'sources' => [
+            'roster' => ['label' => 'The roster sync', 'route' => 'settings.roster-sync', 'params' => []],
+            'loa' => ['label' => 'The LOA sync', 'route' => 'settings.roster-sync', 'params' => ['tab' => 'loa']],
+            'calendar' => ['label' => 'The calendar sync', 'route' => 'settings.roster-sync', 'params' => []],
+            'rollcall-replies' => ['label' => 'The read of roll call replies', 'route' => 'settings.roster-sync', 'params' => []],
+            'qualifications' => ['label' => 'The skill badge sync', 'route' => 'settings.roster-sync', 'params' => [], 'daily' => true],
+            'discord-links' => ['label' => 'The Discord link check', 'route' => 'settings.roster-sync', 'params' => [], 'daily' => true],
+            'game-identities' => ['label' => 'The game ID auto-link', 'route' => 'game-identities.index', 'params' => [], 'daily' => true],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Sensitive bug reports
     |--------------------------------------------------------------------------
     |

@@ -97,6 +97,13 @@ interface SyncRunRepository
      */
     public function latestForUnit(string $source, int $unitId): ?SyncRun;
 
+    /**
+     * The runs of `$source` that failed or finished with problems (partial) since its last clean run: the sync failure
+     * alert. Only the sync's own runs count, not a run for one practice or one unit, and a run still `in_progress` has
+     * no outcome yet. Runs are taken in the order they opened (`id`).
+     */
+    public function failStreak(string $source): SyncFailStreak;
+
     /** When the first run of `$source` that succeeded started, or null when none has: the install's first sync. */
     public function firstSuccessfulAt(string $source): ?CarbonImmutable;
 
