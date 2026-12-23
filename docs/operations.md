@@ -110,7 +110,8 @@ change its schedule there. All times are UTC.
 | `portal:capture-events` | hourly, at :20 | queues a read of each operation, FTX and S7 class (and each platoon FTX scheduled on a training plan) that ended in the last 8 days and was not read cleanly yet (`--dry-run` lists what would be read and why the others are skipped, `--now` reads in the foreground) | always |
 | `portal:expire-staff-grants` | every 5 minutes | revokes staff grants past their end date | always |
 | `portal:collect-server-stats` | hourly, at :05 | reads who was on each selected game server (public and training) in the past hours, for Server stats | `SERVER_STATS_ENABLED` is not false |
-| `portal:send-reminders` | hourly, at :05 | puts a reminder in the bell: reports still owed, from 12 hours before the 2359Z Saturday deadline, and a roll call not marked posted, from 24 hours before the section's practice. Once a week per person and thing | always |
+| `portal:send-reminders` | hourly, at :05 | puts a reminder in the bell: reports still owed, from 12 hours before the 2359Z Saturday deadline, and a roll call not marked posted, from 24 hours before the section's practice. Once a week per person and thing. With CavBot set up, also sends the Discord reminders to those who turned them on (see CavBot below) | always |
+| `portal:clock-change-messages` | hourly, at :25 | messages a platoon leader on Discord when a clock change asks them to keep or move their sections' practice slots, in the week before the change and the week of it (see CavBot below) | `CAVBOT_BASE_URL` and `CAVBOT_API_KEY` are set; does nothing in a week with no clock change near it |
 | `portal:purge-changelog` | hourly, at :40 | removes changelog entries deleted more than 72 hours ago | always |
 | `portal:tutorial-prune` | daily, at 04:10 | removes tutorial practice copies unused for two days | always |
 | `portal:prune-page-visits` | daily, at 04:15 | deletes activity log page visits older than 30 days | always |
@@ -415,6 +416,26 @@ Pings (Epic 9.1) use the same call with one recipient. A leader can ping one uns
 posted, running week) and a platoon leader and up can ping a section leader to post (Home, Section progress). The same
 ping within the hour asks to confirm, and nobody gets more than 3 pings in 24 hours. Each is audited as
 `discord.ping.sign` or `discord.ping.post` and logged in `discord_messages`.
+
+### Messages the portal sends on its own (Epic 9.2 to 9.4)
+
+The same call carries three more kinds of message, each with one recipient, sent once per person and subject
+(`discord_messages` is checked first), at most 3 a day per person for each `reason`, and never to someone the portal
+knows has no Discord linked. Each is audited as `discord.message.<reason>` with nobody behind it. When the bot cannot be
+reached nothing is logged, and the next hourly run (or the queued job's next try, up to 5) sends what is still due.
+
+- **Reminders** (`reminder-sign`, `reminder-report-due`, `reminder-report-overdue`, `reminder-post`), only to those who
+  ticked "Reminders" under the bell. Sign the roll call from 24 hours before signatures close (not to anyone on leave
+  that week), the weekly or staff report from 24 hours before the deadline and once in the day after it, and the roll
+  call not posted from 24 hours before practice.
+- **Notifications** (`notification`), only to those who ticked "My notifications" under the bell: a copy of each new
+  notification, on the queue, with its text and a full link. Not while an Admin acts as someone, not roll call reply
+  alerts (they reach Discord already), and not the bell's reminders for someone who gets Discord reminders.
+- **Clock changes** (`clock-change`), to every platoon leader with sections still to confirm, no opt-in. The message
+  is several lines (one per section, each with its roll call link), so keep its line breaks.
+
+Opting in is kept per forum account in `discord_subscriptions` (`via` `portal`), so the bot could later opt in
+troopers who cannot sign in to the portal; that needs a new endpoint on both sides and is not built.
 
 So the button can say "no Discord account" before anyone presses it, the portal asks daily which forum accounts have
 Discord linked:

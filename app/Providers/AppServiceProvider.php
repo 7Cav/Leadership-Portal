@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Commands\Capture\CaptureSources;
 use App\Commands\Capture\TelemetryCredentials;
+use App\Commands\Discord\CopyNotificationToDiscord;
 use App\Integration\BattleMetrics\BattleMetricsApi;
 use App\Integration\Cav\CavApi;
 use App\Integration\Cavbot\CavbotApi;
@@ -25,6 +26,8 @@ use App\Tutorial\TutorialSandbox;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
@@ -124,6 +127,9 @@ class AppServiceProvider extends ServiceProvider
         // Repository via lazy-loading throws loudly in dev/CI — and never ships a silent
         // N+1. Environment-gated: ON everywhere except production.
         Model::preventLazyLoading(! $this->app->isProduction());
+
+        // A new notification in someone's bell also goes to their Discord when they asked for that (Epic 9, 9.4).
+        Event::listen(NotificationSent::class, CopyNotificationToDiscord::class);
 
         // inertia-laravel prints the page object into <script type="application/json"> with a bare json_encode,
         // which leaves `<` as is. A prop holding `<!--<script` (a captured player name, a forum username) then

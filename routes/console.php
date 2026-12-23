@@ -17,6 +17,8 @@ use App\Commands\Guests\ApplyGuestMakeupsDue;
 use App\Commands\MasterReportSheet\SendToMasterReportSheet;
 use App\Commands\MasterReportSheet\SendToMasterReportSheetHandler;
 use App\Commands\PortalRoleGrants\ExpireEndedStaffGrants;
+use App\Commands\Practices\SendClockChangeMessages;
+use App\Commands\Reminders\SendDiscordReminders;
 use App\Commands\Reminders\SendReminders;
 use App\Commands\Retention\PurgeDepartedData;
 use App\Commands\Retention\PurgeDepartedDataHandler;
@@ -399,15 +401,31 @@ Schedule::command('portal:prune-page-visits')->dailyAt('04:15');
 
 // Bell reminders before something is late (SendReminders): reports due on the deadline day, a roll call not posted the
 // day before practice. Each person gets each one once a week, so running hourly only picks up what newly fell due.
-Artisan::command('portal:send-reminders', function (SendReminders $reminders) {
+// The same run sends the Discord reminders (SendDiscordReminders, Epic 9.3) to those who asked for them, when CavBot is
+// set up: sign the roll call, report due or overdue, roll call not posted.
+Artisan::command('portal:send-reminders', function (SendReminders $reminders, SendDiscordReminders $discord) {
     $sent = $reminders->handle(CarbonImmutable::now());
+    $onDiscord = $discord->handle(CarbonImmutable::now());
 
-    $this->info("Sent {$sent} ".($sent === 1 ? 'reminder' : 'reminders').'.');
+    $this->info("Sent {$sent} ".($sent === 1 ? 'reminder' : 'reminders').", {$onDiscord} on Discord.");
 
     return 0;
-})->purpose('Send the bell reminders for reports due today and roll calls not posted before practice');
+})->purpose('Send the bell and Discord reminders for reports due and roll calls not posted or signed');
 
 Schedule::command('portal:send-reminders')->hourlyAt(5)->withoutOverlapping(10);
+
+// Clock changes on Discord (SendClockChangeMessages, Epic 9.2): a platoon leader whose sections' practice slots still
+// wait for a keep-or-move answer gets a CavBot direct message in the week before the change and the week of it, only
+// for the sections not confirmed yet. Does nothing without CavBot, or in a week with no clock change near it.
+Artisan::command('portal:clock-change-messages', function (SendClockChangeMessages $messages) {
+    $sent = $messages->handle(CarbonImmutable::now());
+
+    $this->info("Messaged {$sent} platoon ".($sent === 1 ? 'leader' : 'leaders').' about a clock change.');
+
+    return 0;
+})->purpose('Message platoon leaders on Discord about practice slots to confirm for a clock change');
+
+Schedule::command('portal:clock-change-messages')->hourlyAt(25)->withoutOverlapping(10);
 
 // A notification in the bell is deleted 14 days after it was read; unread ones stay. Daily, after the page-visit prune.
 Artisan::command('portal:prune-notifications', function (NotificationRepository $notifications) {

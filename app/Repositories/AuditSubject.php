@@ -13,6 +13,8 @@ use App\Models\ChangelogEntry;
 use App\Models\ChangelogState;
 use App\Models\Course;
 use App\Models\CrossSectionSighting;
+use App\Models\DiscordMessage;
+use App\Models\DiscordSubscription;
 use App\Models\ExcusedWeekOverride;
 use App\Models\FireteamAssignment;
 use App\Models\FireteamSetting;
@@ -264,6 +266,8 @@ final class AuditSubject
             $target instanceof CavBilletAcknowledgement => 'Billet "'.$target->title.'" in two units at once',
             $target instanceof SignInTitleConfirmation => 'Sign-in title "'.$target->title.'" held by nobody',
             $target instanceof CavBillet => 'Billet "'.$target->title.'"'.($target->group_title !== null ? " in {$target->group_title}" : ''),
+            $target instanceof DiscordMessage => 'Discord message to '.($target->username ?? 'a trooper').' ('.$target->reason.($target->subject !== null ? ", {$target->subject}" : '').')',
+            $target instanceof DiscordSubscription => 'Discord '.$target->topic.' for forum account '.$target->forum_user_id,
             $target instanceof Unit => trim("{$target->callsign} {$target->name}"),
             $target instanceof Trooper => $target->display_name,
             $target instanceof User => $target->username,

@@ -464,6 +464,8 @@ Route::middleware(['auth', EnsureServingMember::class])->group(function () {
     // The header's bell: the signed-in user's own notifications, read when it opens; marking them read is on the
     // audited-writes throttle. Someone else's id is a 404.
     Route::get('/notifications', [NotificationController::class, 'index'])->middleware('throttle:scope-units')->name('notifications.index');
+    // Which Discord messages from CavBot the signed-in user wants (Epic 9): their own choice, never during view as or act as.
+    Route::post('/notifications/discord', [NotificationController::class, 'discord'])->middleware('throttle:audited-writes')->name('notifications.discord');
     Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:audited-writes')->name('notifications.read-all');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->middleware('throttle:audited-writes')->name('notifications.read');
     // The sidebar's bookmarks: the signed-in user's own, for themselves only (never during view as or act as). Adding

@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\DiscordMessage;
+use App\Models\DiscordSubscription;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -80,4 +81,41 @@ interface DiscordRepository
      * @param  list<int>  $unlinked
      */
     public function rememberLinks(array $linked, array $unlinked, CarbonImmutable $at): int;
+
+    /**
+     * How many messages with `$reason` went to each of these forum accounts since `$since`, whatever their outcome,
+     * keyed by forum user id; an account with none is left out. How the portal's own messages stay under a daily cap.
+     *
+     * @param  list<int>  $forumUserIds
+     * @return array<int, int>
+     */
+    public function countsSince(string $reason, array $forumUserIds, CarbonImmutable $since): array;
+
+    /**
+     * Which of these forum accounts said yes to Discord messages on `$topic` ({@see DiscordSubscription::TOPICS}).
+     *
+     * @param  list<int>  $forumUserIds
+     * @return list<int>
+     */
+    public function subscribedAmong(string $topic, array $forumUserIds): array;
+
+    /**
+     * Every forum account that said yes to `$topic`.
+     *
+     * @return list<int>
+     */
+    public function subscribersOf(string $topic): array;
+
+    /**
+     * The topics this forum account said yes to.
+     *
+     * @return list<string>
+     */
+    public function topicsOf(int $forumUserId): array;
+
+    /**
+     * Turn `$topic` on or off for the forum account; `$via` says where ({@see DiscordSubscription::VIA_PORTAL}). The row as
+     * it now stands, or as it stood before it was removed (`exists` false), for the audit log.
+     */
+    public function setSubscription(int $forumUserId, string $topic, bool $on, string $via): DiscordSubscription;
 }

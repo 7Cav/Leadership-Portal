@@ -103,4 +103,46 @@ describe('notification bell', () => {
         expect(document.body.querySelector('[data-testid="notification-n-1"]').dataset.read).toBe('true');
         expect(wrapper.find('[data-testid="notification-count"]').exists()).toBe(false);
     });
+    it('shows no Discord options without CavBot', async () => {
+        page.props = { notificationsUnread: 0 };
+        wrapper = mount(NotificationBell, { attachTo: document.body });
+        await openBell(wrapper);
+
+        expect(body().querySelector('[data-testid="notification-discord"]')).toBeNull();
+    });
+
+    it('turns a kind of Discord message on and keeps what the server says', async () => {
+        page.props = { notificationsUnread: 0 };
+        global.fetch = vi.fn(async () => ({
+            ok: true,
+            json: async () => ({ notifications: [], unread: 0, discord: { reminders: false, notifications: false, unlinked: true } }),
+        }));
+        postJson.mockResolvedValue({ ok: true, status: 200, data: { discord: { reminders: true, notifications: false, unlinked: true } } });
+        wrapper = mount(NotificationBell, { attachTo: document.body });
+        await openBell(wrapper);
+
+        expect(body().querySelector('[data-testid="notification-discord-unlinked"]')).not.toBeNull();
+        body().querySelector('[data-testid="notification-discord-reminders"]').click();
+        await flushPromises();
+
+        expect(postJson).toHaveBeenCalledWith('/notifications/discord', { topic: 'reminders', on: true });
+        expect(body().querySelector('[data-testid="notification-discord-reminders"]').getAttribute('data-state')).toBe('checked');
+    });
+
+    it('puts the box back and says so when the change is not saved', async () => {
+        page.props = { notificationsUnread: 0 };
+        global.fetch = vi.fn(async () => ({
+            ok: true,
+            json: async () => ({ notifications: [], unread: 0, discord: { reminders: false, notifications: false, unlinked: false } }),
+        }));
+        postJson.mockResolvedValue({ ok: false, status: 500, data: null });
+        wrapper = mount(NotificationBell, { attachTo: document.body });
+        await openBell(wrapper);
+
+        body().querySelector('[data-testid="notification-discord-notifications"]').click();
+        await flushPromises();
+
+        expect(body().querySelector('[data-testid="notification-discord-notifications"]').getAttribute('data-state')).toBe('unchecked');
+        expect(body().textContent).toContain('Not saved. Try again.');
+    });
 });
