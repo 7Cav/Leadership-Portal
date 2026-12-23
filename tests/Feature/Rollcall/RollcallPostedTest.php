@@ -105,6 +105,49 @@ it('refuses a thread link that is not on the forum, and writes nothing (#703)', 
     'not a link' => 'roll call thread',
 ]);
 
+it('refuses a forum link that is not a thread, and writes nothing', function (string $link) {
+    config(['services.sevencav.base_url' => 'https://7cav.us']);
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => $link])
+        ->assertStatus(422)->assertJsonPath('message', 'That link is not a forum thread. Open the roll call thread you started and paste its link, not the link to the forum section.');
+
+    expect(SectionPractice::query()->count())->toBe(0)
+        ->and(AuditLogEntry::query()->count())->toBe(0);
+})->with([
+    'a forum section' => 'https://7cav.us/forums/227/',
+    'a category' => 'https://7cav.us/categories/473/',
+    'a single post' => 'https://7cav.us/posts/617392/',
+    'the forum home' => 'https://7cav.us/',
+]);
+
+it('takes a thread link away, with its post check, when the leader removes it', function () {
+    config(['services.sevencav.base_url' => 'https://7cav.us']);
+    $url = 'https://7cav.us/threads/roll-call.123/';
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => $url])->assertOk();
+    SectionPractice::query()->sole()->forceFill(['rollcall_post_check' => RollcallPostCheck::Gone->value, 'rollcall_post_checked_at' => now()])->save();
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'clear_thread' => true])
+        ->assertOk()->assertJsonPath('posted.threadUrl', null)->assertJsonPath('posted.check', null);
+
+    $practice = SectionPractice::query()->sole();
+    expect($practice->rollcall_thread_url)->toBeNull()
+        ->and($practice->rollcall_post_check)->toBeNull()
+        ->and($practice->rollcall_posted_at)->not->toBeNull()
+        ->and(AuditLogEntry::query()->where('action', 'rollcall.posted')->count())->toBe(2);
+
+    // Undone, the link comes back.
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted/undo", ['week' => '2026-10-03'])
+        ->assertOk()->assertJsonPath('posted.threadUrl', $url);
+});
+
+it('saves a new link over a removal asked for in the same request', function () {
+    config(['services.sevencav.base_url' => 'https://7cav.us']);
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => 'https://7cav.us/threads/roll-call.123/'])->assertOk();
+
+    $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03', 'thread_url' => 'https://7cav.us/threads/roll-call.124/', 'clear_thread' => true])
+        ->assertOk()->assertJsonPath('posted.threadUrl', 'https://7cav.us/threads/roll-call.124/');
+});
+
 // #766: unticking "I edited the forum post" after a misclick puts back the stamp the tick replaced.
 it('puts back the stamp a mark posted replaced, once, audited', function () {
     $this->actingAs($this->leader)->postJson("/rollcall/{$this->section->id}/posted", ['week' => '2026-10-03'])->assertOk();

@@ -238,6 +238,12 @@ class ReadRollcallRepliesHandler
                     continue;
                 }
 
+                // A link already found not to be a thread, or to a thread the forum deleted, reads the same every hour: it
+                // was reported once and stays flagged on the roll call until the leader saves another link.
+                if ($practice->rollcall_post_check?->isFinal() === true) {
+                    continue;
+                }
+
                 try {
                     $read = $read->plus($this->readWeek($practice));
                 } catch (ForumRequestException|UnreadableThreadException $e) {
@@ -273,9 +279,15 @@ class ReadRollcallRepliesHandler
     {
         $threadUrl = (string) $practice->rollcall_thread_url;
 
-        try {
-            $threadId = $this->forum->threadIdFromUrl($threadUrl) ?? throw UnreadableThreadException::notAThread();
+        $threadId = $this->forum->threadIdFromUrl($threadUrl);
 
+        if ($threadId === null) {
+            $this->practices->recordPostCheck($practice, $threadUrl, RollcallPostCheck::NotAThread);
+
+            throw UnreadableThreadException::notAThread();
+        }
+
+        try {
             $section = $this->units->find($practice->section_id);
 
             if ($section === null) {
@@ -289,9 +301,12 @@ class ReadRollcallRepliesHandler
 
             throw $e;
         } catch (ForumRequestException $e) {
-            // Only a refusal for good says something about the link; a forum that is down leaves the last result.
-            if ($e->isPermanent()) {
-                $this->practices->recordPostCheck($practice, $threadUrl, RollcallPostCheck::Unreadable, 'the forum refused it, so it is gone or hidden from the portal');
+            // Only a refusal for good says something about the link; a forum that is down leaves the last result. A thread
+            // the forum says does not exist is gone for good; one it will not show the portal may come back.
+            if ($e->isGone()) {
+                $this->practices->recordPostCheck($practice, $threadUrl, RollcallPostCheck::Gone);
+            } elseif ($e->isPermanent()) {
+                $this->practices->recordPostCheck($practice, $threadUrl, RollcallPostCheck::Unreadable, 'the forum will not show it to the portal');
             }
 
             throw $e;
