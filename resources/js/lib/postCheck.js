@@ -13,7 +13,11 @@ const REASONS = {
     hidden: (detail) => (detail === 'moderated' ? 'Your post in the thread is awaiting moderation.' : 'The opening post of the thread is deleted.'),
     not_leader: (detail) => `The thread was started by ${detail ?? 'someone else'}, who leads neither this section nor a unit above it.`,
     shared: (detail) => `This thread is also linked as ${detail ?? 'another roll call'}. Each roll call needs its own thread.`,
-    unreadable: (detail) => `The portal could not read the thread: ${detail ?? 'the link is not a thread on the forum'}.`,
+    unreadable: (detail) => `The portal could not read the thread: ${detail ?? 'the forum would not send it'}.`,
+    not_a_thread: () =>
+        "The link goes to a forum page, not a thread, so no replies are read from it. Paste the link to this week's thread on the Post step and choose Save link.",
+    gone: () =>
+        "The thread is gone from the forum, so no replies are read from it. Paste the link to this week's thread on the Post step and choose Save link, or empty the box and choose Remove link.",
 };
 
 export function postCheck(check) {

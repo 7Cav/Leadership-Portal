@@ -934,7 +934,9 @@ async function copyBbcode() {
     }
 }
 
-async function markPosted() {
+// `clear` takes the recorded thread link away (a link to the wrong place, or to a thread since deleted); otherwise the
+// link in the box replaces it, and an empty box keeps it.
+async function markPosted({ clear = false } = {}) {
     posting.value = true;
     try {
         // The post on the forum was made from the marks on screen, so they must be saved first.
@@ -949,7 +951,8 @@ async function markPosted() {
         const staleCopy = copyStale.value;
         // The forum thread it went in (#703), when the leader gave one on the post step; none keeps the one on record.
         const thread = threadUrl.value.trim();
-        const result = await postJson(`/rollcall/${props.section.id}/posted`, { week: props.week.date, ...(thread ? { thread_url: thread } : {}) }).catch(unreachable);
+        const link = thread ? { thread_url: thread } : clear ? { clear_thread: true } : {};
+        const result = await postJson(`/rollcall/${props.section.id}/posted`, { week: props.week.date, ...link }).catch(unreachable);
         if (result.ok && result.data?.posted) {
             posted.value = result.data.posted;
             editedSincePost.value = staleCopy || edits !== editsBefore;
@@ -957,6 +960,8 @@ async function markPosted() {
                 toast.warning('Marked posted, but the copied BBCode is out of date', {
                     description: 'Marks changed after you copied it. Copy it again, update the roll call post on the forum, then mark it posted again.',
                 });
+            } else if (clear) {
+                toast.success('Thread link removed', { description: `${props.section.designation}, week ${weekRange.value}` });
             } else {
                 toast.success('Roll call marked posted', { description: `${props.section.designation}, week ${weekRange.value}` });
             }
@@ -998,6 +1003,12 @@ async function unmarkEdited() {
 }
 
 // "Mark as posted, continue" on the post step: the same stamp as "Mark roll call posted", then on to sign and mark.
+// Once posted, a changed link is saved on its own (Save link), and an emptied box takes the link away (Remove link).
+const threadLinkChanged = computed(() => Boolean(posted.value) && threadUrl.value.trim() !== (posted.value?.threadUrl ?? ''));
+function saveThreadLink() {
+    return markPosted({ clear: !threadUrl.value.trim() });
+}
+
 async function markPostedAndContinue() {
     const before = posted.value?.at ?? null;
     await markPosted();
@@ -2785,6 +2796,16 @@ const discordOffered = computed(() => props.discord && !previewReason.value);
                                     @click="markPostedAndContinue"
                                 >
                                     Mark as posted
+                                </Button>
+                                <Button
+                                    v-else-if="threadLinkChanged"
+                                    variant="secondary"
+                                    data-testid="save-thread-link"
+                                    :disabled="Boolean(readOnlyReason) || posting"
+                                    :title="readOnlyReason ?? undefined"
+                                    @click="saveThreadLink"
+                                >
+                                    {{ threadUrl.trim() ? 'Save link' : 'Remove link' }}
                                 </Button>
                             </div>
                         </div>

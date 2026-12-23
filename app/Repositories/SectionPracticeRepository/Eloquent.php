@@ -157,8 +157,10 @@ class Eloquent implements SectionPracticeRepository
             ->toBase();
     }
 
-    public function markRollcallPosted(SectionPractice $practice, int $userId, ?string $threadUrl = null): SectionPractice
+    public function markRollcallPosted(SectionPractice $practice, int $userId, ?string $threadUrl = null, bool $clearThread = false): SectionPractice
     {
+        $link = $threadUrl ?? ($clearThread ? null : $practice->rollcall_thread_url);
+
         $practice->forceFill([
             // The stamp this replaces, so a mistaken "I edited the forum post" can be undone.
             'rollcall_post_undo' => [
@@ -168,9 +170,9 @@ class Eloquent implements SectionPracticeRepository
             ],
             'rollcall_posted_at' => now(),
             'rollcall_posted_by' => $userId,
-            'rollcall_thread_url' => $threadUrl ?? $practice->rollcall_thread_url,
-            // A new link is a new thread to check; the same one keeps what was found in it.
-            ...(($threadUrl ?? $practice->rollcall_thread_url) === $practice->rollcall_thread_url ? [] : self::NO_POST_CHECK),
+            'rollcall_thread_url' => $link,
+            // A new link is a new thread to check, and no link has nothing to check; the same one keeps what was found in it.
+            ...($link === $practice->rollcall_thread_url ? [] : self::NO_POST_CHECK),
         ])->save();
 
         return $practice->load('rollcallPostedBy');
