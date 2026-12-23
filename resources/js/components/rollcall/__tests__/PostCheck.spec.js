@@ -29,4 +29,11 @@ describe('PostCheck', () => {
         expect(flagged.attributes('role')).toBe('alert');
         expect(flagged.text()).toBe('Check the roll call threadThe opening post of the thread is deleted. Checked 13DEC26 14 02Z.');
     });
+
+    it('tells the leader to save the right link for a link that is not a thread, or a deleted thread', () => {
+        expect(factory({ status: 'not_a_thread', detail: null, at: AT }).text()).toContain('The link goes to a forum page, not a thread');
+        const gone = factory({ status: 'gone', detail: null, at: AT }).text();
+        expect(gone).toContain('The thread is gone from the forum');
+        expect(gone).toContain('choose Remove link');
+    });
 });
