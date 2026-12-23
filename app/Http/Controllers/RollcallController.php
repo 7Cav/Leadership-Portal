@@ -411,6 +411,8 @@ class RollcallController extends Controller
                     $fail('Paste the link to the roll call thread on the forum.');
                 }
             }],
+            // Take the recorded link away: a link to the wrong place, or to a thread since deleted.
+            'clear_thread' => ['sometimes', 'boolean'],
         ], ['thread_url.url' => 'Paste the link to the roll call thread on the forum.']);
 
         if ($validator->fails()) {
@@ -426,7 +428,12 @@ class RollcallController extends Controller
         }
 
         try {
-            $practice = $handler->handle($request->user(), new MarkRollcallPosted($unit, $weekStart, $request->filled('thread_url') ? trim((string) $request->input('thread_url')) : null));
+            $practice = $handler->handle($request->user(), new MarkRollcallPosted(
+                $unit,
+                $weekStart,
+                $request->filled('thread_url') ? trim((string) $request->input('thread_url')) : null,
+                $request->boolean('clear_thread'),
+            ));
         } catch (MarkRollcallPostedForbiddenException $e) {
             return response()->json(['message' => $e->getMessage()], 403);
         } catch (InvalidAttendanceMarkException $e) {

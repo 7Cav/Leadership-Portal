@@ -100,9 +100,10 @@ interface SectionPracticeRepository
 
     /**
      * `$threadUrl` is the forum thread it was posted in (#703); null keeps the one recorded before. A link that differs
-     * from the one recorded clears the post check ({@see recordPostCheck()}): it was about the other thread.
+     * from the one recorded clears the post check ({@see recordPostCheck()}): it was about the other thread. `$clearThread`
+     * (with no `$threadUrl`) takes the recorded link away, and its post check with it.
      */
-    public function markRollcallPosted(SectionPractice $practice, int $userId, ?string $threadUrl = null): SectionPractice;
+    public function markRollcallPosted(SectionPractice $practice, int $userId, ?string $threadUrl = null, bool $clearThread = false): SectionPractice;
 
     /**
      * Puts back the posted stamp the last {@see markRollcallPosted()} replaced, once: the undo is used up. Null when
