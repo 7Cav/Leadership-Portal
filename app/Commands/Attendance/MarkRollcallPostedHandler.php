@@ -3,6 +3,7 @@
 namespace App\Commands\Attendance;
 
 use App\Authorization\ScopeResolver;
+use App\Integration\Forum\ForumApi;
 use App\Models\SectionPractice;
 use App\Models\UnitType;
 use App\Models\User;
@@ -22,6 +23,9 @@ use App\Support\Time\WeekOf;
  * every other rollcall write: marking it posted is refused with `RollcallWeekLockedException`,
  * checked first inside the audited transaction under the report's shared lock, so a refused mark
  * leaves no stamp and no audit entry.
+ *
+ * A thread link must be a link to a thread (`/threads/...`), not to a forum section or a single post: the reply reader
+ * reads only threads, so anything else would sit on the week unread. It is refused before anything is written.
  */
 class MarkRollcallPostedHandler
 {
@@ -31,11 +35,13 @@ class MarkRollcallPostedHandler
         private readonly SectionPracticeRepository $practices,
         private readonly WeeklyReportRepository $reports,
         private readonly AuditEnvelope $audit,
+        private readonly ForumApi $forum,
     ) {}
 
     /**
      * @throws MarkRollcallPostedForbiddenException when the section is outside the actor's scope.
-     * @throws InvalidAttendanceMarkException when the unit is not a section, or the week is before `WeekOf::floor()`.
+     * @throws InvalidAttendanceMarkException when the unit is not a section, the week is before `WeekOf::floor()`, or the
+     *                                        thread link is not a link to a thread on the forum.
      * @throws RollcallWeekLockedException when the section's report for the week has been sent.
      */
     public function handle(User $actor, MarkRollcallPosted $command): SectionPractice
@@ -46,6 +52,10 @@ class MarkRollcallPostedHandler
 
         if ($this->units->find($command->sectionId)?->type !== UnitType::Section) {
             throw InvalidAttendanceMarkException::notASection($command->sectionId);
+        }
+
+        if ($command->threadUrl !== null && $this->forum->threadIdFromUrl($command->threadUrl) === null) {
+            throw InvalidAttendanceMarkException::notAThreadLink();
         }
 
         $weekStart = WeekOf::start($command->week);
@@ -68,6 +78,7 @@ class MarkRollcallPostedHandler
                     $this->practices->findOrCreate($command->sectionId, $weekStart),
                     $actor->id,
                     $command->threadUrl,
+                    $command->clearThread && $command->threadUrl === null,
                 );
             },
         );

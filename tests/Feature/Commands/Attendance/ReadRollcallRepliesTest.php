@@ -378,6 +378,7 @@ it('records a link that is not a thread as a problem for that week', function ()
     expect(rrLatestRun()->status)->toBe(SyncRunStatus::Partial)
         ->and(rrLatestRun()->error)->toContain('not a thread on the forum');
     $client->assertNothingSent();
+    expect(SectionPractice::query()->sole()->rollcall_post_check)->toBe(RollcallPostCheck::NotAThread);
 });
 
 it('is scheduled hourly at a quarter to the hour, only with a forum key', function () {
@@ -593,17 +594,58 @@ it('flags a link that is not a readable thread, and keeps the last result while 
     rrRun();
     expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Found);
 
-    // Gone for good.
-    rrForum([500 => MockResponse::make([], 404)]);
+    // Hidden from the portal's key: the thread may still be there, so it is not called gone.
+    rrForum([500 => MockResponse::make(['errors' => [['code' => 'do_not_have_permission']]], 403)]);
     rrRun();
     expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Unreadable)
-        ->and($practice->rollcall_post_check_detail)->toBe('the forum refused it, so it is gone or hidden from the portal');
+        ->and($practice->rollcall_post_check_detail)->toBe('the forum will not show it to the portal');
+
+    // Deleted from the forum: gone for good.
+    rrForum([500 => MockResponse::make(['errors' => [['code' => 'requested_thread_not_found']]], 404)]);
+    rrRun();
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Gone)
+        ->and($practice->rollcall_post_check_detail)->toBeNull();
 
     // A link that is not a thread at all, read on demand.
     $practice->forceFill(['rollcall_thread_url' => 'https://7cav.us/posts/123/'])->save();
     expect(fn () => app(ReadRollcallRepliesHandler::class)->readOne($practice, $this->leader->id))->toThrow(UnreadableThreadException::class);
-    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Unreadable)
-        ->and($practice->rollcall_post_check_detail)->toBe('the roll call link is not a thread on the forum');
+    expect($practice->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::NotAThread);
+});
+
+it('reports a deleted thread or a link that is not a thread once, then leaves the week alone until the link changes', function () {
+    $deleted = rrPosted($this->section, $this->week, 600);
+    $section = rrPosted($this->section, $this->week->subWeek(), 601, ['rollcall_thread_url' => 'https://7cav.us/forums/227/']);
+    $hidden = rrPosted($this->section, $this->week->subWeeks(2), 602);
+    $forum = fn () => rrForum([
+        600 => MockResponse::make(['errors' => [['code' => 'requested_thread_not_found']]], 404),
+        602 => MockResponse::make(['errors' => [['code' => 'do_not_have_permission']]], 403),
+    ]);
+
+    $forum();
+    rrRun();
+    expect(rrLatestRun()->errored)->toBe(3)
+        ->and($deleted->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Gone)
+        ->and($section->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::NotAThread)
+        ->and($hidden->refresh()->rollcall_post_check)->toBe(RollcallPostCheck::Unreadable);
+
+    // The next hour: only the thread hidden from the portal is asked for again, as access may come back.
+    $client = $forum();
+    rrRun();
+    expect(rrLatestRun()->errored)->toBe(1)
+        ->and(rrLatestRun()->error)->toContain("Section practice {$hidden->id}")
+        ->and(rrLatestRun()->error)->not->toContain("Section practice {$deleted->id}")
+        ->and(rrLatestRun()->error)->not->toContain("Section practice {$section->id}");
+    $client->assertSentCount(1);
+
+    // The leader saves the right thread: it is read again.
+    app(SectionPracticeRepository::class)->markRollcallPosted($deleted, $this->leader->id, 'https://7cav.us/threads/roll-call.603/');
+    $client = rrForum([
+        602 => MockResponse::make(['errors' => [['code' => 'do_not_have_permission']]], 403),
+        603 => [[rrOpening(), rrPost(101, $this->alpha, 'Will attend')]],
+    ]);
+    rrRun();
+    expect(rrSignature($deleted->refresh(), $this->alpha)->rollcall)->toBe(RollcallSignature::WillAttend)
+        ->and($deleted->rollcall_post_check)->not->toBe(RollcallPostCheck::Gone);
 });
 
 it('does not stamp a thread the leader linked while the old one was read', function () {

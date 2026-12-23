@@ -46,6 +46,15 @@ class ForumRequestException extends RuntimeException
         return $this->permanent || in_array($this->httpStatus, [403, 404, 410], true);
     }
 
+    /**
+     * Whether the forum said what was asked for does not exist (404 or 410): a deleted thread. A 403 is not this, since the
+     * thing may be there and only hidden from the key's account.
+     */
+    public function isGone(): bool
+    {
+        return in_array($this->httpStatus, [404, 410], true);
+    }
+
     public static function tokenExchangeFailed(int $status): self
     {
         return new self("Forum token exchange failed (HTTP {$status}).");

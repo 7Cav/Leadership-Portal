@@ -3,6 +3,7 @@
 namespace App\Commands\Attendance;
 
 use App\Commands\Units\AccountabilityRules;
+use App\Kpi\Headcount;
 use App\Models\CalendarEvent;
 use App\Models\Game;
 use App\Models\MakeupKind;
@@ -34,6 +35,7 @@ final class MakeupSources
         private readonly GameRepository $games,
         private readonly CalendarEventRepository $events,
         private readonly PlatoonFtxRepository $ftxes,
+        private readonly Headcount $headcount,
     ) {}
 
     /**
@@ -80,7 +82,9 @@ final class MakeupSources
 
     /**
      * The `makeupChoices` prop: each kind with whether it counts here and why not, the sections whose practice counts,
-     * and the week's calendar events of the section's game, earliest first.
+     * and the week's calendar events of the section's game, earliest first. A section with nobody placed in it holds no
+     * practice, so the picker leaves it out ({@see Headcount::withoutEmptyLineUnits()}, 22DEC26), as the training plan
+     * does; the save check does not, so a make-up already marked at a section emptied since stays valid.
      *
      * @return array{kinds: list<array{kind: string, label: string, allowed: bool, reason: ?string}>, practices: list<array{sectionId: int, designation: string}>, events: list<array{id: int|string, ftxId?: int, name: string, start: string, url: ?string, kind: ?string}>, game: ?string}
      */
@@ -95,7 +99,7 @@ final class MakeupSources
 
                 return ['kind' => $kind->value, 'label' => $kind->label(), 'allowed' => $why === null, 'reason' => $why];
             }, MakeupKind::cases()),
-            'practices' => $this->accountability->makeupHosts($section->id)
+            'practices' => $this->headcount->withoutEmptyLineUnits($this->accountability->makeupHosts($section->id))
                 ->map(fn (Unit $host) => ['sectionId' => $host->id, 'designation' => $host->callsign ?? $host->name])
                 ->values()->all(),
             'events' => [

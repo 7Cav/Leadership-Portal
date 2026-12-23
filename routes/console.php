@@ -23,6 +23,7 @@ use App\Commands\Reminders\SendReminders;
 use App\Commands\Retention\PurgeDepartedData;
 use App\Commands\Retention\PurgeDepartedDataHandler;
 use App\Commands\ServerStats\CollectServerStats;
+use App\Commands\Syncs\SyncFailureAlerts;
 use App\Commands\Units\ImportWikiPatchesHandler;
 use App\Commands\Users\SetAdminFlag;
 use App\Jobs\CaptureEventJob;
@@ -297,6 +298,18 @@ Artisan::command('portal:sync-qualifications {--now : Run the sync in the foregr
 })->purpose('Read the skill badges on the milpacs from the Cav API (queued unless --now)');
 
 Schedule::command('portal:sync-qualifications')->dailyAt('03:50');
+
+// The sync failure alert: tells the S6 1IC and 2IC in the bell when a sync above keeps failing or finishing with
+// problems, and when it works again (`portal.sync_alerts`). It reads only `sync_runs`, so it runs in the scheduler itself
+// and needs no queue worker.
+Artisan::command('portal:check-syncs', function (SyncFailureAlerts $alerts) {
+    $sent = $alerts->handle();
+    $this->info($sent === 0 ? 'Syncs checked, nothing to tell.' : "Syncs checked, {$sent} bell message(s) sent.");
+
+    return 0;
+})->purpose('Tell S6 in the bell when a sync keeps failing, and when it works again');
+
+Schedule::command('portal:check-syncs')->everyTenMinutes()->withoutOverlapping(10);
 
 // Link each trooper with no game identity to the ID their recent sessions on the training servers name beyond doubt
 // (#1002): the captured practices first, then the servers read live. Nightly at 04:45, after the other daily jobs.

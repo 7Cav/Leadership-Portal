@@ -104,6 +104,7 @@ change its schedule there. All times are UTC.
 | `portal:sync-calendar` | hourly, at :50 | queues `SyncCalendarJob` | always |
 | `portal:sync-qualifications` | daily, at 03:50 | queues `SyncQualificationsJob` (the skill badges on the milpacs, for `{{qualification}}`) | always |
 | `portal:link-game-identities` | daily, at 04:45 | queues `LinkMissingIdentitiesJob` (links troopers to the game IDs their training server sessions name beyond doubt) | always |
+| `portal:check-syncs` | every 10 minutes | tells the S6 1IC and 2IC in the bell when the roster, LOA, calendar or roll call replies sync has failed or finished with problems `SYNC_ALERT_AFTER_FAILURES` (3) runs in a row, or a daily sync (skill badges, Discord links, game ID auto-link) once, and again when a run is clean | `SYNC_ALERT_AFTER_FAILURES` is not 0 |
 | `portal:capture-practices` | every 10 minutes | queues a capture of each practice that has ended | always |
 | `portal:guest-makeups` | every 10 minutes | records the make-ups of guests added before their host practice ended | always |
 | `portal:capture-events` | hourly, at :20 | queues a read of each operation, FTX and S7 class (and each platoon FTX scheduled on a training plan) that ended in the last 8 days and was not read cleanly yet (`--dry-run` lists what would be read and why the others are skipped, `--now` reads in the foreground) | always |

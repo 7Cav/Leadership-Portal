@@ -2980,6 +2980,35 @@ describe('Rollcall page: a week on each flow (#703)', () => {
         expect(flagged.text()).toContain("This thread is also linked as this section's roll call for the week ending 02OCT26.");
     });
 
+    it('saves a changed thread link once posted, and removes it when the box is emptied', async () => {
+        page.url = '/rollcall/12?step=2';
+        const thread = 'https://7cav.us/threads/rc.1/';
+        const wrapper = cycle({
+            flow: CREATED,
+            practice: { ...POSTED, posted: { ...POSTED.posted, threadUrl: thread, check: { status: 'gone', detail: null, at: '2026-10-04T12:45:00+00:00' } } },
+        });
+        expect(wrapper.get('[data-testid="post-check"]').text()).toContain('The thread is gone from the forum');
+        // The link on record: nothing to save.
+        expect(wrapper.find('[data-testid="save-thread-link"]').exists()).toBe(false);
+
+        post.mockResolvedValue({ ok: true, status: 200, data: { posted: { at: '2026-10-04T13:00:00+00:00', by: 'Vasquez.R', threadUrl: 'https://7cav.us/threads/rc.2/', check: { status: null, detail: null, at: null } } } });
+        await wrapper.get('[data-testid="thread-url"]').setValue('https://7cav.us/threads/rc.2/');
+        expect(wrapper.get('[data-testid="save-thread-link"]').text()).toBe('Save link');
+        await wrapper.get('[data-testid="save-thread-link"]').trigger('click');
+        await flushPromises();
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/posted', { week: '2026-10-03', thread_url: 'https://7cav.us/threads/rc.2/' });
+        expect(wrapper.find('[data-testid="save-thread-link"]').exists()).toBe(false);
+
+        post.mockResolvedValue({ ok: true, status: 200, data: { posted: { at: '2026-10-04T13:05:00+00:00', by: 'Vasquez.R', threadUrl: null, check: null } } });
+        await wrapper.get('[data-testid="thread-url"]').setValue('');
+        expect(wrapper.get('[data-testid="save-thread-link"]').text()).toBe('Remove link');
+        await wrapper.get('[data-testid="save-thread-link"]').trigger('click');
+        await flushPromises();
+        expect(post).toHaveBeenLastCalledWith('/rollcall/12/posted', { week: '2026-10-03', clear_thread: true });
+        expect(wrapper.find('[data-testid="save-thread-link"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="post-check"]').exists()).toBe(false);
+    });
+
     it('writes the report\'s notes and reasons on the close step, and saves them before sending', async () => {
         vi.useFakeTimers();
         page.url = '/rollcall/12?step=4';
