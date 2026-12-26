@@ -49,6 +49,9 @@ return [
         'client_secret' => env('SEVENCAV_OAUTH_CLIENT_SECRET'),
         'redirect_uri' => env('SEVENCAV_OAUTH_REDIRECT_URI'),
         'base_url' => env('SEVENCAV_FORUM_BASE_URL', 'https://7cav.us'),
+        // Where the portal's own calls to the forum go, when it can reach it without the public address. Never used
+        // for a link or sent to the browser. Empty means `base_url`.
+        'internal_url' => env('SEVENCAV_FORUM_INTERNAL_URL'),
         'authorize_url' => env('SEVENCAV_OAUTH_AUTHORIZE_URL', 'https://7cav.us/oauth2/authorize'),
         // Read-only scopes only (proposal §10.2). XenForo default is `user:read`;
         // confirm the exact identifier granted to the client in the 7cav.us admin.

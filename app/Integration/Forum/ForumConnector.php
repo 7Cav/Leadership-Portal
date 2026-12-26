@@ -3,6 +3,7 @@
 namespace App\Integration\Forum;
 
 use App\Integration\RefusesRedirects;
+use GuzzleHttp\Psr7\Uri;
 use Saloon\Http\Connector;
 use Saloon\Traits\Plugins\HasTimeout;
 
@@ -24,10 +25,27 @@ class ForumConnector extends Connector
 
     protected int $requestTimeout = 10;
 
-    public function __construct(private readonly string $baseUrl) {}
+    public function __construct(private readonly string $publicUrl, private readonly ?string $internalUrl = null) {}
 
     public function resolveBaseUrl(): string
     {
-        return $this->baseUrl;
+        return $this->internalUrl ?: $this->publicUrl;
+    }
+
+    /**
+     * XenForo can redirect a page asked for on any scheme or host but its board URL (`boardUrlCanonical`), which would
+     * fail the calendar export, so a call to the internal address still names the public one.
+     *
+     * @return array<string, string>
+     */
+    protected function defaultHeaders(): array
+    {
+        if (! $this->internalUrl) {
+            return [];
+        }
+
+        $public = new Uri($this->publicUrl);
+
+        return ['Host' => $public->getAuthority(), 'X-Forwarded-Proto' => $public->getScheme()];
     }
 }

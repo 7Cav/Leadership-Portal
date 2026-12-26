@@ -356,3 +356,32 @@ it('turns a body that is a JSON scalar into a typed failure, not a TypeError', f
 
     expect(fn () => loaForum()->listLoaThreads(180))->toThrow(ForumRequestException::class, 'HTTP 503');
 });
+
+describe('the address the portal calls', function () {
+    it('calls the internal address as the public host, and keeps links and link checks public', function () {
+        $client = MockClient::global(['*' => MockResponse::make(['thread' => loaThreadJson(), 'first_post' => ['message' => 'text']])]);
+        $forum = loaForum(['internal_url' => 'http://forum-web:8080']);
+
+        $forum->fetchLoaThread(4001);
+
+        $sent = $client->getLastPendingRequest();
+        expect($sent->getUrl())->toBe('http://forum-web:8080/api/threads/4001')
+            ->and($sent->headers()->get('Host'))->toBe('7cav.us')
+            ->and($sent->headers()->get('X-Forwarded-Proto'))->toBe('https')
+            ->and($forum->threadUrl(4001))->toBe('https://7cav.us/threads/4001/')
+            ->and($forum->conversationUrl(77))->toBe('https://7cav.us/conversations/77/')
+            ->and($forum->threadIdFromUrl('https://7cav.us/threads/loa.4001/'))->toBe(4001)
+            ->and($forum->threadIdFromUrl('http://forum-web:8080/threads/loa.4001/'))->toBeNull()
+            ->and($forum->authorizeUrl('nonce'))->toStartWith('https://7cav.us/oauth2/authorize?');
+    });
+
+    it('calls the public address when no internal one is set', function (array $config) {
+        $client = MockClient::global(['*' => MockResponse::make(['thread' => loaThreadJson(), 'first_post' => ['message' => 'text']])]);
+
+        loaForum($config)->fetchLoaThread(4001);
+
+        $sent = $client->getLastPendingRequest();
+        expect($sent->getUrl())->toBe('https://7cav.us/api/threads/4001')
+            ->and($sent->headers()->all())->not->toHaveKeys(['Host', 'X-Forwarded-Proto']);
+    })->with(['missing' => [[]], 'null' => [['internal_url' => null]], 'empty' => [['internal_url' => '']]]);
+});

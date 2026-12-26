@@ -65,9 +65,10 @@ class ForumApi
 
     /**
      * `api_key` and `loa_nodes` are only needed for reading leave threads: `loa_nodes` maps each forum
-     * section id that holds them to the kind of leave posted there (`loa` or `eloa`).
+     * section id that holds them to the kind of leave posted there (`loa` or `eloa`). `internal_url` is only where the
+     * calls go; links and host checks always use `base_url`.
      *
-     * @param  array{client_id: string, client_secret: string, redirect_uri: string, base_url: string, authorize_url: string, scopes: list<string>, api_key?: ?string, loa_nodes?: array<int, string>, paf_node?: ?int}  $config
+     * @param  array{client_id: string, client_secret: string, redirect_uri: string, base_url: string, internal_url?: ?string, authorize_url: string, scopes: list<string>, api_key?: ?string, loa_nodes?: array<int, string>, paf_node?: ?int}  $config
      */
     public function __construct(private readonly array $config) {}
 
@@ -471,6 +472,6 @@ class ForumApi
 
     private function connector(): ForumConnector
     {
-        return new ForumConnector($this->config['base_url']);
+        return new ForumConnector($this->config['base_url'], $this->config['internal_url'] ?? null);
     }
 }
