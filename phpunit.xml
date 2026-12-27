@@ -42,6 +42,7 @@
         <env name="SEVENCAV_OAUTH_CLIENT_SECRET" value=""/>
         <env name="SEVENCAV_OAUTH_REDIRECT_URI" value=""/>
         <env name="SEVENCAV_FORUM_BASE_URL" value="https://7cav.us"/>
+        <env name="SEVENCAV_FORUM_INTERNAL_URL" value=""/>
         <env name="SEVENCAV_OAUTH_AUTHORIZE_URL" value="https://7cav.us/oauth2/authorize"/>
         <env name="SEVENCAV_OAUTH_SCOPES" value="user:read"/>
         <env name="SEVENCAV_FORUM_API_KEY" value=""/>
